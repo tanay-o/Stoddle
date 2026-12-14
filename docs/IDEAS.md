@@ -40,6 +40,8 @@ Not in the v1 spec. Do not build these without asking.
 - **Messages: a refresh button** that appears after a scroll down.
 - **Two buttons beside the dial**, at the left and right of the screen. What they do is not decided; the mist already sits high enough to lie behind them.
 
+- **Report a single message**, not only a person (Report on a person shipped in 1.0.0).
+
 ## To watch in TestFlight
 
 - **Chat to a member out of range.** After 15 s a circle message reads "Sends when they're nearby", and a group delivery report counts as Delivered. Watch whether `meshSendGroupMessage` resolves at all with nobody in range, using the Debug screen's events, before changing code.

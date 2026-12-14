@@ -27,6 +27,7 @@ import { usePersonCard } from './usePersonCard';
 import { useDialInset } from '../../ui/dialInset';
 import { useConfirm } from '../../ui/useConfirm';
 import { blockConfirmation } from './blockConfirmation';
+import { reportConfirmation } from './reportPerson';
 
 type Props = NativeStackScreenProps<MessagesParams, 'Person'>;
 
@@ -195,6 +196,14 @@ export function PersonScreen({ route, navigation }: Props) {
                   .unblock(address)
                   .catch(() => {})
               : confirmBlock()
+          }
+        />
+        <Row
+          title="Report"
+          tone="danger"
+          centered
+          onPress={() =>
+            ask(reportConfirmation(address, personTitle(person!), blocked))
           }
         />
         <Row
