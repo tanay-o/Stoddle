@@ -185,3 +185,34 @@ export function nextMistTone(
   const tone = syncTone(problem);
   return { tone, recovered: previous !== null && problem === null };
 }
+
+/** The capsule above the dial while the mist has a colour: why, and whether tapping shows the fix. */
+export interface MistCapsuleText {
+  text: string;
+  /** The problem whose dialog a tap opens, or null when there is nothing to fix. */
+  fix: SyncProblem | null;
+}
+
+/**
+ * What the capsule says for the mist's `tone` and the phone's current `problem` (user's decision
+ * 2026-12-14). Nothing with the usual mist. While a retry starts, the colour stays and so does the
+ * capsule, without a fix to offer.
+ */
+export function mistCapsule(
+  tone: MistTone,
+  problem: SyncProblem | null,
+): MistCapsuleText | null {
+  if (tone === 'normal') return null;
+  if (tone === 'recovered') return { text: 'Back in sync', fix: null };
+  switch (problem) {
+    case 'access_askable':
+    case 'access_blocked':
+      return { text: 'Bluetooth access is off', fix: problem };
+    case 'bluetooth_off':
+      return { text: 'Bluetooth is off', fix: problem };
+    case 'not_running':
+      return { text: "Sync isn't running", fix: problem };
+    default:
+      return { text: 'Trying again…', fix: null };
+  }
+}
