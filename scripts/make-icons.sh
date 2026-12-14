@@ -121,4 +121,16 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   magick "$work/figures-white.png" -resize "${launch}x${launch}" "PNG32:$res/drawable-night-$name/launch_logo.png"
 done
 
+# The README's icon: the iOS home-screen icon, cut to the iPhone's rounded square (a superellipse,
+# |x|^5 + |y|^5 <= 1, drawn at twice the size and shrunk to smooth its edge) with a soft shadow,
+# since GitHub drops any CSS that could round it.
+readme="$root/docs/readme"
+mkdir -p "$readme"
+magick -size 1024x1024 xc:black -fx "pow(abs(2*i/w-1),5)+pow(abs(2*j/h-1),5) <= 1 ? 1 : 0" \
+  -resize 512x512 "$work/squircle.png"
+icon "$work/figures.png" "$paper" 512 "$work/readme-square.png"
+magick "$work/readme-square.png" "$work/squircle.png" -alpha off -compose copy_opacity -composite \
+  \( +clone -background "#3a2f1f" -shadow 28x10+0+8 \) +swap -compose over -background none \
+  -layers merge +repage -gravity center -extent 600x600 "PNG32:$readme/icon.png"
+
 echo "Icons written."
