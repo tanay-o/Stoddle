@@ -89,3 +89,9 @@ scripts/device-tests/runs/
 marketing/
 .superpowers/
 sample import/
+
+# Local Claude settings and built app packages
+.claude/settings.local.json
+*.apk
+*.aab
+*.xcarchive
