@@ -1,0 +1,769 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The Log reading page (0.13.0; full screen in 0.14.0). It opens over whatever screen asked
+ * (`openLogFor`), from every place you can log reading: a full page slides up while the book's
+ * cover flies out of where it was and settles on the left, under Cancel and Save, beside the book.
+ * Below are the page and minutes wheels with the timer, and the Words, Quotes and Notes tabs
+ * (`LogForm`). It is made
+ * to stay open while you read: the nav dial stays in reach with the page's own gems, Look up,
+ * Timer, Note and Quote. A word looked up is kept in the book's words, on the page you are on.
+ * Swipe the top down, go back or pick a tab, and a page holding something typed or a timer waits
+ * out of view, as you left it, behind the session gem by the dial; the timer pauses until you are
+ * back. Cancel discards it, asking first. With Reduce Motion, it fades in and out instead.
+ */
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Alert,
+  BackHandler,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { usePanGesture } from 'react-native-gesture-handler';
+import {
+  KeyboardStickyView,
+  KeyboardToolbar,
+} from 'react-native-keyboard-controller';
+import Animated, {
+  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  FadeOut,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+  useDerivedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { bindingForTitle } from '../../domain/bindings';
+import { flightPose } from '../../domain/coverFlight';
+import type { Rect } from '../../domain/coverFlight';
+import { minutesLabel } from '../../domain/minuteOptions';
+import { currentPage, minutesLeft, speed } from '../../domain/stats';
+import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
+import type { Session } from '../../domain/types';
+import { sessionsOf, useLibrary } from '../../stores/library';
+import { timerElapsedMs, useLog } from '../../stores/log';
+import { useWords } from '../../stores/words';
+import { useHowWasIt } from '../../stores/howWasIt';
+import { useLogDraft } from '../../stores/logDraft';
+import { useLogPage } from '../../stores/logPage';
+import type { LogPageRequest } from '../../stores/logPage';
+import { BookCover } from '../../ui/BookCover';
+import { haptics } from '../../ui/haptics';
+import { motionTiming } from '../../ui/motion';
+import {
+  coverSizes,
+  makeStyles,
+  radius,
+  sizes,
+  spacing,
+  useColors,
+} from '../../ui/theme';
+import { LogForm } from './LogForm';
+import type { LogFormDraft, LogTab, SessionInput } from './LogForm';
+import { discardTimer, openLogFor } from './openLog';
+import { OtherTimerLine, useNow } from './TimerPanel';
+import { shouldOpenUnlock } from './unlockAfterSave';
+import { WordsSection, lookUp } from './WordsSection';
+import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
+import { useWalkthroughs } from '../../stores/walkthroughs';
+import { useConfirm } from '../../ui/useConfirm';
+
+/** How far down, or how fast, a swipe on the page closes it. */
+const CLOSE_DRAG = 120;
+const CLOSE_VELOCITY = 800;
+/** The cover's height beside the book's title. */
+const COVER_HEIGHT = 108;
+
+export function LogPage() {
+  const request = useLogPage(state => state.open);
+  if (!request) return null;
+  // A new open starts fresh, even for the same book.
+  return <LogPageBody key={request.at} request={request} />;
+}
+
+/** "Publisher · 2019 · ISBN 978…", or null when nothing is known. */
+export function editionLine(
+  publisher: string | null | undefined,
+  published: string | null | undefined,
+  isbn: string | null,
+): string | null {
+  const parts = [publisher, published, isbn ? `ISBN ${isbn}` : null].filter(
+    (part): part is string => Boolean(part),
+  );
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** "About 42 pages an hour · about 6 h left", or null without a pace. */
+export function paceLine(
+  sessions: Session[],
+  page: number,
+  totalPages: number,
+  now: number,
+): string | null {
+  const perHour = speed(sessions, now);
+  const left = minutesLeft(page, totalPages, perHour);
+  if (perHour === null || left === null) return null;
+  const rate = `About ${Math.round(perHour)} pages an hour`;
+  return left === 0 ? rate : `${rate} · about ${minutesLabel(left)} left`;
+}
+
+function LogPageBody({ request }: { request: LogPageRequest }) {
+  const styles = useStyles();
+  // The first time Log reading opens, its walkthrough explains the disc. Reached here, before the
+  // visit's effect runs: MainTabs' milestone effect would come after this child's.
+  useEffect(() => {
+    useWalkthroughs
+      .getState()
+      .reach('firstSession')
+      .catch(error => console.warn('[walkthroughs]', error));
+  }, []);
+  useWalkthroughVisit('LogPage');
+  const { ask, sheet } = useConfirm();
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
+  const { close } = useLogPage.getState();
+  const book = useLibrary(state =>
+    state.books.find(b => b.id === request.bookId),
+  );
+  const allSessions = useLibrary(state => state.sessions);
+  const cover = useLibrary(state => state.covers[request.bookId]);
+  const details = useLibrary(state => state.details[request.bookId]);
+  const { log, edit, remove, stopTimer } = useLog.getState();
+  /** Minutes a stopped timer gave, when the page opened for them. */
+  const [timerMinutes] = useState(
+    request.as.mode === 'timer' ? { minutes: request.as.minutes, at: 0 } : null,
+  );
+  const [landed, setLanded] = useState(false);
+  const dirtyRef = useRef<() => boolean>(() => false);
+  const colors = useColors();
+  const [lookingUp, setLookingUp] = useState(false);
+  /** A tab asked for from outside the form: Words, once a word is looked up. */
+  const [openTab, setOpenTab] = useState<{ tab: LogTab; at: number } | null>(
+    null,
+  );
+  /** The page on the wheel, where a word looked up is kept. */
+  const wheelPage = useRef(0);
+  const onPageChange = useCallback((p: number) => {
+    wheelPage.current = p;
+  }, []);
+
+  const sessions = useMemo(
+    () => sessionsOf(allSessions, request.bookId),
+    [allSessions, request.bookId],
+  );
+  const page = book ? currentPage(sessions, book.pageFloor) : 0;
+
+  // Where the cover lands: on the left under the bar.
+  const coverWidth = Math.round(
+    (COVER_HEIGHT * coverSizes.large.width) / coverSizes.large.height,
+  );
+  const to: Rect = {
+    x: spacing.md,
+    y: insets.top + sizes.minTap + spacing.sm,
+    width: coverWidth,
+    height: COVER_HEIGHT,
+  };
+  const panelHeight = window.height;
+
+  const progress = useSharedValue(0);
+  /** A small bounce as the cover lands. */
+  const settle = useSharedValue(1);
+  const drag = useSharedValue(0);
+  const from = reduceMotion ? null : request.from;
+
+  function finishClose() {
+    // What it held is saved or let go: no draft waits for it. An edit never had one.
+    if (request.as.mode !== 'edit')
+      useLogDraft
+        .getState()
+        .clear()
+        .catch(error => console.warn('[logDraft]', error));
+    close();
+  }
+
+  /** How far the cover has scrolled up: it only flies back from near its place. */
+  const scrolled = useRef(0);
+
+  function animateClose() {
+    Keyboard.dismiss();
+    if (scrolled.current < to.height / 3) setLanded(false);
+    progress.value = withTiming(
+      0,
+      motionTiming('standard', 'in', reduceMotion),
+      done => {
+        if (done) scheduleOnRN(finishClose);
+      },
+    );
+  }
+
+  const minimized = useLogPage(state => state.minimized);
+  const holdsRef = useRef<() => boolean>(() => false);
+  const editingSession = request.as.mode === 'edit';
+  /** Something typed or turned, the timer on this book, or a session brought back after a restart. */
+  const holds = () =>
+    dirtyRef.current() ||
+    (!editingSession &&
+      (useLog.getState().timer?.bookId === request.bookId ||
+        request.draft !== undefined));
+
+  holdsRef.current = holds;
+
+  // The disc stands in for the nav dial while the page is up.
+  useEffect(() => {
+    useLogPage.getState().setDiscShown(!minimized);
+    return () => useLogPage.getState().setDiscShown(false);
+  }, [minimized]);
+
+  /** Out of view, kept as it is. */
+  function putAway() {
+    Keyboard.dismiss();
+    setLookingUp(false);
+    useLogPage.getState().minimize();
+  }
+
+  /** A swipe, back or a tab: waits out of view when it holds something, else closes. */
+  function leavePage() {
+    if (holds()) putAway();
+    else animateClose();
+  }
+
+  /** Cancel: discards what it holds, asking first. */
+  function requestClose() {
+    if (!holds()) {
+      animateClose();
+      return;
+    }
+    ask({
+      message: 'What you typed and the timer will be lost.',
+      action: {
+        title: 'Discard Log',
+        destructive: true,
+        onPress: () => {
+          if (!editingSession) discardTimer(request.bookId);
+          animateClose();
+        },
+      },
+    });
+  }
+
+  useEffect(() => {
+    if (minimized) {
+      drag.value = withTiming(0, motionTiming('quick', 'out', reduceMotion));
+      progress.value = withTiming(
+        0,
+        motionTiming('standard', 'in', reduceMotion),
+      );
+      return;
+    }
+    progress.value = withTiming(
+      1,
+      motionTiming('standard', 'out', reduceMotion),
+      done => {
+        if (done) scheduleOnRN(setLanded, true);
+      },
+    );
+  }, [minimized, progress, drag, reduceMotion]);
+
+  const felt = useRef(false);
+  useEffect(() => {
+    if (!landed) return;
+    if (felt.current) return;
+    felt.current = true;
+    haptics.swipe();
+    if (!reduceMotion)
+      settle.value = withSequence(
+        withTiming(1.06, { duration: 90 }),
+        withSpring(1, { damping: 9, stiffness: 220 }),
+      );
+  }, [landed, reduceMotion, settle]);
+
+  useEffect(() => {
+    if (minimized) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      leavePage();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
+  // The page follows a downward drag on its top edge; far or fast enough, it closes.
+  const pan = usePanGesture({
+    activeOffsetY: [-10, 10],
+    onUpdate: event => {
+      'worklet';
+      drag.value = Math.max(0, event.translationY);
+    },
+    onDeactivate: event => {
+      'worklet';
+      if (event.translationY > CLOSE_DRAG || event.velocityY > CLOSE_VELOCITY)
+        scheduleOnRN(leavePage);
+      else drag.value = withTiming(0, { duration: 150 });
+    },
+  });
+
+  /** How far the page is moved down just now; the disc undoes it to grow from the dial. */
+  const panelShift = useDerivedValue(
+    () =>
+      (reduceMotion
+        ? 0
+        : interpolate(progress.value, [0, 1], [panelHeight, 0])) + drag.value,
+  );
+  const panelStyle = useAnimatedStyle(() => ({
+    opacity: reduceMotion ? progress.value : 1,
+    transform: [{ translateY: panelShift.value }],
+  }));
+  const flightStyle = useAnimatedStyle(() => {
+    const pose = flightPose(from, to, progress.value);
+    return {
+      opacity: from ? 1 : progress.value,
+      transform: [
+        { translateX: pose.translateX },
+        { translateY: pose.translateY + drag.value * 0.3 },
+        { scale: pose.scale * settle.value },
+      ],
+    };
+  });
+
+  // Picking a tab on the dial puts the page away first.
+  useEffect(() => {
+    useLogPage.getState().setLeave(proceed => {
+      if (!useLogPage.getState().minimized) leavePage();
+      proceed();
+    });
+    useLogPage.getState().setHolds(holds);
+    return () => {
+      useLogPage.getState().setLeave(null);
+      useLogPage.getState().setHolds(null);
+    };
+  });
+
+  // The page's own gems on the dial, over the screen's, while it is open.
+  const timer = useLog(state => state.timer);
+  const timerHere = timer?.bookId === request.bookId ? timer : null;
+  const now = useNow(timerHere?.runningSince != null);
+  // The timer counts while this page shows; out of view or closed, it waits.
+  const hasTimer = timerHere != null;
+  useEffect(() => {
+    if (minimized || editingSession || !hasTimer) return;
+    useLog.getState().shown();
+    return () => useLog.getState().hidden();
+  }, [minimized, editingSession, hasTimer]);
+
+  const hub = editingSession
+    ? null
+    : !timerHere
+    ? 'start'
+    : timerHere.runningSince != null
+    ? 'pause'
+    : 'resume';
+  function pressHub() {
+    const t = useLog.getState();
+    const other = t.timer && t.timer.bookId !== request.bookId ? t.timer : null;
+    if (other) {
+      // One timer at a time: starting here would drop the other book's time unlogged.
+      const title =
+        useLibrary.getState().books.find(b => b.id === other.bookId)?.title ??
+        'another book';
+      const minutes = Math.floor(timerElapsedMs(other, Date.now()) / 60_000);
+      Alert.alert(
+        `Stop the Timer for ${title}?`,
+        `Its ${minutes} ${
+          minutes === 1 ? 'minute is' : 'minutes are'
+        } not logged. To keep ${
+          minutes === 1 ? 'it' : 'them'
+        }, tap Stop it and log that book.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Stop It and Start',
+            style: 'destructive',
+            onPress: () => useLog.getState().startTimer(request.bookId),
+          },
+        ],
+      );
+      return;
+    }
+    if (!timerHere) t.startTimer(request.bookId);
+    else if (timerHere.runningSince != null) t.pauseTimer();
+    else t.resumeTimer();
+  }
+
+  // While it holds something, what it holds is kept, so it survives the app being closed.
+  const onDraft = useCallback(
+    (draft: LogFormDraft) => {
+      if (request.as.mode === 'edit' || !holdsRef.current()) return;
+      useLogDraft.getState().save({ v: 1, bookId: request.bookId, ...draft });
+    },
+    [request.as.mode, request.bookId],
+  );
+
+  const flying = !landed;
+
+  if (!book) return null;
+  const binding = book.binding ?? bindingForTitle(book.title);
+  const editing = request.as.mode === 'edit' ? request.as.session : null;
+  // The one being edited is in the fields, so it is left out of the earlier ones.
+  const earlier = allSessions.filter(
+    s => s.bookId === book.id && s.id !== editing?.id,
+  );
+  const past = {
+    quotes: savedQuotes(earlier),
+    notes: savedThoughts(earlier),
+  };
+
+  const initial = editing
+    ? {
+        startPage: editing.startPage,
+        endPage: editing.endPage,
+        minutes: editing.minutes,
+        notes: editing.notes,
+      }
+    : request.draft
+    ? {
+        startPage: request.draft.startPage,
+        endPage: request.draft.endPage,
+        minutes: request.draft.minutes,
+        notes: {
+          chapter: null,
+          feeling: null,
+          note: request.draft.thought || null,
+          quote: request.draft.quote || null,
+          quotePage:
+            request.draft.quotePage === ''
+              ? null
+              : Number(request.draft.quotePage),
+        },
+        tab: request.draft.tab,
+      }
+    : {
+        startPage: page,
+        minutes: request.as.mode === 'timer' ? request.as.minutes : undefined,
+      };
+
+  async function save(input: SessionInput, fromTimer: boolean) {
+    if (!book) return;
+    if (editing) {
+      // An edit never pays timed Bloom.
+      const { notes, startPage, endPage, minutes } = input;
+      await edit(book.id, { ...editing, startPage, endPage, minutes }, notes);
+      haptics.logged();
+      animateClose();
+      return;
+    }
+    const saved = await log(book.id, {
+      ...input,
+      source: fromTimer ? 'timer' : 'manual',
+    });
+    // A save that earned this book a reading token opens it on its locked card, after the card.
+    const unlock = shouldOpenUnlock(book.id);
+    haptics.logged();
+    animateClose();
+    useHowWasIt
+      .getState()
+      .ask({ bookId: book.id, session: saved, notes: input.notes, unlock });
+  }
+
+  /** Keeps the word with the book, on the page on the wheel, then looks it up. */
+  async function lookUpWord(raw: string) {
+    if (!book) return;
+    const word = raw.trim();
+    if (word === '') return;
+    setLookingUp(false);
+    setOpenTab({ tab: 'words', at: Date.now() });
+    const known = useWords
+      .getState()
+      .words.some(
+        w =>
+          w.bookId === book.id && w.word.toLowerCase() === word.toLowerCase(),
+      );
+    if (!known) {
+      const at = wheelPage.current;
+      const problem = await useWords.getState().add(
+        book.id,
+        {
+          word,
+          meaning: null,
+          page: at > 0 && at <= book.totalPages ? at : null,
+        },
+        book.totalPages,
+      );
+      if (!problem) haptics.tick();
+    }
+    await lookUp(word).catch(() => {});
+  }
+
+  async function setTotalPages(totalPages: number): Promise<string | null> {
+    if (!book) return null;
+    const result = await useLibrary.getState().editBook(book.id, {
+      title: book.title,
+      author: book.author,
+      totalPages,
+      binding: book.binding,
+    });
+    if (result.ok) return null;
+    return result.errors.includes('PAGES_BELOW_REACHED')
+      ? `The book can't be shorter than page ${page}, which you've reached.`
+      : 'Total pages must be a whole number above 0.';
+  }
+
+  const art = (
+    <View
+      style={[
+        styles.coverInner,
+        { transform: [{ scale: to.width / coverSizes.large.width }] },
+      ]}
+    >
+      <BookCover
+        binding={binding}
+        size="large"
+        title={book.title}
+        image={cover}
+      />
+    </View>
+  );
+
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents={minimized ? 'none' : 'box-none'}
+      accessibilityElementsHidden={minimized}
+      importantForAccessibility={minimized ? 'no-hide-descendants' : 'auto'}
+      testID="log-page"
+    >
+      <Animated.View
+        style={[
+          styles.panel,
+          { paddingTop: insets.top, paddingBottom: insets.bottom },
+          panelStyle,
+        ]}
+      >
+        <LogForm
+          title={editing ? 'Edit session' : 'Log reading'}
+          bookTitle={book.title}
+          author={book.author}
+          cover={
+            <View
+              style={[
+                styles.cover,
+                { width: to.width, height: to.height },
+                flying && styles.away,
+              ]}
+              accessible
+              accessibilityLabel={`${book.title}, by ${book.author}`}
+            >
+              {art}
+            </View>
+          }
+          onScrolled={y => {
+            scrolled.current = y;
+          }}
+          barCover={
+            <BookCover
+              binding={binding}
+              size="pick"
+              title={book.title}
+              image={cover}
+            />
+          }
+          editing={editing !== null}
+          hub={hub}
+          onHub={pressHub}
+          dropTimer={() => discardTimer(book.id)}
+          onLookUp={() => setLookingUp(true)}
+          onDraft={onDraft}
+          discIn={!minimized}
+          panelShift={panelShift}
+          notice={
+            editing ? undefined : (
+              <OtherTimerLine
+                bookId={book.id}
+                onStopOther={(id, minutes) =>
+                  openLogFor(id, { as: { mode: 'timer', minutes } })
+                }
+              />
+            )
+          }
+          topGesture={pan}
+          totalPages={book.totalPages}
+          initial={initial}
+          edition={editionLine(
+            details?.publisher,
+            details?.published,
+            book.isbn,
+          )}
+          pace={paceLine(sessions, page, book.totalPages, Date.now())}
+          clock={
+            !editing && timerHere
+              ? {
+                  elapsedMs: timerElapsedMs(timerHere, now),
+                  running: timerHere.runningSince != null,
+                }
+              : null
+          }
+          timerMinutes={timerMinutes}
+          takeTimerMinutes={() =>
+            useLog.getState().timer?.bookId === book.id
+              ? stopTimer()
+              : undefined
+          }
+          words={
+            <WordsSection
+              bookId={book.id}
+              totalPages={book.totalPages}
+              page={page > 0 ? page : null}
+              canAdd={false}
+            />
+          }
+          past={past}
+          openTab={openTab}
+          onPageChange={onPageChange}
+          onTotalPages={setTotalPages}
+          onSave={save}
+          onDelete={
+            editing
+              ? async () => {
+                  await remove(book.id, editing.id);
+                  animateClose();
+                }
+              : undefined
+          }
+          onClose={requestClose}
+          dirtyRef={dirtyRef}
+        />
+        {lookingUp && (
+          <KeyboardStickyView
+            style={styles.lookUpDock}
+            offset={{ closed: -insets.bottom, opened: 0 }}
+          >
+            <LookUpBar
+              onSubmit={word => {
+                lookUpWord(word).catch(() => {});
+              }}
+              onCancel={() => setLookingUp(false)}
+              placeholderColor={colors.faded}
+            />
+          </KeyboardStickyView>
+        )}
+      </Animated.View>
+      {flying && !minimized && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.cover,
+            styles.flight,
+            { left: to.x, top: to.y, width: to.width, height: to.height },
+            flightStyle,
+          ]}
+        >
+          {art}
+        </Animated.View>
+      )}
+      {/* Done, and the field before or after: the number pad has no key to leave it. */}
+      {!lookingUp && !minimized && <KeyboardToolbar />}
+      {sheet}
+    </View>
+  );
+}
+
+/** The one field the page types in: a word to look up, sliding up over the keyboard. */
+function LookUpBar({
+  onSubmit,
+  onCancel,
+  placeholderColor,
+}: {
+  onSubmit: (word: string) => void;
+  onCancel: () => void;
+  placeholderColor: string;
+}) {
+  const styles = useStyles();
+  const reduceMotion = useReducedMotion();
+  const [word, setWord] = useState('');
+  return (
+    <Animated.View
+      // No entering motion: the keyboard carries the bar up, so nothing bounces.
+      exiting={reduceMotion ? undefined : FadeOut.duration(150)}
+      style={styles.lookUp}
+    >
+      <TextInput
+        testID="look-up-word"
+        accessibilityLabel="Word to look up"
+        value={word}
+        onChangeText={setWord}
+        placeholder="Look up a word"
+        placeholderTextColor={placeholderColor}
+        autoFocus
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        onSubmitEditing={() => onSubmit(word)}
+        onBlur={() => {
+          if (word.trim() === '') onCancel();
+        }}
+        style={styles.lookUpInput}
+      />
+      <Pressable
+        accessibilityRole="button"
+        hitSlop={8}
+        style={styles.lookUpButton}
+        disabled={word.trim() === ''}
+        onPress={() => onSubmit(word)}
+      >
+        <Text style={[styles.lookUpText, word.trim() === '' && styles.dim]}>
+          Look up
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+const useStyles = makeStyles((colors, type) => ({
+  cover: { alignItems: 'center', justifyContent: 'center' },
+  flight: { position: 'absolute' },
+  away: { opacity: 0 },
+  lookUpDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  coverInner: {
+    width: coverSizes.large.width,
+    height: coverSizes.large.height,
+  },
+  panel: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.paper,
+    paddingHorizontal: spacing.md,
+  },
+  lookUp: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.leaf,
+  },
+  lookUpInput: {
+    ...type.body,
+    flex: 1,
+    color: colors.ink,
+    minHeight: sizes.minTap,
+    padding: 0,
+  },
+  lookUpButton: { minHeight: sizes.minTap, justifyContent: 'center' },
+  lookUpText: { ...type.headline, color: colors.buckram },
+  dim: { opacity: 0.4 },
+}));

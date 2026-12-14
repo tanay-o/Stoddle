@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Settings → General → About: the version, what leaves your phone, the licence with a link to the
+ * source code, and credits.
+ */
+import React from 'react';
+import { Linking, Text } from 'react-native';
+import { getBuildNumber, getVersion } from 'react-native-device-info';
+
+import { SOURCE_URL } from '../../config';
+import { Card, Group, Row } from '../../ui/Group';
+import { makeStyles } from '../../ui/theme';
+import { SettingsPage } from './SettingsPage';
+
+/** The same promises as the project's rules; change both together. */
+export const WHAT_LEAVES = [
+  'To your circles, nearby: what you share in them, such as chat, your pages, meetups and the profile that circle sees.',
+  'To people you message or add as friends, nearby: your messages and the card you show them.',
+  "With Visible nearby on: phones in range that don't know you get one profile's name, emoji and colour.",
+  "To Open Library, only if you allow lookups: a book's ISBN, or its title and author, and Open Library's numbers for it, to get its details and covers.",
+  "Search the web and Source code hand a word or this app's page to your browser only when you tap them. Export saves a file where you choose.",
+  'The app sends no analytics, and keeps its data out of cloud backups and device transfers.',
+];
+
+const PAINTINGS = [
+  'Two Men Contemplating the Moon, Caspar David Friedrich',
+  'Approaching Thunder Storm, Martin Johnson Heade',
+  'Wheat Fields, Jacob van Ruisdael',
+  'Delaware Water Gap, George Inness',
+  'The Parthenon, Frederic Edwin Church',
+  'At the Seaside, William Merritt Chase',
+  'Piazza San Marco, Canaletto',
+  "The Rocky Mountains, Lander's Peak, Albert Bierstadt",
+];
+
+export function AboutAppScreen() {
+  const styles = useStyles();
+  return (
+    <SettingsPage>
+      <Group>
+        <Row title="Stoddle" subtitle="Offline Book Club & Reading Log" />
+        <Row title="Version" value={`${getVersion()} (${getBuildNumber()})`} />
+      </Group>
+
+      <Group header="What leaves your phone">
+        <Card>
+          {WHAT_LEAVES.map(line => (
+            <Text key={line} style={styles.text}>
+              {line}
+            </Text>
+          ))}
+        </Card>
+      </Group>
+
+      <Group
+        header="Licence"
+        footer='Stoddle is free software. The name "Stoddle" and the logo are reserved trademarks.'
+      >
+        <Row title="Licence" value="AGPL-3.0-or-later" />
+        <Row
+          title="Source code"
+          value="GitHub"
+          chevron
+          accessibilityLabel="Source code on GitHub, opens in your browser"
+          onPress={() => {
+            Linking.openURL(SOURCE_URL).catch(() => {});
+          }}
+        />
+      </Group>
+
+      <Group header="Credits">
+        <Card>
+          <Text style={styles.text}>
+            Book details and covers from Open Library.
+          </Text>
+          <Text style={styles.text}>
+            Set in Literata and UnifrakturMaguntia.
+          </Text>
+          <Text style={styles.text}>Circle paintings:</Text>
+          <Text style={styles.small}>{PAINTINGS.join('\n')}</Text>
+        </Card>
+      </Group>
+    </SettingsPage>
+  );
+}
+
+const useStyles = makeStyles((colors, type) => ({
+  text: { ...type.subhead, color: colors.ink },
+  small: { ...type.footnote, color: colors.faded },
+}));

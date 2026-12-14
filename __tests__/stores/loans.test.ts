@@ -1,0 +1,596 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { deleteFriend, upsertFriend } from '../../src/data/friends';
+import { setBookLookup } from '../../src/data/bookLookup';
+import type { BookLookup } from '../../src/data/bookLookup';
+import { listCovers, putCover } from '../../src/data/library';
+import { getLoan, listLoans } from '../../src/data/loans';
+import { useAppearance } from '../../src/stores/appearance';
+import type { Db } from '../../src/data/schema';
+import { DAY_MS } from '../../src/domain/friends';
+import { decodeLoanSignal } from '../../src/domain/loans';
+import type { LoanEdition, LoanSignal } from '../../src/domain/loans';
+import { emptyDraft } from '../../src/domain/profiles';
+import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
+import type { FakeMeshService } from '../../src/mesh/FakeMeshService';
+import { persistIncomingDirect } from '../../src/stores/friends';
+import { useIdentity } from '../../src/stores/identity';
+import { saveSession, useLibrary } from '../../src/stores/library';
+import {
+  adoptScan,
+  attachLoans,
+  handleLoanSignal,
+  resetLoanResends,
+  useLoans,
+} from '../../src/stores/loans';
+import { useProfiles } from '../../src/stores/profiles';
+import { configureServices } from '../../src/stores/services';
+import { migratedMemoryDb } from '../../test-support/memoryDb';
+
+const settle = async () => {
+  for (let i = 0; i < 12; i++)
+    await new Promise<void>(r => setImmediate(() => r()));
+};
+
+let db: Db;
+let mesh: FakeMeshService;
+let sent: Array<{ peer: string; signal: LoanSignal | null }>;
+const loans = () => useLoans.getState();
+const library = () => useLibrary.getState();
+const initialIdentity = useIdentity.getState();
+const ANA = 'off1ana';
+const edition: LoanEdition = {
+  isbn: '9780141439549',
+  title: 'Middlemarch',
+  author: 'George Eliot',
+  totalPages: 880,
+  published: '2003',
+  publisher: 'Penguin',
+  coverId: 7,
+};
+
+async function befriend(address = ANA, lapses = Date.now() + 30 * DAY_MS) {
+  await upsertFriend(db, {
+    address,
+    profileId: useProfiles.getState().profiles[0].id,
+    days: 30,
+    since: 0,
+    lapsesAt: lapses,
+    lastReviewed: Date.now(),
+    state: 'active',
+    card: {
+      name: 'Ana',
+      handle: 'ana',
+      symbol: null,
+      colour: null,
+      about: null,
+      genres: [],
+      formats: [],
+      pace: null,
+      languages: [],
+      interests: [],
+      favourites: [],
+      pastNames: [],
+    },
+  });
+}
+
+async function ownedBook(): Promise<string> {
+  const added = await library().addBook({
+    title: 'Middlemarch',
+    author: 'George Eliot',
+    totalPages: 880,
+    status: 'want',
+  });
+  if (!added.ok) throw new Error('not added');
+  await db.execute('UPDATE books SET isbn = ? WHERE id = ?', [
+    edition.isbn,
+    added.id,
+  ]);
+  await library().setOwned(added.id, true);
+  await library().refresh();
+  return added.id;
+}
+
+const last = () => sent[sent.length - 1]?.signal;
+const offer = (id = 'L1'): LoanSignal => ({
+  rc: 'loan',
+  id,
+  t: 'offer',
+  edition,
+  returnBy: null,
+  from: { name: 'Ana' },
+});
+
+beforeEach(async () => {
+  db = await migratedMemoryDb();
+  mesh = new FakeMeshNetwork().createDevice('off1me');
+  configureServices({ mesh, db: Promise.resolve(db) });
+  useIdentity.setState(initialIdentity, true);
+  useProfiles.getState().reset();
+  library().forget();
+  loans().reset();
+  resetLoanResends();
+  await useIdentity.getState().bootstrap();
+  await useIdentity
+    .getState()
+    .completeOnboarding({ ...emptyDraft('Dev'), genres: [] });
+  await library().refresh();
+  attachLoans();
+  sent = [];
+  jest.spyOn(mesh, 'sendDirect').mockImplementation(async (peer, body) => {
+    sent.push({ peer, signal: decodeLoanSignal(body) });
+    return `id${sent.length}`;
+  });
+});
+
+describe('lender', () => {
+  test('lend → accept → progress → give back → got it back', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const lent = await loans().lend({
+      bookId,
+      friend: ANA,
+      returnBy: 123,
+      coverId: 7,
+    });
+    if (!lent.ok) throw new Error(lent.error);
+    expect(last()).toMatchObject({
+      t: 'offer',
+      returnBy: 123,
+      edition: { isbn: edition.isbn, coverId: 7 },
+    });
+    expect(loans().byBook(bookId)).toMatchObject({
+      state: 'offered',
+      peer: { name: 'Ana', address: ANA },
+    });
+
+    await handleLoanSignal(ANA, { rc: 'loan', id: lent.id, t: 'accept' }, 10);
+    const p = {
+      page: 40,
+      totalPages: 880,
+      status: 'reading' as const,
+      lastReadAt: 11,
+    };
+    await handleLoanSignal(
+      ANA,
+      { rc: 'loan', id: lent.id, t: 'progress', progress: p },
+      12,
+    );
+    expect(loans().byBook(bookId)).toMatchObject({
+      state: 'active',
+      progress: p,
+      progressAt: 12,
+    });
+
+    await handleLoanSignal(
+      ANA,
+      { rc: 'loan', id: lent.id, t: 'giveback', extras: { rating: 4 } },
+      13,
+    );
+    expect(loans().byBook(bookId)?.state).toBe('giving_back');
+    await loans().confirmGiveBack(lent.id, false);
+    expect(loans().byBook(bookId)?.state).toBe('giving_back');
+    await loans().confirmGiveBack(lent.id, true);
+    expect(loans().byBook(bookId)).toMatchObject({
+      state: 'returned',
+      extras: { rating: 4 },
+    });
+    expect(last()).toEqual({ rc: 'loan', id: lent.id, t: 'returned' });
+  });
+
+  test('lend refuses an unowned book, a non-friend, and a second open loan', async () => {
+    const bookId = await ownedBook();
+    expect(await loans().lend({ bookId, friend: ANA, returnBy: null })).toEqual(
+      { ok: false, error: 'NOT_FRIEND' },
+    );
+    await befriend();
+    await library().setOwned(bookId, false);
+    expect(await loans().lend({ bookId, friend: ANA, returnBy: null })).toEqual(
+      { ok: false, error: 'NOT_OWNED' },
+    );
+    await library().setOwned(bookId, true);
+    expect(
+      (await loans().lend({ bookId, friend: ANA, returnBy: null })).ok,
+    ).toBe(true);
+    expect(await loans().lend({ bookId, friend: ANA, returnBy: null })).toEqual(
+      { ok: false, error: 'ALREADY_LENT' },
+    );
+  });
+
+  test('withdraw an offer; mark returned any time', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const a = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!a.ok) throw new Error();
+    await loans().withdraw(a.id);
+    expect(last()).toMatchObject({ t: 'withdraw' });
+    const b = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!b.ok) throw new Error();
+    await handleLoanSignal(ANA, { rc: 'loan', id: b.id, t: 'accept' }, 1);
+    await loans().markReturned(b.id);
+    expect((await getLoan(db, b.id))?.state).toBe('returned');
+    expect(last()).toMatchObject({ t: 'returned' });
+  });
+
+  test('signals from anyone but the peer are dropped', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error();
+    await handleLoanSignal(
+      'off1eve',
+      { rc: 'loan', id: lent.id, t: 'accept' },
+      1,
+    );
+    expect(loans().byBook(bookId)?.state).toBe('offered');
+  });
+
+  test('a blocked peer’s signals are dropped', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error();
+    await db.execute(
+      'INSERT INTO blocked_peers (address, blocked_at) VALUES (?, ?)',
+      [ANA, 1],
+    );
+    const body = JSON.stringify({ rc: 'loan', id: lent.id, t: 'accept' });
+    expect(
+      await persistIncomingDirect({
+        messageId: 'm1',
+        sender: ANA,
+        body,
+        ts: 1,
+      }),
+    ).toBe(false);
+    await settle();
+    expect((await getLoan(db, lent.id))?.state).toBe('offered');
+  });
+
+  test('a loan keeps working after the friendship ends', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error();
+    await handleLoanSignal(ANA, { rc: 'loan', id: lent.id, t: 'accept' }, 1);
+    await deleteFriend(db, ANA);
+    const p = {
+      page: 5,
+      totalPages: 880,
+      status: 'reading' as const,
+      lastReadAt: 2,
+    };
+    await handleLoanSignal(
+      ANA,
+      { rc: 'loan', id: lent.id, t: 'progress', progress: p },
+      3,
+    );
+    expect(loans().byBook(bookId)).toMatchObject({
+      progress: p,
+      peer: { name: 'Ana' },
+    });
+  });
+
+  test('meeting again resends the offer', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error();
+    sent = [];
+    mesh.emit({ type: 'neighbor_seen', address: ANA });
+    await settle();
+    expect(sent).toEqual([
+      {
+        peer: ANA,
+        signal: expect.objectContaining({ t: 'offer', id: lent.id }),
+      },
+    ]);
+    // In and out of range again within ten minutes: nothing more (2026-12-05).
+    sent = [];
+    mesh.emit({ type: 'neighbor_seen', address: ANA });
+    await settle();
+    expect(sent).toEqual([]);
+  });
+});
+
+describe('borrower', () => {
+  test('an offer from a friend waits; one from a stranger is dropped', async () => {
+    await handleLoanSignal('off1eve', offer('X'), 1);
+    expect(await listLoans(db)).toEqual([]);
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    expect(loans().incoming()).toEqual([
+      expect.objectContaining({ id: 'L1', state: 'offered' }),
+    ]);
+  });
+
+  test('accept adds the book at Reading, tagged with its edition', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    expect(sent.map(x => x.signal?.t)).toEqual(['accept', 'progress']);
+    const loan = (await getLoan(db, 'L1'))!;
+    const book = library().books.find(b => b.id === loan.bookId)!;
+    expect(book).toMatchObject({
+      title: 'Middlemarch',
+      status: 'reading',
+      isbn: edition.isbn,
+      owned: false,
+    });
+  });
+
+  test('accept reuses my own entry and keeps its rating and sessions', async () => {
+    await befriend();
+    const added = await library().addBook({
+      title: 'middlemarch',
+      author: 'George Eliot',
+      totalPages: 880,
+      status: 'reading',
+    });
+    if (!added.ok) throw new Error();
+    await library().finish(added.id, { rating: 4, review: 'Lovely' });
+    await library().move(added.id, 'want');
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    expect(library().books).toHaveLength(1);
+    expect((await getLoan(db, 'L1'))?.bookId).toBe(added.id);
+    expect(library().books[0]).toMatchObject({
+      status: 'reading',
+      rating: 4,
+      review: 'Lovely',
+    });
+  });
+
+  test('reading sends progress to the lender', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    const bookId = (await getLoan(db, 'L1'))!.bookId;
+    sent = [];
+    await saveSession(bookId, {
+      id: 's1',
+      startPage: 0,
+      endPage: 30,
+      minutes: 20,
+      endedAt: 1000,
+      source: 'manual',
+    });
+    await settle();
+    expect(sent.at(-1)?.signal).toMatchObject({
+      t: 'progress',
+      progress: { page: 30, totalPages: 880 },
+    });
+  });
+
+  test('give back sends only what I ticked', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    const bookId = (await getLoan(db, 'L1'))!.bookId;
+    await library().finish(bookId, { rating: 5, review: 'Wonderful' });
+    await loans().giveBack('L1', {
+      rating: true,
+      review: false,
+      quotes: false,
+      notes: false,
+      words: false,
+    });
+    expect(last()).toEqual({
+      rc: 'loan',
+      id: 'L1',
+      t: 'giveback',
+      extras: { rating: 5 },
+    });
+    expect((await getLoan(db, 'L1'))?.state).toBe('giving_back');
+  });
+
+  test('returned: my logs stay, and I choose what happens to the book', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    const bookId = (await getLoan(db, 'L1'))!.bookId;
+    await saveSession(bookId, {
+      id: 's1',
+      startPage: 0,
+      endPage: 30,
+      minutes: 20,
+      endedAt: 1000,
+      source: 'manual',
+    });
+    await handleLoanSignal(ANA, { rc: 'loan', id: 'L1', t: 'returned' }, 9);
+    expect(loans().needsAfterReturn()).toEqual([
+      expect.objectContaining({ id: 'L1' }),
+    ]);
+    await loans().afterReturn('L1', 'dnf');
+    expect(library().books[0]).toMatchObject({
+      status: 'dnf',
+      stoppedPage: 30,
+    });
+    expect(library().sessions).toHaveLength(1);
+    expect(loans().needsAfterReturn()).toEqual([]);
+  });
+});
+
+describe('cover', () => {
+  const JPEG = 'data:image/jpeg;base64,QUJD';
+
+  test('the lender sends the cover once accepted, with progress', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    await putCover(db, bookId, JPEG);
+    await library().refresh();
+    const files: Array<[string, string, string]> = [];
+    jest
+      .spyOn(mesh, 'sendFile')
+      .mockImplementation(async (peer, base64, name) => {
+        files.push([peer, base64, name]);
+        return 'file-1';
+      });
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error();
+    expect(files).toEqual([]);
+    await handleLoanSignal(ANA, { rc: 'loan', id: lent.id, t: 'accept' }, 1);
+    await settle();
+    expect(files).toEqual([[ANA, 'QUJD', `${lent.id}.jpg`]]);
+    mesh.emit({ type: 'file_progress', fileId: 'file-1', percentage: 60 });
+    expect(loans().coverProgress[lent.id]).toBe(60);
+  });
+
+  async function borrowed(): Promise<string> {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    return (await getLoan(db, 'L1'))!.bookId;
+  }
+
+  test('the borrower keeps the cover from the lender, and nobody else’s', async () => {
+    const bookId = await borrowed();
+    mesh.emit({
+      type: 'file_received',
+      fileId: 'f',
+      sender: 'off1eve',
+      fileName: 'L1.jpg',
+      base64: 'RVZF',
+    });
+    await settle();
+    expect((await listCovers(db))[bookId]).toBeUndefined();
+    mesh.emit({
+      type: 'file_received',
+      fileId: 'f',
+      sender: ANA,
+      fileName: 'L1.jpg',
+      base64: 'QUJD',
+    });
+    await settle();
+    expect((await listCovers(db))[bookId]).toBe(JPEG);
+  });
+
+  test('a failed cover is fetched by its id only when lookups are always allowed', async () => {
+    const cover = jest.fn(async () => JPEG);
+    setBookLookup({ online: async () => true, cover } as unknown as BookLookup);
+    const bookId = await borrowed();
+    await useAppearance.getState().setInternet('never');
+    mesh.emit({
+      type: 'file_receive_failed',
+      fileId: 'f',
+      sender: ANA,
+      fileName: 'L1.jpg',
+      reason: 'x',
+    });
+    await settle();
+    expect(cover).not.toHaveBeenCalled();
+    await useAppearance.getState().setInternet('always');
+    mesh.emit({
+      type: 'file_receive_failed',
+      fileId: 'f',
+      sender: ANA,
+      fileName: 'L1.jpg',
+      reason: 'x',
+    });
+    await settle();
+    expect(cover).toHaveBeenCalledWith(7);
+    expect((await listCovers(db))[bookId]).toBe(JPEG);
+  });
+});
+
+test('a lent cover never replaces a cover the borrower already has', async () => {
+  await befriend();
+  const added = await library().addBook({
+    title: 'Middlemarch',
+    author: 'George Eliot',
+    totalPages: 880,
+    status: 'want',
+  });
+  if (!added.ok) throw new Error();
+  await putCover(db, added.id, 'data:image/jpeg;base64,TUlORQ==');
+  await library().refresh();
+  await handleLoanSignal(ANA, offer(), 1);
+  await loans().accept('L1');
+  mesh.emit({
+    type: 'file_received',
+    fileId: 'f',
+    sender: ANA,
+    fileName: 'L1.jpg',
+    base64: 'QUJD',
+  });
+  await settle();
+  expect((await listCovers(db))[added.id]).toBe(
+    'data:image/jpeg;base64,TUlORQ==',
+  );
+});
+
+test('adoptScan gives a book the scanned ISBN and marks it owned, keeping its log', async () => {
+  const added = await library().addBook({
+    title: 'Middlemarch',
+    author: 'George Eliot',
+    totalPages: 880,
+    status: 'reading',
+  });
+  if (!added.ok) throw new Error();
+  await saveSession(added.id, {
+    id: 's1',
+    startPage: 0,
+    endPage: 30,
+    minutes: 20,
+    endedAt: 1000,
+    source: 'manual',
+  });
+  await adoptScan(added.id, edition.isbn);
+  expect(library().books[0]).toMatchObject({
+    id: added.id,
+    isbn: edition.isbn,
+    owned: true,
+    status: 'reading',
+  });
+  expect(library().sessions).toHaveLength(1);
+});
+
+test('a lost accept still starts the loan and sends the cover', async () => {
+  await befriend();
+  const bookId = await ownedBook();
+  await putCover(db, bookId, 'data:image/jpeg;base64,QUJD');
+  await library().refresh();
+  const files = jest
+    .spyOn(mesh, 'sendFile')
+    .mockImplementation(async () => 'f1');
+  const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+  if (!lent.ok) throw new Error();
+  const p = {
+    page: 3,
+    totalPages: 880,
+    status: 'reading' as const,
+    lastReadAt: 1,
+  };
+  await handleLoanSignal(
+    ANA,
+    { rc: 'loan', id: lent.id, t: 'progress', progress: p },
+    2,
+  );
+  expect(loans().byBook(bookId)?.state).toBe('active');
+  expect(files).toHaveBeenCalledTimes(1);
+});
+
+test('lend refuses a book with no page count', async () => {
+  await befriend();
+  const bookId = await ownedBook();
+  await db.execute('UPDATE books SET total_pages = 0 WHERE id = ?', [bookId]);
+  await library().refresh();
+  expect(await loans().lend({ bookId, friend: ANA, returnBy: null })).toEqual({
+    ok: false,
+    error: 'NO_PAGES',
+  });
+});
+
+test('marking an unaccepted offer returned withdraws it, in one write', async () => {
+  await befriend();
+  const bookId = await ownedBook();
+  const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+  if (!lent.ok) throw new Error();
+  const states: string[] = [];
+  const stop = useLoans.subscribe(s => states.push(s.loans[0]?.state ?? ''));
+  await loans().markReturned(lent.id);
+  stop();
+  expect(states).not.toContain('returned');
+  expect((await getLoan(db, lent.id))?.state).toBe('withdrawn');
+  expect(last()).toMatchObject({ t: 'withdraw' });
+});

@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** The Circles tab: your circles, and each circle's own pages stacked on top. */
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import { useNavigationStyles } from '../../ui/navigation';
+import { AddCircleBookScreen } from '../circle/AddCircleBookScreen';
+import { CircleCodeScreen } from '../circle/CircleCodeScreen';
+import { CircleChatScreen } from '../circle/CircleChatScreen';
+import { CircleScreen } from '../circle/CircleScreen';
+import { InviteScreen } from '../circle/InviteScreen';
+import { MembersScreen } from '../circle/MembersScreen';
+import { CreateCircleScreen } from '../home/CreateCircleScreen';
+import { HomeScreen } from '../home/HomeScreen';
+import { JoinCircleScreen } from '../home/JoinCircleScreen';
+
+export type CirclesParams = {
+  CirclesList: undefined;
+  CreateCircle: undefined;
+  JoinCircle: undefined;
+  /** A circle as a group chat. With a `bookId`, it opens on that book and its chat. */
+  CircleHome: { bookId?: string } | undefined;
+  /** Circle info, as a group's info in Messages: members, code, leaderboard, details, Leave. */
+  CircleInfo: undefined;
+  /** With a `bookId`, edits that book instead. */
+  AddCircleBook: { bookId?: string } | undefined;
+  Members: undefined;
+  Invite: undefined;
+  CircleCode: undefined;
+};
+
+const Stack = createNativeStackNavigator<CirclesParams>();
+
+export function CirclesNavigator() {
+  const { stackScreenOptions, solidHeader } = useNavigationStyles();
+  return (
+    <Stack.Navigator screenOptions={stackScreenOptions}>
+      <Stack.Screen
+        name="CirclesList"
+        component={HomeScreen}
+        options={{ title: 'Circles' }}
+      />
+      <Stack.Screen
+        name="CreateCircle"
+        component={CreateCircleScreen}
+        options={{ ...solidHeader, title: 'New circle' }}
+      />
+      <Stack.Screen
+        name="JoinCircle"
+        component={JoinCircleScreen}
+        options={{ ...solidHeader, title: 'Join a circle' }}
+      />
+      <Stack.Screen
+        name="CircleHome"
+        component={CircleChatScreen}
+        options={{ title: 'Circle' }}
+      />
+      <Stack.Screen
+        name="CircleInfo"
+        component={CircleScreen}
+        options={{ title: 'Circle info' }}
+      />
+      <Stack.Screen
+        name="AddCircleBook"
+        component={AddCircleBookScreen}
+        options={{ ...solidHeader, title: 'Add a book' }}
+      />
+      <Stack.Screen
+        name="Members"
+        component={MembersScreen}
+        options={{ title: 'Members' }}
+      />
+      <Stack.Screen
+        name="Invite"
+        component={InviteScreen}
+        options={{ ...solidHeader, title: 'Invite a friend' }}
+      />
+      <Stack.Screen
+        name="CircleCode"
+        component={CircleCodeScreen}
+        options={{ title: 'Circle code' }}
+      />
+    </Stack.Navigator>
+  );
+}

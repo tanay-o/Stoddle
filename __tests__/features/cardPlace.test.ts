@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  CARD_GAP,
+  CARD_MAX_SHARE,
+  CARD_MAX_WIDTH,
+  cardPlace,
+} from '../../src/features/walkthrough/cardPlace';
+import { radius, spacing } from '../../src/ui/theme';
+
+const WINDOW = { width: 390, height: 844 };
+const INSETS = { top: 47, bottom: 34 };
+
+test('no hole: no place, the card is centred', () => {
+  expect(cardPlace(null, WINDOW, INSETS)).toBeNull();
+});
+
+test('a hole at the bottom puts the card just above it', () => {
+  const hole = { x: 88, y: 652, width: 141, height: 110 };
+  const place = cardPlace(hole, WINDOW, INSETS);
+  expect(place?.side).toBe('above');
+  expect(place?.bottom).toBe(WINDOW.height - hole.y + CARD_GAP);
+  expect(place?.top).toBeUndefined();
+  expect(place?.maxHeight).toBe(
+    Math.min(
+      WINDOW.height * CARD_MAX_SHARE,
+      hole.y - CARD_GAP - INSETS.top - spacing.md,
+    ),
+  );
+});
+
+test('a hole near the top puts the card just below it', () => {
+  const hole = { x: 8, y: 150, width: 374, height: 76 };
+  const place = cardPlace(hole, WINDOW, INSETS);
+  expect(place?.side).toBe('below');
+  expect(place?.top).toBe(226 + CARD_GAP);
+  expect(place?.bottom).toBeUndefined();
+});
+
+test('a hole in the middle goes below while a card fits there', () => {
+  const hole = { x: 8, y: 422, width: 374, height: 52 };
+  const place = cardPlace(hole, WINDOW, INSETS);
+  expect(place?.side).toBe('below');
+  expect(place?.top).toBe(474 + CARD_GAP);
+});
+
+test('the card is centred on the hole and the tail points at its centre', () => {
+  const hole = { x: 155, y: 730, width: 80, height: 80 };
+  const place = cardPlace(hole, WINDOW, INSETS);
+  expect(place?.width).toBe(CARD_MAX_WIDTH);
+  expect(place?.left).toBe((WINDOW.width - CARD_MAX_WIDTH) / 2);
+  expect((place?.left ?? 0) + (place?.tailX ?? 0)).toBe(195);
+});
+
+test('a hole by the edge keeps the card in the gutter and the tail off its corner', () => {
+  const hole = { x: 0, y: 700, width: 40, height: 40 };
+  const place = cardPlace(hole, WINDOW, INSETS);
+  expect(place?.left).toBe(spacing.md);
+  expect(place?.tailX).toBe(radius.lg);
+  const right = cardPlace({ ...hole, x: 350 }, WINDOW, INSETS);
+  expect((right?.left ?? 0) + (right?.width ?? 0)).toBe(
+    WINDOW.width - spacing.md,
+  );
+  expect(right?.tailX).toBe((right?.width ?? 0) - radius.lg);
+});
+
+test('a narrow window narrows the card to the gutters', () => {
+  const place = cardPlace(
+    { x: 100, y: 100, width: 40, height: 40 },
+    { width: 320, height: 568 },
+    { top: 20, bottom: 0 },
+  );
+  expect(place?.width).toBe(320 - 2 * spacing.md);
+});
+
+test('a tall window caps the card at its share of the height', () => {
+  const place = cardPlace(
+    { x: 100, y: 40, width: 40, height: 40 },
+    { width: 390, height: 2000 },
+    INSETS,
+  );
+  expect(place?.side).toBe('below');
+  expect(place?.maxHeight).toBe(2000 * CARD_MAX_SHARE);
+});
+
+test('little room on both sides picks the roomier one', () => {
+  const window = { width: 390, height: 400 };
+  const above = cardPlace(
+    { x: 100, y: 250, width: 40, height: 60 },
+    window,
+    INSETS,
+  );
+  expect(above?.side).toBe('above');
+  const below = cardPlace(
+    { x: 100, y: 80, width: 40, height: 60 },
+    window,
+    INSETS,
+  );
+  expect(below?.side).toBe('below');
+});

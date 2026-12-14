@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Where a walkthrough card goes: right next to its hole, on the side with room, with a small tail
+ * pointing at the hole's centre. Pure layout sums, so they are tested on their own.
+ */
+import { radius, spacing } from '../../ui/theme';
+import type { Rect } from './targets';
+
+/** The card's widest, in points. */
+export const CARD_MAX_WIDTH = 320;
+/** At Larger Text the card scrolls inside itself past this share of the window. */
+export const CARD_MAX_SHARE = 0.6;
+/** Below the hole is used whenever this much room is left there. */
+export const CARD_MIN_HEIGHT = 160;
+/** Between the hole's edge and the card's; the tail sits in it. */
+export const CARD_GAP = spacing.row;
+/** The tail's square, turned 45°: about 8 pt of it shows past the card's edge. */
+export const TAIL_SIZE = 16;
+
+export interface CardPlace {
+  side: 'above' | 'below';
+  left: number;
+  width: number;
+  /** Set when the card sits below the hole: its top edge. */
+  top?: number;
+  /** Set when the card sits above the hole: its bottom edge's distance from the window's bottom. */
+  bottom?: number;
+  maxHeight: number;
+  /** The tail's centre, from the card's left edge. */
+  tailX: number;
+}
+
+export function cardWidth(windowWidth: number): number {
+  return Math.min(CARD_MAX_WIDTH, windowWidth - 2 * spacing.md);
+}
+
+/** Null when there is no hole: the card is centred. */
+export function cardPlace(
+  hole: Rect | null,
+  window: { width: number; height: number },
+  insets: { top: number; bottom: number },
+): CardPlace | null {
+  if (hole === null) return null;
+  const width = cardWidth(window.width);
+  const cap = window.height * CARD_MAX_SHARE;
+  const centreX = hole.x + hole.width / 2;
+  const left = Math.max(
+    spacing.md,
+    Math.min(window.width - spacing.md - width, centreX - width / 2),
+  );
+  const tailX = Math.max(
+    radius.lg,
+    Math.min(width - radius.lg, centreX - left),
+  );
+  const holeBottom = hole.y + hole.height;
+  const roomBelow =
+    window.height - insets.bottom - spacing.md - (holeBottom + CARD_GAP);
+  const roomAbove = hole.y - CARD_GAP - (insets.top + spacing.md);
+  if (roomBelow >= CARD_MIN_HEIGHT || roomBelow >= roomAbove) {
+    return {
+      side: 'below',
+      left,
+      width,
+      top: holeBottom + CARD_GAP,
+      maxHeight: Math.max(0, Math.min(cap, roomBelow)),
+      tailX,
+    };
+  }
+  return {
+    side: 'above',
+    left,
+    width,
+    bottom: window.height - hole.y + CARD_GAP,
+    maxHeight: Math.max(0, Math.min(cap, roomAbove)),
+    tailX,
+  };
+}

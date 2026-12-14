@@ -1,0 +1,1011 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import React from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { setBookLookup } from '../../src/data/bookLookup';
+import type { BookLookup } from '../../src/data/bookLookup';
+import type { LibraryBook } from '../../src/domain/library';
+import {
+  BookScreen,
+  resetBookViewLookups,
+} from '../../src/features/log/BookScreen';
+import { useAppearance } from '../../src/stores/appearance';
+import { useLibrary } from '../../src/stores/library';
+import { useBloom } from '../../src/stores/bloom';
+import { useUnlocks } from '../../src/stores/unlocks';
+import { useLists } from '../../src/stores/lists';
+import { useLogPage } from '../../src/stores/logPage';
+import { MEASURE_GIVE_UP_MS } from '../../src/ui/measure';
+import {
+  DialPageGemsProvider,
+  useCurrentPageGems,
+} from '../../src/features/dialPageGems';
+import { Alert, Dimensions, Pressable, StyleSheet } from 'react-native';
+import { NEW_MEMORY } from '../../src/domain/walkthroughs';
+import { useWalkthroughs } from '../../src/stores/walkthroughs';
+import { useKeyboardState } from 'react-native-keyboard-controller';
+import { fitCover } from '../../src/domain/coverFlight';
+import { coverSizes, spacing } from '../../src/ui/theme';
+
+/** Stands in for the dial: draws the gems the screen hands it, as buttons. */
+function GemsProbe() {
+  const page = useCurrentPageGems();
+  return (
+    <>
+      {page?.gems.map(gem => (
+        <Pressable
+          key={gem.key}
+          testID="page-gem"
+          accessibilityRole="button"
+          accessibilityLabel={gem.label}
+          onPress={gem.onPress}
+        />
+      ))}
+    </>
+  );
+}
+
+const navigate = jest.fn();
+const popTo = jest.fn();
+
+const book = (id: string, over: Partial<LibraryBook> = {}): LibraryBook => ({
+  id,
+  isbn: null,
+  title: `Book ${id}`,
+  author: 'Someone',
+  totalPages: 300,
+  binding: 'oxblood',
+  status: 'reading',
+  addedAt: 1,
+  finishedAt: null,
+  pageFloor: 0,
+  startedAt: null,
+  rating: null,
+  review: null,
+  stoppedPage: null,
+  dnfReason: null,
+  importKey: null,
+  ...over,
+});
+
+async function renderBook(id: string, parent?: { navigate: jest.Mock }) {
+  return renderBookWith(id, {}, parent);
+}
+
+async function renderBookWith(
+  id: string,
+  params: { unlock?: boolean },
+  parent?: { navigate: jest.Mock },
+) {
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <GestureHandlerRootView>
+        <DialPageGemsProvider>
+          <BookScreen
+            navigation={
+              {
+                navigate,
+                popTo,
+                canGoBack: () => true,
+                goBack: jest.fn(),
+                getParent: () => parent,
+                addListener: () => () => {},
+                dispatch: jest.fn(),
+              } as any
+            }
+            route={{ params: { id, ...params } } as any}
+          />
+          <GemsProbe />
+        </DialPageGemsProvider>
+      </GestureHandlerRootView>
+    </SafeAreaProvider>,
+  );
+  // The cover lands (here, without a flight: tests can't measure) before its circles take taps.
+  await act(
+    () =>
+      new Promise<void>(done => setTimeout(done, 2 * MEASURE_GIVE_UP_MS + 50)),
+  );
+}
+
+const openTab = async (name: string) =>
+  await act(() => fireEvent.press(screen.getByRole('tab', { name })));
+
+/** Opens the book's Edit menu and chooses one of its choices, which waits for the menu to go. */
+async function choose(title: string, bookTitle = 'Book r1') {
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: `Edit ${bookTitle}` })),
+  );
+  // The menu's choice: the last match, since Log reading is a gem too.
+  await act(() =>
+    fireEvent.press(screen.getAllByRole('button', { name: title }).at(-1)!),
+  );
+  await act(() => new Promise<void>(done => setTimeout(done, 400)));
+}
+
+jest.mock('../../src/features/photoPicker', () => ({
+  choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
+  photoErrorCode: () => 'other',
+}));
+
+let editBook: jest.Mock;
+let fetchDetails: jest.Mock;
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  resetBookViewLookups();
+  useUnlocks.getState().reset();
+  // 20 Bloom: one cover to unlock.
+  useBloom.setState({ balance: 20 });
+  editBook = jest.fn(async () => ({ ok: true }));
+  fetchDetails = jest.fn(async () => true);
+  useAppearance.setState({ internet: 'always' });
+  useLibrary.setState({
+    books: [book('r1'), book('f1', { status: 'finished', rating: 4 })],
+    sessions: [],
+    links: [],
+    covers: { r1: 'data:image/jpeg;base64,/9j/MINE' },
+    details: {},
+    selectedId: 'r1',
+    loaded: true,
+    editBook,
+    fetchDetails,
+    detailsFetching: {},
+    detailsFailed: {},
+    select: (id: string) => useLibrary.setState({ selectedId: id }),
+  });
+});
+
+test('no buttons float round the cover: a book you are reading keeps its choices in Edit', async () => {
+  await renderBook('r1');
+  expect(screen.queryByRole('button', { name: 'Mark as Finished' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Other covers' })).toBeNull();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Edit Book r1' })),
+  );
+  // Log reading is both a gem and, in a menu's Title Case, a choice in the menu.
+  expect(screen.getByRole('button', { name: 'Log reading' })).toBeTruthy();
+  for (const title of [
+    'Log Reading',
+    'Mark as Finished',
+    'Edit Book',
+    'Move To…',
+    'Add to List…',
+    'Remove from Library',
+  ])
+    expect(screen.getByRole('button', { name: title })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Get details' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Other covers' })).toBeNull();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' })),
+  );
+
+  await choose('Log Reading');
+  expect(useLibrary.getState().selectedId).toBe('r1');
+  // Log reading opens in place over the book view, with no trip back to Log.
+  expect(useLogPage.getState().open?.bookId).toBe('r1');
+  expect(popTo).not.toHaveBeenCalled();
+  useLogPage.setState({ open: null });
+  await choose('Edit Book');
+  expect(navigate).toHaveBeenCalledWith('EditBook', { id: 'r1' });
+});
+
+test('Fetch Details Again sits in the Edit menu, as the Internet setting allows', async () => {
+  setBookLookup({ online: async () => true } as unknown as BookLookup);
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await renderBook('r1');
+  await choose('Fetch Details Again');
+  expect(fetchDetails).toHaveBeenCalledWith('r1');
+  expect(alert).toHaveBeenCalledWith('Details Updated');
+  alert.mockRestore();
+});
+
+test('with lookups off, the Edit menu has no Fetch Details Again', async () => {
+  useAppearance.setState({ internet: 'never' });
+  await renderBook('r1');
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Edit Book r1' })),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Fetch Details Again' }),
+  ).toBeNull();
+});
+
+/** Taps the large cover; it opens once it has measured where it sits (here, never: it gives up). */
+async function tapCover(cover: ReturnType<typeof screen.getByLabelText>) {
+  await act(() => cover.props.onAccessibilityTap());
+  await act(
+    () => new Promise<void>(done => setTimeout(done, MEASURE_GIVE_UP_MS + 50)),
+  );
+}
+
+test('tapping the cover shows it on its own, as large as fits, and opens no menu', async () => {
+  await renderBook('r1');
+  expect(screen.queryByTestId('cover-display')).toBeNull();
+  const cover = screen.getByLabelText('Book r1, cover');
+  expect(cover.props.accessibilityHint).toBe('Shows it full size');
+  await tapCover(cover);
+  expect(screen.getByTestId('cover-display')).toBeTruthy();
+  // The whole window inside the safe area (none here): the dial and the gems step away.
+  const window = Dimensions.get('window');
+  const fit = fitCover(
+    {
+      width: window.width,
+      height: window.height - spacing.md,
+    },
+    coverSizes.large.width / coverSizes.large.height,
+    spacing.md,
+  );
+  const box = StyleSheet.flatten(
+    screen.getByTestId('cover-display-box').props.style,
+  );
+  expect(box).toMatchObject({
+    left: fit.x,
+    top: fit.y,
+    width: fit.width,
+    height: fit.height,
+  });
+  expect(fit.width).toBeGreaterThan(coverSizes.large.width);
+  expect(screen.queryByRole('button', { name: 'Edit Book' })).toBeNull();
+});
+
+test('tapping the full-size cover again puts it back', async () => {
+  await renderBook('r1');
+  await tapCover(screen.getByLabelText('Book r1, cover'));
+  expect(screen.getByTestId('cover-display')).toBeTruthy();
+  await act(() =>
+    fireEvent.press(
+      screen.getByRole('button', { name: 'Book r1, cover, full size' }),
+    ),
+  );
+  await act(() => new Promise<void>(done => setTimeout(done, 600)));
+  expect(screen.queryByTestId('cover-display')).toBeNull();
+});
+
+test('a finished book offers a re-read and its rating, not logging', async () => {
+  await renderBook('f1');
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Edit Book f1' })),
+  );
+  expect(screen.getByRole('button', { name: 'Read It Again' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Your Rating' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Log reading' })).toBeNull();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Cancel' })),
+  );
+  // The rating shows with the details.
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Book details' })),
+  );
+  expect(screen.getByText('4 stars')).toBeTruthy();
+});
+
+test('with lookups off in Settings, opening a book sends nothing', async () => {
+  useAppearance.setState({ internet: 'never' });
+  const online = jest.fn(async () => true);
+  setBookLookup({ online } as unknown as BookLookup);
+  await renderBook('r1');
+  await act(() => new Promise<void>(done => setTimeout(done, 50)));
+  expect(online).not.toHaveBeenCalled();
+  expect(fetchDetails).not.toHaveBeenCalled();
+});
+
+test('a book without its details fetches them, and its editions, the first time it opens', async () => {
+  setBookLookup({ online: async () => true } as unknown as BookLookup);
+  await renderBook('r1');
+  await act(() => new Promise<void>(done => setTimeout(done, 50)));
+  expect(fetchDetails).toHaveBeenCalledWith('r1');
+  await cleanup();
+  await renderBook('r1');
+  await act(() => new Promise<void>(done => setTimeout(done, 50)));
+  expect(fetchDetails).toHaveBeenCalledTimes(1);
+});
+
+test('a book that already has its details and editions fetches nothing', async () => {
+  const online = jest.fn(async () => true);
+  setBookLookup({ online } as unknown as BookLookup);
+  useLibrary.setState({
+    details: {
+      r1: {
+        publisher: null,
+        published: null,
+        subjects: [],
+        description: null,
+        fetchedAt: 1,
+      },
+    },
+  });
+  useUnlocks.setState({
+    editions: { r1: [{ editionKey: 'k', coverId: 1, year: null }] },
+  });
+  await renderBook('r1');
+  await act(() => new Promise<void>(done => setTimeout(done, 50)));
+  expect(fetchDetails).not.toHaveBeenCalled();
+});
+
+test('leaving waits for the cover to go back, then leaves', async () => {
+  const listeners: Record<string, (event: any) => void> = {};
+  const dispatch = jest.fn();
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <GestureHandlerRootView>
+        <BookScreen
+          navigation={
+            {
+              navigate,
+              popTo,
+              canGoBack: () => true,
+              goBack: jest.fn(),
+              dispatch,
+              addListener: (name: string, fn: (event: any) => void) => {
+                listeners[name] = fn;
+                return () => {};
+              },
+            } as any
+          }
+          route={{ params: { id: 'r1', from: null } } as any}
+        />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>,
+  );
+  const preventDefault = jest.fn();
+  const action = { type: 'GO_BACK' };
+  await act(() => listeners.beforeRemove({ preventDefault, data: { action } }));
+  expect(preventDefault).toHaveBeenCalled();
+  expect(dispatch).not.toHaveBeenCalled();
+  await waitFor(() => expect(dispatch).toHaveBeenCalledWith(action), {
+    timeout: 2000,
+  });
+});
+
+/** The box the flying cover lands in: the large cover's own place, not the padded row round it. */
+const landingBox = () => {
+  const place = screen.getByTestId('cover-place');
+  const style = StyleSheet.flatten(place.props.style);
+  return { width: style.width, height: style.height };
+};
+
+test('the cover flies into a box the size of the large cover, so it lands centred', async () => {
+  await renderBook('r1');
+  expect(landingBox()).toEqual({ width: 180, height: 264 });
+});
+
+describe('the editions carousel', () => {
+  const editions = [
+    { editionKey: 'e1', coverId: 11, year: 1965 },
+    { editionKey: 'e2', coverId: 12, year: null },
+  ];
+  const DETAILS = {
+    publisher: null,
+    published: null,
+    subjects: [],
+    description: null,
+    fetchedAt: 1,
+  };
+  const MINE = 'data:image/jpeg;base64,/9j/MINE';
+  const turn = (by: 'increment' | 'decrement') =>
+    act(() =>
+      fireEvent(
+        screen.getByLabelText('Editions of Book r1'),
+        'accessibilityAction',
+        {
+          nativeEvent: { actionName: by },
+        },
+      ),
+    );
+
+  beforeEach(() => {
+    useLibrary.setState({ details: { r1: DETAILS } });
+    useUnlocks.setState({
+      loaded: true,
+      editions: { r1: editions },
+      unlocks: [
+        {
+          bookId: 'r1',
+          coverId: null,
+          tier: null,
+          readNumber: 1,
+          unlockedAt: 0,
+          image: MINE,
+        },
+        {
+          bookId: 'r1',
+          coverId: 12,
+          tier: 'rare',
+          readNumber: 1,
+          unlockedAt: 5,
+          image: 'data:image/jpeg;base64,/9j/C12',
+        },
+      ],
+    });
+  });
+
+  test('it opens on the cover the book wears, in the middle, says which edition, and what an unlock costs', async () => {
+    await renderBook('r1');
+    expect(screen.getByText('Edition 2 of 3')).toBeTruthy();
+    expect(screen.getByText('Unlock for 20 Bloom')).toBeTruthy();
+    expect(screen.queryByText('or 40 for better odds')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+  });
+
+  test('it still opens on the worn cover when the unlocks load after it opens', async () => {
+    const all = useUnlocks.getState().unlocks;
+    useUnlocks.setState({ loaded: false, unlocks: [] });
+    await renderBook('r1');
+    expect(screen.queryByLabelText('Editions of Book r1')).toBeNull();
+    await act(() => useUnlocks.setState({ loaded: true, unlocks: all }));
+    expect(screen.getByText('Edition 2 of 3')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+  });
+
+  test('scrolling down tells about the book, then the cover in the middle', async () => {
+    useUnlocks.setState({
+      editions: {
+        r1: [
+          {
+            editionKey: 'e1',
+            coverId: 11,
+            year: 1965,
+            publisher: 'Chilton',
+            language: 'eng',
+            pages: 412,
+            isbn: '9780801950773',
+          },
+          { editionKey: 'e2', coverId: 12, year: null },
+        ],
+      },
+    });
+    await renderBook('r1');
+    await openTab('Cover');
+    expect(screen.getByText('Your cover')).toBeTruthy();
+    expect(screen.getByText('Came with the book')).toBeTruthy();
+    await turn('decrement');
+    expect(screen.getByText('Rare')).toBeTruthy();
+    expect(screen.getByText('Unlocked, not in use')).toBeTruthy();
+  });
+
+  test('an unlocked cover sits on the left, shows its tier and can go on, keeping the old one', async () => {
+    await renderBook('r1');
+    await turn('decrement');
+    expect(screen.getByText('Edition 1 of 3 · Rare')).toBeTruthy();
+    const keepWorn = jest.fn(async () => {});
+    useUnlocks.setState({ keepWorn });
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Use this cover' })),
+    );
+    expect(keepWorn).toHaveBeenCalledWith('r1', MINE);
+    expect(editBook).toHaveBeenCalledWith(
+      'r1',
+      {
+        title: 'Book r1',
+        author: 'Someone',
+        totalPages: 300,
+        binding: 'oxblood',
+      },
+      'data:image/jpeg;base64,/9j/C12',
+    );
+  });
+
+  test('with a carousel the cover lands in the same box, where its middle card sits', async () => {
+    await renderBook('r1');
+    expect(screen.getByLabelText('Editions of Book r1')).toBeTruthy();
+    expect(landingBox()).toEqual({ width: 180, height: 264 });
+  });
+
+  test('a book with no editions keeps its single cover, with no carousel', async () => {
+    useUnlocks.setState({ editions: { r1: [] } });
+    await renderBook('r1');
+    expect(screen.queryByLabelText('Editions of Book r1')).toBeNull();
+    expect(screen.getByLabelText('Book r1, cover')).toBeTruthy();
+  });
+});
+
+describe("the book's gems", () => {
+  const DETAILS = {
+    publisher: null,
+    published: null,
+    subjects: [],
+    description: null,
+    fetchedAt: 1,
+  };
+  // With its details and editions on the phone, a book needs no details gem.
+  beforeEach(() => {
+    useLibrary.setState({ details: { r1: DETAILS, f1: DETAILS } });
+    useUnlocks.setState({
+      loaded: true,
+      editions: { r1: [], f1: [] },
+    });
+  });
+
+  test('+ (Log reading), Edit, Move and Lend rest round the dial, and the title has no Edit button', async () => {
+    await renderBook('r1');
+    const gems = screen
+      .getAllByTestId('page-gem')
+      .map(g => g.props.accessibilityLabel);
+    expect(gems).toEqual([
+      'Log reading',
+      'Edit Book r1',
+      'Move Book r1 to…',
+      'Lend Book r1',
+    ]);
+    expect(screen.queryByText('Edit')).toBeNull();
+  });
+
+  test('a finished book has no Log reading gem', async () => {
+    await renderBook('f1');
+    const gems = screen
+      .getAllByTestId('page-gem')
+      .map(g => g.props.accessibilityLabel);
+    expect(gems).toEqual(
+      expect.arrayContaining(['Edit Book f1', 'Move Book f1 to…']),
+    );
+    expect(gems).not.toContain('Log reading');
+  });
+
+  test('the details wait under their arrow, with no Details gem', async () => {
+    await renderBook('r1');
+    expect(screen.queryByLabelText('Details')).toBeNull();
+    expect(screen.queryByText('Counts in')).toBeNull();
+    // The book's stats show without opening them.
+    expect(screen.getByText('Words per minute')).toBeTruthy();
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Book details' })),
+    );
+    expect(screen.getByText('Counts in')).toBeTruthy();
+  });
+
+  test('Log reading opens in place, from the large cover', async () => {
+    useLogPage.setState({ open: null });
+    await renderBook('r1');
+    await act(() => fireEvent.press(screen.getByLabelText('Log reading')));
+    await waitFor(() =>
+      expect(useLogPage.getState().open).toMatchObject({
+        bookId: 'r1',
+        as: { mode: 'new' },
+      }),
+    );
+    expect(popTo).not.toHaveBeenCalled();
+    useLogPage.setState({ open: null });
+  });
+});
+
+describe('the pull card', () => {
+  const editions = [{ editionKey: 'e1', coverId: 11, year: 1965 }];
+  beforeEach(() => {
+    useLibrary.setState({
+      details: {
+        r1: {
+          publisher: null,
+          published: null,
+          subjects: [],
+          description: null,
+          fetchedAt: 1,
+        },
+      },
+    });
+    useUnlocks.setState({
+      loaded: true,
+      editions: { r1: editions },
+      unlocks: [],
+    });
+  });
+
+  test('one sealed card stands for every locked edition, and a tap opens the cover pull', async () => {
+    await renderBook('r1');
+    expect(screen.queryByLabelText('Locked cover, 1965')).toBeNull();
+    await act(() =>
+      fireEvent(
+        screen.getByLabelText('Editions of Book r1'),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'increment' } },
+      ),
+    );
+    expect(screen.getByText('1 cover to find')).toBeTruthy();
+    // The sealed card tells nothing about itself.
+    await openTab('Cover');
+    expect(
+      screen.getByText('Unlock this cover to see its details.'),
+    ).toBeTruthy();
+    await act(() => fireEvent.press(screen.getByLabelText(/Open a cover/)));
+    await act(
+      () =>
+        new Promise<void>(done => setTimeout(done, MEASURE_GIVE_UP_MS + 50)),
+    );
+    expect(navigate).toHaveBeenCalledWith('CoverPull', {
+      id: 'r1',
+      from: null,
+    });
+  });
+
+  test('sent here to unlock with Bloom enough, it opens on the pull card', async () => {
+    useBloom.setState({ balance: 20 });
+    await renderBookWith('r1', { unlock: true });
+    expect(screen.getByText('1 cover to find')).toBeTruthy();
+    expect(screen.getByText('Edition 2 of 2')).toBeTruthy();
+  });
+});
+
+describe('lists', () => {
+  test('Add to list… puts the book on a new list, named in a prompt', async () => {
+    const create = jest.fn(async () => 'l1');
+    const add = jest.fn(async () => {});
+    useLists.setState({ lists: [], members: {}, create, add });
+    await renderBook('r1');
+    await choose('Add to List…');
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'New List…' })),
+    );
+    await act(() => new Promise<void>(done => setTimeout(done, 400)));
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Name'), '  Summer  '),
+    );
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Add' })),
+    );
+    expect(create).toHaveBeenCalledWith('Summer');
+    expect(add).toHaveBeenCalledWith('l1', 'r1');
+  });
+
+  test('a list the book is on shows a tick, and choosing it takes the book off', async () => {
+    const drop = jest.fn(async () => {});
+    useLists.setState({
+      lists: [{ id: 'l1', name: 'Summer', createdAt: 1, position: 0 }],
+      members: { l1: ['r1'] },
+      drop,
+    });
+    await renderBook('r1');
+    await choose('Add to List…');
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: '✓ Summer' })),
+    );
+    await act(() => new Promise<void>(done => setTimeout(done, 400)));
+    expect(drop).toHaveBeenCalledWith('l1', 'r1');
+  });
+
+  test('an empty name is refused with a reason', async () => {
+    const create = jest.fn(async () => 'l1');
+    useLists.setState({ lists: [], members: {}, create });
+    await renderBook('r1');
+    await choose('Add to List…');
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'New List…' })),
+    );
+    await act(() => new Promise<void>(done => setTimeout(done, 400)));
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Add' })),
+    );
+    expect(create).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('A list needs a name of 1 to 40 characters.'),
+    ).toBeTruthy();
+  });
+});
+
+describe('share with circle (0.11.0)', () => {
+  test('a quote from a session goes to a circle the book is read in', async () => {
+    const circleStore = require('../../src/stores/circle');
+    const share = jest
+      .spyOn(circleStore, 'shareWithCircle')
+      .mockImplementation(async () => {});
+    const { useCircles } = require('../../src/stores/circles');
+    useCircles.setState({
+      circles: [
+        {
+          id: 'c1',
+          name: 'Sunday Readers',
+          unread: 0,
+          bookTitle: null,
+          binding: 'plum',
+          books: [],
+          background: null,
+        },
+      ],
+    });
+    useLibrary.setState({
+      links: [{ bookId: 'r1', circleId: 'c1', circleBookId: 'main' }],
+      sessions: [
+        {
+          id: 's1',
+          bookId: 'r1',
+          startPage: 0,
+          endPage: 10,
+          minutes: 20,
+          endedAt: 1,
+          source: 'manual',
+          notes: {
+            chapter: null,
+            feeling: null,
+            note: null,
+            quote: 'Fear is the mind-killer.',
+            quotePage: 8,
+          },
+        },
+      ],
+    } as never);
+    await renderBook('r1');
+    await choose('Share with Circle…');
+    await act(() =>
+      fireEvent.press(
+        screen.getByRole('checkbox', {
+          name: '“Fear is the mind-killer.”, p. 8',
+        }),
+      ),
+    );
+    await act(() =>
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Share with Sunday Readers' }),
+      ),
+    );
+    expect(share).toHaveBeenCalledWith('c1', [
+      {
+        key: 'quote.s1',
+        item: expect.objectContaining({
+          book: 'main',
+          kind: 'quote',
+          text: 'Fear is the mind-killer.',
+          page: 8,
+        }),
+      },
+    ]);
+    share.mockRestore();
+  });
+});
+
+describe('owned (0.11.0)', () => {
+  test('a book you own says so, and the Edit menu turns it off', async () => {
+    const setOwned = jest.fn(async () => {});
+    useLibrary.setState(state => ({
+      books: state.books.map(b => (b.id === 'r1' ? { ...b, owned: true } : b)),
+      setOwned,
+    }));
+    await renderBook('r1');
+    expect(screen.getByLabelText('Owned')).toBeTruthy();
+    await choose('Not Owned');
+    expect(setOwned).toHaveBeenCalledWith('r1', false);
+  });
+});
+
+describe('the details gem', () => {
+  const gemLabels = () =>
+    screen.getAllByTestId('page-gem').map(g => g.props.accessibilityLabel);
+
+  test('offline, a book without details shows that they will download', async () => {
+    setBookLookup({ online: async () => false } as unknown as BookLookup);
+    await renderBook('r1');
+    expect(gemLabels()).toContain('Details will download. Download now');
+    expect(fetchDetails).not.toHaveBeenCalled();
+  });
+
+  test('while the lookup runs it shows downloading, then a tick, then goes', async () => {
+    setBookLookup({ online: async () => true } as unknown as BookLookup);
+    useLibrary.setState({ detailsFetching: { r1: true } });
+    await renderBook('r1');
+    expect(gemLabels()).toContain('Downloading details');
+    await act(() =>
+      useLibrary.setState({
+        detailsFetching: { r1: false },
+        details: {
+          r1: {
+            publisher: null,
+            published: null,
+            subjects: [],
+            description: null,
+            fetchedAt: 1,
+          },
+        },
+      }),
+    );
+    await act(() =>
+      useUnlocks.setState({ loaded: true, editions: { r1: [] } }),
+    );
+    expect(gemLabels()).not.toContain('Downloading details');
+  });
+
+  test('a failed lookup says so, and a tap tries again', async () => {
+    setBookLookup({ online: async () => true } as unknown as BookLookup);
+    useLibrary.setState({ detailsFailed: { r1: true }, detailsFetching: {} });
+    await renderBook('r1');
+    fetchDetails.mockClear();
+    await act(() =>
+      fireEvent.press(
+        screen.getByLabelText('Unable to download details. Try again'),
+      ),
+    );
+    await act(() => new Promise<void>(done => setTimeout(done, 0)));
+    expect(fetchDetails).toHaveBeenCalledWith('r1');
+  });
+
+  test('looked up but with no cover anywhere, it says so and offers a photo of the cover', async () => {
+    setBookLookup({ online: async () => true } as unknown as BookLookup);
+    useLibrary.setState({
+      covers: {},
+      details: {
+        r1: {
+          publisher: null,
+          published: null,
+          subjects: [],
+          description: null,
+          fetchedAt: 1,
+        },
+      },
+    });
+    useUnlocks.setState({ loaded: true, editions: { r1: [] } });
+    await renderBook('r1');
+    await act(() =>
+      fireEvent.press(
+        screen.getByLabelText('No cover found for this book. Add one'),
+      ),
+    );
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Take Photo' })),
+    );
+    await act(() => new Promise<void>(done => setTimeout(done, 0)));
+    const { choosePhoto } = require('../../src/features/photoPicker');
+    expect(choosePhoto).toHaveBeenCalledWith('camera', 'cover');
+    expect(editBook).toHaveBeenCalledWith(
+      'r1',
+      expect.anything(),
+      'data:image/jpeg;base64,/9j/PHOTO',
+    );
+  });
+
+  test('with lookups off it says so, instead of a download that never comes', async () => {
+    useAppearance.setState({ internet: 'never' });
+    await renderBook('r1');
+    expect(gemLabels()).toContain(
+      'Internet lookups are off. Details and covers stay as they are',
+    );
+  });
+
+  test('with lookups off, the gem explains and offers Settings or a photo', async () => {
+    useAppearance.setState({ internet: 'never' });
+    const alert = jest
+      .spyOn(require('react-native').Alert, 'alert')
+      .mockImplementation(() => {});
+    await renderBook('r1');
+    await act(() =>
+      fireEvent.press(
+        screen.getByLabelText(
+          'Internet lookups are off. Details and covers stay as they are',
+        ),
+      ),
+    );
+    expect(alert.mock.calls[0]![0]).toBe('Internet Lookups Are Off');
+    expect(
+      (alert.mock.calls[0]![2] as { text: string }[]).map(b => b.text),
+    ).toEqual(['Settings', 'Take Photo', 'Cancel']);
+  });
+
+  test('with Ask each time, a tap asks first', async () => {
+    setBookLookup({ online: async () => true } as unknown as BookLookup);
+    useAppearance.setState({ internet: 'ask' });
+    const alert = jest
+      .spyOn(require('react-native').Alert, 'alert')
+      .mockImplementation(() => {});
+    await renderBook('r1');
+    await act(() =>
+      fireEvent.press(
+        screen.getByLabelText('Details will download. Download now'),
+      ),
+    );
+    await act(() => new Promise<void>(done => setTimeout(done, 0)));
+    expect(alert).toHaveBeenCalled();
+  });
+});
+
+test('the way back floats over a page that fills the screen', async () => {
+  useLibrary.setState({ books: [book('r1')] } as never);
+  await renderBook('r1');
+  const bar = screen.getByTestId('book-back-bar');
+  expect(StyleSheet.flatten(bar.props.style)).toMatchObject({
+    position: 'absolute',
+    top: 0,
+  });
+  expect(bar.props.pointerEvents).toBe('box-none');
+  const tree = JSON.stringify(screen.toJSON());
+  // Drawn after the page, so it sits over it.
+  expect(tree.indexOf('book-page')).toBeLessThan(tree.indexOf('book-back-bar'));
+  expect(screen.getByRole('button', { name: 'Back to Shelf' })).toBeTruthy();
+});
+
+test('tabs under the stats: words first, then saved quotes and notes that open their session', async () => {
+  useLogPage.setState({ open: null });
+  const saved = {
+    id: 's1',
+    bookId: 'r1',
+    startPage: 0,
+    endPage: 10,
+    minutes: 20,
+    endedAt: 1,
+    source: 'manual' as const,
+    notes: {
+      chapter: null,
+      feeling: null,
+      note: 'Slow middle',
+      quote: 'Fear is the mind-killer.',
+      quotePage: 8,
+    },
+  };
+  useLibrary.setState({ sessions: [saved] });
+  await renderBook('r1');
+  expect(screen.getByRole('tab', { name: 'Words' })).toBeSelected();
+  expect(screen.getByText('Add a word')).toBeTruthy();
+  await openTab('Notes');
+  expect(screen.getByText('Slow middle')).toBeTruthy();
+  await openTab('Quotes');
+  await act(() =>
+    fireEvent.press(screen.getByText('“Fear is the mind-killer.”')),
+  );
+  expect(useLogPage.getState().open).toMatchObject({
+    bookId: 'r1',
+    as: { mode: 'edit', session: { id: 's1' } },
+  });
+  useLogPage.setState({ open: null });
+});
+
+test('with nothing saved, each tab says so', async () => {
+  useUnlocks.setState({ loaded: true, editions: { r1: [] } });
+  await renderBook('r1');
+  await openTab('Quotes');
+  expect(
+    screen.getByText('Quotes you save while logging appear here.'),
+  ).toBeTruthy();
+  await openTab('Notes');
+  expect(
+    screen.getByText('Notes you save while logging appear here.'),
+  ).toBeTruthy();
+  await openTab('Cover');
+  expect(screen.getByText('No cover details for this book yet.')).toBeTruthy();
+});
+
+/** The walkthroughs' memory with the basics seen, ready for a first visit. */
+function walkthroughsReady() {
+  useWalkthroughs.getState().forget();
+  useWalkthroughs.setState({ ...NEW_MEMORY, seen: ['basics'], loaded: true });
+}
+
+afterEach(() => {
+  useWalkthroughs.getState().forget();
+  useWalkthroughs.setState({ loaded: false });
+});
+
+describe('the book walkthrough', () => {
+  const keyboard = (isVisible: boolean) =>
+    jest
+      .mocked(useKeyboardState)
+      .mockImplementation(((select: (s: unknown) => unknown) =>
+        select({ isVisible })) as never);
+
+  afterEach(() => keyboard(false));
+
+  test('opening a book after basics starts it', async () => {
+    walkthroughsReady();
+    await renderBook('r1');
+    expect(useWalkthroughs.getState().active).toBe('book');
+  });
+
+  test('a book page opened with the keyboard up waits', async () => {
+    walkthroughsReady();
+    keyboard(true);
+    await renderBook('r1');
+    expect(useWalkthroughs.getState().active).toBeNull();
+  });
+});

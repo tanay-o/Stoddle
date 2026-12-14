@@ -1,0 +1,51 @@
+# src/domain
+
+Pure TypeScript: the app's rules and numbers. No React, no SDK, no SQLite, no network, no clock.
+`now` and `timeZone` are always parameters; random sources (`random: () => number`) too.
+
+Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test first.
+
+## Files by area
+
+- **Library and reading:** `library.ts` (books, piles, sessions, reads, finishes), `stats.ts` and
+  `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `lists.ts` (your own lists),
+  `lastRead.ts`, `sessionNotes.ts`, `minuteOptions.ts`, `importCsv.ts`, `isbn.ts`,
+  `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a
+  restore that only adds, but for which profile is main), `picks.ts` (the 17 Stoddle picks an empty library can add, a few on each shelf; untouched picks count in no stat, see `countedBooks` in `library.ts`).
+- **Circles and sync:** `docs.ts` (doc names, the chat envelope `encodeChat`/`decodeChat`),
+  `docJson.ts`, `memberDoc.ts`, `circleBooks.ts`, `eventDocs.ts`, `events.ts`, `readingWindow.ts`,
+  `ranking.ts`, `validate.ts`, `types.ts`, `presence.ts`, `people.ts`, `profile.ts`, `profiles.ts`,
+  `shareCard.ts`, `friends.ts`, `syncHealth.ts` (what is wrong with nearby sync, its words for
+  the sync line, the dialog, Settings and "nobody nearby"; the retry back-off).
+- **Messages:** `thread.ts` (Messages-style runs, tails, time lines, inbox times).
+- **People and notices (0.12.0):** `hello.ts` (Visible nearby's hello: format, freshness, every ten
+  minutes), `notices.ts` (the bell's and People's one list: what is waiting, seen ids, meetup
+  fingerprints). `docs.ts` also has `parseAnyCode` for Scan a code.
+- **Notifications:** `notify.ts` (what to post as things arrive, and its words), `reminders.ts` (the
+  meetup and reading reminders to schedule), `notificationPrefs.ts`.
+- **Bloom and covers:** `bloom.ts` (every amount and limit),
+  `bloomHistory.ts` (the ledger newest first and day by day), `unlocks.ts` (milestones, tiers,
+  the book view carousel, `pullChoices` for the cover pull), `bookLookup.ts` (parsing Open Library),
+  `lookupErrorText.ts` (the words for a lookup that failed: offline, slow, server, no network),
+  `detailsState.ts` (the details gem), `coverColours.ts`.
+- **Look and motion:** `bindings.ts` (never reorder: hashes index it), `look.ts`, `motionValues.ts`,
+  `coverFlight.ts`, `coverSwipe.ts`, `shelf.ts`, `dial.ts`, `gems.ts`, `marquee.ts`, `monogram.ts`,
+  `launchGate.ts`, `countUp.ts`, `celebrations.ts`.
+- **Time:** `week.ts` (local dates, ISO weeks, time-zone maths). Use it; never `new Date().getDay()`.
+- **Demo:** `demo.ts`.
+
+## Rules
+
+- A function that needs today takes `now: number` and `timeZone: string`.
+- Keep values the spec or `docs/DESIGN.md` pins (amounts, limits, timings) as named exports, and test
+  them by value, so a change is a deliberate one.
+
+0.11.0: `circleBackground.ts` (the bundled paintings by number), `contributions.ts` (what members
+share with a circle), `favourites.ts`, `tilt.ts` (how a cover leans), `matchesBook` in
+`bookLookup.ts` (title and author matching for the title-only search).
+
+0.11.1: `paintingPlace.ts` (where a circle's painting sits in each view: `coverRect`, `dragFocus`, the `meta.background_place` value).
+
+0.11.1: `shelfFan.ts` (the pose of each cover in a wheel stop's fan, shared by the wheel and the open shelf).
+
+0.15.0: `readingTimer.ts` (which time the reading timer counts), `typedValue.ts` (a number typed into a wheel).

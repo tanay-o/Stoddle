@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Lending on screen (2026-12-02). `LoanCard` is one loan with what this side can do next;
+ * `BookLoans` sits in the book view (the open loan, what came back with the book, and past loans);
+ * `LoanRequests` lists what waits for an answer, in a friend's chat and on Messages.
+ */
+import React, { useState } from 'react';
+import { Alert, Text, View } from 'react-native';
+
+import {
+  dueLabel,
+  historyLine,
+  isOpen,
+  lentSinceLabel,
+  loanLineText,
+  returnByFrom,
+} from '../../domain/loans';
+import type { Loan, LoanExtras } from '../../domain/loans';
+import { useLibrary } from '../../stores/library';
+import { useLoans } from '../../stores/loans';
+import type { GiveBackPick } from '../../stores/loans';
+import { deviceTimeZone } from '../../stores/stats';
+import { useBookWords } from '../../stores/words';
+import { ActionSheet } from '../../ui/ActionSheet';
+import { Button } from '../../ui/Button';
+import { Card } from '../../ui/Group';
+import { ProgressBar } from '../../ui/ProgressBar';
+import { makeStyles, spacing } from '../../ui/theme';
+import { GiveBackSheet } from './GiveBackSheet';
+import { ensureNearby } from '../nearbyGate';
+
+const warn = (e: unknown) => console.warn('[loans]', e);
+const act = (work: Promise<unknown>) => {
+  work.catch(warn);
+};
+
+/** Which kinds of the reader's own writing a book has, for the Give back sheet. */
+function useHas(bookId: string): GiveBackPick {
+  const book = useLibrary(s => s.books.find(b => b.id === bookId));
+  const sessions = useLibrary(s => s.sessions);
+  const words = useBookWords(bookId);
+  const notes = sessions.filter(s => s.bookId === bookId).map(s => s.notes);
+  return {
+    rating: book?.rating != null,
+    review: Boolean(book?.review),
+    quotes: notes.some(n => n.quote),
+    notes: notes.some(n => n.note),
+    words: words.length > 0,
+  };
+}
+
+export function LoanCard({
+  loan,
+  since = false,
+}: {
+  loan: Loan;
+  /** Also say when it was lent (the Lent shelf's loan sheet). */
+  since?: boolean;
+}) {
+  const styles = useStyles();
+  const timeZone = deviceTimeZone();
+  const now = Date.now();
+  const loans = useLoans.getState();
+  const progress = useLoans(s => s.coverProgress[loan.id]);
+  const needsAfter = useLoans(s =>
+    s.needsAfterReturn().some(l => l.id === loan.id),
+  );
+  const has = useHas(loan.bookId);
+  const [givingBack, setGivingBack] = useState(false);
+  const [changingDate, setChangingDate] = useState(false);
+  const name = loan.peer.name || 'your friend';
+  const due = isOpen(loan) ? dueLabel(loan.returnBy, now, timeZone) : null;
+
+  const buttons: { title: string; plain?: boolean; onPress: () => void }[] = [];
+  if (loan.restored) {
+    if (isOpen(loan) && loan.role === 'lender')
+      buttons.push({
+        title: 'Mark as Returned',
+        onPress: () => act(loans.markReturned(loan.id)),
+      });
+  } else if (loan.role === 'lender') {
+    if (loan.state === 'offered')
+      buttons.push({
+        title: 'Withdraw',
+        plain: true,
+        onPress: () => act(loans.withdraw(loan.id)),
+      });
+    if (loan.state === 'active') {
+      buttons.push(
+        {
+          title: 'Return By…',
+          plain: true,
+          onPress: () => setChangingDate(true),
+        },
+        {
+          title: 'Mark as Returned',
+          onPress: () =>
+            Alert.alert(
+              `Is ${loan.edition.title} back with you?`,
+              `${name}'s copy closes. What they read stays with them.`,
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Mark as Returned',
+                  isPreferred: true,
+                  onPress: () => act(loans.markReturned(loan.id)),
+                },
+              ],
+            ),
+        },
+      );
+    }
+    if (loan.state === 'giving_back')
+      buttons.push(
+        {
+          title: 'Got It Back',
+          onPress: () => act(loans.confirmGiveBack(loan.id, true)),
+        },
+        {
+          title: 'Not Yet',
+          plain: true,
+          onPress: () => act(loans.confirmGiveBack(loan.id, false)),
+        },
+      );
+  } else {
+    if (loan.state === 'offered')
+      buttons.push(
+        { title: 'Accept', onPress: () => act(loans.accept(loan.id)) },
+        {
+          title: 'Decline',
+          plain: true,
+          onPress: () => act(loans.decline(loan.id)),
+        },
+      );
+    if (loan.state === 'active')
+      buttons.push({ title: 'Give Back', onPress: () => setGivingBack(true) });
+    if (needsAfter)
+      buttons.push(
+        {
+          title: 'Finished',
+          onPress: () => act(loans.afterReturn(loan.id, 'finished')),
+        },
+        {
+          title: "Didn't Finish",
+          plain: true,
+          onPress: () => act(loans.afterReturn(loan.id, 'dnf')),
+        },
+        {
+          title: 'Keep It Where It Is',
+          plain: true,
+          onPress: () => act(loans.afterReturn(loan.id, 'keep')),
+        },
+      );
+  }
+
+  return (
+    <Card style={styles.card}>
+      <Text style={styles.line}>{loanLineText(loan, now, timeZone)}</Text>
+      {since ? (
+        <Text style={styles.sub}>{lentSinceLabel(loan, timeZone)}</Text>
+      ) : null}
+      {due ? <Text style={styles.sub}>{due}</Text> : null}
+      {loan.restored ? (
+        <Text style={styles.sub}>Restored from an export</Text>
+      ) : null}
+      {needsAfter ? (
+        <Text style={styles.sub}>
+          You hadn't finished it. Where does it go on your shelf?
+        </Text>
+      ) : null}
+      {progress !== undefined && progress < 100 ? (
+        <View style={styles.progress}>
+          <Text style={styles.sub}>Sending cover… {Math.round(progress)}%</Text>
+          <ProgressBar value={progress / 100} thin />
+        </View>
+      ) : null}
+      {buttons.length > 0 ? (
+        <View style={styles.buttons}>
+          {buttons.map(b => (
+            <Button
+              key={b.title}
+              title={b.title}
+              compact
+              variant={b.plain ? 'plain' : 'primary'}
+              onPress={b.onPress}
+            />
+          ))}
+        </View>
+      ) : null}
+      <GiveBackSheet
+        visible={givingBack}
+        name={name}
+        has={has}
+        onCancel={() => setGivingBack(false)}
+        onSend={pick => {
+          setGivingBack(false);
+          ensureNearby({ queued: true }).catch(() => {});
+          act(loans.giveBack(loan.id, pick));
+        }}
+      />
+      <ActionSheet
+        visible={changingDate}
+        title="Return by"
+        actions={(['none', '1m', '3m', '6m'] as const).map(choice => ({
+          title: {
+            none: 'No Date',
+            '1m': 'In 1 Month',
+            '3m': 'In 3 Months',
+            '6m': 'In 6 Months',
+          }[choice],
+          onPress: () => {
+            setChangingDate(false);
+            act(
+              loans.setReturnBy(
+                loan.id,
+                returnByFrom(choice, Date.now(), timeZone),
+              ),
+            );
+          },
+        }))}
+        onClose={() => setChangingDate(false)}
+      />
+    </Card>
+  );
+}
+
+/** What came back with the book: read only, kept apart from the reader's own. */
+function FromPeer({ name, extras }: { name: string; extras: LoanExtras }) {
+  const styles = useStyles();
+  const lines: string[] = [];
+  if (extras.rating != null) lines.push(`Rating: ${extras.rating} of 5`);
+  if (extras.review) lines.push(extras.review);
+  for (const q of extras.quotes ?? [])
+    lines.push(`“${q.text}”${q.page ? ` p. ${q.page}` : ''}`);
+  for (const n of extras.notes ?? []) lines.push(n);
+  for (const w of extras.words ?? [])
+    lines.push(`${w.word}${w.meaning ? `: ${w.meaning}` : ''}`);
+  if (lines.length === 0) return null;
+  return (
+    <Card style={styles.card}>
+      <Text style={styles.line}>From {name}</Text>
+      {lines.map((l, i) => (
+        <Text key={i} style={styles.body}>
+          {l}
+        </Text>
+      ))}
+    </Card>
+  );
+}
+
+/** The book's loans: the open one (or one waiting on a choice), what came back, and the history. */
+export function BookLoans({ bookId }: { bookId: string }) {
+  const styles = useStyles();
+  const all = useLoans(s => s.loans);
+  // Subscribed to what the choice depends on; the list itself is made fresh each time.
+  useLoans(s => s.afterDone);
+  useLibrary(s => s.books);
+  const after = useLoans.getState().needsAfterReturn();
+  const mine = all.filter(l => l.bookId === bookId);
+  const timeZone = deviceTimeZone();
+  const current = mine.filter(l => isOpen(l) || after.some(a => a.id === l.id));
+  const history = mine
+    .map(l => historyLine(l, timeZone))
+    .filter((l): l is string => l !== null);
+  const extras = mine.filter(l => l.role === 'lender' && l.extras);
+  if (current.length === 0 && history.length === 0 && extras.length === 0)
+    return null;
+  return (
+    <View style={styles.stack}>
+      {current.map(l => (
+        <LoanCard key={l.id} loan={l} />
+      ))}
+      {extras.map(l => (
+        <FromPeer
+          key={l.id}
+          name={l.peer.name || 'your friend'}
+          extras={l.extras!}
+        />
+      ))}
+      {history.map((h, i) => (
+        <Text key={i} style={styles.sub}>
+          {h}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * What waits for this phone's answer: offers to me, and books being given back to me. With an
+ * address, only that friend's.
+ */
+export function LoanRequests({ address }: { address?: string }) {
+  const styles = useStyles();
+  const all = useLoans(s => s.loans);
+  const waiting = all.filter(
+    l =>
+      !l.restored &&
+      (address === undefined || l.peer.address === address) &&
+      ((l.role === 'borrower' && l.state === 'offered') ||
+        (l.role === 'lender' && l.state === 'giving_back')),
+  );
+  if (waiting.length === 0) return null;
+  return (
+    <View style={styles.stack}>
+      {waiting.map(l => (
+        <LoanCard key={l.id} loan={l} />
+      ))}
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors, type) => ({
+  stack: { gap: spacing.sm },
+  card: { gap: spacing.xs, padding: spacing.md },
+  line: { ...type.headline, color: colors.ink },
+  sub: { ...type.footnote, color: colors.faded },
+  body: { ...type.subhead, color: colors.ink },
+  progress: { gap: spacing.xs },
+  buttons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+}));

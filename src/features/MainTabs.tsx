@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+
+import { TAB_FADE, useNavigationStyles } from '../ui/navigation';
+import { useColors } from '../ui/theme';
+import { EventsNavigator } from './events/EventsNavigator';
+import { LogNavigator } from './log/LogNavigator';
+import { MeNavigator } from './me/MeNavigator';
+import { MessagesNavigator } from './messages/MessagesNavigator';
+import { CirclesNavigator } from './circles/CirclesNavigator';
+import { HowWasItCard } from './log/HowWasItCard';
+import { LogPage } from './log/LogPage';
+import { ProfileSheet } from './people/ProfileSheet';
+import { NavDial, dialSceneStyle } from './NavDial';
+import { DialPageGemsProvider, dialTabLayout } from './dialPageGems';
+import { WalkthroughOverlay } from './walkthrough/WalkthroughOverlay';
+import { WalkthroughTargetsProvider } from './walkthrough/targets';
+import { useWalkthroughMilestones } from './walkthrough/useWalkthroughMilestones';
+import {
+  WalkthroughWait,
+  useIntroWait,
+} from './walkthrough/useWalkthroughVisit';
+import { useAppearance } from '../stores/appearance';
+import { useIdentity } from '../stores/identity';
+import { useLaunchHandoff } from '../ui/LaunchReveal';
+import { GEMS, newlyEarned } from '../domain/gems';
+import type { GemId } from '../domain/gems';
+import { useDialGems, useGems } from '../stores/gems';
+import { useTabBadges } from './useTabBadges';
+import { useStartTab } from './useStartTab';
+import type { TabName } from './tabBadges';
+
+const routeOf = (id: GemId): TabName =>
+  GEMS.find(gem => gem.id === id)?.route ?? 'Log';
+
+const Tab = createBottomTabNavigator();
+
+export function MainTabs() {
+  const colors = useColors();
+  const { headerTitleStyle } = useNavigationStyles();
+  const badges = useTabBadges();
+  // The dial shows itself off once, right after onboarding, unless turned off on Me. Other
+  // launches stay still but for Log's cover settling onto its shelf.
+  const { revealed } = useLaunchHandoff();
+  const dialIntro = useAppearance(state => state.dialIntro);
+  const onboarded = useIdentity(state => state.onboardedThisLaunch);
+  const intro = revealed && dialIntro && onboarded;
+  // How many times each tab's icon has played. Choosing a tab, or tapping it again, plays it.
+  const [plays, setPlays] = useState<Partial<Record<string, number>>>({});
+  const firstFocus = useRef(true);
+  const play = useCallback(
+    (name: string) =>
+      setPlays(current => ({ ...current, [name]: (current[name] ?? 0) + 1 })),
+    [],
+  );
+
+  const opening = useStartTab();
+  useWalkthroughMilestones();
+
+  // The dial shows your gems, in your order; gems earned since the last launch arrive last.
+  const dialGems = useDialGems();
+  const seen = useGems(state => state.seen);
+  const earned = useGems(state => state.earned);
+  const markSeen = useGems(state => state.markSeen);
+  // Walkthroughs wait for the launch reveal and the dial's intro: the basics follows it.
+  const { wait: walkthroughWait, introShown } = useIntroWait(revealed, intro);
+  const onIntroShown = useCallback(() => {
+    markSeen();
+    introShown();
+  }, [markSeen, introShown]);
+  const gems = useMemo(() => dialGems.map(routeOf), [dialGems]);
+  const fresh = useMemo(
+    () => newlyEarned(seen, earned).map(routeOf),
+    [seen, earned],
+  );
+
+  // The dial stands in for the tab bar: it reads the badges and plays the open tab's icon.
+  const renderDial = useCallback(
+    (props: BottomTabBarProps) => (
+      <>
+        {/* The Log reading page sits under the dial, so its gems stay in reach. */}
+        <LogPage />
+        <HowWasItCard />
+        <NavDial
+          {...props}
+          signalReady={revealed}
+          badges={badges}
+          plays={plays}
+          intro={intro}
+          gems={gems}
+          fresh={fresh}
+          onIntroShown={onIntroShown}
+        />
+        {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
+        <WalkthroughOverlay />
+      </>
+    ),
+    [badges, plays, revealed, intro, gems, fresh, onIntroShown],
+  );
+
+  return (
+    <DialPageGemsProvider>
+      <WalkthroughTargetsProvider>
+        <WalkthroughWait.Provider value={walkthroughWait}>
+          <Tab.Navigator
+            // Log unless Settings → General → Opening tab says otherwise: the app is first a log of
+            // what you're reading now. Only read when the tabs first mount.
+            initialRouteName={opening}
+            tabBar={renderDial}
+            screenLayout={dialTabLayout}
+            screenOptions={{
+              ...TAB_FADE,
+              headerTitleAlign: 'center',
+              headerStyle: { backgroundColor: colors.paper },
+              headerShadowVisible: false,
+              headerTitleStyle,
+              // Every tab runs the full height under the floating dial; screens pad their own content.
+              sceneStyle: dialSceneStyle(colors.paper),
+            }}
+            screenListeners={({ navigation, route }) => ({
+              // A tap on the tab already open plays its icon again; a new tab plays when it gains focus.
+              tabPress: () => {
+                if (navigation.isFocused()) play(route.name);
+              },
+              // The first focus is the opening tab under the launch reveal, which stays still.
+              focus: () => {
+                if (firstFocus.current) firstFocus.current = false;
+                else play(route.name);
+              },
+            })}
+          >
+            <Tab.Screen
+              name="Log"
+              component={LogNavigator}
+              options={{ headerShown: false }}
+            />
+            <Tab.Screen
+              name="Circles"
+              component={CirclesNavigator}
+              options={{ headerShown: false }}
+            />
+            <Tab.Screen
+              name="Messages"
+              component={MessagesNavigator}
+              options={{ headerShown: false }}
+            />
+            <Tab.Screen
+              name="Events"
+              component={EventsNavigator}
+              options={{ headerShown: false }}
+            />
+            <Tab.Screen
+              name="Me"
+              component={MeNavigator}
+              options={{ headerShown: false }}
+            />
+          </Tab.Navigator>
+        </WalkthroughWait.Provider>
+      </WalkthroughTargetsProvider>
+      <ProfileSheet />
+    </DialPageGemsProvider>
+  );
+}

@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The Reading-now shelf's geometry: covers sit on a gentle arc, highest in the middle, like a
+ * hand of cards held loosely. It is a slight bend, not a full ellipse. Each function is a
+ * worklet, so the shelf runs it on the UI thread while it scrolls.
+ */
+
+export interface ShelfCurve {
+  /** How far a cover one step from the middle drops, in points; it grows with the square. */
+  lift: number;
+  /** How far a cover one step from the middle leans, in degrees. */
+  tilt: number;
+  /** How much smaller a cover one step from the middle is. */
+  shrink: number;
+}
+
+/** Past this many steps from the middle, covers stop bending further. */
+export const SHELF_REACH = 2;
+
+export interface CoverPose {
+  translateY: number;
+  rotateDeg: number;
+  scale: number;
+}
+
+/**
+ * Where a cover sits, given how many cover-widths it is from the middle (negative to the left).
+ * With `flat` (Reduce Motion), every cover stands straight in a row.
+ */
+export function coverPose(
+  offset: number,
+  curve: ShelfCurve,
+  flat = false,
+): CoverPose {
+  'worklet';
+  if (flat) return { translateY: 0, rotateDeg: 0, scale: 1 };
+  const d = Math.max(-SHELF_REACH, Math.min(SHELF_REACH, offset));
+  return {
+    translateY: curve.lift * d * d,
+    rotateDeg: curve.tilt * d,
+    scale: 1 - curve.shrink * Math.abs(d),
+  };
+}
+
+/** The cover in the middle of the shelf, from how far it has scrolled. */
+export function centredIndex(
+  scrollX: number,
+  step: number,
+  count: number,
+): number {
+  'worklet';
+  if (count <= 0 || step <= 0) return 0;
+  const index = Math.round(scrollX / step);
+  return Math.max(0, Math.min(count - 1, index));
+}
+
+/** How far to scroll so that cover `index` sits in the middle. */
+export function scrollFor(index: number, step: number): number {
+  'worklet';
+  return Math.max(0, index) * step;
+}
+
+/**
+ * The book a pile's shelf starts on: the middle one, so a short pile sits centred as a group
+ * (one book alone in the middle, three with the second in the middle).
+ */
+export function startIndex(count: number): number {
+  'worklet';
+  return count <= 0 ? 0 : Math.floor((count - 1) / 2);
+}
+
+/** How far ahead a fling's speed carries the shelf, in seconds of travel at that speed. */
+const FLING_CARRY = 0.2;
+
+/**
+ * The cover a released shelf comes to rest on: from where it is now (`scrollX`, mid-flight or
+ * not), carried on by `velocity` (points per second, positive toward later covers).
+ */
+export function settleIndex(
+  scrollX: number,
+  velocity: number,
+  count: number,
+  step: number,
+): number {
+  'worklet';
+  return centredIndex(scrollX + velocity * FLING_CARRY, step, count);
+}
+
+/** Keeps a scroll between the first cover and the last of `count` in the middle. */
+export function clampScroll(x: number, count: number, step: number): number {
+  'worklet';
+  return Math.max(0, Math.min(Math.max(0, count - 1) * step, x));
+}
+
+/**
+ * How present the middle book's title is while the shelf turns: 1 with a cover at rest in the
+ * middle, falling to 0 a quarter of the way to the next, so the title has gone before it changes
+ * halfway. Ease-in on the way out, so a small nudge barely dims it. With `books` given, the slot
+ * after the last book (Add a book) has no title: 0 while it is the middle one.
+ */
+export function shelfFocus(
+  scrollX: number,
+  step: number,
+  books?: number,
+): number {
+  'worklet';
+  if (step <= 0) return 1;
+  const along = scrollX / step;
+  if (books !== undefined && Math.round(along) >= books) return 0;
+  const off = Math.abs(along - Math.round(along));
+  const t = Math.min(1, off * 4);
+  return 1 - t * t;
+}

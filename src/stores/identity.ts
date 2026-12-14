@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { ulid } from 'ulid';
+import { create } from 'zustand';
+
+import { KV_DISPLAY_NAME, kvGet, kvSet } from '../data/kv';
+import { migrateKvProfile } from '../data/profiles';
+import { wipeDb } from '../data/schema';
+import type { PictureKind, ProfileLook } from '../domain/profile';
+import { cleanAbout, isPictureKind, parseLook } from '../domain/profile';
+import { emptyDraft, profileFromDraft } from '../domain/profiles';
+import type { OnboardingDraft } from '../domain/profiles';
+import { validateDisplayName } from '../domain/validate';
+import { toMeshError } from '../mesh/MeshError';
+import { useAppearance } from './appearance';
+import { useWalkthroughs } from './walkthroughs';
+import { useNotificationPrefs } from './notificationPrefs';
+import { useBloom } from './bloom';
+import { useProfiles } from './profiles';
+import { services } from './services';
+
+export const KV_PROFILE_PICTURE = 'profile_picture';
+export const KV_PROFILE_SYMBOL = 'profile_symbol';
+export const KV_PROFILE_COLOUR = 'profile_colour';
+export const KV_PROFILE_ABOUT = 'profile_about';
+/** A small JPEG data URI. It stays in the database, which is kept out of backups. */
+export const KV_PROFILE_PHOTO = 'profile_photo';
+
+export type IdentityPhase = 'loading' | 'onboarding' | 'ready' | 'failed';
+export type MeshStatus =
+  | 'idle'
+  | 'starting'
+  | 'running'
+  | 'bluetooth_denied'
+  | 'failed';
+
+interface IdentityState {
+  phase: IdentityPhase;
+  name: string | null;
+  pendingName: string | null;
+  pendingDraft: OnboardingDraft | null;
+  /** One line About, up to 80 characters; '' when none. */
+  about: string;
+  picture: PictureKind;
+  symbol: ProfileLook['symbol'];
+  colour: ProfileLook['colour'];
+  /** The photo as a data URI, shown on this phone only. */
+  photo: string | null;
+  address: string | null;
+  meshStatus: MeshStatus;
+  error: string | null;
+  /** Onboarding finished in this launch: the dial shows itself off only then. */
+  onboardedThisLaunch: boolean;
+  bootstrap(): Promise<void>;
+  /** A name alone makes a plain Personal profile; onboarding passes everything it gathered. */
+  completeOnboarding(input: string | OnboardingDraft): Promise<boolean>;
+  /** Saves a new display name on this phone. Circles hear of it through `changeMyName`. */
+  rename(name: string): Promise<boolean>;
+  /** Saves the profile parts on this phone. Circles hear of it through `changeMyProfile`. */
+  saveProfile(patch: {
+    about?: string;
+    picture?: PictureKind;
+    look?: ProfileLook;
+    photo?: string | null;
+  }): Promise<void>;
+  startMesh(): Promise<boolean>;
+  retryMesh(): Promise<void>;
+  reset(): Promise<void>;
+}
+
+const INITIAL = {
+  phase: 'loading' as IdentityPhase,
+  name: null,
+  pendingName: null,
+  pendingDraft: null as OnboardingDraft | null,
+  about: '',
+  picture: 'initials' as PictureKind,
+  symbol: null as ProfileLook['symbol'],
+  colour: null as ProfileLook['colour'],
+  photo: null as string | null,
+  address: null,
+  meshStatus: 'idle' as MeshStatus,
+  error: null,
+  onboardedThisLaunch: false,
+};
+
+export const useIdentity = create<IdentityState>()((set, get) => ({
+  ...INITIAL,
+
+  async bootstrap() {
+    // Android may have woken the app and brought sync up before the first screen.
+    const { phase, meshStatus } = get();
+    if (
+      phase === 'ready' &&
+      (meshStatus === 'running' || meshStatus === 'starting')
+    )
+      return;
+    try {
+      const database = await services().db;
+      const name = await kvGet(database, KV_DISPLAY_NAME);
+      if (name === null) {
+        set({ phase: 'onboarding' });
+        return;
+      }
+      // Home appears at once. The mesh comes up behind it.
+      const [about, picture, symbol, colour, photo] = await Promise.all([
+        kvGet(database, KV_PROFILE_ABOUT),
+        kvGet(database, KV_PROFILE_PICTURE),
+        kvGet(database, KV_PROFILE_SYMBOL),
+        kvGet(database, KV_PROFILE_COLOUR),
+        kvGet(database, KV_PROFILE_PHOTO),
+      ]);
+      const look = parseLook(symbol, colour);
+      // Before 0.10.0 the one profile lived in kv: it becomes Personal, every value kept.
+      await migrateKvProfile(database, Date.now());
+      await useProfiles.getState().load();
+      set({
+        phase: 'ready',
+        name,
+        about: cleanAbout(about),
+        picture: isPictureKind(picture) ? picture : 'initials',
+        symbol: look.symbol,
+        colour: look.colour,
+        photo: photo || null,
+        ...mirrorActive(),
+      });
+      get().startMesh();
+    } catch (error) {
+      set({ phase: 'failed', error: String(error) });
+    }
+  },
+
+  async startMesh() {
+    set({ meshStatus: 'starting', error: null });
+    try {
+      const address = await services().mesh.start();
+      set({ meshStatus: 'running', address });
+      return true;
+    } catch (error) {
+      const meshError = toMeshError(error);
+      set({
+        meshStatus:
+          meshError.code === 'BLUETOOTH_DENIED' ? 'bluetooth_denied' : 'failed',
+        error: meshError.message,
+      });
+      return false;
+    }
+  },
+
+  async completeOnboarding(input) {
+    const draft = typeof input === 'string' ? emptyDraft(input) : input;
+    if (!validateDisplayName(draft.name)) return false;
+    const name = draft.name.trim();
+    set({ pendingName: name, pendingDraft: draft });
+    // Onboarding's last step may have started sync already; starting again would restart it.
+    // Sync that can't start (Bluetooth refused or off) never holds the reader back: the app
+    // works without it, and the sync check starts it once it can.
+    if (get().meshStatus !== 'running') await get().startMesh();
+    const database = await services().db;
+    const profiles = useProfiles.getState();
+    if (profiles.profiles.length === 0) {
+      const profile = profileFromDraft(
+        draft,
+        ulid(Date.now(), Math.random),
+        Date.now(),
+      );
+      await profiles.create(profile, draft.photo);
+      // Kept in kv too, as before 0.10.0, for anything that still reads it.
+      await kvSet(database, KV_PROFILE_ABOUT, profile.about);
+      await kvSet(database, KV_PROFILE_PICTURE, profile.picture);
+      await kvSet(database, KV_PROFILE_SYMBOL, profile.symbol ?? '');
+      await kvSet(database, KV_PROFILE_COLOUR, profile.colour);
+      if (draft.photo) await kvSet(database, KV_PROFILE_PHOTO, draft.photo);
+    }
+    await kvSet(database, KV_DISPLAY_NAME, name);
+    set({
+      phase: 'ready',
+      name,
+      pendingName: null,
+      pendingDraft: null,
+      onboardedThisLaunch: true,
+      ...mirrorActive(),
+    });
+    return true;
+  },
+
+  async rename(input) {
+    if (!validateDisplayName(input)) return false;
+    const name = input.trim();
+    await kvSet(await services().db, KV_DISPLAY_NAME, name);
+    const active = useProfiles.getState().active();
+    if (active) await useProfiles.getState().update(active.id, { name });
+    set({ name });
+    return true;
+  },
+
+  async saveProfile(patch) {
+    const database = await services().db;
+    const next: Partial<IdentityState> = {};
+    if (patch.about !== undefined) {
+      next.about = cleanAbout(patch.about);
+      await kvSet(database, KV_PROFILE_ABOUT, next.about);
+    }
+    if (patch.picture !== undefined) {
+      next.picture = patch.picture;
+      await kvSet(database, KV_PROFILE_PICTURE, patch.picture);
+    }
+    if (patch.look !== undefined) {
+      const look = parseLook(patch.look.symbol, patch.look.colour);
+      next.symbol = look.symbol;
+      next.colour = look.colour;
+      await kvSet(database, KV_PROFILE_SYMBOL, look.symbol ?? '');
+      await kvSet(database, KV_PROFILE_COLOUR, look.colour ?? '');
+    }
+    if (patch.photo !== undefined) {
+      next.photo = patch.photo;
+      await kvSet(database, KV_PROFILE_PHOTO, patch.photo ?? '');
+    }
+    const active = useProfiles.getState().active();
+    if (active)
+      await useProfiles.getState().update(active.id, {
+        ...(next.about !== undefined && { about: next.about }),
+        ...(next.picture !== undefined && { picture: next.picture }),
+        ...(patch.look !== undefined && {
+          symbol: next.symbol ?? null,
+          ...(next.colour ? { colour: next.colour } : {}),
+        }),
+        ...(patch.photo !== undefined && { photo: patch.photo }),
+      });
+    set(next);
+  },
+
+  async retryMesh() {
+    const { pendingName, pendingDraft } = get();
+    if (pendingName === null) await get().startMesh();
+    else await get().completeOnboarding(pendingDraft ?? pendingName);
+  },
+
+  async reset() {
+    const { mesh, db } = services();
+    await mesh.wipe();
+    await wipeDb(await db);
+    useAppearance.getState().forget();
+    useWalkthroughs.getState().forget();
+    useNotificationPrefs.getState().forget();
+    useBloom.getState().reset();
+    useProfiles.getState().reset();
+    set({ ...INITIAL, phase: 'onboarding' });
+  },
+}));
+
+/** The active profile's name and look, for the screens that read them from here. */
+function mirrorActive(): Partial<IdentityState> {
+  const profiles = useProfiles.getState();
+  const active = profiles.active();
+  if (!active) return {};
+  return {
+    name: active.name,
+    about: active.about,
+    picture: active.picture,
+    symbol: active.symbol,
+    colour: active.colour,
+    photo: profiles.photos[active.id] ?? null,
+  };
+}
+
+// Switching or editing a profile shows at once wherever the identity is read.
+useProfiles.subscribe(() => {
+  if (useIdentity.getState().phase === 'ready')
+    useIdentity.setState(mirrorActive());
+});
+
+/** How long an action waits for sync to come up before it gives up. */
+const MESH_WAIT_MS = 20_000;
+
+/**
+ * Resolves once sync has stopped starting, so an action tapped during start-up
+ * waits for it instead of failing. It never rejects: the action's own check
+ * reports a mesh that did not come up.
+ */
+export function meshReady(): Promise<void> {
+  if (useIdentity.getState().meshStatus !== 'starting')
+    return Promise.resolve();
+  return new Promise(resolve => {
+    const done = () => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve();
+    };
+    const timer = setTimeout(done, MESH_WAIT_MS);
+    const unsubscribe = useIdentity.subscribe(state => {
+      if (state.meshStatus !== 'starting') done();
+    });
+  });
+}

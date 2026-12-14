@@ -1,0 +1,58 @@
+# Stoddle privacy policy
+
+Effective 14 December 2026.
+
+Stoddle is a reading log and book club app that works without an account and without a server. **Stoddle's makers collect no data about you.** What you put in the app stays on your phone, and goes only to the people and places described below, when you choose.
+
+## What Stoddle doesn't do
+
+- No account, sign-in, email or phone number.
+- No server of ours: there is nothing for your data to be sent to.
+- No analytics, telemetry, crash reporting, advertising or tracking. The mesh SDK's optional telemetry is never switched on.
+- No push service. Notifications are made on your phone.
+- Stoddle's data is kept out of iCloud and Google backups and out of device-to-device transfers.
+
+## What stays on your phone
+
+Your library, reading logs, timers, notes, quotes, new words, ratings and reviews, lists, Bloom points and unlocked covers, your profiles and their photos, your settings, and your copies of your circles, messages and loans.
+
+## What leaves your phone, and when
+
+1. **To your circles' members, nearby.** Circles sync phone to phone over Bluetooth, Wi-Fi Direct (Android) and the local Wi-Fi network, end-to-end encrypted for the circle. What you share in a circle goes to its members: chat, your pages and progress, meetups and replies, quotes, book covers, and the profile you chose for that circle (its name, emoji, colour and the details you switch on). Profile photos are not sent.
+2. **To people you message or add as friends, nearby.** Your messages, and the card you show them. When you lend a book: its details, the loan's state and the lent edition's cover image. A borrower sends back their progress and only what they tick when giving the book back.
+3. **Visible nearby** (off by default). With it on, phones in range that don't know you yet get one profile's name, emoji and colour, and nothing else.
+4. **Open Library** (run by the Internet Archive), only when your phone is online and the Internet lookups setting allows it (Ask Each Time, Always Allow or Never). To find a book's details, editions and covers, Stoddle sends a book's ISBN, or its title and author, and Open Library's own numbers for the book and its covers. The app names itself only as "Stoddle" and its version. As with any website, Open Library sees your phone's internet address; its own privacy policy applies. With Never, nothing is sent.
+5. **Only when you tap.**
+   - **Search the web** hands a word to your browser.
+   - **Source code** opens this project's page in your browser.
+   - **Export your data** saves a file where you choose. The file holds your own reading and profiles, with no circle data and no device addresses.
+
+Anything you sent to circle members or friends is on their phones too. Deleting it on yours doesn't remove their copy.
+
+## What Stoddle asks your phone for
+
+- **Bluetooth** (and, on Android, Nearby devices), and the **local network**: to sync with phones nearby.
+- **Location**, on Android 12 and older only: Android requires it for Bluetooth scanning. Stoddle never reads or keeps your location.
+- **Camera**: to scan circle codes, friend codes and book barcodes, and to take photos for a profile or a book cover.
+- **Photos**: to pick a photo for a profile or a book cover. Stoddle sees only the photo you pick.
+- **Notifications**: for messages, requests, meetups and your reading reminder.
+
+## Your device's identity
+
+To sync nearby, the mesh SDK makes a key and an address on your phone. They are not linked to your name, email or phone number, and they are never sent to a server.
+
+## Removing your data
+
+Delete a profile in the app, use Settings → General → Reset → Reset this phone, or delete the app: what's on your phone is gone. Copies you sent to others stay on their phones.
+
+## Children
+
+Stoddle has no account and collects nothing from anyone, of any age.
+
+## Changes
+
+This policy lives in Stoddle's public repository. Each change is dated here, and the repository's history shows every earlier version.
+
+## Contact
+
+Questions about this policy: open an issue at <https://github.com/tanay-o/Stoddle/issues>.

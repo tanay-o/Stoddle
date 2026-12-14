@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The motion kit's numbers: how long things take and how springs behave. Pure values, so domain
+ * timings can read them; `src/ui/motion.ts` adds the curves and the Reduce Motion switch.
+ */
+
+export const DURATION = {
+  /** Fades, colour changes, small state changes. */
+  quick: 150,
+  /** Tab cross-fade, scrim, gems in or out. */
+  standard: 250,
+  /** Cover flights, a sheet growing from a gem, the card flip. */
+  emphasized: 450,
+} as const;
+
+/** The mist behind the dial gathering again after a scroll (user's choice: slow). */
+export const MIST_GATHER_MS = 6000;
+
+/** How long the mist shows green once nearby sync is back after a problem. */
+export const MIST_RECOVERED_MS = 1500;
+
+/** The mist's billows changing colour. */
+export const MIST_TONE_MS = 400;
+
+/** Exits are about 20% shorter than the matching entrance. */
+export function exitMs(entranceMs: number): number {
+  return Math.round(entranceMs * 0.8);
+}
+
+export interface SpringValues {
+  mass: number;
+  stiffness: number;
+  damping: number;
+}
+
+export const SPRING = {
+  /** Critically damped: gesture releases (shelf snap, carousel, ribbon, tilt return). */
+  glide: { mass: 1, stiffness: 220, damping: 2 * Math.sqrt(220) },
+  /** A small overshoot, about 1.08: a cover landing in the middle, gems arriving, icon moves. */
+  pop: { mass: 1, stiffness: 300, damping: 21.7 },
+} as const satisfies Record<string, SpringValues>;
+
+/** The highest point a spring from 0 to 1 reaches (1 means no overshoot). */
+export function springPeak({ mass, stiffness, damping }: SpringValues): number {
+  let x = 0;
+  let v = 0;
+  let peak = 0;
+  const dt = 1 / 2000;
+  for (let t = 0; t < 3; t += dt) {
+    const a = (-stiffness * (x - 1) - damping * v) / mass;
+    v += a * dt;
+    x += v * dt;
+    peak = Math.max(peak, x);
+  }
+  return peak;
+}

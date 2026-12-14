@@ -1,0 +1,10 @@
+{
+  "name": "stoddle-device-tests",
+  "private": true,
+  "description": "Drives Stoddle on two real phones through Appium for two-phone checks.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "dependencies": {
+    "webdriverio": "^9.20.0"
+  }
+}

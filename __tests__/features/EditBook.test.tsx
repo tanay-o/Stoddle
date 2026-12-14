@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { setBookLookup } from '../../src/data/bookLookup';
+import type { BookLookup } from '../../src/data/bookLookup';
+import type { LibraryBook } from '../../src/domain/library';
+import { EditBookScreen } from '../../src/features/log/EditBookScreen';
+import { useAppearance } from '../../src/stores/appearance';
+import { useLibrary } from '../../src/stores/library';
+import { useUnlocks } from '../../src/stores/unlocks';
+import { choosePhoto } from '../../src/features/photoPicker';
+
+jest.mock('../../src/features/photoPicker', () => ({
+  choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
+  photoErrorCode: () => null,
+}));
+
+jest.mock('react-native-keyboard-controller', () => {
+  const { ScrollView } = jest.requireActual('react-native');
+  return { KeyboardAwareScrollView: ScrollView };
+});
+
+const OLD = 'data:image/jpeg;base64,/9j/OLD';
+const NEW = 'data:image/jpeg;base64,/9j/NEW';
+const goBack = jest.fn();
+let editBook: jest.Mock;
+const setOwned = jest.fn(async () => {});
+const keepWorn = jest.fn(async () => {});
+let lookup: { online: jest.Mock; search: jest.Mock; cover: jest.Mock };
+
+const dune: LibraryBook = {
+  id: 'b1',
+  isbn: null,
+  title: 'Dune',
+  author: 'Frank Herbert',
+  totalPages: 604,
+  binding: null,
+  status: 'reading',
+  addedAt: 1,
+  finishedAt: null,
+  pageFloor: 0,
+  startedAt: 1,
+  rating: null,
+  review: null,
+  stoppedPage: null,
+  dnfReason: null,
+  importKey: null,
+};
+
+async function renderEdit(params: Record<string, unknown> = {}) {
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <EditBookScreen
+        navigation={{ goBack } as any}
+        route={{ params: { id: 'b1', ...params } } as any}
+      />
+    </SafeAreaProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  editBook = jest.fn(async () => ({ ok: true }));
+  useAppearance.setState({ internet: 'always' });
+  useLibrary.setState({
+    books: [dune],
+    covers: { b1: OLD },
+    links: [],
+    editBook,
+    setOwned,
+  });
+  useUnlocks.setState({ keepWorn });
+  lookup = {
+    online: jest.fn(async () => true),
+    search: jest.fn(async () => [
+      { title: 'Dune', author: 'Frank Herbert', totalPages: 896, coverId: 9 },
+      {
+        title: 'Dune',
+        author: 'Frank Herbert',
+        totalPages: null,
+        coverId: null,
+      },
+    ]),
+    cover: jest.fn(async () => NEW),
+  };
+  setBookLookup(lookup as unknown as BookLookup);
+});
+
+const save = () =>
+  act(() => fireEvent.press(screen.getByRole('button', { name: 'Save' })));
+
+/** Opens Change Cover and picks one of its choices. */
+async function changeCover(choice: string) {
+  await act(() => fireEvent.press(screen.getByText('Change Cover')));
+  await act(() => fireEvent.press(screen.getByText(choice)));
+}
+
+test('the page holds only the book: cover, Title, Author, Pages', async () => {
+  await renderEdit();
+  expect(screen.getByLabelText('Title').props.value).toBe('Dune');
+  expect(screen.getByLabelText('Author').props.value).toBe('Frank Herbert');
+  expect(screen.getByLabelText('Pages').props.value).toBe('604');
+  // Reading, removing and lookups live in the Edit menu now.
+  expect(screen.queryByText('Remove from library')).toBeNull();
+  expect(screen.queryByText('Fetch details again')).toBeNull();
+  // The binding grid shows only when asked for.
+  expect(screen.queryByRole('radio', { name: 'Moss' })).toBeNull();
+  // No ISBN, no ISBN row.
+  expect(screen.queryByText('ISBN')).toBeNull();
+});
+
+test('a scanned book shows its ISBN, read only', async () => {
+  useLibrary.setState({ books: [{ ...dune, isbn: '9780441172719' }] });
+  await renderEdit();
+  expect(screen.getByText('ISBN')).toBeTruthy();
+  expect(screen.getByText('9780441172719')).toBeTruthy();
+  expect(screen.queryByLabelText('ISBN')?.props.onChangeText).toBeUndefined();
+});
+
+test('Save is greyed out until something changes, then saves only what you edited', async () => {
+  await renderEdit();
+  const button = screen.getByRole('button', { name: 'Save' });
+  expect(button.props.accessibilityState).toEqual(
+    expect.objectContaining({ disabled: true }),
+  );
+  await save();
+  expect(editBook).not.toHaveBeenCalled();
+  await act(() => fireEvent.changeText(screen.getByLabelText('Pages'), '612'));
+  expect(
+    screen.getByRole('button', { name: 'Save' }).props.accessibilityState,
+  ).toEqual(expect.objectContaining({ disabled: false }));
+  await save();
+  expect(editBook).toHaveBeenCalledWith(
+    'b1',
+    { title: 'Dune', author: 'Frank Herbert', totalPages: 612, binding: null },
+    undefined,
+  );
+  expect(keepWorn).not.toHaveBeenCalled();
+  expect(goBack).toHaveBeenCalled();
+});
+
+test('a refused edit says why and stays', async () => {
+  editBook.mockResolvedValue({ ok: false, errors: ['PAGES_BELOW_REACHED'] });
+  await renderEdit();
+  await act(() => fireEvent.changeText(screen.getByLabelText('Pages'), '10'));
+  await save();
+  expect(
+    screen.getByText("Total pages can't be below the page you've reached."),
+  ).toBeTruthy();
+  expect(goBack).not.toHaveBeenCalled();
+});
+
+test('Back with no changes just goes back', async () => {
+  await renderEdit();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Back' })),
+  );
+  expect(goBack).toHaveBeenCalled();
+});
+
+test('Back with changes asks first: Keep Editing stays, Discard Changes goes', async () => {
+  await renderEdit();
+  await act(() => fireEvent.changeText(screen.getByLabelText('Title'), 'Dun'));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Back' })),
+  );
+  expect(
+    screen.getByText('Your changes to this book will be lost.'),
+  ).toBeTruthy();
+  await act(() => fireEvent.press(screen.getByText('Keep Editing')));
+  expect(goBack).not.toHaveBeenCalled();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Back' })),
+  );
+  await act(() => fireEvent.press(screen.getByText('Discard Changes')));
+  expect(goBack).toHaveBeenCalled();
+  expect(editBook).not.toHaveBeenCalled();
+});
+
+test('the cover itself opens Change Cover', async () => {
+  await renderEdit();
+  await act(() => fireEvent.press(screen.getByTestId('edit-cover')));
+  expect(screen.getByText('Take Photo')).toBeTruthy();
+  expect(screen.getByText('Choose Photo')).toBeTruthy();
+  expect(screen.getByText('Find Online')).toBeTruthy();
+  expect(screen.getByText('Choose Binding')).toBeTruthy();
+  expect(screen.getByText('Remove Photo')).toBeTruthy();
+});
+
+test('opened from No Cover Found, Change Cover is already open', async () => {
+  await renderEdit({ cover: true });
+  expect(screen.getByText('Take Photo')).toBeTruthy();
+});
+
+test('a photo from the camera wears on save, keeps the old cover, and marks the copy owned', async () => {
+  await renderEdit();
+  await changeCover('Take Photo');
+  expect(choosePhoto).toHaveBeenCalledWith('camera', 'cover');
+  await save();
+  expect(keepWorn).toHaveBeenCalledWith('b1', OLD);
+  expect(editBook).toHaveBeenLastCalledWith(
+    'b1',
+    expect.anything(),
+    'data:image/jpeg;base64,/9j/PHOTO',
+  );
+  expect(setOwned).toHaveBeenCalledWith('b1', true);
+});
+
+test('a photo from the library does not mark the copy owned', async () => {
+  await renderEdit();
+  await changeCover('Choose Photo');
+  expect(choosePhoto).toHaveBeenCalledWith('library', 'cover');
+  await save();
+  expect(setOwned).not.toHaveBeenCalled();
+});
+
+test('Find Online offers only results with a cover; the pick wears on save', async () => {
+  await renderEdit();
+  await changeCover('Find Online');
+  expect(lookup.search).toHaveBeenCalledWith('Dune', 'Frank Herbert');
+  expect(screen.getAllByText(/^Dune · Frank Herbert/)).toHaveLength(1);
+  await act(() =>
+    fireEvent.press(screen.getByText('Dune · Frank Herbert · 896 pages')),
+  );
+  expect(lookup.cover).toHaveBeenCalledWith(9);
+  await save();
+  expect(editBook).toHaveBeenLastCalledWith('b1', expect.anything(), NEW);
+});
+
+test('Remove Photo puts the binding back on save', async () => {
+  await renderEdit();
+  await changeCover('Remove Photo');
+  await save();
+  expect(editBook).toHaveBeenLastCalledWith('b1', expect.anything(), null);
+});
+
+test('Choose Binding shows the bindings; a pick saves it', async () => {
+  await renderEdit();
+  await changeCover('Choose Binding');
+  await act(() => fireEvent.press(screen.getByRole('radio', { name: 'Moss' })));
+  await save();
+  expect(editBook).toHaveBeenCalledWith(
+    'b1',
+    expect.objectContaining({ binding: 'moss' }),
+    undefined,
+  );
+});
+
+test('with lookups off, Find Online is not offered', async () => {
+  useAppearance.setState({ internet: 'never' });
+  await renderEdit();
+  await act(() => fireEvent.press(screen.getByText('Change Cover')));
+  expect(screen.queryByText('Find Online')).toBeNull();
+});
+
+test('Edit book draws its own title', async () => {
+  await renderEdit();
+  expect(screen.getByTestId('edit-book')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Edit book' })).toBeTruthy();
+});
+
+test('a book that is gone still leaves a way back', async () => {
+  useLibrary.setState({ books: [] });
+  await renderEdit();
+  await act(async () =>
+    fireEvent.press(screen.getByRole('button', { name: 'Back' })),
+  );
+  expect(goBack).toHaveBeenCalled();
+});

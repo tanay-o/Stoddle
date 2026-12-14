@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { setBookLookup } from '../../src/data/bookLookup';
+import type { BookLookup } from '../../src/data/bookLookup';
+import { insertBook, putCover } from '../../src/data/library';
+import type { Db } from '../../src/data/schema';
+import type { LibraryBook } from '../../src/domain/library';
+import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
+import { useAppearance } from '../../src/stores/appearance';
+import {
+  attachMissingCovers,
+  clearCoverTries,
+  COVER_RETRY_MS,
+  forgetStaleCoverTries,
+  useLibrary,
+} from '../../src/stores/library';
+import { configureServices } from '../../src/stores/services';
+import { migratedMemoryDb } from '../../test-support/memoryDb';
+
+const base: LibraryBook = {
+  id: 'b1',
+  isbn: '9780141439549',
+  title: 'Middlemarch',
+  author: 'George Eliot',
+  totalPages: 880,
+  binding: 'oxblood',
+  status: 'want',
+  addedAt: 1,
+  finishedAt: null,
+  pageFloor: 0,
+  startedAt: null,
+  rating: null,
+  review: null,
+  stoppedPage: null,
+  dnfReason: null,
+  importKey: null,
+};
+
+let db: Db;
+let asked: string[];
+
+function lookup(answer: (title: string) => Promise<string | null>) {
+  asked = [];
+  setBookLookup({
+    coverFor: async (book: { title: string }) => {
+      asked.push(book.title);
+      return answer(book.title);
+    },
+  } as unknown as BookLookup);
+}
+
+const library = () => useLibrary.getState();
+
+beforeEach(async () => {
+  clearCoverTries();
+  db = await migratedMemoryDb();
+  await insertBook(db, base);
+  await insertBook(db, {
+    ...base,
+    id: 'b2',
+    isbn: null,
+    title: 'Persuasion',
+    author: 'Jane Austen',
+  });
+  await insertBook(db, {
+    ...base,
+    id: 'b3',
+    isbn: null,
+    title: 'Emma',
+    author: 'Jane Austen',
+  });
+  await putCover(db, 'b3', 'data:image/jpeg;base64,MINE');
+  configureServices({
+    mesh: new FakeMeshNetwork().createDevice('off1me'),
+    db: Promise.resolve(db),
+  });
+  await library().refresh();
+  lookup(async title => `data:image/jpeg;base64,${title}`);
+});
+
+test('a book with no cover gets one; one that has a cover is not looked up', async () => {
+  expect(
+    library()
+      .booksWithoutCover()
+      .map(b => b.id)
+      .sort(),
+  ).toEqual(['b1', 'b2']);
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 2,
+    missing: 0,
+  });
+  expect(asked.sort()).toEqual(['Middlemarch', 'Persuasion']);
+  expect(library().covers.b1).toBe('data:image/jpeg;base64,Middlemarch');
+  expect(library().covers.b3).toBe('data:image/jpeg;base64,MINE');
+  // Kept for good.
+  await library().refresh();
+  expect(library().covers.b2).toBe('data:image/jpeg;base64,Persuasion');
+});
+
+test('a cover added while the lookup ran is kept, not replaced', async () => {
+  lookup(async title => {
+    useLibrary.setState(state => ({
+      covers: { ...state.covers, b1: 'data:image/jpeg;base64,PHOTO' },
+    }));
+    return `data:image/jpeg;base64,${title}`;
+  });
+  await library().fetchMissingCovers();
+  expect(library().covers.b1).toBe('data:image/jpeg;base64,PHOTO');
+});
+
+test('each book is tried once per launch, and again after coming back online', async () => {
+  lookup(async () => null);
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 0,
+    missing: 2,
+  });
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 0,
+    missing: 0,
+  });
+  expect(asked).toHaveLength(2);
+  clearCoverTries();
+  lookup(async title => `data:image/jpeg;base64,${title}`);
+  expect((await library().fetchMissingCovers()).fetched).toBe(2);
+});
+
+test('an unreachable Open Library ends the run and leaves the rest for later', async () => {
+  lookup(async () => {
+    throw new Error('unreachable');
+  });
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 0,
+    missing: 0,
+  });
+  expect(asked).toHaveLength(1);
+  lookup(async title => `data:image/jpeg;base64,${title}`);
+  expect((await library().fetchMissingCovers()).fetched).toBe(2);
+});
+
+test('picks are left to their own cover fetch', async () => {
+  await library().addPicks();
+  expect(
+    library()
+      .booksWithoutCover()
+      .every(b => !b.pick),
+  ).toBe(true);
+});
+
+test('a cover the reader takes off is never fetched back, after a restart too; a new cover clears that', async () => {
+  await library().editBook(
+    'b3',
+    { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null },
+    null,
+  );
+  expect(library().covers.b3).toBeUndefined();
+  expect(
+    library()
+      .booksWithoutCover()
+      .map(b => b.id),
+  ).not.toContain('b3');
+  // A later launch: the mark is read from the database.
+  clearCoverTries();
+  await library().refresh();
+  expect(
+    library()
+      .booksWithoutCover()
+      .map(b => b.id),
+  ).not.toContain('b3');
+  // Setting a cover again, then taking it off with the binding chosen, keeps the rule.
+  await library().editBook(
+    'b3',
+    { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null },
+    'data:image/jpeg;base64,NEW',
+  );
+  expect(library().covers.b3).toBe('data:image/jpeg;base64,NEW');
+  expect(await db.execute('SELECT * FROM covers_removed')).toEqual(
+    expect.objectContaining({ rows: [] }),
+  );
+});
+
+describe('Settings → Covers (2026-12-05)', () => {
+  beforeEach(() => {
+    useAppearance.setState({ internet: 'ask' });
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        return null;
+      },
+    } as unknown as BookLookup);
+    asked = [];
+  });
+
+  test('Find missing covers looks again at books already tried in this launch', async () => {
+    await library().fetchMissingCovers();
+    expect(asked).toHaveLength(2);
+    expect(await library().retryMissingCovers()).toEqual({
+      kind: 'done',
+      fetched: 0,
+      missing: 2,
+    });
+    expect(asked).toHaveLength(4);
+  });
+
+  test('sends nothing with Never, or offline', async () => {
+    useAppearance.setState({ internet: 'never' });
+    expect(await library().retryMissingCovers()).toEqual({ kind: 'never' });
+    useAppearance.setState({ internet: 'always' });
+    setBookLookup({
+      online: async () => false,
+      coverFor: async () => {
+        asked.push('x');
+        return null;
+      },
+    } as unknown as BookLookup);
+    expect(await library().retryMissingCovers()).toEqual({ kind: 'offline' });
+    expect(asked).toEqual([]);
+  });
+
+  test('never replaces a cover the book has', async () => {
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        return 'data:image/jpeg;base64,FOUND';
+      },
+    } as unknown as BookLookup);
+    await library().retryMissingCovers();
+    expect(asked).not.toContain('Emma');
+    expect(library().covers.b3).toBe('data:image/jpeg;base64,MINE');
+  });
+
+  test('Bring back removed covers forgets the mark and looks those books up', async () => {
+    await library().editBook(
+      'b3',
+      { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null },
+      null,
+    );
+    expect(library().coversTakenOff).toBe(1);
+    expect(await library().bringBackCovers()).toEqual({
+      kind: 'done',
+      fetched: 0,
+      missing: 3,
+    });
+    expect(asked).toContain('Emma');
+    expect(library().coversTakenOff).toBe(0);
+    await library().refresh();
+    expect(library().coversTakenOff).toBe(0);
+  });
+
+  test('Shelf asks again about a book only once ten minutes have passed', async () => {
+    await library().fetchMissingCovers();
+    forgetStaleCoverTries(Date.now());
+    expect(library().booksWithoutCover()).toEqual([]);
+    forgetStaleCoverTries(Date.now() + COVER_RETRY_MS);
+    expect(library().booksWithoutCover()).toHaveLength(2);
+  });
+});
+
+describe('coming back online, with Always Allow', () => {
+  const NetInfo = jest.requireMock('@react-native-community/netinfo');
+  let listener: (state: { isConnected: boolean; type: string }) => void;
+
+  beforeEach(() => {
+    (NetInfo.addEventListener as jest.Mock).mockImplementation(fn => {
+      listener = fn;
+      return () => {};
+    });
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        return null;
+      },
+    } as unknown as BookLookup);
+    asked = [];
+  });
+
+  const flush = () => new Promise<void>(r => setImmediate(r));
+
+  test('looks again for every coverless book', async () => {
+    useAppearance.setState({ internet: 'always' });
+    const stop = attachMissingCovers();
+    await library().fetchMissingCovers();
+    expect(asked).toHaveLength(2);
+    listener({ isConnected: false, type: 'none' });
+    listener({ isConnected: true, type: 'wifi' });
+    await flush();
+    await flush();
+    expect(asked).toHaveLength(4);
+    stop();
+  });
+
+  test('with Ask Each Time, looks again on its own too (2026-12-05)', async () => {
+    useAppearance.setState({ internet: 'ask' });
+    const stop = attachMissingCovers();
+    listener({ isConnected: false, type: 'none' });
+    listener({ isConnected: true, type: 'wifi' });
+    await flush();
+    await flush();
+    expect(asked).toHaveLength(2);
+    stop();
+  });
+
+  test('sends nothing with Never', async () => {
+    useAppearance.setState({ internet: 'never' });
+    const stop = attachMissingCovers();
+    listener({ isConnected: false, type: 'none' });
+    listener({ isConnected: true, type: 'wifi' });
+    await flush();
+    expect(asked).toEqual([]);
+    stop();
+  });
+});

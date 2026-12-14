@@ -1,0 +1,91 @@
+node_modules/
+.DS_Store
+*.log
+coverage/
+
+# iOS
+ios/Pods/
+ios/build/
+*.xcuserstate
+xcuserdata/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# Secrets and signing material: never commit these (scripts/check-sensitive.sh also refuses them)
+.env
+.env.*
+*.keystore
+*.jks
+!debug.keystore
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.certSigningRequest
+google-services.json
+GoogleService-Info.plist
+*.local.xcconfig
+
+# From the React Native template
+build/
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata
+*.xccheckout
+*.moved-aside
+DerivedData
+*.hmap
+*.ipa
+**/.xcode.env.local
+.idea
+.gradle
+*.iml
+*.hprof
+.cxx/
+.kotlin/
+npm-debug.log
+yarn-error.log
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/screenshots
+**/fastlane/test_output
+*.jsbundle
+**/Pods/
+/vendor/bundle/
+.metro-health-check*
+/coverage
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# Dev bundle embedded by npm run android:apk
+android/app/src/debug/assets/
+android/app/src/debug/res/
+
+# Device test runs: screenshots and reports from real phones
+scripts/device-tests/runs/
+
+# Worktrees of parallel sessions
+/.claude/worktrees/
+
+# Private, never committed: marketing kit and archive, session working files, personal import data
+marketing/
+.superpowers/
+sample import/

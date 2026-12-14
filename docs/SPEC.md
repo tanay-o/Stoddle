@@ -1,0 +1,590 @@
+# Stoddle: Build Spec for Claude Code
+
+Nov 9, 2026
+
+This spec tells a coding agent how to build Stoddle, an open-source React Native app for iOS and Android where reading circles track a book together over the Offline Protocol mesh SDK. Version 1 is nearby only: phones sync over Bluetooth, Wi-Fi Direct and local Wi-Fi with no internet; internet sync comes in a later version.
+
+## How to use this spec
+
+Export this doc as Markdown, save it in the repo as `docs/SPEC.md`, and start Claude Code with: "Read docs/SPEC.md and build milestone M0, then stop for review." Work one milestone at a time; each ends at a gate a human checks on real phones.
+
+Ground rules for the agent:
+
+1. **The SDK's types are the source of truth.** Before calling any SDK method, open `node_modules/@offline-protocol/mesh-sdk` type definitions and the [React Native guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/react-native-integration.md). If a name or signature here disagrees with the installed types, follow the types and note the difference in `docs/DEVIATIONS.md`.
+2. **Only `src/mesh/` imports the SDK.** Every other module talks to the `MeshService` interface, so screens can run against an in-memory fake.
+3. **Keep domain logic pure.** Stats, rollups, validation and ranking live in `src/domain/` as pure TypeScript functions with unit tests. No React, no SDK, no SQLite there.
+4. **Write `CLAUDE.md` first** (milestone M0) summarising commands, folder rules and the rules in this list, and keep it current.
+5. **Run checks before declaring a task done:** `npm run typecheck`, `npm run lint`, `npm test`. A task with failing checks is not done.
+6. **Do not invent features.** Anything not in this spec goes in `docs/IDEAS.md`, not the code.
+7. **Every source file carries the AGPL-3.0 SPDX header:** `// SPDX-License-Identifier: AGPL-3.0-or-later`.
+8. **Physical devices are required** for anything Bluetooth. Simulators and emulators cannot run the mesh; use the fake `MeshService` there.
+
+## Locked decisions and scope
+
+These are settled; the agent must not change them without asking.
+
+The app calls a room a **circle** (user's request, 2026-11-17). Screens and code say circle; the SQLite `rooms` table, its `room_id` columns and the replicated `room` doc keep their names so existing phones keep their data. The rest of this spec still says room.
+
+| Decision | Value |
+| --- | --- |
+| Platforms | iOS and Android from one React Native codebase, TypeScript strict mode |
+| Transport and crypto | `@offline-protocol/mesh-sdk` only; no other backend, database server or analytics |
+| Accounts | One per device; the account is the SDK's `off1…` address; no email, phone or password |
+| Rooms | One room = one MLS group; creator is admin. Since 0.9 a room reads one or more books; only admins add them (user, 2026-11-17) |
+| Reading input | Manual logging only (start page, end page, minutes, or a start/stop timer). No in-app reader, no book files. Since 0.9 every session belongs to a book in your own library, kept on the phone; a library book linked to a room's book also writes its sessions to that room |
+| Rankings | Within a room only. No cross-room league |
+| Licence | AGPL-3.0-or-later; repository private during development, public before any build goes to testers or a store |
+| Room size | Max 50 members, enforced on invite |
+| Internet relay | None in v1. Nearby only: BLE, Wi-Fi Direct (Android), LAN/AWDL on a shared Wi-Fi network. Internet and Nostr transports stay disabled. Members sync when their phones are near each other with the app open. Internet sync is planned for a later version. One exception since 0.9 (user, 2026-11-17): after a scanned ISBN, and only when the phone is online and the user agrees each time, the ISBN alone is sent to Open Library to fill in the book. Since 1.0.0 (user, 2026-11-19) the same allowed lookup also fetches the book's details and its editions list by its Open Library work id, and unlocking a cover fetches that one image by its cover id. Since 0.13.0 (user, 2026-11-27) a word kept from a book can be looked up in the phone's own dictionary, or searched on the web in Safari or the browser when the reader taps Search the web; the app itself sends nothing. Since 2026-12-05 (user) a book's cover is fetched by itself under Ask Each Time and Always Allow, with no question; Never still sends nothing; see `docs/DEVIATIONS.md` |
+
+In scope: onboarding, reader profiles and timed friends (0.10.0), rooms and roles, QR invites, manual logging, personal and room stats, room leaderboard, chat with spoiler guard, events with RSVP and proximity check-in.
+
+Out of scope for v1: internet sync and any relay server, cross-room rankings, in-app reading, multiple devices per account, identity backup, sending profile photos and other attachments (a profile photo is kept on the phone only and never synced; the user's decision of 2026-11-21; the exceptions are a lent book's cover, see Lending in `docs/DEVIATIONS.md`, and since 2026-12-05 the covers of a circle's books, sent to its members as SDK data attachments, see "Covers everywhere" in `docs/DEVIATIONS.md`), push notifications (notifications are local, raised on the phone: F9), web or desktop clients.
+
+## Architecture
+
+Four layers, with the SDK reachable only through `mesh/`, so screens, stores and stats can be built and tested on a simulator against a fake.
+
+```text
+features/ (screens)
+    |
+stores/ (zustand)
+    |
+    +--> domain/  pure functions, no I/O
+    +--> data/    SQLite
+    +--> mesh/    MeshService, the only importer of the SDK
+
+Imports point downward only.
+```
+
+Screens read from stores; stores call domain functions, the SQLite repository and `MeshService`. The fake and the real service implement the same interface and are swapped in `App.tsx`.
+
+## Project setup
+
+A bare React Native app, so the SDK's native module and permissions are fully under our control.
+
+```bash
+# Run from the repo root, after git init if the repo is new.
+# The repo already holds docs, so generate in a temp folder beside it.
+npx @react-native-community/cli@latest init Stoddle --directory ../Stoddle-tmp
+# Move the generated files into the repo root without overwriting existing files
+# (merge where both exist), then delete ../Stoddle-tmp.
+# React Native must be 0.76.5 or later; check package.json
+npm install @offline-protocol/mesh-sdk
+npm install @react-navigation/native @react-navigation/bottom-tabs @react-navigation/native-stack react-native-screens react-native-safe-area-context
+npm install zustand @op-engineering/op-sqlite react-native-permissions react-native-device-info
+npm install react-native-svg react-native-qrcode-svg react-native-vision-camera ulid
+npm install -D jest @testing-library/react-native typescript eslint prettier
+cd ios && pod install && cd ..
+```
+
+If a package version conflicts with the installed React Native, pick the newest compatible version and record it in `docs/DEVIATIONS.md`.
+
+**iOS (`ios/Stoddle/Info.plist`):**
+
+- `NSBluetoothAlwaysUsageDescription`: "Stoddle uses Bluetooth to sync with your reading circle nearby, even without internet."
+- `NSCameraUsageDescription`: "Scan a friend's code to invite them to a circle, or a circle's code to join it. You can also take a photo for your profile, which stays on this phone."
+- `NSPhotoLibraryUsageDescription` (Profiles and Bloom): "Choose a photo for your profile. It stays on this phone."
+- `NSLocalNetworkUsageDescription` and `NSBonjourServices` with `_offlineprotocol._tcp`, for the LAN carrier. Confirm the exact entries in the SDK's [iOS integration guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/ios-integration.md).
+
+**Android:**
+
+- `minSdkVersion` 24 or higher, Kotlin 1.8+.
+- Request at runtime, **before** `start()`: `BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT` (Android 12+); `NEARBY_WIFI_DEVICES` (Android 13+); `ACCESS_FINE_LOCATION` (Android 12 and lower); `CAMERA`; `POST_NOTIFICATIONS` (Android 13+, for the keep-alive notification and F9's; iOS asks as F9 says).
+- Confirm manifest details in the [Android integration guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/android-integration.md).
+
+**Build config (`src/config.ts`, plain constants):**
+
+```ts
+export const APP_ID = 'com.dankat.stoddle';
+export const INTERNET_ENABLED = false; // v1 is nearby only
+// Relay URL and token arrive with internet support in a later version
+export const MAX_ROOM_MEMBERS = 50;
+```
+
+Add `LICENSE` (AGPL-3.0 full text), `README.md` with build steps, and `npm` scripts: `typecheck`, `lint`, `test`, `android`, `ios`.
+
+## Repo structure
+
+Folders follow the layers in the architecture diagram; imports only point downward.
+
+```text
+Stoddle/
+  CLAUDE.md                 agent conventions (written in M0)
+  LICENSE                   AGPL-3.0
+  docs/SPEC.md              this document
+  docs/DEVIATIONS.md        where code differs from spec, and why
+  docs/IDEAS.md             parked feature ideas
+  src/
+    App.tsx                 providers + navigation root
+    config.ts
+    mesh/                   ONLY place that imports the SDK
+      MeshService.ts        interface (types only)
+      MeshError.ts          error class with the codes below
+      OfflineMeshService.ts real implementation
+      FakeMeshService.ts    in-memory, multi-device simulation for dev and tests
+      permissions.ts        runtime permission requests, run before start()
+      battery.ts            feeds setBatteryState
+    domain/                 pure functions, no I/O
+      types.ts              Room, Member, Session, Event, Rsvp, ChatEnvelope
+      docs.ts               doc names, key builders, (de)serialisers
+      stats.ts              speed, streak, weekly, projection, schedule
+      ranking.ts            leaderboard sort and tie-break
+      validate.ts           session and event validation
+      week.ts               ISO week helpers
+      events.ts             recurring event occurrence expansion
+    data/
+      db.ts                 SQLite open + migrations
+      messages.ts           chat history repository
+    stores/                 zustand stores, one per concern
+      identity.ts rooms.ts room.ts chat.ts events.ts
+    features/
+      onboarding/ home/ room/ log/ chat/ events/ me/
+    ui/                     shared components, theme tokens
+  __tests__/                mirrors src/ for domain + stores
+```
+
+## SDK integration layer (MeshService)
+
+`MeshService` is the app's only door to the SDK: one instance per app process, created once, with every listener registered before `start()`.
+
+```ts
+// src/mesh/MeshService.ts
+export type Address = string; // off1...
+export type RoomId = string;  // MLS group id, also the data space id
+
+export interface MeshService {
+  start(): Promise<Address>;              // resolves with localAddress()
+  stop(): Promise<void>;
+  address(): Address | null;
+
+  // rooms
+  createRoom(name: string): Promise<RoomId>;
+  listRooms(): Promise<RoomId[]>;
+  connectTo(peer: Address, myName: string, initialMessage: string): Promise<void>;   // sendConnectionRequest({ recipient, senderName, initialMessage })
+  acceptConnection(peer: Address, myName: string): Promise<void>;   // acceptConnectionRequest({ recipient, accepterName })
+  declineConnection(peer: Address): Promise<void>;                  // rejectConnectionRequest({ recipient })
+  invite(room: RoomId, peer: Address): Promise<void>;
+  remove(room: RoomId, peer: Address): Promise<void>;
+  leave(room: RoomId): Promise<void>;
+  setRole(room: RoomId, peer: Address, role: 'admin' | 'member'): Promise<void>;
+  roles(room: RoomId): Promise<Record<Address, 'admin' | 'member'>>;
+  renameRoom(room: RoomId, name: string): Promise<void>;
+
+  // chat
+  sendChat(room: RoomId, body: string, replyTo?: string): Promise<string[]>;
+
+  // replicated documents (thin wrappers over DataStore)
+  mapSet(room: RoomId, doc: string, coll: string, key: string, value: DataValue): Promise<void>;
+  mapGet(room: RoomId, doc: string, coll: string, key: string): Promise<DataValue | null>;
+  mapDelete(room: RoomId, doc: string, coll: string, key: string): Promise<void>;
+  docJson(room: RoomId, doc: string): Promise<unknown>;
+  listPush(room: RoomId, doc: string, coll: string, value: DataValue): Promise<void>;
+  listDelete(room: RoomId, doc: string, coll: string, index: number, count: number): Promise<void>;
+  listDocs(room: RoomId): Promise<string[]>;
+  flush(room: RoomId, doc: string): void; // throttled, see below
+
+  on<E extends MeshEvent['type']>(type: E, fn: (e: Extract<MeshEvent, { type: E }>) => void): () => void;
+}
+```
+
+`MeshEvent` is the app's own union, mapped from SDK events: `identity_ready`, `chat_received` (from `group_message_received`), `chat_status` (from `message_sent`, `message_delivered`, `message_failed` and `group_message_partial_failure`), `doc_changed` (from `data_changed`), `member_added`, `member_removed`, `role_changed`, `room_created`, `neighbor_seen` (from `neighbor_discovered`), `neighbor_lost`, `connection_request` (from `connection_request_received`), `connection_accepted`, `membership_alarm` (from `group_unauthorized_membership_change`), `mesh_stopped`.
+
+Startup order in `OfflineMeshService.start()`, which must not change:
+
+1. `requestMeshPermissions()` from `permissions.ts`. If Bluetooth is denied, show a screen explaining the app cannot sync without it, with a button to open Settings.
+2. `new OfflineProtocol({ appId: APP_ID, profile: 'default', transports: { ble: { enabled: true }, wifiDirect: { enabled: Platform.OS === 'android', autoAccept: true }, internet: { enabled: false }, nostr: { enabled: false } }, dors: { preferOnline: false } })`. Encryption stays at SDK defaults (on, fail-closed).
+3. Register **every** SDK listener synchronously, before any `await`. Inbound messages are acknowledged before the event fires, so a late listener loses data.
+4. `new DataStore()` and `setInterest(room, ['*'])` for each room in the SQLite `rooms` table (interest is not persisted and must be set before `start()`).
+5. `await protocol.start()`, then `localAddress()`.
+6. Start `battery.ts`: call `setBatteryState(level, charging)` now and on every change, using react-native-device-info.
+
+Rules inside the layer:
+
+- **Flush throttle:** `flush(room, doc)` coalesces calls per doc and runs at most every 500 ms, plus once on app background (`AppState` change).
+- **Chat persistence first:** on `group_message_received`, write to SQLite (dedupe on `message_id`), then emit `chat_received`. Never the other way round.
+- **Foreground reconcile:** on `AppState` active, check `getState()`; if not `Running`, call `start()` again on a **new** instance (never restart a destroyed one).
+- **Rooms added while running:** the SDK documents `setInterest` only before `start()`. After creating or joining a room, save it to `rooms`, then restart the mesh on a new instance so the startup order sets interest for it. M2 tests whether `setInterest` works while running; if it does, use that instead and record it in `docs/DEVIATIONS.md`.
+- **Errors:** wrap SDK errors in `MeshError { code, message }` with codes `NOT_ADMIN`, `ROOM_FULL`, `SESSION_NOT_READY`, `DOC_TOO_LARGE`, `UNKNOWN`. Screens show friendly text per code.
+
+`FakeMeshService` simulates several devices in one process (a shared in-memory bus with per-device queues, a `partition()` and `heal()` helper). It is how UI is built in simulators and how store tests run.
+
+## Data model
+
+Shared state lives in SDK replicated documents, one data space per room (space id = group id); chat history lives only in local SQLite.
+
+### Replicated documents per room
+
+Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Values that are objects are stored as `{ kind: 'text', value: JSON.stringify(obj) }` and merge whole, last write wins per key.
+
+| Doc | Writer | Collection | Key | Value |
+| --- | --- | --- | --- | --- |
+| `room` | Admins | `meta` | `book` | `BookMeta` JSON |
+| `room` | Admins | `meta` | `schedule` | `Schedule` JSON |
+| `room` | Admins | `meta` | `hidden.<address>` | bool, hides member from leaderboard |
+| `room` | Admins | `meta` | `palette` | text: the room's binding, one of `oxblood`, `bottleGreen`, `buckram`, `ochre`, `plum`, `marbledTeal`, `madder`, `moss`. Missing or unknown: the binding a hash of the book title picks (see `docs/DESIGN.md`) |
+| `room` | Admins | `meta` | `background` | int (0.11.0): the bundled painting the circle wears, by its number in `domain/circleBackground` (1 to 8 today; numbers are never reused). Missing: no painting. A number this version doesn't know shows the binding. No image travels; photos people take are never backgrounds |
+| `p.<address>` | That member | `shared` | `quote.<session id>`, `thought.<session id>`, `cover` | text JSON (0.11.0): `{book, kind: 'quote' \| 'thought', text, page?, at}` or `{book, kind: 'cover', coverId, at}`, `book` being the circle book's id. Text at most 2000 characters. Receivers keep every item, even after the giver leaves |
+| `events` | Admins | `items` | `<eventId>` | `RoomEvent` JSON |
+| `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>` | text: `going`, `maybe`, `no` |
+| `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>.in` | int: check-in time, epoch ms |
+| `p.<address>` | That member | `profile` | `name` | text |
+| `p.<address>` | That member | `profile` | `symbol`, `colour`, `about` (Profiles and Bloom, 2026-11-21); `handle`, `genres`, `formats`, `pace`, `languages`, `interests`, `favourites`, `past` (0.10.0) | text: symbol, binding colour, About up to 80 chars, handle (`3–20` `[a-z0-9_]`), pace, and JSON lists for reading details and shown past names; hidden fields go empty, and readers fall back cleanly when keys are missing or unknown |
+| `p.<address>` | That member | `now` | `page`, `pageFloor`, `updatedAt` | int |
+| `p.<address>` | That member | `sessions` | list | `Session` JSON, newest last, last 8 weeks only |
+| `p.<address>` | That member | `weeks` | `<isoWeek>` e.g. `2026-W46` | `WeekRollup` JSON |
+| `p.<address>` | That member | `days` | local date `YYYY-MM-DD` | int: minutes that day, last 2 years only |
+| `room` | Admins | `books` | `<bookId>` (ulid) | `CircleBook` JSON: a book added after the first (0.9) |
+| `p.<address>` | That member | `now.<bookId>`, `sessions.<bookId>`, `weeks.<bookId>`, `days.<bookId>` | as above | that member's log for an added book (0.9) |
+
+Since 0.11.0 a circle may have no book at all (chat and meetups only): it has no `meta.book` and wears its `meta.palette`, or its name's binding. Since 0.9 the room's first book (`meta.book`, with `meta.schedule` and `meta.palette`) has the fixed id `main` and keeps its 0.8 keys, so 0.8 phones still read and write it. Books added later live in `books` and use the per-book collections; a 0.8 phone ignores them.
+
+`<n>` is the occurrence index of an event: 0 for a one-off, and 0, 1, 2… for the repeats of a recurring event. An index is used instead of a date because it does not vary by time zone.
+
+### Types (`src/domain/types.ts`)
+
+```ts
+export interface BookMeta {
+  title: string; author: string; isbn?: string;
+  totalPages: number;        // > 0
+  wordsPerPage: number;      // default 275, admin-editable
+  startDate: string;         // YYYY-MM-DD
+  targetFinish: string;      // YYYY-MM-DD, >= startDate
+}
+export interface Schedule { milestones: { date: string; page: number; label?: string }[] }
+export interface Session {
+  id: string;                // ulid
+  startPage: number; endPage: number;  // endPage > startPage, both within 0..totalPages
+  minutes: number;           // 1..1440 (24 hours, since 2026-11-21)
+  endedAt: number;           // epoch ms, local clock
+  source: 'manual' | 'timer';
+}
+export interface WeekRollup { minutes: number; pages: number; sessions: number }
+export interface RoomEvent {
+  id: string; title: string; place: string;
+  startsAt: number; endsAt: number; capacity?: number;
+  hostAddress: string;
+  recurrence?: { everyDays: number; until: string };
+  cancelled?: boolean;
+}
+export type Rsvp = 'going' | 'maybe' | 'no';
+export interface ChatEnvelope { v: 1; text: string; page: number; chapter?: string }
+```
+
+### Write rules
+
+- Logging a session: `listPush` the session, update `weeks[isoWeek(endedAt)]` and `days[localDate(endedAt)]`, raise `now.pageFloor` to the highest `endPage` among sessions older than 8 weeks, drop those sessions, set `now.page`, then `flush`.
+- Editing or deleting a past session: rewrite the `sessions` list entry, recompute that week's rollup and that day's minutes from the remaining sessions, set `now.page`, then `flush`. Only retained sessions appear in the editable history.
+- Setting `now.page`, on every log, edit and delete: `now.page = max(pageFloor, max(endPage of retained sessions))`, or `pageFloor` if none remain. Progress, the log sheet prefill, the chat envelope and the spoiler guard all read `now.page`.
+- `days` drops keys older than 2 years when a session is logged.
+- Changing a recurring event's start or interval creates a new event id, so existing occurrence indexes stay valid. Title and place can be edited in place.
+- Never write another member's `p.<address>` doc, or another member's `rsvp` keys. Enforce in `docs.ts` helpers that take the local address.
+- Admin-only writes (`room`, `events`) check `roles(room)` first and throw `NOT_ADMIN`.
+
+### Local SQLite (`src/data/db.ts`)
+
+```sql
+CREATE TABLE messages (
+  id TEXT PRIMARY KEY,         -- SDK message_id
+  room_id TEXT NOT NULL,
+  sender TEXT NOT NULL,
+  text TEXT NOT NULL,
+  page INTEGER NOT NULL,       -- sender's page when sent (spoiler guard)
+  chapter TEXT,
+  reply_to TEXT,
+  ts INTEGER NOT NULL,         -- sender timestamp, display only
+  lamport INTEGER,             -- ordering
+  status TEXT NOT NULL         -- pending | sent | delivered | failed
+);
+CREATE INDEX messages_room_ts ON messages(room_id, lamport, ts);
+CREATE TABLE rooms (id TEXT PRIMARY KEY, name TEXT, joined_at INTEGER, last_read INTEGER);
+CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT);  -- display name, onboarding flags
+CREATE TABLE outbound_ids (           -- one local message maps to one SDK id per recipient
+  sdk_id TEXT PRIMARY KEY,
+  message_id TEXT NOT NULL            -- messages.id of the local outbound message
+);
+CREATE TABLE pending_invites (        -- connection_accepted identifies only the peer
+  peer TEXT NOT NULL,
+  room_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (peer, room_id)
+);
+-- 0.9: the personal library. Never replicated.
+CREATE TABLE books (id TEXT PRIMARY KEY, isbn TEXT, title TEXT NOT NULL, author TEXT NOT NULL,
+  total_pages INTEGER NOT NULL, binding TEXT, status TEXT NOT NULL, added_at INTEGER NOT NULL, finished_at INTEGER,
+  page_floor INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE book_sessions (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, start_page INTEGER NOT NULL,
+  end_page INTEGER NOT NULL, minutes INTEGER NOT NULL, ended_at INTEGER NOT NULL, source TEXT NOT NULL);
+CREATE TABLE book_links (book_id TEXT NOT NULL, room_id TEXT NOT NULL, circle_book_id TEXT NOT NULL,
+  PRIMARY KEY (room_id, circle_book_id));-- Profiles and Bloom (migration 012). Never replicated.
+CREATE TABLE bloom_ledger (key TEXT PRIMARY KEY, amount INTEGER NOT NULL, kind TEXT NOT NULL,
+  ref TEXT, day TEXT NOT NULL, created_at INTEGER NOT NULL);  -- the key is the reason: nothing pays twice
+ALTER TABLE people ADD COLUMN symbol TEXT;  -- and colour, about: as their circles last showed them
+-- 0.11.0: what members shared with a circle, kept as it arrives (migration 017).
+CREATE TABLE circle_shared (room_id TEXT NOT NULL, by_address TEXT NOT NULL, item_key TEXT NOT NULL,
+  item TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (room_id, by_address, item_key));
+-- 0.11.0: books you own (migration 016): scanned books start owned; never replicated, except that
+-- lending (migration 021, 2026-12-02) sends a friend the lent copy's details.
+ALTER TABLE books ADD COLUMN owned INTEGER NOT NULL DEFAULT 0;
+-- 0.10.0: reader profiles and timed friends (migration 015). Never replicated directly.
+CREATE TABLE profiles (id TEXT PRIMARY KEY, label TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL,
+  about TEXT NOT NULL DEFAULT '', picture TEXT NOT NULL DEFAULT 'initials', symbol TEXT, colour TEXT NOT NULL,
+  photo TEXT, details TEXT NOT NULL DEFAULT '{}', shares TEXT NOT NULL DEFAULT '{}', position INTEGER NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE profile_versions (profile_id TEXT NOT NULL, name TEXT NOT NULL, colour TEXT NOT NULL, until INTEGER NOT NULL, shown INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE friends (address TEXT PRIMARY KEY, profile_id TEXT NOT NULL, days INTEGER NOT NULL, since INTEGER NOT NULL,
+  lapses_at INTEGER NOT NULL, last_reviewed INTEGER NOT NULL, state TEXT NOT NULL, card TEXT);
+ALTER TABLE rooms ADD COLUMN profile_id TEXT;
+```
+
+The profile photo is a small JPEG `data:` URI in `kv`, on the phone only, out of backups with the rest of SQLite.
+
+Outbound messages get a local ulid as `messages.id`, because the SDK returns one message id per recipient. Chat is ordered by `lamport`; the SDK does not document that field for group messages, so when `lamport` is null, order by `ts`, then `id`.
+
+Migrations are numbered SQL files run in order at startup; never edit a shipped migration.
+
+## Feature specs
+
+Each feature lists what to build and the acceptance criteria that define done; tests and the milestone gate check these.
+
+### F1. Onboarding, profiles and friends (0.10.0)
+
+Screens: Welcome ("No account, no email. Your phone is your identity."), seven profile steps (Name and `@handle`, Look, Genres, Read style, Interests, Favourites when lookups are allowed, Who sees what), Permissions explainer, and Done.
+
+- [ ] First launch walks the seven profile steps (skipping any optional step after Name), starts the mesh on Permissions, saves the `Personal` profile in SQLite alongside `display_name`, and celebrates on Done.
+- [ ] Upgrading phones with an existing `display_name` migrate their `kv` name, About, picture, symbol, colour and photo into `Personal` once (`migration 015`), pointing all circles at it without showing onboarding again.
+- [ ] Second launch skips onboarding and lands on Log in under 2 seconds on a mid-range phone.
+- [ ] Up to 5 profiles per phone, each with a private label, unique colour and `@handle`, and per-field share switches; each circle and friend sees the profile chosen for them (`rooms.profile_id`, `friends.profile_id`).
+- [ ] One profile is the main one (first in the list; it can't be deleted). Any other can be made main from its own page: it moves first, becomes the profile you're on, and another profile with the same private label gets a number. Circles and friends keep seeing the profile they saw.
+- [ ] Friends added in person for 1 day, 1 week, 1 month (default), 6 months or a custom 1–365 days; lapsed friends stay in People and renew only when nearby with a hold-to-confirm; active friends come up for review every 182 days.
+- [ ] Me screen shows the address as a QR code (payload `stoddle:<address>`) and as text with a copy button.
+- [ ] "Reset this phone" in Me → Settings → General → Reset: confirmation that names the consequence (all rooms and history lost), then `destroy()`, `wipePersistedState`, SQLite wipe, back to Welcome.
+
+### F2. Rooms, roles and invites
+
+- [ ] Create room: name + book title, author, total pages, start date, target finish. Creator becomes admin; `room` doc written; room appears on Home.
+- [ ] Invite flow: admin taps Invite, scans the invitee's QR, app saves a `pending_invites` row and sends a connection request whose initial message is the room name, the invitee sees "\<admin name> wants to add you to \<room>" (from `sender_name` and `initial_message`) with Accept and Decline, and on `connection_accepted` the admin's app calls `invite` for each of that peer's pending rooms and deletes the rows. Verify against the SDK which event fires on the invitee when the Welcome lands, starting with `group_member_added`, and add the room on that event.
+- [ ] Invite is refused with `ROOM_FULL` at 50 members.
+- [ ] Circle code (user's request, 2026-11-17): every member can show the circle's QR code (payload `stoddle:circle:<id>:<admin>,<admin>:<name>`, id and name URI-encoded, at most 3 admins, name cut to 40 characters).
+- [ ] Join a circle on Home scans that code, asks "Ask to join \<circle>?", then sends a connection request with initial message `stoddle-join:<id>` to each admin named. An admin phone that holds the circle shows "\<name> wants to join \<circle>" with Accept and Decline; any other phone ignores it. Accept saves a `pending_invites` row, accepts the connection and calls `invite`, retrying when the person is next seen. Someone already in the circle is not invited again, and a full circle refuses.
+- [ ] On joining, the new member writes their `p.<address>` profile doc in that room.
+- [ ] Members list shows name, role and last-updated time; admins get Make admin, Make member, Remove, Hide from board.
+- [ ] Leave room works for members; for the last admin the button explains they must promote someone first.
+- [ ] `membership_alarm` shows an admin banner: "\<name> changed membership without admin rights." No automatic reversal.
+
+### F3. Manual reading log
+
+- [ ] Log sheet opened from Home or Room: start page (prefilled with current page), end page, minutes; Save. Since 0.9 the sheet logs one library book, opened from Log or from a room's book.
+- [ ] Timer mode: Start, Pause, Stop; on Stop the sheet opens with minutes filled and asks for the end page.
+- [ ] Validation from `validate.ts`: end > start, both in 0..totalPages, minutes 1..1440 (24 hours, since 2026-11-21; was 1..600). Over 150 pages an hour asks "That's very fast, save anyway?".
+- [ ] History list per room with edit and delete; rollups recompute.
+- [ ] Logging while fully offline works; the entry syncs later without user action.
+- [ ] An empty library (user's decision 2026-11-28) offers Scan your first book, Import a library and Add Stoddle picks, with Or type a book in. The picks are a set of books bundled with the app (`src/domain/picks.ts`, chosen before launch) that go on Want to read, skipping any already there; they pay no Bloom and nothing is fetched.
+
+### F4. Stats and leaderboard
+
+- [ ] Me and Room show the metrics in the Stats engine section, recomputed on every `doc_changed` for that room (debounced 300 ms).
+- [ ] Weekly chart: last 8 ISO weeks of minutes as bars.
+- [ ] Leaderboard metric switcher: Progress, Minutes this week, Streak. Hidden members are excluded. Ties break by address ascending.
+- [ ] Two devices with the same synced docs render an identical leaderboard (unit-tested with fixed fixtures).
+- [ ] Room header: group completion bar, members on schedule count, total minutes this week.
+
+### F5. Chat
+
+- [ ] Room chat with text messages, replies, chapter tag (optional free text), timestamps, delivery status: `sent` once queued, `delivered` on the first recipient's ack, `failed` only if every recipient fails.
+- [ ] Each message is sent as a JSON `ChatEnvelope` string; non-JSON or unknown `v` renders as plain text.
+- [ ] Spoiler guard: messages whose `page` is greater than the reader's current page are blurred with "From page \<n>, tap to reveal". Revealing is per message and not persisted.
+- [ ] Messages are written to SQLite before rendering; reopening the app shows full history offline.
+- [ ] Unread count per room on Home using `rooms.last_read`.
+
+### F6. Events, RSVP and check-in
+
+- [ ] Admin creates, edits and cancels events (title, place, start, end, optional capacity, optional repeat every N days until a date). Host defaults to the creator.
+- [ ] Repeats are expanded on the device by local calendar days, so a 7 pm meetup stays at 7 pm across a daylight-saving change.
+- [ ] Members RSVP going, maybe or no for each occurrence; counts shown; going is blocked when that occurrence's capacity is reached.
+- [ ] Event mode: from 30 minutes before start to the end, the app keeps the mesh active and shows "Keep the app open during the meetup".
+- [ ] Check-in button enables only if a `neighbor_seen` event for the host's address arrived within the last 5 minutes and the time is inside the occurrence's window. Tapping writes that occurrence's `.in` key.
+- [ ] The host sees a live list of members checked in to the current occurrence.
+- [ ] Attendance count per member appears in Me stats.
+
+### F7. Export your data and restore (0.16.0, user's decision 2026-11-28)
+
+- [ ] Settings → Reading → Export your data: pick a format, pick profiles (Stoddle only, the active one by default), Export. The file is saved through the system's Save dialog; the app sends nothing.
+- [ ] Formats: **Stoddle** (`Stoddle export YYYY-MM-DD.json`, `{ format: "stoddle-export", version: 1, exportedAt, appVersion, profiles, library }`), **Goodreads** and **StoryGraph** (CSV files in each site's export layout, which read back through the app's own import).
+- [ ] A Stoddle export holds books, earlier reads, sessions with notes and quotes, lists and their books, words, covers, details, edition lists, unlocked covers, the Bloom ledger, the yearly goal and the picked profiles. Never circles, chats, messages, friends, people nearby, circle links or addresses; Bloom keys naming a circle, message or person are hashed.
+- [ ] Import a library restores a Stoddle export after a preview. It only adds, in one transaction: new books whole; books already here keep their own fields and get what they lack (sessions, earlier reads, words, list places, unlocked covers, and a cover, details, rating, review or page count only where empty). Profiles up to five. When the restore adds a profile, it asks which profile is the main one: the first restored one is preselected on a phone whose only profile nobody sees yet (just set up), else the current main. All profiles are kept; any that would share a label, `@handle` or colour with another gets its own, and a profile a circle or friend sees keeps its `@handle` and colour. Restoring twice adds nothing. Details in `docs/DEVIATIONS.md`.
+
+### F8. Settings (user's decision 2026-12-01)
+
+- [ ] The gear on Me opens Settings: a search field, your profile, then Notifications, Appearance, Haptics & Celebrations, General, Reading and Privacy & Security, each a page of its own, then the demo.
+- [ ] Notifications: switches for Messages, Circle chats, Meetups, Friend requests and invites, Show previews (on) and Reading reminder (off, with a Time, 8 pm), saved on the phone; Listen for messages in the background (on). See F9.
+- [ ] General: About (version, what leaves the phone, licence, credits), Storage (read only), Opening tab (a tab on the dial, Log by default and whenever the chosen one is off the dial) and Reset.
+- [ ] Reset settings restores appearance, haptics, celebrations, intro, internet lookups, Visible nearby (off), Remember people nearby (on), the dial's order and hidden gems, the opening tab and the notification choices. It keeps books, circles, messages, profiles and their picture colours, the yearly goal, blocked people, earned gems and Bloom, and earns no Bloom.
+- [ ] Reading: the yearly goal (also still set from Log), Import a library, Export your data.
+- [ ] Privacy & Security: as before, with Blocked people (Unblock) and Permissions (Bluetooth and camera, which it only reads, and Open phone Settings).
+- [ ] Search finds a setting by its name or another word for it and opens its page.
+
+### F9. Notifications (user's decisions 2026-12-01)
+
+All are local: raised or scheduled by the phone itself. No push service and no internet.
+
+- [ ] **Messages and circle chats:** the sender (and the circle) with the text. A spoiler, or a message about a page you haven't reached, reads "Spoiler"; with Show previews off, "New message". None for the chat on screen, from a blocked person, or for a hello or friend signal. Opening a chat clears its notifications.
+- [ ] **Friend requests, circle invites and people asking to join:** once each, worded as the bell. Ones already waiting when the app starts stay in the bell only.
+- [ ] **Meetups:** one hour before each coming occurrence, unless cancelled or you answered No. Scheduled on the phone, so it comes with the app closed. At most the 32 soonest.
+- [ ] **Reading reminder:** daily at the chosen time, not on a day you've logged. Scheduled 14 days ahead, so it stops if the app isn't opened for two weeks.
+- [ ] A tap opens what the bell would; the reading reminder opens Log. The app's badge is the number of notices waiting.
+- [ ] Permission is asked when a switch is turned on, or after your first message, RSVP or friend request; never at launch. Refused, the Notifications page says so with Open Settings. On Android 13+ the system's prompt also comes with the sync permissions, as before.
+- [ ] **Background:** with listening on, message alerts come while the app is open or listening in the background. Android holds the mesh with the SDK's foreground service, whose silent notification reads "Stoddle · Listening for your circles nearby" with Stop listening (which pauses listening until Stoddle is next opened, and leaves the switch on; 2026-12-05), and starts it again if the system kills the app. iOS: while the app is open or suspended; not after it has been closed or killed. Off: the mesh stops on leaving the app, so circle sync pauses too.
+- [ ] Reset this phone cancels and clears every notification.
+
+### F10. Walkthroughs (user's decisions 2026-12-03)
+
+- [ ] Coach marks over the real screen: it dims, a hole circles the target, and a card explains it with Next and Skip.
+- [ ] A basic walkthrough once after onboarding: the dial, every tab on the open dial, gems, Scan a book / Add a book, done.
+- [ ] Later walkthroughs open up on the first visit to Circles, Messages, Events, Me, a book and a circle, and on milestones (first book, first reading session, first Bloom, first friend, the third day the app opens).
+- [ ] Skip ends only that walkthrough. The last card also offers No more tips, which turns them all off.
+- [ ] Settings → Help: Start walkthrough, a Show tips switch, and every walkthrough listed, ticked when seen, any one replayed with a tap.
+- [ ] One at a time, never over the keyboard, a chat or a sheet. Kept on the phone; Reset this phone clears it.
+
+## Stats engine
+
+All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days, pageFloor, book, schedule, now, timeZone)`; `now` and `timeZone` are parameters so tests are deterministic.
+
+| Metric | Formula |
+| --- | --- |
+| Pages in a session | `endPage - startPage` |
+| Speed (pages per hour) | Median of `pages / (minutes / 60)` over sessions in the last 7 days with `minutes >= 5`; `null` if none |
+| Estimated words per minute | `speed * wordsPerPage / 60`, rounded |
+| Current page | `max(pageFloor, max(endPage of retained sessions))`, or `pageFloor` if none remain; stored as `now.page` |
+| Progress | `currentPage / totalPages`, clamped to 0..1 |
+| Minutes this week | Sum of minutes in the current ISO week (Monday start, device time zone) |
+| Streak | Consecutive local dates with an entry in `days` above 0 minutes, counting back from today, or from yesterday if today has none yet |
+| Pace (pages per day) | Pages logged in the last 14 days / 14 |
+| Projected finish | `today + ceil((totalPages - currentPage) / pace)` days; `null` if pace is 0 |
+| Expected page today | Linear interpolation between schedule milestones, or between `(startDate, 0)` and `(targetFinish, totalPages)` if none |
+| On schedule | `currentPage >= expectedPage - 0.05 * totalPages` |
+| Group completion | Mean progress over visible members |
+| Members on schedule | Count of visible members on schedule |
+| Most improved | Largest `minutesThisWeek - minutesLastWeek` among visible members |
+| Events attended | Count of `.in` keys for the member in `rsvp` |
+
+Leaderboard (`ranking.ts`): input is a list of `{ address, name, value }`; sort by `value` descending, then `address` ascending; equal values share a rank number (1, 2, 2, 4).
+
+ISO week keys (`week.ts`): `YYYY-Www`, computed in the device time zone. The same session may land in different weeks on devices in different time zones; that is accepted, because each member's own device writes their rollup.
+
+## Testing
+
+Most correctness is proved in unit tests without phones; phones are for the mesh itself.
+
+| Layer | How | Must cover |
+| --- | --- | --- |
+| `domain/` | Jest, pure functions, fixed clock | Every row of the Stats table, validation edges, week boundaries (Sunday 23:59 vs Monday 00:00), streak across midnight and past 8 weeks, current page after deleting and pruning sessions, occurrence expansion across a daylight-saving change, leaderboard ties |
+| `stores/` | Jest with `FakeMeshService` | Logging updates rollups; editing recomputes; non-admin writes throw; two fake devices partitioned, both log, `heal()`, both stores converge to the same leaderboard |
+| Chat persistence | Jest with in-memory SQLite | Duplicate `message_id` stored once; history survives store reset |
+| UI | React Native Testing Library | Log sheet validation messages, spoiler blur and reveal, check-in button enabled state |
+| Devices | Two-phone checks listed in each pull request | The milestone gates below, on at least one iPhone and one Android phone |
+
+Two-phone checks are written as numbered steps with expected results, so a non-developer can run them. (Until 1.0.0 they were kept in one file, now retired.)
+
+## Milestones
+
+The agent builds one milestone per session and stops at its gate; a human runs the gate on phones and replies "gate passed" or lists failures.
+
+### M0. Scaffold
+
+- [ ] `git init` if needed, generate the app per Project setup into the repo root, install dependencies, iOS and Android build on a device
+- [ ] `LICENSE`, `README.md`, `CLAUDE.md`, `docs/SPEC.md`, `docs/DEVIATIONS.md`, `docs/IDEAS.md`
+- [ ] TypeScript strict, ESLint, Prettier, Jest; scripts green
+- [ ] Navigation shell with the five tabs and placeholder screens
+
+Gate: an empty app opens on one iPhone and one Android phone.
+
+### M1. Mesh core
+
+- [ ] `MeshService` interface, `OfflineMeshService`, `FakeMeshService`
+- [ ] Permissions, startup order, battery feed, foreground reconcile
+- [ ] F1 onboarding and QR address
+- [ ] Debug screen (dev builds only): address, transports, neighbour count, last 50 events
+- [ ] Confirm the SDK accepts the doc name `p.<address>` (its docs mention an unnamed separator character). If it does not, use `p_<address>` and record it in `docs/DEVIATIONS.md`
+
+Gate: two phones in airplane mode with Bluetooth on see each other on the debug screen.
+
+### M2. Rooms and chat
+
+- [ ] F2 rooms, roles, QR invite flow, members list
+- [ ] F5 chat with SQLite persistence and spoiler guard (blur covered by store and UI tests with fixed pages, because nobody can log pages until M3)
+- [ ] On a device, test whether `setInterest` works after `start()` (see Rooms added while running)
+- [ ] Confirm the payloads of `group_message_received`, `group_message_partial_failure` and the delivery events against the installed types
+- [ ] Confirm what the SDK does when a connection request goes to someone already connected, for example inviting them to a second room
+
+Gate: three phones, Bluetooth only: create a room, invite two by QR, chat both ways, kill and reopen the app, history is intact.
+
+### M3. Logging and stats
+
+- [ ] `domain/` stats, ranking, validation, week helpers with full tests
+- [ ] F3 log sheet, timer, history edit and delete
+- [ ] F4 stats screens, weekly chart, leaderboard
+
+Gate: three phones log while out of range of each other, then come together; within 2 minutes all show the same leaderboard. A reader who is behind sees a later chat message blurred and can reveal it.
+
+### M4. Events
+
+- [ ] F6 events, RSVP, event mode, proximity check-in, host list
+- [ ] Android: run the SDK's foreground service during event mode, with the manifest entries from the Android integration guide (the SDK runs it whenever the mesh runs; see F9 and `docs/DEVIATIONS.md`)
+
+Gate: one real meetup with your circle; everyone present checks in, nobody absent can.
+
+### M4.5. Restyle
+
+Builds the old-book look agreed in `docs/DESIGN.md` on every screen built so far. The Stoddle design system (a claude.ai artifact) holds the tokens, the components and phone mock-ups of every screen; where it and `docs/DESIGN.md` disagree, `DESIGN.md` wins, and this spec wins over both. Layout and behaviour stay as they are: the look changes, not the structure.
+
+- [ ] Theme: move every colour, radius, padding and text style into `src/ui/theme.ts` (DESIGN.md section 1 and the appendix): the paper-and-ink palette, `warningSoft` and `scrim`, the eight bindings, radii 6, 12 and 20 (covers 3 and 6), cards padded 20 and groups 16, one separator inset. Nothing outside the theme
+- [ ] Literata Regular, Italic and SemiBold as static TTFs on both platforms, for book titles, room names, screen titles, empty-state headings and big numbers; tabular lining figures where numbers change. Check the bundle size first (DESIGN.md question 8)
+- [ ] Room bindings: `meta.palette` in the room doc (approved 2026-11-16). The admin picks one of the eight in New room, with the title-hash binding selected; a room without the key, or with an unknown name, uses the title-hash binding
+- [ ] Shared parts: one `BookCover` that takes a binding, `ProgressBar` for the schedule bar too, the event date tile, one badge style (`buckram`), one empty-state pattern, sentence-case group headers, errors in group footers, skeletons, and busy buttons that keep their width
+- [ ] Every screen restyled to DESIGN.md section 2: onboarding, Home, New room, Room with its title page, Members, Invite, Chat, Log and its sheet, Events, Event, Plan a meetup, Me
+- [ ] Loading (DESIGN.md section 3): the launch layer matches the app's paper; Home's shelf skeleton instead of the flashing empty state; the "Starting sync…" line on Home and Room; actions wait for the mesh instead of showing "You're not connected to them yet"; waiting-for-sync wording
+- [ ] Motion: the check-in stamp, the leaderboard's layout move, the timer's gilt dot; with Reduce Motion, cross-fades only
+- [ ] The copy fixes in the DESIGN.md appendix
+- [ ] Update "Look and feel" in `docs/DEVIATIONS.md`, and add a restyle walk-through to the two-phone checks
+
+Gate: on one iPhone and one Android phone, walk every screen against the design system's screen mock-ups. Both phones match the mock-ups and each other, nothing shows the old grey look, and with Reduce Motion on nothing zooms, spins or slides.
+
+### M5. Nearby hardening
+
+- [ ] Room shows "Last synced" per member (newest change seen from them) and a "Nearby now" list from neighbour events
+- [ ] Multi-hop: confirm chat and docs reach a member through an intermediate phone (SDK mesh relay); tune initialTtl if needed
+
+Gate: phones A and C are out of Bluetooth range of each other with phone B between them; A's chat message and logged session reach C within 2 minutes.
+
+### M6. Distribution
+
+- [ ] First, check F-Droid eligibility: find out whether the SDK ships prebuilt Android binaries. If that rules F-Droid out, ask whether to drop it and ship only the GitHub APK
+- [ ] Android: signed release AAB for Google Play and a signed APK attached to a GitHub Release; keystore kept out of the repo, path from env
+- [ ] F-Droid: `fastlane/metadata/android/` store text and screenshots, reproducible build notes; no proprietary dependencies
+- [ ] iOS: release scheme, app icon, launch screen, privacy manifest stating no tracking and no data collected; upload to TestFlight
+- [ ] Store listing text, privacy policy page (one page in the repo: no data leaves the device except to the nearby phones you choose: your circles' members, the people you message or add as friends, and, only with Visible nearby on, a name-and-emoji hello to phones in range (0.12.0); there is no server)
+- [ ] Make the repository public before any build goes to testers (TestFlight, Play closed testing, GitHub Release)
+- [ ] Tag the release; the source for every shipped build is public (AGPL)
+
+Gate: a friend installs from TestFlight and from Play closed testing, and both join a room.
+
+## SDK gotchas
+
+These come straight from the SDK docs and each one has bitten integrators; the agent should re-read this list before every milestone.
+
+- **Listeners before `start()`.** Inbound messages are acknowledged before `message_received` fires. A late listener, or one that only updates React state, loses the message permanently.
+- **Never reuse a destroyed instance.** `destroy()` removes event subscriptions; a restarted destroyed instance delivers zero events. Construct a new one.
+- **Nothing replicates until `flush()`.** Edits sit in memory until flushed.
+- **`setInterest` is not persisted.** Set it on every launch, before `start()`, and see Rooms added while running.
+- **1 MiB per document**, with `data_doc_size_warning` at 768 KiB. Handle `data_doc_unsyncable`; it means replicas will silently diverge.
+- **Group attachment fetch is capped at 1 MiB** and must name a member with `fetchAttachmentFrom` (`fetchAttachment` is refused for group spaces). Answer every `data_attachment_requested` with provide or decline. Since 2026-12-05 circle covers are attachments: a phone provides the covers it holds and declines the rest.
+- **Permissions before `start()` on Android**, or Wi-Fi Direct stays off for the whole session.
+- **Report battery**, or relay decisions run in an unknown-battery mode.
+- **Membership changes are not enforced on receive** by default; surface `group_unauthorized_membership_change` to admins.
+- **`sendMessage` content is capped at 256 KiB**; chat envelopes are tiny, so this only matters if someone pastes a novel.
+- **Inbound holds are in memory, max 256 events.** Persist in the handler, dedupe on `message_id`.
+- **Simulators have no Bluetooth.** Use `FakeMeshService` there; never claim a mesh feature works without a device run.
+
+## Out of scope
+
+Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, sending profile photos and other attachments (a photo stays on the phone; a lent book's cover is the one exception), server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.

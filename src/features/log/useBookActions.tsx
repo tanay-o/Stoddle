@@ -1,0 +1,493 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * What you can do with a library book, shared by Log, holding a book on a shelf, and the book
+ * view: finish it (or rate it again), stop it, move it, edit it, remove it. All of it sits in one
+ * Edit menu, opened with `openMenu`; a screen can add its own choices to it. The hook keeps the
+ * menu and the sheets its choices open; a screen renders `sheets` once.
+ */
+import React, { useRef, useState } from 'react';
+import { Alert } from 'react-native';
+import type { ReactNode } from 'react';
+
+import { bookStats, finishSummary } from '../../domain/library';
+import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
+import type {
+  BookStatus,
+  FinishAnswers,
+  FinishSummary,
+  LibraryBook,
+} from '../../domain/library';
+import { useConfirm } from '../../ui/useConfirm';
+import type { Confirmation } from '../../ui/useConfirm';
+import { useCircles } from '../../stores/circles';
+import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
+import { useLists } from '../../stores/lists';
+import { deviceTimeZone } from '../../stores/stats';
+import { ActionSheet } from '../../ui/ActionSheet';
+import { TextPrompt } from '../../ui/TextPrompt';
+import type { SheetAction } from '../../ui/ActionSheet';
+import { NumberPrompt } from '../../ui/NumberPrompt';
+import { bookLookup } from '../../data/bookLookup';
+import {
+  BOOK_VIEW_CONSENT,
+  confirmLookup,
+  explainLookupsOff,
+  lookupFailureText,
+  offlineText,
+  useLookupConsent,
+} from '../lookupConsent';
+import { meshErrorText } from '../meshErrorText';
+import { FinishSheet } from './FinishSheet';
+import { LOWER_PILES, PILE_TITLES } from './piles';
+import { StopSheet } from './StopSheet';
+
+/** One choice in a book's Edit menu. */
+export interface BookAction {
+  key:
+    | 'log'
+    | 'finish'
+    | 'rate'
+    | 'reason'
+    | 'owned'
+    | 'start'
+    | 'edit'
+    | 'move'
+    | 'list'
+    | 'details'
+    | 'remove';
+  title: string;
+  danger?: boolean;
+  onPress: () => void;
+}
+
+/**
+ * The Lists sheet's New List… waits this long before asking for the name: iOS shows only one modal
+ * at a time. The Edit menu's own choices wait for the menu's `onDismissed` instead.
+ */
+const AFTER_MENU_MS = 350;
+
+type Finishing = {
+  book: LibraryBook;
+  mode: 'finish' | 'rate';
+  summary: FinishSummary | null;
+} | null;
+
+export function useBookActions({
+  onEdit,
+  onLog,
+}: {
+  onEdit: (book: LibraryBook) => void;
+  /** Log reading for a book on the Reading pile; left out where logging isn't offered. */
+  onLog?: (book: LibraryBook) => void;
+}) {
+  const { ask, sheet } = useConfirm();
+  const consent = useLookupConsent();
+  const [error, setError] = useState<string | null>(null);
+  const [moving, setMoving] = useState<LibraryBook | null>(null);
+  const [needsPages, setNeedsPages] = useState<LibraryBook | null>(null);
+  const [finishing, setFinishing] = useState<Finishing>(null);
+  const [stopping, setStopping] = useState<LibraryBook | null>(null);
+  /** The book whose lists are being chosen, and whether a new list's name is being asked. */
+  const [listing, setListing] = useState<LibraryBook | null>(null);
+  const [naming, setNaming] = useState<LibraryBook | null>(null);
+  const lists = useLists(state => state.lists);
+  const members = useLists(state => state.members);
+  const [menu, setMenu] = useState<{
+    book: LibraryBook;
+    extra: SheetAction[];
+  } | null>(null);
+  /** The menu's choice, run once the menu has fully closed (`ActionSheet` `onDismissed`). */
+  const chosen = useRef<(() => void) | null>(null);
+
+  function startFinish(target: LibraryBook, mode: 'finish' | 'rate') {
+    setError(null);
+    setFinishing({ book: target, mode, summary: null });
+  }
+
+  /** Fetch Details Again (moved here from Edit book, 2026-12-02), as the Internet setting allows. */
+  async function fetchDetails(target: LibraryBook) {
+    setError(null);
+    if (consent.choice === 'never') {
+      explainLookupsOff();
+      return;
+    }
+    const isOnline = await bookLookup()
+      .online()
+      .catch(() => false);
+    if (!isOnline) {
+      setError(offlineText('later'));
+      return;
+    }
+    if (!(await confirmLookup(consent, BOOK_VIEW_CONSENT))) return;
+    try {
+      const found = await useLibrary.getState().fetchDetails(target.id);
+      Alert.alert(
+        found ? 'Details Updated' : "Open Library doesn't know this book.",
+      );
+    } catch (e) {
+      setError(lookupFailureText(e, 'later'));
+    }
+  }
+
+  function startStop(target: LibraryBook) {
+    setError(null);
+    setStopping(target);
+  }
+
+  async function saveFinish(answers: FinishAnswers) {
+    if (!finishing) return;
+    const { book: target, mode } = finishing;
+    try {
+      await useLibrary.getState().finish(target.id, answers);
+    } catch (e) {
+      setFinishing(null);
+      setError(meshErrorText(e));
+      return;
+    }
+    const library = useLibrary.getState();
+    const done = library.books.find(b => b.id === target.id);
+    if (mode === 'rate' || !done) {
+      setFinishing(null);
+      return;
+    }
+    setFinishing({
+      book: done,
+      mode,
+      summary: finishSummary(
+        done,
+        sessionsOf(library.sessions, done.id),
+        Date.now(),
+        deviceTimeZone(),
+      ),
+    });
+  }
+
+  async function moveTo(target: LibraryBook, to: BookStatus) {
+    setError(null);
+    if (to === 'finished') {
+      startFinish(target, 'finish');
+      return;
+    }
+    if (to === 'dnf') {
+      setStopping(target);
+      return;
+    }
+    try {
+      const result = await useLibrary.getState().move(target.id, to);
+      if (!result.ok) setNeedsPages(target);
+    } catch (e) {
+      setError(meshErrorText(e));
+    }
+  }
+
+  function confirmRemove(target: LibraryBook) {
+    ask(removeBookConfirmation(target, e => setError(meshErrorText(e))));
+  }
+
+  /** The page a book has reached, for the Didn't finish sheet. */
+  function pageOf(target: LibraryBook): number {
+    const { sessions } = useLibrary.getState();
+    return bookStats(
+      target.totalPages,
+      sessionsOf(sessions, target.id),
+      Date.now(),
+      deviceTimeZone(),
+      target.pageFloor,
+    ).page;
+  }
+
+  function actionsFor(target: LibraryBook): BookAction[] {
+    const actions: BookAction[] = [];
+    if (target.status === 'reading') {
+      if (onLog)
+        actions.push({
+          key: 'log',
+          title: 'Log Reading',
+          onPress: () => onLog(target),
+        });
+      actions.push({
+        key: 'finish',
+        title: 'Mark as Finished',
+        onPress: () => startFinish(target, 'finish'),
+      });
+    } else {
+      actions.push({
+        key: 'start',
+        title: target.status === 'finished' ? 'Read It Again' : 'Start Reading',
+        onPress: () => moveTo(target, 'reading'),
+      });
+    }
+    if (target.status === 'finished')
+      actions.push({
+        key: 'rate',
+        title: 'Your Rating',
+        onPress: () => startFinish(target, 'rate'),
+      });
+    if (target.status === 'dnf')
+      actions.push({
+        key: 'reason',
+        title: 'Why You Stopped',
+        onPress: () => startStop(target),
+      });
+    actions.push(
+      {
+        key: 'edit',
+        title: 'Edit Book',
+        onPress: () => onEdit(target),
+      },
+      {
+        key: 'move',
+        title: 'Move To…',
+        onPress: () => {
+          setError(null);
+          setMoving(target);
+        },
+      },
+      {
+        key: 'owned',
+        // A copy of your own (0.11.0): a scanned book starts owned.
+        title: target.owned ? 'Not Owned' : 'Mark as Owned',
+        onPress: () => {
+          useLibrary
+            .getState()
+            .setOwned(target.id, !target.owned)
+            .catch(e => setError(meshErrorText(e)));
+        },
+      },
+      {
+        key: 'list',
+        title: 'Add to List…',
+        onPress: () => {
+          setError(null);
+          setListing(target);
+        },
+      },
+      ...(consent.choice !== 'never'
+        ? [
+            {
+              key: 'details' as const,
+              title: 'Fetch Details Again',
+              onPress: () => {
+                fetchDetails(target).catch(() => {});
+              },
+            },
+          ]
+        : []),
+      {
+        key: 'remove',
+        title: 'Remove from Library',
+        danger: true,
+        onPress: () => confirmRemove(target),
+      },
+    );
+    return actions;
+  }
+
+  /**
+   * The Edit menu's choices: reading first, then the screen's own extras, then edit, move and
+   * remove.
+   */
+  function menuFor(
+    target: LibraryBook,
+    extra: SheetAction[] = [],
+  ): SheetAction[] {
+    const actions = actionsFor(target);
+    const at = actions.findIndex(action => action.key === 'edit');
+    const later = (onPress: () => void) => () => {
+      chosen.current = onPress;
+    };
+    return [
+      ...actions.slice(0, at).map(toSheet),
+      ...extra,
+      ...actions.slice(at).map(toSheet),
+    ].map(action => ({ ...action, onPress: later(action.onPress) }));
+  }
+
+  function openMenu(target: LibraryBook, extra: SheetAction[] = []) {
+    setError(null);
+    setMenu({ book: target, extra });
+  }
+
+  const sheets: ReactNode = (
+    <>
+      <ActionSheet
+        visible={menu !== null}
+        title={menu?.book.title}
+        actions={menu ? menuFor(menu.book, menu.extra) : []}
+        onClose={() => setMenu(null)}
+        onDismissed={() => {
+          const run = chosen.current;
+          chosen.current = null;
+          run?.();
+        }}
+      />
+
+      <ActionSheet
+        visible={moving !== null}
+        title={moving ? `Move ${moving.title} To` : undefined}
+        actions={(['reading', ...LOWER_PILES] as BookStatus[])
+          .filter(status => status !== moving?.status)
+          .map(status => ({
+            title: PILE_TITLES[status],
+            onPress: () => {
+              if (moving) moveTo(moving, status);
+            },
+          }))}
+        onClose={() => setMoving(null)}
+      />
+
+      <ActionSheet
+        visible={listing !== null}
+        title={listing ? `Lists for ${listing.title}` : undefined}
+        actions={[
+          ...lists.map(list => {
+            const on =
+              !!listing && (members[list.id] ?? []).includes(listing.id);
+            return {
+              title: on ? `✓ ${list.name}` : list.name,
+              onPress: () => {
+                if (!listing) return;
+                const store = useLists.getState();
+                (on
+                  ? store.drop(list.id, listing.id)
+                  : store.add(list.id, listing.id)
+                ).catch(e => setError(meshErrorText(e)));
+              },
+            };
+          }),
+          {
+            title: 'New List…',
+            onPress: () => {
+              const target = listing;
+              setTimeout(() => setNaming(target), AFTER_MENU_MS);
+            },
+          },
+        ]}
+        onClose={() => setListing(null)}
+      />
+
+      <TextPrompt
+        visible={naming !== null}
+        heading="New list"
+        message={`Name a list to put ${
+          naming?.title ?? 'this book'
+        } on. It stays on this phone.`}
+        label="Name"
+        action="Add"
+        invalid={`A list needs a name of 1 to ${LIST_NAME_MAX} characters.`}
+        parse={cleanListName}
+        onCancel={() => setNaming(null)}
+        onSave={async name => {
+          if (!naming) return;
+          const id = await useLists.getState().create(name);
+          if (id) await useLists.getState().add(id, naming.id);
+          setNaming(null);
+        }}
+      />
+
+      <NumberPrompt
+        visible={needsPages !== null}
+        heading="How many pages?"
+        message={`${
+          needsPages?.title ?? ''
+        } needs its page count before you start reading it.`}
+        label="Pages"
+        action="Start reading"
+        invalid="Total pages must be a whole number above 0."
+        onCancel={() => setNeedsPages(null)}
+        onSave={async pages => {
+          if (!needsPages) return;
+          const target = needsPages;
+          await useLibrary.getState().setPages(target.id, pages);
+          setNeedsPages(null);
+          await moveTo({ ...target, totalPages: pages }, 'reading');
+        }}
+      />
+
+      <FinishSheet
+        visible={finishing !== null}
+        title={finishing?.book.title ?? ''}
+        heading={finishing?.mode === 'rate' ? 'Your rating' : 'You finished it'}
+        initial={{
+          rating: finishing?.book.rating ?? null,
+          review: finishing?.book.review ?? null,
+        }}
+        summary={finishing?.summary ?? null}
+        onCancel={() => setFinishing(null)}
+        onSave={saveFinish}
+      />
+
+      <StopSheet
+        visible={stopping !== null}
+        title={stopping?.title ?? ''}
+        page={stopping && stopping.status !== 'dnf' ? pageOf(stopping) : null}
+        initial={stopping?.dnfReason ?? null}
+        onCancel={() => setStopping(null)}
+        onSave={async reason => {
+          if (!stopping) return;
+          try {
+            await useLibrary.getState().stop(stopping.id, reason);
+          } catch (e) {
+            setError(meshErrorText(e));
+          }
+          setStopping(null);
+        }}
+      />
+      {sheet}
+    </>
+  );
+
+  return {
+    error,
+    setError,
+    actionsFor,
+    openMenu,
+    startFinish,
+    startStop,
+    moveTo,
+    openMove: (target: LibraryBook) => {
+      setError(null);
+      setMoving(target);
+    },
+    confirmRemove,
+    sheets,
+  };
+}
+
+function toSheet(action: BookAction): SheetAction {
+  return {
+    title: action.title,
+    onPress: action.onPress,
+    destructive: action.danger,
+  };
+}
+
+/** What is asked before a book leaves the library, and the removal itself. */
+export function removeBookConfirmation(
+  target: LibraryBook,
+  onError: (e: unknown) => void,
+  onRemoved?: () => void,
+): Confirmation {
+  const { links } = useLibrary.getState();
+  const { circles } = useCircles.getState();
+  const shared = linksOf(links, target.id).some(link =>
+    circles.some(c => c.id === link.circleId),
+  );
+  return {
+    title: `Remove ${target.title}?`,
+    message: shared
+      ? 'Its sessions will be deleted from this phone. Your circles keep what they already have.'
+      : 'Its sessions will be deleted from this phone.',
+    action: {
+      title: 'Remove Book',
+      destructive: true,
+      onPress: () => {
+        useLibrary
+          .getState()
+          .remove(target.id)
+          .then(() => onRemoved?.())
+          .catch(onError);
+      },
+    },
+  };
+}

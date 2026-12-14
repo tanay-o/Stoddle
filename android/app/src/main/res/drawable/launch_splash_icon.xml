@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ draws the splash icon in a 108dp box and masks it to a 72dp circle (two thirds).
+     The inset (48dp of this 288dp drawable, a sixth on each side) makes the logo fill that circle,
+     and LaunchReveal starts its zoom at the same 72dp so the hand-off doesn't jump. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/launch_logo"
+    android:inset="48dp" />

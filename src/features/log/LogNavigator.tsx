@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import type { Rect } from '../../domain/coverFlight';
+import { useNavigationStyles } from '../../ui/navigation';
+import { AddBookScreen } from './AddBookScreen';
+import { BookScreen } from './BookScreen';
+import { CoverPullScreen } from './CoverPullScreen';
+import { BOOK_VIEW_OPTIONS, EDIT_BOOK_OPTIONS } from './bookViewOptions';
+import { EditBookScreen } from './EditBookScreen';
+import { ImportScreen } from './ImportScreen';
+import { LogScreen } from './LogScreen';
+import { PileScreen } from './PileScreen';
+import { PILE_TITLES } from './piles';
+import type { BookStatus } from '../../domain/library';
+import { useLists } from '../../stores/lists';
+import { ScanBookScreen } from './ScanBookScreen';
+import { LendScreen } from '../loans/LendScreen';
+import type { LendParams } from '../loans/LendScreen';
+import { NotificationsScreen } from '../notices/NotificationsScreen';
+import { BloomScreen } from '../me/BloomScreen';
+import { BloomListScreen } from '../me/bloom/BloomListScreen';
+import {
+  BLOOM_OPTIONS,
+  OVER_THE_BOOK,
+  bloomListOptions,
+} from '../me/bloom/bloomOptions';
+import type { BloomParams } from '../me/bloom/bloomOptions';
+
+/** What the add-book form starts with: a scanned ISBN, and anything the lookup found. */
+export interface BookDraft {
+  isbn?: string;
+  title?: string;
+  author?: string;
+  totalPages?: number;
+  /** The cover the lookup found, as a `data:` URI. */
+  cover?: string;
+  /** Why the details are empty, shown under the form. */
+  note?: string;
+  /** Filled in by an Open Library lookup the reader agreed to. */
+  lookedUp?: boolean;
+  /** The edition's Open Library cover id, from the lookup: lending sends it with a loan. */
+  coverId?: number;
+}
+
+export type LogParams = BloomParams & {
+  /** `scrollTop` brings Log back to its top, where the chosen book shows. */
+  LogHome: { scrollTop?: number } | undefined;
+  AddBook: BookDraft | undefined;
+  /**
+   * `cover` opens the Change Cover choices straight away (the book view's No Cover Found);
+   * `focus: 'pages'` puts the cursor in Pages (Log's Add the page count).
+   */
+  EditBook: { id: string; cover?: boolean; focus?: 'pages' };
+  Import: undefined;
+  ScanBook: undefined;
+  /** Lend a book to a friend (2026-12-02): scan the copy, pick the friend, Return by. */
+  Lend: LendParams;
+  /** See all: one pile's books, or (0.10.0) one of your lists'. */
+  Pile: { status: BookStatus } | { listId: string };
+  /**
+   * The book view; `from` is where the tapped cover sat in the window, for it to grow from;
+   * `unlock` opens it on the nearest locked card, for a token just earned.
+   */
+  Book: { id: string; from?: Rect | null; unlock?: boolean };
+  /**
+   * The cover pull over the book view (0.10.0); `from` is where the sealed card sat in the window,
+   * for it to fly to the middle from.
+   */
+  CoverPull: { id: string; from?: Rect | null };
+  /** The bell's list (0.12.0): everything waiting for you. */
+  Notifications: undefined;
+};
+
+const Stack = createNativeStackNavigator<LogParams>();
+
+export function LogNavigator() {
+  const { stackScreenOptions, solidHeader } = useNavigationStyles();
+  return (
+    <Stack.Navigator screenOptions={stackScreenOptions}>
+      <Stack.Screen
+        name="LogHome"
+        component={LogScreen}
+        // No bar: Log scrolls the full height of the screen, under the status bar.
+        options={{ title: 'Shelf', headerShown: false }}
+      />
+      <Stack.Screen
+        name="AddBook"
+        component={AddBookScreen}
+        options={{ ...solidHeader, title: 'Add a book' }}
+      />
+      <Stack.Screen
+        name="CoverPull"
+        component={CoverPullScreen}
+        // Over the book view, which stays drawn underneath while the pull's page fades in.
+        options={{
+          headerShown: false,
+          presentation: 'transparentModal',
+          animation: 'none',
+          gestureEnabled: false,
+        }}
+      />
+      <Stack.Screen
+        name="EditBook"
+        component={EditBookScreen}
+        options={EDIT_BOOK_OPTIONS}
+      />
+      <Stack.Screen
+        name="Import"
+        component={ImportScreen}
+        options={{ title: 'Import a library' }}
+      />
+      <Stack.Screen
+        name="Lend"
+        options={{ ...solidHeader, title: 'Lend a book' }}
+      >
+        {({ navigation, route }) => (
+          <LendScreen
+            params={route.params}
+            onDone={() => navigation.goBack()}
+            onAddFirst={draft => navigation.replace('AddBook', draft)}
+          />
+        )}
+      </Stack.Screen>
+      <Stack.Screen
+        name="ScanBook"
+        component={ScanBookScreen}
+        options={{ ...solidHeader, title: 'Scan a book' }}
+      />
+      <Stack.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{ title: 'Notifications' }}
+      />
+      <Stack.Screen
+        name="Bloom"
+        component={BloomScreen}
+        options={{ ...BLOOM_OPTIONS, ...OVER_THE_BOOK }}
+      />
+      <Stack.Screen
+        name="BloomList"
+        component={BloomListScreen}
+        options={props => ({ ...bloomListOptions(props), ...OVER_THE_BOOK })}
+      />
+      <Stack.Screen
+        name="Book"
+        component={BookScreen}
+        options={BOOK_VIEW_OPTIONS}
+      />
+      <Stack.Screen
+        name="Pile"
+        component={PileScreen}
+        options={({ route }) => ({
+          title:
+            'status' in route.params
+              ? PILE_TITLES[route.params.status]
+              : useLists
+                  .getState()
+                  .lists.find(
+                    l =>
+                      'listId' in route.params && l.id === route.params.listId,
+                  )?.name ?? 'List',
+        })}
+      />
+    </Stack.Navigator>
+  );
+}

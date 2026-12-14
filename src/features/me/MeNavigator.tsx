@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import React from 'react';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import { useNavigationStyles } from '../../ui/navigation';
+
+import { AboutAppScreen } from './AboutAppScreen';
+import { AboutEditScreen } from './AboutEditScreen';
+import { AppearanceScreen } from './AppearanceScreen';
+import { BlockedScreen } from './BlockedScreen';
+import { FeedbackScreen } from './FeedbackScreen';
+import { GeneralScreen } from './GeneralScreen';
+import { NotificationSettingsScreen } from './NotificationSettingsScreen';
+import { OpeningTabScreen } from './OpeningTabScreen';
+import { PermissionsScreen } from './PermissionsScreen';
+import { ProfileSettingsScreen } from './ProfileSettingsScreen';
+import { CoversScreen } from './CoversScreen';
+import { ReadingSettingsScreen } from './ReadingSettingsScreen';
+import { ResetScreen } from './ResetScreen';
+import { StorageScreen } from './StorageScreen';
+import { BloomScreen } from './BloomScreen';
+import { BloomListScreen } from './bloom/BloomListScreen';
+import { BLOOM_OPTIONS, bloomListOptions } from './bloom/bloomOptions';
+import type { BloomParams } from './bloom/bloomOptions';
+import { DebugScreen } from './DebugScreen';
+import { DialScreen } from './DialScreen';
+import { FriendsScreen } from './FriendsScreen';
+import { MeScreen } from './MeScreen';
+import { NameEditScreen } from './NameEditScreen';
+import { PictureScreen } from './PictureScreen';
+import { PrivacyScreen } from './PrivacyScreen';
+import { HelpScreen } from './HelpScreen';
+import { ProfileEditScreen } from './ProfileEditScreen';
+import { ProfilesScreen } from './ProfilesScreen';
+import { ReviewScreen } from './ReviewScreen';
+import { SettingsScreen } from './SettingsScreen';
+import { WhatOthersSeeScreen } from './WhatOthersSeeScreen';
+import { ImportScreen } from '../log/ImportScreen';
+import { ExportScreen } from './ExportScreen';
+
+export type MeParams = BloomParams & {
+  MeHome: undefined;
+  Settings: undefined;
+  ProfileSettings: undefined;
+  NotificationSettings: undefined;
+  Appearance: undefined;
+  Feedback: undefined;
+  General: undefined;
+  AboutApp: undefined;
+  Storage: undefined;
+  OpeningTab: undefined;
+  Reset: undefined;
+  ReadingSettings: undefined;
+  Covers: undefined;
+  Blocked: undefined;
+  Permissions: undefined;
+  Picture: undefined;
+  Name: undefined;
+  About: undefined;
+  Privacy: undefined;
+  Help: undefined;
+  Import: undefined;
+  Export: undefined;
+  Dial: undefined;
+  Debug: undefined;
+  Share: undefined;
+  Profiles: undefined;
+  ProfileEdit: { id: string };
+  Friends: undefined;
+  Review: undefined;
+};
+
+const Stack = createNativeStackNavigator<MeParams>();
+
+export function MeNavigator() {
+  const { stackScreenOptions } = useNavigationStyles();
+  return (
+    <Stack.Navigator screenOptions={stackScreenOptions}>
+      <Stack.Screen
+        name="MeHome"
+        component={MeScreen}
+        options={{ title: '' }}
+      />
+      <Stack.Screen
+        name="Share"
+        component={WhatOthersSeeScreen}
+        options={{ title: 'What others see' }}
+      />
+      <Stack.Screen
+        name="Profiles"
+        component={ProfilesScreen}
+        options={{ title: 'Profiles' }}
+      />
+      <Stack.Screen
+        name="ProfileEdit"
+        component={ProfileEditScreen}
+        options={{ title: 'Profile' }}
+      />
+      <Stack.Screen
+        name="Friends"
+        component={FriendsScreen}
+        options={{ title: 'Friends' }}
+      />
+      <Stack.Screen
+        name="Review"
+        component={ReviewScreen}
+        options={{ title: 'Review friends' }}
+      />
+      <Stack.Screen
+        name="Settings"
+        component={SettingsScreen}
+        options={{ title: 'Settings' }}
+      />
+      <Stack.Screen
+        name="ProfileSettings"
+        component={ProfileSettingsScreen}
+        options={{ title: 'Profile' }}
+      />
+      <Stack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{ title: 'Notifications' }}
+      />
+      <Stack.Screen
+        name="Appearance"
+        component={AppearanceScreen}
+        options={{ title: 'Appearance' }}
+      />
+      <Stack.Screen
+        name="Feedback"
+        component={FeedbackScreen}
+        options={{ title: 'Haptics & Celebrations' }}
+      />
+      <Stack.Screen
+        name="General"
+        component={GeneralScreen}
+        options={{ title: 'General' }}
+      />
+      <Stack.Screen
+        name="AboutApp"
+        component={AboutAppScreen}
+        options={{ title: 'About' }}
+      />
+      <Stack.Screen
+        name="Storage"
+        component={StorageScreen}
+        options={{ title: 'Storage' }}
+      />
+      <Stack.Screen
+        name="OpeningTab"
+        component={OpeningTabScreen}
+        options={{ title: 'Opening tab' }}
+      />
+      <Stack.Screen
+        name="Reset"
+        component={ResetScreen}
+        options={{ title: 'Reset' }}
+      />
+      <Stack.Screen
+        name="ReadingSettings"
+        component={ReadingSettingsScreen}
+        options={{ title: 'Reading' }}
+      />
+      <Stack.Screen
+        name="Covers"
+        component={CoversScreen}
+        options={{ title: 'Covers' }}
+      />
+      <Stack.Screen
+        name="Blocked"
+        component={BlockedScreen}
+        options={{ title: 'Blocked people' }}
+      />
+      <Stack.Screen
+        name="Permissions"
+        component={PermissionsScreen}
+        options={{ title: 'Permissions & Sync' }}
+      />
+      <Stack.Screen
+        name="Picture"
+        component={PictureScreen}
+        options={{ title: 'Picture' }}
+      />
+      <Stack.Screen
+        name="Name"
+        component={NameEditScreen}
+        options={{ title: 'Name' }}
+      />
+      <Stack.Screen
+        name="About"
+        component={AboutEditScreen}
+        options={{ title: 'About' }}
+      />
+      <Stack.Screen
+        name="Privacy"
+        component={PrivacyScreen}
+        options={{ title: 'Privacy & Security' }}
+      />
+      <Stack.Screen
+        name="Help"
+        component={HelpScreen}
+        options={{ title: 'Help' }}
+      />
+      <Stack.Screen
+        name="Import"
+        component={ImportScreen}
+        options={{ title: 'Import a library' }}
+      />
+      <Stack.Screen
+        name="Export"
+        component={ExportScreen}
+        options={{ title: 'Export your data' }}
+      />
+      <Stack.Screen
+        name="Dial"
+        component={DialScreen}
+        options={{ title: 'Dial' }}
+      />
+      <Stack.Screen
+        name="Bloom"
+        component={BloomScreen}
+        options={BLOOM_OPTIONS}
+      />
+      <Stack.Screen
+        name="BloomList"
+        component={BloomListScreen}
+        options={bloomListOptions}
+      />
+      {__DEV__ && (
+        <Stack.Screen
+          name="Debug"
+          component={DebugScreen}
+          options={{ title: 'Debug' }}
+        />
+      )}
+    </Stack.Navigator>
+  );
+}

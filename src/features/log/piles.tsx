@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** The four piles' names, and how a book is listed on one. Log and See all share them. */
+import React from 'react';
+
+import { bindingForTitle } from '../../domain/bindings';
+import type { BookStatus, LibraryBook } from '../../domain/library';
+import { BookCover } from '../../ui/BookCover';
+import { formatDateTime } from '../../ui/format';
+import { Row } from '../../ui/Group';
+
+export const PILE_TITLES: Record<BookStatus, string> = {
+  reading: 'Reading now',
+  next: 'Reading next',
+  want: 'Want to read',
+  finished: 'Finished',
+  dnf: "Didn't finish",
+};
+
+/** The piles under the shelf, in Log's order. */
+export const LOWER_PILES = ['next', 'want', 'finished', 'dnf'] as const;
+
+/** "4.5 stars": a rating read out in words, as StoryGraph and Goodreads show it. */
+export function ratingText(rating: number | null): string | null {
+  if (rating === null) return null;
+  return rating === 1 ? '1 star' : `${rating} stars`;
+}
+
+/** The line under a book's title on its pile. */
+export function pileSubtitle(book: LibraryBook): (string | null)[] {
+  switch (book.status) {
+    case 'finished':
+      return [
+        book.author,
+        book.finishedAt ? `Finished ${formatDateTime(book.finishedAt)}` : null,
+        ratingText(book.rating),
+      ];
+    case 'dnf':
+      return [
+        book.author,
+        book.stoppedPage ? `Stopped at page ${book.stoppedPage}` : null,
+        book.dnfReason,
+      ];
+    default:
+      return [book.author];
+  }
+}
+
+export function PileRow({
+  book,
+  cover,
+  own,
+  onPress,
+}: {
+  book: LibraryBook;
+  cover: string | undefined;
+  own?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Row
+      title={book.title}
+      serif
+      subtitle={[book.owned ? 'Owned' : null, pileSubtitle(book)]
+        .filter(Boolean)
+        .join(' · ')}
+      left={
+        <BookCover
+          binding={book.binding ?? bindingForTitle(book.title)}
+          image={cover}
+        />
+      }
+      own={own}
+      chevron
+      onPress={onPress}
+    />
+  );
+}

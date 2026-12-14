@@ -1,0 +1,59 @@
+# Releasing
+
+This file covers how versions, build numbers and tags are named, and the steps to send a build to testers or a store. These rules start with 1.0.0 (user, 2026-11-18). Past versions are listed in `CHANGELOG.md` and tagged `v0.3.0` to `v0.9.1`.
+
+## Names
+
+| Thing | Where | Rule |
+| --- | --- | --- |
+| App version | `package.json`, `versionName` in `android/app/build.gradle`, `MARKETING_VERSION` in the Xcode project | `major.minor.patch`, numbers only, because Apple refuses a suffix such as `-beta`. Bump it when a release starts, not for each upload. Major is for a change readers notice in how the app works, or for data an older app can't read. Minor is for new features. Patch is for fixes. |
+| Build number | `versionCode`, `CURRENT_PROJECT_VERSION` | One integer for both platforms. It goes up by 1 for every build given to testers or a store, and never resets. Build 14 was 0.9.1. |
+| Git tag | the commit a build was made from | `vX.Y.Z-beta.N` for each tester build, and `vX.Y.Z` on the build promoted to the stores. Tags are annotated, with the build number in the message: `git tag -a v1.0.0-beta.1 -m "1.0.0 beta 1 (build 15)"`. |
+| Database version | `PRAGMA user_version`, set by `src/data/schema.ts` | The number of migrations in `src/data/migrations/`. Forward only. Mention a new migration in the changelog. |
+| Mesh message format | `ChatEnvelope.v` in `src/domain/types.ts` | Stays at 1 while new fields are optional. Raising it means older phones drop those messages, which counts as a major change. |
+
+`__tests__/version.test.ts` fails when the iOS and Android versions or build numbers differ. Change them with `scripts/bump-version.sh`, never by hand.
+
+Milestones (M0 to M6 in `docs/SPEC.md`) end at 1.0.0. After that, plans and device-test sections are named by version, for example `docs/PLAN-1.1.md`.
+
+## 1.0.0 is the first public version
+
+Testers get beta builds of 1.0.0 through TestFlight, and later Play closed testing: 1.0.0 build 33, 34 and so on, tagged `v1.0.0-beta.1`, `beta.2`. The build the testers approve is promoted to the App Store and Google Play as 1.0.0, without a rebuild, and is tagged `v1.0.0`. The 0.9.2 work is part of 1.0.0.
+
+## Mixed versions in a circle
+
+The people in a circle update at different times, so a newer app must read whatever an older app wrote to the mesh. New fields are optional and get a default when missing. A field is never renamed or reused. Each release that changes what goes over the mesh needs a two-phone check with one phone still on the previous version, and that check goes in the pull request and the TestFlight "What to test" note.
+
+## Sending a build to testers
+
+1. Run `scripts/bump-version.sh --build`. At the start of a new release, run `scripts/bump-version.sh X.Y.Z` instead.
+2. Move the changes under `[Unreleased]` in `CHANGELOG.md` into a section for this version and build.
+3. Run `npm run typecheck`, `npm run lint` and `npm test`, and the two-phone checks listed in the pull requests since the last release, on both phones.
+4. Commit, push and tag `vX.Y.Z-beta.N`, then push the tag.
+5. Upload the iOS build to TestFlight and the Android build to Play closed testing, both from the tagged commit.
+6. Paste the changelog section into TestFlight's "What to test" and Play's release notes.
+
+## Promoting to the stores
+
+1. Tag the approved beta's commit `vX.Y.Z` and push the tag.
+2. Submit that same build for App Store review and promote it to production on Play.
+3. Make sure the source for every shipped build is public (AGPL).
+
+## Not set up yet (see `docs/SPEC.md` M6)
+
+Before the first TestFlight upload:
+
+- Offline Protocol production mode for `com.dankat.stoddle` on iOS.
+- App Store Connect: the store name and subtitle (30 characters each at most), the App Privacy label, the age rating and export compliance (the mesh encrypts). The privacy policy is `PRIVACY.md` and support is `SUPPORT.md`.
+
+Before Google Play:
+
+- An Android upload keystore kept outside the repo and read from `~/.gradle/gradle.properties`. Until then release builds are signed with the debug key, which Play refuses.
+- Offline Protocol production mode for Android (the SHA-256 of the upload key and of the Play app-signing key), the Data safety form, and the foreground service declaration for the SDK's `connectedDevice` service.
+
+After launch:
+
+- The iOS team in a gitignored `ios/Signing.local.xcconfig` (today it goes on the `xcodebuild` command line).
+- R8 for Android release builds, and removing `console` calls from release bundles.
+- CI on every PR, and fastlane lanes for the TestFlight and Play uploads.
+- A migration test from every past database version, and refusing a database newer than the app.

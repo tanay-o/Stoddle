@@ -1,0 +1,48 @@
+# src/data
+
+SQLite on the phone, and the app's only internet calls. Each module takes a `Db` (see `schema.ts`)
+as its first argument; stores pass `services().db`.
+
+## Files
+
+- `schema.ts`: the `Db` interface, `migrate()`, and `wipeDb()` (Reset this phone). **Add every new
+  table to `wipeDb`.**
+- `migrations/NNN_name.ts`: one array of SQL statements each. **Append only; never edit a migration
+  that has shipped.** Register it in `schema.ts`'s `MIGRATIONS`, in order. Latest: `015_profiles`.
+- `db.ts`: opens the database in the folder kept out of iCloud and computer backups.
+- `kv.ts`: small settings as key/value.
+- `library.ts`: books, sessions, reads, covers, details, links to circle books. `deleteBook` removes
+  everything that belongs to a book (add new per-book tables there too).
+- `lists.ts`: your own lists (`lists`, `list_books`).
+- `messages.ts`: circle chat rows and SDK delivery statuses (`outbound_ids`).
+- `direct.ts`: direct messages (rows of `messages` with `peer` set and an empty `room_id`),
+  `direct_reads`, `blocked_peers`, and `inbox()` for the People tab.
+- `profiles.ts`: up to five reader profiles (`profiles`, `profile_versions`, and `rooms.profile_id`).
+- `friends.ts`: in-person friendships (`friends`) and their cached `ShareCard`s.
+- `notices.ts` (0.12.0): which notices were seen (`notice_seen`). `people.ts` also keeps Visible
+  nearby's hellos (`recordHello`, `clearHellos`).
+- `circles.ts`, `invites.ts`, `circleCovers.ts`: circles on this phone, unread marks, covers.
+- `people.ts`: everyone this phone has met. Forgetting someone deletes their row (blocks live apart).
+- `bloom.ts`, `unlocks.ts`: the Bloom ledger, edition lists and unlocked covers.
+- `bookLookup.ts`: **the only module allowed to reach the internet**, and only to Open Library, as
+  the Internet setting allows (see `CLAUDE.md`). `coverFor` finds a cover for a book that has
+  none (2026-12-04). Tests swap it with `setBookLookup()`. Open Library limits requests per IP
+  address, not per app or account, and needs no key. A 429 or 503 is `busy`: every API request
+  waits (its `Retry-After`, else 5, 15, then 45 s), tries again up to three times, and the pace
+  slows from 400 ms to 1 s for the rest of the launch (2026-12-14). `watchLookupWait` says when
+  lookups are waiting.
+- `coverColours.ts`, `pickCsv.ts`: reading a cover's colours; picking a file to import (a CSV or a
+  Stoddle export).
+- `exportData.ts` (0.16.0): gathers everything an export holds, saves it through the system's Save
+  dialog (via `native/exportFile.ts`, a cache file that is removed after), and writes a planned
+  restore in one transaction.
+
+## Testing
+
+`test-support/memoryDb.ts` gives a real in-memory SQLite behind the same `Db` interface:
+`migratedMemoryDb()` for a fresh database at the latest migration. Tests are in `__tests__/data/`.
+Unread counts use arrival order (`rowid`), never sender time.
+
+0.11.0: `circleShared.ts` (what members shared with a circle; `removeCircle` clears it) and
+`library.setOwned`. `coverColours.ts` has `knownCoverColours` (cache only) and `coverColoursLater`
+(off the opening frame): never decode a cover while a screen renders.

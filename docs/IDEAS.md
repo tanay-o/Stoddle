@@ -1,0 +1,50 @@
+# Parked ideas
+
+Not in the v1 spec. Do not build these without asking.
+
+- Profile pictures sent to circles, using SDK attachments. (Book covers go to circles since 2026-12-05.) (A photo kept on your own phone, with a symbol and colour that circles see, is built in 0.9.5.) (Library covers from the ISBN lookup are built in 0.9.1 and stay on the phone.)
+- Cancelling one occurrence of a recurring event.
+- Typing indicators and read receipts.
+- Encrypted backup of the device identity to a file the user keeps.
+- A "syncing room" banner between `group_epoch_fork_detected` and `group_epoch_fork_resolved`, which also blocks member changes meanwhile, as the SDK's `groups` skill recommends.
+- Rooms or meetups that people nearby who aren't members can see, for example to join at the meetup. Room data is encrypted for the group, so this needs a join-request flow like the room QR idea. Raised by the user on 2026-11-16.
+- Limit check-in to Bluetooth links, so someone on the venue's Wi-Fi elsewhere in the building can't check in. Needs the `transport` field of `neighbor_discovered`, which the app drops today.
+- A "Next meetup" row on the Room screen (proposed in `docs/DESIGN.md`).
+- Offline ID: claim `@handle` with `registerUsername` after the TestFlight betas (handles already follow its username rules; needs a product call on email/phone verification and server use).
+- Profile to strangers nearby before any connection (needs a phone check over BLE discovery/broadcasts; today cards show only for circle mates and friends). Partly built in 0.12.0: Visible nearby sends a name, emoji and colour (not the whole card) to phones in range, opt-in.
+- More dial gems after Events, such as Stats or a timer gem. The user will decide later (2026-11-17).
+- A book's format (paper, ebook, audio), with ebook progress logged in percent and audio in minutes, both converted to pages. Planned for 0.9.2, moved to a later version by the user on 2026-11-18.
+- Finish questions beyond rating and review: moods, pace, and plot- or character-driven, as StoryGraph asks. Moved to a later version by the user on 2026-11-18.
+- Mute a conversation (from the 0.10.0 Messages plan).
+- Turn the app into a general log, not only books: for example, log the board games and other games you play with friends, alongside reading. This would mean a new name for the app. A direction for future versions, raised by the user on 2026-11-21; nothing decided yet.
+- **Competitions that add circle paintings and covers** (user, 2026-11-25): a competition picks new paintings or covers, which ship in a later version with the next numbers in `domain/circleBackground.ts`. Only the number ever travels.
+- A history of notices you have already seen (0.12.0 shows only what is new or waiting).
+- Show a stranger's whole card nearby, or let them pick which profile each nearby phone sees, beyond Visible nearby's one name and emoji.
+- Export a circle's history (its chat, meetups and members' reading) with Export your data. Left out of 0.16.0 by the user's choice: the export holds only your own reading and profiles.
+- A Stoddle export that also brings back settings (look and feel, the dial's gems, Internet lookups), or a restore that replaces the phone's library instead of adding to it.
+- Start React Native when iOS relaunches the app in the background for Bluetooth, so message alerts can arrive after iOS has closed it (today it starts only with a screen, in `SceneDelegate`).
+- More notifications: a streak about to end, someone in a circle finishing the book, a new or changed meetup (the bell shows those), quiet hours.
+- Bring Android's reminders back after a phone restart without opening the app (needs the run-at-boot permission, removed from the notification library).
+
+## Sync and permissions (noted 2026-12-03, not built)
+
+- Android 11 and older need the phone's Location switch on for Bluetooth scanning, besides the permission. The app can't read that switch without native code; a Permissions & Sync row for it would need a small module.
+- A Debug-screen switch to pretend Bluetooth is off or a start fails, on a phone (the fake already does both in tests).
+- A typed Bluetooth-state event from the SDK on Android would replace the 10 s poll in `stores/syncHealth.ts`.
+
+## After 1.0.0 (noted 2026-12-02 to 2026-12-07)
+
+- **Streaks calendar** in My profile → Stats.
+- **Brush-stroke doodles** sprinkled around the app: black dry-brush strokes, thick and uneven, with rough edges and tapered, scratchy ends, as if drawn fast. Shapes such as a flower, a one-line star, a spiral, an arrow, ticks, swooshes, an open book, a bookmark ribbon, a dog-eared corner, quote marks, a leaf sprig, a crescent moon. Places such as a swoosh under a heading, a tick when a book is finished, one in empty states and onboarding, a sparkle with Bloom and unlocks. Few, decorative only (hidden from screen readers), in a `theme.ts` ink colour so each theme tints them, never over text, inputs or the dial, still or with simple motion only.
+- **Book view rework:** the book's details in one closed block with a small arrow to open it, a fixed size with everything inside it scrolling (width or height to settle), and the progress bar at the very top, below the cover and above the title.
+- **Messages: a refresh button** that appears after a scroll down.
+- **Two buttons beside the dial**, at the left and right of the screen. What they do is not decided; the mist already sits high enough to lie behind them.
+
+## To watch in TestFlight
+
+- **Chat to a member out of range.** After 15 s a circle message reads "Sends when they're nearby", and a group delivery report counts as Delivered. Watch whether `meshSendGroupMessage` resolves at all with nobody in range, using the Debug screen's events, before changing code.
+- **Bluetooth state on Android** is polled every 10 s (no SDK event); confirm the red line appears and clears on the OnePlus.
+
+## Internet sync (M5)
+
+- Read the SDK's `custody` skill first: a phone can hold circle-document updates for members who are away (off by default).

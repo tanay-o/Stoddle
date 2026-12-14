@@ -1,0 +1,40 @@
+# src/stores
+
+App state, in zustand stores. A store is where `data/`, `mesh/` and `domain/` meet: it reads and
+writes SQLite, sends over the mesh and applies the pure rules. Screens read stores with selectors
+(`useX(state => state.field)`) and call their actions; tests drive them with `getState()`.
+
+## Patterns
+
+- `services.ts`: `configureServices({ mesh, db, notifier })` once in `App.tsx`; stores reach both through
+  `services()`. Tests configure a `FakeMeshService` and `migratedMemoryDb()`.
+- `attachX()`: registers mesh listeners and identity subscriptions. Called once in `App.tsx`,
+  **before the mesh starts**, so no event is missed. Most reset on onboarding (Reset this phone).
+- Writes go to SQLite first, then `refresh()`/`reload()` re-reads, so the store mirrors the phone.
+- Pure decisions belong in `domain/`; a store only gathers inputs and stores results.
+
+## Stores
+
+- Library and reading: `library.ts`, `log.ts` (timer, sessions), `lists.ts`, `unlocks.ts`,
+  `bloom.ts`, `bloomFacts.ts`, `launch.ts`, `exportData.ts` (0.16.0: Export your data, and
+  restoring a Stoddle export, which reloads every store after). `library.fetchMissingCovers` and
+  `attachMissingCovers` fill in books with no cover (2026-12-04); `retryMissingCovers` and
+  `bringBackCovers` serve Settings → Covers (2026-12-05).
+- Circles: `circles.ts` (the list, requests), `circle.ts` (the open circle), `circleLog.ts`,
+  `chat.ts` (the open circle chat), `events.ts`, `stats.ts`, `admin.ts`.
+- Messages and people: `direct.ts` (the inbox, the open direct conversation, block, delete),
+  `friends.ts`, `people.ts`, `nearby.ts` (phones near now), `profileSheet.ts`, `hello.ts` (Visible
+  nearby, 0.12.0: sends and takes hellos), `notices.ts` (0.12.0: `useNotices`,
+  accept/decline from a notice, seen ids).
+- Notifications: `notify.ts` (posts what arrives, keeps reminders and the badge), `notifyPermission.ts`
+  (asking, in context), `notificationPrefs.ts`, `listening.ts` (the background switch and
+  Android's wake).
+- Sync: `syncHealth.ts` (the sync check: reads Bluetooth access, the radio and the connection while
+  the app is in front, starts sync once allowed, retries a failed start, restarts a mesh that
+  stopped; `fix()`, `restart()`, `useSyncProblem`). It never acts on an idle mesh or in the background.
+- Phone and app: `identity.ts` (name, picture, About, phase), `profiles.ts` (up to five profiles
+  and circle mapping), `profileSync.ts`, `onboardingDraft.ts`, `appearance.ts`, `gems.ts`,
+  `device.ts` (time zone, locale), `celebrate.ts`, `walkthroughs.ts` (spec F10: walkthroughs
+  seen, milestones reached, Show tips, the one showing; per phone, cleared by Reset this phone), `demo.ts` (the demo; since 1.0.0 also `addDemoMessages`, once per phone), `debug.ts`.
+
+Tests are in `__tests__/stores/`.

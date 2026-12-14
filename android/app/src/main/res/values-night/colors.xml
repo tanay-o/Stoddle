@@ -1,0 +1,8 @@
+<resources>
+    <!-- Dark sepia (docs/DESIGN.md, src/ui/theme.ts): the launch paper and the tab bar's leaf. -->
+    <color name="launch_paper">#1C1915</color>
+    <color name="tab_leaf">#26221D</color>
+    <color name="ic_launcher_background">#EFE6D2</color>
+    <!-- Light icons on the dark navigation bar. -->
+    <bool name="light_navigation_bar">false</bool>
+</resources>

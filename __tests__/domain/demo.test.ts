@@ -1,0 +1,264 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import {
+  demoCircles,
+  demoLoans,
+  demoLibrary,
+  demoMessaging,
+  demoPeople,
+} from '../../src/domain/demo';
+import { filterPeople } from '../../src/domain/people';
+import type { Person } from '../../src/domain/people';
+import { toIsbn13 } from '../../src/domain/isbn';
+import { isValidRating } from '../../src/domain/library';
+import { isFeeling } from '../../src/domain/sessionNotes';
+import {
+  validateCircleBook,
+  validateCircleInput,
+  validateSession,
+} from '../../src/domain/validate';
+
+const NOW = Date.UTC(2026, 10, 17, 18, 0);
+const ZONE = 'Asia/Kolkata';
+
+describe('demo circles', () => {
+  const circles = demoCircles(NOW, ZONE);
+
+  test('the first is Dune by Frank Herbert, with a meetup ahead', () => {
+    expect(circles[0].input).toMatchObject({
+      title: 'Dune',
+      author: 'Frank Herbert',
+    });
+    expect(circles[0].meetup?.startsAt).toBeGreaterThan(NOW);
+  });
+
+  test('the demo covers every kind of circle: paintings, and one for chat only (0.11.0)', () => {
+    expect(
+      circles.filter(c => c.input.background).length,
+    ).toBeGreaterThanOrEqual(2);
+    const chat = circles.find(c => c.input.noBook);
+    expect(chat?.input.name).toBe('Thursday Chats');
+    expect(chat?.input.background).toBeDefined();
+    expect(chat?.sessions).toEqual([]);
+  });
+
+  test('every circle is valid', () => {
+    for (const { input } of circles)
+      expect(validateCircleInput(input)).toEqual([]);
+  });
+
+  test('sessions are valid, follow on page by page and end in the past', () => {
+    for (const { input, sessions } of circles) {
+      let page = 0;
+      let last = 0;
+      for (const session of sessions) {
+        expect(validateSession(session, input.totalPages)).toEqual({
+          ok: true,
+          confirmFast: false,
+        });
+        expect(session.startPage).toBe(page);
+        expect(session.endedAt).toBeLessThan(NOW);
+        expect(session.endedAt).toBeGreaterThan(last);
+        page = session.endPage;
+        last = session.endedAt;
+      }
+    }
+  });
+
+  test('Dune has a reading day each of the last seven days', () => {
+    const days = new Set(
+      circles[0].sessions.map(s => Math.floor((NOW - s.endedAt) / 86_400_000)),
+    );
+    expect([...days].sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe('demo library', () => {
+  const books = demoLibrary(NOW);
+  const circles = demoCircles(NOW, ZONE);
+
+  test('every pile has a book, and every book and circle book has a real ISBN', () => {
+    expect(new Set(books.map(b => b.status))).toEqual(
+      new Set(['reading', 'want', 'finished', 'dnf']),
+    );
+    const isbns = [
+      ...books.map(b => b.isbn),
+      // A chat-only circle has no book, so no ISBN (0.11.0).
+      ...circles
+        .filter(c => !c.input.noBook)
+        .flatMap(c => [c.isbn, ...(c.more ?? []).map(m => m.isbn)]),
+    ];
+    for (const isbn of isbns) expect(toIsbn13(isbn)).toBe(isbn);
+  });
+
+  test('a finished book has a rating and a review, a stopped one its reason', () => {
+    for (const book of books) {
+      if (book.status === 'finished') {
+        expect(isValidRating(book.finish!.rating)).toBe(true);
+        expect(book.finish!.review).toBeTruthy();
+        expect(book.sessions.at(-1)!.endPage).toBe(book.totalPages);
+      }
+      if (book.status === 'dnf') expect(book.stopped).toBeTruthy();
+      if (book.status === 'want') expect(book.sessions).toEqual([]);
+    }
+  });
+
+  test('sessions are valid and end in the past, some with notes', () => {
+    for (const book of books)
+      for (const { notes, ...session } of book.sessions) {
+        expect(validateSession(session, book.totalPages).ok).toBe(true);
+        expect(session.endedAt).toBeLessThan(NOW);
+        if (notes) expect(isFeeling(notes.feeling)).toBe(true);
+      }
+    expect(books.some(b => b.sessions.some(s => s.notes?.quote))).toBe(true);
+  });
+
+  test('the Dune circle reads three books', () => {
+    expect(circles[0].more!.map(b => b.title)).toEqual([
+      'Dune Messiah',
+      'Children of Dune',
+    ]);
+    for (const more of circles[0].more!)
+      expect(validateCircleBook(more)).toEqual([]);
+  });
+});
+
+describe('demo people', () => {
+  const people = demoPeople(NOW);
+  const DAY = 24 * 60 * 60 * 1000;
+
+  test('at least two of each kind', () => {
+    for (const kind of ['member', 'messaged', 'nearby'] as const)
+      expect(people.filter(p => p.kind === kind).length).toBeGreaterThanOrEqual(
+        2,
+      );
+  });
+
+  test('met in the last 30 days, at different times', () => {
+    for (const { at } of people) {
+      expect(at).toBeLessThan(NOW);
+      expect(at).toBeGreaterThanOrEqual(NOW - 30 * DAY);
+    }
+    expect(new Set(people.map(p => p.at)).size).toBe(people.length);
+    const ats = people.map(p => p.at);
+    expect(Math.max(...ats) - Math.min(...ats)).toBeGreaterThan(7 * DAY);
+  });
+
+  test('unique fake addresses, never a real-looking off1 one', () => {
+    const addresses = people.map(p => p.address);
+    expect(new Set(addresses).size).toBe(addresses.length);
+    for (const address of addresses)
+      expect(address.startsWith('off1')).toBe(false);
+  });
+
+  test('members and messaged have names; some strangers nearby do not', () => {
+    for (const p of people.filter(x => x.kind !== 'nearby'))
+      expect(p.name).toBeTruthy();
+    expect(people.some(p => p.kind === 'nearby' && p.name === null)).toBe(true);
+  });
+
+  test('every People filter shows someone', () => {
+    // As the store writes them: a member by name, a message time, a nearby time.
+    const persons: Person[] = people.map(p => ({
+      address: p.address,
+      name: p.name,
+      look: { symbol: null, colour: null },
+      about: '',
+      firstSeen: p.at,
+      lastNear: p.kind === 'nearby' ? p.at : null,
+      nearCount: p.kind === 'nearby' ? 1 : 0,
+      lastMessage: p.kind === 'messaged' ? p.at : null,
+    }));
+    const members = new Set(
+      people.filter(p => p.kind === 'member').map(p => p.address),
+    );
+    for (const filter of ['circles', 'messaged', 'nearby'] as const)
+      expect(
+        filterPeople(persons, filter, '', a => members.has(a)).length,
+      ).toBeGreaterThan(0);
+  });
+});
+
+describe('demoMessaging', () => {
+  const m = demoMessaging(NOW);
+  const circleNames = demoCircles(NOW, 'UTC').map(c => c.input.name);
+
+  test('messaging covers unread, spoiler, reply, failed, every friend state, blocked and an empty circle', () => {
+    const wren = m.directs.filter(d => d.peer === 'demo1wren');
+    expect(wren).toHaveLength(8);
+    expect(wren.some(d => d.spoiler)).toBe(true);
+    expect(wren.some(d => d.quoteOf !== undefined)).toBe(true);
+    expect(m.unreadFrom.demo1wren).toBe(2);
+    const marlow = m.directs.filter(d => d.peer === 'demo1marlow');
+    expect(marlow).toHaveLength(4);
+    expect(marlow[marlow.length - 1].fromMe).toBe(true);
+    expect(marlow.some(d => d.fromMe && d.status === 'failed')).toBe(true);
+    expect(m.directs.filter(d => d.peer === 'demo1irulan')).toHaveLength(1);
+    const arrakis = m.circleChats.filter(c => c.circle === 'Arrakis Readers');
+    expect(arrakis.filter(c => c.book === 'main')).toHaveLength(5);
+    expect(arrakis.some(c => c.page > 197)).toBe(true);
+    expect(arrakis.some(c => c.replyTo !== undefined)).toBe(true);
+    expect(arrakis.filter(c => c.book === null)).toHaveLength(3);
+    expect(m.circleUnread['Arrakis Readers']).toBe(3);
+    expect(m.circleUnread['Thursday Chats']).toBe(1);
+    expect(m.circleChats.some(c => c.circle === 'Night Owls')).toBe(false);
+    expect(new Set(m.friends.map(f => f.state))).toEqual(
+      new Set(['active', 'pending_in', 'pending_out']),
+    );
+    const stilgar = m.friends.find(f => f.address === 'demo1stilgar')!;
+    expect(stilgar.since + stilgar.days * 86_400_000).toBeLessThan(NOW);
+    expect(m.blocked).toEqual(['demo1nearby3m9x']);
+    expect(Object.keys(m.nearAgo).sort()).toEqual([
+      'demo1nearby7k2q',
+      'demo1tessa',
+    ]);
+  });
+
+  test('no demo address looks like off1', () => {
+    expect(JSON.stringify(m)).not.toMatch(/off1/);
+  });
+
+  test('every circle chat names a demo circle', () => {
+    for (const c of m.circleChats) expect(circleNames).toContain(c.circle);
+  });
+
+  test('messages end in the past', () => {
+    for (const at of [...m.directs, ...m.circleChats].map(x => x.at))
+      expect(at).toBeLessThan(NOW);
+  });
+});
+
+describe('demoLoans', () => {
+  test('one loan in every state, on both sides, with demo addresses only', () => {
+    const now = Date.UTC(2026, 11, 2);
+    const ids = {
+      Circe: 'c',
+      Piranesi: 'p',
+      'The Hobbit': 'h',
+      Ulysses: 'u',
+      borrowed: 'r',
+    };
+    const loans = demoLoans(now, ids);
+    const seen = loans.map(l => `${l.role}:${l.state}`).sort();
+    expect(seen).toEqual(
+      [
+        'borrower:active',
+        'borrower:offered',
+        'lender:active',
+        'lender:giving_back',
+        'lender:offered',
+        'lender:returned',
+      ].sort(),
+    );
+    expect(loans.every(l => l.peer.address?.startsWith('demo1'))).toBe(true);
+    expect(loans.find(l => l.state === 'giving_back')?.extras).toBeTruthy();
+    expect(
+      loans.find(l => l.role === 'lender' && l.state === 'active'),
+    ).toMatchObject({
+      bookId: 'c',
+      progress: { page: 120 },
+    });
+    expect(
+      loans.find(l => l.role === 'borrower' && l.state === 'offered')?.bookId,
+    ).toBe('');
+  });
+});

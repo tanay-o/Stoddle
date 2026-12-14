@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# ./rc <android|ios> <command> [args...]  — talks to session.mjs.
+platform=$1 cmd=$2; shift 2
+args=$(node -e 'console.log(JSON.stringify(process.argv.slice(1)))' -- "$@")
+curl -s -m 600 -X POST "http://127.0.0.1:4799/$platform/$cmd" -d "$args"; echo

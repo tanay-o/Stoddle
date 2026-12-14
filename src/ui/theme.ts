@@ -1,0 +1,803 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { createContext, useContext } from 'react';
+import { StyleSheet, useColorScheme } from 'react-native';
+import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
+
+import type { BindingName } from '../domain/bindings';
+import type { ThemeName } from '../domain/look';
+
+/**
+ * The old-book look from docs/DESIGN.md: paper, ink, library-cloth blue and a little gilt, with a
+ * dark sepia variant for night reading. Both platforms use the same values so the apps look the
+ * same. Every colour, radius, padding and text style in the app comes from this file.
+ *
+ * Screens read the palette with `useColors()` and build their styles with `makeStyles`, so they
+ * redraw when the phone (or the setting on Me) switches between light and dark, and when the
+ * reader picks another theme in Settings. The tokens below are Old book's; the other themes
+ * lay their own over them (see `themes`). Every word is set in Literata, apart from the few ceremonial
+ * titles in `type.blackletter`.
+ */
+const light = {
+  /** Screen background and the launch screen. */
+  paper: '#EFE6D2',
+  /** Cards, grouped rows, sheets, the tab bar. */
+  leaf: '#FAF5EA',
+  ink: '#2B2420',
+  /** Secondary text, captions and values. */
+  faded: '#6B5F52',
+  /** Placeholders, disabled text and chevrons only. */
+  faint: '#8F8272',
+  /**
+   * The one accent: buttons, links, the dial. Named for Old book's binding; each theme has its
+   * own, and a circle's chat swaps in its cloth's (see `accents`).
+   */
+  buckram: '#23395B',
+  buckramPressed: '#1A2B45',
+  /** Text and icons on buckram: buttons, badges, your own chat bubbles. */
+  onAccent: '#FAF5EA',
+  buckramSoft: '#DCE2EA',
+  buckramSoftPressed: '#CBD4E0',
+  /** Decoration only: rules, the quote bar, the timer's dot. */
+  gilt: '#A27C2E',
+  /** Bloom: its flower and its number, on paper or leaf. AA on both in each theme. */
+  bloom: '#9B3D63',
+  /** A see-through bubble on the Bloom sky. */
+  bubble: 'rgba(250, 245, 234, 0.82)',
+  danger: '#9E2B25',
+  warning: '#7A4F00',
+  warningSoft: '#F3E3C4',
+  success: '#3B6430',
+  /** Separators, borders, skeletons, tracks. */
+  rule: '#D9CDB6',
+  /** The card that shows off a theme: the leaf in Old book, the soft Welcome colour in the others. */
+  highlight: '#FAF5EA',
+  /** A leaf row or card while it is pressed. */
+  pressed: '#F0E8D8',
+  /** The selected segment, raised above its rule track. */
+  thumb: '#FAF5EA',
+  /** Behind sheets: ink at 35%. */
+  scrim: 'rgba(43, 36, 32, 0.35)',
+  /** The warm dim behind the open dial and a sheet grown from a gem: ink at about half. */
+  dim: 'rgba(43, 36, 32, 0.5)',
+  /** The quiet round behind a header button (Back, Edit, Info): ink at a whisper. */
+  headerControl: 'rgba(43, 36, 32, 0.07)',
+  headerControlPressed: 'rgba(43, 36, 32, 0.14)',
+  /** The dial's name on the dim: large text, AA for large text in both themes. */
+  onDim: '#FAF5EA',
+  /** The three readers: black on paper, white on the dark paper. */
+  logo: '#000000',
+  /** For the status bar's text and icons. */
+  statusBar: 'dark-content' as 'dark-content' | 'light-content',
+
+  // The same in both themes:
+  /** Text on a cloth binding or an avatar: a fresh page, whatever the theme. */
+  onBinding: '#FAF5EA',
+  /** A soft pill on a cloth binding, such as Log on a circle's card. */
+  onBindingSoft: 'rgba(250, 245, 234, 0.18)',
+  /** Titles of 20 pt and up set on a binding. */
+  giltBright: '#EAD7A4',
+  /** The QR code stays dark on light in both themes, so every camera can read it. */
+  qrInk: '#2B2420',
+  qrPaper: '#FAF5EA',
+  /** Behind the camera, where nothing is drawn. */
+  cameraBackdrop: '#2B2420',
+  /** Over the camera: the frame, the spinner and the panel. */
+  onCamera: '#FAF5EA',
+  none: 'transparent',
+  /** The hairline down a cover's spine. */
+  spineShade: 'rgba(0, 0, 0, 0.18)',
+};
+
+export type Palette = typeof light;
+
+/** Dark sepia: an old book read by lamplight. Every text pair meets AA, as in light. */
+const dark: Palette = {
+  ...light,
+  paper: '#1C1915',
+  leaf: '#26221D',
+  ink: '#ECE3D0',
+  faded: '#B3A794',
+  faint: '#857A69',
+  buckram: '#9DB4DC',
+  buckramPressed: '#8299C2',
+  onAccent: '#1C1915',
+  buckramSoft: '#2C3648',
+  buckramSoftPressed: '#354157',
+  gilt: '#C9A24E',
+  bloom: '#E8A0BC',
+  bubble: 'rgba(38, 34, 29, 0.82)',
+  danger: '#EE8C80',
+  warning: '#E2B25A',
+  warningSoft: '#3A2F1A',
+  success: '#95C47F',
+  rule: '#3A342C',
+  highlight: '#26221D',
+  pressed: '#2F2A24',
+  thumb: '#574F44',
+  scrim: 'rgba(0, 0, 0, 0.5)',
+  dim: 'rgba(0, 0, 0, 0.5)',
+  headerControl: 'rgba(255, 255, 255, 0.1)',
+  headerControlPressed: 'rgba(255, 255, 255, 0.18)',
+  onDim: '#ECE3D0',
+  logo: '#FFFFFF',
+  statusBar: 'light-content',
+};
+
+export const palettes = { light, dark };
+
+export type Scheme = keyof typeof palettes;
+
+/** The palette tokens the accent sets. Everything else stays the same whatever the accent. */
+type AccentTokens = Pick<
+  Palette,
+  | 'buckram'
+  | 'buckramPressed'
+  | 'onAccent'
+  | 'buckramSoft'
+  | 'buckramSoftPressed'
+>;
+
+function accent(
+  scheme: Scheme,
+  [buckram, buckramPressed, buckramSoft, buckramSoftPressed]: string[],
+): AccentTokens {
+  return {
+    buckram,
+    buckramPressed,
+    onAccent: palettes[scheme].onAccent,
+    buckramSoft,
+    buckramSoftPressed,
+  };
+}
+
+/**
+ * The eight bindings as accents: accent, pressed, soft and soft pressed. Each one is darkened (in
+ * light) or lightened (in dark) from its binding until every pair meets AA, which
+ * `__tests__/ui/theme.test.ts` checks. Buckram is the palette's own.
+ */
+export const accents: Record<
+  BindingName,
+  { light: AccentTokens; dark: AccentTokens }
+> = {
+  buckram: {
+    light: accent('light', ['#23395B', '#1A2B45', '#DCE2EA', '#CBD4E0']),
+    dark: accent('dark', ['#9DB4DC', '#8299C2', '#2C3648', '#354157']),
+  },
+  oxblood: {
+    light: accent('light', ['#8A3A30', '#682C24', '#EADBD0', '#E4D0C5']),
+    dark: accent('dark', ['#D69B94', '#C18B85', '#41332E', '#4A3935']),
+  },
+  bottleGreen: {
+    light: accent('light', ['#356250', '#284A3C', '#DEE0D4', '#D3D8CB']),
+    dark: accent('dark', ['#7BB79F', '#6FA58F', '#2F3931', '#344038']),
+  },
+  ochre: {
+    light: accent('light', ['#7D5219', '#5E3E13', '#E8DECD', '#E1D4C0']),
+    dark: accent('dark', ['#C9A271', '#B59266', '#3F3427', '#473B2C']),
+  },
+  plum: {
+    light: accent('light', ['#6D4569', '#52344F', '#E6DCD8', '#DED2D0']),
+    dark: accent('dark', ['#C29EBE', '#AF8EAB', '#3D3437', '#463A3F']),
+  },
+  marbledTeal: {
+    light: accent('light', ['#316367', '#254A4D', '#DEE1D8', '#D2D8D0']),
+    dark: accent('dark', ['#75B8BD', '#69A6AA', '#2E3937', '#32413F']),
+  },
+  madder: {
+    light: accent('light', ['#8E444A', '#6A3338', '#EBDCD4', '#E4D2CA']),
+    dark: accent('dark', ['#D09DA1', '#BB8D91', '#403331', '#493A38']),
+  },
+  moss: {
+    light: accent('light', ['#50623B', '#3C4A2C', '#E2E0D2', '#D8D8C7']),
+    dark: accent('dark', ['#9AB280', '#8BA073', '#35382A', '#3C3F30']),
+  },
+};
+
+/** A circle's cloth as a colour for text, pills and bubbles: its accent, AA in either scheme. */
+export function clothTone(binding: BindingName, scheme: Scheme): string {
+  return accents[binding][scheme].buckram;
+}
+
+/**
+ * A theme's own colours, in one scheme. `welcome` is its soft third colour: the fill behind
+ * accent text and the highlight card.
+ */
+interface ThemeColours {
+  paper: string;
+  leaf: string;
+  ink: string;
+  faded: string;
+  faint: string;
+  accent: string;
+  accentPressed: string;
+  welcome: string;
+  welcomePressed: string;
+  rule: string;
+  pressed: string;
+  thumb: string;
+  bubble: string;
+  /** Only where a theme's decoration differs from the base gilt. */
+  gilt?: string;
+}
+
+function themed(scheme: Scheme, c: ThemeColours): Partial<Palette> {
+  return {
+    paper: c.paper,
+    leaf: c.leaf,
+    ink: c.ink,
+    faded: c.faded,
+    faint: c.faint,
+    buckram: c.accent,
+    buckramPressed: c.accentPressed,
+    onAccent: scheme === 'light' ? c.leaf : c.paper,
+    buckramSoft: c.welcome,
+    buckramSoftPressed: c.welcomePressed,
+    highlight: c.welcome,
+    rule: c.rule,
+    pressed: c.pressed,
+    thumb: c.thumb,
+    bubble: c.bubble,
+    ...(c.gilt ? { gilt: c.gilt } : {}),
+  };
+}
+
+function theme(
+  label: string,
+  inLight: ThemeColours,
+  inDark: ThemeColours,
+): { label: string; light: Partial<Palette>; dark: Partial<Palette> } {
+  return {
+    label,
+    light: themed('light', inLight),
+    dark: themed('dark', inDark),
+  };
+}
+
+/** Sky's blue as it was given: too faint for text, so it only decorates. */
+const SKY_BLUE = '#0076FF';
+
+/** The base gilt, deepened until it shows on Mauve's page. */
+const MAUVE_GILT = '#97732A';
+
+/**
+ * The themes in Settings → Appearance. Old book is the base palette in buckram. Each of
+ * the others lays its colours over the base, accent included; status colours, Bloom, bindings and
+ * the camera and QR colours stay. `__tests__/ui/theme.test.ts` checks every text pair.
+ */
+export const themes: Record<
+  ThemeName,
+  { label: string; light: Partial<Palette>; dark: Partial<Palette> }
+> = {
+  oldBook: { label: 'Old book', light: {}, dark: {} },
+  sky: theme(
+    'Sky',
+    {
+      paper: '#C4E8FF',
+      leaf: '#F2F9FF',
+      ink: '#10253A',
+      faded: '#3D5670',
+      faint: '#6A829B',
+      accent: '#005CC8',
+      accentPressed: '#00489E',
+      welcome: '#F3E8FF',
+      welcomePressed: '#E6D5FA',
+      rule: '#A9D3EF',
+      pressed: '#E3F2FD',
+      thumb: '#F2F9FF',
+      bubble: 'rgba(242, 249, 255, 0.82)',
+      gilt: SKY_BLUE,
+    },
+    {
+      paper: '#0E1A26',
+      leaf: '#172635',
+      ink: '#E3F1FC',
+      faded: '#9FB8CD',
+      faint: '#6F8799',
+      accent: '#7DB8FF',
+      accentPressed: '#66A3EE',
+      welcome: '#2C2640',
+      welcomePressed: '#37304E',
+      rule: '#27394B',
+      pressed: '#1F3143',
+      thumb: '#3E556B',
+      bubble: 'rgba(23, 38, 53, 0.82)',
+    },
+  ),
+  mauve: theme(
+    'Mauve',
+    {
+      paper: '#EADCE4',
+      leaf: '#F9F3F6',
+      ink: '#2A1A24',
+      faded: '#5F4756',
+      faint: '#8C7282',
+      accent: '#6E3B5C',
+      accentPressed: '#552D47',
+      welcome: '#DFC9D6',
+      welcomePressed: '#D6BCCB',
+      rule: '#D5BFCC',
+      pressed: '#F0E5EB',
+      thumb: '#F9F3F6',
+      bubble: 'rgba(249, 243, 246, 0.82)',
+      gilt: MAUVE_GILT,
+    },
+    {
+      paper: '#1D1319',
+      leaf: '#2A1D25',
+      ink: '#F2E4EC',
+      faded: '#BEA5B3',
+      faint: '#8E7684',
+      accent: '#D9A3C4',
+      accentPressed: '#C48FAF',
+      welcome: '#3F2A37',
+      welcomePressed: '#4A3241',
+      rule: '#402F39',
+      pressed: '#35252F',
+      thumb: '#5C4552',
+      bubble: 'rgba(42, 29, 37, 0.82)',
+    },
+  ),
+  sage: theme(
+    'Sage',
+    {
+      paper: '#E6EADF',
+      leaf: '#F7F9F3',
+      ink: '#1D2619',
+      faded: '#4C5945',
+      faint: '#788370',
+      accent: '#3D5A3A',
+      accentPressed: '#2F462D',
+      welcome: '#D6DECB',
+      welcomePressed: '#CAD4BD',
+      rule: '#CCD4C0',
+      pressed: '#ECF0E5',
+      thumb: '#F7F9F3',
+      bubble: 'rgba(247, 249, 243, 0.82)',
+    },
+    {
+      paper: '#141912',
+      leaf: '#1F261C',
+      ink: '#E6EEDF',
+      faded: '#A9B6A0',
+      faint: '#79866F',
+      accent: '#9FC599',
+      accentPressed: '#8BB085',
+      welcome: '#2C3A29',
+      welcomePressed: '#354531',
+      rule: '#323C2D',
+      pressed: '#283124',
+      thumb: '#48553F',
+      bubble: 'rgba(31, 38, 28, 0.82)',
+    },
+  ),
+  lavender: theme(
+    'Lavender',
+    {
+      paper: '#ECE8F2',
+      leaf: '#F9F7FC',
+      ink: '#211A2E',
+      faded: '#514862',
+      faint: '#7E7590',
+      accent: '#5B2A86',
+      accentPressed: '#47206A',
+      welcome: '#DED5EC',
+      welcomePressed: '#D2C6E5',
+      rule: '#D4CCE0',
+      pressed: '#F0ECF6',
+      thumb: '#F9F7FC',
+      bubble: 'rgba(249, 247, 252, 0.82)',
+    },
+    {
+      paper: '#17131F',
+      leaf: '#221C2D',
+      ink: '#EBE5F6',
+      faded: '#ADA3C0',
+      faint: '#7E7491',
+      accent: '#C3A0EC',
+      accentPressed: '#AE8AD8',
+      welcome: '#332747',
+      welcomePressed: '#3D2F55',
+      rule: '#372F46',
+      pressed: '#2C253A',
+      thumb: '#4D4262',
+      bubble: 'rgba(34, 28, 45, 0.82)',
+    },
+  ),
+};
+
+const paletteCache = new Map<string, Palette>();
+
+/**
+ * The palette for a scheme in a theme. Old book wears `accentName` (the app passes buckram); the
+ * other themes bring their own accent. A circle's `cloth` is worn in any theme. The same object each time, so sheets cache
+ * on it.
+ */
+export function paletteFor(
+  scheme: Scheme,
+  accentName: BindingName,
+  themeName: ThemeName = 'oldBook',
+  cloth = false,
+): Palette {
+  const wearsAccent = cloth || themeName === 'oldBook';
+  const key = `${scheme}:${themeName}:${wearsAccent ? accentName : ''}`;
+  let palette = paletteCache.get(key);
+  if (!palette) {
+    const base = { ...palettes[scheme], ...themes[themeName][scheme] };
+    palette = wearsAccent
+      ? {
+          ...base,
+          ...accents[accentName][scheme],
+          // A cloth's text on its own fill stays the theme's page colour.
+          ...(themeName === 'oldBook' ? {} : { onAccent: base.onAccent }),
+        }
+      : base;
+    paletteCache.set(key, palette);
+  }
+  return palette;
+}
+
+/** The theme picked in Settings, from App; a circle's chat adds its cloth. */
+export interface ThemeChoice {
+  theme: ThemeName;
+  accent: BindingName;
+  /** Wear `accent` in any theme: a circle's chat wears its cloth. */
+  cloth?: boolean;
+}
+
+const ThemeChoiceContext = createContext<ThemeChoice>({
+  theme: 'oldBook',
+  accent: 'buckram',
+});
+
+export const ThemeChoiceProvider = ThemeChoiceContext.Provider;
+
+export function useThemeChoice(): ThemeChoice {
+  return useContext(ThemeChoiceContext);
+}
+
+/** The palette the app is drawn in: the phone's scheme unless Me overrides it, in the chosen theme. */
+export function useColors(): Palette {
+  const { theme: themeName, accent: accentName, cloth } = useThemeChoice();
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  return paletteFor(scheme, accentName, themeName, cloth);
+}
+
+/** The text styles. A hook so screens read it like the palette. */
+export function useType(): TypeScale {
+  return type;
+}
+
+/**
+ * Styles that follow the theme. Call at module level with a builder, then call the returned hook
+ * in each component. The builder gets the palette, the text styles and the font faces; each
+ * palette's sheet is built once.
+ */
+type NamedStyles<T> = { [P in keyof T]: ViewStyle | TextStyle | ImageStyle };
+
+export function makeStyles<T extends NamedStyles<T>>(
+  build: (colors: Palette, type: TypeScale, fonts: FontFaces) => T,
+): () => T {
+  const sheets = new Map<Palette, T>();
+  return function useStyles() {
+    const colors = useColors();
+    let sheet = sheets.get(colors);
+    if (!sheet) {
+      sheet = StyleSheet.create(build(colors, type, fonts));
+      sheets.set(colors, sheet);
+    }
+    return sheet;
+  };
+}
+
+export interface Binding {
+  label: string;
+  /** Top left of the gradient; also the flat progress fill. */
+  light: string;
+  /** Bottom right of the gradient. Never used flat. */
+  dark: string;
+}
+
+/** The eight cloth bindings a circle can wear. The order is fixed: the title hash indexes it. */
+export const bindings: Record<BindingName, Binding> = {
+  oxblood: { label: 'Oxblood', light: '#8A3A30', dark: '#4E1C18' },
+  bottleGreen: { label: 'Bottle green', light: '#356250', dark: '#1B3D31' },
+  buckram: { label: 'Buckram', light: '#35557F', dark: '#1A2B45' },
+  ochre: { label: 'Ochre', light: '#8A5A1C', dark: '#5E3C14' },
+  plum: { label: 'Plum', light: '#6D4569', dark: '#3A2140' },
+  marbledTeal: { label: 'Marbled teal', light: '#33666A', dark: '#173E44' },
+  madder: { label: 'Madder', light: '#97484F', dark: '#632934' },
+  moss: { label: 'Moss', light: '#566A40', dark: '#2E3D25' },
+};
+
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  /** Between an icon or avatar and the row text. */
+  row: 12,
+  /** The side gutter, row padding and group padding. */
+  md: 16,
+  /** Padding inside a leaf card. */
+  card: 20,
+  /** Between groups on a screen. */
+  lg: 24,
+  xl: 32,
+};
+
+export const radius = {
+  /** The tiny book badges beside a name in Chat. */
+  xs: 2,
+  /** Chips, small tiles, compact buttons. */
+  sm: 6,
+  /** Cards and groups. Softer since buttons became capsules. */
+  md: 16,
+  /** Sheets. */
+  lg: 26,
+  /** A book cover's spine side. */
+  spine: 3,
+  /** A book cover's fore-edge side. */
+  fore: 6,
+  /** Chat bubbles and the message field. */
+  bubble: 18,
+  /** Round-ended choice chips, 44 pt tall (0.10.0 onboarding). */
+  chip: 22,
+  /** Buttons and anything else a reader taps: a capsule at any height, as Apple's controls are shaped. */
+  capsule: 999,
+};
+
+/** A book font's three faces. Bold text uses `semiBold`: never `fontWeight`, which Android ignores for bundled fonts. */
+export interface FontFaces {
+  regular: string;
+  italic: string;
+  semiBold: string;
+}
+
+/**
+ * The app's book font, Literata, bundled as three static files named for their PostScript names, so
+ * the same name works on both platforms. It sets all text but the ceremonial titles.
+ */
+export const fonts: FontFaces = {
+  regular: 'Literata-Regular',
+  italic: 'Literata-Italic',
+  semiBold: 'Literata-SemiBold',
+};
+
+/**
+ * UnifrakturMaguntia, a blackletter, for a few ceremonial titles only: the onboarding titles and
+ * the name under Log's logo. Never for body text or controls: it is hard to read small. One face,
+ * so no bold or italic. Named for its PostScript name, like Literata.
+ */
+export const BLACKLETTER = 'UnifrakturMaguntia';
+
+/** Lining tabular figures, for numbers that change while you look. */
+export const tabular: TextStyle = {
+  fontVariant: ['tabular-nums', 'lining-nums'],
+};
+
+/** Apple's sizes, set in Literata, and the two blackletter titles. */
+function buildType(f: FontFaces) {
+  const book = (
+    fontFamily: string,
+    fontSize: number,
+    lineHeight: number,
+  ): TextStyle => ({
+    fontFamily,
+    fontSize,
+    lineHeight,
+  });
+  return {
+    display: book(f.semiBold, 34, 41),
+    title1: book(f.semiBold, 28, 34),
+    title2: book(f.semiBold, 22, 29),
+    title3: book(f.regular, 20, 26),
+    /** The header title of a screen. */
+    navTitle: book(f.semiBold, 17, 22),
+    /** The running timer. */
+    clock: { ...book(f.semiBold, 48, 56), ...tabular },
+    headline: book(f.semiBold, 17, 22),
+    body: book(f.regular, 17, 22),
+    /** Longer reading text, with more leading. */
+    bodySerif: book(f.regular, 17, 25),
+    /** A quoted message in chat. */
+    quote: book(f.italic, 15, 22),
+    /** A chapter tag over a chat bubble. */
+    chapter: book(f.italic, 13, 18),
+    subhead: book(f.regular, 15, 20),
+    footnote: book(f.regular, 13, 18),
+    caption: book(f.regular, 12, 16),
+    /** The title set on a book cover. */
+    coverTitle: book(f.semiBold, 12, 15),
+    /** The day number on a date tile. */
+    tileDay: { ...book(f.semiBold, 22, 24), ...tabular },
+    /** A sheet action, as in an iOS action sheet. */
+    action: book(f.regular, 20, 25),
+    /** An onboarding title. */
+    blackletter: book(BLACKLETTER, 38, 48),
+    /** The name that shows under Log's logo after three taps. */
+    blackletterSmall: book(BLACKLETTER, 24, 30),
+  } satisfies Record<string, TextStyle>;
+}
+
+export type TypeScale = ReturnType<typeof buildType>;
+
+/** The text styles. */
+export const type: TypeScale = buildType(fonts);
+
+/**
+ * The Log reading disc's two rings: the accent laid over the leaf, stronger for pages than for
+ * minutes, each with a soft shade under it, drawn as arcs so both platforms match.
+ */
+export const discRings = {
+  pagesTint: 0.28,
+  minutesTint: 0.13,
+  shade: '#000000',
+  /** The shade's strokes, from the ring outwards. */
+  shadeOpacities: [0.12, 0.07, 0.03],
+  shadeWidth: 1.5,
+  /** The timer's round button in the middle of the disc. */
+  hub: 50,
+};
+
+/** The shadow of book covers and date tiles, which sit on the page. */
+export const coverShadow: ViewStyle = {
+  shadowColor: light.ink,
+  shadowOpacity: 0.18,
+  shadowRadius: 6,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 2,
+};
+
+/** Sizes shared by more than one screen. */
+/** The Reading-now shelf's gentle bend (see `domain/shelf`): a slight arc, not an ellipse. */
+export const shelfCurve = { lift: 7, tilt: 5, shrink: 0.06 };
+
+/** The hairline that closes Reading now on Log: how far its middle dips, and its box's height. */
+export const shelfBend = { dip: 10, height: 24 };
+
+/** A book cover's size in each place it appears (see `BookCover`). */
+export const coverSizes = {
+  /** In the binding picker. */
+  pick: { width: 30, height: 42 },
+  /** In a list row. */
+  row: { width: 34, height: 48 },
+  /** On a circle's title page, with the title on it, and on Circles' strips. */
+  title: { width: 72, height: 104 },
+  /** On the Reading now shelf, a little wider than the other piles' covers (0.9.2). */
+  shelf: { width: 88, height: 128 },
+  /** On its own in the book view. */
+  large: { width: 180, height: 264 },
+};
+
+/**
+ * Each circle's books on Circles: a straight shelf like Reading now, edge to edge, its covers
+ * resting over the foot of the circle's band so the band covers their top quarter (`overlap`
+ * points, with the shelf's top padding).
+ */
+export const circleStrip = {
+  overlap: Math.round(coverSizes.title.height / 4) + spacing.xs,
+};
+
+export const sizes = {
+  /** The smallest comfortable tap target, in points. */
+  minTap: 44,
+  /** A header button's round, as Apple's bar buttons: 36 pt, tapped across 44. */
+  headerButton: 36,
+  /** The least height of a tile in Log's 2 × 2 bento, so the four line up. */
+  bentoTile: 64,
+  /** The thin progress bar under the Reading now cover. */
+  thinBar: 3,
+  /** A row in a group. */
+  row: 48,
+  button: 50,
+  /** A round icon-only button, such as Use this cover and Keep current (0.11.0). */
+  iconButton: 60,
+  buttonCompact: 36,
+  avatar: 36,
+  avatarSmall: 28,
+  /** Beside a name over a chat bubble. */
+  avatarTiny: 22,
+  avatarLarge: 72,
+  /** A conversation in the Messages inbox (0.10.0). */
+  avatarInbox: 48,
+  /** Your own picture, centred, on onboarding and Me (0.10.0). */
+  avatarHero: 120,
+  /** The line icon of an empty state. */
+  emptyIcon: 64,
+  /** An icon at the start of a row. */
+  rowIcon: 24,
+  /** The magnifier in Settings' search field. */
+  searchIcon: 20,
+  logo: 120,
+  /** The logo at the top of Log, in place of a title bar. */
+  headerLogo: 40,
+  /** Log's logo since it went compact (0.11.0). */
+  headerLogoCompact: 30,
+  qr: 180,
+  /** The camera's scan frame. */
+  scanFrame: 240,
+  /** The most the book scanner's camera card grows to, so the hint stays on screen. */
+  scanCard: 300,
+  /** The nav dial at the bottom of every tab. */
+  dial: 64,
+  /** The tab icon on the dial's face. */
+  dialIcon: 28,
+  /** A tab on the dial's fan. */
+  dialOption: 52,
+  /** How far the fan's tabs sit from the dial's centre, on a phone wide enough. */
+  dialRadius: 112,
+  /**
+   * The dial's own footprint at the bottom of a screen, not counting the safe area: the dial, 4 pt
+   * under it and 8 pt over it. Screens run under the floating dial and pad their content by this
+   * (see `ui/dialInset`), so the last line scrolls clear of it.
+   */
+  dialClearance: 64 + spacing.xs + spacing.sm,
+};
+
+export const MIN_TAP = sizes.minTap;
+
+/** One separator inset: where a row's text starts after whatever leads the row. */
+export const insets = {
+  plain: spacing.md,
+  icon: spacing.md + sizes.rowIcon + spacing.row,
+  avatar: spacing.md + sizes.avatar + spacing.row,
+  avatarSmall: spacing.md + sizes.avatarSmall + spacing.row,
+  cover: spacing.md + 34 + spacing.row,
+  dateTile: spacing.md + 48 + spacing.row,
+};
+
+export const opacity = {
+  disabled: 0.4,
+  struck: 0.6,
+  /** How dark the camera goes once the book scanner has a barcode. */
+  scanFound: 0.6,
+};
+
+/**
+ * A circle's painting behind Reading now (0.11.1, at the user's request): sharp, not blurred,
+ * under a wash of paper so the heading and lines over it read, and fading into the paper at its
+ * sides and foot over `feather` points so it never ends on a hard edge. `wash` is the paper's
+ * opacity over the painting in each theme.
+ */
+export const painting = {
+  wash: { light: 0.5, dark: 0.58 },
+  feather: 36,
+  /** How tall the drag-to-place previews are in the background picker. */
+  preview: { reading: 220, card: 96, chat: 120 },
+};
+
+/**
+ * Gradient stops (0.10.0), kept here so they can be tuned in one place. `foil` is the sealed pull
+ * card and the face-down posters; `bloomSky` is the Bloom pages' moving
+ * background; `reflection` is the sheen across a cover being admired.
+ */
+export const gradients = {
+  foil: ['#EAD7A4', '#C9A24E', '#9B3D63', '#35557F'],
+  /** The Bloom pages' sky: a gradient over the whole screen, and the patches that drift on it. */
+  bloomSky: {
+    light: {
+      base: ['#F6D9E4', '#EAD7A4', '#DCE2EA'],
+      blobs: ['#F3C9D9', '#C9D8C0', '#EAD7A4'],
+    },
+    dark: {
+      base: ['#4A2236', '#3A2F1A', '#2C3648'],
+      blobs: ['#562A40', '#24352B', '#3A2F1A'],
+    },
+  },
+  /** Behind a cover being admired, when its own colours aren't known yet (0.11.0). */
+  admire: {
+    light: ['#F4EEE2', '#EAD7A4', '#DCE2EA'],
+    dark: ['#1E1B17', '#3A2F1A', '#2C3648'],
+  },
+  /**
+   * Colour and opacity apart: react-native-svg ignores the alpha of an rgba `stopColor`, which
+   * painted the sheen solid white over the cover.
+   */
+  reflection: [
+    { offset: 0, color: '#FFFFFF', opacity: 0 },
+    { offset: 0.42, color: '#FFFFFF', opacity: 0.08 },
+    { offset: 0.5, color: '#FFFFFF', opacity: 0.38 },
+    { offset: 0.58, color: '#FFFFFF', opacity: 0.08 },
+    { offset: 1, color: '#FFFFFF', opacity: 0 },
+  ],
+  /** The shade on the side of a leaning cover turned away from the light. */
+  shade: '#000000',
+} as const;

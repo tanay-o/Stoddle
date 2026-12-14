@@ -1,0 +1,267 @@
+# Changelog
+
+Every version given to testers or a store is listed here, newest first. The rules for versions, build numbers and tags are in `docs/RELEASING.md`. Each section's text becomes the TestFlight "What to test" note and the Play release notes.
+
+## [Unreleased]: 1.0.0
+
+This is the 0.9.2 to 0.17.0 work. It ships as the first part of 1.0.0, so none of it is released on its own.
+
+### Added
+- **Source code** in Settings → General → About opens Stoddle's public repository on GitHub in your browser, only when you tap it.
+- **The mist shows how nearby is doing** (user's request): on every screen that works with readers nearby (circles, Messages, meetups, Friends and lending), the mist behind the dial turns red while Bluetooth is off or not allowed, and stays red when you scroll. It turns amber while sync isn't running and is trying again, and green for a moment once it works again. Other screens keep the usual mist.
+- **Numbers that lead you there** (user's request): when something new is under one of the dial's gems, the gem shows the number, and it moves on to the item under it that holds it: from Shelf to its Notifications bell, say. Each thing counts once, where it opens: Bloom on Shelf, circle chats, invites and join requests on Circles, direct messages, friends and loans on Messages, meetups on Events and friends to review on Me. The bell's list still shows everything.
+- **Mist behind the dial** (user's request): a soft curve of mist lies along the bottom of every screen with the dial, so the dial stands clear of what's behind it. It clears as fast as you scroll and slowly gathers again when you stop. With Reduce Motion it only fades. Lending's pages now end above the dial too.
+- **Covers in Settings** (user's request): Settings → Reading → **Covers** shows how many of your books have a cover and how many still show their binding. **Find missing covers** looks them all up again now, and Shelf looks again each time you open it (at most every ten minutes for the same book). If you took covers off in Edit Book, **Bring back removed covers** gets them again. A cover you already have is never replaced, and with Internet lookups on Never nothing is sent.
+- **Messages and notifications, quicker and surer** (user's request): messages, friend answers and loan steps go before background syncs, so they aren't stuck behind them, and a friend coming in and out of range no longer resends every loan each time. Messages are handled in the order they arrive (a friend's yes before the loan offer behind it), and a message held for someone out of range reads "Sends when they're nearby". New notifications under Requests: a friend saying yes, and each loan step (an offer, your friend taking the book, giving it back, getting it back). On iPhone Stoddle asks to send notifications at the end of setting up, or once at the next launch if it never asked, so you get alerts even if you've only received messages. Stop in Android's "Listening" notification now pauses only until you open Stoddle again. The Debug screen shows how long each message took to become a notification.
+- **Circles keep up better** (user's request): an invite to a circle, or someone asking to join yours, still waits after Stoddle restarts, and an invite you accepted goes as soon as that reader is nearby, even after a restart. Being removed from a circle tidies up like leaving it. Changes to a circle's books, settings and meetups are sent at once. Someone who joins later still gets the quotes and covers a member shared before leaving. A circle message that can't go yet reads "Sends when they're nearby" instead of "Sending", then Sent and Delivered. If part of a circle grows too big to sync, the circle says so.
+- **Circle covers travel with the circle** (user's request): a circle book's cover now goes over Bluetooth to every member, including anyone who joins later, whatever it came from: Open Library, a cover you unlocked, or a photo you took. Every member sees the same cover, and the cover someone shares from their book takes over. Members with Internet lookups set to Never get them too. If nobody nearby has it, Open Library fills in, unless lookups are Never. Sharing another book's cover no longer replaces the first one's.
+- **Circle books get their covers too** (user's request): every circle's books get their covers by themselves, the open circle or not, including a circle's first book, found by its title and author when it has no ISBN. Your own copy's cover shows first, with nothing sent. Home's circle cards show covers members shared, and starting a circle book brings its cover to your Shelf. Circle info no longer has Get cover.
+- **Every book gets its cover** (user's request): a book showing the plain binding now gets its cover as soon as Open Library has one. It happens by itself, on Shelf, when you're back online and when you open the app, with Internet lookups on Ask Each Time or Always Allow (only Never sends nothing). Books with no ISBN are found by title and author. Opening a book that has no cover fills it too. A cover you already have, or your own photo, is never replaced, and a cover you take off in Edit Book stays off.
+- **Permissions & Sync** (user's request): a new page in Settings shows how nearby sync is doing and everything Stoddle needs from your phone: Bluetooth, Bluetooth access, camera, notifications, your connection and Internet lookups. Tap anything that's off to allow it, or to go to your phone's Settings when only they can change it. **Restart Sync** starts sync again. While something is in the way, a red row tops Settings.
+- Stoddle now notices when Bluetooth is off and says so: a red line on Home, Messages, circles and chats, and the phone's own alert when you try something that needs readers nearby (sending, inviting, joining, adding a friend, lending, checking in), with **Turn On** on Android. "Nobody nearby" says why too.
+- Refusing Bluetooth no longer locks the app: your library works without it, and sync starts by itself as soon as you allow it, even straight back from Settings. Sync also tries again by itself when it fails to start, and restarts if it stops.
+- Looking a book up now says why it didn't work: offline, Open Library too slow, Open Library not answering, or (on iPhone) mobile data off for Stoddle, with a way to Settings. With Internet lookups set to Never, asking for one says so and opens the setting.
+- Stoddle is for iPhone only, always upright.
+- **A new home-screen icon** (user's request): just the three readers and their ring, in black on paper, with no disc edge or black round them.
+- **Log reading's disc, clearer** (user's request): the pages and minutes rings are two tints of your theme's colour, apart, each with a soft shadow. The disc is a little taller, so the rings sit higher, and the buttons follow their curve instead of sitting under them. ▶ is a round button with **Start reading** under it, which gives the row room on narrower Android phones.
+- Fixed: Log reading's rings now show their tick marks and numbers, which slide as you turn. They were drawn off screen, in two huge images that could close the app on Android on a wide screen.
+- Fixed: on Android, turning the phone sideways stopped the app. The app now stays upright, as it does on iPhone.
+- Fixed: on Android, pages such as Me, Messages, Settings, Events and a circle's info started up under the status bar and the title.
+- **Stoddle picks** (user's choice): an empty Shelf offers 17 books we love, a few on every shelf, so you can see Stoddle full: four on Reading now with their progress, five on Want to read, four Finished with ratings and four you Didn't finish. They don't count in your stats or your export. Their covers download once, by themselves unless Internet lookups are Never, and stay on your phone. Read, rate, move or change one and it's yours; Settings → Reading → **Remove Stoddle picks** takes away the rest.
+- **Walkthroughs** (user's request): after onboarding, a short walkthrough shows how the dial, its tabs and gems work, over the real screen with a soft spotlight. More tips show up the first time you open each tab, a book or a circle, and when you reach something new: your first book on Shelf, your first Log reading, your first Bloom, your first friend, and holding a tab on the dial. Skip ends one; **No more tips** turns them all off. **Settings → Help** starts the walkthrough again, switches tips on or off, and replays any of them. The little "Log · More" hint under the Reading now cover is now one of these tips.
+- **Sub-gems on a hold** (user's request): the dial's fan opens with just your tabs. Hold a tab's gem for a moment (you'll feel it) and its gems come out on the outer ring; then slide to any other tab to see its own straight away. In the tapped-open fan, long-press a gem. The gems resting round the dial on each screen work as before.
+- **Lent shelf** (user's request): the books you've lent out show on a shelf of their own at the very bottom of Shelf, once your friend has accepted them, each with who has it. The book stays in its own pile too; tap it on the Lent shelf to see the loan: to whom, since when, Return by and how far they've got. The shelf hides when nothing is lent. Borrowed books keep to your own piles, marked "Borrowed from" the friend.
+- **Log reading, redesigned** (user's request): the logging controls live on a slim **disc** at the bottom, under a quarter of the screen, that grows out of the dial. Turn its outer ring for the page you reached and its inner ring for minutes; a small drag steps one at a time, and holding your thumb out to the right keeps it turning, faster the further out, until you bring it back to the middle (left runs backwards), with ticks you can feel and a firmer one every ten and at the ends. Tap a number to type it, or "of 310" to change the page count. The timer waits for you: tap ▶ **Start reading** in the middle, then ⏸ and ▶ to pause and resume. Look up, Quote, Note and **Done** sit on the disc's rim. The page above is just the book, "From page N · Change" and the Words, Quotes and Notes tabs; scroll and the cover, title and author move into the top bar.
+- Leave Log reading with something open and the dial shows ⏸: tap it to go straight back, hold it for your tabs as always. The session, with what you typed, is still there after the app is closed.
+- **How was it?** After every session, an optional card asks how it felt and where you stopped. Skip leaves the session as saved. Editing an older session still has both in its Notes tab.
+- Fixed: the Look up bar bounced in on Log reading.
+- **Edit book, simpler** (user's request): just the cover and the book's title, author, pages and ISBN. Tap the cover to take or choose a photo, find one online, pick a binding or remove the photo. Save sits at the top right and lights up once you change something; Back asks before throwing changes away. Fetch Details Again is now in the Edit menu.
+- Fixed: Edit Book did nothing when chosen from a book's own page on iPhone.
+- Fixed: switching between Words, Quotes and Notes lost a half-typed word and the Undo for a deleted word.
+- Fixed: Scan a book, Lend and + → Lend in a chat closed the app. The scanner is now a plain camera card with the hint under it, and slides in and out smoothly.
+- **Lending** (user's request): lend a book you own to a friend. Tap Lend on the book, or + in their chat, and scan the copy in hand. They accept and it lands on their shelf as "Borrowed from you"; you see how far they've got whenever you meet. Set an optional Return by for a gentle reminder. They can Give back, choosing what to send with it (rating, review, quotes, notes, words); you mark it returned. The book's cover goes with it, phone to phone over Bluetooth.
+- The app is now called **Stoddle**: "Offline Book Club & Reading Log". It installs as a new app; to bring your library over, export it from the old app (Settings → Reading → Export your data) and import that file in Stoddle.
+- Scrolling now shows and hides a screen's own gems round the dial (user's request): they hide as you scroll down and come back as you scroll up or reach the top, then fade again after five seconds. Before, only a tap brought them back.
+- The **Log** tab is now **Shelf** (user's request). Nothing else about it changes.
+- Log reading is more compact (user's request): the cover sits beside the title, and under the wheels are **Words, Quotes and Notes** tabs. Quotes and Notes show this session's fields with the book's earlier ones below.
+- The book view, tidied (user's request): the cover and title, a **Book details** row that opens everything else, the book's stats, then **Words, Quotes, Notes and Cover** tabs. A quote or note opens its session. Long lists show three, with an arrow for the rest.
+- Earning Bloom is calmer: one soft pulse in the theme's colour from the dial, with the +N as before.
+- Fixed: words bounced in as their list loaded, and had no lines between them.
+- No more accent to pick (user's request): each theme has its own colour, and Old book is always blue. A profile's colour is now only the circle behind its picture, picked in its profile and seen by others like the picture; switching profile no longer recolours the app.
+- Fixed: in a conversation with one person, the dial sat over the message field. It is hidden there now, as in a circle's chat.
+- Messages: the search field sits right under the title, and unread conversations come first.
+- The book view runs the full screen, with its **Log** back button floating over the page, so nothing is cut off as you scroll.
+- Notifications, all made on your phone, with nothing sent over the internet: messages and circle chats (spoilers stay hidden), friend requests, invites and people asking to join, a reminder an hour before a meetup, and a daily reading reminder at your time that skips days you've logged. Tap one to open it. Settings → Notifications has Show previews, the reminder time and **Listen for messages in the background** (on). Alerts for messages need Stoddle open or in the background near your circles; on Android a quiet "Listening for your circles nearby" notification shows while it listens.
+- The dial, polished (user's request): the line behind the gems now draws itself out from the middle as they leave, and its ends fade away past the outer gems. A lit gem glows softly with a short stretch of line in the accent colour under it, which slides to the next gem as your thumb moves, and the name above the dial cross-fades. With Reduce Motion the line and the stretch fade without drawing or sliding.
+- Themes (user's request): Settings → Appearance → **Theme** offers Old book, Sky, Mauve, Sage and Lavender, each in light and dark. Each brings its own colours.
+- Settings, laid out like iPhone Settings (user's request): the gear opens a search field, your profile and six categories, each with its own page. New: notification choices, About, Storage, Opening tab, Reset settings, your yearly goal under Reading, Blocked people and Permissions. Reset this phone moved to General → Reset.
+- Fixed: after Reset this phone, Visible nearby stayed on until the app was restarted.
+- More languages (user's request): onboarding and your profile now list 18 Indian languages. English and 13 of them show first; an arrow shows Sanskrit, Nepali, Konkani, Dogri, Bodo and the other languages. A book cover's edition in one of these Indian languages (Bodo apart) shows the language's name, and on a phone set to it, those editions come first among the covers.
+- Messages (1.0.0): the People tab is now Messages, with a speech-bubble icon. One list with All, Unread, Direct and Circles filters; every circle is in it, wearing its own cloth colour, with the sender's name in its preview and an unread count pill. The strip ends in Add friend, and See all opens New message on Nearby. The pencil opens a New message screen with a To: field and everyone you've met by section (Nearby now, Friends, In your circles, Met before), plus a Nearby tab. A circle's chat is drawn in its cloth. "View in People" is now "View profile".
+- The demo now covers Messages: conversations, circle chats, friends in every state and a blocked phone. Phones that already have the demo get Add demo messages in Settings.
+- Prompts and errors that read like your iPhone's (user's request): going online asks **Allow Once**, **Always Allow** or **Don't Allow**; deleting, removing and leaving are confirmed from a sheet at the bottom; error messages say what happened and what to do, with no technical text. Deleting a conversation now asks first.
+- Bloom, redrawn (user's request): the whole screen is a slowly moving gradient with everything in bubbles, short lists with **View more** for the full history and every way to earn, and back returns to wherever you opened it from.
+- Fixed: Edit book came up blank from the book view, as a sheet over the dial with no way back, so Shelf and the other tabs couldn't be reached. It now opens full screen like the book view, with its own title and **Back** and the dial still showing.
+- Bloom earned now shows on the dial (user's request): its face turns into the flower and the amount while a gradient glows out of it. It replaces the floating "+5 Bloom" pill.
+- Choose your main profile (user's request): a restore that brings a profile asks which one is main, and any profile's page has **Make main profile**. The main profile is the one that can't be deleted, so after moving to a new phone you can keep your old one and delete the one made during setup. Profiles that shared a name get a number, and two profiles never share a colour or @handle.
+- A new first screen for your library (user's request): the empty library offers **Scan your first book**, **Import a library** and **Add Stoddle picks**, a starter set of books that goes on Want to read, with "Or type a book in" under them. Its buttons no longer touch.
+- Export your data (0.16.0): Settings → Reading → **Export your data** saves a file where you choose, with nothing sent over the internet. **Stoddle** holds everything about your reading (books, every read, sessions with their notes and quotes, lists, words, covers, unlocked covers, Bloom, the yearly goal) and the profiles you pick; circles, chats, messages and friends stay on the phone. **Goodreads** and **StoryGraph** are CSV files in each site's own export layout, ready to import there.
+- Restore (0.16.0): **Import a library** also takes a Stoddle export, for example on a new phone. It shows what it adds, then Restore. A book already on the phone keeps everything it has and gets only what it is missing (sessions, quotes, words, earlier reads, list places, a cover); nothing is overwritten or deleted, and restoring the same file twice adds nothing.
+- Blackletter titles (0.15.0): the onboarding titles are set in UnifrakturMaguntia. Tap Log's logo three times quickly for a small surprise.
+- On Log, the progress bar under the Reading now cover now fades away with the title while you swipe the shelf (0.15.0).
+- The Log reading screen, reworked (0.15.0): page and minutes turn sideways, with two fading numbers on each side; tap the middle one to type it. The timer moves the minutes wheel itself. The cover sits in the middle and scrolls away, leaving the title and author at the top; the keyboard never covers the field you tapped. Leave the screen and your log waits, behind a gem by the dial, until you come back; Cancel discards it. The timer counts while the Log screen shows, while your phone is locked from it, and in the dictionary or web search you open from it; nothing else. Timed reading earns 1 Bloom every 10 minutes, up to 10 a day.
+- The dial's secondary nav on its own ring (0.15.0): a screen's own gems rest a little nearer the dial and fade after 5 seconds. Hold or tap the dial and they sit on an outer ring above the tabs. Rest your thumb on another tab and the ring shows that tab's gems, even for a tab you haven't opened yet; slide out onto one and lift to go there and do it in one move. With VoiceOver or TalkBack the gems stay, and the dial's actions list them.
+- Log reading is full screen (0.14.0): the cover flies out and settles at the top left beside the book, its pace and edition. Turn the page you reached and the minutes on two wheels with a tick in the hand, like the alarm clock; no keyboard to log. It is made to stay open while you read: the nav dial stays with Look up, Timer, Note and Quote gems. A word you look up is kept in the book's words on the page you're on, and pops into the list. Typing a note or a word keeps the field above the keyboard.
+- Log reading is a page (0.13.0): the book's cover zooms into view and a page slides up from the bottom. Type the page you reached and Save; the book's total pages sit greyed beside it, and a tap lets you change them (never below the page you've reached). The timer fills the minutes, or gives them on Save if you didn't type any. Your pace and the time left, the edition, and notes as before. It opens in place from everywhere you log: Log, the book view, Home, Circle and Chat. Swipe it down, tap above it or Cancel to close; with something typed it asks first.
+- New words (0.13.0): keep words from a book with their page and meaning, on the Log reading page and in the book view. Look a word up in the phone's own dictionary (offline on iPhone), or search the web for it in Safari or the browser; the app itself sends nothing. Delete with a swipe, with Undo (migration 020).
+- People is the messaging hub (0.12.0): **Waiting for you** above the conversations (friend requests, friendships to review, circle invites, join requests, and meetups that are new, changed or cancelled, with Accept and Decline); friends who aren't nearby follow the people nearby in the strip; hold a face for Message, Add friend or View.
+- Add a friend without sharing a circle (0.12.0): People → **Scan a code** reads a person's code (Add friend, Message, Invite to a circle) or a circle's (Ask to join); Add friend offers Scan their code. Your code on Me says it adds you as a friend too.
+- Visible nearby (0.12.0, Settings → Privacy, off by default): phones in range that don't know you get one encrypted hello with a profile's name, emoji and colour, so people nearby show by name; you see theirs only while yours is on, and they're forgotten when you switch it off (migration 018).
+- The bell (0.12.0): a Notifications gem on Log with a count, opening everything waiting for you (People's notices, unread conversations, Bloom and cover unlocks); seen notices don't come back (migration 019).
+- Every screen's actions are gems on the dial (0.12.0): Log (Notifications, Scan a book, Add a book), Circles (Create, Join), Members (Invite), Events (Plan a meetup), a meetup (Edit), People (New message, Add friend, Scan a code), a person (Message), Me (Settings, Your code), Friends (Add a friend), a list (List options). A gem can carry a count. No header buttons are left outside chats.
+- The new logo (0.12.0): brushed readers on a brushed paper disc, on black, on every home-screen icon; the launch screens and Log show the new readers alone.
+- Place a circle's painting (0.11.1): under the picker, previews of Reading now, the circle's card and the chat header; drag the painting in each to place it, Centre to reset. The whole circle sees it.
+- Profile emojis (0.11.1): each profile picks one of ten emojis (📚 🦉 🐈 🌙 🔥 🌊 🍵 🌸 🚀 🎧) instead of a line symbol; a symbol chosen before shows as the nearest emoji.
+- Circle backgrounds (0.11.0): eight public-domain paintings ship with the app. An admin picks one in Create circle or Circle info; only its number travels. It replaces the cloth on the Circles tab card, sits faintly behind the circle's header, and shows blurred behind Reading now on Log when the middle book is read in that circle. Photos you take can't be backgrounds.
+- Chat-only circles (0.11.0): Create circle has Read a book / Chat only; a chat-only circle is for talking and meetups, with no book until an admin adds one.
+- Share with circle (0.11.0): from a circle book's Edit menu, give the circle your quotes and thoughts, and the cover you wear when it is an unlocked edition (its Open Library id travels, never a photo). Members keep what you share even if you leave; Circle info lists it (migration 017).
+- Owned (0.11.0): books you scanned, or whose cover you photographed, are owned, with a tag in the book view and on See all; the Edit menu switches it (migration 016).
+- Photograph a book's cover (0.11.0): when no cover is found anywhere, the details gem says so and offers to photograph the cover, choose a photo, or find the book by its title.
+- Me (0.11.0): a tap on a shelf opens it in place as a sideways row of its books, each open shelf stacked under the last; Favourites (your profile's three) replaces Top rated and is edited in the box.
+- The demo (0.11.0) adds a chat-only circle, circle paintings, a shared quote and a list.
+- Messages in People (0.10.0): an inbox of your circles and people, newest first, with unread dots and a badge on People; message anyone nearby from the Nearby now strip or New message; conversations look like Messages (runs of bubbles with tails, time lines, status under your newest message, long press to reply); Message and Block on a person and on the profile sheet. Direct messages go over the mesh only when phones are near, encrypted end to end (migration 014).
+- Me is a profile page (0.10.0): your picture large in the middle, your name edited in place, Books / Finished this year / Reading now, a sideways shelf wheel of your piles and lists, and your reading (pages this year, average rating, reviews, top rated, busiest month). The settings moved behind the gear.
+- Your own lists of books (0.10.0): Add to list… in the Edit menu, New list on Me's wheel; a list opens like See all, with Rename and Delete (migration 013).
+- The cover pull (0.10.0): one sealed card in the book view opens a screen of up to five sealed edition posters, each with its year, pages and rarity, and a team poster coming soon. The chosen one flips open, then the cover can be admired with a sheen that follows the phone's tilt.
+- The details gem in the book view (0.10.0): a down arrow while a book's details will download, are downloading, or failed (tap to try again).
+- The Bloom page (0.10.0): the balance counts up on a drifting gradient, with What is Bloom?, How you earn it, What it opens and History.
+- Onboarding (0.10.0): a seven-step flow that builds your first reader profile — name and `@handle`, look with suggestions and Shuffle, genres, formats/pace/languages, interests, up to three favourites, and live "Who sees what" visibility switches before Permissions and Done.
+- Up to five reader profiles (`Personal` plus up to four more, migration 015): each with its own colour, `@handle`, reading details, past names and visibility switches. Switch profiles on Me, pick which profile each circle sees in Circle info → **Shown as**, and edit what each profile shows in **What others see**. Upgrading phones migrate their existing profile into `Personal`.
+- Friends in person (0.10.0): add someone nearby for 1 day, 1 week, 1 month, 6 months or a custom number of days, exchange cards over direct signals, review friendships every six months, and renew lapsed friendships in person with hold-to-confirm. Profile sheets and Person screens show shared cards, interests in common and friend status.
+- The logo at the top of Log, in place of a bar (0.9.8).
+- Swiping the Reading now cover up again closes View more (0.9.8).
+- Reading next (0.9.6): a fifth pile between Reading now and Want to read, with its own shelf, Move to… and See all.
+- A circle opens as a group chat, as in Messages or WhatsApp (0.9.6): its books, the chosen book's title and the schedule, then a switch between the book's chat and the circle chat, then the conversation. The circle's name in the bar opens Circle info: members, the code, Invite, the leaderboard, details and Leave.
+- Profiles (0.9.5): a picture (your initials, one of 12 symbols on one of the eight colours, or a photo that stays on this phone) and a one-line About, both on Me. Circles see your symbol and colour, never the photo.
+- Bloom (0.9.5): the app's own points, shown on Me. 50 to start, earned by reading and everyday use (at most 40 a day for everyday use), and spent on cover unlocks: 20, or 40 for better odds. It stays on this phone and can't be bought, sent or traded. Unspent unlock tokens become Bloom (migration 012).
+- Chat shows, beside each name, small covers of the circle's books that person reads, or their page in a book chat (0.9.5).
+- A profile sheet from a name in Chat, Members or a meetup's check-in, with what they read in the circle (0.9.5).
+- A circle's title page shows who is reading the book: "4 reading" (0.9.5).
+- People: a tab of circle mates, people who messaged you, and phones seen nearby, kept on this phone, with filters, search and Forget; Settings can stop remembering phones nearby and clear them (migration 009).
+- The demo fills People: circle mates, people who messaged you and phones seen nearby.
+- Every pile on Log is a shelf like Reading now, always centred; tap a side book to bring it to the middle.
+- The book view: a large cover to tilt and look at closer, an Edit menu beside the title with every choice for the book, Get details from Open Library (publisher, year, subjects, description; migration 008), and other covers turned over one at a time: a random dozen from all the book's editions, new ones each time.
+- Hold a book on Log for its Edit menu.
+- Details tiles under Reading now, with More.
+- A short Log intro once a launch: the book you're reading fills the screen, then settles into its place on the shelf.
+- Four piles in the library: Reading, Want to read, Finished and Didn't finish (migration 005).
+- Log: a curved Reading-now shelf that ticks as it turns, the other piles with See all, and a yearly goal.
+- Notes on a session: where you stopped, how it felt, a thought and a quote.
+- Finishing a book asks for a rating in half stars and a review, then shows a summary card. Didn't finish asks why.
+- Earlier reads on a book: each finish with its rating and review, each stop with its page and reason (migration 006).
+- Edit a library book: title, author, pages, binding and cover.
+- Find online: a book without an ISBN can be searched on Open Library by title and author.
+- Internet lookups in Settings: ask each time, always allow, or never.
+- Import a library from a Goodreads or StoryGraph CSV export.
+- Your code opens in a sheet from a QR badge on your picture on Me.
+
+### Changed
+- The Log reading disc's rings are mirrored (user's request): swipe right and the numbers go right, with your thumb, and the page or minutes still go up. While the timer runs, its numbers travel left to right. The numbers in the middle are unchanged.
+- Settings' icons are plain, in your theme's colour, with no square behind them (user's request).
+- At launch, the logo screen keeps one look while it loads, then blends gently into your theme and light or dark choice as the app appears, with no jump partway through (user's request).
+- The page dial and the minutes wheel are gone from Log reading (0.13.0): pages and minutes are typed on the number pad. A book without a page count asks for it on the Log reading page.
+- No Log intro (0.11.1): the app opens with Reading now's covers already in place, once they have loaded.
+- Reading now's painting (0.11.1) is sharp, not blurred, and reaches from the top of the screen to the line under Reading now, under a light wash so the text reads, fading softly into the page at its sides and foot.
+- Me shelves (0.11.1): opening a shelf turns the wheel's fan into the row, its covers spreading into place, and everything under it slides down.
+- Me on the dial shows the profile's emoji on its colour (0.11.1).
+- Onboarding (0.11.1) no longer asks for favourite books: six steps. Favourites are set on Me.
+- Log is more compact: a smaller logo, tighter sections and tiles (0.11.0).
+- Open a cover (0.11.0): the posters never touch, their marks and numbers read on paper, and each shows publisher, language and ISBN too. The opened cover leans as the phone turns, sits on a wash of its own colours, and Use this cover and Keep current are round icon buttons.
+- A title search with no match for that title and author searches the title alone; such results say to check the author (0.11.0).
+- The details gem says when Internet lookups are off, instead of promising a download (0.11.0).
+- The launch logo keeps turning slowly until the reading cover has drawn, for up to 8 s, so the cover is there when the reveal starts (0.10.0).
+- Locked covers no longer fill the book view's carousel; one pull card stands for them (0.10.0).
+- Circle chat uses the Messages-style bubbles and long-press Reply (0.10.0).
+- Cover unlocks (0.9.7): three taps break a locked card open (each knocks it, cracks it and fills its gilt ring; the third bursts it in a gilt glow before the reveal's confetti), in place of the hold. The Better odds switch is gone; every unlock costs 20 Bloom.
+- The book view's cover no longer tilts; the full-size cover does (0.9.7). Full size, it stands alone, with no dial or gems, and a soft glow of the cover's own colour behind it.
+- Every circle book you read is on Log's Reading now (0.9.6): starting one you already have moves it there with its dates kept, and a circle book you logged in but that is missing from Log joins it at launch.
+- Log (0.9.6): no bar at the top, so the page scrolls the full height of the screen; the bento moved into View more, which now fades and glides open; a circle's glow sits softly behind the middle cover instead of over the top of the screen, and shelves no longer clip their covers' shadows.
+- Unlock tokens are replaced by Bloom; every cover you unlocked stays (0.9.5).
+- Nearby sync runs on Offline Protocol's mesh SDK 0.34.0 (was 0.32.0), and React, React Navigation, Reanimated, Gesture Handler, Lottie and the date and document pickers are on their latest minor versions.
+- Log and the book view: the title on one line, scrolling slowly when it is too long, the author under it, and a line showing how far through the book you are. The bento's Page tile is now Last read.
+- Counts in shows each circle as a small round badge in its cloth; tap one to open the circle. A book read in a circle gives the top of the screen a faint glow of that circle's colour.
+- Turning a shelf, the title and author fade out and the next book's fade in once it lands.
+- Log reading: the start and end page are set on a turning dial, with a tick in the hand each page, firmer every ten and at the ends; minutes are on a scrolling wheel from 5 minutes to 24 hours (sessions can now be up to 24 hours long, not 10). Opening it no longer brings up the keyboard.
+- View more, See all and the swipe hint are arrows now.
+- The launch also waits for the intro's large cover (3 s at most), so the intro never starts on an empty cover.
+- Log is shorter at the top: no Log reading or Edit buttons (swipe the cover down to log, hold it for Edit), the title and author on one line, and a gentle bend under Reading now, so Want to read already shows.
+- Log: Reading now has wider covers, a firmer tick as a book reaches the middle, and a thin progress bar under the cover. Swipe the cover down to log reading, up for more. The title sits over a 2 × 2 bento of the page, published, started and circles; History and Earlier reads moved into View more.
+- The launch waits until the books you're reading have drawn, so no cover loads in late.
+- Circles: each circle's books sit on a straight shelf like Reading now, edge to edge, the band behind the top quarter of the covers, ticking as you turn it. Tapping the middle cover opens the circle on that book.
+- The title under a shelf is bigger and keeps to two lines. Want to read, Finished and Didn't finish show only the title and author under it.
+- The tabs default to Log, Circles, People and Me.
+- A normal launch only fades the logo; the dial shows itself off once, after onboarding.
+- Log's book actions sit in the Edit menu next to Log reading, not in a list of rows.
+- Welcome's Get started no longer fades in.
+- Literata is the only font. The font choice and the two other fonts are gone.
+- The timer lives in Log reading; a pill on Log shows it while it runs.
+- Log's stats sit under View more as two grids: This book and Your reading.
+- The book view grows out of the cover you tapped, and goes back into it.
+- Turning a shelf plays a firmer tap.
+- "Show the dial on launch" is now "Intro animations", and covers the Log intro too.
+- The book view: tapping the cover shows it on its own, as large as fits the screen, to admire; tap it, swipe down or go back to put it back. It replaces bringing the cover 1.35× closer.
+- The dial floats: there is no strip behind it, every screen runs the full height and scrolls behind it, and the last line of each screen scrolls clear above it.
+
+### Removed
+- The unused animation library (`lottie-react-native`) and its two animation files: the cover unlock has drawn its own reveal since its redesign.
+
+### Fixed
+- **Big imports finish** (user's report): when Open Library asks for a pause, which happens when many books are looked up at once or several phones share one Wi-Fi, Get covers and page counts now waits and carries on, slowing down for the rest of the session, instead of failing every book after that point. If it still can't go on, it says how many books are left, and the next tap continues with those. Leaving the app pauses it instead of failing the books, and Shelf no longer looks up the same covers at the same time.
+- On Log, View more no longer stretches or moves the circle's painting behind Reading now.
+- A link into a tab you hadn't opened yet could leave you stuck with no way back until a restart: from a notification, a profile, or the book view's links to Bloom and Settings. Every such page now has its tab's first page under it. The book view's "Internet lookups are off" → Settings now opens Privacy & data, where the setting is. Edit book, opened from a book, now has a Back button.
+- The dial's second ring works right after launch: picking another tab's gem opens that tab and then does it, instead of stopping on the tab.
+- Reading now on iPhone (0.11.1): no dark hairline at the foot of a circle's painting (the feather runs just past the foot and is clipped).
+- The book on Reading now no longer goes missing while the launch cover settles: it stayed nearly invisible (0.11.0).
+- Opening a book no longer stalls or flashes: its cover colours were decoded in JS as it opened, and the cover and editions popped in as the flight landed (0.11.0).
+- Cover shadows no longer flicker as a cover leans or flies (0.11.0).
+- Android: the app no longer closes as soon as it opens. The Log tab icon's animation crashed Reanimated (0.9.8).
+- The reading cover is no longer the last one to appear at launch: the Log intro starts as the launch layer starts to fade (0.9.8).
+- The reading cover is drawn before the launch reveal, instead of arriving blank (0.9.6).
+- Moving a book between piles keeps its earlier reads, its finish date, and its ratings.
+- Tapping Finished by mistake never counts a book twice.
+- The opened book's cover stays centred, and other editions load in behind it.
+- On iPhone, the book's gems (+ Log reading, Edit, Move) show round the dial as soon as a book opens: the book view now opens inside the Log tab instead of over the whole screen, which hid the dial.
+
+## [0.9.1]: 2026-11-18 (build 14)
+
+### Added
+- After the ISBN lookup, the book's cover is fetched and kept on the phone, shown in the library only.
+
+### Fixed
+- An iPhone on a network counted as offline for the ISBN lookup.
+- New book ids crashed for lack of a random source on React Native.
+- Round gems again, and a quick launch intro that stays in place.
+
+## [0.9.0]: 2026-11-17 (build 13)
+
+### Added
+- A personal reading library on the phone, with books and sessions, and ISBN scanning. Open Library is asked only after you agree (migration 003).
+- Circles: Home and Circle are merged into one tab. A circle can read several books, and admins add them.
+- Dial gems: earned and kept, then shown and ordered from Me → Dial.
+
+### Changed
+- 0.8 circles are imported into the library, and the main book keeps its 0.8 collections.
+
+## [0.8.0]: 2026-11-17 (build 12)
+
+### Added
+- The dial's launch intro.
+- Name and Look and feel on Me: accent, font for every word, and switches for the dial intro and haptics, kept on the phone only.
+- Add demo circles on Me.
+
+## [0.7.1]: 2026-11-17 (build 11)
+
+### Changed
+- The nav dial replaces the tab bar: hold, turn and release, with haptics.
+
+## [0.7.0]: 2026-11-17 (build 10)
+
+### Added
+- Each circle's QR code, and a Join a circle screen. Admins accept join requests.
+- A dark sepia theme with a System, Light or Dark choice on Me.
+
+### Changed
+- Rooms are called circles.
+- The app opens seamlessly from the launch screen in light and dark.
+
+## [0.6.1]: 2026-11-17 (build 9)
+
+### Added
+- Animated tab icons and live tab badges.
+- The app says when an invite has not reached the other phone.
+
+## [0.6.0]: 2026-11-16 (build 8)
+
+### Changed
+- The old-book restyle of every screen (M4.5), with Literata and room bindings.
+
+## [0.5.0]: 2026-11-16 (build 7)
+
+### Added
+- Meetups and check-in (M4).
+- The new logo, icons and launch reveal.
+
+## [0.4.0]: 2026-11-12 (build 6)
+
+### Added
+- Reading log, leaderboard and reading stats (M3).
+
+## [0.3.1]: 2026-11-11 (build 5)
+
+### Changed
+- Rooms and chats are kept out of backups and device transfers.
+
+## [0.3.0]: 2026-11-11 (build 4)
+
+### Added
+- Nearby mesh, rooms and chat (M0 to M2), with screens redesigned after Apple's guidelines.

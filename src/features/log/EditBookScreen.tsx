@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Editing a library book (1.0.0, redesigned 2026-12-02): a short page with only the book's own
+ * details. The cover sits at the top; a tap on it, or Change Cover under it, offers a photo, Open
+ * Library (as Settings allows), a binding, or taking the photo off. Under it Title, Author, Pages,
+ * and the ISBN, read only (it only ever comes from the camera). Save sits in the bar, greyed out
+ * until something changes; Back asks before throwing changes away. Reading, owning, lists, Fetch
+ * details again and Remove live in the Edit menu. A circle's own book stays as its admins set it.
+ *
+ * It opens over the book view as the book view does (`EDIT_BOOK_OPTIONS`), with no system header,
+ * so it draws its own bar here.
+ */
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import { bindingForTitle } from '../../domain/bindings';
+import type { BindingName } from '../../domain/bindings';
+import type { FoundBook } from '../../domain/bookLookup';
+import type { BookEditError } from '../../domain/library';
+import { linksOf, useLibrary } from '../../stores/library';
+import { useUnlocks } from '../../stores/unlocks';
+import { ActionSheet } from '../../ui/ActionSheet';
+import type { SheetAction } from '../../ui/ActionSheet';
+import { BackButton } from '../../ui/BackButton';
+import { BindingPicker } from '../../ui/BindingPicker';
+import { BookCover } from '../../ui/BookCover';
+import { TextRow } from '../../ui/FormRows';
+import { Group, Row } from '../../ui/Group';
+import { HeaderButton } from '../../ui/HeaderButton';
+import { bindings, makeStyles, sizes, spacing } from '../../ui/theme';
+import { choosePhoto, photoErrorCode } from '../photoPicker';
+import type { PhotoSource } from '../photoPicker';
+import { meshErrorText } from '../meshErrorText';
+import type { LogParams } from './LogNavigator';
+import { resultLine, useFindOnline } from './useFindOnline';
+import { useDialInset } from '../../ui/dialInset';
+import { useMistScroll } from '../../ui/mistScroll';
+import { useConfirm } from '../../ui/useConfirm';
+
+type Props = NativeStackScreenProps<LogParams, 'EditBook'>;
+
+const ERROR_TEXT: Record<BookEditError, string> = {
+  TITLE_REQUIRED: 'Enter the book title.',
+  AUTHOR_REQUIRED: 'Enter the author.',
+  PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
+  PAGES_BELOW_REACHED: "Total pages can't be below the page you've reached.",
+};
+
+/** The page's own bar: Back, the title in the book font, and Save. */
+function EditBookBar({
+  onBack,
+  save,
+}: {
+  onBack: () => void;
+  save?: { disabled: boolean; onPress: () => void };
+}) {
+  const styles = useStyles();
+  const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
+  return (
+    <View style={[styles.bar, { paddingTop: top }]}>
+      <View style={styles.barRow}>
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          testID="edit-book-title"
+        >
+          Edit book
+        </Text>
+        <BackButton onPress={onBack} />
+        {save && (
+          <View style={styles.barEnd}>
+            <HeaderButton
+              label="Save"
+              strong
+              disabled={save.disabled}
+              onPress={save.onPress}
+            />
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function EditBookScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  const { ask, sheet } = useConfirm();
+  // The dial floats over the screen: the content ends above it.
+  const dialPad = useDialInset();
+  const mistScroll = useMistScroll();
+  const { id } = route.params;
+  const book = useLibrary(state => state.books.find(b => b.id === id));
+  const savedCover = useLibrary(state => state.covers[id]);
+  const linked = useLibrary(state => linksOf(state.links, id).length > 0);
+  const [title, setTitle] = useState(book?.title ?? '');
+  const [author, setAuthor] = useState(book?.author ?? '');
+  const [pages, setPages] = useState(
+    book && book.totalPages > 0 ? String(book.totalPages) : '',
+  );
+  const [picked, setPicked] = useState<BindingName | null>(
+    book?.binding ?? null,
+  );
+  /** Undefined keeps the saved cover; null takes it away. */
+  const [cover, setCover] = useState<string | null | undefined>(undefined);
+  /** A photo taken with the camera here: the copy is yours (0.11.0), once saved. */
+  const [photographed, setPhotographed] = useState(false);
+  const [errors, setErrors] = useState<BookEditError[]>([]);
+  const [busy, setBusy] = useState(false);
+  const online = useFindOnline();
+  const [choosing, setChoosing] = useState(route.params.cover === true);
+  const [showBindings, setShowBindings] = useState(false);
+  /** What a Change Cover choice opens, once that sheet has gone. */
+  const afterChoose = useRef<(() => void) | null>(null);
+  const pagesRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useEffect(() => {
+    if (route.params.focus !== 'pages') return;
+    // After the page has faded in, so the keyboard doesn't jump the fade.
+    const timer = setTimeout(() => pagesRef.current?.focus(), 400);
+    return () => clearTimeout(timer);
+  }, [route.params.focus]);
+
+  const changed =
+    !!book &&
+    (title !== book.title ||
+      author !== book.author ||
+      pages !== (book.totalPages > 0 ? String(book.totalPages) : '') ||
+      picked !== book.binding ||
+      cover !== undefined);
+
+  function leave() {
+    if (!changed) {
+      navigation.goBack();
+      return;
+    }
+    ask({
+      message: 'Your changes to this book will be lost.',
+      action: {
+        title: 'Discard Changes',
+        destructive: true,
+        onPress: () => navigation.goBack(),
+      },
+      cancelTitle: 'Keep Editing',
+      afterClose: true,
+    });
+  }
+
+  // A book removed meanwhile still leaves the way back.
+  if (!book) {
+    return (
+      <View style={styles.page} testID="edit-book">
+        <EditBookBar onBack={() => navigation.goBack()} />
+      </View>
+    );
+  }
+
+  const shownCover = cover === undefined ? savedCover : cover ?? undefined;
+  const binding = picked ?? bindingForTitle(title);
+  const withCovers = (online.results ?? []).filter(f => f.coverId !== null);
+  const noCovers = online.results !== null && withCovers.length === 0;
+
+  async function pick(found: FoundBook) {
+    online.close();
+    const image = await online.coverOf(found);
+    if (image) {
+      setCover(image);
+      online.setNote('From Open Library. Save to keep it.');
+    } else online.setNote('Open Library has no cover for that one.');
+  }
+
+  async function photograph(source: PhotoSource) {
+    try {
+      const image = await choosePhoto(source, 'cover');
+      if (!image) return;
+      setCover(image);
+      if (source === 'camera') setPhotographed(true);
+      online.setNote('Save to keep this photo.');
+    } catch (e) {
+      const code = photoErrorCode(e);
+      online.setNote(
+        code === 'camera'
+          ? 'Allow the camera in Settings to photograph the cover.'
+          : code === 'library'
+          ? 'Allow photos in Settings to choose a cover.'
+          : 'Unable to add that photo. Try again.',
+      );
+    }
+  }
+
+  const coverChoices: SheetAction[] = [
+    {
+      title: 'Take Photo',
+      onPress: () => {
+        afterChoose.current = () => {
+          photograph('camera').catch(() => {});
+        };
+      },
+    },
+    {
+      title: 'Choose Photo',
+      onPress: () => {
+        afterChoose.current = () => {
+          photograph('library').catch(() => {});
+        };
+      },
+    },
+    ...(online.allowed
+      ? [
+          {
+            title: 'Find Online',
+            onPress: () => {
+              afterChoose.current = () => {
+                online.find(title, author).catch(() => {});
+              };
+            },
+          },
+        ]
+      : []),
+    {
+      title: 'Choose Binding',
+      onPress: () => setShowBindings(true),
+    },
+    ...(shownCover
+      ? [
+          {
+            title: 'Remove Photo',
+            destructive: true,
+            onPress: () => {
+              setCover(null);
+              online.setNote('The binding shows instead. Save to keep it.');
+            },
+          },
+        ]
+      : []),
+  ];
+
+  async function save() {
+    if (!book) return;
+    setBusy(true);
+    setErrors([]);
+    try {
+      // The cover it wore stays in Your covers, as on the book view.
+      if (cover !== undefined && savedCover)
+        await useUnlocks.getState().keepWorn(book.id, savedCover);
+      const result = await useLibrary
+        .getState()
+        .editBook(
+          book.id,
+          { title, author, totalPages: Number(pages), binding: picked },
+          cover,
+        );
+      if (!result.ok) {
+        setErrors(result.errors);
+        return;
+      }
+      if (photographed && cover)
+        await useLibrary.getState().setOwned(book.id, true);
+      navigation.goBack();
+    } catch (e) {
+      online.setNote(meshErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const footer =
+    [
+      ...errors.map(e => ERROR_TEXT[e]),
+      linked
+        ? 'Changes stay in your library. Your circles keep the book as their admins set it.'
+        : null,
+    ]
+      .filter(Boolean)
+      .join('\n') || null;
+
+  return (
+    <View style={styles.page} testID="edit-book">
+      <EditBookBar
+        onBack={leave}
+        save={{ disabled: !changed || busy, onPress: () => save() }}
+      />
+      <KeyboardAwareScrollView
+        {...mistScroll}
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
+        keyboardShouldPersistTaps="handled"
+        bottomOffset={spacing.lg}
+      >
+        <View style={styles.preview}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change Cover"
+            onPress={() => setChoosing(true)}
+            testID="edit-cover"
+          >
+            <BookCover
+              binding={binding}
+              size="title"
+              title={title.trim() || undefined}
+              image={shownCover}
+            />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setChoosing(true)}
+            hitSlop={spacing.sm}
+            style={styles.changeCover}
+          >
+            <Text style={styles.changeCoverText}>
+              {online.finding ? 'Searching Open Library…' : 'Change Cover'}
+            </Text>
+          </Pressable>
+          {(noCovers || online.note) && (
+            <Text style={styles.note}>
+              {noCovers
+                ? 'Open Library has no cover for that title.'
+                : online.note}
+            </Text>
+          )}
+        </View>
+
+        {showBindings && (
+          <Group header="Binding" footer={bindings[binding].label}>
+            <BindingPicker value={binding} onChange={setPicked} />
+          </Group>
+        )}
+
+        <Group
+          header="Book"
+          footer={footer}
+          footerTone={errors.length > 0 ? 'danger' : 'muted'}
+        >
+          <TextRow label="Title" value={title} onChangeText={setTitle} />
+          <TextRow
+            label="Author"
+            value={author}
+            onChangeText={setAuthor}
+            autoCapitalize="words"
+          />
+          <TextRow
+            ref={pagesRef}
+            label="Pages"
+            placeholder={book.status === 'reading' ? '320' : 'Not known yet'}
+            value={pages}
+            onChangeText={text => setPages(text.replace(/[^0-9]/g, ''))}
+            keyboardType="number-pad"
+          />
+          {book.isbn ? <Row title="ISBN" value={book.isbn} /> : null}
+        </Group>
+
+        {sheet}
+
+        <ActionSheet
+          visible={choosing}
+          title="Change Cover"
+          actions={coverChoices}
+          onClose={() => setChoosing(false)}
+          // The camera, the photo picker and Open Library's list each open once this sheet has gone.
+          onDismissed={() => {
+            const run = afterChoose.current;
+            afterChoose.current = null;
+            run?.();
+          }}
+        />
+
+        <ActionSheet
+          visible={withCovers.length > 0}
+          title="Pick a Cover"
+          actions={withCovers.map(found => ({
+            title: resultLine(found),
+            onPress: () => {
+              pick(found).catch(() => {});
+            },
+          }))}
+          onClose={online.close}
+        />
+      </KeyboardAwareScrollView>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors, type) => ({
+  // Opened as a see-through modal: the page paints its own paper, top to bottom.
+  page: { flex: 1, backgroundColor: colors.paper },
+  bar: { backgroundColor: colors.paper, paddingHorizontal: spacing.md },
+  barRow: {
+    minHeight: sizes.minTap,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  // Centred across the whole bar, as the stack headers' titles are; Back sits over it on the left.
+  title: {
+    ...type.navTitle,
+    color: colors.ink,
+    position: 'absolute',
+    left: sizes.minTap + spacing.sm,
+    right: sizes.minTap + spacing.sm,
+    textAlign: 'center',
+  },
+  scroll: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: spacing.md, gap: spacing.lg },
+  // Save sits at the bar's trailing edge, as in Apple's edit screens.
+  barEnd: { marginLeft: 'auto' },
+  preview: { alignItems: 'center', paddingTop: spacing.sm, gap: spacing.sm },
+  changeCover: {
+    minHeight: sizes.minTap,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  changeCoverText: { ...type.body, color: colors.buckram },
+  note: {
+    ...type.footnote,
+    color: colors.faded,
+    textAlign: 'center',
+    paddingHorizontal: spacing.md,
+  },
+}));
