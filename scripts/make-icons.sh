@@ -50,13 +50,7 @@ magick "$work/circle.png" -background white -alpha remove -colorspace gray -nega
   \( +clone -fill black -colorize 100 -fill white -draw "circle %[fx:w/2],%[fx:h/2] %[fx:w/2],%[fx:h*0.05]" \) \
   -compose multiply -composite "$work/ink.png"
 magick "$work/ink.png" -fill black -colorize 100 "$work/ink.png" -alpha off -compose copy_opacity -composite \
-  "PNG32:$work/figures-raw.png"
-# Centred by the solid ink alone (brush dust fainter than half is left out of the measure), and
-# its box made square (it is nearly square already: a stretch of about 1%), so the readers sit the
-# same distance from all four sides of every icon.
-box="$(magick "$work/figures-raw.png" -alpha extract -threshold 50% -format '%@' info:)"
-magick "$work/figures-raw.png" -crop "$box" +repage \
-  -resize "%[fx:max(w,h)]x%[fx:max(w,h)]!" -compose over -background none -gravity center \
+  -trim +repage -compose over -background none -gravity center \
   -extent "%[fx:round(max(w,h)*1.12)]x%[fx:round(max(w,h)*1.12)]" "$work/figures.png"
 
 # The readers in white, for dark mode.
@@ -126,5 +120,17 @@ for pair in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   mkdir -p "$res/drawable-night-$name"
   magick "$work/figures-white.png" -resize "${launch}x${launch}" "PNG32:$res/drawable-night-$name/launch_logo.png"
 done
+
+# The README's icon: the iOS home-screen icon, cut to the iPhone's rounded square (a superellipse,
+# |x|^5 + |y|^5 <= 1, drawn at twice the size and shrunk to smooth its edge) with a soft shadow,
+# since GitHub drops any CSS that could round it.
+readme="$root/docs/readme"
+mkdir -p "$readme"
+magick -size 1024x1024 xc:black -fx "pow(abs(2*i/w-1),5)+pow(abs(2*j/h-1),5) <= 1 ? 1 : 0" \
+  -resize 512x512 "$work/squircle.png"
+icon "$work/figures.png" "$paper" 512 "$work/readme-square.png"
+magick "$work/readme-square.png" "$work/squircle.png" -alpha off -compose copy_opacity -composite \
+  \( +clone -background "#3a2f1f" -shadow 28x10+0+8 \) +swap -compose over -background none \
+  -layers merge +repage -gravity center -extent 600x600 "PNG32:$readme/icon.png"
 
 echo "Icons written."
