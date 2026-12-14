@@ -50,7 +50,13 @@ magick "$work/circle.png" -background white -alpha remove -colorspace gray -nega
   \( +clone -fill black -colorize 100 -fill white -draw "circle %[fx:w/2],%[fx:h/2] %[fx:w/2],%[fx:h*0.05]" \) \
   -compose multiply -composite "$work/ink.png"
 magick "$work/ink.png" -fill black -colorize 100 "$work/ink.png" -alpha off -compose copy_opacity -composite \
-  -trim +repage -compose over -background none -gravity center \
+  "PNG32:$work/figures-raw.png"
+# Centred by the solid ink alone (brush dust fainter than half is left out of the measure), and
+# its box made square (it is nearly square already: a stretch of about 1%), so the readers sit the
+# same distance from all four sides of every icon.
+box="$(magick "$work/figures-raw.png" -alpha extract -threshold 50% -format '%@' info:)"
+magick "$work/figures-raw.png" -crop "$box" +repage \
+  -resize "%[fx:max(w,h)]x%[fx:max(w,h)]!" -compose over -background none -gravity center \
   -extent "%[fx:round(max(w,h)*1.12)]x%[fx:round(max(w,h)*1.12)]" "$work/figures.png"
 
 # The readers in white, for dark mode.
