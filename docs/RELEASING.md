@@ -1,6 +1,6 @@
 # Releasing
 
-This file covers how versions, build numbers and tags are named, and the steps to send a build to testers or a store. These rules start with 1.0.0 (user, 2026-11-18). Past versions are listed in `CHANGELOG.md` and tagged `v0.3.0` to `v0.9.1`.
+This file covers how versions, build numbers and tags are named, and the steps to send a build to testers or a store. These rules start with 1.0.0 (user, 2026-11-18). Past versions are listed in `CHANGELOG.md`; none of them is tagged.
 
 ## Names
 
@@ -18,7 +18,7 @@ Milestones (M0 to M6 in `docs/SPEC.md`) end at 1.0.0. After that, plans and devi
 
 ## 1.0.0 is the first public version
 
-Testers get beta builds of 1.0.0 through TestFlight, and later Play closed testing: 1.0.0 build 33, 34 and so on, tagged `v1.0.0-beta.1`, `beta.2`. The build the testers approve is promoted to the App Store and Google Play as 1.0.0, without a rebuild, and is tagged `v1.0.0`. The 0.9.2 work is part of 1.0.0.
+Testers get beta builds of 1.0.0 through TestFlight, and later Play closed testing: 1.0.0 build 34, 35 and so on, tagged `v1.0.0-beta.1`, `beta.2`. The build the testers approve is promoted to the App Store and Google Play as 1.0.0, without a rebuild, and is tagged `v1.0.0`. The 0.9.2 work is part of 1.0.0.
 
 ## Mixed versions in a circle
 
