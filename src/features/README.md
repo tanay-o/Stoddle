@@ -33,7 +33,8 @@ needs phones nearby: the one dialog for Bluetooth off, access off and sync down)
   clears while a page scrolls: `PageScroll` reports that itself; spread `useMistScroll()` on any
   other vertical scroll view. On the nearby screens (`nearbyScreens.ts`) the mist shows how nearby
   sync is (`useMistTone`): red while Bluetooth is off or not allowed, which never clears, amber
-  while sync fails, green for a moment once it is back. A new nearby screen goes in that list.
+  while sync fails, green for a moment once it is back, and `MistCapsule` above the dial says why and
+  opens the fix. A new nearby screen goes in that list.
 - A screen's actions are its gems (0.12.0, the user's rule): `useDialPageGems(navigation, gems)`, at
   most four, with an optional `badge` count. No header buttons outside chats. Tests draw them with
   `test-support/pageGems.tsx`. A tab's first screen builds its gems from `tabGems.ts`, whose base

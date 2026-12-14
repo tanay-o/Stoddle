@@ -508,8 +508,14 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **A soft dome of mist sets the dial apart.** It is the page's own colour, tallest round the dial (162 pt on an iPhone 13, 122 pt at the sides), thick at the bottom edge (about 1% shows through) and thinning all the way up. The sides are that high so the mist can sit behind a button at the left and right in a later version; no such buttons are built. It shows and hides with the dial. This replaces "nothing behind the dial".
 - **It clears at the speed of the scroll**, up or down: all of it over 120 pt. It starts to gather 0.3 s after the page stops and takes 6 s (user's choice), wisp by wisp from the bottom. A first version that slid up as one solid bank was turned down on the phone as a bar.
 - **Pages end 24 pt higher** (`dialInset`), so their last row is clear of it.
-- **No new package.** Five layers from `scripts/make-mist.mjs`, tinted to the theme and moved with Reanimated. With Reduce Motion they only fade.
+- **No new package** at first: five pictures from a script, tinted and swayed with Reanimated. Replaced by one Skia shader on 2026-12-14 (see "Tide mist and its capsule").
 - **Lending pages end above the dial.** Pick a book, the scan questions and Lend to left no room for it, so their last button could sit under it.
+
+## Tide mist and its capsule (user's decisions 2026-12-14)
+
+- **The mist never stops moving.** The coloured billows that swayed back and forth over the paper mist are gone. The paper mist drifts left, layer by layer, and its colour lives inside it as two ribbons in one band that ripple left, cross and swell together ("Tide", chosen from moving demos over drift, wander, living fog and five other ribbon styles, and over three ribbons). Every colour moves, red included.
+- **A new package: `@shopify/react-native-skia`** (MIT, user's choice over a masked view). A dome that stays put while the mist flows through it needs a mask or a shader; the mist is one runtime shader (`src/ui/mistShader.ts`) fed by Reanimated, so it is drawn on the GPU on both platforms. Its movement repeats exactly every 10 minutes, so the clock wraps without a jump. `scripts/make-mist.mjs` and its pictures are gone.
+- **A capsule says why.** On a nearby screen, while the mist has a colour, a small capsule above the dial names the reason, and tapping it opens the sync line's alert with its fix. "Back in sync" and a retry that is starting have nothing to fix. It fades with the mist and so stays on red.
 
 ## Numbers down the dial (user's decisions 2026-12-07)
 
