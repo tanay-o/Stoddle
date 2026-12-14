@@ -21,7 +21,7 @@
 
 Stoddle keeps track of what you read, and lets a few friends read the same book together. When you sit down at the same table, or on the same train, your phones catch each other up over Bluetooth and Wi-Fi. Nothing goes through a company's computer, because there isn't one.
 
-**Where it is now:** version 1.0.0 is with testers on TestFlight. The App Store comes next, and Google Play after that.
+**Where it is now:** version 1.0.0 isn't out yet. It goes to testers on TestFlight first, then to the App Store, and Google Play after that.
 
 ## What's inside
 
