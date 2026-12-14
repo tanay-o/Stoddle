@@ -522,3 +522,9 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 ## Source code link (user's decision 2026-12-14)
 
 - **Settings → General → About → Source code** (GitHub) hands the public repository's address, `SOURCE_URL` in `src/config.ts`, to the browser when the reader taps it, as Words → Search the web does. The app itself sends nothing, and the address is never put in a request header. The AGPL asks that the source of every shipped build be public; this row is where a reader finds it. The repository is `tanay-o/Stoddle` for now; if it moves to an organisation, GitHub's redirect keeps older builds' link working, and `SOURCE_URL` changes with the next build.
+
+## Report (user's decision 2026-12-14)
+
+- **Report**, beside Block on a person's page and in a Messages conversation's long-press menu, answers App Review guideline 1.2 (a way to report people in an app with user-generated content). It asks first, blocks the person (as Block does, if not already blocked), then opens a `mailto:` draft to `REPORT_EMAIL` with "Report: <name>", a prompt and the app's version. The draft never holds a device address. With `REPORT_EMAIL` null, Report only blocks.
+- Stoddle has no server, so a report can't take anything off other phones. Reporting one message rather than a person is in `docs/IDEAS.md`.
+

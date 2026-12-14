@@ -221,6 +221,23 @@ describe('Messages', () => {
     });
   });
 
+  test('reporting a conversation from its long press asks, then blocks', async () => {
+    jest.useFakeTimers();
+    const block = jest.fn(async () => {});
+    useDirect.setState({ inbox: [row({})], block, blocked: [] });
+    await renderInbox();
+    await act(() => fireEvent(screen.getByTestId('inbox-off1ada'), 'longPress'));
+    await act(() => fireEvent.press(screen.getByText('Report')));
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+    expect(screen.getByText(/will be blocked on this phone/)).toBeTruthy();
+    expect(block).not.toHaveBeenCalled();
+    await act(() => fireEvent.press(screen.getByText('Report')));
+    expect(block).toHaveBeenCalledWith('off1ada');
+    jest.useRealTimers();
+  });
+
   test('deleting a conversation from its long press asks first', async () => {
     jest.useFakeTimers();
     const remove = jest.fn(async () => {});

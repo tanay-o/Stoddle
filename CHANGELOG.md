@@ -7,6 +7,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 This is the 0.9.2 to 0.17.0 work. It ships as the first part of 1.0.0, so none of it is released on its own.
 
 ### Added
+- **Report** someone from their page, or by holding their conversation in Messages: they're blocked on your phone, and your mail app opens a draft to Stoddle to say what happened.
 - **Source code** in Settings → General → About opens Stoddle's public repository on GitHub in your browser, only when you tap it.
 - **The mist shows how nearby is doing** (user's request): on every screen that works with readers nearby (circles, Messages, meetups, Friends and lending), the mist behind the dial turns red while Bluetooth is off or not allowed, and stays red when you scroll. It turns amber while sync isn't running and is trying again, and green for a moment once it works again. Other screens keep the usual mist.
 - **Numbers that lead you there** (user's request): when something new is under one of the dial's gems, the gem shows the number, and it moves on to the item under it that holds it: from Shelf to its Notifications bell, say. Each thing counts once, where it opens: Bloom on Shelf, circle chats, invites and join requests on Circles, direct messages, friends and loans on Messages, meetups on Events and friends to review on Me. The bell's list still shows everything.

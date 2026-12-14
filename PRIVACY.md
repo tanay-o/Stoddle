@@ -25,6 +25,7 @@ Your library, reading logs, timers, notes, quotes, new words, ratings and review
 5. **Only when you tap.**
    - **Search the web** hands a word to your browser.
    - **Source code** opens this project's page in your browser.
+   - **Report** blocks someone on your phone and opens a draft email to Stoddle in your mail app, naming them as your phone shows them. It goes only if you send it.
    - **Export your data** saves a file where you choose. The file holds your own reading and profiles, with no circle data and no device addresses.
 
 Anything you sent to circle members or friends is on their phones too. Deleting it on yours doesn't remove their copy.

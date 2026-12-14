@@ -37,6 +37,7 @@ import { HeaderButton } from '../../ui/HeaderButton';
 import { useConfirm } from '../../ui/useConfirm';
 import type { Confirmation } from '../../ui/useConfirm';
 import { blockConfirmation } from '../people/blockConfirmation';
+import { reportConfirmation } from '../people/reportPerson';
 import { EmptyState } from '../../ui/EmptyState';
 import { FilterChips } from '../../ui/FilterChips';
 import { ChatIcon, PencilIcon, PersonAddIcon } from '../../ui/icons';
@@ -256,6 +257,18 @@ export function MessagesScreen({ navigation }: Props) {
                           .block(held.id)
                           .catch(() => {});
                       },
+                    ),
+                  ),
+              },
+              {
+                title: 'Report',
+                destructive: true,
+                onPress: () =>
+                  askAfterMenu(
+                    reportConfirmation(
+                      held.id,
+                      held.title ?? shortAddress(held.id),
+                      useDirect.getState().blocked.includes(held.id),
                     ),
                   ),
               },

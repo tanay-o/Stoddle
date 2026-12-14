@@ -126,6 +126,54 @@ describe('messages', () => {
   });
 });
 
+describe('Report', () => {
+  const { act, fireEvent } = require('@testing-library/react-native');
+  const { Linking } = require('react-native');
+  const { useDirect } = require('../../src/stores/direct');
+  afterEach(() => jest.restoreAllMocks());
+
+  test('Report asks first, then blocks and opens a mail draft to Stoddle', async () => {
+    const config = require('../../src/config');
+    const address = jest.replaceProperty(config, 'REPORT_EMAIL', 'report@stoddle.test');
+    const block = jest.fn(async () => {});
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    usePeople.setState({ loaded: true, people: [ada('')] });
+    useDirect.setState({ block, blocked: [] });
+    await render(<PersonScreen navigation={navigation} route={route} />);
+    await act(() => fireEvent.press(screen.getByText('Report')));
+    expect(
+      screen.getByText(
+        "Ada will be blocked on this phone, and you can email Stoddle about what happened. They won't be told.",
+      ),
+    ).toBeTruthy();
+    expect(block).not.toHaveBeenCalled();
+    await act(() => fireEvent.press(screen.getAllByText('Report').at(-1)!));
+    expect(block).toHaveBeenCalledWith('off1ada');
+    expect(open).toHaveBeenCalledTimes(1);
+    const url = open.mock.calls[0][0] as string;
+    expect(url.startsWith('mailto:report@stoddle.test?subject=Report%3A%20Ada')).toBe(true);
+    expect(url).not.toContain('off1ada');
+    address.restore();
+    open.mockRestore();
+  });
+
+  test('with no report address, Report only blocks', async () => {
+    const block = jest.fn(async () => {});
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    usePeople.setState({ loaded: true, people: [ada('')] });
+    useDirect.setState({ block, blocked: [] });
+    await render(<PersonScreen navigation={navigation} route={route} />);
+    await act(() => fireEvent.press(screen.getByText('Report')));
+    expect(
+      screen.getByText("Ada will be blocked on this phone. They won't be told."),
+    ).toBeTruthy();
+    await act(() => fireEvent.press(screen.getAllByText('Report').at(-1)!));
+    expect(block).toHaveBeenCalledWith('off1ada');
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+});
+
 test('friend card shows @handle, In common, Reads, and active friend button', async () => {
   const future = Date.now() + 10 * 86_400_000;
   usePeople.setState({ loaded: true, people: [ada('Slow reader')] });

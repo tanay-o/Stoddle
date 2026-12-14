@@ -13,6 +13,10 @@ Open an issue at <https://github.com/tanay-o/Stoddle/issues> and include:
 
 Please leave out personal details, such as other readers' names, your messages or your device addresses. Nobody needs your library to help you; if a book matters, give its title.
 
+## Reporting someone
+
+On a person's page, or by holding a conversation in Messages, tap **Report**. Once you confirm, they are blocked on your phone, and your mail app opens a draft to Stoddle for you to say what happened. Stoddle has no server, so it can't remove anything from other phones; reports tell us what to change in the app.
+
 ## Common questions
 
 - **Nobody nearby shows up.** Bluetooth must be on and allowed on both phones, and the phones within a few metres. Settings → Permissions & Sync shows what is missing; **Restart Sync** starts it again.
