@@ -126,6 +126,7 @@ This is the 0.9.2 to 0.17.0 work. It ships as the first part of 1.0.0, so none o
 - Your code opens in a sheet from a QR badge on your picture on Me.
 
 ### Changed
+- On iPhone, **Search the web** for a word now opens the Safari app instead of a page inside Stoddle.
 - The Log reading disc's rings are mirrored (user's request): swipe right and the numbers go right, with your thumb, and the page or minutes still go up. While the timer runs, its numbers travel left to right. The numbers in the middle are unchanged.
 - Settings' icons are plain, in your theme's colour, with no square behind them (user's request).
 - At launch, the logo screen keeps one look while it loads, then blends gently into your theme and light or dark choice as the app appears, with no jump partway through (user's request).

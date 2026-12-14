@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The phone's own dictionary (works offline) and an in-app Safari page. Nothing here goes online
-// by itself: Safari does, only when the reader asks to search the web.
+// The phone's own dictionary, which works offline and goes nowhere. Search the web opens the
+// Safari app from JavaScript (Linking), not from here.
 #import <React/RCTBridgeModule.h>
 #import <React/RCTUtils.h>
-#import <SafariServices/SafariServices.h>
 #import <UIKit/UIKit.h>
 
 @interface RCDictionary : NSObject <RCTBridgeModule>
@@ -30,18 +29,6 @@ RCT_EXPORT_METHOD(define:(NSString *)term
   UIViewController *top = RCTPresentedViewController();
   if (!top) { resolve(@NO); return; }
   UIReferenceLibraryViewController *vc = [[UIReferenceLibraryViewController alloc] initWithTerm:term];
-  [top presentViewController:vc animated:YES completion:nil];
-  resolve(@YES);
-}
-
-RCT_EXPORT_METHOD(openWeb:(NSString *)url
-                  resolve:(RCTPromiseResolveBlock)resolve
-                  reject:(RCTPromiseRejectBlock)reject)
-{
-  NSURL *u = [NSURL URLWithString:url];
-  UIViewController *top = RCTPresentedViewController();
-  if (!u || !top) { resolve(@NO); return; }
-  SFSafariViewController *vc = [[SFSafariViewController alloc] initWithURL:u];
   [top presentViewController:vc animated:YES completion:nil];
   resolve(@YES);
 }

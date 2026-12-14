@@ -2,8 +2,8 @@
 /**
  * The phone's own dictionary, and a web search the reader asks for (0.13.0). iOS shows Apple's
  * dictionary inside the app, offline; Android hands the word to a dictionary app on the phone.
- * Search web opens Safari inside the app on iOS and the browser on Android: the browser goes
- * online, the app sends nothing.
+ * Search web opens the Safari app on iOS (2026-12-14: no browsing inside Stoddle) and the browser on
+ * Android: the browser goes online, the app sends nothing.
  */
 import { Linking, NativeModules, Platform } from 'react-native';
 
@@ -22,8 +22,7 @@ let launchedAway = false;
 
 /**
  * Whether the app was just left for an app it opened itself, once. The reading timer counts that
- * time. iOS shows its dictionary and Safari inside the app, so it only happens on Android, or
- * when the page falls back to the phone's browser.
+ * time. iOS shows its dictionary inside the app, so on iPhone it only happens for Search the web.
  */
 export function takeLaunchedAway(): boolean {
   const was = launchedAway;
@@ -58,8 +57,11 @@ export async function define(term: string): Promise<boolean> {
 /** Opens a web search for `term`'s meaning. */
 export async function searchWeb(term: string): Promise<void> {
   const url = searchUrl(term);
-  launchedAway = Platform.OS === 'android';
-  if (native && (await native.openWeb(url).catch(() => false))) return;
   launchedAway = true;
+  if (Platform.OS === 'ios') {
+    await Linking.openURL(url);
+    return;
+  }
+  if (native && (await native.openWeb(url).catch(() => false))) return;
   await Linking.openURL(url);
 }
