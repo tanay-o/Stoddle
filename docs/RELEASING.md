@@ -41,15 +41,17 @@ The people in a circle update at different times, so a newer app must read whate
 
 ## Not set up yet (see `docs/SPEC.md` M6)
 
+Offline Protocol needs no store setup (checked 2026-12-14): Stoddle uses only `@offline-protocol/mesh-sdk`, whose `appId` is a stable name and not a portal registration. The developer portal's apps, production mode and signing fingerprints are for Offline ID sign-in, which Stoddle doesn't use, and the SDK makes no licence checks and calls no server with the internet and Nostr transports off. App Store distribution does depend on the SDK's licence: see its `LICENSE-COMMERCIAL.md` and licensing FAQ.
+
 Before the first TestFlight upload:
 
-- Offline Protocol production mode for `com.dankat.stoddle` on iOS.
 - App Store Connect: the store name and subtitle (30 characters each at most), the App Privacy label, the age rating and export compliance (the mesh encrypts). The privacy policy is `PRIVACY.md` and support is `SUPPORT.md`.
 
 Before Google Play:
 
 - An Android upload keystore kept outside the repo and read from `~/.gradle/gradle.properties`. Until then release builds are signed with the debug key, which Play refuses.
-- Offline Protocol production mode for Android (the SHA-256 of the upload key and of the Play app-signing key), the Data safety form, and the foreground service declaration for the SDK's `connectedDevice` service.
+- The Data safety form, and the foreground service declaration for the SDK's `connectedDevice` service.
+- Raising `targetSdkVersion` to 37 (Android 17) means declaring and requesting `ACCESS_LOCAL_NETWORK` before the mesh starts (SDK `mesh-networking` skill). Stoddle targets 36.
 
 After launch:
 
