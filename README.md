@@ -37,20 +37,7 @@ Stoddle keeps track of what you read, and lets a few friends read the same book 
 
 ## How it works
 
-There's no sign-up. The first time you open Stoddle, it makes a key that lives only on your phone. When members of a circle are near each other with the app open, their phones sync whatever's new:
-
-```mermaid
-flowchart LR
-    A["📱 Asha · p. 140"] <-- "Bluetooth" --> B["📱 Ben · p. 98"]
-    B <-- "same Wi-Fi" --> C["📱 Chidi · p. 212"]
-    C <-- "Bluetooth" --> A
-    S["☁️ a server"]:::gone
-
-    classDef default fill:#EFE6D2,stroke:#1C1915,color:#1C1915
-    classDef gone fill:none,stroke:#999,stroke-dasharray:4 4,color:#999
-```
-
-The dotted cloud isn't connected to anything. That's on purpose.
+There's no sign-up. The first time you open Stoddle, it makes a key that lives only on your phone. When members of a circle are near each other with the app open, their phones sync whatever's new.
 
 <details>
 <summary><b>How do phones find each other?</b></summary>
