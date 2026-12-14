@@ -1,0 +1,476 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import NetInfo from '@react-native-community/netinfo';
+
+import {
+  connection,
+  openLibrary,
+  setLookupPace,
+  toLookupError,
+  watchLookupWait,
+} from '../../src/data/bookLookup';
+import {
+  openLibraryDetailsUrl,
+  openLibrarySearchUrl,
+} from '../../src/domain/bookLookup';
+
+const fetchState = NetInfo.fetch as jest.Mock;
+const configure = NetInfo.configure as jest.Mock;
+
+test('an iPhone on Wi-Fi counts as online, though NetInfo says the internet is unreachable', async () => {
+  // What iOS reports with the reachability pings off: connected, `isInternetReachable` forced false.
+  fetchState.mockResolvedValueOnce({
+    type: 'wifi',
+    isConnected: true,
+    isInternetReachable: false,
+  });
+  await expect(openLibrary.online()).resolves.toBe(true);
+});
+
+test('a phone with no network is offline', async () => {
+  fetchState.mockResolvedValueOnce({
+    type: 'none',
+    isConnected: false,
+    isInternetReachable: false,
+  });
+  await expect(openLibrary.online()).resolves.toBe(false);
+});
+
+test('checking sends nothing: NetInfo never pings a server', async () => {
+  await openLibrary.online();
+  expect(configure).toHaveBeenCalledTimes(1);
+  const config = configure.mock.calls[0][0];
+  expect(config.reachabilityShouldRun()).toBe(false);
+  expect(config.shouldFetchWiFiSSID).toBe(false);
+});
+
+test('toLookupError keeps a sorted error and sorts anything else', () => {
+  const sorted = toLookupError(new TypeError('Network request failed'));
+  expect(sorted.kind).toBe('network');
+  expect(toLookupError(sorted)).toBe(sorted);
+  expect(toLookupError('weird').kind).toBe('server');
+});
+
+test('connection reads Wi-Fi, mobile data or offline from the phone', async () => {
+  fetchState.mockResolvedValueOnce({ type: 'wifi', isConnected: true });
+  await expect(connection()).resolves.toBe('wifi');
+  fetchState.mockResolvedValueOnce({ type: 'cellular', isConnected: true });
+  await expect(connection()).resolves.toBe('cellular');
+  fetchState.mockResolvedValueOnce({ type: 'ethernet', isConnected: true });
+  await expect(connection()).resolves.toBe('other');
+  fetchState.mockResolvedValueOnce({ type: 'none', isConnected: false });
+  await expect(connection()).resolves.toBe('offline');
+});
+
+describe('find', () => {
+  const ISBN = '9780441172719';
+  const answer = (cover?: unknown) => ({
+    [`ISBN:${ISBN}`]: {
+      title: 'Dune',
+      authors: [{ name: 'Frank Herbert' }],
+      number_of_pages: 896,
+      ...(cover ? { cover } : {}),
+    },
+  });
+  const COVER = {
+    medium: 'https://covers.openlibrary.org/b/id/15110282-M.jpg',
+  };
+
+  function reply(
+    body: unknown,
+    {
+      ok = true,
+      type = 'application/json',
+      url = '',
+      size = 20_000,
+    }: { ok?: boolean; type?: string; url?: string; size?: number } = {},
+  ) {
+    return {
+      ok,
+      status: ok ? 200 : 500,
+      url,
+      headers: { get: () => type },
+      json: async () => body,
+      blob: async () => ({ size, body }),
+    };
+  }
+
+  let fetchMock: jest.Mock;
+  const realFetch = globalThis.fetch;
+  const realReader = (globalThis as any).FileReader;
+
+  beforeEach(() => {
+    fetchMock = jest.fn();
+    globalThis.fetch = fetchMock as any;
+    setLookupPace(0);
+    (globalThis as any).FileReader = class {
+      result: string | null = null;
+      onload: () => void = () => {};
+      onerror: () => void = () => {};
+      readAsDataURL(blob: { body: string }) {
+        this.result = blob.body;
+        this.onload();
+      }
+    };
+  });
+
+  afterAll(() => {
+    globalThis.fetch = realFetch;
+    (globalThis as any).FileReader = realReader;
+  });
+
+  test('details: the work by ISBN, then its description by the work id, and nothing else', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({
+          docs: [
+            {
+              key: '/works/OL893415W',
+              first_publish_year: 1965,
+              publisher: ['Chilton Books'],
+              subject: ['Science fiction'],
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(reply({ description: 'Desert planet.' }));
+    await expect(
+      openLibrary.details({
+        isbn: ISBN,
+        title: 'Dune',
+        author: 'Frank Herbert',
+      }),
+    ).resolves.toEqual({
+      publisher: 'Chilton Books',
+      published: '1965',
+      subjects: ['Science fiction'],
+      description: 'Desert planet.',
+      coverId: null,
+    });
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,first_publish_year,publisher,subject,cover_i&limit=1`,
+      'https://openlibrary.org/works/OL893415W.json',
+    ]);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.credentials).toBe('omit');
+      expect(Object.keys(init.headers)).toEqual(['Accept', 'User-Agent']);
+      expect(init.headers['User-Agent']).toMatch(
+        /^Stoddle\/\d+\.\d+\.\d+$/,
+      );
+    }
+  });
+
+  test('search: when nothing matches title and author, it searches the title alone and says so', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({
+          docs: [{ title: 'Some Other Book', author_name: ['Someone'] }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        reply({
+          docs: [
+            { title: 'Piranesi', author_name: ['Susanna Clarke'], cover_i: 9 },
+          ],
+        }),
+      );
+    const found = await openLibrary.search('Piranesi', 'S. Clark');
+    expect(found).toEqual([
+      expect.objectContaining({
+        title: 'Piranesi',
+        author: 'Susanna Clarke',
+        titleOnly: true,
+      }),
+    ]);
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      openLibrarySearchUrl('Piranesi', 'S. Clark'),
+      openLibrarySearchUrl('Piranesi', ''),
+    ]);
+  });
+
+  test('API requests leave at least 400 ms apart; cover images do not wait', async () => {
+    setLookupPace(400);
+    jest.useFakeTimers();
+    try {
+      const at: number[] = [];
+      fetchMock.mockImplementation(async (url: string) => {
+        at.push(Date.now());
+        return url.includes('covers.openlibrary.org')
+          ? reply('data:image/jpeg;base64,AA', { type: 'image/jpeg' })
+          : reply({ docs: [] });
+      });
+      const first = openLibrary.search('Piranesi', 'Susanna Clarke');
+      const second = openLibrary.search('Dune', 'Frank Herbert');
+      const cover = openLibrary.cover(9);
+      await jest.advanceTimersByTimeAsync(2_000);
+      await Promise.all([first, second, cover]);
+      const api = fetchMock.mock.calls
+        .map((call, i) => ({ url: call[0] as string, at: at[i] }))
+        .filter(call => !call.url.includes('covers.openlibrary.org'));
+      for (let i = 1; i < api.length; i++)
+        expect(api[i].at - api[i - 1].at).toBeGreaterThanOrEqual(400);
+      const coverCall = fetchMock.mock.calls.findIndex(call =>
+        String(call[0]).includes('covers.openlibrary.org'),
+      );
+      expect(at[coverCall]).toBeLessThan(at[0] + 400);
+    } finally {
+      jest.useRealTimers();
+      setLookupPace(0);
+    }
+  });
+
+  const busy = (retryAfter: string | null = null, status = 429) => ({
+    ok: false,
+    status,
+    url: '',
+    headers: {
+      get: (name: string) =>
+        name.toLowerCase() === 'retry-after' ? retryAfter : 'application/json',
+    },
+    json: async () => ({}),
+    blob: async () => ({ size: 0, body: '' }),
+  });
+
+  test('busy: waits as Open Library asks, tries again, then slows to 1 a second', async () => {
+    jest.useFakeTimers();
+    const waiting: boolean[] = [];
+    const stop = watchLookupWait(w => waiting.push(w));
+    try {
+      const at: number[] = [];
+      fetchMock.mockImplementation(async () => {
+        at.push(Date.now());
+        return at.length === 1 ? busy('2') : reply({ docs: [] });
+      });
+      const first = openLibrary.search('Piranesi', 'Susanna Clarke');
+      await jest.advanceTimersByTimeAsync(5_000);
+      await expect(first).resolves.toEqual([]);
+      expect(at[1] - at[0]).toBeGreaterThanOrEqual(2_000);
+      expect(waiting).toEqual([true, false]);
+      const second = openLibrary.search('Dune', 'Frank Herbert');
+      await jest.advanceTimersByTimeAsync(5_000);
+      await second;
+      for (let i = 2; i < at.length; i++)
+        expect(at[i] - at[i - 1]).toBeGreaterThanOrEqual(1_000);
+    } finally {
+      stop();
+      jest.useRealTimers();
+      setLookupPace(0);
+    }
+  });
+
+  test('busy: gives up as busy after three more tries, or at once on a long wait', async () => {
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValue(busy(null, 503));
+      const tried = openLibrary.search('Piranesi', 'Susanna Clarke');
+      const settled = tried.catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(5_000 + 15_000 + 45_000 + 5_000);
+      expect(await settled).toMatchObject({ kind: 'busy' });
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+
+      fetchMock.mockReset();
+      fetchMock.mockResolvedValue(busy('3600'));
+      const long = openLibrary.search('Dune', 'Frank Herbert');
+      const done = long.catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(await done).toMatchObject({ kind: 'busy' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+      setLookupPace(0);
+    }
+  });
+
+  test('search: a match on title and author asks nothing more', async () => {
+    fetchMock.mockResolvedValueOnce(
+      reply({ docs: [{ title: 'Piranesi', author_name: ['Susanna Clarke'] }] }),
+    );
+    const found = await openLibrary.search('Piranesi', 'Susanna Clarke');
+    expect(found[0]?.titleOnly).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('details: with no hit by title and author, the title alone', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply({ docs: [] }))
+      .mockResolvedValueOnce(
+        reply({ docs: [{ key: '/works/OL1W', publisher: ['Bloomsbury'] }] }),
+      )
+      .mockResolvedValueOnce(reply({}));
+    const details = await openLibrary.details({
+      isbn: null,
+      title: 'Piranesi',
+      author: 'S. Clark',
+    });
+    expect(details?.publisher).toBe('Bloomsbury');
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      openLibraryDetailsUrl({ isbn: null, title: 'Piranesi', author: '' }),
+    );
+  });
+
+  test('details: a missing description still gives the rest', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ docs: [{ key: '/works/OL1W', first_publish_year: 2001 }] }),
+      )
+      .mockRejectedValueOnce(new Error('offline'));
+    await expect(
+      openLibrary.details({ isbn: null, title: 'X', author: '' }),
+    ).resolves.toEqual({
+      publisher: null,
+      published: '2001',
+      subjects: [],
+      description: null,
+      coverId: null,
+    });
+  });
+
+  test("coverFor: the work's cover by its id, after the same search the details make", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ docs: [{ key: '/works/OL893415W', cover_i: 777 }] }),
+      )
+      .mockResolvedValueOnce(
+        reply('data:image/jpeg;base64,/9j/WORK', { type: 'image/jpeg' }),
+      );
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).resolves.toBe('data:image/jpeg;base64,/9j/WORK');
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,first_publish_year,publisher,subject,cover_i&limit=1`,
+      'https://covers.openlibrary.org/b/id/777-M.jpg',
+    ]);
+  });
+
+  test('coverFor: without a work cover, the first edition cover', async () => {
+    const hit = reply({ docs: [{ key: '/works/OL893415W' }] });
+    fetchMock
+      .mockResolvedValueOnce(hit)
+      .mockResolvedValueOnce(hit)
+      .mockResolvedValueOnce(
+        reply({
+          entries: [
+            { key: '/books/OL1M', covers: [555], publish_date: '1990' },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        reply('data:image/jpeg;base64,/9j/ED', { type: 'image/jpeg' }),
+      );
+    await expect(
+      openLibrary.coverFor({ isbn: null, title: 'Dune', author: 'Herbert' }),
+    ).resolves.toBe('data:image/jpeg;base64,/9j/ED');
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
+      'https://covers.openlibrary.org/b/id/555-M.jpg',
+    );
+  });
+
+  test('coverFor: null when Open Library has no cover, and throws when unreachable', async () => {
+    fetchMock.mockResolvedValue(reply({ docs: [] }));
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).resolves.toBeNull();
+    fetchMock.mockReset();
+    fetchMock.mockRejectedValue(new Error('offline'));
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).rejects.toBeTruthy();
+  });
+
+  test('asks for the ISBN, then the cover by its id, and nothing else', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply(answer(COVER)))
+      .mockResolvedValueOnce(
+        reply('data:image/jpeg;base64,/9j/AAAA', { type: 'image/jpeg' }),
+      );
+    const found = await openLibrary.find(ISBN);
+    expect(found).toEqual({
+      title: 'Dune',
+      author: 'Frank Herbert',
+      totalPages: 896,
+      coverId: 15110282,
+      cover: 'data:image/jpeg;base64,/9j/AAAA',
+    });
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      `https://openlibrary.org/api/books?bibkeys=ISBN:${ISBN}&format=json&jscmd=data`,
+      'https://covers.openlibrary.org/b/id/15110282-M.jpg',
+    ]);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.credentials).toBe('omit');
+      expect(Object.keys(init.headers)).toEqual(['Accept', 'User-Agent']);
+    }
+  });
+
+  test('a book without a cover makes one request', async () => {
+    fetchMock.mockResolvedValueOnce(reply(answer()));
+    expect((await openLibrary.find(ISBN))?.cover).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('a cover that fails, is too big, is not an image or ends up elsewhere is left out', async () => {
+    const tries = [
+      () => Promise.reject(new Error('offline')),
+      () => Promise.resolve(reply('', { ok: false, type: 'image/jpeg' })),
+      () => Promise.resolve(reply('<html>', { type: 'text/html' })),
+      () =>
+        Promise.resolve(
+          reply('data:image/jpeg;base64,AA', {
+            type: 'image/jpeg',
+            size: 400_000,
+          }),
+        ),
+      () =>
+        Promise.resolve(
+          reply('data:image/jpeg;base64,AA', {
+            type: 'image/jpeg',
+            url: 'https://example.com/x.jpg',
+          }),
+        ),
+    ];
+    for (const coverReply of tries) {
+      fetchMock
+        .mockResolvedValueOnce(reply(answer(COVER)))
+        .mockImplementationOnce(coverReply);
+      const found = await openLibrary.find(ISBN);
+      expect(found?.title).toBe('Dune');
+      expect(found?.cover).toBeNull();
+    }
+  });
+
+  test('a cover the Internet Archive serves after a redirect is kept', async () => {
+    fetchMock.mockResolvedValueOnce(reply(answer(COVER))).mockResolvedValueOnce(
+      reply('data:image/jpeg;base64,/9j/BB', {
+        type: 'image/jpeg',
+        url: 'https://ia800703.us.archive.org/view_archive.php?file=0008231856-M.jpg',
+      }),
+    );
+    expect((await openLibrary.find(ISBN))?.cover).toBe(
+      'data:image/jpeg;base64,/9j/BB',
+    );
+  });
+
+  test('Open Library being unreachable is an error, as before', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    await expect(openLibrary.find(ISBN)).rejects.toThrow('offline');
+    fetchMock.mockResolvedValueOnce(reply({}, { ok: false }));
+    await expect(openLibrary.find(ISBN)).rejects.toThrow(
+      'Open Library answered 500',
+    );
+  });
+
+  test('a failure says why: no network, too slow, or Open Library itself', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(openLibrary.find(ISBN)).rejects.toMatchObject({
+      kind: 'network',
+    });
+    fetchMock.mockRejectedValueOnce(
+      Object.assign(new Error('Aborted'), { name: 'AbortError' }),
+    );
+    await expect(openLibrary.find(ISBN)).rejects.toMatchObject({
+      kind: 'timeout',
+    });
+    fetchMock.mockResolvedValueOnce(reply({}, { ok: false }));
+    await expect(openLibrary.find(ISBN)).rejects.toMatchObject({
+      kind: 'server',
+    });
+  });
+});

@@ -1,0 +1,673 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Lending (2026-12-02): a reader lends a scanned, owned book to a friend. Both phones keep the
+ * loan; they agree through small signals sent as direct messages, like friend signals. Each field
+ * has one writer (the lender owns the offer, Return by and the return; the borrower owns the
+ * answer, progress and Give back), and each side resends its latest snapshot when the two meet.
+ */
+import type { CardFields } from './friends';
+import { isBookStatus } from './library';
+import type { BookStatus, LibraryBook } from './library';
+import { localDate, localTime } from './week';
+
+export const DAY_MS = 86_400_000;
+export const LENDER_REMINDER_DAYS = 3;
+export const BORROWER_REMINDER_DAYS = 7;
+const MAX_TEXT = 2000;
+const MAX_ITEMS = 50;
+
+export type LoanRole = 'lender' | 'borrower';
+export type LoanState =
+  | 'offered'
+  | 'active'
+  | 'giving_back'
+  | 'returned'
+  | 'declined'
+  | 'withdrawn';
+export const OPEN_STATES: readonly LoanState[] = [
+  'offered',
+  'active',
+  'giving_back',
+];
+export const isOpen = (loan: Loan): boolean => OPEN_STATES.includes(loan.state);
+
+/** Who the loan is with, kept on the loan so it outlives the friendship. No address once restored. */
+export interface LoanPeer {
+  address: string | null;
+  name: string;
+  emoji: string;
+  colour: string;
+}
+
+/** The exact copy lent: the scanned edition. */
+export interface LoanEdition {
+  isbn: string;
+  title: string;
+  author: string;
+  totalPages: number;
+  published: string | null;
+  publisher: string | null;
+  coverId: number | null;
+}
+
+export interface LoanProgress {
+  page: number;
+  totalPages: number;
+  status: BookStatus;
+  lastReadAt: number | null;
+}
+
+export interface LoanQuote {
+  text: string;
+  page: number | null;
+}
+export interface LoanWord {
+  word: string;
+  meaning: string | null;
+  page: number | null;
+}
+
+/** What the borrower chose to send with the book on Give back. */
+export interface LoanExtras {
+  rating?: number;
+  review?: string;
+  quotes?: LoanQuote[];
+  notes?: string[];
+  words?: LoanWord[];
+}
+
+export interface Loan {
+  id: string;
+  bookId: string;
+  role: LoanRole;
+  peer: LoanPeer;
+  profileId: string;
+  edition: LoanEdition;
+  state: LoanState;
+  returnBy: number | null;
+  progress: LoanProgress | null;
+  progressAt: number | null;
+  extras: LoanExtras | null;
+  coverFileId: string | null;
+  /** Restored from an export: history only, never syncs. */
+  restored: boolean;
+  createdAt: number;
+  closedAt: number | null;
+}
+
+type Base = { rc: 'loan'; id: string };
+export type LoanSignal =
+  | (Base & {
+      t: 'offer';
+      edition: LoanEdition;
+      returnBy: number | null;
+      from: CardFields;
+    })
+  | (Base & { t: 'accept' })
+  | (Base & { t: 'decline' })
+  | (Base & { t: 'withdraw' })
+  | (Base & { t: 'progress'; progress: LoanProgress })
+  | (Base & { t: 'due'; returnBy: number | null })
+  | (Base & { t: 'giveback'; extras: LoanExtras })
+  | (Base & { t: 'returned' });
+
+export function encodeLoanSignal(s: LoanSignal): string {
+  return JSON.stringify(s);
+}
+
+// Decoding
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
+const isText = (v: unknown, max = MAX_TEXT): v is string =>
+  typeof v === 'string' && v.length <= max;
+const numOrNull = (v: unknown): v is number | null => v === null || isNum(v);
+const textOrNull = (v: unknown): v is string | null =>
+  v === null || isText(v, 200);
+
+function edition(v: unknown): LoanEdition | null {
+  if (!isObj(v)) return null;
+  const { isbn, title, author, totalPages, published, publisher, coverId } = v;
+  if (!isText(isbn, 13) || !isText(title, 500) || !isText(author, 500))
+    return null;
+  if (!isNum(totalPages) || totalPages < 1) return null;
+  if (!textOrNull(published) || !textOrNull(publisher) || !numOrNull(coverId))
+    return null;
+  return { isbn, title, author, totalPages, published, publisher, coverId };
+}
+
+function progress(v: unknown): LoanProgress | null {
+  if (!isObj(v)) return null;
+  const { page, totalPages, status, lastReadAt } = v;
+  if (
+    !isNum(page) ||
+    !isNum(totalPages) ||
+    !isBookStatus(status) ||
+    !numOrNull(lastReadAt)
+  )
+    return null;
+  return { page, totalPages, status, lastReadAt };
+}
+
+function list<T>(v: unknown, item: (x: unknown) => T | null): T[] | null {
+  if (!Array.isArray(v) || v.length > MAX_ITEMS) return null;
+  const out: T[] = [];
+  for (const x of v) {
+    const got = item(x);
+    if (got === null) return null;
+    out.push(got);
+  }
+  return out;
+}
+
+function extras(v: unknown): LoanExtras | null {
+  if (!isObj(v)) return null;
+  const out: LoanExtras = {};
+  if (v.rating !== undefined) {
+    if (!isNum(v.rating) || v.rating < 0.5 || v.rating > 5) return null;
+    out.rating = v.rating;
+  }
+  if (v.review !== undefined) {
+    if (!isText(v.review)) return null;
+    out.review = v.review;
+  }
+  if (v.quotes !== undefined) {
+    const quotes = list(v.quotes, q =>
+      isObj(q) && isText(q.text) && numOrNull(q.page)
+        ? { text: q.text, page: q.page }
+        : null,
+    );
+    if (!quotes) return null;
+    out.quotes = quotes;
+  }
+  if (v.notes !== undefined) {
+    const notes = list(v.notes, n => (isText(n) ? n : null));
+    if (!notes) return null;
+    out.notes = notes;
+  }
+  if (v.words !== undefined) {
+    const words = list(v.words, w =>
+      isObj(w) &&
+      isText(w.word, 200) &&
+      textOrNull2(w.meaning) &&
+      numOrNull(w.page)
+        ? { word: w.word, meaning: w.meaning, page: w.page }
+        : null,
+    );
+    if (!words) return null;
+    out.words = words;
+  }
+  return out;
+}
+const textOrNull2 = (v: unknown): v is string | null => v === null || isText(v);
+
+function cardFields(v: unknown): CardFields | null {
+  if (!isObj(v)) return null;
+  const out: CardFields = {};
+  for (const [k, f] of Object.entries(v)) if (typeof f === 'string') out[k] = f;
+  return out;
+}
+
+/** A loan signal, or null for anything else. */
+export function decodeLoanSignal(body: string): LoanSignal | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (!isObj(parsed) || parsed.rc !== 'loan') return null;
+  const { id, t } = parsed;
+  if (!isText(id, 64) || id === '') return null;
+  const base = { rc: 'loan' as const, id };
+  switch (t) {
+    case 'offer': {
+      const e = edition(parsed.edition);
+      const from = cardFields(parsed.from);
+      if (!e || !from || !numOrNull(parsed.returnBy)) return null;
+      return { ...base, t, edition: e, returnBy: parsed.returnBy, from };
+    }
+    case 'accept':
+    case 'decline':
+    case 'withdraw':
+    case 'returned':
+      return { ...base, t };
+    case 'progress': {
+      const p = progress(parsed.progress);
+      return p ? { ...base, t, progress: p } : null;
+    }
+    case 'due':
+      return numOrNull(parsed.returnBy)
+        ? { ...base, t, returnBy: parsed.returnBy }
+        : null;
+    case 'giveback': {
+      const x = extras(parsed.extras);
+      return x ? { ...base, t, extras: x } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+// State
+
+const close = (loan: Loan, state: LoanState, at: number): Loan => ({
+  ...loan,
+  state,
+  closedAt: at,
+});
+
+/**
+ * What a received signal makes of this phone's loan; null means ignore it (a repeat, an old
+ * signal, or one this side doesn't take). A new borrower loan has an empty `bookId`, `profileId`
+ * and peer; the store fills them in.
+ */
+export function applyLoanSignal(
+  loan: Loan | null,
+  s: LoanSignal,
+  at: number,
+): Loan | null {
+  if (!loan) {
+    if (s.t !== 'offer') return null;
+    return {
+      id: s.id,
+      bookId: '',
+      role: 'borrower',
+      peer: { address: null, name: '', emoji: '', colour: '' },
+      profileId: '',
+      edition: s.edition,
+      state: 'offered',
+      returnBy: s.returnBy,
+      progress: null,
+      progressAt: null,
+      extras: null,
+      coverFileId: null,
+      restored: false,
+      createdAt: at,
+      closedAt: null,
+    };
+  }
+  if (!isOpen(loan) || loan.restored) return null;
+  if (loan.role === 'borrower') {
+    switch (s.t) {
+      case 'withdraw':
+        return loan.state === 'offered' ? close(loan, 'withdrawn', at) : null;
+      case 'due':
+        return loan.returnBy === s.returnBy
+          ? null
+          : { ...loan, returnBy: s.returnBy };
+      case 'returned':
+        return loan.state === 'offered' ? null : close(loan, 'returned', at);
+      default:
+        return null;
+    }
+  }
+  switch (s.t) {
+    case 'accept':
+      return loan.state === 'offered' ? { ...loan, state: 'active' } : null;
+    case 'decline':
+      return loan.state === 'offered' ? close(loan, 'declined', at) : null;
+    case 'progress': {
+      // Progress while still offered means their accept was lost on the way: take it as one.
+      if (loan.state === 'offered')
+        return {
+          ...loan,
+          state: 'active',
+          progress: s.progress,
+          progressAt: at,
+        };
+      const old = loan.progress?.lastReadAt ?? null;
+      const neu = s.progress.lastReadAt;
+      if (old !== null && (neu === null || neu < old)) return null;
+      if (JSON.stringify(loan.progress) === JSON.stringify(s.progress))
+        return null;
+      return { ...loan, progress: s.progress, progressAt: at };
+    }
+    case 'giveback':
+      return loan.state === 'active' || loan.state === 'offered'
+        ? { ...loan, state: 'giving_back', extras: s.extras }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** What this side resends when it meets the peer, so a missed signal catches up. */
+export function snapshotFor(
+  loan: Loan,
+  from: CardFields = {},
+): LoanSignal | null {
+  if (loan.restored) return null;
+  const base = { rc: 'loan' as const, id: loan.id };
+  if (loan.role === 'lender') {
+    switch (loan.state) {
+      case 'offered':
+        return {
+          ...base,
+          t: 'offer',
+          edition: loan.edition,
+          returnBy: loan.returnBy,
+          from,
+        };
+      case 'active':
+      case 'giving_back':
+        return { ...base, t: 'due', returnBy: loan.returnBy };
+      case 'returned':
+        return { ...base, t: 'returned' };
+      case 'withdrawn':
+        return { ...base, t: 'withdraw' };
+      default:
+        return null;
+    }
+  }
+  switch (loan.state) {
+    case 'active':
+      return loan.progress
+        ? { ...base, t: 'progress', progress: loan.progress }
+        : { ...base, t: 'accept' };
+    case 'giving_back':
+      return { ...base, t: 'giveback', extras: loan.extras ?? {} };
+    case 'declined':
+      return { ...base, t: 'decline' };
+    default:
+      return null;
+  }
+}
+
+// Dates
+
+export type ReturnByChoice = 'none' | '1m' | '3m' | '6m' | { at: number };
+const MONTHS = { '1m': 1, '3m': 3, '6m': 6 } as const;
+
+/** The end of the local day the choice lands on, or null for no date. */
+export function returnByFrom(
+  choice: ReturnByChoice,
+  now: number,
+  timeZone: string,
+): number | null {
+  if (choice === 'none') return null;
+  if (typeof choice === 'object') return choice.at;
+  const [y, m, d] = localDate(now, timeZone).split('-').map(Number);
+  const target = new Date(Date.UTC(y, m - 1 + MONTHS[choice], 1));
+  const lastDay = new Date(
+    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  target.setUTCDate(Math.min(d, lastDay));
+  return localTime(target.toISOString().slice(0, 10), 24 * 60 - 1, timeZone);
+}
+
+function shortDate(at: number, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone,
+  }).format(at);
+}
+
+/** "Return by 3 Feb", or once past "Return by was 3 Feb". Never "overdue". */
+export function dueLabel(
+  returnBy: number | null,
+  now: number,
+  timeZone: string,
+): string | null {
+  if (returnBy === null) return null;
+  const date = shortDate(returnBy, timeZone);
+  return now > returnBy ? `Return by was ${date}` : `Return by ${date}`;
+}
+
+/** When to remind this side: a few days before Return by for the lender, a week for the borrower. */
+export function loanReminderTime(loan: Loan, now: number): number | null {
+  if (loan.returnBy === null || loan.state !== 'active' || loan.restored)
+    return null;
+  const days =
+    loan.role === 'lender' ? LENDER_REMINDER_DAYS : BORROWER_REMINDER_DAYS;
+  const at = loan.returnBy - days * DAY_MS;
+  return at > now ? at : null;
+}
+
+/** The friendship ends before the book is due back, or there is no date to cover. */
+export function needsFriendshipExtension(
+  lapsesAt: number,
+  returnBy: number | null,
+): boolean {
+  return returnBy === null || lapsesAt < returnBy;
+}
+
+// Matching
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+const sameWork = (b: LibraryBook, title: string, author: string) =>
+  norm(b.title) === norm(title) && norm(b.author) === norm(author);
+
+/** The borrower's own entry for this book: same ISBN, else same title and author. */
+export function matchShelfBook(
+  books: LibraryBook[],
+  e: LoanEdition,
+): LibraryBook | null {
+  return (
+    books.find(b => b.isbn === e.isbn) ??
+    books.find(b => sameWork(b, e.title, e.author)) ??
+    null
+  );
+}
+
+export type ScanMatch =
+  | { kind: 'owned'; book: LibraryBook }
+  | { kind: 'unowned'; book: LibraryBook }
+  | { kind: 'otherEdition'; book: LibraryBook }
+  | { kind: 'noIsbn'; book: LibraryBook }
+  | { kind: 'new' };
+
+/** What a scan at lend time finds on the lender's shelf. Title and author come from the lookup. */
+export function matchScan(
+  books: LibraryBook[],
+  isbn: string,
+  title?: string,
+  author?: string,
+): ScanMatch {
+  const same = books.find(b => b.isbn === isbn);
+  if (same)
+    return same.owned
+      ? { kind: 'owned', book: same }
+      : { kind: 'unowned', book: same };
+  if (title && author) {
+    const work = books.filter(b => sameWork(b, title, author));
+    const noIsbn = work.find(b => b.isbn === null);
+    if (noIsbn) return { kind: 'noIsbn', book: noIsbn };
+    if (work[0]) return { kind: 'otherEdition', book: work[0] };
+  }
+  return { kind: 'new' };
+}
+
+export type LendStep =
+  | 'ready'
+  | 'confirmOwned'
+  | 'confirmSame'
+  | 'otherEdition'
+  | 'addNow'
+  | 'addFirst';
+
+/**
+ * What the lend flow does after the scan. `complete`: the lookup gave a title, author and page
+ * count, so a new book can be added on the spot; otherwise the reader fills the add form first.
+ */
+export function lendStep(match: ScanMatch, complete: boolean): LendStep {
+  switch (match.kind) {
+    case 'owned':
+      return 'ready';
+    case 'unowned':
+      return 'confirmOwned';
+    case 'noIsbn':
+      return 'confirmSame';
+    case 'otherEdition':
+      return complete ? 'otherEdition' : 'addFirst';
+    case 'new':
+      return complete ? 'addNow' : 'addFirst';
+  }
+}
+
+// Labels
+
+function seenLabel(at: number, now: number, timeZone: string): string {
+  const days = Math.round(
+    (Date.parse(localDate(now, timeZone)) -
+      Date.parse(localDate(at, timeZone))) /
+      DAY_MS,
+  );
+  if (days <= 0) return 'seen today';
+  if (days === 1) return 'seen yesterday';
+  return `seen ${days} days ago`;
+}
+
+function editionLabel(e: LoanEdition): string {
+  const facts = [e.publisher, e.published].filter(Boolean).join(', ');
+  return facts ? `${e.title} (${facts})` : e.title;
+}
+
+/** The loan's line on the book and in the chat. */
+export function loanLineText(
+  loan: Loan,
+  now: number,
+  timeZone: string,
+): string {
+  const name = loan.peer.name || 'your friend';
+  if (loan.role === 'lender') {
+    switch (loan.state) {
+      case 'offered':
+        return `Offered to ${name}`;
+      case 'giving_back':
+        return `${name} is giving back ${loan.edition.title}`;
+      case 'returned':
+        return `Back from ${name}`;
+      case 'declined':
+        return `${name} said no thanks`;
+      case 'withdrawn':
+        return 'Offer withdrawn';
+      default: {
+        const parts = [`Lent to ${name}`];
+        if (loan.progress)
+          parts.push(
+            `page ${loan.progress.page} of ${loan.progress.totalPages}`,
+          );
+        if (loan.progressAt !== null)
+          parts.push(seenLabel(loan.progressAt, now, timeZone));
+        return parts.join(' · ');
+      }
+    }
+  }
+  switch (loan.state) {
+    case 'offered':
+      return `${name} wants to lend you ${editionLabel(loan.edition)}`;
+    case 'giving_back':
+      return `Giving back to ${name}`;
+    case 'returned':
+      return `Returned to ${name}`;
+    case 'declined':
+      return `You said no thanks to ${name}`;
+    case 'withdrawn':
+      return `${name} withdrew the offer`;
+    default:
+      return `Borrowed from ${name}`;
+  }
+}
+
+/** A returned loan in the book's history: "Lent to Ana, Jan–Mar". Null for loans never made. */
+export function historyLine(loan: Loan, timeZone: string): string | null {
+  if (loan.state !== 'returned' || loan.closedAt === null) return null;
+  const month = (at: number) =>
+    new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone }).format(at);
+  const from = month(loan.createdAt);
+  const to = month(loan.closedAt);
+  const span = from === to ? from : `${from}–${to}`;
+  const name = loan.peer.name || 'a friend';
+  return loan.role === 'lender'
+    ? `Lent to ${name}, ${span}`
+    : `Borrowed from ${name}, ${span}`;
+}
+
+// The Lent shelf
+
+/**
+ * The books lent out now, newest loan first: on the Lent shelf at the bottom of Log (2026-12-02).
+ * Each book stays in its own pile; it only shows here too once the friend has accepted it and the
+ * book is no longer with the lender (with the friend, or on its way back). An offer not yet
+ * accepted stays off the shelf (user, 2026-12-02). Borrowed books get no shelf.
+ */
+export function lentOut(
+  loans: Loan[],
+  books: LibraryBook[],
+): { book: LibraryBook; loan: Loan }[] {
+  const out: { book: LibraryBook; loan: Loan }[] = [];
+  const seen = new Set<string>();
+  const open = loans
+    .filter(
+      l =>
+        l.role === 'lender' &&
+        (l.state === 'active' || l.state === 'giving_back'),
+    )
+    .sort((a, b) => b.createdAt - a.createdAt);
+  for (const loan of open) {
+    const book = books.find(b => b.id === loan.bookId);
+    if (!book || seen.has(book.id)) continue;
+    seen.add(book.id);
+    out.push({ book, loan });
+  }
+  return out;
+}
+
+/** Who has a lent book, under its cover on the Lent shelf. */
+export function lentShelfCaption(loan: Loan): string {
+  const name = loan.peer.name || 'your friend';
+  return loan.state === 'giving_back'
+    ? `${capitalised(name)} is giving it back`
+    : `With ${name}`;
+}
+const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "Lent on 3 Feb": when the loan began. */
+export function lentSinceLabel(loan: Loan, timeZone: string): string {
+  return `Lent on ${shortDate(loan.createdAt, timeZone)}`;
+}
+
+export type LendableState = 'ready' | 'lent' | 'needsScan';
+export interface LendableBook {
+  book: LibraryBook;
+  state: LendableState;
+  /** The borrower's name, when the book is out on loan. */
+  lentTo?: string;
+}
+
+/**
+ * The books you own, for the Lend list (2026-12-02). Ready: it can be lent now. Lent: an open
+ * loan has it out. NeedsScan: owned but with no ISBN or page count, so the copy in hand must be
+ * scanned first. The same checks as the lender's side of a loan. Ready books come first.
+ */
+export function lendableBooks(
+  books: LibraryBook[],
+  loans: Loan[],
+): LendableBook[] {
+  const out = new Map<string, Loan>();
+  for (const l of loans)
+    if (l.role === 'lender' && isOpen(l)) out.set(l.bookId, l);
+  const rank: Record<LendableState, number> = {
+    ready: 0,
+    lent: 1,
+    needsScan: 2,
+  };
+  return books
+    .filter(b => b.owned)
+    .map((book): LendableBook => {
+      const open = out.get(book.id);
+      if (open) return { book, state: 'lent', lentTo: open.peer.name };
+      const complete = Boolean(book.isbn) && book.totalPages >= 1;
+      return { book, state: complete ? 'ready' : 'needsScan' };
+    })
+    .sort(
+      (a, b) =>
+        rank[a.state] - rank[b.state] ||
+        a.book.title.localeCompare(b.book.title),
+    );
+}

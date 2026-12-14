@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { BINDING_NAMES } from '../domain/bindings';
+import type { BindingName } from '../domain/bindings';
+import type { BookDetails } from '../domain/bookLookup';
+import { isBookStatus } from '../domain/library';
+import type { BookRead, LibraryBook, StoredRead } from '../domain/library';
+import { NO_NOTES, isFeeling } from '../domain/sessionNotes';
+import type { SessionNotes } from '../domain/sessionNotes';
+import type { Session } from '../domain/types';
+import type { Db, Row } from './schema';
+
+/** A library book linked to one of a circle's books. */
+export interface BookLink {
+  bookId: string;
+  circleId: string;
+  circleBookId: string;
+}
+
+const asBinding = (value: unknown): BindingName | null =>
+  BINDING_NAMES.find(name => name === value) ?? null;
+
+const numberOrNull = (value: unknown): number | null =>
+  value == null ? null : Number(value);
+const textOrNull = (value: unknown): string | null =>
+  value == null ? null : String(value);
+
+function toBook(row: Row): LibraryBook {
+  return {
+    id: String(row.id),
+    isbn: row.isbn == null ? null : String(row.isbn),
+    title: String(row.title),
+    author: String(row.author),
+    totalPages: Number(row.total_pages),
+    binding: asBinding(row.binding),
+    status: isBookStatus(row.status) ? row.status : 'reading',
+    addedAt: Number(row.added_at),
+    finishedAt: numberOrNull(row.finished_at),
+    pageFloor: Number(row.page_floor ?? 0),
+    startedAt: numberOrNull(row.started_at),
+    rating: numberOrNull(row.rating),
+    review: textOrNull(row.review),
+    stoppedPage: numberOrNull(row.stopped_page),
+    dnfReason: textOrNull(row.dnf_reason),
+    importKey: textOrNull(row.import_key),
+    owned: Number(row.owned ?? 0) === 1,
+    // Only a pick carries the flag, so a reader's own book reads back as it was written.
+    ...(Number(row.pick ?? 0) === 1 && { pick: true }),
+  };
+}
+
+/** A session in the library, with its notes. */
+export type StoredSession = Session & { bookId: string; notes: SessionNotes };
+
+function toNotes(row: Row): SessionNotes {
+  return {
+    chapter: textOrNull(row.chapter),
+    feeling: isFeeling(row.feeling) ? row.feeling : null,
+    note: textOrNull(row.note),
+    quote: textOrNull(row.quote),
+    quotePage: numberOrNull(row.quote_page),
+  };
+}
+
+function toSession(row: Row): StoredSession {
+  return {
+    id: String(row.id),
+    bookId: String(row.book_id),
+    startPage: Number(row.start_page),
+    endPage: Number(row.end_page),
+    minutes: Number(row.minutes),
+    endedAt: Number(row.ended_at),
+    source: row.source === 'timer' ? 'timer' : 'manual',
+    notes: toNotes(row),
+  };
+}
+
+export async function listBooks(db: Db): Promise<LibraryBook[]> {
+  const { rows } = await db.execute(
+    'SELECT * FROM books ORDER BY added_at DESC, id DESC',
+  );
+  return rows.map(toBook);
+}
+
+const BOOK_COLUMNS =
+  'id, isbn, title, author, total_pages, binding, status, added_at, finished_at, page_floor, started_at, rating, review, stopped_page, import_key, dnf_reason';
+
+const bookValues = (book: LibraryBook) => [
+  book.id,
+  book.isbn,
+  book.title,
+  book.author,
+  book.totalPages,
+  book.binding,
+  book.status,
+  book.addedAt,
+  book.finishedAt,
+  book.pageFloor,
+  book.startedAt,
+  book.rating,
+  book.review,
+  book.stoppedPage,
+  book.importKey,
+  book.dnfReason,
+];
+
+export async function insertBook(db: Db, book: LibraryBook): Promise<void> {
+  await db.execute(
+    `INSERT INTO books (${BOOK_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    bookValues(book),
+  );
+  // A scanned book is owned (0.11.0); an import's ISBN says nothing of owning it.
+  if (book.owned ?? (book.isbn !== null && book.importKey === null))
+    await setOwned(db, book.id, true);
+  if (book.pick)
+    await db.execute('UPDATE books SET pick = 1 WHERE id = ?', [book.id]);
+}
+
+/** Marks a Stoddle pick as the reader's own book (2026-12-03): it counts from now on. */
+export async function clearPick(db: Db, id: string): Promise<void> {
+  await db.execute('UPDATE books SET pick = 0 WHERE id = ? AND pick = 1', [id]);
+}
+
+/** Removes the Stoddle picks the reader hasn't touched, with their covers. Returns how many. */
+export async function removePicks(db: Db): Promise<number> {
+  const { rows } = await db.execute('SELECT id FROM books WHERE pick = 1');
+  for (const row of rows) await deleteBook(db, String(row.id));
+  return rows.length;
+}
+
+/** The picks' covers already downloaded, by Open Library cover id. */
+export async function listPickCovers(db: Db): Promise<Map<number, string>> {
+  const { rows } = await db.execute('SELECT cover_id, image FROM pick_covers');
+  return new Map(rows.map(row => [Number(row.cover_id), String(row.image)]));
+}
+
+export async function putPickCover(
+  db: Db,
+  coverId: number,
+  image: string,
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO pick_covers (cover_id, image) VALUES (?, ?)
+     ON CONFLICT(cover_id) DO UPDATE SET image = excluded.image`,
+    [coverId, image],
+  );
+}
+
+/** Whether you own a copy of the book (0.11.0). */
+export async function setOwned(
+  db: Db,
+  id: string,
+  owned: boolean,
+): Promise<void> {
+  // Something of the reader's own: a Stoddle pick becomes their book (2026-12-03).
+  await clearPick(db, id);
+  await db.execute('UPDATE books SET owned = ? WHERE id = ?', [
+    owned ? 1 : 0,
+    id,
+  ]);
+}
+
+/**
+ * Adds imported books and their earlier reads in one transaction. A book whose import key is
+ * already in the library is skipped, with its reads: an import never overwrites. Returns the ids
+ * added.
+ */
+export async function importBooks(
+  db: Db,
+  books: LibraryBook[],
+  reads: StoredRead[],
+): Promise<string[]> {
+  const added: string[] = [];
+  await db.execute('BEGIN');
+  try {
+    for (const book of books) {
+      if (book.importKey) {
+        const { rows } = await db.execute(
+          'SELECT 1 FROM books WHERE import_key = ? LIMIT 1',
+          [book.importKey],
+        );
+        if (rows.length > 0) continue;
+      }
+      await insertBook(db, book);
+      added.push(book.id);
+    }
+    const kept = new Set(added);
+    for (const { bookId, ...read } of reads)
+      if (kept.has(bookId)) await insertRead(db, bookId, read);
+    await db.execute('COMMIT');
+  } catch (error) {
+    await db.execute('ROLLBACK');
+    throw error;
+  }
+  return added;
+}
+
+/** Rewrites a book's fields; its sessions, links and cover stay. */
+export async function updateBook(db: Db, book: LibraryBook): Promise<void> {
+  // Something of the reader's own: a Stoddle pick becomes their book (2026-12-03).
+  await clearPick(db, book.id);
+  const [id, ...rest] = bookValues(book);
+  await db.execute(
+    `UPDATE books SET isbn = ?, title = ?, author = ?, total_pages = ?, binding = ?, status = ?,
+       added_at = ?, finished_at = ?, page_floor = ?, started_at = ?, rating = ?, review = ?,
+       stopped_page = ?, import_key = ?, dnf_reason = ?
+     WHERE id = ?`,
+    [...rest, id],
+  );
+}
+
+/** An earlier read of a book, kept when it moves off Finished or Didn't finish. */
+export async function insertRead(
+  db: Db,
+  bookId: string,
+  read: BookRead,
+): Promise<void> {
+  await db.execute(
+    `INSERT OR IGNORE INTO book_reads
+       (book_id, started_at, finished_at, stopped_page, rating, review, reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      bookId,
+      read.startedAt,
+      read.finishedAt,
+      read.stoppedPage,
+      read.rating,
+      read.review,
+      read.reason,
+    ],
+  );
+}
+
+/** Takes an earlier read back out, when it goes back on its book. */
+export async function deleteRead(
+  db: Db,
+  bookId: string,
+  finishedAt: number,
+): Promise<void> {
+  await db.execute(
+    'DELETE FROM book_reads WHERE book_id = ? AND finished_at = ?',
+    [bookId, finishedAt],
+  );
+}
+
+export async function listReads(db: Db): Promise<StoredRead[]> {
+  const { rows } = await db.execute(
+    'SELECT * FROM book_reads ORDER BY finished_at',
+  );
+  return rows.map(row => ({
+    bookId: String(row.book_id),
+    startedAt: numberOrNull(row.started_at),
+    finishedAt: Number(row.finished_at),
+    stoppedPage: numberOrNull(row.stopped_page),
+    rating: numberOrNull(row.rating),
+    review: textOrNull(row.review),
+    reason: textOrNull(row.reason),
+  }));
+}
+
+/** Removes a book with its sessions, links, cover, details, cover unlocks and list places. */
+export async function deleteBook(db: Db, id: string): Promise<void> {
+  for (const table of [
+    'book_editions',
+    'cover_unlocks',
+    'unlock_tokens',
+    'list_books',
+    'book_words',
+    'covers_removed',
+  ])
+    await db.execute(`DELETE FROM ${table} WHERE book_id = ?`, [id]);
+  await db.execute('DELETE FROM book_sessions WHERE book_id = ?', [id]);
+  await db.execute('DELETE FROM book_covers WHERE book_id = ?', [id]);
+  await db.execute('DELETE FROM book_details WHERE book_id = ?', [id]);
+  await db.execute('DELETE FROM book_links WHERE book_id = ?', [id]);
+  await db.execute('DELETE FROM book_reads WHERE book_id = ?', [id]);
+  await db.execute('DELETE FROM books WHERE id = ?', [id]);
+}
+
+/** Every library cover, by book id: `data:` URIs from the ISBN lookup. */
+export async function listCovers(db: Db): Promise<Record<string, string>> {
+  const { rows } = await db.execute('SELECT book_id, image FROM book_covers');
+  const covers: Record<string, string> = {};
+  for (const row of rows) covers[String(row.book_id)] = String(row.image);
+  return covers;
+}
+
+export async function putCover(
+  db: Db,
+  bookId: string,
+  image: string,
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO book_covers (book_id, image) VALUES (?, ?)
+     ON CONFLICT(book_id) DO UPDATE SET image = excluded.image`,
+    [bookId, image],
+  );
+}
+
+/** Marks a book whose cover the reader took off on purpose: no missing-cover lookup brings it back. */
+export async function markCoverRemoved(db: Db, bookId: string): Promise<void> {
+  await db.execute(
+    'INSERT OR IGNORE INTO covers_removed (book_id) VALUES (?)',
+    [bookId],
+  );
+}
+
+/** A cover the reader set again undoes taking it off. */
+export async function clearCoverRemoved(db: Db, bookId: string): Promise<void> {
+  await db.execute('DELETE FROM covers_removed WHERE book_id = ?', [bookId]);
+}
+
+/** Bring back removed covers (2026-12-05): every taken-off cover may be looked for again. */
+export async function clearAllCoversRemoved(db: Db): Promise<void> {
+  await db.execute('DELETE FROM covers_removed');
+}
+
+/** The books whose cover the reader took off on purpose. */
+export async function listRemovedCovers(db: Db): Promise<Set<string>> {
+  const { rows } = await db.execute('SELECT book_id FROM covers_removed');
+  return new Set(rows.map(row => String(row.book_id)));
+}
+
+function subjectsOf(value: unknown): string[] {
+  try {
+    const parsed: unknown = JSON.parse(String(value ?? '[]'));
+    return Array.isArray(parsed)
+      ? parsed.filter((s): s is string => typeof s === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Every book's details from Get details, by book id. */
+export async function listDetails(
+  db: Db,
+): Promise<Record<string, BookDetails>> {
+  const { rows } = await db.execute('SELECT * FROM book_details');
+  const details: Record<string, BookDetails> = {};
+  for (const row of rows)
+    details[String(row.book_id)] = {
+      publisher: textOrNull(row.publisher),
+      published: textOrNull(row.published),
+      subjects: subjectsOf(row.subjects),
+      description: textOrNull(row.description),
+      fetchedAt: Number(row.fetched_at),
+    };
+  return details;
+}
+
+/** Saves what Get details found, replacing the last fetch. */
+export async function putDetails(
+  db: Db,
+  bookId: string,
+  details: BookDetails,
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO book_details (book_id, publisher, published, subjects, description, fetched_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(book_id) DO UPDATE SET publisher = excluded.publisher,
+       published = excluded.published, subjects = excluded.subjects,
+       description = excluded.description, fetched_at = excluded.fetched_at`,
+    [
+      bookId,
+      details.publisher,
+      details.published,
+      JSON.stringify(details.subjects),
+      details.description,
+      details.fetchedAt,
+    ],
+  );
+}
+
+/** Takes a book's cover away, so it wears its binding again. */
+export async function deleteCover(db: Db, bookId: string): Promise<void> {
+  await db.execute('DELETE FROM book_covers WHERE book_id = ?', [bookId]);
+}
+
+export async function listSessions(db: Db): Promise<StoredSession[]> {
+  const { rows } = await db.execute(
+    'SELECT * FROM book_sessions ORDER BY ended_at, id',
+  );
+  return rows.map(toSession);
+}
+
+/**
+ * Inserts a session, or replaces the one with its id. Its notes are written only when given:
+ * left out, a new session has none and an existing one keeps its own.
+ */
+export async function putSession(
+  db: Db,
+  bookId: string,
+  session: Session,
+  notes?: SessionNotes,
+): Promise<void> {
+  // Something of the reader's own: a Stoddle pick becomes their book (2026-12-03).
+  await clearPick(db, bookId);
+  const n = notes ?? NO_NOTES;
+  const keep = notes === undefined;
+  await db.execute(
+    `INSERT INTO book_sessions
+       (id, book_id, start_page, end_page, minutes, ended_at, source,
+        chapter, feeling, note, quote, quote_page)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET book_id = excluded.book_id, start_page = excluded.start_page,
+       end_page = excluded.end_page, minutes = excluded.minutes, ended_at = excluded.ended_at,
+       source = excluded.source${
+         keep
+           ? ''
+           : `, chapter = excluded.chapter, feeling = excluded.feeling,
+       note = excluded.note, quote = excluded.quote, quote_page = excluded.quote_page`
+       }`,
+    [
+      session.id,
+      bookId,
+      session.startPage,
+      session.endPage,
+      session.minutes,
+      session.endedAt,
+      session.source,
+      n.chapter,
+      n.feeling,
+      n.note,
+      n.quote,
+      n.quotePage,
+    ],
+  );
+}
+
+export async function deleteSessionRow(db: Db, id: string): Promise<void> {
+  await db.execute('DELETE FROM book_sessions WHERE id = ?', [id]);
+}
+
+export async function listLinks(db: Db): Promise<BookLink[]> {
+  const { rows } = await db.execute('SELECT * FROM book_links');
+  return rows.map(row => ({
+    bookId: String(row.book_id),
+    circleId: String(row.room_id),
+    circleBookId: String(row.circle_book_id),
+  }));
+}
+
+/** Links a library book to a circle's book; a circle's book has at most one library book. */
+export async function putLink(db: Db, link: BookLink): Promise<void> {
+  // Something of the reader's own: a Stoddle pick becomes their book (2026-12-03).
+  await clearPick(db, link.bookId);
+  await db.execute(
+    `INSERT INTO book_links (book_id, room_id, circle_book_id) VALUES (?, ?, ?)
+     ON CONFLICT(room_id, circle_book_id) DO UPDATE SET book_id = excluded.book_id`,
+    [link.bookId, link.circleId, link.circleBookId],
+  );
+}
+
+export async function deleteLink(
+  db: Db,
+  circleId: string,
+  circleBookId: string,
+): Promise<void> {
+  await db.execute(
+    'DELETE FROM book_links WHERE room_id = ? AND circle_book_id = ?',
+    [circleId, circleBookId],
+  );
+}
+
+export async function deleteLinksForCircle(
+  db: Db,
+  circleId: string,
+): Promise<void> {
+  await db.execute('DELETE FROM book_links WHERE room_id = ?', [circleId]);
+}

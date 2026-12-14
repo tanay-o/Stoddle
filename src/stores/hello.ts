@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Visible nearby (0.12.0, off by default; see `domain/hello.ts`). While it is on, each phone that
+ * comes into range and doesn't know you yet (no friendship, no shared circle, not blocked) gets
+ * one hello every ten minutes at most: the chosen profile's name, emoji and colour. Hellos from
+ * others are kept only while yours is on, and forgotten when you switch it off.
+ */
+import { create } from 'zustand';
+
+import { isBlocked } from '../data/direct';
+import { kvGet, kvSet } from '../data/kv';
+import { clearHellos, recordHello } from '../data/people';
+import { friendState } from '../domain/friends';
+import {
+  decodeHello,
+  encodeHello,
+  isHello,
+  shouldSayHello,
+} from '../domain/hello';
+import type { IncomingDirect } from '../mesh/MeshService';
+import { useDirect } from './direct';
+import { useEvents } from './events';
+import { useFriends } from './friends';
+import { useIdentity } from './identity';
+import { useNearby } from './nearby';
+import { usePeople } from './people';
+import { useProfiles } from './profiles';
+import { services } from './services';
+
+export const KV_VISIBLE_NEARBY = 'nearby_visible';
+export const KV_VISIBLE_PROFILE = 'nearby_visible_profile';
+
+const warn = (error: unknown) => console.warn('[hello]', error);
+
+interface HelloState {
+  visible: boolean;
+  /** The profile hellos carry; null for the active one. */
+  profileId: string | null;
+  load(): Promise<void>;
+  setVisible(on: boolean): Promise<void>;
+  setProfile(id: string): Promise<void>;
+  /** Hellos carry the active profile again. */
+  followActiveProfile(): Promise<void>;
+  /** Back to off, without saving: Reset this phone has just wiped storage. */
+  forget(): void;
+}
+
+/** When each phone was last greeted, this launch. */
+const greeted = new Map<string, number>();
+
+const db = () => services().db;
+
+export const useHello = create<HelloState>()((set, get) => ({
+  visible: false,
+  profileId: null,
+
+  async load() {
+    const database = await db();
+    const [visible, profileId] = await Promise.all([
+      kvGet(database, KV_VISIBLE_NEARBY),
+      kvGet(database, KV_VISIBLE_PROFILE),
+    ]);
+    set({ visible: visible === '1', profileId: profileId || null });
+  },
+
+  async setVisible(on) {
+    set({ visible: on });
+    await kvSet(await db(), KV_VISIBLE_NEARBY, on ? '1' : '0');
+    greeted.clear();
+    if (on) {
+      for (const address of useNearby.getState().present)
+        await sayHello(address).catch(warn);
+    } else {
+      await clearHellos(await db());
+      await usePeople.getState().refresh();
+    }
+  },
+
+  async setProfile(id) {
+    set({ profileId: id });
+    await kvSet(await db(), KV_VISIBLE_PROFILE, id);
+    if (!get().visible) return;
+    greeted.clear();
+    for (const address of useNearby.getState().present)
+      await sayHello(address).catch(warn);
+  },
+
+  async followActiveProfile() {
+    set({ profileId: null });
+    await kvSet(await db(), KV_VISIBLE_PROFILE, '');
+  },
+
+  forget() {
+    greeted.clear();
+    set({ visible: false, profileId: null });
+  },
+}));
+
+/** The profile hellos carry: the chosen one while it exists, else the active one. */
+function helloProfile() {
+  const { profiles, activeId } = useProfiles.getState();
+  const chosen = useHello.getState().profileId;
+  return (
+    profiles.find(p => p.id === chosen) ??
+    profiles.find(p => p.id === activeId) ??
+    profiles[0] ??
+    null
+  );
+}
+
+/** Someone who already sees one of your cards: a friend (or asked to be) or a circle mate. */
+function knowsYou(address: string, now: number): boolean {
+  const friend = useFriends.getState().friends.find(f => f.address === address);
+  if (friend && friendState(friend, now) !== 'lapsed') return true;
+  return Object.values(useEvents.getState().byCircle).some(c =>
+    c.members.some(m => m.address === address),
+  );
+}
+
+/** Sends one hello to a phone in range, if Visible nearby is on and it is due. */
+export async function sayHello(
+  address: string,
+  now = Date.now(),
+): Promise<void> {
+  if (!useHello.getState().visible) return;
+  const { mesh } = services();
+  if (address === mesh.address()) return;
+  if (!shouldSayHello(greeted.get(address), now)) return;
+  if (useDirect.getState().blocked.includes(address)) return;
+  if (knowsYou(address, now)) return;
+  const profile = helloProfile();
+  if (!profile || profile.name.trim() === '') return;
+  greeted.set(address, now);
+  await mesh.sendDirect(
+    address,
+    encodeHello({
+      name: profile.name,
+      look: { symbol: profile.symbol, colour: profile.colour },
+      at: now,
+    }),
+    undefined,
+    'low',
+  );
+}
+
+/**
+ * Every direct message passes here first: a hello is kept (while Visible nearby is on) and never
+ * stored as chat (resolves true); anything else resolves false and goes on as before.
+ */
+export async function takeHello(direct: IncomingDirect): Promise<boolean> {
+  if (!isHello(direct.body)) return false;
+  if (!useHello.getState().visible) return true;
+  const database = await db();
+  if (await isBlocked(database, direct.sender)) return true;
+  const hello = decodeHello(direct.body, Date.now());
+  if (!hello) return true;
+  await recordHello(database, direct.sender, hello.name, hello.look, hello.at);
+  await usePeople.getState().refresh();
+  return true;
+}
+
+let attached = false;
+
+/** Call once, before the mesh starts. */
+export function attachHello(): void {
+  if (attached) return;
+  attached = true;
+  const { mesh } = services();
+  useHello.getState().load().catch(warn);
+  mesh.on('neighbor_seen', ({ address }) => {
+    sayHello(address).catch(warn);
+  });
+  useIdentity.subscribe((state, previous) => {
+    if (state.phase === 'onboarding' && previous.phase !== 'onboarding')
+      useHello.getState().forget();
+  });
+}
+
+/** For tests: forget who was greeted and that listeners are attached. */
+export function resetHelloForTests(): void {
+  greeted.clear();
+  attached = false;
+  useHello.setState({ visible: false, profileId: null });
+}

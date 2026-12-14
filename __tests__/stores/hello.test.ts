@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { setBlocked } from '../../src/data/direct';
+import type { Db } from '../../src/data/schema';
+import { decodeHello, encodeHello } from '../../src/domain/hello';
+import { emptyDraft } from '../../src/domain/profiles';
+import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
+import type { FakeMeshService } from '../../src/mesh/FakeMeshService';
+import { useDirect } from '../../src/stores/direct';
+import { useEvents } from '../../src/stores/events';
+import { useFriends } from '../../src/stores/friends';
+import {
+  attachHello,
+  resetHelloForTests,
+  sayHello,
+  takeHello,
+  useHello,
+} from '../../src/stores/hello';
+import { useIdentity } from '../../src/stores/identity';
+import { useNearby } from '../../src/stores/nearby';
+import { usePeople } from '../../src/stores/people';
+import { useProfiles } from '../../src/stores/profiles';
+import { configureServices } from '../../src/stores/services';
+import { migratedMemoryDb } from '../../test-support/memoryDb';
+
+let db: Db;
+let mesh: FakeMeshService;
+let sent: Array<{ peer: string; body: string }>;
+const initialIdentity = useIdentity.getState();
+const NOW = Date.now();
+
+const hello = (name: string, at = Date.now()) =>
+  encodeHello({ name, look: { symbol: null, colour: null }, at });
+const incoming = (sender: string, body: string) => ({
+  messageId: `m-${sender}-${body.length}`,
+  sender,
+  body,
+  ts: Date.now(),
+});
+
+beforeEach(async () => {
+  db = await migratedMemoryDb();
+  mesh = new FakeMeshNetwork().createDevice('off1me');
+  configureServices({ mesh, db: Promise.resolve(db) });
+  useIdentity.setState(initialIdentity, true);
+  useProfiles.getState().reset();
+  useFriends.getState().reset();
+  usePeople.getState().reset();
+  useEvents.setState({ byCircle: {} });
+  useDirect.setState({ blocked: [] });
+  useNearby.setState({ present: [], lostAt: {} });
+  resetHelloForTests();
+  await useIdentity.getState().bootstrap();
+  await useIdentity.getState().completeOnboarding(emptyDraft('Ana'));
+  sent = [];
+  jest.spyOn(mesh, 'sendDirect').mockImplementation(async (peer, body) => {
+    sent.push({ peer, body });
+    return `id${sent.length}`;
+  });
+});
+
+test('off by default: nothing is sent, and hellos from others are dropped, not chat', async () => {
+  expect(useHello.getState().visible).toBe(false);
+  await sayHello('off1bo', NOW);
+  expect(sent).toEqual([]);
+  expect(await takeHello(incoming('off1bo', hello('Bo')))).toBe(true);
+  await usePeople.getState().refresh();
+  expect(usePeople.getState().people).toEqual([]);
+});
+
+test('on: a phone in range gets the profile name once per ten minutes', async () => {
+  await useHello.getState().setVisible(true);
+  await sayHello('off1bo', NOW);
+  await sayHello('off1bo', NOW + 1000);
+  expect(sent).toHaveLength(1);
+  expect(sent[0].peer).toBe('off1bo');
+  expect(decodeHello(sent[0].body, NOW)?.name).toBe('Ana');
+  await sayHello('off1bo', NOW + 10 * 60_000);
+  expect(sent).toHaveLength(2);
+});
+
+test('turning it on greets the phones already in range', async () => {
+  useNearby.setState({ present: ['off1bo', 'off1cy'] });
+  await useHello.getState().setVisible(true);
+  expect(sent.map(s => s.peer)).toEqual(['off1bo', 'off1cy']);
+});
+
+test('no hello to friends, circle mates or blocked phones', async () => {
+  await useHello.getState().setVisible(true);
+  await useFriends
+    .getState()
+    .ask('off1fr', useProfiles.getState().profiles[0].id, 7);
+  sent = [];
+  useEvents.setState({
+    byCircle: {
+      c1: {
+        circleId: 'c1',
+        circleName: 'Dune',
+        events: [],
+        responses: {},
+        members: [{ address: 'off1mate' } as never],
+        myRole: 'member',
+      },
+    },
+  });
+  useDirect.setState({ blocked: ['off1bad'] });
+  for (const a of ['off1fr', 'off1mate', 'off1bad']) await sayHello(a, NOW);
+  expect(sent).toEqual([]);
+});
+
+test('on: a fresh hello names them in People; a stale one is ignored; off forgets them', async () => {
+  await useHello.getState().setVisible(true);
+  expect(await takeHello(incoming('off1bo', hello('Bo')))).toBe(true);
+  expect(
+    await takeHello(incoming('off1old', hello('Old', Date.now() - 2 * 3_600_000))),
+  ).toBe(true);
+  const names = () =>
+    usePeople.getState().people.map(p => [p.address, p.nearbyName]);
+  expect(names()).toEqual([['off1bo', 'Bo']]);
+  await useHello.getState().setVisible(false);
+  expect(names()).toEqual([['off1bo', null]]);
+});
+
+test('a blocked phone cannot name itself', async () => {
+  await useHello.getState().setVisible(true);
+  await setBlocked(db, 'off1bad', true, Date.now());
+  await takeHello(incoming('off1bad', hello('Bad')));
+  expect(usePeople.getState().people).toEqual([]);
+});
+
+test('ordinary messages pass through', async () => {
+  expect(
+    await takeHello(incoming('off1bo', '{"v":1,"text":"hi","page":0}')),
+  ).toBe(false);
+});
+
+test('Reset this phone switches Visible nearby off in memory too', async () => {
+  attachHello();
+  await new Promise<void>(done => setTimeout(done, 0));
+  await useHello.getState().setVisible(true);
+  expect(useHello.getState().visible).toBe(true);
+  await useIdentity.getState().reset();
+  expect(useHello.getState()).toMatchObject({ visible: false, profileId: null });
+});

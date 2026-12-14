@@ -1,0 +1,10 @@
+<resources>
+    <!-- Paper behind the adaptive icon's readers, in both modes (2026-12-04; black until then). -->
+    <color name="ic_launcher_background">#EFE6D2</color>
+    <!-- The design's paper colour (docs/DESIGN.md), behind the launch logo on both platforms. -->
+    <color name="launch_paper">#EFE6D2</color>
+    <!-- The tab bar's leaf (src/ui/theme.ts), so the system navigation bar under it matches. -->
+    <color name="tab_leaf">#FAF5EA</color>
+    <!-- Dark icons on the light navigation bar; values-night turns them light. -->
+    <bool name="light_navigation_bar">true</bool>
+</resources>

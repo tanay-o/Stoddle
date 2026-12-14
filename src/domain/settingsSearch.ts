@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Settings search: every setting, the page it is on, and other words people look for it by. */
+
+/** The Me stack's pages a search result can open. */
+export type SettingsRoute =
+  | 'ProfileSettings'
+  | 'Picture'
+  | 'Name'
+  | 'About'
+  | 'Profiles'
+  | 'Share'
+  | 'Bloom'
+  | 'NotificationSettings'
+  | 'Appearance'
+  | 'Dial'
+  | 'Covers'
+  | 'Feedback'
+  | 'General'
+  | 'AboutApp'
+  | 'Storage'
+  | 'OpeningTab'
+  | 'Reset'
+  | 'ReadingSettings'
+  | 'Import'
+  | 'Export'
+  | 'Privacy'
+  | 'Blocked'
+  | 'Permissions'
+  | 'Help';
+
+export interface SettingsEntry {
+  title: string;
+  /** The page it is found on, shown under the title. */
+  page: string;
+  route: SettingsRoute;
+  words: string;
+}
+
+const entry = (
+  title: string,
+  page: string,
+  route: SettingsRoute,
+  words = '',
+): SettingsEntry => ({ title, page, route, words });
+
+const NOTIFY = 'Notifications';
+const FEEDBACK = 'Haptics & Celebrations';
+const PRIVACY = 'Privacy & Security';
+
+export const SETTINGS_INDEX: readonly SettingsEntry[] = [
+  entry('Profile', 'Settings', 'ProfileSettings', 'me account my code qr'),
+  entry('Picture', 'Profile', 'Picture', 'photo emoji avatar colour initials'),
+  entry('Name', 'Profile', 'Name', 'rename'),
+  entry('About', 'Profile', 'About', 'bio line'),
+  entry('My code', 'Profile', 'ProfileSettings', 'qr address'),
+  entry('Profiles', 'Profile', 'Profiles', 'accounts handle'),
+  entry('What others see', 'Profile', 'Share', 'card sharing'),
+  entry('Bloom', 'Profile', 'Bloom', 'points flowers'),
+  entry(NOTIFY, 'Settings', 'NotificationSettings', 'alerts'),
+  entry('Messages', NOTIFY, 'NotificationSettings', 'alerts'),
+  entry('Circle chats', NOTIFY, 'NotificationSettings', 'alerts'),
+  entry('Meetups', NOTIFY, 'NotificationSettings', 'alerts events'),
+  entry(
+    'Friend requests and invites',
+    NOTIFY,
+    'NotificationSettings',
+    'alerts join',
+  ),
+  entry(
+    'Show previews',
+    NOTIFY,
+    'NotificationSettings',
+    'alerts lock screen message text privacy',
+  ),
+  entry('Reading reminder', NOTIFY, 'NotificationSettings', 'alerts daily'),
+  entry('Reminder time', NOTIFY, 'NotificationSettings', 'alerts reading'),
+  entry(
+    'Listen for messages in the background',
+    NOTIFY,
+    'NotificationSettings',
+    'alerts battery closed',
+  ),
+  entry(
+    'Theme',
+    'Appearance',
+    'Appearance',
+    'old book sky mauve sage lavender colour color background',
+  ),
+  entry(
+    'Light or dark',
+    'Appearance',
+    'Appearance',
+    'theme dark mode system night',
+  ),
+  entry('Accent', 'Appearance', 'Appearance', 'colour color theme'),
+  entry('Intro animations', 'Appearance', 'Appearance', 'motion launch'),
+  entry('Dial', 'Appearance', 'Dial', 'gems tabs navigation order'),
+  entry('Haptics', FEEDBACK, 'Feedback', 'vibrate vibration touch'),
+  entry('Celebrations', FEEDBACK, 'Feedback', 'confetti'),
+  entry(
+    'About Stoddle',
+    'General',
+    'AboutApp',
+    'version build licence license credits',
+  ),
+  entry('Storage', 'General', 'Storage', 'space size data'),
+  entry('Opening tab', 'General', 'OpeningTab', 'start launch home screen'),
+  entry('Reset settings', 'Reset', 'Reset', 'defaults restore'),
+  entry('Reset this phone', 'Reset', 'Reset', 'erase delete all wipe'),
+  entry(
+    'Yearly goal',
+    'Reading',
+    'ReadingSettings',
+    'books this year target challenge',
+  ),
+  entry(
+    'Import a library',
+    'Reading',
+    'Import',
+    'goodreads storygraph restore csv',
+  ),
+  entry(
+    'Export your data',
+    'Reading',
+    'Export',
+    'backup save goodreads storygraph csv',
+  ),
+  entry(
+    'Covers',
+    'Reading',
+    'Covers',
+    'find missing covers bring back removed binding open library',
+  ),
+  entry('Internet lookups', PRIVACY, 'Privacy', 'open library covers online'),
+  entry('Visible nearby', PRIVACY, 'Privacy', 'show my name discover'),
+  entry('Remember people nearby', PRIVACY, 'Privacy', 'history'),
+  entry('Blocked people', PRIVACY, 'Blocked', 'block unblock'),
+  entry(
+    'Permissions & Sync',
+    'Settings',
+    'Permissions',
+    'permissions bluetooth camera allow access sync nearby restart',
+  ),
+  entry(
+    'Bluetooth',
+    'Permissions & Sync',
+    'Permissions',
+    'turn on access sync',
+  ),
+  entry('Restart Sync', 'Permissions & Sync', 'Permissions', 'nearby mesh'),
+  entry(
+    'Camera access',
+    'Permissions & Sync',
+    'Permissions',
+    'allow scan photo',
+  ),
+  entry(
+    'Connection',
+    'Permissions & Sync',
+    'Permissions',
+    'internet online offline wifi mobile data',
+  ),
+  entry(
+    'Notification access',
+    'Permissions & Sync',
+    'Permissions',
+    'allow notifications',
+  ),
+  entry('Help', 'Settings', 'Help', 'how to tutorial walkthrough tips guide'),
+  entry('Start walkthrough', 'Help', 'Help', 'tutorial tour replay basics'),
+  entry('Show tips', 'Help', 'Help', 'tips tutorial walkthroughs hints'),
+];
+
+/** Entries where every word typed appears; those whose name starts with it come first. */
+export function searchSettings(query: string): SettingsEntry[] {
+  const text = query.trim().toLowerCase();
+  if (text === '') return [];
+  const typed = text.split(/\s+/);
+  const matches = SETTINGS_INDEX.filter(e => {
+    const haystack = `${e.title} ${e.page === 'Settings' ? '' : e.page} ${
+      e.words
+    }`.toLowerCase();
+    return typed.every(word => haystack.includes(word));
+  });
+  const rank = (e: SettingsEntry) =>
+    e.title.toLowerCase().startsWith(text) ? 0 : 1;
+  return [...matches].sort((a, b) => rank(a) - rank(b));
+}

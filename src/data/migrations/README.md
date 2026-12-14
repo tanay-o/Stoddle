@@ -1,0 +1,25 @@
+# src/data/migrations
+
+One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run in order by
+`migrate()` in `../schema.ts`, which then sets `PRAGMA user_version`.
+
+- **Append only.** A migration that shipped in any build never changes; fix forward with a new one.
+- Add the import and the array entry in `schema.ts`, and any new table to `wipeDb()` there.
+- Start the file with a comment saying what it adds and why (version and date).
+- `__tests__/data/schema.test.ts` checks the chain; data tests use `migratedMemoryDb()`.
+
+| Version | Adds |
+|---|---|
+| 001–012 | messages, rooms, library, covers, piles, reads, chat reads, details, people, unlocks, edition facts, Bloom |
+| 013 | `lists`, `list_books` (0.10.0) |
+| 014 | `messages.peer`, `direct_reads`, `blocked_peers` (0.10.0) |
+| 015 | `profiles`, `profile_versions`, `friends`, `rooms.profile_id` (0.10.0) |
+| 016 | `books.owned` (0.11.0) |
+| 017 | `circle_shared`: what members shared with a circle, kept after they leave (0.11.0) |
+| 018 | `people.nearby_*`: the name, emoji and colour a phone said hello with under Visible nearby (0.12.0) |
+| 019 | `notice_seen`: notices already seen, for the bell and People (0.12.0) |
+| 020 | `book_words`: new words kept from a book, with page and meaning (0.13.0) |
+| 021 | `loans`: books lent to and borrowed from friends, each side's state, progress and give-back extras (lending) |
+| 022 | `books.pick`, `pick_covers`: untouched Stoddle picks, and their covers by Open Library cover id, kept so they are never downloaded twice (Stoddle picks) |
+| 023 | `covers_removed`: books whose cover the reader took off on purpose, never fetched back (covers everywhere, 2026-12-05) |
+| 024 | `circle_covers.hash`: a circle cover's attachment hash, to hold it for members and hand it over (circle covers over the mesh, 2026-12-05) |

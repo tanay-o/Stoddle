@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { addBloom } from '../../src/data/bloom';
+import {
+  applyRestore,
+  gatherExport,
+  readPhoneState,
+} from '../../src/data/exportData';
+import { kvSet } from '../../src/data/kv';
+import {
+  insertBook,
+  insertRead,
+  putCover,
+  putSession,
+} from '../../src/data/library';
+import { addToList, createList } from '../../src/data/lists';
+import {
+  activeProfileId,
+  circleProfile,
+  insertProfile,
+  listProfiles,
+} from '../../src/data/profiles';
+import { addCircle } from '../../src/data/circles';
+import { saveWord } from '../../src/data/words';
+import {
+  planRestore,
+  readAppExport,
+  restoreIsEmpty,
+  toAppExport,
+} from '../../src/domain/exportData';
+import type { LibraryBook } from '../../src/domain/library';
+import type { ReaderProfile } from '../../src/domain/profiles';
+import { migratedMemoryDb } from '../../test-support/memoryDb';
+
+jest.mock('@react-native-documents/picker', () => ({}));
+jest.mock('../../src/native/exportFile', () => ({}));
+
+const book: LibraryBook = {
+  id: 'b1',
+  isbn: '9780441172719',
+  title: 'Dune',
+  author: 'Frank Herbert',
+  totalPages: 604,
+  binding: null,
+  status: 'reading',
+  addedAt: 1,
+  finishedAt: null,
+  pageFloor: 0,
+  startedAt: 2,
+  rating: null,
+  review: null,
+  stoppedPage: null,
+  dnfReason: null,
+  importKey: null,
+  owned: true,
+};
+
+const profile: ReaderProfile = {
+  id: 'p1',
+  label: 'Me',
+  name: 'Reader',
+  handle: 'reader',
+  about: 'Hi',
+  picture: 'initials',
+  symbol: null,
+  colour: 'oxblood',
+  genres: [],
+  formats: [],
+  pace: null,
+  languages: [],
+  interests: [],
+  favourites: [],
+  shares: {} as ReaderProfile['shares'],
+  createdAt: 3,
+};
+
+async function filledPhone() {
+  const db = await migratedMemoryDb();
+  await insertBook(db, book);
+  await insertRead(db, 'b1', {
+    startedAt: null,
+    finishedAt: 10,
+    stoppedPage: null,
+    rating: 4,
+    review: 'Before',
+    reason: null,
+  });
+  await putSession(
+    db,
+    'b1',
+    {
+      id: 's1',
+      startPage: 0,
+      endPage: 30,
+      minutes: 25,
+      endedAt: 20,
+      source: 'timer',
+    },
+    {
+      chapter: null,
+      feeling: null,
+      note: 'Sand',
+      quote: 'Fear is the mind-killer.',
+      quotePage: 8,
+    },
+  );
+  await saveWord(db, {
+    id: 'w1',
+    bookId: 'b1',
+    word: 'kanly',
+    meaning: 'a feud',
+    page: 12,
+    createdAt: 30,
+  });
+  await putCover(db, 'b1', 'data:image/jpeg;base64,AAAA');
+  await createList(db, { id: 'l1', name: 'Desert', createdAt: 40 });
+  await addToList(db, 'l1', 'b1', 41);
+  await addBloom(db, [
+    {
+      key: 'welcome',
+      amount: 50,
+      kind: 'welcome',
+      ref: null,
+      day: '2026-11-01',
+      createdAt: 50,
+    },
+  ]);
+  await kvSet(db, 'reading.goal', '12');
+  await insertProfile(db, profile, null);
+  return db;
+}
+
+test('a Stoddle export restores whole onto an empty phone, and only once', async () => {
+  const from = await filledPhone();
+  const file = JSON.stringify(
+    toAppExport(await gatherExport(from, ['p1']), 100, '0.16.0'),
+  );
+  const read = readAppExport(file);
+  if (!read.ok) throw new Error(read.error);
+
+  const to = await migratedMemoryDb();
+  await applyRestore(to, planRestore(await readPhoneState(to), read.data));
+
+  const before = await gatherExport(from, ['p1']);
+  const after = await gatherExport(to, ['p1']);
+  expect(after.books).toEqual(before.books);
+  expect(after.reads).toEqual(before.reads);
+  expect(after.sessions).toEqual(before.sessions);
+  expect(after.words).toEqual(before.words);
+  expect(after.covers).toEqual(before.covers);
+  expect(after.lists.map(l => l.name)).toEqual(['Desert']);
+  expect(after.listPlaces).toEqual(before.listPlaces);
+  expect(after.bloom).toEqual(before.bloom);
+  expect(after.readingGoal).toBe(12);
+  expect((await listProfiles(to)).map(p => p.handle)).toEqual(['reader']);
+
+  // Restoring the same file again changes nothing.
+  expect(restoreIsEmpty(planRestore(await readPhoneState(to), read.data))).toBe(
+    true,
+  );
+});
+
+test('a restore adds a book’s missing sessions and words without touching its own', async () => {
+  const from = await filledPhone();
+  const read = readAppExport(
+    JSON.stringify(toAppExport(await gatherExport(from, []), 100, '0.16.0')),
+  );
+  if (!read.ok) throw new Error(read.error);
+
+  const to = await migratedMemoryDb();
+  await insertBook(to, { ...book, id: 'mine', status: 'want', rating: 2 });
+  await applyRestore(to, planRestore(await readPhoneState(to), read.data));
+
+  const after = await gatherExport(to, []);
+  expect(after.books).toHaveLength(1);
+  expect(after.books[0]).toMatchObject({
+    id: 'mine',
+    status: 'want',
+    rating: 2,
+  });
+  expect(after.sessions.map(s => [s.bookId, s.notes.quote])).toEqual([
+    ['mine', 'Fear is the mind-killer.'],
+  ]);
+  expect(after.words.map(w => w.bookId)).toEqual(['mine']);
+  expect(after.reads.map(r => r.bookId)).toEqual(['mine']);
+  expect(after.listPlaces.map(p => p.bookId)).toEqual(['mine']);
+});
+
+/** The old profile in a file, and a phone just set up again with a new one. */
+async function resetPhone() {
+  const from = await filledPhone();
+  const read = readAppExport(
+    JSON.stringify(toAppExport(await gatherExport(from, ['p1']), 100, '0.16.0')),
+  );
+  if (!read.ok) throw new Error(read.error);
+  const to = await migratedMemoryDb();
+  await insertProfile(to, { ...profile, id: 'new', createdAt: 90 }, null);
+  return { to, data: read.data };
+}
+
+const looks = async (db: Awaited<ReturnType<typeof migratedMemoryDb>>) =>
+  (await listProfiles(db)).map(p => [p.id, p.label, p.handle]);
+
+test('after a reset, the restored profile becomes the main one and the one you’re on', async () => {
+  const { to, data } = await resetPhone();
+  const plan = planRestore(await readPhoneState(to), data);
+  await applyRestore(to, plan);
+  expect(await looks(to)).toEqual([
+    ['p1', 'Me', 'reader'],
+    ['new', 'Me 2', 'reader_2'],
+  ]);
+  expect(await activeProfileId(to)).toBe('p1');
+  const colours = (await listProfiles(to)).map(p => p.colour);
+  expect(new Set(colours).size).toBe(2);
+});
+
+test('a profile a circle sees is known to be in use', async () => {
+  const { to } = await resetPhone();
+  expect((await readPhoneState(to)).profiles[0].inUse).toBe(false);
+  await addCircle(to, 'c1', 'Sunday', 1);
+  expect((await readPhoneState(to)).profiles[0].inUse).toBe(true);
+});
+
+test('a restore that fails partway leaves the profiles as they were', async () => {
+  const { to, data } = await resetPhone();
+  await addCircle(to, 'c1', 'Sunday', 1);
+  const plan = planRestore(await readPhoneState(to), data, 'p1');
+  const before = await looks(to);
+  const failing = {
+    execute: (sql: string, params?: unknown[]) =>
+      // The last thing a restore writes.
+      sql.includes('profile_active') || params?.includes('profile_active')
+        ? Promise.reject(new Error('disk full'))
+        : to.execute(sql, params as never),
+  };
+  await expect(applyRestore(failing as typeof to, plan)).rejects.toThrow(
+    'disk full',
+  );
+  expect(await looks(to)).toEqual(before);
+  expect(await circleProfile(to, 'c1')).toBeNull();
+  expect((await gatherExport(to, [])).books).toEqual([]);
+});

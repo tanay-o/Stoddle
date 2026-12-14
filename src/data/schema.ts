@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { migration001 } from './migrations/001_initial';
+import { migration002 } from './migrations/002_chat_delivery';
+import { migration003 } from './migrations/003_library';
+import { migration004 } from './migrations/004_book_covers';
+import { migration005 } from './migrations/005_piles';
+import { migration006 } from './migrations/006_read_stops';
+import { migration007 } from './migrations/007_chat_reads';
+import { migration008 } from './migrations/008_book_details';
+import { migration009 } from './migrations/009_people';
+import { migration010 } from './migrations/010_unlocks';
+import { migration011 } from './migrations/011_edition_facts';
+import { migration012 } from './migrations/012_bloom';
+import { migration013 } from './migrations/013_lists';
+import { migration014 } from './migrations/014_direct';
+import { migration015 } from './migrations/015_profiles';
+import { migration016 } from './migrations/016_owned';
+import { migration017 } from './migrations/017_circle_shared';
+import { migration018 } from './migrations/018_nearby_names';
+import { migration019 } from './migrations/019_notice_seen';
+import { migration020 } from './migrations/020_book_words';
+import { migration021 } from './migrations/021_loans';
+import { migration022 } from './migrations/022_picks';
+import { migration023 } from './migrations/023_covers_removed';
+import { migration024 } from './migrations/024_circle_cover_hash';
+import { migration025 } from './migrations/025_circle_requests';
+
+export type SqlValue = string | number | null;
+export type Row = Record<string, unknown>;
+
+export interface Db {
+  execute(sql: string, params?: SqlValue[]): Promise<{ rows: Row[] }>;
+}
+
+// Append only. Never edit a migration that has shipped.
+const MIGRATIONS: string[][] = [
+  migration001,
+  migration002,
+  migration003,
+  migration004,
+  migration005,
+  migration006,
+  migration007,
+  migration008,
+  migration009,
+  migration010,
+  migration011,
+  migration012,
+  migration013,
+  migration014,
+  migration015,
+  migration016,
+  migration017,
+  migration018,
+  migration019,
+  migration020,
+  migration021,
+  migration022,
+  migration023,
+  migration024,
+  migration025,
+];
+
+/** Brings the database up to date, or only up to version `upTo` (tests of a later migration). */
+export async function migrate(
+  db: Db,
+  upTo: number = MIGRATIONS.length,
+): Promise<void> {
+  const { rows } = await db.execute('PRAGMA user_version');
+  const current = Number(rows[0]?.user_version ?? 0);
+  for (let version = current; version < upTo; version++) {
+    for (const statement of MIGRATIONS[version]) await db.execute(statement);
+    await db.execute(`PRAGMA user_version = ${version + 1}`);
+  }
+}
+
+export async function wipeDb(db: Db): Promise<void> {
+  for (const table of [
+    'messages',
+    'rooms',
+    'kv',
+    'outbound_ids',
+    'pending_invites',
+    'books',
+    'book_sessions',
+    'book_links',
+    'book_covers',
+    'book_reads',
+    'circle_covers',
+    'chat_reads',
+    'book_details',
+    'people',
+    'book_editions',
+    'cover_unlocks',
+    'unlock_tokens',
+    'bloom_ledger',
+    'lists',
+    'list_books',
+    'direct_reads',
+    'blocked_peers',
+    'profiles',
+    'profile_versions',
+    'friends',
+    'circle_shared',
+    'notice_seen',
+    'book_words',
+    'pick_covers',
+    'covers_removed',
+  ]) {
+    await db.execute(`DELETE FROM ${table}`);
+  }
+}

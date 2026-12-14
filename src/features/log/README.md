@@ -1,0 +1,47 @@
+# src/features/log
+
+The personal library (the Shelf tab; its route is still `Log`).
+
+- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
+  lower piles and View more. `LogoEgg.tsx` is the logo and its three-tap Easter egg. `FinishSheet.tsx`, `StopSheet.tsx`, `FinishCard.tsx`.
+- **Log reading** (`LogPage.tsx`, 0.13.0): opens in place over any screen through `openLog.ts`'s
+  `openLogFor` (the one way in: Log's swipe and history, the dial's ⏸, the book view, Home, Circle, Chat);
+  `MainTabs` mounts it once, in the tab bar slot under the dial. Full screen since 0.14.0: the
+  cover settles on the left; `LogForm.tsx` has the bar (the cover, title and author grow into it on
+  scroll), the book, pace, edition and "From page N · Change" beside the cover, the Words, Quotes and
+  Notes tabs, and at the bottom `LogDisc.tsx` (1.0.0): a slim disc that grows out of the nav dial
+  with a page ring and a minutes ring (`domain/disc.ts`: follow, then shuttle while held out), the
+  ▶/⏸ hub that starts the timer, and Look up, Quote, Note and Done on its rim; `WordsSection.tsx` lists the words,
+  `SavedLines.tsx` quotes and notes, and `useCapped.tsx` shows three with an arrow. A page
+  holding something waits minimized while the nav dial shows ⏸ (a tap returns); its fields are kept
+  in `stores/logDraft.ts` so it survives the app closing. `TimerPanel.tsx` is the line about a timer
+  on another book. After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
+  `stores/howWasIt.ts`) asks how it felt and where you stopped, then any cover unlock opens.
+- **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's stats and
+  `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the editions carousel
+  (`EditionCarousel.tsx`) shows covers you own on the left, the worn one in the middle and one
+  sealed pull card (`PullCard.tsx`) while editions are locked; `BookTiles.tsx`, `CoverTiles.tsx`,
+  `StatGrids.tsx`, `CoverDisplay.tsx` (full size), and the gems round the dial (+, Edit, Move, and the
+  details gem from `DetailsGem.tsx` while details are missing).
+- **The cover pull** (`CoverPullScreen.tsx`, route `CoverPull`): the card flies to the middle, fans into
+  posters (`PosterPicker.tsx`: up to five sealed editions with year, pages and rarity, and a team
+  poster coming soon), opens with `UnlockReveal.tsx` (foil face that charges, then opens), then `CoverAdmire.tsx` (tilt sheen).
+- **Edit menu** (`useBookActions.tsx`): Log Reading, finish, rate, Edit Book, Move To…, Add to List…,
+  Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):
+  iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
+  Change Cover, Title, Author, Pages, ISBN read only; Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (a Goodreads or StoryGraph CSV, or restoring a
+  Stoddle export, 0.16.0).
+- **See all** (`PileScreen.tsx`, route `Pile`): a pile (`{ status }`) or one of your lists
+  (`{ listId }`, with Rename and Delete).
+- Helpers: `piles.tsx` (titles, rows), `shelfSlots.ts`, `bookCircles.ts`, `openLog.ts`,
+  `unlockAfterSave.ts`, `useFindOnline.ts`, `bookViewOptions.ts`, `TiltCover.tsx`, `ShelfBend.tsx`,
+  `LockedCard.tsx` (only its `CARD` size is still used).
+
+Routes are typed in `LogNavigator.tsx` (`LogParams`). Lookups go through `lookupConsent.ts` and
+`data/bookLookup.ts` only.
+
+0.11.0: `ShareWithCircleSheet.tsx` (quotes, thoughts and a worn unlocked cover's id, to a circle the
+book is read in, via `stores/circle.shareWithCircle`), `useCoverLean.ts` (phone tilt plus drag, rule
+in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem's `off` and
+`noCover` states (photograph a cover via `features/photoPicker.ts`), the Owned tag and Edit menu
+switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).

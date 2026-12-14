@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 12: the window shows the logo on paper while React starts, like iOS. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/launch_paper" />
+    <item android:gravity="center" android:width="160dp" android:height="160dp" android:drawable="@drawable/launch_logo" />
+</layer-list>

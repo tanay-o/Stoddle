@@ -1,0 +1,7 @@
+{
+  "name": "stoddle-dictionary",
+  "version": "0.13.0",
+  "private": true,
+  "description": "Stoddle: look a word up in the phone's own dictionary, open a page in an in-app browser, tell a phone lock, and write an export file to save.",
+  "license": "AGPL-3.0-or-later"
+}

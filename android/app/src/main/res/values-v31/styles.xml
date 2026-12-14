@@ -1,0 +1,15 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Android 12+ system splash: the cut-out logo at 160dp on paper, matching the iOS launch screen. -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <!-- The system navigation bar continues the tab bar instead of showing white under it. -->
+        <item name="android:navigationBarColor">@color/tab_leaf</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/light_navigation_bar</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+        <item name="android:windowSplashScreenBackground">@color/launch_paper</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_splash_icon</item>
+    </style>
+
+</resources>

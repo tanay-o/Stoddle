@@ -1,0 +1,47 @@
+# src/ui
+
+Shared components and the design tokens. Screens in `features/` build from these.
+
+## The theme (`theme.ts`)
+
+Every colour, radius, spacing, size, text style and gradient comes from here; never a literal in a
+screen. Use `makeStyles((colors, type, fonts) => ({ … }))` for styles that follow light/dark and the
+accent, and `useColors()` in components. Five themes (`themes`) lay their colours over the base palette; each theme has its own accent (Old book’s is buckram) and none is picked. Tokens are explained in `docs/DESIGN.md` ("Look and feel").
+`gradients` (0.10.0) holds the foil, the Bloom sky (`BloomSky.tsx`) and the reflection stops, so they can be tuned.
+
+Text is Literata, apart from `type.blackletter` and `blackletterSmall` (UnifrakturMaguntia), kept
+for ceremonial titles only.
+
+`TopFade.tsx` is the one faint veil behind the status bar, drawn once in `App.tsx`; headers are see-through (see "Header: no bar" in `docs/DEVIATIONS.md`).
+
+`BackButton.tsx` is the way back a page draws itself, where the system's header can't be relied on.
+
+## Motion and feel
+
+- `motion.ts`: durations, easings and springs (`motionTiming`, `spring.glide`); respect
+  `useReducedMotion()` everywhere (a plain fade).
+- `haptics.ts`: the app's haptic vocabulary (`tick`, `shelf`, `choose`, `celebrate`, `unlocked`, …).
+  Use a named haptic; add one here if none fits.
+- `Confetti.tsx`, `Stamp.tsx`, `LaunchReveal.tsx` (the launch layer and its handoff context).
+
+## Components
+
+Book covers (`BookCover`, `BindingFill`, `CoverGlow`, `Foil`), people (`Avatar`), lists and forms
+(`Group`/`Row`, `FormRows`, `SegmentedControl`, `Chips`, `WheelPicker`, `StarRating`),
+prompts and sheets (`ActionSheet`, `GrowSheet`, `TextPrompt`, `NumberPrompt`), and the rest:
+`Button`, `Badge`, `EmptyState`, `Skeleton`, `ProgressBar`, `Marquee`, `DateTile`, `WeeklyChart`,
+`StatusLine`, `icons.tsx` (24-box stroke icons; add new ones with `Icon`), `TabIcons.tsx`,
+`measure.ts`, `dialInset.ts` (space for the floating dial), `DialMist.tsx` (the mist behind it, tinted by its `tone`) with `mistScroll.ts`, `navigation.ts`, `format.ts`,
+`PageScroll.tsx` (use it, not `ScrollView`, on a screen under a see-through header: Android needs the room added).
+
+Tests are in `__tests__/ui/`.
+
+Alerts and confirmations (`docs/DESIGN.md`, "Alerts, sheets and errors"): `useConfirm.tsx` asks
+from the bottom sheet before something the reader just tapped; `alerts.ts` orders the buttons of a
+three-button system alert for each phone.
+
+0.11.0: `IconButton.tsx` (round icon-only button with a caption), `OwnedBadge.tsx`,
+`circleBackgrounds.ts` (the paintings' pictures by number). `BookCover` takes `shadow={false}` for a
+cover that moves; `WheelPicker` is a sideways wheel of five slots, faded on the UI thread.
+
+0.11.1: `PaintingBackdrop.tsx` (a circle's painting placed on its focus; `feather` adds the paper wash and soft edges behind Reading now), `circleBackgrounds.backgroundSize`, `theme.painting`.

@@ -1,0 +1,524 @@
+# Deviations from the spec
+
+Where the code differs from `docs/SPEC.md`, and why.
+
+## Session pruning uses whole ISO weeks
+
+The spec says to drop sessions older than 8 weeks. The code keeps every session from the ISO week containing the date 56 days ago onward, so up to 9 weeks can be retained. Week rollups and day totals are recomputed from retained sessions on edit and delete, and cutting a week in half would lose minutes from its rollup.
+
+## Project setup (M0)
+
+- Jest, ESLint, TypeScript and Prettier stay at the versions the React Native 0.88.1 template pins (Jest 29, ESLint 8, TypeScript 6, Prettier 2.8.8). The spec's `npm install -D` would install newer majors than `@react-native/jest-preset` and `@react-native/eslint-config` support.
+- `react-native-nitro-modules` and `react-native-nitro-image` are added as direct dependencies because `react-native-vision-camera` 5 needs them and autolinking only sees direct dependencies.
+- The Podfile raises any pod target below iOS 15.1 to 15.1, because Xcode 27 rejects the 9.0 and 13.0 that `RNDeviceInfo` and `MeshSdk` set on their resource bundles.
+- The generator was run with `--package-name com.dankat.stoddle` so the native identifiers match `APP_ID`.
+- The tab names come from the design doc in the repo root, because the spec says "five tabs" without naming them: Home, Room, Log, Events, Me.
+- iOS adds `UIBackgroundModes` with `bluetooth-central` and `bluetooth-peripheral`, which the SDK's iOS guide marks as required for reliable BLE and the spec does not list. It omits the guide's `NSBluetoothPeripheralUsageDescription`, which only applies below iOS 13, while React Native 0.88 requires 15.1.
+- Android declares `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` up to API 32. The SDK manifest leaves them to the app. Android ignores a fine-location request without coarse on API 31 and 32, so `permissions.ts` must request both in M1.
+- `targetSdkVersion` is 36, so the SDK's `ACCESS_LOCAL_NETWORK` requirement for API 37 does not apply yet.
+
+## Mesh core (M1)
+
+- `OfflineProtocol` is created with `data: { enabled: true }`, which the spec's config omits. The SDK's data layer is off by default and every `DataStore` call fails until it is on.
+- `MeshService` gains `wipe()` for "Reset this phone", and `debugInfo()`, `probeDocName()` and `onDebug()` for the debug screen. The spec's interface has no way to reach them.
+- `MeshError` gains `BLUETOOTH_DENIED`, so the app can show the screen the spec asks for when Bluetooth is denied.
+- Migrations are numbered TypeScript modules holding SQL, not `.sql` files, because Metro does not bundle `.sql`.
+- `@react-native-clipboard/clipboard` is added for the Me screen's copy button. React Native core has deprecated its own clipboard.
+- `POST_NOTIFICATIONS` is requested with `requestNotifications`, because `react-native-permissions` has no constant for it.
+- `group_message_partial_failure` carries no message id, so it cannot map to `chat_status` directly. M2 decides how to attribute it.
+
+### Confirmed against SDK 0.32.0 types
+
+- `DataValue` is a subset of the SDK's type. `mapGet` rejects the SDK's `float`, `bytes` and `attachment` kinds, which the app never writes.
+- `mapDelete`, `acceptConnectionRequest` and `rejectConnectionRequest` exist with the signatures the spec assumed.
+- `neighbor_discovered.peer_id` is the peer's `off1…` address, per the SDK's peer-discovery guide.
+
+### Still to confirm on phones
+
+- Confirmed on phones (2026-11-11): the SDK accepts `p.<address>`, so the spec's name stays. The debug probe at first reported "Refused: document rc-doc-name-probe/p.off1… was removed; create it again to reuse the name". That came from the probe itself: each run removed its space with `removeSpace`, which leaves a tombstone, so the next run was refused. Member names and update times, read from the same documents, worked in real rooms. The probe now calls `createDoc` first and cleans up with `deleteDoc`, which leaves no tombstone. Nothing in the app removes a member document.
+
+## Rooms and chat (M2)
+
+- `setInterest` is called while the mesh runs, and the mesh is not restarted when a room is added. SDK 0.32.0 documents that a call after `start()` applies immediately and asks peers for what it adds. A phone test confirms it.
+- QR scanning uses Vision Camera's core detector on iOS and `react-native-vision-camera-barcode-scanner` on Android, because the core detector is iOS only. That package is unlinked on iOS in `react-native.config.js`, because its Google ML Kit dependency stops the app building for Apple Silicon simulators. ML Kit is proprietary, so M6 must replace it on Android or drop F-Droid.
+- `MeshService` gains `roomInfo()` and `watchRoom()`. `member_added` carries the room name when the SDK gives one.
+- Connection requests and acceptances carry MLS key packages, and the receiver imports them, as the SDK's peer-discovery guide shows. The SDK refuses an invite with "No key package available" otherwise.
+- Migration 002 adds `outbound_ids.failed`, so "failed only if every recipient fails" can be tracked, and `messages.quote_sender` and `quote_text`.
+- `ChatEnvelope` gains an optional `quote` with the replied-to sender and text. Each recipient gets a different SDK message id, so a reply cannot be matched to its original by id on other phones.
+- A reply's `page` is the higher of the sender's page and the quoted message's page, so a quote cannot leak a later page past the spoiler guard.
+- Chat is ordered by `ts`, then `id`, always. `group_message_received` has no Lamport clock in the 0.32.0 types.
+- `rooms.last_read` stores the highest SQLite `rowid` read, not a time. Mesh messages can arrive hours after their sender's timestamp, which would make a time comparison miss them.
+- The spoiler guard replaces the text with a tap-to-reveal block rather than visually blurring it. React Native has no built-in text blur.
+- Dates on the new-room form are typed as `YYYY-MM-DD`, because the spec's package list has no date picker.
+- Pending connection requests are held in memory, so one that arrives and is not answered before the app closes must be sent again.
+
+### Confirmed against SDK 0.32.0 types (M2)
+
+- `group_message_received.timestamp` is a string with no stated unit, so seconds, milliseconds and ISO text are all accepted. There is no `lamport` field.
+- `group_message_partial_failure` has `failed_members` and `succeeded_members` but no message id, so it cannot be tied to one message. Delivery status comes from the per-recipient `message_delivered` and `message_failed` events instead.
+- `group_message_delivery_report` reports relay broadcasts only, so it does not apply to a nearby-only app.
+- `group_member_added` fires on all participants, including the invitee when the Welcome lands, and carries an optional `group_name`.
+
+### Still to confirm on phones (M2)
+
+- Confirmed on an iPhone 13 and a OnePlus Nord CE 2 (2026-11-11): `setInterest` after `start()` works (a joined room showed its book without a restart), and a connection request to someone already connected still shows the card and joins the second room. The three-phone part of the M2 gate is still open.
+
+### Open questions
+
+- The spec has no rename screen, so `renameRoom` is unused and the app does not listen for `group_renamed`.
+- Whether to enable the `wifiDirect` slot on iOS. The SDK's `mesh-networking` skill (registry 0.32.0) settles what it does: Wi-Fi Direct groups form only between Android phones; on iOS the slot is a Network framework peer stream between iPhones over the local network or AWDL; an iPhone and an Android phone meet over Bluetooth LE, or on a shared Wi-Fi network where Android also advertises `_offlineprotocol._tcp`. So enabling it on iOS adds only iPhone-to-iPhone LAN/AWDL sync and cannot affect the mixed-phone gates, which run with Wi-Fi off. The code keeps the spec's config (Android only) until the user decides. Note that an Android phone with the slot on advertises its address to every device on a shared Wi-Fi network.
+
+## Platform parity
+
+iOS and Android are meant to look and work the same. These were aligned on 2026-11-11:
+
+- Light and dark on both (since 0.6.1, at the user's request): both follow the phone, or the System / Light / Dark choice on Me, which `src/stores/appearance.ts` saves on the phone and hands to `Appearance.setColorScheme`, so native pickers, alerts and the keyboard match. iOS no longer sets `UIUserInterfaceStyle`; Android uses a DayNight AppCompat theme with `values-night` and `drawable-night-*` resources. One navigation theme per palette from `src/ui/navigation.ts`.
+- The launch screens follow the phone's own setting, not the choice on Me, which the app only knows once it is running. With the phone dark and Me set to Light (or the other way round), the launch screen and the app differ for a moment at start.
+- iOS gives React's root view and the window the launch screen's paper (`LaunchPaper` in the asset catalog), so no white or black frame shows between the launch screen and React's first frame.
+- React Native's Appearance module reads light or dark once, from the key window, and on a fast (release) launch it does so before the scene is in the foreground. It then settles on light, and the app drew light on a dark phone. `SceneDelegate` sends it the window's real style when the scene connects, enters the foreground and becomes active. Following the phone sets no override at start-up.
+- `SceneDelegate` lays the launch screen itself over React's root view until React mounts its first view (the reveal layer, drawn the same), then removes it 0.2 s later, once the reveal's logo image has decoded. Without it the logo blinked out for a few frames between the launch screen and the app.
+- The launch reveal waits for both storage and the saved Appearance choice, so the theme never changes after the logo has gone.
+- Dev builds turn off Metro's "Downloading…" banner (`RCTDevLoadingViewSetEnabled(false)`), which is white in either theme. A dev build now opens like a release one, only slower.
+- In the simulator, a Debug build's launch screen showed light on a dark phone; a Release build showed the dark one. Judge the launch on a Release build or a phone.
+- Android keeps `uiMode` in `configChanges`, so choosing Light or Dark on Me doesn't restart the activity; the system navigation bar takes the new colour on the next launch.
+- Launch: the round blue icon on white. Android 12+ draws this itself from the adaptive icon; iOS uses `LaunchIcon`, cut from the app icon to the same circle.
+- Stack headers are centered with a back arrow and no back title on both. The tab bar hides while typing on both.
+- Chat lifts its input with `KeyboardAvoidingView` padding on both, offset by the real header height, because Android draws edge to edge and `adjustResize` no longer resizes the window.
+- Both platforms ask for the camera at onboarding, as the spec's setup section says. Refusing it never blocks sync; the Invite screen asks again or opens Settings.
+
+These differences remain because a platform requires them:
+
+- `wifiDirect` is on for Android only (see the open question above).
+- Android 13+ asks for notifications, for the SDK's keep-alive notification, and for nearby devices.
+- The QR detector: Vision Camera's core on iOS, ML Kit on Android. Both hand the raw text to the shared `parseInviteCode`, so the result and the error are the same.
+- The system font and the system alert dialogs follow each platform.
+
+## Look and feel (2026-11-11, restyled in 0.6.0)
+
+- The layout follows Apple's Human Interface Guidelines on both platforms, so the two apps match: inset grouped lists, Apple's text sizes, 44-point tap targets, safe areas on every screen, and a custom action sheet (iOS style) for member actions instead of each platform's own. Since 0.6.0 the look is the old-book one from `docs/DESIGN.md` (see "Restyle" below); the structure did not change.
+- Dates use each phone's own picker (`@react-native-community/datetimepicker`): Apple's inline calendar on iPhone, the system calendar dialog on Android. The user chose this over an identical custom calendar. Dates are still stored as `YYYY-MM-DD`; the start defaults to today.
+- `react-native-keyboard-controller` moves screens clear of the keyboard the same way on both platforms; Android draws edge to edge, where `adjustResize` no longer works. It needs `react-native-reanimated` and `react-native-worklets`, with the worklets Babel plugin.
+- Chat hides the tab bar, as Messages does, so the composer sits on the keyboard.
+- The Room screen shows a schedule bar from the book's start and target dates (`domain/readingWindow.ts`). This is a view of existing data, not the M3 stats.
+
+## Logo and launch (0.5.0, 2026-11-16)
+
+- The user's new logo, a brushed circle with three readers, replaces the blue book icon. `assets/brand/logo.png` is the source; `scripts/make-icons.sh` makes every icon and launch image from it.
+- Home-screen icons show the logo as drawn, white on black. Android's adaptive icon puts the cut-out circle inside the 66 dp safe zone on black.
+- Launch shows the cut-out circle at 160 pt on the design's paper colour (`#EFE6D2`) on both platforms: the iOS storyboard, the Android 12+ splash (an inset drawable keeps it at 160 dp), and a layer-list window background before Android 12.
+- On a first launch (0.6.1, at the user's request) the reveal hands the logo to Welcome instead of zooming: `LaunchReveal` takes `handoff` and exposes `useLaunchHandoff()`; Welcome measures its logo, starts it at the screen's centre and the launch size, calls `release()`, and glides it into place once the layer is gone. The tagline "Read near the people you read with." is new, written for this change.
+- `src/ui/LaunchReveal.tsx` draws the same logo in the same place over the app while it opens storage, then zooms it toward the reader to reveal the app. It only fades with Reduce Motion on. A storage failure keeps the logo up with the message. The user asked for this animation; the spec doesn't mention one.
+- Jest uses Reanimated's resolver (`jest.config.js`), because Reanimated 4's mock otherwise loads the native worklets module.
+- Since 0.6.0 the app's background is the same paper as the launch screen, so the reveal no longer changes colour.
+
+## Restyle (M4.5, 0.6.0, 2026-11-16)
+
+Built from `docs/DESIGN.md` and the Stoddle design system. The user asked for it before the M3 and M4 phone checks had run, so those checks now run in the new look.
+
+- **Theme.** Every colour, radius, padding, text style and shared size is in `src/ui/theme.ts`. The debug screen keeps its own text sizes, because the design leaves it alone.
+- **Literata** Regular, Italic and SemiBold are bundled as static TTFs (508 KB together, under the 1 MB limit in DESIGN.md question 8, so they are not subset). They sit in `assets/fonts/` with their licence, are copied to `android/app/src/main/assets/fonts/`, and are listed in the Xcode project and `UIAppFonts`. The files have lining figures by default and a tabular set, which numbers that change use.
+- **Bindings.** `meta.palette` in the room doc, as the spec's data model says. `src/domain/bindings.ts` holds the eight names and the title hash; the order of the list is fixed, because the hash indexes it. New room writes the key only when the admin picks a binding, so a room nobody picked for keeps following its title.
+- **Avatars** use the eight binding colours, picked by a hash of the address, in place of the old bright palette. The avatar picker in the design system is a parked idea and is not built.
+- **Headers** keep the centred inline title, now in Literata. The design system's mock-ups show large left-aligned titles on the tab roots; that would change the layout, which the milestone says stays.
+- **Room.** The actions are a group of rows, as in the mock-ups, instead of four tiles. The admin alarm stays above the title page, as DESIGN.md lists it; the mock-up shows it below.
+- **The other room's timer** keeps "Stop that timer". "Log it there" and "Discard" are DESIGN.md question 4, which is still open.
+- **Chat's chapter field** still keeps its text after sending (question 5, open).
+- **Invite** keeps the camera screen up after sending and reports "Sending the invite…" and "Invite sent" in the panel, with "Scan another".
+- **New room** opens the new room when it is created, as DESIGN.md asks, instead of going back to Home.
+- **Sync starting.** `meshReady()` in `src/stores/identity.ts` makes every action that needs the mesh wait while it starts (up to 20 seconds) instead of failing. If sync is not running at all, the error says "Sync isn't running. Check Bluetooth is on, then try again." in place of "You're not connected to them yet".
+- **Home** reads the rooms from the phone before sync is up, and shows the shelf skeleton until that read finishes.
+- **Motion.** The check-in stamp, the leaderboard's 250 ms move and the timer's gilt dot use Reanimated. With Reduce Motion on, the stamp only fades, the dot and skeletons stay still, and Reanimated skips the layout move.
+- **Tab bar (0.6.1).** The user asked for per-tab icon moves and live badges; neither is in the spec. `src/ui/TabIcons.tsx` draws each tab icon as stacked layers so one part can move with Reanimated; the paths are shared with `src/ui/icons.tsx`. `src/features/MainTabs.tsx` counts plays per tab from `tabPress` (the open tab) and `focus` (a new tab), skipping the first focus under the launch reveal. The badges use React Navigation's own badge, which pops in with a 150 ms fade and scale even with Reduce Motion on; that small scale is accepted. The user decided against a Nearby tab and a floating Log button.
+- **The dial (0.7.1).** The user asked to replace the tab bar with one round button that fans the tabs out when held and picks one as you turn your thumb around it, with haptics. This changes the locked look in `docs/DESIGN.md` §2 ("no floating button"), which now describes the dial. It is a custom `tabBar` for the same bottom-tab navigator (`src/features/NavDial.tsx`), so tab state, `tabPress` listeners, pop-to-top and the jumps from Home and Circle work as before. The geometry is pure and tested in `src/domain/dial.ts`.
+  - **Two native packages.** `react-native-gesture-handler` 3.4.0 tracks the hold and the turn on the UI thread; 3.5.0 was under two weeks old. `react-native-haptic-feedback` 3.0.0 plays the ticks through `src/ui/haptics.ts`, the only file that imports it; React Native's `Vibration` can only buzz on iOS. Neither talks to the network. The haptics package adds Android's `VIBRATE` permission, which needs no prompt. Both need a reinstall on the phones.
+  - **Space.** The dial floats over the screen, so every tab's `sceneStyle` keeps its space clear at the bottom. Chat sets that padding to 0 while it is open and puts it back by hand: `setOptions` overrides the navigator's options key by key, so `undefined` would drop it.
+  - **Android touches.** The dial's layer fills the screen with `box-none`, so the fan's tabs sit inside its bounds, where Android delivers touches.
+  - **Screen readers.** The dial is one adjustable control (swipe up or down to change tab) with named actions, in place of five tab buttons.
+  - **Jest** stubs Worklets' `getUIRuntimeHolder`, which the JS build of Worklets that Jest uses doesn't support, and mocks the haptics package.
+  - **Seen on the iOS simulator (2026-11-17), light and dark:** hold, turn and release to each tab, cancel at the centre, the sticky tap, and tapping a tab on the open fan. The hold activates about 220 ms after touch-down. Haptics, Android and VoiceOver are not checked yet. To drive the dial with Appium, use XCUITest's `mobile: dragFromToWithVelocity` (or `dragFromToForDuration`): W3C pointer actions are cancelled by the system before the hold activates, which real touches are not.
+- **Not built:** the cloth grain over a binding (optional in DESIGN.md), and the four M4 icons (calendar check, location pin, clock, repeat), which no screen in section 2 uses.
+- **Invite not delivered.** The SDK's `connection_request_undeliverable` event now turns the Invite panel's "Invite sent" into "Invite not delivered yet" until the other phone accepts. The SDK calls it a status, not a final failure, and keeps retrying, so the app does not offer a resend. Checked against the 0.32.0 types; not yet seen on phones.
+- **Copy.** Changed as the design's examples show: "From page {n}. Tap to reveal", history rows on two lines ("28 minutes, with the timer"), "pages an hour" and "pages a day", "Not enough yet" where a figure can't be worked out, and group headers in sentence case.
+
+## Privacy: nothing leaves the phone (2026-11-11)
+
+The spec's promise is that no data leaves a device except to nearby room members' phones. How the app keeps it:
+
+- **No server traffic.** The internet and Nostr transports are off, and the SDK's telemetry, which uploads only after `enableTelemetry` is called with a key, is never enabled. A test in `__tests__/mesh/OfflineMeshService.test.ts` locks this in.
+- **Keys.** The SDK keeps identity and encryption keys in the iOS Keychain as "after first unlock, this device only", so they are never in a backup, and keeps its own state out of iCloud backups.
+- **App data on iOS.** Rooms, names and chats live in `Library/Stoddle/`, which `AppDelegate.swift` marks as excluded from iCloud and computer backups before React starts. Builds up to 0.3.0 kept the database directly in `Library/`, which backups include; 0.3.1 moves it on first launch.
+- **App data on Android.** `allowBackup="false"` stops cloud backup up to Android 11, and `data_extraction_rules.xml` stops cloud backup and device-to-device transfer from Android 12.
+- **Logs.** Release builds only log error messages, never message text. The debug screen and its event log exist only in development builds.
+- **In git.** `scripts/check-sensitive.sh`, through `.githooks/`, refuses commits with signing material, keys, tokens, personal emails, iPhone UDIDs or real device addresses. All commits use the GitHub noreply address, and the history was rewritten to it on 2026-11-11.
+
+## Logging and stats (M3)
+
+- The Log tab is where logging lives: book progress, the timer, every personal stat, the weekly chart and the editable history. The log sheet also opens from a **Log** button on each Home row and on the Room screen, as the spec asks ("opened from Home or Room").
+- The SDK has no typed reader for list items or map keys, so a member's sessions, weeks and days come from `docJson`, documented only as "plain JSON". `memberLogFromDoc` accepts values either typed (`{ kind, value }`, as written) or plain, and the debug screen shows the raw doc so a phone run confirms the shape (M3 step 1).
+- Editing or deleting a session rewrites the whole `sessions` list (delete all, push all). Only the member's own phone writes that list, so a rewrite cannot race another writer; a plain log only pushes.
+- The reading timer is kept in the `kv` table, so it survives the app closing. Stopping it rounds to whole minutes, at least 1.
+- Stats recompute 300 ms after the last `doc_changed` for the open room, and whenever the room's members or book reload.
+- The three-phone gates (M2 and M3) were postponed by the user on 2026-11-12 and are run with two phones for now.
+
+
+## Events (M4)
+
+- **Check-in needs the host to open it, with the user's approval (2026-11-16).** F6 says check-in enables only if a `neighbor_seen` for the host arrived in the last 5 minutes. The SDK announces a neighbour once, when the link comes up (SDK 0.32.0 README, "Identity contract"; the iOS and Android peer sessions announce once per address), so a host who stays in range all evening would lock check-in after 5 minutes. Instead:
+  - The host taps **Open check-in**, which writes `<eventId>.<n>.<host>.open` (epoch ms; `0` once closed) in the `rsvp` doc. Only the host's own key counts, so the "own keys only" write rule holds. Opening is allowed from 30 minutes before the start, the event-mode window. Opening also writes the host's own `.in` key, since the host is at their own meetup.
+  - A member can check in while it is open, inside the occurrence's start and end, and while the host is near: linked to this phone now, or lost no more than 5 minutes ago (`domain/presence.ts`, fed by `stores/nearby.ts`).
+  - Any link counts, as the user chose: Bluetooth, Wi-Fi Direct, or the same Wi-Fi network (the SDK's LAN discovery). Someone on the venue's Wi-Fi but elsewhere in the building could check in.
+- **The Android foreground service needs no app code.** M4 asks to run the SDK's foreground service during event mode. SDK 0.32.0 starts `MeshForegroundService` itself whenever the mesh starts on Android and stops it on `stop()`. It has no JS API, its notification text is fixed ("Mesh Active"), and its manifest entries (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `WAKE_LOCK`, the service) merge from the SDK's own manifest. The notification's **Stop** button stops the mesh; the app starts it again the next time it comes to the foreground.
+- **Event mode** keeps the mesh running rather than starting anything new: a 30-second clock (while the app is open) shows the banner from 30 minutes before a meetup until it ends, and restarts the mesh if it has failed. Phones at the meetup then catch up on every room document by themselves.
+- **The Events tab lists every room's meetups**, as the user chose; the spec doesn't say. Planning asks for the room when you are admin of more than one.
+- **Editing a repeat.** The spec says changing a repeat's start or interval creates a new event id. The old series then ends at its last meetup that has started (its `until` moves to that date), or is cancelled if none has, so past check-ins keep counting. A one-off keeps its id when its time changes.
+- **Cancelling a repeat cancels the whole series.** Cancelling one occurrence is a parked idea. The list shows only the next occurrence of a cancelled series, marked Cancelled.
+- **Events and RSVPs are read with `docJson`**, like member docs, through readers shared in `domain/docJson.ts`; values may be typed or plain.
+- **`validateEvent` takes the time zone**, so it can check that a repeat's end date isn't before the first meetup. It also requires a host.
+- The spec's `MeshService` listing is out of date: the code also has `wipe`, `debugInfo`, `probeDocName`, `onDebug`, `roomInfo` and `watchRoom` (see M1 and M2 above).
+
+## Rooms are circles (0.7.0, 2026-11-17)
+
+- **The user renamed rooms to circles**, in on-screen text and in code: `useCircle`, `useCircles`, `CircleId`, `MeshService.createCircle`, `features/circle/`, the Circle tab, and the `circle` field on mesh events. The spec still says room.
+- **Stored names stay**, so phones on 0.6 keep their data: the SQLite `rooms` table and `room_id` columns, the migrations, and the replicated `room` doc (`CIRCLE_DOC` is still `'room'`). `MeshError` still matches "room full" in SDK error text.
+- **Joining by circle code reverses the invite handshake.** The joiner sends the connection request and the admin accepts it. The admin's phone already holds the joiner's key package, imported when `connection_request_received` fires, so it calls `invite` straight after `acceptConnection` and needs no `connection_accepted` back. To confirm on phones: that the SDK delivers the request to an admin the joiner was never connected to, and that `invite` works right after accepting.
+- **Which admins a code names.** The circle code names up to three admins, this phone first if it is one, and the joiner asks all of them. The first to accept adds them; the others see the person already in the circle and only accept the connection.
+
+## Demo circles (2026-11-17)
+
+Not in the spec; the user asked for demo circles and logs on their phone. Me shows "Add demo circles" until it has run once on a phone (a Reset clears the mark). It makes three real circles through the same store calls as the screens: Arrakis Readers on Dune by Frank Herbert with a week of back-dated sessions and a meetup four days ahead, Sunday Classics on Pride and Prejudice with two sessions, and Night Owls on The Left Hand of Darkness, starting in three days. Only the phone owner's own reading is added: other members can't be faked without their phones. `useLog().log` takes an optional `endedAt` for the back-dating. Take the row out, or hide it behind a flag, before a tester build.
+
+1.0.0 (2026-11-30): the demo also adds messages (`demoMessaging`): direct conversations, circle chats from the demo members, friends in every state, a blocked phone and phones seen lately, written to this phone only and marked with `demo_messages_added`. A phone that ran the demo before gets **Add demo messages**. Sending to a demo person is stored and marked failed, since no phone exists; Nearby now still shows only real phones.
+
+## Look and feel on Me (0.8.0, 2026-11-17)
+
+Not in the spec; the user asked for customizations on Me for 0.8.0.
+
+- **Kept on this phone only.** The accent, font, "Show the dial on launch" and "Haptics" are `kv` rows next to the display name (`look_accent`, `look_font`, `look_dial_intro`, `look_haptics`), read before the launch layer goes. Nothing about them goes over the mesh, so other members see a circle's binding, never your accent. Reset this phone wipes them with the rest of `kv` and puts the defaults back.
+- **The accent token keeps its name.** `buckram`, `buckramPressed`, `buckramSoft` and `buckramSoftPressed` now mean "the accent", so 50-odd files needed no renames. `paletteFor(scheme, accent)` swaps them per accent.
+- **One font for every word.** The user chose that the picked font sets all text, controls included, not only "the book" as in the 0.6.0 restyle. Style builders get the text styles from `makeStyles((colors, type, fonts) => …)`, so a font change redraws every screen; `type` and `fonts` are no longer module exports. Bold comes from each font's SemiBold (or Bold) file instead of `fontWeight`, which Android ignores for bundled fonts. The phone's own alerts, pickers and keyboard keep the system font.
+- **Renaming.** The spec stores the display name once at onboarding. 0.8.0 lets you change it: the new name is saved in `kv` and written to the `profile` collection of your `p.<address>` doc in every circle (`changeMyName` in `stores/circles.ts`). Connection requests already send the name per call, so they pick it up with no SDK change.
+- **The launch intro** is a second orchestrated motion after the launch reveal; `DESIGN.md` used to allow only one.
+
+## 0.9: library, ISBN lookup, several books per circle, dial gems (2026-11-17)
+
+The user signed off on these changes to locked decisions and asked for all of 0.9 to be built in one go, then tested on phones together.
+
+- **A personal library.** Logging moves from "a circle's book" to "a book in your library". The library lives in local SQLite (`books`, `book_sessions`, `book_links`) and never leaves the phone. A library book linked to a circle's book is synced into your `p.<address>` doc there after every log, edit or delete, and when sync starts: sessions from the last 8 weeks are added, rewritten or removed to match (`syncCircleLog`), so a circle that missed a write catches up. Linking a book that already has sessions shares those too. Leaving a circle keeps the book and drops the link; removing a book leaves what the circle already has.
+- **The one internet call.** After a scanned ISBN, if the phone is online and the user agrees, the app sends the ISBN alone to Open Library's Books API (`https://openlibrary.org/api/books?bibkeys=ISBN:<isbn>&format=json&jscmd=data`, one GET) to fill in the title, author and pages. No identifying headers, no device or SDK data, no cover image. NetInfo checks the phone's own network state with its reachability pings switched off, so checking sends nothing. The mesh's internet and Nostr transports stay off. The ISBN can only come from the camera.
+- **Several books per circle, without a doc migration.** The book the circle was created with keeps its 0.8 keys under the fixed id `main`. Added books go in the `room` doc's `books` collection, and members log them in per-book collections (`sessions.<bookId>` and so on). 0.8 phones keep working on the main book and don't see the others. Only admins add books, enforced like every other `room` write.
+- **The first 0.9 launch imports each circle's main book** into the library, linked, with your retained sessions copied from the circle (older weeks are already folded into `pageFloor`, so the library starts at that page). A running 0.8 timer moves to the imported book.
+- **Chat's spoiler guard reads the main book.** A message still carries one page number, compared with your page in the circle's main book (the one it was created with). Messages don't say which book they are about, so added books have no spoiler guard yet.
+- **Home is gone as a tab.** Its screens are the root of the Circles tab, with the circle's own screens on the same stack. The Log tab opens first. Joining a circle adds nothing to the library (you choose "I'm reading this"); creating one adds its book, linked. "I'm reading this" links a library book with the same title and page count, if there is one, instead of adding a second copy.
+- **Gems are earned from data already on the phone.** Events: any circle with two or more members, or a meetup whose host isn't you, in the events store. Demo circles hold only you and your own meetup, so they earn nothing.
+- **Dial gems.** The dial shows only the gems you have earned and kept on (Me → Dial). Unlocks latch in `kv` (`gems_unlocked`); the order and the hidden ones are `kv` too (`dial_gems`), on this phone only. Hidden tabs stay registered with the navigator, so jumps from other screens still work. The launch intro was made quicker and stays in place: the dial and ribbon no longer vanish and pop back in at the start (which made the ribbon seem to disappear), the half-page fades instead of rising and shrinking, and the gems fan straight out. The user tried a spiral intro and cut-stone gems and chose round gems instead (2026-11-18).
+- **Seen on the iOS simulator (2026-11-18), dark, EB Garamond:** a new install opens on Log with the empty library; the fan holds Circles, Log and Me over 75°; Add demo circles fills the shelf with the three books, linked, Dune with its week of reading (page 197); Circles lists the circles and opens one on the same stack; an admin adds a second book, chooses "I'm reading this", logs it from the circle, and that book's board shows 7%; Me → Dial hides Circles and moves Me first, and the fan then holds Me and Log; the intro brings the gems out. Two bugs were found and fixed: `ulid()` without a random source fails on React Native ("Failed to find a reliable PRNG"), and the Dial screen's arrows didn't line up. Not seen: Events being earned (needs a second member), the camera and the Open Library lookup, and sync between phones.
+
+## 0.9.1: the iPhone lookup, and library covers (2026-11-18)
+
+- **The iPhone always looked offline.** On iOS, NetInfo's native module never reports `isInternetReachable`. NetInfo then falls back to its own reachability ping, and because the app switches that off, it sets the value to false. So every scan said "You're offline". The app now counts the phone as online from `isConnected` alone, on both platforms. A network with no real internet ends in "Couldn't reach Open Library".
+- **Library covers (user's decision, 2026-11-18).** This changes the 0.9 entry's "no cover image". With the same consent as the ISBN, once Open Library knows the book, the app makes one more GET for its cover: `https://covers.openlibrary.org/b/id/<cover id>-M.jpg`. The app builds that URL from the numeric cover id in the answer and never fetches a URL it was sent. Some covers come from the Internet Archive (`*.us.archive.org`, which runs Open Library) after a redirect, and the app allows that host and no other. The request carries no identifying headers and no ISBN. The cover is kept only if it is a JPEG or PNG under 300 KB. It is stored as a `data:` URI in the local `book_covers` table (migration 004), which goes with its book and is wiped with the rest, and SQLite is already out of backups. It replaces the cloth binding on the Log shelf, the Finished rows and the Add a book preview; the progress bar keeps the binding colour. Covers never reach a circle, and books in circles keep their bindings.
+
+## 1.0.0: the Edit menu, a calm launch, covers from every edition (2026-11-18)
+
+At the user's request.
+
+- **No floating buttons.** The action circles round the book view's cover, and round a held cover, are gone. Every choice for a book is in one Edit menu (the action sheet), opened beside the title in the book view, beside Log reading on Log, and by holding a cover.
+- **A calm launch.** On a normal launch the launch layer only fades, and the only motion is the reading book's cover settling from filling the screen into its shelf place. The dial's intro plays only straight after onboarding.
+- **Other covers from every edition.** Other covers sends what Get details sends (the ISBN, or the title and author), then the work's Open Library id for its editions list (`/works/OL…W/editions.json`), and shows a random dozen unseen covers each time. This is one more call by the work id, which the user asked for; the list stays in memory for the launch.
+- **Default tab order** is Log, Circles, People, Events, Me. Me → Dial still reorders.
+
+## 1.0.0: details and editions with the lookup, cover unlocks (2026-11-19)
+
+The user's decisions of 2026-11-19 (the motion and cover unlocks design).
+
+- **Details and editions come with the lookup.** An ISBN lookup, or picking a title-search result, now also fetches the book's details and its editions list (cover ids and years) by its Open Library work id, in the same allowed lookup. Under "Ask each time" it is one ask naming all three. **Get details** and **Other covers** are gone; **Fetch details again** is in Edit book. A book already in the library without details or an editions list fetches them the first time its book view opens each launch, under the Internet setting (builder's call). The editions list is kept in `book_editions` (migration 010) on the phone only.
+- **Gem rims read the cover with `jpeg-js` 0.4.4, not `react-native-image-colors`.** The spec suggested `react-native-image-colors`, but it is an Expo module (it needs `expo` installed), which this bare React Native app doesn't have. `jpeg-js` is pure JavaScript (BSD-3-Clause, no dependencies, no native code), so iPhone and Android read the same colours. Covers are JPEG `data:` URIs on the phone; a PNG cover or a cloth binding gives the binding's two colours.
+- **The reveal uses `lottie-react-native` 7.5.0** (7.5.1 was under two weeks old), for two original animations made in this repo by `assets/lottie/*.json`'s generator: the lock dropping away and the edge glowing, both drawn white and tinted in the app (the lock in `faded`, the glow in the tier's colour). The tier name stamps on with the app's own `Stamp` in Literata rather than in Lottie, so it is set in the book font. The flip of the real cover is Reanimated. A Debug screen switch forces every unlock to one tier, for the phone check. *Later replaced:* the unlock redesign (2026-12-02) draws the reveal itself, and `lottie-react-native` and the two files were removed on 2026-12-14.
+- **Book gems.** Log reading takes you back to Log with its sheet open, as before, and Edit and Move to open the native action sheets; only Details grows out of its gem (builder's call, to keep the Log reading sheet on Log where saving it routes to an unlock).
+- **Cover unlocks.** Reading earns tokens per book and per read (a scan, each quarter with a page count, finishing with better odds, a 7-day streak, a meetup check-in); a token unlocks one edition cover with a random rarity. Unlocking fetches that one cover image by its cover id, the same call as library covers. Tokens and unlocked covers (`unlock_tokens`, `cover_unlocks`, migration 010) stay on the phone and never reach a circle. Each book's cover from before 1.0.0 is kept as "Your cover", with no tier.
+
+## 0.9.3: shelves, the book view, People (2026-11-18)
+
+Asked for by the user, built before 1.0.0 (the 0.9.3 plan).
+
+- **People before 1.0.0.** The spec has no people list; the user asked for a People tab in 1.0.0. It is built from what the phone already hears: circle members, chat senders, connection requests, and neighbour events.
+- **Nearby addresses are saved.** Until now `neighbor_seen` lived in memory only. The `people` table (migration 009) keeps each address seen nearby with when it was last near, on the phone only, never replicated, out of backups with the rest of SQLite. A stranger has no name, only an address (user's call). Settings can turn this off and clear it.
+- **The timer leaves Log.** The timer card is gone from Log; the timer is in the Log reading sheet, and a running timer shows as a small pill on Log.
+- **Book details from Open Library.** The book view's Get details sends the ISBN (or, for a book without one, its title and author, as the title search already does), and then the work's Open Library id, for the publisher, publication date, subjects and description. Only when you tap it, through the Internet setting. Stored in `book_details` (migration 008) on the phone only.
+
+## 0.9.3 build 16: the page dial and the minutes wheel (2026-11-21)
+
+- **A session can last up to 24 hours.** The spec allowed 1 to 600 minutes. At the user's request (2026-11-21) the most is 1440 minutes (24 hours), in `validate.ts` (`MAX_SESSION_MINUTES` in `domain/minuteOptions.ts`) and the data model. The least is still 1 minute, so a short timer run keeps its time. A phone on an older build that gets a longer session from a circle mate checks nothing on receipt, so it shows it as it is.
+- **Pages and minutes are not typed.** The Log reading sheet sets the start and end page on a turning dial and the minutes on a wheel with stops: every 5 minutes from 5 to 90, then every 15 to 2 hours, every 30 to 4 hours and every hour to 24 hours. Times from the timer or an older session that fall between stops get a stop of their own. The wheel starts on 15 minutes when nothing gave a time.
+
+## Profiles and Bloom (2026-11-21)
+
+The user's decisions of 2026-11-21 (the profile and Bloom design).
+
+- **The profile photo uses `react-native-image-crop-picker` 0.52.0** (MIT; released 2026-09-29), builder's call. It is one library for all three things the photo needs: the photo library, the camera and a circular crop (`cropperCircleOverlay`), with the crop saved at 256 × 256 as a JPEG and handed back as base64, so the photo is kept as a `data:` URI in `kv`, out of backups like the covers. Its README requires 0.50.0 or later for the New Architecture; 0.52.0 is a TurboModule (codegen spec `RNCImageCropPickerSpec`) and needs no Expo. Its peers are only `react` and `react-native`. On iOS it uses TOCropViewController (pod 2.8.0); on Android, uCrop and the system photo picker, so Android asks for no photo permission. Other candidates: `react-native-image-picker` has no crop, so it would need a second library for it; `expo-image-picker` needs Expo. On iOS the data comes back in memory (`writeTempFile: false`), and the picker's temporary files are cleaned after each pick, so the data URI is the only copy.
+- **Permissions.** Taking a photo asks for the camera through the same `react-native-vision-camera` permission the ISBN and QR scanners use; when it was refused, an alert offers Open Settings, as the scanners do. iOS reuses `NSCameraUsageDescription`, with one sentence added for the photo, and gains `NSPhotoLibraryUsageDescription`. Android already declares `CAMERA`; the library's manifest adds the `IMAGE_CAPTURE` query and `WRITE_EXTERNAL_STORAGE` up to Android 10 (API 29) only, for the camera's file on those versions.
+- **The data model changes, at the user's request.** Each member's `profile` collection gains `symbol`, `colour` and `about`, written to every circle the way a rename writes `name`. Readers ignore names they don't know, so older and newer phones keep working together. The photo is never synced; the locked "profile pictures" out-of-scope line now reads "sending profile photos".
+- **Bloom replaces per-book unlock tokens** (user's call, 2026-11-21). 50 to start; each unspent 1.0.0 token becomes 20 Bloom (40 for better odds) once, under its milestone's key, so it is never paid again; spent tokens become 0-Bloom rows. `unlock_tokens` and `cover_unlocks` are only read, never deleted. Bloom is never sent over the mesh and can't be bought.
+- **Reading badges need no new mesh keys.** A member reads a circle book once their synced log of it has a session or a page; "I'm reading this" alone doesn't count until their first log.
+- **People rows keep opening the Person screen**, not the profile sheet (the sheet's View in People would lead back to it). The sheet opens from Chat, Members and check-in; admins reach it from the member action sheet's View profile, since their tap already opens that sheet. Opened from check-in, it has no "Reading in" section.
+- **No avatar on your own chat messages.** The spec lists your own chat bubbles among the places your photo shows; your messages have no sender line (as before), so the photo shows on Me and on your own rows (Members, the leaderboard, check-in, readers).
+- **The demo earns and costs nothing.** While Add demo circles runs, every earning it would make is kept at 0 Bloom under its usual key, its cover unlock is free, and the back-pay of one-time actions waits for the next launch, so the demo's circles, sessions and milestones are never paid, then or later.
+
+## SDK 0.32.0 to 0.34.0 (2026-11-21)
+
+Read against the 0.33.0 and 0.34.0 type definitions, README and native sources in the package. No SDK type the app uses changed or was removed, so `src/mesh/` needed no change.
+
+- **0.33.0 adds helpers the app does not use.** `requestMeshPermissions` and `requestMeshPermissionsForConfig` (Android runtime grants), `forScenario` presets, `parseProtocolEvent` and `looksLikeMeshAddress`. The app keeps its own `src/mesh/permissions.ts`, which also asks for the camera and notifications, and its own config; the SDK's `requestMeshPermissions` has the same name as ours, but `src/mesh/` imports ours from `./permissions`.
+- **Development warnings.** In `__DEV__` builds the SDK now logs once when a peer id is not an `off1…` address, when calls come in the wrong order around `start()` (such as a `setInterest` after `start()` that narrows interest), and for some transport diagnostics. They never block a call, and release builds stay quiet. The app's order (listeners, then `setInterest`, then `start()`) and its widening-only `setInterest` while running should raise none; a debug run on the phones confirms it.
+- **Fast links (0.34.0).** The `wifiDirect` slot gains `requestFastLink`, `closeFastLink`, a `fast_link_changed` event and a `fastLink` option (`off`, `requestedOnly` or `any`), which defaults to `any` on both platforms: the phone accepts a faster Wi-Fi link a peer asks for. The app never asks for one and does not set the option. The slot is on for Android only, so only two Android phones could form one, and the app's debug log shows any `fast_link_changed` through its `all` listener. If phone checks show unwanted links, set `fastLink: 'requestedOnly'` or `'off'`.
+- Internet and Nostr stay off and `enableTelemetry` is still never called.
+- Needs a phone check: nearby sync between the iPhone and the OnePlus on 0.34.0.
+
+## 0.10.0: the cover pull, the Me page, direct messages (2026-11-25)
+
+The user's requests of 2026-11-25 (the 0.10.0 plan for the cover pull, Me and Messages).
+
+- **The launch waits up to 8 s for the reading cover** (was 3 s), with the logo turning slowly meanwhile, so the cover is never missing when the reveal starts.
+- **The cover pull replaces the locked cards.** The book view no longer lists each locked edition; one sealed card opens a screen of up to five posters picked at random from the locked editions, plus a "Coming soon" poster kept for a cover by the Stoddle team. Each poster's rarity is drawn when the posters are laid out, and the unlock is given that same draw, so the odds are unchanged (`TIER_ODDS.normal`). Posters are sealed foil rather than blurred covers: showing a cover before it is opened would fetch it, which the Open Library rule allows only on an unlock.
+- **Me is a profile page; its settings moved behind a gear.** The groups of rows are on **Settings**. The circle stats stay on Me, under the shelf wheel. Lists you make yourself are new (migration 013): a name and its books, on this phone only, never synced.
+- **Direct messages to anyone nearby** (user's call, 2026-11-25; PR #14's spec suggested only circle mates or people who wrote first). They use the SDK's `sendMessage({ recipient, content, replyToMsg })` and `message_received` (read against the installed types: `MessageReceivedEvent.timestamp` is a number, normalized like group timestamps). Encryption stays at SDK defaults: keys are exchanged automatically when phones meet, and a message waits in the SDK's outbound queue until the session is ready. Still nearby only: internet and Nostr stay off. The body is the same chat envelope as circle chat, so quotes and spoilers work; plain text from another app shows as text. Stored in `messages` with `peer` set and an empty `room_id` (migration 014). Blocking writes `blocked_peers` (kept apart from `people`, so forgetting someone never unblocks them), drops their messages before they are stored, and calls the SDK's `blockUser`. Needs a two-phone check.
+
+## 0.10.0: onboarding, profiles and friends (2026-11-25)
+
+Built from the user's onboarding, profiles and friends design of 2026-11-25.
+
+- **All profiles share the phone's one mesh address.** The SDK runs one `default` profile per process, so up to 5 reader profiles (`Personal` plus up to 4 more) share one `off1…` address and one library. Choosing a different profile for a friend whose shared circles already see another profile warns `"⚠ {name} will know these are both you."`, and Profiles reminds you that all profiles share this phone.
+- **`@handle` is local until Offline ID.** Handles follow Offline ID username rules (`3–20` lowercase `a–z`, `0–9`, `_`, unique on this phone) and are saved in `profiles` and shared cards now, because `@offline-protocol/id-react-native` requires email or phone verification and a server (`registerUsername`). Claiming handles globally stays parked for after the TestFlight betas.
+- **Friend signals ride `sendDirect`.** `ask`, `yes`, `no`, `card`, `renew` and `end` messages travel as tagged JSON (`{ rc: 'friend', t, ... }`) over `MeshService.sendDirect`, adding no new `MeshService` method. `persistIncomingDirect` (`App.tsx` → `stores/friends.ts`) intercepts valid signals from unblocked peers before chat storage so they never show in chat; malformed or unknown signals fall through safely. If both phones send `ask`, the second phone starts the friendship immediately with its chosen days to avoid deadlock.
+- **Legacy `kv` migration without losing data.** On first launch of 0.10.0 (`migration 015` + `migrateKvProfile`), an existing `display_name` and its `profile_about`, `profile_picture`, `profile_symbol`, `profile_colour` and `profile_photo` move once into the `Personal` profile and every existing circle points at it, so upgrading phones never re-run onboarding or lose profile data. Photos still never leave the phone (`shareCard` sends only symbol or initials).
+- **Card display stays gated by circle or friendship.** Nearby strangers with no shared circle and no friendship stay name-only (`"Someone nearby"` + short address); showing cards to unconnected peers in range needs a BLE broadcast check on phones.
+
+## 0.11.0: circle backgrounds and circles with no book (2026-11-25)
+
+- **Backgrounds are bundled paintings, shared by number** (user's decision, 2026-11-25). Eight public-domain paintings ship in `assets/circles/`. An admin picks one; only its number goes in the room doc (`meta.background`). Nothing image-shaped goes over the mesh, so the rule that covers and photos never travel still holds. Photos people take can't be backgrounds. New paintings (later chosen by competitions, the user's idea) come with app versions and take new numbers; an older phone shows the circle's binding for a number it doesn't know.
+- **No SDK attachments.** Attachments are fetched from a named member who must be nearby to provide them; sharing a number needs none of that.
+- **A circle can have no book**, for chat and meetups only. Create circle has a **Read a book / Chat only** switch; a chat-only circle writes no `meta.book`, adds nothing to the library and has no Log pill. Admins can add a book later as before.
+- **Sharing with a circle goes in the giver's own member doc** (`p.<address>`, collection `shared`): members can't write the room doc, which admins own. Each item is small JSON: a quote or thought (text, page) or a cover's Open Library id. Each phone keeps what arrives in `circle_shared` (migration 017), so it stays after the giver leaves; it goes when this phone leaves the circle.
+- **A shared cover travels as its Open Library cover id**, and each member's phone fetches that one image by its id, the same Open Library call as a cover unlock, only when the Internet setting allows (Always, or Get cover under Ask each time). It then wins over the ISBN cover. Photos people take never travel.
+- **Owned** (migration 016) stays on the phone: a scanned book starts owned, a cover photographed with the camera makes it owned, and the Edit menu switches it.
+
+## 0.11.1: placed paintings, no Log intro (2026-11-26)
+
+- **The painting's place in each view is shared** (user's decision, 2026-11-26). The admin drags the painting into place in the picker's three previews (Reading now, the card on Circles, the chat's header); the place travels in the room doc as `meta.background_place`, a short text value of whole percents (`"50,40;50,50;50,30"`, `domain/paintingPlace.ts`). Choosing another painting deletes it, so the new one starts centred. A phone before 0.11.1 ignores the key and shows the painting centred.
+- **Reading now's painting is sharp** (user's request): no blur. It reaches from the top of the screen to the bend under Reading now, under a paper wash (`theme.painting.wash`) and fading into the paper at its sides and foot (`theme.painting.feather`), so text over it reads. It still comes only from a circle the middle book is read in.
+- **No Log intro** (user's request): the launch waits for Reading now's covers to load and shows them in place.
+- **Profile pictures are emojis** (user's pick, 2026-11-26): ten names (`book, owl, cat, moon, flame, wave, tea, blossom, rocket, headphones`) travel in the same `symbol` field as before; each phone draws the emoji in its own font. Older line symbols are read as the nearest emoji. A phone before 0.11.1 doesn't know the new names and shows initials until it updates.
+- **The accent followed the profile** (user's decision, 2026-11-26). Replaced on 2026-12-01: see "No accent to pick" below.
+
+## 0.12.0: People as the hub, friends by code, Visible nearby, the bell, gems (2026-11-26)
+
+- **What leaves the phone, reviewed (user's request).** The app broadcasts nothing to every phone in range: strangers learn only the `off1…` address, through the SDK's own discovery. Direct messages and friend signals go to one person, encrypted; friend signals carry your card (name, handle, emoji, colour, and the fields you switched on), never your photo or Bloom. Connection requests also carry your display name, and an admin's invite carries the circle's name, to someone who isn't a member yet. Circle data goes only to members. SPEC M6's "only to nearby circle members" has been wrong since direct messages (0.10.0); it now reads "to the nearby people you choose".
+- **Visible nearby (user's choice, off by default).** The one new thing that leaves the phone. While it is on, each phone that comes into range (`neighbor_seen`) and doesn't know you yet (no friendship, no shared circle, not blocked) gets one direct message at most every 10 minutes: `{ rc: 'hello', v: 1, name, symbol, colour, at }`, using the profile chosen in Settings (default: the active one). Received hellos are kept only while yours is on (reciprocal), in new `people` columns `nearby_name`, `nearby_symbol`, `nearby_colour` and `nearby_at` (migration 018), apart from `name`, and are wiped when you switch it off. A hello is never stored as chat: `takeHello` (`stores/hello.ts`) takes it first in `App.tsx`'s direct sink, before friend signals.
+- **The SDK has no message expiry.** `SendMessageParams` (0.34.0) has `recipient`, `content`, `priority`, `replyToMsg`, `contentType`, `replyContext`, `mediaMetadata`, `forwardInfo` and `appId`; nothing for a time to live. A hello is sent only straight after `neighbor_seen`, and the receiver drops one older than 10 minutes (or more than a minute in the future), so one that waited in the queue for a phone that had left is ignored.
+- **Friends without a circle, by code.** The personal QR code (`readingcircle:<off1…>`, unchanged then, so old codes worked; `stoddle:<off1…>` since the rename) now opens Add friend, Message or Invite to a circle (People → Scan a code). The friend ask still travels as a direct message, so it reaches them when the phones are near. `useCircle.invite` takes an optional circle id so People can invite into a circle that isn't open.
+- **Notices.** The bell on Log and People's "Waiting for you" read one list built on the phone from what it already knows (`domain/notices.ts`); nothing new is sent. Seen ids are kept in `notice_seen` (migration 019, wiped by Reset this phone). Meetup changes are noticed by a fingerprint of title, place, start, end and cancelled. Friendships and Bloom from before the first 0.12.0 launch (`kv` `notices_since`) are not news. Unread conversations and Bloom are in the bell only.
+- **Screen actions are gems (user's rule).** Header buttons and "Create…" rows moved onto the dial as each screen's gems; Circle chat keeps its Info button, since the dial hides in chats. `useDialPageGems` treats a screen with no navigation listeners (tests) as focused.
+- **The new logo.** `assets/brand/logo.png` is the user's new art; the icons show it whole (paper disc, brushed border, black), and the app and launch screens keep the readers alone, cut from it. Android's adaptive icon background is now black in both modes.
+
+## 0.13.0: the Log reading page, new words, the phone's dictionary (2026-11-27)
+
+- **No page dial (user's decision).** The dial "is not working" and the sheet "looks very off". Pages and minutes are typed again, on the number pad, which this reverses from 0.9.3 build 16. `PageDial` and `LogSheet` are gone; the minutes wheel (`WheelPicker`) stays in `src/ui` for now but nothing uses it.
+- **Log reading opens in place.** It is no longer part of Log: `MainTabs` mounts `LogPage` once over the tabs, opened by `openLogFor(bookId, { from, as })` (`stores/logPage.ts`), so the book view, Home, Circle and Chat open it where you are. Log's `openSheet` route param is gone. A book without a page count now opens Log reading with the total field ready, instead of going to Edit book.
+- **The total pages are edited on the page**, through `useLibrary.editBook`, which refuses a total below the page reached, so no session is lost.
+- **Words (user's decision: one list per book).** `book_words` (migration 020): id, book, word, meaning, page, created. Kept on the phone, never sent to a circle. Deleting the book deletes its words.
+- **Looking a word up (user's decision 2026-11-27: the phone's dictionary and a web search).** A local native module, `modules/dictionary` (autolinked in `react-native.config.js`): iOS `UIReferenceLibraryViewController` (on the phone, offline) and `SFSafariViewController`; Android `ACTION_PROCESS_TEXT` to a dictionary app on the phone (with a `<queries>` entry) and `ACTION_VIEW` to the browser. The app itself makes no internet call: **Search the web** hands `https://www.google.com/search?q=define <word>` to Safari or the browser, only when the reader taps it, so the word reaches Google from the browser. CLAUDE.md and SPEC say so.
+- **The pace** uses the existing `speed` (median pages an hour this week, sessions of 5 minutes or more) and a new `minutesLeft`.
+
+## 0.14.0: Log reading full screen, wheels, dial gems (2026-11-27)
+
+- **Wheels again (user's decision 2026-11-27).** The page you reached and the minutes are turned on `WheelPicker` drums with haptics, side by side; the keyboard is left only for the total pages, notes and a word to look up. This reverses 0.13.0's typed fields.
+- **The nav dial over an overlay.** `MainTabs` mounts `LogPage` inside the tab bar slot, just before the dial, so the dial draws over it. The dial's page gems are now a stack (`dialPageGems.tsx`): the Log page pushes its own with `useSetPageGems` and hands the screen's back on close. `stores/logPage.ts` has a `leave` guard the dial calls before going to a tab.
+- **Looked-up words are kept (user's decision 2026-11-27).** Look up on the Log page adds the word to the book's words on the wheel's page before opening the dictionary; nothing new leaves the phone.
+
+## 0.15.0: the Log reading screen reworked (2026-11-28)
+
+- **Sideways wheels (user's decision).** `WheelPicker` is horizontal: five slots, drawn no further. The old drum formula brought far rows back into the middle. Tapping the middle number types it, so the keyboard is back for pages and minutes when wanted. This replaces 0.14.0's upright drums.
+- **What the reading timer counts (user's decision).** The Log screen showing, the phone locked from it, and apps opened from it. Minimized, or in an app you switched to, it doesn't. The rules are in `domain/readingTimer.ts`; a gap away is judged on return. The screen is not kept awake.
+- **Telling a lock apart** needs native code (`RCPhoneLock` in `modules/dictionary`). iOS only offers data protection (`UIApplicationProtectedDataWillBecomeUnavailable`, about 10 s after locking, heard inside a short background task), so it needs a passcode required at once; without one, locked time doesn't count and the page says so. Public APIs only. Known edge: lock, unlock straight into another app, then return, and the whole gap may count. On Android, a screen off at pause or within 2 s of it is a lock.
+- **The session stays (user's decision).** A page with typing or a timer is minimized, still mounted, by a tab, a swipe down or Android back; Cancel discards. Typed fields don't survive the app being closed; the timer does. The way back is a gem **beside** the dial (`SessionGem.tsx`) with a gilt ring and a minutes badge, not a gem in the tabs' fan or a ring round the dial, which keeps it one tap away and apart from the secondary rings. **Since 1.0.0 (user, 2026-12-02)** the gem is gone: the dial itself shows ⏸ and a tap returns, a hold opens the tabs; the typed fields now survive the app being closed (`stores/logDraft.ts`).
+- **Timed Bloom (user's decision):** 1 per 10 timed minutes (never more than the minutes saved), 10 a day, inside the everyday 40, new sessions only.
+- **A second font (user's decision, 2026-11-28).** UnifrakturMaguntia sets the onboarding titles and Log's logo Easter egg; Literata still sets everything else. This changes 0.9.2's "one font". The file is Google Fonts' `UnifrakturMaguntia-Book.ttf`, unmodified, renamed to its PostScript name; its name is reserved under the OFL, so it must not be subset or edited.
+
+## 0.16.0: export your data (2026-11-28)
+
+- **Export your data (user's decision).** Settings → Reading → Export your data saves one file through the system's Save dialog (`saveDocuments` from `@react-native-documents/picker`, already a dependency, so no new library). The text is written first to a cache file by `RCExportFile` in `modules/dictionary` (the caches are out of backups) and removed after. The file goes only where the reader saves it, which may be a cloud drive; the app sends nothing. This is the one way app data leaves the phone other than to nearby people.
+- **Three formats (user's decision).** The Stoddle export, a JSON file (`format: "reading-circle-export"`, version 1; `"stoddle-export"` since the rename), is named for the app (user, 2026-11-28). Goodreads and StoryGraph get CSV files in each site's own export layout; both read back through our own import, which the tests check. Goodreads has whole stars and one read date, so half stars round up and only the latest read is dated; Reading next goes on `to-read` with an `up-next` shelf, Didn't finish on a `did-not-finish` shelf. StoryGraph keeps every read, quarter stars, and lists as tags. Sessions, notes, quotes and words have no place in either CSV.
+- **What a Stoddle export holds (user's decision).** The library and the reader's own profiles, never other people: books, earlier reads, sessions with notes and quotes, lists, words, covers, details, edition lists, unlocked covers, the Bloom ledger, the yearly goal, and the profiles the reader picks (the active one by default, photo included). Books, lists, words and Bloom belong to the phone, not to a profile, so they are always in it. Circles, chats, messages, friends, people seen nearby, circle links and addresses are left out. Bloom rows whose key names a circle, a message or a person (`chat:`, `circle_create:`, `circle_join:`, `nearby:`) keep a one-way hash of the key, with no reference, so a restore can tell them apart without the file naming anyone.
+- **Restore only adds (user's decision).** Import a library takes the Stoddle export too. A book new to the phone comes in whole under its own id. A book already here (same id, import key, ISBN, or title and author) keeps its own pile, dates, rating and review, gets the file's rating, review, page count, ISBN, owned mark, cover and details only where it has none, and gets the file's sessions (by id), earlier reads, words (by id), list places and unlocked covers that it lacks, under the phone's id; its page count grows if a restored session goes past it. Lists come by id, Bloom rows by key, the yearly goal only when the phone has none, and profiles by id up to five, with a handle made free if taken (since 2026-11-30 also a label and a colour, and the reader's choice of main profile, below). A merged book in a circle sends the circle its new sessions, without their notes, as any logged session does. It is one transaction: all or nothing. Restoring the same file again adds nothing. A Bloom row restored under a hashed key can be earned again on the new phone for the same person or circle.
+
+## Main profile, and second-ring picks (2026-11-30)
+
+- **The main profile can change (user's request).** Before, the first profile was the one made at setup, for good, and it couldn't be deleted. After export, reset, setup and restore, that left the new "Personal" stuck beside the old one. Any profile can now be made main from its page. Circles with no profile chosen followed the first one, so they are given the old main by name first: choosing a main never changes what others see.
+- **A restore asks which profile is main (user's decision).** Both are kept and the other is renamed "Personal 2"; the user didn't want the setup profile removed or replaced for them. This is the one thing a restore changes on the phone, with the label, `@handle` and colour that would otherwise be on two profiles (before this, a restore could give two profiles one colour). A profile a circle or friend sees keeps its `@handle` and colour.
+- **A tab's stack is not in the navigation state until something navigates inside it.** `@react-navigation/core` 7.5 skips the first state report of a navigator mounted after the container (a lazy tab). The dial looked for a tab's gems through `route.state`, so right after launch a second-ring pick opened the tab and did nothing. It now also lists gems by tab (`dialTabLayout`). The tabs stay lazy: preloading them doesn't make the state appear. The old dial tests faked the state; `NavDialTabs.test.tsx` runs the real navigators.
+
+## Bloom redrawn, Bloom on the dial, and a way back (2026-11-30)
+
+- **Bloom page (user's decision).** One page with short lists over a full-screen moving gradient, text in bubbles; View more opens its own page. Not chosen: three tabs, tiles, expanding in place. The four empty animation slots are gone. History's page shows every row (before, the latest 50).
+- **Dial signal (user's decision).** The dial's face shows the flower and the amount while a gradient glows out of it, replacing the "+5 Bloom" pill. Not chosen: a ring sweep, petals, a glow with no number. The dial shows only the number; the welcome's words are announced to screen readers and are in History as "Welcome" and the token rows.
+- **Where Bloom opens.** In Log's stack from a book and from Notifications, in Me's from Me and Settings, so back returns to where you were.
+- **A way back from every link.** `@react-navigation/core` makes a nested `navigate` into an unmounted navigator its only route unless `initial: false` is passed, so a linked page had no back arrow and its tab couldn't pop. Every jump into a tab now goes through `nested()` or `goTo`, and a test refuses the bare form.
+- **Screens the book view opens draw their own way back.** The book view is a modal, and native-stack makes every screen pushed after a modal one too; on iPhone such a screen's header has no back button, and a plain `card` there would sit behind the modal. Bloom's pages draw their own Back (and, from Log's stack, present as the book view does); Edit book, which had only a swipe down since 1.0.0's book view, has Back in its header. Found in review; not yet seen on a phone.
+- **Edit book opens as Bloom does (2026-12-02).** A header Back wasn't enough: left to native-stack, Edit book opened over the book view as an iPhone sheet that came up blank and covered the dial, so Shelf and the other tabs couldn't be reached (user's report). It now opens with `EDIT_BOOK_OPTIONS` (`containedTransparentModal`, fade, no system header) from the book view and from Log alike, and draws its own title and Back, which also stay when the book is gone.
+- **No demo change.** The demo earns and costs nothing (2026-11-21), so it can't make history or play the signal.
+
+## Empty library and Stoddle picks (2026-11-28)
+
+- **Three ways in (user's request).** Log's empty library is the first screen after onboarding. It offers Scan your first book, Import a library and Add Stoddle picks, with Or type a book in as a text link. This breaks DESIGN's "at most one button" for empty states, on this screen only; the buttons now stack `spacing.sm` apart, where before they touched.
+- **Stoddle picks (user's decision).** A starter set bundled in `src/domain/picks.ts`, added onto Want to read through the import path (`planImport`), so a book already in the library is skipped. The list is a placeholder (six public-domain classics) until the user picks the real set before launch. Picks have no ISBN, so no lookup runs for them; their covers and page counts come later through the usual consented lookup. They pay no Bloom, unlike an import: they are suggestions, not books read, and removing and re-adding them would otherwise farm points.
+
+## Prompts and errors as iOS writes them (2026-11-30)
+
+- **Apple's guidelines (user's request).** Permission questions and unexpected problems are system alerts; confirmations of something just tapped, and menus, are the bottom sheet. Alert, sheet and menu buttons are in Title Case while pages stay in sentence case, so one action can read "Log Reading" in a menu and "Log reading" on a page. The rules are in `docs/DESIGN.md`.
+- **Red confirmations.** Apple's Alerts page keeps the destructive style for actions the reader didn't choose. The confirmation sheet's button stays red, as Apple's own apps draw Delete there.
+- **Keep Meetup** replaces Cancel on the cancel-meetup sheet.
+- **Don't Allow (user's decision)** answers once. Unlike an iOS system permission it isn't remembered; Never is chosen in Settings.
+- **Name (user's decision).** Prompts use the app's own name, as iOS does: "Stoddle" since the rename (2026-12-01). "The Stoddle team" makes the covers kept for the team poster.
+- **Spec wording.** The spec quotes "That's very fast, save anyway?"; the alert now reads "Save This Session?", then the pages and minutes "is very fast."
+- **Purpose strings.** The React Native template's empty `NSLocationWhenInUseUsageDescription` is removed: the app asks for Bluetooth and the camera, and no CoreLocation use was found in the mesh SDK. Not yet confirmed on a phone (check 128).
+
+## Messages tab (user's decision 2026-11-30)
+
+Not in the spec. The People tab becomes **Messages**: one inbox with filters (All, Unread, Direct, Circles), every circle in it even before its first message, a strip ending in Add friend with See all, and a New message screen that holds the old People list in sections, with a Nearby tab. The dial gem's stored id stays `people` (it is in `kv` and Bloom keys); only the route is `Messages`.
+
+Circle rows and circle chats wear the circle's cloth as a second accent, by the user's decision. This is a deliberate exception to one accent per screen: the cloth tones are the AA-checked accents in `theme.ts`, used through `clothTone` and `ThemeChoiceProvider`.
+
+## Settings laid out like iPhone Settings (user's decision 2026-12-01)
+
+ Spec F8 was added for it.
+
+- **Reset this phone moved** from Privacy & data (now Privacy & Security) to General → Reset, beside the new Reset settings.
+- **Notification choices before notifications (user's decision).** The switches save to `kv` (`notification_prefs`). Sending came next: see "Notifications" below.
+- **Opening tab.** Saved with the look (`opening_tab`), so it is known before the tabs mount; `App` now holds the tabs back until the saved look and gems are read, because the tab navigator reads its first tab only once. On another tab the launch doesn't wait for Log's covers.
+- **Fixed:** Reset this phone left Visible nearby on in memory until the app was restarted.
+
+
+## Notifications: the library
+
+- **`react-native-notify-kit` 10.10.2, pinned.** `@notifee/react-native` is archived (last release December 2024); this is its maintained fork, with one maintainer.
+- **It contains download code.** Read on 2026-12-01: iOS fetches remote attachments (`NSURLSession`), and Android loads remote icons and pictures (Fresco). Both run only for a notification that carries a web address. No analytics, Firebase or other network use was found. The user accepted it on condition that the app never passes an address: `src/notify/` is its only importer, and `__tests__/notify/NotifyKitNotifier.test.ts` checks the fields. Read a new version the same way before changing the pin.
+- **Permissions removed from its manifest:** `SCHEDULE_EXACT_ALARM`, `ACCESS_NOTIFICATION_POLICY` and `RECEIVE_BOOT_COMPLETED`. Reminders are inexact, so a few minutes late. On Android, after the phone restarts, they come back only once the app has been opened.
+
+## Notifications: listening in the background
+
+- **The SDK's Android notification is patched** (`patches/`, applied by `postinstall`). Its words are fixed in `MeshForegroundService.kt`; the patch changes the channel's name and description, the title, the text and the Stop button's label, and makes a tap open the app. Behaviour is unchanged. patch-package warns when the SDK version moves: check the patch at every upgrade.
+- **Importance stays Low,** not Minimum: Android raises a foreground service's channel. It is silent and shows a small status bar icon.
+- **Stop listening** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before.
+- **The wake after a kill is opted into** (`com.offlineprotocol.MESH_WAKE_ENABLED`, `registerMeshWakeTask` in `index.js`). Every store attaches when `App.tsx` is imported, so a message is stored before `start()`, as the SDK requires. With no screen, Android's permissions are checked, not requested.
+- **iOS gets no such wake.** React Native starts in `SceneDelegate`, which a background Bluetooth relaunch never runs. Alerts come while the app is open or suspended, not after iOS or the reader has closed it. No `BGAppRefreshTask`: it needs native code and can receive nothing unless a phone happens to be near.
+- **With the switch off,** the app stops the mesh on leaving the screen and starts it on returning, so circle sync pauses too.
+
+## Themes (user's decision 2026-12-01)
+
+ Not in the spec; the user asked for it.
+
+- **Five whole themes, no colour editing** (user's choice): Old book, Sky, Mauve, Sage and Lavender. The values and what each changes are in `docs/DESIGN.md`, "Themes".
+- **Kept on this phone only** (`look_theme`). Reset settings and Reset this phone go back to Old book. Nothing about it goes over the mesh or into an export.
+- **Each theme has its own accent;** none is picked (see "No accent to pick").
+
+## No accent to pick (user's decision 2026-12-01)
+
+- **The accent is no longer a choice.** Each theme has its own, and Old book's is buckram. `look_accent` is no longer read; the eight accent palettes stay for circle cloths (`paletteFor(..., cloth)`).
+- **The profile colour is the picture's.** It is the circle behind a profile's emoji or initials, picked in profile settings (the profile editor, Picture, onboarding's Look), unique among your profiles, and sent to circles, friends and Visible nearby as before. It colours nothing else of the app's own.
+
+## Shelf, and tabs on Log reading and the book view (user's decision 2026-12-01)
+
+- **The Log tab is called Shelf.** Only the name on screen changes (`tabLabel`); the route stays `Log`, so the saved opening tab, notifications and links work as before. The spec and older docs still say Log. "Log reading" keeps its name.
+- **Log reading and the book view use tabs** for words, quotes and notes (plus Cover in the book view). Long lists show three and open in place.
+- **The Bloom pulse** is one soft circle in the theme's colour, replacing the pink-to-gold gradient and the earlier "random colour" note. The +N on the dial stays.
+
+## Name: Stoddle (user's decision 2026-12-01)
+
+- **The app is Stoddle.** Every screen, prompt, notification, export file and doc says Stoddle; the earlier name and its publisher are no longer mentioned. README and About carry "Offline Book Club & Reading Log". The name and logo are reserved, naming no owner (`TRADEMARKS.md`). Lowercase "reading circle" stays as an ordinary noun (a circle's default name), and circles keep their name.
+- **New IDs (user's decision).** The iOS bundle ID, Android applicationId and the mesh SDK `appId` are `com.dankat.stoddle`. The Xcode project, target and scheme, the React Native module and the Android root project are `Stoddle`; the native module is `stoddle-dictionary` (`com.dankat.stoddle.dictionary`). Stoddle installs as a new app beside builds with the old ID and doesn't see them on the mesh.
+- **Storage.** The database is `Library/Stoddle/stoddle.db` on iOS and `stoddle.db` on Android. A new app ID starts with no data, so there is no migration.
+- **Codes.** QR codes start `stoddle:` (people), `stoddle:circle:` (circles), and join requests `stoddle-join:`. Old codes aren't read: old builds can't reach Stoddle on the mesh anyway.
+- **Exports.** New exports are `Stoddle export <date>.json` with `format: "stoddle-export"`. Import still restores `reading-circle-export` files (`LEGACY_EXPORT_FORMAT_IDS`), so a library moves from an old build by Export there and Import here.
+- **Kept.** The two-letter `rc` tag in friend and hello messages is an opaque wire key, not a name, and stays. The GitHub repository keeps its name until the public repository is made.
+
+## Header: no bar, a faint top veil (2026-12-02)
+
+- **No bar anywhere (user's rule).** The blur bar of 0.16.0 read as a near-white block on an iPhone 13, hid the status bar text and cut paintings off below it. Stack headers are now see-through on both platforms: the title and buttons float, and a picture runs to the very top. Forms and cameras keep a header the colour of the page, with no border, so it reads as no bar.
+- **One faint veil.** `TopFade` is drawn once above the navigator (`App.tsx`): paper at about half strength behind the status bar, thinning to nothing just below it, so the clock and battery stay readable over a picture or scrolled text. It replaces the per-screen fades in `Screen` and Log.
+- **Android makes the room itself (2026-12-03).** `contentInsetAdjustmentBehavior` is iOS only, so screens under a see-through header scroll with `ui/PageScroll.tsx`, which adds the header's height on Android.
+- **Status bar text** is set by the native stack (`statusBarStyle`), because the app's status bar follows the view controller; RN's `<StatusBar>` alone did not change it.
+- **Circle chat** floats its header over the circle's painting, which now starts at the top of the screen; the thread's keyboard offset drops the header height (`ChatThread` `floating`). Not yet seen on a phone.
+- **Circle info's cloth runs to the top** (user's decision): the strip of books and the title page share one block of the binding's cloth that rises behind the bar to the screen's top edge; the title, Back and status bar turn to a fresh page over it.
+
+## Lending (user's decisions 2026-12-01 and 2026-12-02)
+
+- **A friend can borrow a book you own.** Only a scanned, owned edition can be lent, only to an active friend, and both phones keep the loan (`loans` table, migration 021).
+- **Owned travels with a lend.** The spec said `books.owned` is never replicated. A lend sends the friend the book's details (title, author, pages, ISBN, edition year and publisher, Open Library cover id), the loan's state and Return by; the borrower sends back their progress (page, pages, pile, last read). Signals are direct messages (`{rc:'loan', …}`, `domain/loans.ts`), never shown as chat, resent when the two meet.
+- **One attachment over the mesh (changes a locked decision).** v1 sent no attachments. The lent edition's cover JPEG goes phone to phone with the SDK's `sendFile` (`MeshService.sendFile`), with a progress bar for the lender. Only the scanned edition's cover travels, never an unlocked or worn one. If it doesn't arrive, the borrower's phone fetches it by cover id from Open Library, only online and with Internet set to Always Allow; otherwise the cloth cover shows.
+- **Give back** sends only what the borrower ticks (rating, review, quotes, notes, words; all off). It shows on the lender's book as "From <name>", read only, outside their own stats and Bloom.
+- **Exports** carry loans without the friend's address (user's decision 2026-12-02); a restored loan is history and never syncs.
+- **Reminders** are local: the lender 3 days and the borrower 7 days before Return by, at 10:00. None after; no "overdue".
+
+## Sub-gems wait for a hold (user's decision 2026-12-03)
+
+- Since 0.15.0 the open dial put the open screen's sub-gems on the outer ring at once, and resting the thumb on any tab swapped in that tab's ring. Now the fan opens with no outer ring. Resting the thumb on a tab's gem for 0.33 s (`SUB_GEM_HOLD_MS`; 0.75 s until the user shortened it on 2026-12-04), or long-pressing it in the tapped-open fan, brings its sub-gems out with a firm haptic; the open tab works the same way. Once one ring is out, sliding onto another tab shows that tab's at once, with the usual tick, until the fan closes.
+- Before a hold, lifting anywhere beyond a tab picks the tab, since there is no ring to pick from.
+- Screen readers get a "Show <tab> gems" action on each tab's gem in the open fan; the dial's per-gem actions are unchanged.
+- The gems resting round the closed dial are unchanged: they rest for five seconds, hide on scroll down and come back on scroll up.
+
+## Log reading disc: tinted rings and an arced button row (user's decision 2026-12-03)
+
+- The two rings are the accent over the leaf at two strengths (`discRings` in `theme.ts`), not `buckramSoft`, which outside Old book is the theme's Welcome colour. Each has a soft shade drawn as arcs, so iOS and Android match.
+- The disc grows from about 18% of an iPhone 13 to about 22% (24% on an SE), still under the quarter limit, and the buttons drop along the rings' curve. This replaces the flat row and the wide ▶ Start reading pill of the 2026-12-02 design: the button is round, with its words under it.
+
+
+## Sync and permissions, hardened (user's decisions 2026-12-03)
+
+- **Refusing Bluetooth no longer blocks the app.** SPEC's startup step 1 ("if Bluetooth is denied, show a screen explaining the app cannot sync without it") is replaced: the library is the app's first use, so the full-screen `BluetoothDeniedScreen` is gone. Onboarding's Permissions step says so once in the phone's own alert and goes on, `completeOnboarding` saves the profile whether or not sync started, and the sync line, the dialog on a nearby action and Settings → Permissions & Sync lead back to it.
+- **The sync check owns restarts.** `OfflineMeshService` no longer restarts itself on return to the foreground (`reconcile`) and no longer stops wanting sync after a refusal. `stores/syncHealth.ts` reads access, the radio and the connection while the app is in front (on return, every 10 s, and on iOS's Bluetooth diagnostics), starts sync once access is allowed, retries a failed start after 2, 5, 15, 30 then 60 s, and restarts a mesh that stopped by itself. It leaves an idle mesh (paused by Listen in the background) and the background alone; `keepMeshUp` in `stores/events.ts` still retries during a meetup in the background.
+- **Bluetooth's state.** The SDK reports the radio only through `isBluetoothEnabled()` (an instance is needed; null before the first start) and, on iOS, untyped `diagnostic` events ("Central manager state changed", "powered off", "unauthorized"), which become the app's `bluetooth_changed`. Android has no event, so the check polls. iOS reports refused access as "not enabled" too, so the app calls the radio off only when access is allowed.
+- **Turning Bluetooth on.** Android: the SDK's `requestEnableBluetooth()` throws when its context isn't an Activity, so the app falls back to Android's own `ACTION_REQUEST_ENABLE` intent, then the Bluetooth settings page. iOS has no public way to turn the radio on or open its Bluetooth page, so the dialog there says to use Control Centre and has OK only (the SDK's `ShowPowerAlert` also makes iOS ask on its own).
+- **Permission states.** `react-native-permissions` says DENIED for "can ask again" (on iOS: not asked yet) and BLOCKED for "only Settings can change it"; the app keeps the two apart (`askable`, `blocked`) so a tap shows the phone's prompt when it can and Open Settings when it can't.
+- **One dialog for nearby actions** (the phone's own alert, as DESIGN.md asks for access that is off). In-person actions (invite by code, join a circle, add a friend, meetup check-in) stop on Not Now; messages, loans and give-backs wait and go later, so they go on and each problem shows once per visit.
+- **Internet errors by cause.** A failed lookup is sorted from what the request threw (too slow, Open Library's answer, no request possible), with no extra request: NetInfo's reachability pings stay off. iOS can switch off mobile data per app, which looks like "connected" but fails; on mobile data the message points to Settings.
+- **iPhone only, portrait** (user, 2026-12-03): `TARGETED_DEVICE_FAMILY = 1` and no iPad orientation key. The test that checked the plist had failed on `main` because of the iPad key.
+
+## Missing covers (user's decision 2026-12-04)
+
+- **No book should keep the plain binding when Open Library has its cover.** Before, a library book's cover was fetched once, when it was added, and its cover id was not kept; a failed or later cover never came. Now a book with no cover is looked up again: by its ISBN, or title and author, in the same search the details use (which now also asks for `cover_i`), then by the cover id it finds (the work's, else one of the first three edition covers).
+- **When.** With Always Allow: on Shelf, when the phone comes back online, and when the app comes to the front. With Ask Each Time: one question on Shelf per launch (`missingCoversConsent`). With Never: nothing. Each book is tried once per launch, and again after coming back online; an unreachable Open Library ends the run. The book view's details lookup also fills a missing cover with the cover id it already gets.
+- **Never replaces a cover.** A cover the book has, including a photo taken while the lookup ran, stays. A cover the reader takes off in Edit Book is not fetched back in that launch (there is no stored "no cover" choice, so a later launch may find it again). Stoddle picks keep their own cover fetch.
+
+## Covers everywhere (user's decisions 2026-12-05)
+
+- **Covers are fetched by themselves unless Internet is Never.** Ask Each Time no longer asks before a cover: missing library covers, Stoddle picks, a lent book's cover and circle covers are looked up on Shelf, on coming back online and on coming to the front, under Ask Each Time as under Always Allow. Ask Each Time still asks before a book's details and editions. Never sends nothing. This replaces the one question per launch of "Missing covers" above.
+- **The binding is the last resort.** Every book with no cover is looked up (ISBN, else title and author). A cover the reader removed in Edit Book is remembered on the book and not fetched back.
+- **Open Library is told who asks.** Requests carry `User-Agent: Stoddle/<version>`, with no link, email or personal data, and API calls are at least 400 ms apart (Open Library allows 3 a second to an identified app). No key or sign-in exists or is needed.
+- **Circle covers travel over the mesh**: SDK data attachments, sent only to that circle's members. This lifts SPEC's "a lent book's cover is the one exception" for circle books' covers; profile photos still stay on the phone. SDK types win over the plan: `fetchAttachment` is refused for group spaces, so each phone names a holder with `fetchAttachmentFrom` and tries the next itself. The chosen cover is the newest one chosen, not an admin's first, so a cover shared on purpose takes over. Shared covers are keyed per circle book (`cover.<bookId>`); the old single `cover` key still reads.
+
+## Covers page (user's decisions 2026-12-05)
+
+- **Settings → Reading → Covers.** It counts your books with a cover and those still showing their binding (Stoddle picks left out, as their covers have their own fetch). **Find missing covers** looks every coverless book up now, even one already tried in this launch. With Never it is off and says so; offline it says so and sends nothing. Reading's Covers row shows "N of M".
+- **Shelf keeps trying.** Each time Shelf opens, books that found nothing are looked up again, but not one tried less than ten minutes ago (`COVER_RETRY_MS`), so Open Library isn't asked over and over. This replaces "once per launch" in "Missing covers".
+- **Bring back removed covers.** Covers taken off in Edit Book still stay off by default. When any are, the Covers page offers Bring back removed covers: after a confirm it forgets every removed mark and looks those books up with the rest.
+- No new internet call: the same cover lookup through `src/data/bookLookup.ts`. A cover a book already has is never replaced.
+
+## Mist behind the dial (user's decisions 2026-12-07)
+
+- **A soft dome of mist sets the dial apart.** It is the page's own colour, tallest round the dial (162 pt on an iPhone 13, 122 pt at the sides), thick at the bottom edge (about 1% shows through) and thinning all the way up. The sides are that high so the mist can sit behind a button at the left and right in a later version; no such buttons are built. It shows and hides with the dial. This replaces "nothing behind the dial".
+- **It clears at the speed of the scroll**, up or down: all of it over 120 pt. It starts to gather 0.3 s after the page stops and takes 6 s (user's choice), wisp by wisp from the bottom. A first version that slid up as one solid bank was turned down on the phone as a bar.
+- **Pages end 24 pt higher** (`dialInset`), so their last row is clear of it.
+- **No new package.** Five layers from `scripts/make-mist.mjs`, tinted to the theme and moved with Reanimated. With Reduce Motion they only fade.
+- **Lending pages end above the dial.** Pick a book, the scan questions and Lend to left no room for it, so their last button could sit under it.
+
+## Numbers down the dial (user's decisions 2026-12-07)
+
+- **Each notification counts once, on the tab where it opens** (`noticeTab`). Shelf and its bell count Bloom and unlocked covers; the bell's list still shows everything. Unread chat in every circle counts on Circles, not just the open circle's, and no longer on Messages. Me can now have a number: friends to review.
+- **The number moves with you.** While a tab's gems are out, what one of them holds shows on that gem and not on the tab. Messages' gems hold nothing, so its number stays. A number hides the timer's or meetup's dot; the dot is back when the number moves on.
+- **A tab that isn't on the dial** (hidden, or Events before it is earned) counts on the bell.
+- **The closed dial keeps its dot**, and shows it on Shelf too once the bell has tucked away with something on it.
+- **Leaving Events or a meetup marks its news seen**, as leaving the bell and Messages already did.
+
+## Source code link (user's decision 2026-12-14)
+
+- **Settings → General → About → Source code** (GitHub) hands the public repository's address, `SOURCE_URL` in `src/config.ts`, to the browser when the reader taps it, as Words → Search the web does. The app itself sends nothing, and the address is never put in a request header. The AGPL asks that the source of every shipped build be public; this row is where a reader finds it. The repository is `tanay-o/Stoddle` for now; if it moves to an organisation, GitHub's redirect keeps older builds' link working, and `SOURCE_URL` changes with the next build.

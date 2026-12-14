@@ -1,0 +1,582 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Reading what Open Library says about an ISBN. The request itself lives in `data/bookLookup.ts`. */
+import { isObject } from './docJson';
+
+export interface FoundBook {
+  title: string;
+  author: string;
+  /** Null when Open Library doesn't know the page count. */
+  totalPages: number | null;
+  /** Open Library's id for the cover image, or null when it has none. */
+  coverId: number | null;
+  /**
+   * Found by the title alone, after nothing matched the title and author together (0.11.0): the
+   * author may differ, so it is shown to be checked.
+   */
+  titleOnly?: true;
+}
+
+/** Lower case, accents and punctuation gone, a leading article dropped, single spaces. */
+function plain(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(the|a|an) /, '');
+}
+
+/** The title before any subtitle (after a colon, a dash or brackets). */
+function mainTitle(title: string): string {
+  return plain(title.split(/\s*[:([]|\s+[-–—]\s+/)[0] ?? title);
+}
+
+/** The words of a name that count: initials and single letters are left out. */
+function nameWords(name: string): string[] {
+  return plain(name)
+    .split(' ')
+    .filter(w => w.length > 1);
+}
+
+/**
+ * Whether a search hit is the book asked for (0.11.0): the same main title, and an author whose
+ * surname and other full names are all among the hit's. Case, accents, punctuation, initials, a
+ * leading article and a subtitle don't count. With no author asked for, the title alone decides.
+ */
+export function matchesBook(
+  hit: { title: string; author: string },
+  title: string,
+  author: string,
+): boolean {
+  if (mainTitle(hit.title) !== mainTitle(title)) return false;
+  const wanted = nameWords(author);
+  if (wanted.length === 0) return true;
+  const have = new Set(nameWords(hit.author));
+  return wanted.every(w => have.has(w));
+}
+
+/** The one URL the app sends an ISBN to: Open Library's Books API, by ISBN only. */
+export function openLibraryUrl(isbn: string): string {
+  return `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;
+}
+
+/**
+ * The cover image for a cover id, medium size. The app builds this URL itself rather than
+ * fetching one from the answer, so the second request can only ever go to Open Library's covers.
+ */
+/**
+ * How the app names itself to Open Library (2026-12-05): Stoddle and its version, so Open Library
+ * can tell its requests apart and allow it more of them. No link, and nothing about the reader.
+ */
+export function openLibraryUserAgent(version: string): string {
+  return `Stoddle/${version}`;
+}
+
+/** The least time between two Open Library API requests: it allows an identified app 3 a second. */
+export const OPEN_LIBRARY_PACE_MS = 400;
+
+/**
+ * The pace once Open Library has said it's busy, for the rest of the launch: the 1 a second it
+ * allows an app that gives no contact, which is how Stoddle names itself (user, 2026-12-14).
+ */
+export const OPEN_LIBRARY_SLOW_PACE_MS = 1000;
+
+/** How many times a request Open Library refused as busy is sent again before giving up. */
+export const BUSY_RETRIES = 3;
+
+const BUSY_WAITS_MS = [5_000, 15_000, 45_000];
+/** The longest a `Retry-After` is followed; a longer one ends the lookup instead. */
+const MAX_BUSY_WAIT_MS = 120_000;
+
+/**
+ * How long to hold every Open Library request after a busy answer: its `Retry-After` in seconds
+ * when it gives one, else 5, 15, then 45 seconds. Null when the wait is too long to sit through.
+ */
+export function busyWaitMs(
+  attempt: number,
+  retryAfter: string | null,
+): number | null {
+  const given = retryAfter?.trim() ?? '';
+  const seconds = given === '' ? NaN : Number(given);
+  const wait =
+    Number.isFinite(seconds) && seconds >= 0
+      ? seconds * 1000
+      : BUSY_WAITS_MS[Math.min(Math.max(0, attempt), BUSY_WAITS_MS.length - 1)];
+  return wait > MAX_BUSY_WAIT_MS ? null : wait;
+}
+
+export function openLibraryCoverUrl(coverId: number): string {
+  return `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
+}
+
+const COVER_URL =
+  /^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d{1,12})-[SML]\.jpg$/;
+
+function coverIdOf(cover: unknown): number | null {
+  if (!isObject(cover)) return null;
+  for (const size of ['medium', 'large', 'small']) {
+    const url = cover[size];
+    const match = typeof url === 'string' ? COVER_URL.exec(url) : null;
+    const id = match ? Number(match[1]) : 0;
+    if (Number.isSafeInteger(id) && id > 0) return id;
+  }
+  return null;
+}
+
+const MAX_TEXT = 200;
+
+function clean(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.replace(/\s+/g, ' ').trim();
+  return text === '' ? null : text.slice(0, MAX_TEXT);
+}
+
+/** The book in an Open Library Books API answer, or null if it doesn't know the ISBN. */
+export function parseOpenLibrary(
+  json: unknown,
+  isbn: string,
+): FoundBook | null {
+  if (!isObject(json)) return null;
+  const record = json[`ISBN:${isbn}`];
+  if (!isObject(record)) return null;
+  const title = clean(record.title);
+  if (!title) return null;
+  const subtitle = clean(record.subtitle);
+  const authors = Array.isArray(record.authors)
+    ? record.authors
+        .map(a => (isObject(a) ? clean(a.name) : null))
+        .filter((name): name is string => name !== null)
+    : [];
+  const pages = record.number_of_pages;
+  return {
+    title:
+      subtitle && title.length + subtitle.length < 80
+        ? `${title}: ${subtitle}`
+        : title,
+    author: authors.join(', '),
+    totalPages:
+      typeof pages === 'number' &&
+      Number.isInteger(pages) &&
+      pages > 0 &&
+      pages < 100_000
+        ? pages
+        : null,
+    coverId: coverIdOf(record.cover),
+  };
+}
+
+const MAX_RESULTS = 5;
+
+/**
+ * Open Library's search by title and author, for a book with no ISBN. Only these two go, with the
+ * fields wanted back; the ISBN still comes from the barcode only, so it isn't asked for.
+ */
+export function openLibrarySearchUrl(title: string, author: string): string {
+  const query = [
+    `title=${encodeURIComponent(title.trim())}`,
+    ...(author.trim() ? [`author=${encodeURIComponent(author.trim())}`] : []),
+    'fields=title,author_name,number_of_pages_median,cover_i',
+    `limit=${MAX_RESULTS}`,
+  ];
+  return `https://openlibrary.org/search.json?${query.join('&')}`;
+}
+
+/** The books in an Open Library search answer, best match first, at most five. */
+export function parseSearch(json: unknown): FoundBook[] {
+  if (!isObject(json) || !Array.isArray(json.docs)) return [];
+  const found: FoundBook[] = [];
+  for (const doc of json.docs.slice(0, MAX_RESULTS)) {
+    if (!isObject(doc)) continue;
+    const title = clean(doc.title);
+    if (!title) continue;
+    const authors = Array.isArray(doc.author_name)
+      ? doc.author_name
+          .map(clean)
+          .filter((name): name is string => name !== null)
+      : [];
+    const pages = doc.number_of_pages_median;
+    const cover = doc.cover_i;
+    found.push({
+      title,
+      author: authors.slice(0, 3).join(', '),
+      totalPages:
+        typeof pages === 'number' &&
+        Number.isInteger(pages) &&
+        pages > 0 &&
+        pages < 100_000
+          ? pages
+          : null,
+      coverId:
+        typeof cover === 'number' && Number.isSafeInteger(cover) && cover > 0
+          ? cover
+          : null,
+    });
+  }
+  return found;
+}
+
+/** More about a book, from the book view's Get details. Kept on the phone only. */
+export interface BookDetails {
+  publisher: string | null;
+  /** The year the work was first published, as Open Library has it. */
+  published: string | null;
+  /** At most eight, Open Library's own words. */
+  subjects: string[];
+  /** The work's description, or null when Open Library has none. */
+  description: string | null;
+  fetchedAt: number;
+}
+
+/**
+ * What the details search gives: the work's key, to ask for its description next, and the work's
+ * own cover id, for a book that has no cover yet (2026-12-04).
+ */
+export interface WorkHit {
+  workKey: string | null;
+  coverId: number | null;
+  publisher: string | null;
+  published: string | null;
+  subjects: string[];
+}
+
+const MAX_SUBJECTS = 8;
+const MAX_DESCRIPTION = 2000;
+const WORK_KEY = /^\/works\/OL\d{1,12}W$/;
+const ISBN = /^[0-9]{9}[0-9X]$|^[0-9]{13}$/;
+
+const DETAIL_FIELDS =
+  'fields=key,first_publish_year,publisher,subject,cover_i';
+
+/**
+ * The search that finds a book's work: by its ISBN when it has one, or else by its title and
+ * author, the same two the title search sends. Only the fields wanted come back.
+ */
+export function openLibraryDetailsUrl(book: {
+  isbn: string | null;
+  title: string;
+  author: string;
+}): string {
+  const isbn = book.isbn?.replace(/[^0-9X]/gi, '').toUpperCase() ?? '';
+  const by =
+    isbn && ISBN.test(isbn)
+      ? [`isbn=${isbn}`]
+      : [
+          `title=${encodeURIComponent(book.title.trim())}`,
+          ...(book.author.trim()
+            ? [`author=${encodeURIComponent(book.author.trim())}`]
+            : []),
+        ];
+  return `https://openlibrary.org/search.json?${[
+    ...by,
+    DETAIL_FIELDS,
+    'limit=1',
+  ].join('&')}`;
+}
+
+/**
+ * A work's own record, for its description. The app checks the key's shape itself, so this can
+ * only ever reach an Open Library work.
+ */
+export function openLibraryWorkUrl(workKey: string): string | null {
+  return WORK_KEY.test(workKey)
+    ? `https://openlibrary.org${workKey}.json`
+    : null;
+}
+
+/** At most this many editions are read for their covers; a popular book has a few hundred. */
+export const MAX_EDITIONS = 1000;
+
+/**
+ * A work's editions, for Other covers: each edition lists its covers. As with the work's own
+ * record, the key's shape is checked, so this can only ever reach an Open Library work.
+ */
+export function openLibraryEditionsUrl(workKey: string): string | null {
+  return WORK_KEY.test(workKey)
+    ? `https://openlibrary.org${workKey}/editions.json?limit=${MAX_EDITIONS}`
+    : null;
+}
+
+/** One edition's cover: a locked card until it is unlocked. */
+export interface EditionCover {
+  /** The edition's key, with `#<cover id>` for a second cover of the same edition. */
+  editionKey: string;
+  coverId: number;
+  year: number | null;
+  /** What the edition says about itself, when it says it. */
+  publisher?: string;
+  /** An Open Library language code, like `eng`. */
+  language?: string;
+  pages?: number;
+  isbn?: string;
+}
+
+/**
+ * Every distinct cover across a work's editions, in the order Open Library lists them, each with
+ * its edition, the year it came out when the date has one, and its publisher, language, page count
+ * and ISBN when the edition gives them.
+ */
+export function parseEditions(json: unknown): EditionCover[] {
+  if (!isObject(json) || !Array.isArray(json.entries)) return [];
+  const seen = new Set<number>();
+  const out: EditionCover[] = [];
+  for (const entry of json.entries) {
+    if (!isObject(entry) || !Array.isArray(entry.covers)) continue;
+    const key = typeof entry.key === 'string' ? entry.key : null;
+    const year = /\b(\d{4})\b/.exec(String(entry.publish_date ?? ''));
+    const about = editionFacts(entry);
+    let first = true;
+    for (const id of entry.covers) {
+      if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0)
+        continue;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({
+        editionKey: key ? (first ? key : `${key}#${id}`) : `cover:${id}`,
+        coverId: id,
+        year: year ? Number(year[1]) : null,
+        ...about,
+      });
+      first = false;
+    }
+  }
+  return out;
+}
+
+function editionFacts(
+  entry: Record<string, unknown>,
+): Pick<EditionCover, 'publisher' | 'language' | 'pages' | 'isbn'> {
+  const facts: Pick<EditionCover, 'publisher' | 'language' | 'pages' | 'isbn'> =
+    {};
+  const publisher = texts(entry.publishers, 1)[0];
+  if (publisher) facts.publisher = publisher;
+  const lang = Array.isArray(entry.languages) ? entry.languages[0] : null;
+  const code =
+    isObject(lang) && typeof lang.key === 'string'
+      ? /^\/languages\/([a-z]{3})$/.exec(lang.key)?.[1]
+      : undefined;
+  if (code) facts.language = code;
+  const pages = entry.number_of_pages;
+  if (typeof pages === 'number' && Number.isSafeInteger(pages) && pages > 0)
+    facts.pages = pages;
+  const isbn = [
+    ...(Array.isArray(entry.isbn_13) ? entry.isbn_13 : []),
+    ...(Array.isArray(entry.isbn_10) ? entry.isbn_10 : []),
+  ].find(
+    (v): v is string =>
+      typeof v === 'string' && /^(\d{13}|\d{9}[\dX])$/.test(v),
+  );
+  if (isbn) facts.isbn = isbn;
+  return facts;
+}
+
+/** Device language (`en-GB`) to Open Library's code (`eng`), for the languages it knows best. */
+const LANGUAGES: Record<string, string> = {
+  en: 'eng',
+  fr: 'fre',
+  de: 'ger',
+  es: 'spa',
+  it: 'ita',
+  pt: 'por',
+  nl: 'dut',
+  ru: 'rus',
+  ja: 'jpn',
+  zh: 'chi',
+  ko: 'kor',
+  hi: 'hin',
+  bn: 'ben',
+  mr: 'mar',
+  ta: 'tam',
+  te: 'tel',
+  ml: 'mal',
+  gu: 'guj',
+  kn: 'kan',
+  ur: 'urd',
+  pa: 'pan',
+  or: 'ori',
+  as: 'asm',
+  mai: 'mai',
+  sa: 'san',
+  ne: 'nep',
+  kok: 'kok',
+  doi: 'doi',
+  ar: 'ara',
+  pl: 'pol',
+  sv: 'swe',
+  tr: 'tur',
+};
+
+export function openLibraryLanguage(locale: string): string | null {
+  const code = locale.split(/[-_]/)[0].toLowerCase();
+  return LANGUAGES[code] ?? null;
+}
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  eng: 'English',
+  fre: 'French',
+  ger: 'German',
+  spa: 'Spanish',
+  ita: 'Italian',
+  por: 'Portuguese',
+  dut: 'Dutch',
+  rus: 'Russian',
+  jpn: 'Japanese',
+  chi: 'Chinese',
+  kor: 'Korean',
+  hin: 'Hindi',
+  ben: 'Bengali',
+  mar: 'Marathi',
+  tam: 'Tamil',
+  tel: 'Telugu',
+  mal: 'Malayalam',
+  guj: 'Gujarati',
+  kan: 'Kannada',
+  urd: 'Urdu',
+  pan: 'Punjabi',
+  ori: 'Odia',
+  asm: 'Assamese',
+  mai: 'Maithili',
+  san: 'Sanskrit',
+  nep: 'Nepali',
+  kok: 'Konkani',
+  doi: 'Dogri',
+  ara: 'Arabic',
+  pol: 'Polish',
+  swe: 'Swedish',
+  tur: 'Turkish',
+};
+
+/** An Open Library language code's name, or the code itself when it isn't one of the common ones. */
+export function languageName(code: string): string {
+  return LANGUAGE_NAMES[code] ?? code;
+}
+
+/**
+ * The covers worth showing, at most `max`: Open Library can't say which editions are famous, so
+ * this keeps every edition already unlocked (`keep`, past the limit if it must), then the first
+ * edition, then spreads the rest across the decades, an edition in your language first in each,
+ * skipping near copies (the same year from the same publisher). Returned oldest first, undated last.
+ */
+export function pickEditions<E extends EditionCover>(
+  editions: E[],
+  {
+    max,
+    language,
+    keep = new Set<number>(),
+  }: { max: number; language: string | null; keep?: Set<number> },
+): E[] {
+  const copyKey = (e: E) =>
+    e.year !== null && e.publisher
+      ? `${e.year}|${e.publisher.toLowerCase()}`
+      : null;
+  const chosen: E[] = editions.filter(e => keep.has(e.coverId));
+  const copies = new Set(chosen.map(copyKey).filter(k => k !== null));
+  const rest: E[] = [];
+  for (const e of editions) {
+    if (keep.has(e.coverId)) continue;
+    const k = copyKey(e);
+    if (k !== null) {
+      if (copies.has(k)) continue;
+      copies.add(k);
+    }
+    rest.push(e);
+  }
+  const rank = (e: E) =>
+    language && e.language === language ? 0 : e.language ? 2 : 1;
+  const take = (e: E) => {
+    chosen.push(e);
+    rest.splice(rest.indexOf(e), 1);
+  };
+  const dated = rest.filter(e => e.year !== null);
+  if (chosen.length < max && dated.length > 0)
+    take(dated.reduce((a, b) => (b.year! < a.year! ? b : a)));
+  // Round the decades, oldest first, undated last, taking the best-ranked left in each.
+  const decadeOf = (e: E) =>
+    e.year === null ? Infinity : Math.floor(e.year / 10);
+  while (chosen.length < max && rest.length > 0) {
+    const decades = [...new Set(rest.map(decadeOf))].sort((a, b) => a - b);
+    for (const decade of decades) {
+      if (chosen.length >= max) break;
+      const best = rest
+        .filter(e => decadeOf(e) === decade)
+        .reduce((a, b) => (rank(b) < rank(a) ? b : a));
+      take(best);
+    }
+  }
+  return chosen.sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
+}
+
+function texts(value: unknown, max: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of value) {
+    const text = clean(item);
+    if (!text || seen.has(text.toLowerCase())) continue;
+    seen.add(text.toLowerCase());
+    out.push(text);
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+/**
+ * Subjects a reader can read: Open Library also files machine tags among them, like
+ * `nyt:hardcover-fiction=2021-05-23`.
+ */
+export function readableSubjects(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is string =>
+      typeof item === 'string' &&
+      !item.includes('=') &&
+      !/^[a-z_]+:/i.test(item.trim()),
+  );
+}
+
+/** The first hit of a details search, or null when Open Library found nothing. */
+export function parseWorkHit(json: unknown): WorkHit | null {
+  if (!isObject(json) || !Array.isArray(json.docs)) return null;
+  const doc = json.docs[0];
+  if (!isObject(doc)) return null;
+  const key =
+    typeof doc.key === 'string' && WORK_KEY.test(doc.key) ? doc.key : null;
+  const year = doc.first_publish_year;
+  const cover = doc.cover_i;
+  return {
+    workKey: key,
+    coverId:
+      typeof cover === 'number' && Number.isSafeInteger(cover) && cover > 0
+        ? cover
+        : null,
+    publisher: texts(doc.publisher, 1)[0] ?? null,
+    published:
+      typeof year === 'number' &&
+      Number.isInteger(year) &&
+      year > 0 &&
+      year < 3000
+        ? String(year)
+        : null,
+    subjects: texts(readableSubjects(doc.subject), MAX_SUBJECTS),
+  };
+}
+
+/** A work's description: a string, or `{ value }`. Paragraphs stay; other spacing folds. */
+export function parseWorkDescription(json: unknown): string | null {
+  if (!isObject(json)) return null;
+  const raw = isObject(json.description)
+    ? json.description.value
+    : json.description;
+  if (typeof raw !== 'string') return null;
+  const text = raw
+    .replace(/\r/g, '')
+    .split(/\n\s*\n/)
+    .map(part => part.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n\n');
+  if (!text) return null;
+  return text.length > MAX_DESCRIPTION
+    ? `${text.slice(0, MAX_DESCRIPTION - 1).trimEnd()}…`
+    : text;
+}

@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Admins add another book for the circle to read, with its own schedule and binding, or edit one
+ * of its books (`bookId`). An edit keeps everyone's logs of the book.
+ */
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
+import { View } from 'react-native';
+import type { TextInput } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+import { bindingForTitle } from '../../domain/bindings';
+import type { BindingName } from '../../domain/bindings';
+import { readingWindow } from '../../domain/readingWindow';
+import type { CircleBookError } from '../../domain/validate';
+import { useCircle } from '../../stores/circle';
+import { Button } from '../../ui/Button';
+import { DateRow, TextRow } from '../../ui/FormRows';
+import { printedIsbn } from '../log/AddBookScreen';
+import { daysToRead, isoFromDate } from '../../ui/format';
+import { Group } from '../../ui/Group';
+import { BindingPicker } from '../../ui/BindingPicker';
+import { bindings, makeStyles, spacing } from '../../ui/theme';
+import type { CirclesParams } from '../circles/CirclesNavigator';
+import { meshErrorText } from '../meshErrorText';
+import { useDialInset } from '../../ui/dialInset';
+import { useMistScroll } from '../../ui/mistScroll';
+
+type Props = NativeStackScreenProps<CirclesParams, 'AddCircleBook'>;
+
+const ERROR_TEXT: Partial<Record<CircleBookError, string>> = {
+  TITLE_REQUIRED: 'Enter the book title.',
+  AUTHOR_REQUIRED: 'Enter the author.',
+  PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
+  PAGES_BELOW_LOGGED:
+    "Someone has already logged further than that. Total pages can't be lower than their page.",
+  ISBN_INVALID: "That ISBN isn't right. Check it, or leave it empty.",
+  DATE_INVALID: 'Choose a start date and a target finish.',
+  FINISH_BEFORE_START: 'The target finish must be on or after the start date.',
+};
+
+const SCHEDULE: CircleBookError[] = ['DATE_INVALID', 'FINISH_BEFORE_START'];
+
+type OpenPicker = 'start' | 'finish' | null;
+
+export function AddCircleBookScreen({ navigation, route }: Props) {
+  const styles = useStyles();
+  // The dial floats over the screen: the content ends above it.
+  const dialPad = useDialInset();
+  const mistScroll = useMistScroll();
+  const addBook = useCircle(state => state.addBook);
+  const editBook = useCircle(state => state.editBook);
+  const circleName = useCircle(state => state.name);
+  const editing = useCircle(state =>
+    state.books.find(b => b.id === route.params?.bookId),
+  );
+  const today = useMemo(() => isoFromDate(new Date()), []);
+  const [title, setTitle] = useState(editing?.book.title ?? '');
+  const [author, setAuthor] = useState(editing?.book.author ?? '');
+  const [isbn, setIsbn] = useState(
+    editing?.book.isbn ? printedIsbn(editing.book.isbn) : '',
+  );
+  const [pages, setPages] = useState(
+    editing ? String(editing.book.totalPages) : '',
+  );
+  const [startDate, setStartDate] = useState(editing?.book.startDate ?? today);
+  const [targetFinish, setTargetFinish] = useState(
+    editing?.book.targetFinish ?? '',
+  );
+  const [picked, setPicked] = useState<BindingName | null>(
+    editing?.binding ?? null,
+  );
+  const binding = picked ?? bindingForTitle(title);
+  const [picker, setPicker] = useState<OpenPicker>(null);
+  const [errors, setErrors] = useState<CircleBookError[]>([]);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const authorRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const pagesRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const isbnRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  useLayoutEffect(() => {
+    if (editing) navigation.setOptions({ title: 'Edit book' });
+  }, [navigation, editing]);
+
+  const bookErrors =
+    errors
+      .filter(e => !SCHEDULE.includes(e))
+      .map(e => ERROR_TEXT[e])
+      .join('\n') || null;
+  const scheduleErrors =
+    errors
+      .filter(e => SCHEDULE.includes(e))
+      .map(e => ERROR_TEXT[e])
+      .join('\n') || null;
+  const scheduleNote =
+    startDate && targetFinish && targetFinish >= startDate
+      ? daysToRead(readingWindow(startDate, targetFinish, startDate).totalDays)
+      : null;
+
+  function toggle(which: Exclude<OpenPicker, null>) {
+    setPicker(open => (open === which ? null : which));
+  }
+
+  function changeStart(value: string) {
+    setStartDate(value);
+    if (targetFinish && targetFinish < value) setTargetFinish(value);
+  }
+
+  async function submit() {
+    setBusy(true);
+    setErrors([]);
+    setFailure(null);
+    setPicker(null);
+    try {
+      const input = {
+        title,
+        author,
+        ...(isbn.trim() ? { isbn: isbn.trim() } : {}),
+        totalPages: Number(pages),
+        startDate,
+        targetFinish,
+        binding: picked ?? undefined,
+      };
+      const result = editing
+        ? await editBook(editing.id, input)
+        : await addBook(input);
+      if (result.ok) navigation.goBack();
+      else setErrors(result.errors);
+    } catch (e) {
+      setFailure(meshErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <KeyboardAwareScrollView
+      {...mistScroll}
+      style={styles.scroll}
+      contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
+      keyboardShouldPersistTaps="handled"
+      bottomOffset={spacing.lg}
+    >
+      <Group
+        header="Book"
+        footer={
+          bookErrors ??
+          `Everyone in ${circleName ?? 'the circle'} sees ${
+            editing ? 'the change' : 'it'
+          } once their phone syncs. With an ISBN, each phone can fetch the cover.`
+        }
+        footerTone={bookErrors ? 'danger' : 'muted'}
+      >
+        <TextRow
+          label="Title"
+          placeholder="Title"
+          value={title}
+          onChangeText={setTitle}
+          autoFocus={!editing}
+          returnKeyType="next"
+          onSubmitEditing={() => authorRef.current?.focus()}
+          submitBehavior="submit"
+        />
+        <TextRow
+          ref={authorRef}
+          label="Author"
+          placeholder="Author"
+          value={author}
+          onChangeText={setAuthor}
+          autoCapitalize="words"
+          returnKeyType="next"
+          onSubmitEditing={() => isbnRef.current?.focus()}
+          submitBehavior="submit"
+        />
+        <TextRow
+          ref={isbnRef}
+          label="ISBN"
+          placeholder="Optional"
+          value={isbn}
+          onChangeText={text => setIsbn(text.replace(/[^0-9Xx-]/g, ''))}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          returnKeyType="next"
+          onSubmitEditing={() => pagesRef.current?.focus()}
+          submitBehavior="submit"
+        />
+        <TextRow
+          ref={pagesRef}
+          label="Total pages"
+          placeholder="320"
+          value={pages}
+          onChangeText={text => setPages(text.replace(/[^0-9]/g, ''))}
+          keyboardType="number-pad"
+          returnKeyType="done"
+        />
+      </Group>
+
+      <Group
+        header="Schedule"
+        footer={scheduleErrors ?? scheduleNote}
+        footerTone={scheduleErrors ? 'danger' : 'muted'}
+      >
+        <DateRow
+          label="Start"
+          value={startDate}
+          onChange={changeStart}
+          fallback={today}
+          open={picker === 'start'}
+          onToggle={() => toggle('start')}
+        />
+        <DateRow
+          label="Target finish"
+          value={targetFinish}
+          onChange={setTargetFinish}
+          minimumDate={startDate || undefined}
+          fallback={startDate || today}
+          open={picker === 'finish'}
+          onToggle={() => toggle('finish')}
+        />
+      </Group>
+
+      <Group
+        header="Binding"
+        footer={failure ?? bindings[binding].label}
+        footerTone={failure ? 'danger' : 'muted'}
+      >
+        <BindingPicker value={binding} onChange={setPicked} />
+      </Group>
+
+      <View style={styles.submit}>
+        <Button
+          title={editing ? 'Save' : 'Add book'}
+          busy={busy}
+          onPress={submit}
+        />
+      </View>
+    </KeyboardAwareScrollView>
+  );
+}
+
+const useStyles = makeStyles(colors => ({
+  scroll: { flex: 1, backgroundColor: colors.paper },
+  content: { padding: spacing.md, gap: spacing.lg },
+  submit: { marginTop: spacing.sm },
+}));

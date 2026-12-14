@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Db } from './schema';
+
+export const KV_DISPLAY_NAME = 'display_name';
+
+export async function kvGet(db: Db, key: string): Promise<string | null> {
+  const { rows } = await db.execute('SELECT v FROM kv WHERE k = ?', [key]);
+  return rows.length > 0 ? String(rows[0].v) : null;
+}
+
+export async function kvSet(db: Db, key: string, value: string): Promise<void> {
+  await db.execute('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [key, value]);
+}
