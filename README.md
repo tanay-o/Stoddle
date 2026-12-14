@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/readme/icon.png" width="132" alt="Stoddle's icon: three readers, brushed in black ink, sitting in a ring on cream paper">
-</p>
-
 <h1 align="center">Stoddle</h1>
 
 <p align="center">
