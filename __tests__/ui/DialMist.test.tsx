@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { MistTone } from '../../src/domain/syncHealth';
-import { DialMist } from '../../src/ui/DialMist';
+import { DialMist, shaderColour } from '../../src/ui/DialMist';
 import { mistHeight } from '../../src/ui/dialInset';
 import { MIST_STILL_MS, useMistScroll } from '../../src/ui/mistScroll';
+import { MIST_SHADER } from '../../src/ui/mistShader';
+import { palettes } from '../../src/ui/theme';
 
-function Page({ tone }: { tone?: MistTone }) {
+function Page({ tone, capsule }: { tone?: MistTone; capsule?: string }) {
   return (
     <>
       <ScrollView testID="page" {...useMistScroll()} />
-      <DialMist tone={tone} />
+      <DialMist tone={tone} capsule={capsule && <Text>{capsule}</Text>} />
     </>
   );
 }
@@ -21,66 +23,74 @@ const hidden = { includeHiddenElements: true };
 const mist = () => screen.getByTestId('dial-mist', hidden);
 const pass = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 
+interface Uniforms {
+  size: number[];
+  amount: number;
+  paper: number[];
+  usual: number[];
+  alarm: number[];
+  tone: number[];
+}
+/** What the shader is given this render. */
+const uniforms = () =>
+  (
+    screen.getByTestId('skia-shader', hidden).props.uniforms as {
+      value: Uniforms;
+    }
+  ).value;
+
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-/** How strong each layer is, the first to gather first. */
-const strengths = () =>
-  mist().children.map(
-    layer =>
-      StyleSheet.flatten((layer as ReturnType<typeof mist>).props.style)
-        .opacity,
-  );
-
-test('it takes no touches and is as tall as its dome', async () => {
+test('it is as tall as its dome, and only its capsule takes touches', async () => {
   await render(<Page />);
   expect(StyleSheet.flatten(mist().props.style).height).toBe(mistHeight(0));
-  expect(mist().props.pointerEvents).toBe('none');
+  expect(mist().props.pointerEvents).toBe('box-none');
+  expect(mist().children[0]).toHaveProp('pointerEvents', 'none');
+  expect(uniforms().size[1]).toBe(mistHeight(0));
+});
+
+test('the shader is drawn from the theme', async () => {
+  await render(<Page />);
+  expect(screen.getByTestId('skia-shader', hidden).props.source).toEqual({
+    source: MIST_SHADER,
+  });
+  expect(uniforms().paper).toEqual(shaderColour(palettes.light.paper));
+  expect(uniforms().usual).toEqual(shaderColour(palettes.light.leaf));
+  expect(uniforms().alarm).toEqual(shaderColour(palettes.light.danger));
+  expect(shaderColour('#FF8000')).toEqual([1, 128 / 255, 0]);
 });
 
 test('it clears by as much as the page scrolls, and gathers again when it stops', async () => {
   const { rerender } = await render(<Page />);
-  // Jest's Reanimated lands every animation at once and reads styles only on a render.
+  // Jest's Reanimated lands every animation at once and reads values only on a render.
   const after = async (ms: number) => {
     await pass(ms);
     // What that set off is queued for the UI thread.
     await pass(20);
     await rerender(<Page />);
-    return strengths();
+    return uniforms().amount;
   };
   const scroll = (y: number) =>
     fireEvent.scroll(screen.getByTestId('page'), {
       nativeEvent: { contentOffset: { x: 0, y } },
     });
-  expect(await after(0)).toEqual([1, 1, 1, 1, 1]);
+  expect(await after(0)).toBe(1);
   await scroll(0);
   await scroll(60);
-  // Half clear: the first layer is still nearly whole, the last nearly gone.
-  const [first, , , last] = await after(0);
-  expect(first).toBeGreaterThan(0.8);
-  expect(last).toBeLessThan(0.1);
+  expect(await after(0)).toBeCloseTo(0.5);
   await scroll(120);
-  expect(await after(0)).toEqual([0, 0, 0, 0, 0]);
-  expect(await after(MIST_STILL_MS)).toEqual([1, 1, 1, 1, 1]);
+  expect(await after(0)).toBe(0);
+  expect(await after(MIST_STILL_MS)).toBe(1);
 });
 
-/** How much each colour of the billows shows: leaf, red, amber, green. */
-const billows = () => {
-  const light = mist().children[4] as ReturnType<typeof mist>;
-  return light.children.map(
-    child =>
-      StyleSheet.flatten((child as ReturnType<typeof mist>).props.style)
-        .opacity,
-  );
-};
-
-test('its billows take the colour of nearby sync', async () => {
+test('its ribbons take the colour of nearby sync', async () => {
   const { rerender } = await render(<Page />);
   const shown = async (tone?: MistTone) => {
     await rerender(<Page tone={tone} />);
     await pass(20);
     await rerender(<Page tone={tone} />);
-    return billows();
+    return uniforms().tone;
   };
   expect(await shown()).toEqual([1, 0, 0, 0]);
   expect(await shown('alarm')).toEqual([0, 1, 0, 0]);
@@ -100,5 +110,23 @@ test('red never clears with scrolling', async () => {
   });
   await pass(20);
   await rerender(<Page tone="alarm" />);
-  expect(strengths()).toEqual([1, 1, 1, 1, 1]);
+  expect(uniforms().amount).toBe(1);
+});
+
+test('the capsule sits above the dial and fades with the mist', async () => {
+  const { rerender } = await render(<Page tone="struggle" capsule="Why" />);
+  await pass(20);
+  await rerender(<Page tone="struggle" capsule="Why" />);
+  const capsule = () => screen.getByTestId('dial-mist-capsule');
+  expect(screen.getByText('Why')).toBeTruthy();
+  expect(StyleSheet.flatten(capsule().props.style).opacity).toBe(1);
+  await fireEvent.scroll(screen.getByTestId('page'), {
+    nativeEvent: { contentOffset: { x: 0, y: 0 } },
+  });
+  await fireEvent.scroll(screen.getByTestId('page'), {
+    nativeEvent: { contentOffset: { x: 0, y: 120 } },
+  });
+  await pass(20);
+  await rerender(<Page tone="struggle" capsule="Why" />);
+  expect(StyleSheet.flatten(capsule().props.style).opacity).toBe(0);
 });
