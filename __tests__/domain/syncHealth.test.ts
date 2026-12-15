@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  mistCapsule,
   nextMistTone,
   retryDelay,
   syncProblem,
@@ -184,6 +185,46 @@ describe('nextMistTone', () => {
     expect(nextMistTone('alarm', 'not_running')).toEqual({
       tone: 'struggle',
       recovered: false,
+    });
+  });
+});
+
+describe('mistCapsule', () => {
+  it('says nothing with the usual mist', () => {
+    expect(mistCapsule('normal', null)).toBeNull();
+    expect(mistCapsule('normal', 'bluetooth_off')).toBeNull();
+  });
+  it('names the Bluetooth problem on red, with its fix', () => {
+    expect(mistCapsule('alarm', 'access_askable')).toEqual({
+      text: 'Bluetooth access is off',
+      fix: 'access_askable',
+    });
+    expect(mistCapsule('alarm', 'access_blocked')).toEqual({
+      text: 'Bluetooth access is off',
+      fix: 'access_blocked',
+    });
+    expect(mistCapsule('alarm', 'bluetooth_off')).toEqual({
+      text: 'Bluetooth is off',
+      fix: 'bluetooth_off',
+    });
+  });
+  it('says sync is down on amber, with its fix', () => {
+    expect(mistCapsule('struggle', 'not_running')).toEqual({
+      text: "Sync isn't running",
+      fix: 'not_running',
+    });
+  });
+  it('has nothing to fix while a retry starts', () => {
+    expect(mistCapsule('struggle', 'starting')).toEqual({
+      text: 'Trying again…',
+      fix: null,
+    });
+    expect(mistCapsule('alarm', 'starting')?.fix).toBeNull();
+  });
+  it('says sync is back on green, with nothing to fix', () => {
+    expect(mistCapsule('recovered', null)).toEqual({
+      text: 'Back in sync',
+      fix: null,
     });
   });
 });

@@ -19,7 +19,7 @@ export const MIST_GATHER_MS = 6000;
 /** How long the mist shows green once nearby sync is back after a problem. */
 export const MIST_RECOVERED_MS = 1500;
 
-/** The mist's billows changing colour. */
+/** The mist's ribbons changing colour. */
 export const MIST_TONE_MS = 400;
 
 /** Exits are about 20% shorter than the matching entrance. */

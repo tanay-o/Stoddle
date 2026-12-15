@@ -125,6 +125,7 @@ import { BloomBurst } from './BloomBurst';
 import { DialBloomFace } from './DialBloomFace';
 import { useBloomSignal } from './useBloomSignal';
 import { useSubGemDwell } from './useSubGemDwell';
+import { MistCapsule } from './MistCapsule';
 import { useMistTone } from './useMistTone';
 import { isNearbyScreen } from './nearbyScreens';
 import { useWalkthroughs } from '../stores/walkthroughs';
@@ -1094,7 +1095,10 @@ export function NavDial({
       pointerEvents="box-none"
       testID="nav-dial-layer"
     >
-      <DialMist tone={mistTone} />
+      <DialMist
+        tone={mistTone}
+        capsule={<MistCapsule tone={mistTone} />}
+      />
       <Animated.View
         style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}
         pointerEvents={mode === 'sticky' ? 'auto' : 'none'}

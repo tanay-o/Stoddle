@@ -17,6 +17,23 @@ jest.mock('@react-native-community/datetimepicker', () => {
     DateTimePickerAndroid: Picker.DateTimePickerAndroid,
   };
 });
+// Skia draws natively. Its canvas becomes a plain view, and a shader one whose props a test can read.
+jest.mock('@shopify/react-native-skia', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const pass = name => {
+    const Part = props => React.createElement(View, props);
+    Part.displayName = name;
+    return Part;
+  };
+  return {
+    Canvas: pass('Canvas'),
+    Fill: pass('Fill'),
+    Shader: props =>
+      React.createElement(View, { testID: 'skia-shader', ...props }),
+    Skia: { RuntimeEffect: { Make: source => ({ source }) } },
+  };
+});
 require('react-native-gesture-handler/jestSetup');
 // As on iOS, a Modal reports `onDismiss` once it has closed (ActionSheet waits for it).
 jest.mock('react-native/Libraries/Modal/Modal', () => {
