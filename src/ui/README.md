@@ -40,6 +40,9 @@ Alerts and confirmations (`docs/DESIGN.md`, "Alerts, sheets and errors"): `useCo
 from the bottom sheet before something the reader just tapped; `alerts.ts` orders the buttons of a
 three-button system alert for each phone.
 
+1.0.0: `OfflineProtocolBadge.tsx`, "Built with Offline Protocol" with their mark drawn in `faded`, at the very
+bottom of Messages, Circles and About, as `LICENSE-EXCEPTION` asks; keep it on every screen that has it.
+
 0.11.0: `IconButton.tsx` (round icon-only button with a caption), `OwnedBadge.tsx`,
 `circleBackgrounds.ts` (the paintings' pictures by number). `BookCover` takes `shadow={false}` for a
 cover that moves; `WheelPicker` is a sideways wheel of five slots, faded on the UI thread.

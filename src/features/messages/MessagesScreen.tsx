@@ -28,6 +28,7 @@ import { useNoticeState, useNotices } from '../../stores/notices';
 import { useIdentity } from '../../stores/identity';
 import { useNearby } from '../../stores/nearby';
 import { usePeople } from '../../stores/people';
+import { OfflineProtocolBadge } from '../../ui/OfflineProtocolBadge';
 import { PageScroll } from '../../ui/PageScroll';
 import { SyncLine, useNearbyProblemText } from '../SyncLine';
 import { ActionSheet } from '../../ui/ActionSheet';
@@ -444,6 +445,7 @@ export function MessagesScreen({ navigation }: Props) {
         )}
       </>
 
+      <OfflineProtocolBadge style={styles.builtWith} />
       {sheet}
       <ActionSheet
         visible={heldPerson !== null}
@@ -470,7 +472,9 @@ const RING = sizes.avatarInbox + 6;
 
 const useStyles = makeStyles((colors, type) => ({
   scroll: { flex: 1, backgroundColor: colors.paper },
-  content: { paddingTop: spacing.xs, gap: spacing.md },
+  content: { paddingTop: spacing.xs, gap: spacing.md, flexGrow: 1 },
+  /** At the very bottom, however short the inbox. */
+  builtWith: { marginTop: 'auto' },
   title: { ...type.display, color: colors.ink, paddingHorizontal: spacing.md },
   pad: { paddingHorizontal: spacing.md },
   search: {

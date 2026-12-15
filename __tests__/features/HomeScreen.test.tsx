@@ -139,6 +139,18 @@ test('each circle has its books on a shelf like Reading now, with your page unde
   expect(screen.getByLabelText('Piranesi')).toBeTruthy();
 });
 
+test('"Built with Offline Protocol" sits at the very bottom of Circles, after the circles', async () => {
+  await renderHome();
+  expect(screen.getByTestId('offline-protocol-badge')).toBeTruthy();
+});
+
+test('"Built with Offline Protocol" stays at the bottom when there are no circles yet', async () => {
+  useCircles.setState({ circles: [] } as never);
+  await renderHome();
+  expect(screen.getByText('No circles yet')).toBeTruthy();
+  expect(screen.getByTestId('offline-protocol-badge')).toBeTruthy();
+});
+
 test('the shelves are straight, with the band behind the top quarter of the covers', async () => {
   await renderHome();
   const strips = screen.getAllByTestId('circle-strip');

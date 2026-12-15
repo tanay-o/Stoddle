@@ -221,6 +221,7 @@ test('Opening tab offers the tabs on your dial and saves a pick', async () => {
 test('About shows the version, what leaves the phone and the licence', async () => {
   await show(AboutAppScreen);
   expect(screen.getByText('9.8.7 (65)')).toBeTruthy();
+  expect(screen.getByText('Built with Offline Protocol')).toBeTruthy();
   expect(screen.getByText('Offline Book Club & Reading Log')).toBeTruthy();
   expect(
     screen.getByText(

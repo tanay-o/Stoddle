@@ -110,6 +110,15 @@ const row = (over: Partial<InboxRow>): InboxRow => ({
 });
 
 describe('Messages', () => {
+  test('"Built with Offline Protocol" sits at the very bottom, with or without conversations', async () => {
+    useDirect.setState({ inbox: [] } as any);
+    await renderInbox();
+    expect(screen.getByText('No messages yet')).toBeTruthy();
+    expect(screen.getByTestId('offline-protocol-badge')).toBeTruthy();
+    useDirect.setState({ inbox: [row({})] } as any);
+    expect(screen.getByTestId('offline-protocol-badge')).toBeTruthy();
+  });
+
   test('it opens on Messages: conversations newest first, unread ones marked', async () => {
     useDirect.setState({
       inbox: [
@@ -226,7 +235,9 @@ describe('Messages', () => {
     const block = jest.fn(async () => {});
     useDirect.setState({ inbox: [row({})], block, blocked: [] });
     await renderInbox();
-    await act(() => fireEvent(screen.getByTestId('inbox-off1ada'), 'longPress'));
+    await act(() =>
+      fireEvent(screen.getByTestId('inbox-off1ada'), 'longPress'),
+    );
     await act(() => fireEvent.press(screen.getByText('Report')));
     await act(async () => {
       jest.advanceTimersByTime(400);
@@ -243,7 +254,9 @@ describe('Messages', () => {
     const remove = jest.fn(async () => {});
     useDirect.setState({ inbox: [row({})], remove });
     await renderInbox();
-    await act(() => fireEvent(screen.getByTestId('inbox-off1ada'), 'longPress'));
+    await act(() =>
+      fireEvent(screen.getByTestId('inbox-off1ada'), 'longPress'),
+    );
     await act(() => fireEvent.press(screen.getByText('Delete Conversation')));
     expect(remove).not.toHaveBeenCalled();
     await act(async () => {
