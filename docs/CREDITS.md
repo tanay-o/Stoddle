@@ -2,7 +2,7 @@
 
 ## Circle backgrounds
 
-The paintings in `assets/circles/` are public-domain works, resized for the app. Numbers match `src/domain/circleBackground.ts` and never change.
+The paintings in `assets/circles/` are public-domain works from The Met, resized for the app. Numbers match `src/domain/circleBackground.ts` and never change.
 
 | # | Painting | Artist | Date |
 |---|---|---|---|
@@ -15,4 +15,4 @@ The paintings in `assets/circles/` are public-domain works, resized for the app.
 | 7 | Piazza San Marco | Canaletto | late 1720s |
 | 8 | The Rocky Mountains, Lander's Peak | Albert Bierstadt | 1863 |
 
-The images were supplied by the project owner. Before a store release, confirm each one's public-domain source (for example a museum's open-access page) and note it here.
+All eight images come from The Metropolitan Museum of Art's Open Access collection, which releases images of public-domain works under Creative Commons Zero (CC0).
