@@ -15,7 +15,7 @@ Please leave out personal details, such as other readers' names, your messages o
 
 ## Reporting someone
 
-On a person's page, or by holding a conversation in Messages, tap **Report**. Once you confirm, they are blocked on your phone, and your mail app opens a draft to Stoddle for you to say what happened. Stoddle has no server, so it can't remove anything from other phones; reports tell us what to change in the app.
+On a person's page, or by holding a conversation in Messages, tap **Report**. Once you confirm, they are blocked on your phone, and your mail app opens a draft to Stoddle for you to say what happened. Stoddle has no server, so it can't remove anything from other phones; reports tell us what to change in the app. You can also write to report@getdankat.com yourself.
 
 ## Common questions
 

@@ -54,6 +54,7 @@ import type { CircleBook } from '../domain/circleBooks';
 import { CIRCLE_DOC } from '../domain/docs';
 import {
   isbnOfImport,
+  isPlaceholderTitle,
   libraryBookFromImport,
   planImport,
 } from '../domain/importCsv';
@@ -240,13 +241,13 @@ interface LibraryState {
   /** Removes the picks the reader hasn't touched; returns how many. */
   removePicks(): Promise<number>;
   /**
-   * Imported books with an ISBN and no cover or page count yet: what Get covers and page counts
-   * would look up.
+   * Imported books with an ISBN and no cover, page count or title yet (a file that gave only the
+   * ISBN, 2026-12-15): what Get covers and page counts would look up.
    */
   missingDetails(): LibraryBook[];
   /**
    * Looks each of `missingDetails` up by its ISBN, one at a time, and fills only a page count of
-   * 0 and a missing cover. Call only once the user has agreed. It waits while the app is in the
+   * 0, a missing cover, an `ISBN 978…` placeholder title and an empty author. Call only once the user has agreed. It waits while the app is in the
    * background, and stops at the first lookup that shows Open Library can't be reached or is
    * busy: `left` books weren't tried, and calling it again goes on with them (2026-12-14).
    */
@@ -836,7 +837,11 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   missingDetails() {
     const { books, covers } = get();
     return books.filter(
-      book => isbnOfImport(book) && (book.totalPages === 0 || !covers[book.id]),
+      book =>
+        isbnOfImport(book) &&
+        (book.totalPages === 0 ||
+          !covers[book.id] ||
+          isPlaceholderTitle(book.title)),
     );
   },
 
@@ -856,10 +861,23 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
           const book = get().books.find(b => b.id === wanted.id);
           if (found && book) {
             let changed = false;
-            if (book.totalPages === 0 && found.totalPages) {
+            // A file that gave only the ISBN (2026-12-15): the title and author come from Open
+            // Library. A title or author the reader has is never replaced.
+            const named = isPlaceholderTitle(book.title) && found.title !== '';
+            const authored = book.author === '' && found.author !== '';
+            if (
+              (book.totalPages === 0 && found.totalPages) ||
+              named ||
+              authored
+            ) {
               await updateBook(database, {
                 ...book,
-                totalPages: found.totalPages,
+                title: named ? found.title : book.title,
+                author: authored ? found.author : book.author,
+                totalPages:
+                  book.totalPages === 0 && found.totalPages
+                    ? found.totalPages
+                    : book.totalPages,
               });
               changed = true;
             }

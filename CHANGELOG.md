@@ -4,8 +4,12 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Added
+- **Import any file** (user's request): Import a library now takes any file, or several at once: a CSV or spreadsheet with any columns (or none), an Excel workbook, a JSON file of any shape (such as the files in a Goodreads data request), XML or HTML, or a plain list of titles or ISBNs, one per line. Stoddle finds each book's title and ISBN, and its author, pile, dates, rating, review and pages when the file has them. The same book in two files becomes one. The preview says what the files held. A book a file gives only the ISBN for comes in as "ISBN 978…" until **Get titles, covers and page counts** looks its title up on Open Library, as Internet lookups allows.
+
 ### Fixed
 - **Covers never call a binding done** (user's request): Settings → Covers now counts every book, Stoddle picks too, and lists each book still showing its binding with why: not on Open Library yet (Stoddle keeps looking), Open Library couldn't be reached, waiting to be looked up, or you took its cover off. Tap one to open it and add a photo or pick an edition. **Find missing covers** also gets the picks' covers, and never says every book has a cover while one is still a binding.
+- Importing two books with titles in another script, such as Marathi, and no author no longer skips the second as already in your library. Books an earlier import skipped this way can be imported again.
 
 ## [0.18.0]: 2026-12-14 (build 33)
 

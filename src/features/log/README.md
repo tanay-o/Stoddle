@@ -29,8 +29,8 @@ The personal library (the Shelf tab; its route is still `Log`).
 - **Edit menu** (`useBookActions.tsx`): Log Reading, finish, rate, Edit Book, Move To…, Add to List…,
   Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):
   iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
-  Change Cover, Title, Author, Pages, ISBN read only; Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (a Goodreads or StoryGraph CSV, or restoring a
-  Stoddle export, 0.16.0).
+  Change Cover, Title, Author, Pages, ISBN read only; Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (any file or several since 2026-12-15:
+  Goodreads, StoryGraph, other CSVs, Excel, JSON, XML, lists; or restoring a Stoddle export, 0.16.0).
 - **See all** (`PileScreen.tsx`, route `Pile`): a pile (`{ status }`) or one of your lists
   (`{ listId }`, with Rename and Delete).
 - Helpers: `piles.tsx` (titles, rows), `shelfSlots.ts`, `bookCircles.ts`, `openLog.ts`,

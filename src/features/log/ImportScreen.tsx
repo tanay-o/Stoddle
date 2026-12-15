@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Importing a library exported from Goodreads or StoryGraph: links to each site's export page,
- * the file picker, a preview of what would be added (by pile, and what is already here), then the
- * import. Afterwards, Get covers and page counts looks the imported books up by ISBN, as Settings
- * allows. The same picker restores a Stoddle export (0.16.0): a preview of what it adds,
- * then Restore, which never overwrites. The file is read on this phone.
+ * Importing a library: links to Goodreads' and StoryGraph's export pages, the file picker, a
+ * preview of what would be added (by pile, what the files held, and what is already here), then
+ * the import. Any file works since 2026-12-15 (user's decision), one or several: a CSV with any
+ * columns, an Excel sheet, JSON, XML or a plain list; Stoddle finds each book's title and ISBN.
+ * Afterwards, Get covers and page counts looks the imported books up by ISBN, as Settings
+ * allows, and fills in the title of a book a file gave only the ISBN for. The same picker
+ * restores a Stoddle export (0.16.0): a preview of what it adds, then Restore, which never
+ * overwrites. The files are read on this phone.
  */
 import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
 import { bookLookup, watchLookupWait } from '../../data/bookLookup';
-import { pickImportText } from '../../data/pickCsv';
+import { pickImportFiles } from '../../data/pickCsv';
 import { looksLikeAppExport } from '../../domain/exportData';
 import type { RestorePlan } from '../../domain/exportData';
-import { pileCounts, planImport, readImport } from '../../domain/importCsv';
+import { readImportFiles } from '../../domain/importAny';
+import type { Found } from '../../domain/importAny';
+import {
+  isPlaceholderTitle,
+  pileCounts,
+  planImport,
+} from '../../domain/importCsv';
 import type { ImportSource, ImportedBook } from '../../domain/importCsv';
 import { BOOK_STATUSES } from '../../domain/library';
 import { planRestoreFrom, restore } from '../../stores/exportData';
@@ -53,7 +62,10 @@ type Step =
   | { kind: 'start'; error: string | null }
   | {
       kind: 'preview';
-      source: ImportSource;
+      /** Goodreads or StoryGraph, else `files` with how many were picked. */
+      source: ImportSource | 'files';
+      files: number;
+      found: Found;
       add: ImportedBook[];
       already: number;
     }
@@ -63,6 +75,42 @@ type Step =
 
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
+
+/** `a`, `a and b`, `a, b and c`. */
+const listOf = (items: string[], last: string) =>
+  items.length <= 1
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]}`;
+
+/** What the files held, for the preview: "Found titles and ISBNs. No authors or dates." */
+export function foundLine(found: Found, books: number): string {
+  const kinds: [string, boolean][] = [
+    ['titles', books > found.isbnOnly],
+    ['authors', found.authors],
+    ['ISBNs', found.isbns],
+    ['dates', found.dates],
+    ['ratings', found.ratings],
+  ];
+  const had = kinds.filter(([, yes]) => yes).map(([name]) => name);
+  const not = kinds.filter(([, yes]) => !yes).map(([name]) => name);
+  const line = [
+    had.length > 0 ? `Found ${listOf(had, 'and')}.` : '',
+    not.length > 0 ? `No ${listOf(not, 'or')}.` : '',
+    found.isbnOnly > 0
+      ? `${plural(
+          found.isbnOnly,
+          'book has',
+          'books have',
+        )} only an ISBN: after the import, Stoddle can look up ${
+          found.isbnOnly === 1 ? 'its title' : 'their titles'
+        } on Open Library.`
+      : '',
+  ];
+  return line.filter(Boolean).join(' ');
+}
+
+const UNREADABLE =
+  "Stoddle can't read this kind of file. Save it as a CSV or text file, then choose it here.";
 
 export function ImportScreen() {
   const styles = useStyles();
@@ -75,13 +123,30 @@ export function ImportScreen() {
   const missing = useLibrary(state =>
     step.kind === 'done' ? state.missingDetails().length : 0,
   );
+  const untitled = useLibrary(state =>
+    step.kind === 'done'
+      ? state.missingDetails().filter(book => isPlaceholderTitle(book.title))
+          .length
+      : 0,
+  );
 
   async function choose() {
     setBusy(true);
     try {
-      const text = await pickImportText();
-      if (text === null) return;
-      if (looksLikeAppExport(text)) {
+      const files = await pickImportFiles();
+      if (files === null) return;
+      const app = files.find(
+        file => 'text' in file && looksLikeAppExport(file.text),
+      );
+      if (app && 'text' in app) {
+        if (files.length > 1) {
+          setStep({
+            kind: 'start',
+            error: 'Choose a Stoddle export on its own.',
+          });
+          return;
+        }
+        const text = app.text;
         const planned = await planRestoreFrom(text);
         setStep(
           planned.ok
@@ -90,19 +155,28 @@ export function ImportScreen() {
         );
         return;
       }
-      const read = readImport(text, deviceTimeZone(), Date.now());
+      const read = readImportFiles(files, deviceTimeZone(), Date.now());
+      const picked = new Set(files.map(file => file.name)).size;
       if (!read.ok) {
         setStep({
           kind: 'start',
           error:
-            read.error === 'EMPTY'
-              ? 'That file has no books in it.'
-              : "That file isn't a Goodreads, StoryGraph or Stoddle export.",
+            read.error === 'UNREADABLE'
+              ? UNREADABLE
+              : picked > 1
+              ? 'No books found in those files.'
+              : 'No books found in that file.',
         });
         return;
       }
       const plan = planImport(useLibrary.getState().books, read.books);
-      setStep({ kind: 'preview', source: read.source, ...plan });
+      setStep({
+        kind: 'preview',
+        source: read.source,
+        files: picked,
+        found: read.found,
+        ...plan,
+      });
     } catch {
       setStep({ kind: 'start', error: 'Unable to read that file.' });
     } finally {
@@ -210,7 +284,7 @@ export function ImportScreen() {
         <>
           <Group
             header="Get your export"
-            footer="Download your library as a CSV file from the site, then choose it here. To bring your library from another phone, export a Stoddle file there (Settings → Reading), then choose it here. The file is read on this phone and nothing is sent."
+            footer="Download your library as a CSV file from the site, then choose it here. Any other file works too, one or several: a spreadsheet, a JSON file or a list of titles or ISBNs. To bring your library from another phone, export a Stoddle file there (Settings → Reading), then choose it here. Files are read on this phone and nothing is sent."
           >
             {Object.values(EXPORT_PAGES).map(page => (
               <Row
@@ -225,20 +299,33 @@ export function ImportScreen() {
             ))}
           </Group>
           {step.error && <Text style={styles.error}>{step.error}</Text>}
-          <Button title="Choose the file" busy={busy} onPress={choose} />
+          <Button title="Choose files" busy={busy} onPress={choose} />
         </>
       )}
 
       {step.kind === 'preview' && (
         <>
           <Group
-            header={`From ${EXPORT_PAGES[step.source].name}`}
+            header={
+              step.source !== 'files'
+                ? `From ${EXPORT_PAGES[step.source].name}`
+                : step.files > 1
+                ? 'From your files'
+                : 'From your file'
+            }
             footer={
-              step.already === 1
-                ? '1 book is already in your library and stays as it is.'
-                : step.already > 1
-                ? `${step.already} books are already in your library and stay as they are.`
-                : null
+              [
+                step.source === 'files'
+                  ? foundLine(step.found, step.add.length + step.already)
+                  : '',
+                step.already === 1
+                  ? '1 book is already in your library and stays as it is.'
+                  : step.already > 1
+                  ? `${step.already} books are already in your library and stay as they are.`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' ') || null
             }
           >
             {BOOK_STATUSES.map(status => (
@@ -257,7 +344,9 @@ export function ImportScreen() {
             />
           ) : (
             <Text style={styles.note}>
-              Every book in this file is already in your library.
+              {step.files > 1
+                ? 'Every book in these files is already in your library.'
+                : 'Every book in this file is already in your library.'}
             </Text>
           )}
         </>
@@ -302,15 +391,17 @@ export function ImportScreen() {
             <Group
               footer={
                 progress ??
-                `${plural(
-                  missing,
-                  'book has',
-                  'books have',
-                )} an ISBN but no cover or page count yet.`
+                `${plural(missing, 'book has', 'books have')} an ISBN but no ${
+                  untitled > 0 ? 'title, ' : ''
+                }cover or page count yet.`
               }
             >
               <Row
-                title="Get covers and page counts"
+                title={
+                  untitled > 0
+                    ? 'Get titles, covers and page counts'
+                    : 'Get covers and page counts'
+                }
                 tone="accent"
                 centered
                 onPress={busy ? undefined : fillDetails}
