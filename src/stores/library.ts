@@ -38,9 +38,14 @@ import {
   listPickCovers,
   putPickCover,
   removePicks as removePickRows,
+  wearKeptCovers,
 } from '../data/library';
 import type { BookLink, StoredSession } from '../data/library';
-import { bookLookup, watchConnection } from '../data/bookLookup';
+import {
+  bookLookup,
+  toLookupError,
+  watchConnection,
+} from '../data/bookLookup';
 import { putEditions } from '../data/unlocks';
 import type { BookDetails } from '../domain/bookLookup';
 import type { LookupFailure } from '../domain/lookupErrorText';
@@ -224,8 +229,10 @@ interface LibraryState {
    * Looks each of `booksWithoutCover` up on Open Library, one at a time, by its ISBN or title and
    * author, and keeps the cover it finds. Never replaces a cover the book already has, even one
    * added while the lookup ran. Each book is tried once per launch, or again when the phone comes
-   * back online; an unreachable Open Library ends the run and leaves the rest for later. Call only
-   * once the user has agreed.
+   * back online. A book Open Library refused is marked unreachable and the run goes on, since the
+   * next book's cover may come by its ISBN from the covers server (2026-12-15); a busy Open
+   * Library, a timeout or no network ends the run and leaves the rest for later. Call only once
+   * the user has agreed.
    */
   fetchMissingCovers(): Promise<{ fetched: number; missing: number }>;
   /**
@@ -332,6 +339,73 @@ function untilActive(): Promise<void> {
       resolve();
     });
   });
+}
+
+/** Failures that end a cover run: every book after would fail the same way, or make it worse. */
+const ENDS_COVER_RUN: ReadonlySet<LookupFailure> = new Set<LookupFailure>([
+  'busy',
+  'offline',
+  'timeout',
+]);
+
+/**
+ * While a cover sweep leaves books unreachable and the app is open, it runs again after these
+ * waits, then every 10 minutes (2026-12-15: a binding is never left without trying).
+ */
+export const COVER_RETRY_DELAYS_MS = [30_000, 120_000, 300_000, 600_000];
+let coverRetryTimer: ReturnType<typeof setTimeout> | null = null;
+let coverRetryCount = 0;
+
+/** Stops the cover retries: the app went to the background, and in tests. */
+export function stopCoverRetries(): void {
+  if (coverRetryTimer) clearTimeout(coverRetryTimer);
+  coverRetryTimer = null;
+  coverRetryCount = 0;
+}
+
+function scheduleCoverRetry(): void {
+  if (coverRetryTimer) return;
+  const wait =
+    COVER_RETRY_DELAYS_MS[
+      Math.min(coverRetryCount, COVER_RETRY_DELAYS_MS.length - 1)
+    ];
+  coverRetryCount++;
+  coverRetryTimer = setTimeout(() => {
+    coverRetryTimer = null;
+    if (AppState.currentState === 'background') return;
+    sweepCovers().catch(error => console.warn('[covers]', error));
+  }, wait);
+}
+
+/** Books still on their binding because Open Library couldn't be reached for them. */
+function unreachableLeft(): boolean {
+  const { books, covers, coverOutcomes } = useLibrary.getState();
+  return books.some(
+    book => !covers[book.id] && coverOutcomes[book.id] === 'unreachable',
+  );
+}
+
+/**
+ * Every way a binding gets its cover, in one go (2026-12-15): at launch, when the app comes to
+ * the front, when the phone comes back online, and when Shelf opens. Stoddle picks' own covers
+ * first, then every other coverless book. Unless Internet is Never or the phone is offline. When
+ * Open Library couldn't be reached for some book, it runs again on its own while the app is
+ * open, as `COVER_RETRY_DELAYS_MS` says.
+ */
+export async function sweepCovers(): Promise<void> {
+  if (!coversAllowed(useAppearance.getState().internet)) return;
+  if (
+    !(await bookLookup()
+      .online()
+      .catch(() => false))
+  )
+    return;
+  const library = useLibrary.getState();
+  if (library.picksWithoutCover().length > 0) await library.fetchPickCovers();
+  if (useLibrary.getState().booksWithoutCover().length > 0)
+    await useLibrary.getState().fetchMissingCovers();
+  if (unreachableLeft()) scheduleCoverRetry();
+  else stopCoverRetries();
 }
 
 /** The import fill is under way: the cover sweep leaves Open Library to it. */
@@ -504,6 +578,10 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
 
   async refresh() {
     const database = await db();
+    // A picture the phone already holds always replaces a binding (2026-12-15).
+    await wearKeptCovers(database).catch(error =>
+      console.warn('[covers]', error),
+    );
     const [
       books,
       sessions,
@@ -797,10 +875,11 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
             author: book.author,
           });
         } catch (error) {
-          // Unreachable: the rest wait for the next try.
           console.warn('[covers]', error);
           markCover(book.id, 'unreachable');
-          break;
+          // Busy, too slow or no network would fail the rest too: they wait for the next try.
+          if (ENDS_COVER_RUN.has(toLookupError(error).kind)) break;
+          continue;
         }
         triedCovers.set(book.id, Date.now());
         if (image && (await keepFoundCover(book.id, image))) fetched++;
@@ -1200,19 +1279,13 @@ export async function markCircleImported(circleId: string): Promise<void> {
 }
 
 /**
- * Books with no cover look for one again when the phone comes back online, and when the app
- * comes to the front (2026-12-04), unless Internet is Never (2026-12-05: Ask Each Time too).
+ * Books with no cover look for one at launch (2026-12-15), when the phone comes back online, and
+ * when the app comes to the front (2026-12-04), unless Internet is Never (2026-12-05: Ask Each
+ * Time too). See `sweepCovers`.
  */
 export function attachMissingCovers(): () => void {
   const fetchIfAllowed = () => {
-    if (!coversAllowed(useAppearance.getState().internet)) return;
-    if (useLibrary.getState().booksWithoutCover().length === 0) return;
-    bookLookup()
-      .online()
-      .then(online =>
-        online ? useLibrary.getState().fetchMissingCovers() : null,
-      )
-      .catch(error => console.warn('[covers]', error));
+    sweepCovers().catch(error => console.warn('[covers]', error));
   };
   let offline = false;
   const stopConnection = watchConnection(now => {
@@ -1226,10 +1299,24 @@ export function attachMissingCovers(): () => void {
   });
   const appState = AppState.addEventListener('change', state => {
     if (state === 'active') fetchIfAllowed();
+    else if (state === 'background') stopCoverRetries();
   });
+  // At every launch too (2026-12-15), not only when the app comes back to the front: once the
+  // library has loaded, so it knows which books are on their binding.
+  let stopLoaded: (() => void) | null = null;
+  if (useLibrary.getState().loaded) fetchIfAllowed();
+  else
+    stopLoaded = useLibrary.subscribe(state => {
+      if (!state.loaded) return;
+      stopLoaded?.();
+      stopLoaded = null;
+      fetchIfAllowed();
+    });
   return () => {
     stopConnection();
     appState.remove();
+    stopLoaded?.();
+    stopCoverRetries();
   };
 }
 

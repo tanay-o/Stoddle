@@ -12,6 +12,7 @@ import {
   parseWorkHit,
   readableSubjects,
   openLibraryCoverUrl,
+  openLibraryIsbnCoverUrl,
   openLibraryUrl,
   parseOpenLibrary,
   openLibrarySearchUrl,
@@ -516,5 +517,23 @@ describe('busyWaitMs', () => {
   });
   test('gives up on a wait too long to sit through', () => {
     expect(busyWaitMs(0, '3600')).toBeNull();
+  });
+});
+
+describe('openLibraryIsbnCoverUrl', () => {
+  it("asks the covers server for an ISBN's cover, and for no stand-in picture", () => {
+    expect(openLibraryIsbnCoverUrl('978-0-441-17271-9')).toBe(
+      'https://covers.openlibrary.org/b/isbn/9780441172719-M.jpg?default=false',
+    );
+    expect(openLibraryIsbnCoverUrl('044117271x')).toBe(
+      'https://covers.openlibrary.org/b/isbn/044117271X-M.jpg?default=false',
+    );
+  });
+
+  it('is null for anything that is not an ISBN', () => {
+    expect(openLibraryIsbnCoverUrl(null)).toBeNull();
+    expect(openLibraryIsbnCoverUrl('')).toBeNull();
+    expect(openLibraryIsbnCoverUrl('12345')).toBeNull();
+    expect(openLibraryIsbnCoverUrl('../b/id/1')).toBeNull();
   });
 });

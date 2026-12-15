@@ -4,6 +4,13 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Fixed
+- **Events no longer freezes the app**: opening Events for the first time, with no meetups planned, left the screen and the dial unresponsive. Its tip card had no room beside its target and was drawn off screen, while the tip still held every tap. A tip card that fits beside neither side of its target now sits in the middle of the screen.
+- **Log shows one progress bar**: the Reading shelf drew a thin bar under the middle cover and a second, bigger one under the title and author. Only the one under the title stays, now thin and shorter, beside its page count. The book view's bar matches it.
+- **Circles show what they hold with Bluetooth off**: with Bluetooth off or not allowed, circles lost their books, members, reading and meetups, because the mesh's store only opens once sync starts. Stoddle now keeps the last copy of each circle on the phone and shows it while sync is off. Only the dial's mist turns red. The copy never leaves the phone, isn't exported, and is deleted when you leave the circle.
+- **Covers come even while Open Library's search is down** (user's request): a book with an ISBN now gets its cover straight from Open Library's covers server, which kept working while the rest of Open Library was refusing phones. That is why many phones showed "Open Library couldn't be reached".
+- **Covers are looked for at every launch**, not only when Shelf opens. Stoddle picks' covers come with them. When Open Library can't be reached, Stoddle tries again on its own while the app is open: after 30 seconds, 2 minutes, 5 minutes, then every 10 minutes.
+- **A cover on the phone always replaces a binding**: an unlocked cover goes on a book that has none straight away, and any book still on its binding wears a cover the phone already holds for it (an unlocked cover, or its circle's).
 ### Changed
 - **Import says exactly what comes across** (user's request): Goodreads and StoryGraph each have their own section on the Import screen. It gives numbered steps, from the export page to Import (Goodreads: Export Library; StoryGraph: Generate export), then says what Stoddle takes from the file, which pile each shelf or status goes to, and what stays behind. It also warns that Goodreads' account data download has no authors or ISBNs.
 

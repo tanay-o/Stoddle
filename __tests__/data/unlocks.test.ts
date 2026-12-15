@@ -7,6 +7,8 @@ import {
   listCovers,
   listReads,
   putCover,
+  listRemovedCovers,
+  markCoverRemoved,
 } from '../../src/data/library';
 import { addBloom, listBloom } from '../../src/data/bloom';
 import { migrate } from '../../src/data/schema';
@@ -209,6 +211,16 @@ describe('spendBloomAndUnlock', () => {
     expect(await spendBloomAndUnlock(db, pay(7))).toBe('ok');
     expect(balance(await listBloom(db))).toBe(0);
     expect(await listUnlocks(db)).toHaveLength(1);
+  });
+
+  test('a book on its binding wears the cover it unlocks; a worn cover stays', async () => {
+    const db = await fund(40);
+    await markCoverRemoved(db, 'b');
+    expect(await spendBloomAndUnlock(db, pay(7))).toBe('ok');
+    expect(await listCovers(db)).toEqual({ b: 'data:image/jpeg;base64,C7' });
+    expect(await listRemovedCovers(db)).toEqual(new Set());
+    expect(await spendBloomAndUnlock(db, pay(8, 31))).toBe('ok');
+    expect(await listCovers(db)).toEqual({ b: 'data:image/jpeg;base64,C7' });
   });
 
   test('19 Bloom is short and nothing is written', async () => {

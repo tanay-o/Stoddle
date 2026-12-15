@@ -14,7 +14,8 @@ showing now in `src/stores/walkthroughs.ts`.
   two side by side and the same width. A target that isn't there within `TARGET_WAIT_MS` drops an optional step,
   or centres the card with no hole. The fan step uses the dial's own dim.
 - `cardPlace.ts`: where the card goes, as pure sums: below the hole while a card fits there,
-  else on the roomier side; centred on the hole, kept in the gutters, the tail clamped off the
+  else on the roomier side, and centred on the screen when neither side fits one (a target that
+  fills the screen, like empty Events, once left the card off screen and froze the app); centred on the hole, kept in the gutters, the tail clamped off the
   card's corners.
 - `useWalkthroughVisit.ts`: a screen calls it to say it's focused; it waits while the keyboard is
   up or Log reading is open.

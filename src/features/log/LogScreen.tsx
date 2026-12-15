@@ -398,7 +398,6 @@ export function LogScreen({ route, navigation }: Props) {
               end={{ kind: 'add', label: 'Add a book', onPress: addBook }}
               onCoversReady={markCoversReady}
               size="reading"
-              progress={book.totalPages > 0 ? stats.progress : undefined}
               onSwipe={swipe}
               moreOpen={moreOpen}
               focus={shelfFocus}
