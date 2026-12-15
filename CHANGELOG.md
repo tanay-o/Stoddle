@@ -4,6 +4,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Fixed
+- **Importing again fills in what your books are missing** (user's request): a book already in your library now gets the author, ISBN, page count, rating, review and reading dates it doesn't have yet from the new file, and its real title in place of "ISBN 978…". Nothing you have is changed, and the book stays on its pile. Before, those books were skipped, and a book imported without an author (such as from Goodreads' account data download) came in a second time. The preview says what will be filled in, and a file with nothing new offers **Fill in**.
+
 ## [1.0.0]: 2026-12-15 (build 34, beta 1)
 
 The first public version, as a TestFlight beta. Everything up to 0.18.0 is part of it.
