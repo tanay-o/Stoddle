@@ -25,10 +25,13 @@ as its first argument; stores pass `services().db`.
 - `circleMirror.ts` (2026-12-15): the last copy of each circle's mesh reads (`circle_mirror`), for
   `stores/mirroredMesh.ts`. Leaving a circle deletes it; it is never exported.
 - `people.ts`: everyone this phone has met. Forgetting someone deletes their row (blocks live apart).
-- `bloom.ts`, `unlocks.ts`: the Bloom ledger, edition lists and unlocked covers.
+- `bloom.ts`, `unlocks.ts`: the Bloom ledger, edition lists and unlocked covers. An unlock puts its
+  cover on a book that shows its binding; `library.wearKeptCovers` dresses any bare book from a
+  picture the phone already holds (2026-12-15).
 - `bookLookup.ts`: **the only module allowed to reach the internet**, and only to Open Library, as
   the Internet setting allows (see `CLAUDE.md`). `coverFor` finds a cover for a book that has
-  none (2026-12-04). Tests swap it with `setBookLookup()`. Open Library limits requests per IP
+  none (2026-12-04): by its ISBN from the covers server first (`coverByIsbn`, 2026-12-15), which
+  answers even while the API server is down, then by search. Tests swap it with `setBookLookup()`. Open Library limits requests per IP
   address, not per app or account, and needs no key. A 429 or 503 is `busy`: every API request
   waits (its `Retry-After`, else 5, 15, then 45 s), tries again up to three times, and the pace
   slows from 400 ms to 1 s for the rest of the launch (2026-12-14). `watchLookupWait` says when

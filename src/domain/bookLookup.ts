@@ -111,6 +111,18 @@ export function openLibraryCoverUrl(coverId: number): string {
   return `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
 }
 
+/**
+ * A book's cover by its ISBN, straight from Open Library's covers server (2026-12-15, user's
+ * decision): it answers while the API server is down, and needs no search first. `default=false`
+ * makes a missing cover a 404 rather than a blank picture. Null for anything that isn't an ISBN.
+ */
+export function openLibraryIsbnCoverUrl(isbn: string | null): string | null {
+  const digits = isbn?.replace(/[^0-9X]/gi, '').toUpperCase() ?? '';
+  return ISBN.test(digits)
+    ? `https://covers.openlibrary.org/b/isbn/${digits}-M.jpg?default=false`
+    : null;
+}
+
 const COVER_URL =
   /^https:\/\/covers\.openlibrary\.org\/b\/id\/(\d{1,12})-[SML]\.jpg$/;
 
