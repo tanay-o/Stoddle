@@ -4,6 +4,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Fixed
+- **Circles show what they hold with Bluetooth off**: with Bluetooth off or not allowed, circles lost their books, members, reading and meetups, because the mesh's store only opens once sync starts. Stoddle now keeps the last copy of each circle on the phone and shows it while sync is off. Only the dial's mist turns red. The copy never leaves the phone, isn't exported, and is deleted when you leave the circle.
+
 ## [1.0.0]: 2026-12-15 (build 34, beta 1)
 
 The first public version, as a TestFlight beta. Everything up to 0.18.0 is part of it.
