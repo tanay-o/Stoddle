@@ -2,9 +2,9 @@
 
 Every version given to testers or a store is listed here, newest first. The rules for versions, build numbers and tags are in `docs/RELEASING.md`. Each section's text becomes the TestFlight "What to test" note and the Play release notes.
 
-## [Unreleased]: 1.0.0
+## [0.18.0]: 2026-12-14 (build 33)
 
-This is the 0.9.2 to 0.17.0 work. It ships as the first part of 1.0.0, so none of it is released on its own.
+This is the 0.9.2 to 0.18.0 work. It leads up to 1.0.0, the first public version.
 
 ### Added
 - **Built with Offline Protocol** at the very bottom of Messages, Circles and Settings → General → About, with Offline Protocol's logo: Stoddle's nearby sync comes from their SDK, and their permission to ship Stoddle on the App Store (`LICENSE-EXCEPTION`) asks for it.
