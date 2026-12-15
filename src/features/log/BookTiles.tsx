@@ -278,8 +278,8 @@ export function lastReadText(last: LastRead): string {
 }
 
 /**
- * How far through the book you are, as a thin line under its title and author, with the page at
- * its end. The book view and Log both show it.
+ * How far through the book you are, as a short thin line under its title and author, with the page
+ * at its end. The book view and Log both show it; it is Log's only progress bar.
  */
 export function PageLine({
   page,
@@ -302,7 +302,7 @@ export function PageLine({
       accessibilityLabel={`Page ${page} of ${totalPages}`}
     >
       <View style={styles.pageBar}>
-        <ProgressBar value={progress} binding={binding} />
+        <ProgressBar thin value={progress} binding={binding} />
       </View>
       <Text style={styles.of}>
         {page} / {totalPages}
@@ -368,11 +368,12 @@ const useStyles = makeStyles((colors, type) => ({
   pageLine: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.sm,
     alignSelf: 'stretch',
     marginTop: spacing.sm,
   },
-  pageBar: { flex: 1 },
+  pageBar: { flex: 1, maxWidth: sizes.pageBar },
   pageNote: { ...type.footnote, color: colors.faded, marginTop: spacing.xs },
   bento: {
     padding: spacing.sm,

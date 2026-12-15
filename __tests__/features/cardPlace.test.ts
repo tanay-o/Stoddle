@@ -82,6 +82,23 @@ test('a tall window caps the card at its share of the height', () => {
   expect(place?.maxHeight).toBe(2000 * CARD_MAX_SHARE);
 });
 
+test('a hole round the whole screen centres the card (empty Events froze the app)', () => {
+  // The empty Events screen is the step's target, padded past the window's edges.
+  const hole = {
+    x: -spacing.sm,
+    y: -spacing.sm,
+    width: WINDOW.width + 2 * spacing.sm,
+    height: WINDOW.height + 2 * spacing.sm,
+  };
+  expect(cardPlace(hole, WINDOW, INSETS)).toBeNull();
+});
+
+test('no room for a card on either side centres it', () => {
+  // About 100 pt above and below: neither fits a card.
+  const hole = { x: 8, y: 175, width: 374, height: 540 };
+  expect(cardPlace(hole, WINDOW, INSETS)).toBeNull();
+});
+
 test('little room on both sides picks the roomier one', () => {
   const window = { width: 390, height: 400 };
   const above = cardPlace(
