@@ -448,22 +448,24 @@ test('Reading offers Remove Stoddle picks only while a pick is left, and asks fi
   useLibrary.setState({ books: [] });
 });
 
-describe('Covers (2026-12-05)', () => {
+describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', () => {
   const books = [
-    { id: 'a' },
-    { id: 'b' },
-    { id: 'c' },
-    { id: 'p', pick: true },
+    { id: 'a', title: 'Alpha', author: 'A' },
+    { id: 'b', title: 'Beta', author: 'B' },
+    { id: 'c', title: 'Gamma', author: 'C' },
+    { id: 'p', title: 'Pick', author: 'P', pick: true },
   ];
   const retryMissingCovers = jest.fn(async () => ({
     kind: 'done' as const,
     fetched: 1,
     missing: 1,
+    left: 2,
   }));
   const bringBackCovers = jest.fn(async () => ({
     kind: 'done' as const,
     fetched: 2,
     missing: 0,
+    left: 0,
   }));
   beforeEach(() => {
     useAppearance.setState({ internet: 'always' });
@@ -471,33 +473,69 @@ describe('Covers (2026-12-05)', () => {
       books: books as never,
       covers: { a: 'data:image/jpeg;base64,A' },
       coversTakenOff: 0,
+      coversTakenOffIds: [],
+      coverOutcomes: {},
       retryMissingCovers,
       bringBackCovers,
     });
   });
   afterEach(() =>
-    useLibrary.setState({ books: [], covers: {}, coversTakenOff: 0 }),
+    useLibrary.setState({
+      books: [],
+      covers: {},
+      coversTakenOff: 0,
+      coversTakenOffIds: [],
+      coverOutcomes: {},
+    }),
   );
 
-  test('Reading shows how many of your books have a cover', async () => {
+  test('Reading shows how many of your books have a cover, picks counted', async () => {
     await show(ReadingSettingsScreen);
-    expect(screen.getByText('1 of 3')).toBeTruthy();
+    expect(screen.getByText('1 of 4')).toBeTruthy();
   });
 
-  test('counts books with a cover and books still in their binding, picks left out', async () => {
+  test('counts every book, picks too, and lists each binding with why', async () => {
+    useLibrary.setState({
+      coverOutcomes: { b: 'notFound', p: 'unreachable' },
+      coversTakenOff: 1,
+      coversTakenOffIds: ['c'],
+    });
     await show(CoversScreen);
-    expect(screen.getByText('1')).toBeTruthy();
-    expect(screen.getByText('2')).toBeTruthy();
-    expect(screen.queryByText('Bring back removed covers')).toBeNull();
+    // With a cover 1, still a binding 3 (the pick too), and 1 cover taken off.
+    expect(screen.getAllByText('1')).toHaveLength(2);
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(
+      screen.getByText('Not on Open Library yet: Stoddle keeps looking.'),
+    ).toBeTruthy();
+    expect(screen.getByText('You took its cover off.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Open Library couldn't be reached: Stoddle tries again.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Pick')).toBeTruthy();
+    expect(screen.queryByText('Alpha')).toBeNull();
   });
 
-  test('Find missing covers looks now and says what it found', async () => {
+  test('a book not looked up yet is waiting; with Never it says so', async () => {
+    await show(CoversScreen);
+    expect(screen.getAllByText('Waiting to be looked up.')).toHaveLength(3);
+    useAppearance.setState({ internet: 'never' });
+    await show(CoversScreen);
+    expect(
+      screen.getAllByText('Internet lookups is set to Never.').length,
+    ).toBeGreaterThan(0);
+  });
+
+  test('Find missing covers looks now and never says done while a binding is left', async () => {
     await show(CoversScreen);
     await press('Find missing covers');
     await act(() => new Promise<void>(done => setTimeout(done, 0)));
     expect(retryMissingCovers).toHaveBeenCalled();
     expect(
-      screen.getByText(/1 cover found\. 1 book not on Open Library yet/),
+      screen.getByText(
+        '1 cover found. 2 books are still a binding: see why below.',
+      ),
     ).toBeTruthy();
   });
 
@@ -506,11 +544,13 @@ describe('Covers (2026-12-05)', () => {
     await show(CoversScreen);
     await press('Find missing covers');
     expect(retryMissingCovers).not.toHaveBeenCalled();
-    expect(screen.getByText(/Internet lookups is set to Never/)).toBeTruthy();
+    expect(
+      screen.getByText(/Change it in Privacy to look covers up/),
+    ).toBeTruthy();
   });
 
   test('Bring back removed covers shows only with one taken off, and asks first', async () => {
-    useLibrary.setState({ coversTakenOff: 2 });
+    useLibrary.setState({ coversTakenOff: 2, coversTakenOffIds: ['b', 'c'] });
     await show(CoversScreen);
     await press('Bring back removed covers');
     expect(bringBackCovers).not.toHaveBeenCalled();
@@ -522,6 +562,8 @@ describe('Covers (2026-12-05)', () => {
     );
     await act(() => new Promise<void>(done => setTimeout(done, 0)));
     expect(bringBackCovers).toHaveBeenCalled();
-    expect(screen.getByText('2 covers found.')).toBeTruthy();
+    expect(
+      screen.getByText('2 covers found. Every book has a cover.'),
+    ).toBeTruthy();
   });
 });

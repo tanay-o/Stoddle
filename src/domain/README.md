@@ -10,6 +10,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
 - **Library and reading:** `library.ts` (books, piles, sessions, reads, finishes), `stats.ts` and
   `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `lists.ts` (your own lists),
   `lastRead.ts`, `sessionNotes.ts`, `minuteOptions.ts`, `importCsv.ts`, `isbn.ts`,
+  `coverStatus.ts` (2026-12-15: which books are still a binding, and why),
   `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a
   restore that only adds, but for which profile is main), `picks.ts` (the 17 Stoddle picks an empty library can add, a few on each shelf; untouched picks count in no stat, see `countedBooks` in `library.ts`).
 - **Circles and sync:** `docs.ts` (doc names, the chat envelope `encodeChat`/`decodeChat`),
