@@ -4,6 +4,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Fixed
+- **Log shows one progress bar**: the Reading shelf drew a thin bar under the middle cover and a second, bigger one under the title and author. Only the one under the title stays, now thin and shorter, beside its page count. The book view's bar matches it.
+
 ## [1.0.0]: 2026-12-15 (build 34, beta 1)
 
 The first public version, as a TestFlight beta. Everything up to 0.18.0 is part of it.
