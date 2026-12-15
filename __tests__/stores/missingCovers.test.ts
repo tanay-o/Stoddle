@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { setBookLookup } from '../../src/data/bookLookup';
+import { LookupError, setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { insertBook, putCover } from '../../src/data/library';
 import type { Db } from '../../src/data/schema';
@@ -10,7 +10,10 @@ import {
   attachMissingCovers,
   clearCoverTries,
   COVER_RETRY_MS,
+  COVER_RETRY_DELAYS_MS,
   forgetStaleCoverTries,
+  stopCoverRetries,
+  sweepCovers,
   useLibrary,
 } from '../../src/stores/library';
 import { configureServices } from '../../src/stores/services';
@@ -123,17 +126,107 @@ test('each book is tried once per launch, and again after coming back online', a
   expect((await library().fetchMissingCovers()).fetched).toBe(2);
 });
 
-test('an unreachable Open Library ends the run and leaves the rest for later', async () => {
+test('a refused book goes on to the next, whose ISBN cover may still come; busy ends the run', async () => {
   lookup(async () => {
-    throw new Error('unreachable');
+    throw new TypeError('Network request failed');
   });
   expect(await library().fetchMissingCovers()).toEqual({
     fetched: 0,
     missing: 0,
   });
+  expect(asked).toHaveLength(2);
+  lookup(async () => {
+    throw new LookupError('busy', 'Open Library answered 429');
+  });
+  await library().fetchMissingCovers();
   expect(asked).toHaveLength(1);
   lookup(async title => `data:image/jpeg;base64,${title}`);
   expect((await library().fetchMissingCovers()).fetched).toBe(2);
+});
+
+describe('sweepCovers (2026-12-15)', () => {
+  const flush = () => new Promise<void>(r => setImmediate(r));
+
+  beforeEach(() => {
+    useAppearance.setState({ internet: 'always' });
+  });
+  afterEach(() => {
+    stopCoverRetries();
+    jest.useRealTimers();
+  });
+
+  test('runs at launch, without waiting for the app to come to the front', async () => {
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        return `data:image/jpeg;base64,${book.title}`;
+      },
+    } as unknown as BookLookup);
+    asked = [];
+    const stop = attachMissingCovers();
+    for (let i = 0; i < 5; i++) await flush();
+    expect(asked.sort()).toEqual(['Middlemarch', 'Persuasion']);
+    expect(Object.keys(library().covers).sort()).toEqual(['b1', 'b2', 'b3']);
+    stop();
+  });
+
+  test('fetches a pick whose cover is missing, every time', async () => {
+    const cover = jest.fn(async () => 'data:image/jpeg;base64,PICK');
+    setBookLookup({
+      online: async () => true,
+      cover,
+      coverFor: async () => null,
+    } as unknown as BookLookup);
+    useAppearance.setState({ internet: 'never' });
+    await library().addPicks();
+    useAppearance.setState({ internet: 'always' });
+    expect(library().picksWithoutCover().length).toBeGreaterThan(0);
+    await sweepCovers();
+    expect(cover).toHaveBeenCalled();
+    expect(library().picksWithoutCover()).toEqual([]);
+  });
+
+  test('an unreachable Open Library is asked again on its own while the app is open', async () => {
+    jest.useFakeTimers();
+    let up = false;
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        if (!up) throw new TypeError('Network request failed');
+        return `data:image/jpeg;base64,${book.title}`;
+      },
+    } as unknown as BookLookup);
+    asked = [];
+    await sweepCovers();
+    expect(asked).toHaveLength(2);
+    expect(library().covers.b1).toBeUndefined();
+    up = true;
+    await jest.advanceTimersByTimeAsync(COVER_RETRY_DELAYS_MS[0]);
+    expect(asked).toHaveLength(4);
+    expect(library().covers.b1).toBe('data:image/jpeg;base64,Middlemarch');
+    // Nothing left unreachable: no more tries.
+    await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
+    expect(asked).toHaveLength(4);
+  });
+
+  test('the retries stop while the app is in the background', async () => {
+    jest.useFakeTimers();
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        throw new TypeError('Network request failed');
+      },
+    } as unknown as BookLookup);
+    asked = [];
+    await sweepCovers();
+    expect(asked).toHaveLength(2);
+    stopCoverRetries();
+    await jest.advanceTimersByTimeAsync(60 * 60 * 1000);
+    expect(asked).toHaveLength(2);
+  });
 });
 
 test('picks are left to their own cover fetch', async () => {
@@ -204,7 +297,7 @@ describe('Settings → Covers (2026-12-05)', () => {
     expect(library().coverOutcomes).toEqual({ b1: 'notFound', b2: 'notFound' });
   });
 
-  test('an unreachable Open Library marks the book it was asking about', async () => {
+  test('an unreachable Open Library marks each book it was asking about', async () => {
     setBookLookup({
       online: async () => true,
       coverFor: async () => {
@@ -217,8 +310,10 @@ describe('Settings → Covers (2026-12-05)', () => {
       missing: 0,
       left: 2,
     });
-    // The run ends at the first book it asked about; the rest wait.
-    expect(Object.values(library().coverOutcomes)).toEqual(['unreachable']);
+    expect(Object.values(library().coverOutcomes)).toEqual([
+      'unreachable',
+      'unreachable',
+    ]);
   });
 
   test('picks count, get their own cover, and fall back to the lookup when it fails', async () => {
@@ -323,11 +418,11 @@ describe('coming back online, with Always Allow', () => {
     useAppearance.setState({ internet: 'always' });
     const stop = attachMissingCovers();
     await library().fetchMissingCovers();
+    for (let i = 0; i < 5; i++) await flush();
     expect(asked).toHaveLength(2);
     listener({ isConnected: false, type: 'none' });
     listener({ isConnected: true, type: 'wifi' });
-    await flush();
-    await flush();
+    for (let i = 0; i < 5; i++) await flush();
     expect(asked).toHaveLength(4);
     stop();
   });
@@ -335,11 +430,13 @@ describe('coming back online, with Always Allow', () => {
   test('with Ask Each Time, looks again on its own too (2026-12-05)', async () => {
     useAppearance.setState({ internet: 'ask' });
     const stop = attachMissingCovers();
+    for (let i = 0; i < 5; i++) await flush();
+    // At launch, then again on coming back online.
+    expect(asked).toHaveLength(2);
     listener({ isConnected: false, type: 'none' });
     listener({ isConnected: true, type: 'wifi' });
-    await flush();
-    await flush();
-    expect(asked).toHaveLength(2);
+    for (let i = 0; i < 5; i++) await flush();
+    expect(asked).toHaveLength(4);
     stop();
   });
 

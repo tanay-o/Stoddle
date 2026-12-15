@@ -178,6 +178,13 @@ export async function spendBloomAndUnlock(
        VALUES (?, ?, ?, ?, ?, ?)`,
       [u.bookId, u.coverId, u.tier, u.readNumber, u.cost.createdAt, u.image],
     );
+    // An unlock asks for a cover: a book on its binding wears this one, even one whose cover was
+    // taken off before (2026-12-15). A worn cover stays until the reader picks another.
+    await db.execute('DELETE FROM covers_removed WHERE book_id = ?', [u.bookId]);
+    await db.execute(
+      'INSERT OR IGNORE INTO book_covers (book_id, image) VALUES (?, ?)',
+      [u.bookId, u.image],
+    );
     await db.execute('COMMIT');
     return 'ok';
   } catch (error) {

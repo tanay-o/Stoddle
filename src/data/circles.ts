@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { mirrorForget } from './circleMirror';
 import type { Db } from './schema';
 
 export interface CircleRow {
@@ -32,6 +33,8 @@ export async function removeCircle(db: Db, id: string): Promise<void> {
   // Invites this phone still owed for it, and requests to join it (2026-12-05).
   await db.execute('DELETE FROM pending_invites WHERE room_id = ?', [id]);
   await db.execute("DELETE FROM circle_requests WHERE kind = 'join' AND circle_id = ?", [id]);
+  // Its last copy, kept for while the mesh is off (2026-12-15).
+  await mirrorForget(db, id);
 }
 
 /**

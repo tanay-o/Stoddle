@@ -174,14 +174,19 @@ export function CoverPullScreen({ route, navigation }: Props) {
       setStage({ kind: 'pick' });
       return;
     }
-    if (result.ok)
+    if (result.ok) {
+      // A book on its binding now wears this cover (2026-12-15): Shelf shows it at once.
+      useLibrary
+        .getState()
+        .refresh()
+        .catch(error => console.warn('[covers]', error));
       setStage({
         kind: 'reveal',
         choice,
         tier: result.tier,
         image: result.image,
       });
-    else {
+    } else {
       haptics.notEnough();
       setNote(UNLOCK_FAILED[result.reason]);
       setStage({ kind: 'pick' });

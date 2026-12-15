@@ -303,6 +303,40 @@ export async function putCover(
   );
 }
 
+/**
+ * A binding is never kept while the phone holds a picture for the book (2026-12-15, user's
+ * decision): each book with no cover, unless the reader took it off on purpose, wears its newest
+ * unlocked or kept cover, else its circle's cover. A worn cover is never replaced. Returns how
+ * many books it dressed.
+ */
+export async function wearKeptCovers(db: Db): Promise<number> {
+  const bare = `b.id NOT IN (SELECT book_id FROM book_covers)
+    AND b.id NOT IN (SELECT book_id FROM covers_removed)`;
+  const before = await db.execute('SELECT COUNT(*) AS n FROM book_covers');
+  await db.execute(
+    `INSERT OR IGNORE INTO book_covers (book_id, image)
+     SELECT b.id, (SELECT u.image FROM cover_unlocks u WHERE u.book_id = b.id
+                   ORDER BY u.unlocked_at DESC, u.rowid DESC LIMIT 1)
+     FROM books b
+     WHERE ${bare} AND EXISTS (SELECT 1 FROM cover_unlocks u WHERE u.book_id = b.id)`,
+  );
+  await db.execute(
+    `INSERT OR IGNORE INTO book_covers (book_id, image)
+     SELECT b.id, (SELECT c.image FROM book_links l
+                   JOIN circle_covers c
+                     ON c.room_id = l.room_id AND c.circle_book_id = l.circle_book_id
+                   WHERE l.book_id = b.id LIMIT 1)
+     FROM books b
+     WHERE ${bare} AND EXISTS (
+       SELECT 1 FROM book_links l
+       JOIN circle_covers c
+         ON c.room_id = l.room_id AND c.circle_book_id = l.circle_book_id
+       WHERE l.book_id = b.id)`,
+  );
+  const after = await db.execute('SELECT COUNT(*) AS n FROM book_covers');
+  return Number(after.rows[0]?.n ?? 0) - Number(before.rows[0]?.n ?? 0);
+}
+
 /** Marks a book whose cover the reader took off on purpose: no missing-cover lookup brings it back. */
 export async function markCoverRemoved(db: Db, bookId: string): Promise<void> {
   await db.execute(

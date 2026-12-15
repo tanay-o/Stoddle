@@ -683,8 +683,10 @@ export const sizes = {
   headerButton: 36,
   /** The least height of a tile in Log's 2 × 2 bento, so the four line up. */
   bentoTile: 64,
-  /** The thin progress bar under the Reading now cover. */
+  /** A thin progress bar: under a book's title and author, and a loan's progress. */
   thinBar: 3,
+  /** How wide the bar under a book's title and author grows at most. */
+  pageBar: 160,
   /** A row in a group. */
   row: 48,
   button: 50,

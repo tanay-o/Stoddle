@@ -63,6 +63,53 @@ export const EXPORT_PAGES: Record<ImportSource, { name: string; url: string }> =
     },
   };
 
+/**
+ * What each site's file is, how to get it, and what Stoddle takes from it (2026-12-16, user's
+ * request). Keep in step with `mapGoodreads` and `mapStoryGraph` in `src/domain/importCsv.ts`.
+ */
+export const IMPORT_GUIDE: Record<ImportSource | 'other', string> = {
+  goodreads: [
+    '1. Tap Goodreads export page above, and sign in if it asks.',
+    '2. Tap Export Library at the top of the page.',
+    '3. Wait a minute, then refresh the page. Tap the "Your export from…" link to download the CSV file.',
+    '4. Come back to Stoddle and tap Choose files.',
+    '5. Pick the file from Downloads in the Files app.',
+    '6. Check how many books go to each pile, then tap Import.',
+    '7. If Stoddle offers Get covers and page counts, tap it.',
+    '',
+    "What comes across: each book's title, author, ISBN and page count, your rating and review, when you added it and when you last finished it. Read goes to Finished, Currently Reading to Reading now, Want to Read to Want to read, and a shelf named DNF to Didn't finish.",
+    '',
+    'What stays on Goodreads: your other shelves, earlier reads and private notes. The data download in Goodreads account settings has no authors or ISBNs, so use the export page instead.',
+  ].join('\n'),
+  storygraph: [
+    '1. Tap StoryGraph export page above, and sign in if it asks.',
+    '2. Tap Generate export.',
+    '3. Wait a few minutes, then refresh the page and tap the link to download the CSV file.',
+    '4. Come back to Stoddle and tap Choose files.',
+    '5. Pick the file from Downloads in the Files app.',
+    '6. Check how many books go to each pile, then tap Import.',
+    '7. If Stoddle offers Get covers and page counts, tap it.',
+    '',
+    "What comes across: each book's title, authors and ISBN, your star rating (to the nearest half star) and review, when you added it, and every read with its start and finish dates. Read goes to Finished, Currently Reading to Reading now, To Read to Want to read, and Did Not Finish to Didn't finish.",
+    '',
+    "What stays on StoryGraph: moods, tags, formats and owned copies. StoryGraph's file has no page counts, so step 7 looks them up on Open Library for books with an ISBN.",
+  ].join('\n'),
+  other: [
+    'Any other file:',
+    '1. Save it to your phone: a spreadsheet, a JSON file, or a list of titles or ISBNs, one per line.',
+    '2. Tap Choose files and pick it. You can pick several files at once.',
+    '3. Check how many books go to each pile, then tap Import.',
+    "Stoddle takes each book's title, author, ISBN, pile, dates, rating, review and pages when the file has them.",
+    '',
+    'From another phone:',
+    '1. On the other phone, open Settings → Reading → Export your data and save a Stoddle file.',
+    '2. Send it to this phone, with AirDrop or the Files app.',
+    '3. Tap Choose files, pick it, then tap Restore.',
+    '',
+    'Files are read on this phone. Nothing is sent.',
+  ].join('\n'),
+};
+
 type Step =
   | { kind: 'start'; error: string | null }
   | {
@@ -355,22 +402,23 @@ export function ImportScreen() {
     >
       {step.kind === 'start' && (
         <>
-          <Group
-            header="Get your export"
-            footer="Download your library as a CSV file from the site, then choose it here. Any other file works too, one or several: a spreadsheet, a JSON file or a list of titles or ISBNs. To bring your library from another phone, export a Stoddle file there (Settings → Reading), then choose it here. Files are read on this phone and nothing is sent."
-          >
-            {Object.values(EXPORT_PAGES).map(page => (
+          {(Object.keys(EXPORT_PAGES) as ImportSource[]).map(source => (
+            <Group
+              key={source}
+              header={EXPORT_PAGES[source].name}
+              footer={IMPORT_GUIDE[source]}
+            >
               <Row
-                key={page.name}
-                title={`${page.name} export page`}
+                title={`${EXPORT_PAGES[source].name} export page`}
                 tone="accent"
                 chevron
                 onPress={() => {
-                  Linking.openURL(page.url).catch(() => {});
+                  Linking.openURL(EXPORT_PAGES[source].url).catch(() => {});
                 }}
               />
-            ))}
-          </Group>
+            </Group>
+          ))}
+          <Group header="Other files" footer={IMPORT_GUIDE.other} />
           {step.error && <Text style={styles.error}>{step.error}</Text>}
           <Button title="Choose files" busy={busy} onPress={choose} />
         </>

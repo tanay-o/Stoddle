@@ -20,7 +20,10 @@ import {
   removePicks,
   listPickCovers,
   putPickCover,
+  markCoverRemoved,
+  wearKeptCovers,
 } from '../../src/data/library';
+import { keepCover } from '../../src/data/unlocks';
 import { addToList } from '../../src/data/lists';
 import { wipeDb } from '../../src/data/schema';
 import { saveWord } from '../../src/data/words';
@@ -191,6 +194,34 @@ test('a cover is kept per book, replaced, and goes with its book', async () => {
   });
   await deleteBook(db, 'a');
   expect(await listCovers(db)).toEqual({ b: 'data:image/jpeg;base64,CCCC' });
+});
+
+test('a book on its binding wears a cover the phone already has: unlocked, then a circle\'s', async () => {
+  const db = await migratedMemoryDb();
+  for (const [id, at] of [['a', 1], ['b', 2], ['c', 3], ['d', 4], ['e', 5]] as const)
+    await insertBook(db, book(id, at));
+  // a: two unlocked covers kept, the newest goes on.
+  await keepCover(db, 'a', 'data:old', 10);
+  await keepCover(db, 'a', 'data:new', 20);
+  // b: already wears a cover; it is never replaced.
+  await putCover(db, 'b', 'data:worn');
+  await keepCover(db, 'b', 'data:other', 30);
+  // c: only its circle's cover.
+  await putLink(db, { bookId: 'c', circleId: 'r1', circleBookId: 'cb1' });
+  await db.execute(
+    `INSERT INTO circle_covers (room_id, circle_book_id, isbn, image) VALUES ('r1', 'cb1', '', 'data:circle')`,
+  );
+  // d: the reader took its cover off on purpose.
+  await keepCover(db, 'd', 'data:off', 40);
+  await markCoverRemoved(db, 'd');
+  // e: nothing on the phone.
+  expect(await wearKeptCovers(db)).toBe(2);
+  expect(await listCovers(db)).toEqual({
+    a: 'data:new',
+    b: 'data:worn',
+    c: 'data:circle',
+  });
+  expect(await wearKeptCovers(db)).toBe(0);
 });
 
 test('a reset wipes the library', async () => {

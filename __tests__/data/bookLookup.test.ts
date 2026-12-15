@@ -324,8 +324,46 @@ describe('find', () => {
     });
   });
 
-  test("coverFor: the work's cover by its id, after the same search the details make", async () => {
+  test('coverFor: by ISBN from the covers server first, even while the API server refuses', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('https://covers.openlibrary.org/b/isbn/'))
+        return reply('data:image/jpeg;base64,/9j/ISBN', {
+          type: 'image/jpeg',
+        });
+      throw new TypeError('Network request failed');
+    });
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).resolves.toBe('data:image/jpeg;base64,/9j/ISBN');
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      `https://covers.openlibrary.org/b/isbn/${ISBN}-M.jpg?default=false`,
+    ]);
+  });
+
+  test('coverByIsbn: null when the covers server has none, or is down', async () => {
+    fetchMock.mockResolvedValueOnce(reply('', { ok: false }));
+    await expect(openLibrary.coverByIsbn(ISBN)).resolves.toBeNull();
+    fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(openLibrary.coverByIsbn(ISBN)).resolves.toBeNull();
+    await expect(openLibrary.coverByIsbn('nope')).resolves.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  test('a cover whose redirect ends on archive.org itself is kept', async () => {
+    fetchMock.mockResolvedValueOnce(
+      reply('data:image/jpeg;base64,/9j/IA', {
+        type: 'image/jpeg',
+        url: 'https://archive.org/download/m_covers_0008/x.zip/0008231856-M.jpg',
+      }),
+    );
+    await expect(openLibrary.cover(8231856)).resolves.toBe(
+      'data:image/jpeg;base64,/9j/IA',
+    );
+  });
+
+  test("coverFor: with no ISBN cover, the work's cover by its id, after the same search the details make", async () => {
     fetchMock
+      .mockResolvedValueOnce(reply('', { ok: false }))
       .mockResolvedValueOnce(
         reply({ docs: [{ key: '/works/OL893415W', cover_i: 777 }] }),
       )
@@ -336,6 +374,7 @@ describe('find', () => {
       openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
     ).resolves.toBe('data:image/jpeg;base64,/9j/WORK');
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      `https://covers.openlibrary.org/b/isbn/${ISBN}-M.jpg?default=false`,
       `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,first_publish_year,publisher,subject,cover_i&limit=1`,
       'https://covers.openlibrary.org/b/id/777-M.jpg',
     ]);

@@ -9,6 +9,7 @@ import { pickImportFiles } from '../../src/data/pickCsv';
 import type { LibraryBook } from '../../src/domain/library';
 import {
   EXPORT_PAGES,
+  IMPORT_GUIDE,
   ImportScreen,
 } from '../../src/features/log/ImportScreen';
 import { RESTORE_ERRORS } from '../../src/features/log/RestorePreview';
@@ -77,6 +78,19 @@ test('links to each site’s export page', async () => {
   await render(<ImportScreen />);
   await press('StoryGraph export page');
   expect(open).toHaveBeenCalledWith(EXPORT_PAGES.storygraph.url);
+});
+
+test('says, for each site, which file to download and what comes across', async () => {
+  await render(<ImportScreen />);
+  expect(screen.getByText('Goodreads')).toBeTruthy();
+  expect(screen.getByText('StoryGraph')).toBeTruthy();
+  expect(screen.getByText(IMPORT_GUIDE.goodreads)).toBeTruthy();
+  expect(screen.getByText(IMPORT_GUIDE.storygraph)).toBeTruthy();
+  expect(screen.getByText(IMPORT_GUIDE.other)).toBeTruthy();
+  expect(IMPORT_GUIDE.goodreads).toMatch(/Export Library/);
+  expect(IMPORT_GUIDE.goodreads).toMatch(/no authors or ISBNs/);
+  expect(IMPORT_GUIDE.storygraph).toMatch(/Generate export/);
+  expect(IMPORT_GUIDE.storygraph).toMatch(/no page counts/);
 });
 
 test('previews by pile, leaves what is already here, then imports the rest', async () => {
