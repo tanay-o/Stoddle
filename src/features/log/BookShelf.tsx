@@ -55,7 +55,6 @@ import { measureInWindow } from '../../ui/measure';
 import { ChevronRightIcon, PlusIcon } from '../../ui/icons';
 import { Marquee } from '../../ui/Marquee';
 import { CoverGlow } from '../../ui/CoverGlow';
-import { ProgressBar } from '../../ui/ProgressBar';
 import {
   coverSizes,
   makeStyles,
@@ -111,7 +110,6 @@ export function BookShelf<B extends ShelfBook>({
   size = 'pile',
   onSwipe,
   moreOpen = false,
-  progress,
   hint,
   coverLabel,
   focus,
@@ -144,8 +142,6 @@ export function BookShelf<B extends ShelfBook>({
   onSwipe?: (intent: 'log' | 'more', from: Rect | null) => void;
   /** Whether View more is open, so the swipe-up action reads View less. */
   moreOpen?: boolean;
-  /** The middle book's progress, 0 to 1, drawn as a thin bar under its cover. */
-  progress?: number;
   /** A line under the bar, as arrows for Log reading and View more until the first swipe. */
   hint?: React.ReactNode;
   /** Once, when the covers in view at the start have drawn: the launch waits for it. */
@@ -413,9 +409,6 @@ export function BookShelf<B extends ShelfBook>({
     transform: [{ translateY: (1 - present.value) * 4 }],
   }));
 
-  // The bar belongs to the middle book, so it leaves and returns with that book's title.
-  const barStyle = useAnimatedStyle(() => ({ opacity: present.value }));
-
   const shown = books[Math.min(middle, books.length - 1)];
   const lines = caption && shown ? caption(shown) : [];
 
@@ -554,19 +547,6 @@ export function BookShelf<B extends ShelfBook>({
           )}
         </Animated.View>
       </GestureDetector>
-      {progress !== undefined && shown && (
-        <Animated.View
-          testID="shelf-progress"
-          style={[styles.bar, { width: box.width }, barStyle]}
-        >
-          <ProgressBar
-            thin
-            value={progress}
-            binding={shown.binding ?? bindingForTitle(shown.title)}
-            label={`Your progress in ${shown.title}`}
-          />
-        </Animated.View>
-      )}
       {typeof hint === 'string' ? (
         <Text style={styles.hint}>{hint}</Text>
       ) : (
@@ -653,7 +633,6 @@ const useStyles = makeStyles((colors, type) => ({
     gap: 2,
   },
   endText: { ...type.footnote, ...tabular, color: colors.buckram },
-  bar: { alignSelf: 'center', marginTop: -spacing.sm },
   hint: { ...type.caption, color: colors.faded, textAlign: 'center' },
   caption: {
     alignItems: 'center',
