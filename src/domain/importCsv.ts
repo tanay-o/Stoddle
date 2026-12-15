@@ -9,8 +9,11 @@ import { toIsbn13 } from './isbn';
 import type { BookRead, BookStatus, LibraryBook, StoredRead } from './library';
 import { localTime } from './week';
 
-/** The rows of a CSV file (RFC 4180): quoted fields, doubled quotes, line breaks inside quotes. */
-export function parseCsv(text: string): string[][] {
+/**
+ * The rows of a CSV file (RFC 4180): quoted fields, doubled quotes, line breaks inside quotes.
+ * `delimiter` is a comma unless a file uses another (`;`, a tab or `|`, 2026-12-15).
+ */
+export function parseCsv(text: string, delimiter = ','): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -25,7 +28,7 @@ export function parseCsv(text: string): string[][] {
       } else if (c === '"') quoted = false;
       else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') {
+    else if (c === delimiter) {
       row.push(field);
       field = '';
     } else if (c === '\n' || c === '\r') {
@@ -74,18 +77,39 @@ export interface ImportedBook {
 const MAX_TEXT = 200;
 const MAX_REVIEW = 20_000;
 
-function clean(value: string | undefined, max = MAX_TEXT): string {
+export function clean(value: string | undefined, max = MAX_TEXT): string {
   return (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-/** Words only, lower case, without accents: how two spellings of a title are compared. */
+/**
+ * Words only, lower case, without Latin accents: how two spellings of a title are compared.
+ * Letters, marks and digits of every script stay (2026-12-15): before, only a-z and 0-9 did, so
+ * every non-Latin title became empty and two such books with no author looked like one.
+ */
 export function normalise(text: string): string {
   return text
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim();
+}
+
+/** A key from before 2026-12-15 whose title part came out empty: it says nothing about the book. */
+function emptyTitleKey(key: string): boolean {
+  return key.startsWith('title:|');
+}
+
+/**
+ * The title of a book a file gave only an ISBN for (2026-12-15), until Open Library fills in its
+ * real title; `isPlaceholderTitle` tells such a title from one the reader gave.
+ */
+export function placeholderTitle(isbn: string): string {
+  return `ISBN ${isbn}`;
+}
+
+export function isPlaceholderTitle(title: string): boolean {
+  return /^ISBN 97[89]\d{10}$/.test(title);
 }
 
 /** A book's import key: its ISBN-13, else its normalised title and first author. */
@@ -100,7 +124,7 @@ export function importKeyOf(
 }
 
 /** Goodreads writes `="0441172717"` so spreadsheets keep the leading zero. */
-function isbnOf(...values: (string | undefined)[]): string | null {
+export function isbnOf(...values: (string | undefined)[]): string | null {
   for (const value of values) {
     const digits = (value ?? '').replace(/[="\s-]/g, '');
     const isbn = digits ? toIsbn13(digits) : null;
@@ -110,7 +134,10 @@ function isbnOf(...values: (string | undefined)[]): string | null {
 }
 
 /** `2024/03/15` (or `2024-03-15`) as noon that day in your time zone, or null. */
-function dateOf(value: string | undefined, timeZone: string): number | null {
+export function dateOf(
+  value: string | undefined,
+  timeZone: string,
+): number | null {
   const match = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(
     (value ?? '').trim(),
   );
@@ -130,19 +157,19 @@ function dateOf(value: string | undefined, timeZone: string): number | null {
 }
 
 /** A star rating to the nearest half star (StoryGraph allows quarters), or null for none. */
-function ratingOf(value: string | undefined): number | null {
+export function ratingOf(value: string | undefined): number | null {
   const stars = Number((value ?? '').trim());
   if (!Number.isFinite(stars) || stars <= 0) return null;
   return Math.min(5, Math.max(0.5, Math.round(stars * 2) / 2));
 }
 
-function pagesOf(value: string | undefined): number {
+export function pagesOf(value: string | undefined): number {
   const pages = Number((value ?? '').trim());
   return Number.isInteger(pages) && pages > 0 && pages < 100_000 ? pages : 0;
 }
 
 /** Goodreads reviews carry `<br/>` for line breaks; other tags are dropped. */
-function reviewOf(value: string | undefined): string | null {
+export function reviewOf(value: string | undefined): string | null {
   const text = (value ?? '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]*>/g, '')
@@ -212,7 +239,10 @@ function mapGoodreads(
   };
 }
 
-function emptyRead(startedAt: number | null, finishedAt: number): BookRead {
+export function emptyRead(
+  startedAt: number | null,
+  finishedAt: number,
+): BookRead {
   return {
     startedAt,
     finishedAt,
@@ -315,21 +345,35 @@ export function planImport(
   imported: ImportedBook[],
 ): { add: ImportedBook[]; already: number } {
   const known = new Set<string>();
+  // A key with no title in it, from an older import, a placeholder or a title of only symbols,
+  // would match every book like it: it is left out, and the ISBN does the matching.
+  const keep = (key: string | null) => {
+    if (key && !emptyTitleKey(key)) known.add(key);
+  };
+  const byTitleOf = (title: string, author: string) =>
+    isPlaceholderTitle(title) ? null : importKeyOf(title, author, null);
   for (const book of library) {
-    if (book.importKey) known.add(book.importKey);
-    if (book.isbn) known.add(book.isbn);
-    known.add(importKeyOf(book.title, book.author, null));
+    keep(book.importKey);
+    keep(book.isbn);
+    keep(byTitleOf(book.title, book.author));
   }
   const add: ImportedBook[] = [];
   let already = 0;
   for (const book of imported) {
-    const byTitle = importKeyOf(book.title, book.author, null);
-    if (known.has(book.importKey) || known.has(byTitle)) {
+    const byTitle = byTitleOf(book.title, book.author);
+    const usable = (key: string | null): key is string =>
+      key !== null && !emptyTitleKey(key);
+    if (
+      (usable(book.importKey) && known.has(book.importKey)) ||
+      (book.isbn !== null && known.has(book.isbn)) ||
+      (usable(byTitle) && known.has(byTitle))
+    ) {
       already++;
       continue;
     }
-    known.add(book.importKey);
-    known.add(byTitle);
+    keep(book.importKey);
+    keep(book.isbn);
+    keep(byTitle);
     add.push(book);
   }
   return { add, already };

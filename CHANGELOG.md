@@ -2,6 +2,14 @@
 
 Every version given to testers or a store is listed here, newest first. The rules for versions, build numbers and tags are in `docs/RELEASING.md`. Each section's text becomes the TestFlight "What to test" note and the Play release notes.
 
+## [Unreleased]
+
+### Added
+- **Import any file** (user's request): Import a library now takes any file, or several at once: a CSV or spreadsheet with any columns (or none), an Excel workbook, a JSON file of any shape (such as the files in a Goodreads data request), XML or HTML, or a plain list of titles or ISBNs, one per line. Stoddle finds each book's title and ISBN, and its author, pile, dates, rating, review and pages when the file has them. The same book in two files becomes one. The preview says what the files held. A book a file gives only the ISBN for comes in as "ISBN 978…" until **Get titles, covers and page counts** looks its title up on Open Library, as Internet lookups allows.
+
+### Fixed
+- Importing two books with titles in another script, such as Marathi, and no author no longer skips the second as already in your library. Books an earlier import skipped this way can be imported again.
+
 ## [0.18.0]: 2026-12-14 (build 33)
 
 This is the 0.9.2 to 0.18.0 work. It leads up to 1.0.0, the first public version.

@@ -12,6 +12,7 @@ import {
 import { useAppearance } from '../../src/stores/appearance';
 import { useCelebrate } from '../../src/stores/celebrate';
 import { readImport } from '../../src/domain/importCsv';
+import { readImportFiles } from '../../src/domain/importAny';
 import type { Db } from '../../src/data/schema';
 import { CIRCLE_DOC } from '../../src/domain/docs';
 import { memberLogFromDoc } from '../../src/domain/memberDoc';
@@ -758,6 +759,44 @@ describe('the library', () => {
     expect(library().books.find(b => b.id === known.id)?.totalPages).toBe(321);
     expect(library().covers[known.id]).toBe('data:image/jpeg;base64,/9j/MINE');
     expect(library().missingDetails()).toEqual([]);
+  });
+
+  test('a book a file gave only the ISBN for gets its title and author from Open Library', async () => {
+    const read = readImportFiles(
+      [{ name: 'list.txt', text: '9780441172719\nKindred by Octavia Butler 9780807083697\n' }],
+      'Europe/London',
+      Date.now(),
+    );
+    if (!read.ok) throw new Error('read');
+    expect(await library().importBooks(read.books)).toEqual({
+      added: 2,
+      already: 0,
+    });
+    const untitled = library().books.find(b => b.title === 'ISBN 9780441172719')!;
+    expect(untitled.author).toBe('');
+    expect(library().missingDetails().map(b => b.id)).toContain(untitled.id);
+    const find = jest.fn(async () => ({
+      title: 'Dune',
+      author: 'Frank Herbert',
+      totalPages: null,
+      coverId: null,
+      cover: null,
+    }));
+    setBookLookup({ online: async () => true, find } as unknown as BookLookup);
+    await library().fillDetails();
+    expect(library().books.find(b => b.id === untitled.id)).toMatchObject({
+      title: 'Dune',
+      author: 'Frank Herbert',
+    });
+    // A title and author the file gave stay as they are.
+    expect(library().books.find(b => b.title === 'Kindred')?.author).toBe(
+      'Octavia Butler',
+    );
+    // Importing the list again adds nothing, though the title has changed.
+    expect(await library().importBooks(read.books)).toEqual({
+      added: 0,
+      already: 2,
+    });
   });
 
   test('Get covers stops when Open Library is busy, keeps the rest, and goes on from there', async () => {
