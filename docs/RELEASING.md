@@ -45,7 +45,6 @@ Offline Protocol needs no store setup (checked 2026-12-14): Stoddle uses only `@
 
 Before the first TestFlight upload:
 
-- Set `REPORT_EMAIL` in `src/config.ts` to Stoddle's report address (never a personal one). Until then Report only blocks.
 - App Store Connect: the store name and subtitle (30 characters each at most), the App Privacy label, the age rating and export compliance (the mesh encrypts). The privacy policy is `PRIVACY.md` and support is `SUPPORT.md`.
 
 Before Google Play:

@@ -531,6 +531,6 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 
 ## Report (user's decision 2026-12-14)
 
-- **Report**, beside Block on a person's page and in a Messages conversation's long-press menu, answers App Review guideline 1.2 (a way to report people in an app with user-generated content). It asks first, blocks the person (as Block does, if not already blocked), then opens a `mailto:` draft to `REPORT_EMAIL` with "Report: <name>", a prompt and the app's version. The draft never holds a device address. With `REPORT_EMAIL` null, Report only blocks.
+- **Report**, beside Block on a person's page and in a Messages conversation's long-press menu, answers App Review guideline 1.2 (a way to report people in an app with user-generated content). It asks first, blocks the person (as Block does, if not already blocked), then opens a `mailto:` draft to `REPORT_EMAIL` with "Report: <name>", a prompt and the app's version. The draft never holds a device address. With `REPORT_EMAIL` null, Report only blocks. Since 2026-12-15 it is `report@getdankat.com`, forwarded by Cloudflare Email Routing.
 - Stoddle has no server, so a report can't take anything off other phones. Reporting one message rather than a person is in `docs/IDEAS.md`.
 
