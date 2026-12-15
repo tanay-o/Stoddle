@@ -63,7 +63,7 @@ import {
   libraryBookFromImport,
   planImport,
 } from '../domain/importCsv';
-import type { ImportedBook } from '../domain/importCsv';
+import type { ImportContext, ImportedBook } from '../domain/importCsv';
 import { pickKey, planPicks, STODDLE_PICKS } from '../domain/picks';
 import type { CoverOutcome } from '../domain/coverStatus';
 import { reachedGoal } from '../domain/celebrations';
@@ -198,11 +198,12 @@ interface LibraryState {
   detailsFailed: Record<string, boolean>;
   /**
    * Adds the books from an export that aren't here yet (`planImport`), with their earlier reads,
-   * in one go. Nothing already here changes.
+   * and fills in only what books already here lack (2026-12-16), in one go. `filled` is how many
+   * books already here gained something.
    */
   importBooks(
     books: ImportedBook[],
-  ): Promise<{ added: number; already: number }>;
+  ): Promise<{ added: number; already: number; filled: number }>;
   /**
    * Adds the Stoddle picks that aren't here yet, each on its own shelf (2026-12-03), with any
    * cover already downloaded. They pay no Bloom and no stat counts them: they are examples.
@@ -339,6 +340,17 @@ function untilActive(): Promise<void> {
       resolve();
     });
   });
+}
+
+/** What an import checks a fill against: the reads kept, and the furthest page logged per book. */
+export function importContext(state: {
+  reads: StoredRead[];
+  sessions: { bookId: string; endPage: number }[];
+}): ImportContext {
+  const pagesRead: Record<string, number> = {};
+  for (const s of state.sessions)
+    pagesRead[s.bookId] = Math.max(pagesRead[s.bookId] ?? 0, s.endPage);
+  return { reads: state.reads, pagesRead };
 }
 
 /** Failures that end a cover run: every book after would fail the same way, or make it worse. */
@@ -758,7 +770,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   },
 
   async importBooks(imported) {
-    const plan = planImport(get().books, imported);
+    const plan = planImport(get().books, imported, importContext(get()));
     const made = plan.add.map(book =>
       libraryBookFromImport(book, ulid(Date.now(), Math.random)),
     );
@@ -766,6 +778,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       await db(),
       made.map(m => m.book),
       made.flatMap(m => m.reads),
+      plan.fills,
     );
     await get().refresh();
     if (added.length > 0) celebrate('bookAdded');
@@ -778,6 +791,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     return {
       added: added.length,
       already: plan.already + made.length - added.length,
+      filled: plan.fills.length,
     };
   },
 

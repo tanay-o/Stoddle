@@ -700,10 +700,12 @@ describe('the library', () => {
     expect(await library().importBooks(read.books)).toEqual({
       added: 3,
       already: 0,
+      filled: 0,
     });
     expect(await library().importBooks(read.books)).toEqual({
       added: 0,
       already: 3,
+      filled: 0,
     });
     const piranesi = library().books.find(b => b.title === 'Piranesi')!;
     expect(piranesi).toMatchObject({
@@ -761,6 +763,69 @@ describe('the library', () => {
     expect(library().missingDetails()).toEqual([]);
   });
 
+  test('a Goodreads export fills books an earlier import gave only titles, and adds none twice', async () => {
+    // First the account data download: titles and piles only.
+    const shelvings = JSON.stringify([
+      { book: 'Piranesi', read_status: 'read', rating: 3 },
+      { book: 'Beloved', read_status: 'to-read' },
+    ]);
+    const first = readImportFiles(
+      [{ name: 'shelvings.json', text: shelvings }],
+      'Europe/London',
+      Date.now(),
+    );
+    if (!first.ok) throw new Error('read');
+    expect(await library().importBooks(first.books)).toMatchObject({
+      added: 2,
+    });
+    const dune = library().books.find(b => b.title === 'Piranesi')!;
+    expect(dune.author).toBe('');
+    // The rating the reader already has stays: the file's 5 doesn't replace it.
+    expect(dune.rating).toBe(3);
+
+    const csv = [
+      'Book Id,Title,Author,ISBN,ISBN13,My Rating,Number of Pages,Date Read,Date Added,Exclusive Shelf,My Review',
+      '1,Piranesi,Susanna Clarke,"=""""","=""9781635575637""",5,272,2024/03/15,2024/01/02,read,Loved it.',
+      '2,Beloved,Toni Morrison,"=""""","=""9781400033416""",0,324,,2024/01/03,to-read,',
+      '3,Kindred,Octavia Butler,"=""""","=""9780807083697""",4,264,2024/05/01,2024/01/04,read,',
+    ].join('\n');
+    const second = readImport(csv, 'Europe/London', Date.now());
+    if (!second.ok) throw new Error('read');
+    expect(await library().importBooks(second.books)).toEqual({
+      added: 1,
+      already: 2,
+      filled: 2,
+    });
+    // The two from before, Kindred, and the Dune this library started with.
+    expect(library().books).toHaveLength(4);
+    const filledDune = library().books.find(b => b.id === dune.id)!;
+    expect(filledDune).toMatchObject({
+      author: 'Susanna Clarke',
+      importKey: '9781635575637',
+      totalPages: 272,
+      rating: 3,
+      review: 'Loved it.',
+      status: 'finished',
+    });
+    expect(filledDune.finishedAt).not.toBeNull();
+    expect(library().books.find(b => b.title === 'Beloved')).toMatchObject({
+      author: 'Toni Morrison',
+      importKey: '9781400033416',
+      status: 'want',
+      finishedAt: null,
+    });
+    // Now they have ISBNs, Get covers can look them up.
+    expect(library().missingDetails().map(b => b.title)).toEqual(
+      expect.arrayContaining(['Piranesi', 'Beloved']),
+    );
+    // A third time: nothing to add, nothing left to fill.
+    expect(await library().importBooks(second.books)).toEqual({
+      added: 0,
+      already: 3,
+      filled: 0,
+    });
+  });
+
   test('a book a file gave only the ISBN for gets its title and author from Open Library', async () => {
     const read = readImportFiles(
       [{ name: 'list.txt', text: '9780441172719\nKindred by Octavia Butler 9780807083697\n' }],
@@ -771,6 +836,7 @@ describe('the library', () => {
     expect(await library().importBooks(read.books)).toEqual({
       added: 2,
       already: 0,
+      filled: 0,
     });
     const untitled = library().books.find(b => b.title === 'ISBN 9780441172719')!;
     expect(untitled.author).toBe('');
@@ -796,6 +862,7 @@ describe('the library', () => {
     expect(await library().importBooks(read.books)).toEqual({
       added: 0,
       already: 2,
+      filled: 0,
     });
   });
 

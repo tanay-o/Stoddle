@@ -336,47 +336,206 @@ export function readImport(
   return { ok: true, source, books, skipped };
 }
 
+/** What a fill gave a book already here, in this order, for the preview. */
+export type FillField =
+  | 'title'
+  | 'author'
+  | 'isbn'
+  | 'pages'
+  | 'rating'
+  | 'review'
+  | 'dates';
+
 /**
- * What an import would add: each book not already in the library (by its import key, its ISBN,
- * or its title and author) and not already earlier in the file. Nothing already here is touched.
+ * A book already in the library that the file knows more about (2026-12-16): `book` is it with
+ * only its empty fields filled, and `reads` the earlier reads it gains.
+ */
+export interface BookFill {
+  bookId: string;
+  book: LibraryBook;
+  reads: BookRead[];
+  fields: FillField[];
+}
+
+/** What the library holds besides its books, so a fill never contradicts it. */
+export interface ImportContext {
+  /** Earlier reads already kept: a book with any gets none from the file. */
+  reads?: readonly StoredRead[];
+  /** The furthest page logged, by book id: a page count below it is left out. */
+  pagesRead?: Readonly<Record<string, number>>;
+}
+
+const FINISHED_PILES: ReadonlySet<BookStatus> = new Set<BookStatus>([
+  'finished',
+  'dnf',
+]);
+
+/**
+ * The book `here` with only what it lacks taken from `from` (2026-12-16, user's decision: an
+ * import never replaces what the reader has). Its pile, binding, sessions and added date stay.
+ * Null when there is nothing to fill. `isbnTaken` says whether another book already has an ISBN.
+ */
+function fillFrom(
+  here: LibraryBook,
+  from: ImportedBook,
+  context: ImportContext,
+  isbnTaken: (isbn: string) => boolean,
+): BookFill | null {
+  const book: LibraryBook = { ...here };
+  const fields: FillField[] = [];
+  if (
+    isPlaceholderTitle(here.title) &&
+    from.title !== '' &&
+    !isPlaceholderTitle(from.title)
+  ) {
+    book.title = from.title;
+    fields.push('title');
+  }
+  if (here.author === '' && from.author !== '') {
+    book.author = from.author;
+    fields.push('author');
+  }
+  // An imported ISBN lives in the import key: `isbn` is the camera's alone.
+  if (
+    here.isbn === null &&
+    isbnOfImport(here) === null &&
+    from.isbn !== null &&
+    !isbnTaken(from.isbn)
+  ) {
+    book.importKey = from.isbn;
+    fields.push('isbn');
+  }
+  const logged = Math.max(
+    context.pagesRead?.[here.id] ?? 0,
+    here.pageFloor,
+    here.stoppedPage ?? 0,
+  );
+  if (
+    here.totalPages === 0 &&
+    from.totalPages > 0 &&
+    from.totalPages >= logged
+  ) {
+    book.totalPages = from.totalPages;
+    fields.push('pages');
+  }
+  if (here.rating === null && from.rating !== null) {
+    book.rating = from.rating;
+    fields.push('rating');
+  }
+  if (here.review === null && from.review !== null) {
+    book.review = from.review;
+    fields.push('review');
+  }
+  // Dates only where the reader's own pile has a place for them.
+  let dated = false;
+  if (
+    FINISHED_PILES.has(here.status) &&
+    here.finishedAt === null &&
+    FINISHED_PILES.has(from.status) &&
+    from.finishedAt !== null
+  ) {
+    book.finishedAt = from.finishedAt;
+    dated = true;
+  }
+  if (
+    here.status !== 'want' &&
+    here.status !== 'next' &&
+    here.startedAt === null &&
+    from.startedAt !== null &&
+    (book.finishedAt === null || from.startedAt <= book.finishedAt)
+  ) {
+    book.startedAt = from.startedAt;
+    dated = true;
+  }
+  const hasReads = (context.reads ?? []).some(r => r.bookId === here.id);
+  const reads = hasReads
+    ? []
+    : from.earlierReads.filter(r => r.finishedAt !== book.finishedAt);
+  if (reads.length > 0) dated = true;
+  if (dated) fields.push('dates');
+  return fields.length > 0 ? { bookId: here.id, book, reads, fields } : null;
+}
+
+/**
+ * What an import would do (2026-12-16). Each book in the file is matched to one already here: by
+ * ISBN (scanned or imported) first, then its import key, then its title and author, then its
+ * title alone when one side has no author and only one book here has that title. A match fills
+ * only what that book lacks (`fillFrom`); a title two books here share, with no author to tell
+ * them apart, is left alone. Anything else is added, once, however often the file repeats it.
  */
 export function planImport(
   library: LibraryBook[],
   imported: ImportedBook[],
-): { add: ImportedBook[]; already: number } {
-  const known = new Set<string>();
-  // A key with no title in it, from an older import, a placeholder or a title of only symbols,
-  // would match every book like it: it is left out, and the ISBN does the matching.
-  const keep = (key: string | null) => {
-    if (key && !emptyTitleKey(key)) known.add(key);
-  };
+  context: ImportContext = {},
+): { add: ImportedBook[]; already: number; fills: BookFill[] } {
+  const usable = (key: string | null): key is string =>
+    key !== null && !emptyTitleKey(key);
   const byTitleOf = (title: string, author: string) =>
     isPlaceholderTitle(title) ? null : importKeyOf(title, author, null);
-  for (const book of library) {
-    keep(book.importKey);
-    keep(book.isbn);
-    keep(byTitleOf(book.title, book.author));
-  }
+  const titleOnly = (title: string) =>
+    isPlaceholderTitle(title) ? '' : normalise(title);
+
+  const byIsbn = new Map<string, LibraryBook>();
+  const byKey = new Map<string, LibraryBook>();
+  const byTitle = new Map<string, LibraryBook[]>();
+  const index = (book: LibraryBook) => {
+    for (const isbn of [book.isbn, isbnOfImport(book)])
+      if (isbn && !byIsbn.has(isbn)) byIsbn.set(isbn, book);
+    for (const key of [book.importKey, byTitleOf(book.title, book.author)])
+      if (usable(key) && !byKey.has(key)) byKey.set(key, book);
+    const title = titleOnly(book.title);
+    if (title === '') return;
+    // A filled book is indexed again under what it gained: once per title, by its id.
+    const same = (byTitle.get(title) ?? []).filter(b => b.id !== book.id);
+    byTitle.set(title, [...same, book]);
+  };
+  library.forEach(index);
+
+  /** The book here, 'unsure' when two could be it, or null when none is. */
+  const matchOf = (book: ImportedBook): LibraryBook | 'unsure' | null => {
+    const byTheIsbn = book.isbn ? byIsbn.get(book.isbn) : undefined;
+    if (byTheIsbn) return byTheIsbn;
+    for (const key of [book.importKey, byTitleOf(book.title, book.author)])
+      if (usable(key) && byKey.has(key)) return byKey.get(key)!;
+    const title = titleOnly(book.title);
+    if (title === '') return null;
+    const same = (byTitle.get(title) ?? []).filter(
+      here => here.author === '' || book.author === '',
+    );
+    if (same.length === 1) return same[0];
+    return same.length > 1 ? 'unsure' : null;
+  };
+
+  const added = new Set<string>();
+  const filled = new Map<string, BookFill>();
+  const isbnTaken = (isbn: string) => byIsbn.has(isbn);
   const add: ImportedBook[] = [];
   let already = 0;
   for (const book of imported) {
-    const byTitle = byTitleOf(book.title, book.author);
-    const usable = (key: string | null): key is string =>
-      key !== null && !emptyTitleKey(key);
-    if (
-      (usable(book.importKey) && known.has(book.importKey)) ||
-      (book.isbn !== null && known.has(book.isbn)) ||
-      (usable(byTitle) && known.has(byTitle))
-    ) {
+    const here = matchOf(book);
+    if (here !== null) {
+      already++;
+      if (here === 'unsure' || here.pick || filled.has(here.id)) continue;
+      const fill = fillFrom(here, book, context, isbnTaken);
+      if (!fill) continue;
+      filled.set(here.id, fill);
+      // What it gained finds it from now on, for the rest of the file.
+      index(fill.book);
+      continue;
+    }
+    const keys = [
+      book.importKey,
+      book.isbn,
+      byTitleOf(book.title, book.author),
+    ];
+    if (keys.some(key => usable(key) && added.has(key))) {
       already++;
       continue;
     }
-    keep(book.importKey);
-    keep(book.isbn);
-    keep(byTitle);
+    for (const key of keys) if (usable(key)) added.add(key);
     add.push(book);
   }
-  return { add, already };
+  return { add, already, fills: [...filled.values()] };
 }
 
 /** How many of each pile an import adds, for its preview. */
