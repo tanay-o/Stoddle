@@ -20,8 +20,9 @@ import { useCircles } from '../../src/stores/circles';
 import { useLibrary } from '../../src/stores/library';
 import { useLog } from '../../src/stores/log';
 import { dialInset } from '../../src/ui/dialInset';
-import { spacing } from '../../src/ui/theme';
+import { sizes, spacing } from '../../src/ui/theme';
 import { StyleSheet } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 
 const navigate = jest.fn();
 const setParams = jest.fn();
@@ -648,17 +649,26 @@ describe('Reading now (0.9.2)', () => {
     ).toBeTruthy();
   });
 
-  test('the progress bar sits under the Reading now cover', async () => {
+  test('Log shows one progress bar, the thin one under the title', async () => {
     await renderLog();
-    expect(screen.getByLabelText('Your progress in Book r1')).toBeTruthy();
-  });
-
-  test('the progress bar fades with the shelf’s title while covers move', async () => {
-    await renderLog();
-    // Its opacity is animated, from the value that fades the caption.
     expect(
-      StyleSheet.flatten(screen.getByTestId('shelf-progress').props.style),
-    ).toMatchObject({ opacity: 1 });
+      screen.queryByTestId('shelf-progress', { includeHiddenElements: true }),
+    ).toBeNull();
+    // The page line reads as one element, so its bar is found by its role prop.
+    type Node = { props: Record<string, unknown>; children: unknown[] };
+    const bars: Node[] = [];
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== 'object' || !('props' in node)) return;
+      const host = node as Node;
+      if (host.props.accessibilityRole === 'progressbar') bars.push(host);
+      host.children.forEach(walk);
+    };
+    walk(screen.root);
+    expect(bars).toHaveLength(1);
+    const style = bars[0]?.props.style as StyleProp<ViewStyle>;
+    expect(StyleSheet.flatten(style)).toMatchObject({
+      height: sizes.thinBar,
+    });
   });
 });
 

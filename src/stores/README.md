@@ -8,6 +8,9 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 
 - `services.ts`: `configureServices({ mesh, db, notifier })` once in `App.tsx`; stores reach both through
   `services()`. Tests configure a `FakeMeshService` and `migratedMemoryDb()`.
+- `mirroredMesh.ts` (2026-12-15): `App.tsx` wraps the mesh so circle reads that work are kept on the
+  phone, and returned while the mesh isn't running (Bluetooth off or refused). Circles keep showing
+  their books, members and meetups; only the dial's mist says sync is off.
 - `attachX()`: registers mesh listeners and identity subscriptions. Called once in `App.tsx`,
   **before the mesh starts**, so no event is missed. Most reset on onboarding (Reset this phone).
 - Writes go to SQLite first, then `refresh()`/`reload()` re-reads, so the store mirrors the phone.

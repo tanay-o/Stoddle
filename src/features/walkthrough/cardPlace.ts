@@ -34,7 +34,10 @@ export function cardWidth(windowWidth: number): number {
   return Math.min(CARD_MAX_WIDTH, windowWidth - 2 * spacing.md);
 }
 
-/** Null when there is no hole: the card is centred. */
+/**
+ * Null when there is no hole, or no room for a card on either side of it (a target that fills the
+ * screen, such as empty Events): the card is centred.
+ */
 export function cardPlace(
   hole: Rect | null,
   window: { width: number; height: number },
@@ -56,6 +59,8 @@ export function cardPlace(
   const roomBelow =
     window.height - insets.bottom - spacing.md - (holeBottom + CARD_GAP);
   const roomAbove = hole.y - CARD_GAP - (insets.top + spacing.md);
+  // Placed beside such a hole, the card would be off screen and its taps out of reach.
+  if (Math.max(roomBelow, roomAbove) < CARD_MIN_HEIGHT) return null;
   if (roomBelow >= CARD_MIN_HEIGHT || roomBelow >= roomAbove) {
     return {
       side: 'below',

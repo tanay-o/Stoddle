@@ -22,6 +22,8 @@ as its first argument; stores pass `services().db`.
 - `notices.ts` (0.12.0): which notices were seen (`notice_seen`). `people.ts` also keeps Visible
   nearby's hellos (`recordHello`, `clearHellos`).
 - `circles.ts`, `invites.ts`, `circleCovers.ts`: circles on this phone, unread marks, covers.
+- `circleMirror.ts` (2026-12-15): the last copy of each circle's mesh reads (`circle_mirror`), for
+  `stores/mirroredMesh.ts`. Leaving a circle deletes it; it is never exported.
 - `people.ts`: everyone this phone has met. Forgetting someone deletes their row (blocks live apart).
 - `bloom.ts`, `unlocks.ts`: the Bloom ledger, edition lists and unlocked covers. An unlock puts its
   cover on a book that shows its binding; `library.wearKeptCovers` dresses any bare book from a

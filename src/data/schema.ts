@@ -24,6 +24,7 @@ import { migration022 } from './migrations/022_picks';
 import { migration023 } from './migrations/023_covers_removed';
 import { migration024 } from './migrations/024_circle_cover_hash';
 import { migration025 } from './migrations/025_circle_requests';
+import { migration026 } from './migrations/026_circle_mirror';
 
 export type SqlValue = string | number | null;
 export type Row = Record<string, unknown>;
@@ -59,6 +60,7 @@ const MIGRATIONS: string[][] = [
   migration023,
   migration024,
   migration025,
+  migration026,
 ];
 
 /** Brings the database up to date, or only up to version `upTo` (tests of a later migration). */
@@ -106,6 +108,7 @@ export async function wipeDb(db: Db): Promise<void> {
     'book_words',
     'pick_covers',
     'covers_removed',
+    'circle_mirror',
   ]) {
     await db.execute(`DELETE FROM ${table}`);
   }

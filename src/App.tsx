@@ -24,6 +24,7 @@ import type {
   MeshService,
 } from './mesh/MeshService';
 import { OfflineMeshService } from './mesh/OfflineMeshService';
+import { mirrored } from './stores/mirroredMesh';
 import { NotifyKitNotifier } from './notify/NotifyKitNotifier';
 import { attachBloom } from './stores/bloom';
 import { attachChat } from './stores/chat';
@@ -91,7 +92,8 @@ const mesh = createMesh();
 
 // Every store listens before the mesh starts, so no event is missed.
 const notifier = new NotifyKitNotifier();
-configureServices({ mesh, db, notifier });
+// Circles keep their last copy for while the mesh is off (2026-12-15).
+configureServices({ mesh: mirrored(mesh, db), db, notifier });
 if (__DEV__) configureDebug(mesh);
 attachCircles();
 attachCircle();
