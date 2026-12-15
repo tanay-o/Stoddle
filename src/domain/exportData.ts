@@ -763,9 +763,16 @@ export function readAppExport(
   }
 }
 
-/** A file is a Stoddle export, not a CSV, when it opens with a JSON object. */
+/**
+ * A file is a Stoddle export when it is a JSON object carrying the export's `format` mark
+ * (2026-12-15): other JSON files are imported as lists of books. The mark comes first in the
+ * file, so an export cut short after it still reads as a damaged export.
+ */
 export function looksLikeAppExport(text: string): boolean {
-  return /^﻿?\s*\{/.test(text);
+  return (
+    /^﻿?\s*\{/.test(text) &&
+    new RegExp(`"format"\\s*:\\s*"${EXPORT_FORMAT_ID}"`).test(text)
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
