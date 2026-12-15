@@ -58,6 +58,25 @@ export const EXPORT_PAGES: Record<ImportSource, { name: string; url: string }> =
     },
   };
 
+/**
+ * What each site's file is, how to get it, and what Stoddle takes from it (2026-12-16, user's
+ * request). Keep in step with `mapGoodreads` and `mapStoryGraph` in `src/domain/importCsv.ts`.
+ */
+export const IMPORT_GUIDE: Record<ImportSource | 'other', string> = {
+  goodreads:
+    'Open the export page, tap Export Library, then download the CSV file when its link appears.\n\n' +
+    "Stoddle takes each book's title, author, ISBN and page count, your rating and review, when you added it and when you last finished it. Read goes to Finished, Currently Reading to Reading now, Want to Read to Want to read, and a shelf named DNF to Didn't finish.\n\n" +
+    'Your other shelves, earlier reads and private notes stay on Goodreads. The data download in Goodreads account settings has no authors or ISBNs, so use the export page.',
+  storygraph:
+    'Open the export page, tap Generate export, then download the CSV file when it is ready.\n\n' +
+    "Stoddle takes each book's title, authors and ISBN, your star rating (to the nearest half star) and review, when you added it, and every read with its start and finish dates. Read goes to Finished, Currently Reading to Reading now, To Read to Want to read, and Did Not Finish to Didn't finish.\n\n" +
+    "StoryGraph's file has no page counts: after the import, Stoddle can look them up on Open Library for books with an ISBN. Moods, tags, formats and owned copies stay on StoryGraph.",
+  other:
+    "Any other file works too, one or several at once: a spreadsheet, a JSON file, or a list of titles or ISBNs, one per line. Stoddle takes each book's title, author, ISBN, pile, dates, rating, review and pages when the file has them.\n\n" +
+    'To move your library from another phone, export a Stoddle file there (Settings → Reading), then choose it here.\n\n' +
+    'Files are read on this phone. Nothing is sent.',
+};
+
 type Step =
   | { kind: 'start'; error: string | null }
   | {
@@ -282,22 +301,23 @@ export function ImportScreen() {
     >
       {step.kind === 'start' && (
         <>
-          <Group
-            header="Get your export"
-            footer="Download your library as a CSV file from the site, then choose it here. Any other file works too, one or several: a spreadsheet, a JSON file or a list of titles or ISBNs. To bring your library from another phone, export a Stoddle file there (Settings → Reading), then choose it here. Files are read on this phone and nothing is sent."
-          >
-            {Object.values(EXPORT_PAGES).map(page => (
+          {(Object.keys(EXPORT_PAGES) as ImportSource[]).map(source => (
+            <Group
+              key={source}
+              header={EXPORT_PAGES[source].name}
+              footer={IMPORT_GUIDE[source]}
+            >
               <Row
-                key={page.name}
-                title={`${page.name} export page`}
+                title={`${EXPORT_PAGES[source].name} export page`}
                 tone="accent"
                 chevron
                 onPress={() => {
-                  Linking.openURL(page.url).catch(() => {});
+                  Linking.openURL(EXPORT_PAGES[source].url).catch(() => {});
                 }}
               />
-            ))}
-          </Group>
+            </Group>
+          ))}
+          <Group header="Other files" footer={IMPORT_GUIDE.other} />
           {step.error && <Text style={styles.error}>{step.error}</Text>}
           <Button title="Choose files" busy={busy} onPress={choose} />
         </>

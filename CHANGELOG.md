@@ -4,6 +4,12 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Changed
+- **Import says exactly what comes across** (user's request): Goodreads and StoryGraph each have their own section on the Import screen. It says which file to download (Goodreads: Export Library; StoryGraph: Generate export), what Stoddle takes from it, which pile each shelf or status goes to, and what stays behind. It also warns that Goodreads' account data download has no authors or ISBNs.
+
+### Fixed
+- **Books titled only with numbers**, such as "1984", "2001" or "11/22/63", are no longer skipped when a file is imported.
+
 ## [1.0.0]: 2026-12-15 (build 34, beta 1)
 
 The first public version, as a TestFlight beta. Everything up to 0.18.0 is part of it.
