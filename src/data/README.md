@@ -31,8 +31,10 @@ as its first argument; stores pass `services().db`.
   waits (its `Retry-After`, else 5, 15, then 45 s), tries again up to three times, and the pace
   slows from 400 ms to 1 s for the rest of the launch (2026-12-14). `watchLookupWait` says when
   lookups are waiting.
-- `coverColours.ts`, `pickCsv.ts`: reading a cover's colours; picking a file to import (a CSV or a
-  Stoddle export).
+- `coverColours.ts`, `pickCsv.ts`: reading a cover's colours; picking files to import (any file,
+  several at once, since 2026-12-15; `pickImportText` reads one file for onboarding's restore).
+  `readImportFile.ts` turns a file's bytes into text (UTF-8 or UTF-16), Excel sheets (unzipped
+  with `fflate`), or unreadable.
 - `exportData.ts` (0.16.0): gathers everything an export holds, saves it through the system's Save
   dialog (via `native/exportFile.ts`, a cache file that is removed after), and writes a planned
   restore in one transaction.
