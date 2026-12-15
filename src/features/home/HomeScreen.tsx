@@ -7,6 +7,7 @@ import { useIdentity } from '../../stores/identity';
 import { useCircles } from '../../stores/circles';
 import type { ConnectionRequest, JoinRequest } from '../../stores/circles';
 import { PersonAvatar } from '../PersonAvatar';
+import { OfflineProtocolBadge } from '../../ui/OfflineProtocolBadge';
 import { PageScroll } from '../../ui/PageScroll';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
@@ -321,14 +322,17 @@ export function HomeScreen({ navigation }: Props) {
     <View style={styles.screen}>
       <SyncLine />
       {showEmpty ? (
-        <EmptyState
-          icon={LogIcon}
-          title="No circles yet"
-          text="Create one, scan a circle's code to join it, or show a friend the code on your Me tab."
-        >
-          <Button title="Create a circle" onPress={create} />
-          <Button title="Join a circle" variant="plain" onPress={join} />
-        </EmptyState>
+        <>
+          <EmptyState
+            icon={LogIcon}
+            title="No circles yet"
+            text="Create one, scan a circle's code to join it, or show a friend the code on your Me tab."
+          >
+            <Button title="Create a circle" onPress={create} />
+            <Button title="Join a circle" variant="plain" onPress={join} />
+          </EmptyState>
+          <OfflineProtocolBadge style={{ paddingBottom: dialPad }} />
+        </>
       ) : (
         <PageScroll
           onScroll={dialScroll}
@@ -374,6 +378,7 @@ export function HomeScreen({ navigation }: Props) {
               ))}
             </>
           )}
+          <OfflineProtocolBadge style={styles.builtWith} />
         </PageScroll>
       )}
     </View>
@@ -384,6 +389,8 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   screen: { flex: 1, backgroundColor: colors.paper },
   scroll: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.lg, flexGrow: 1 },
+  /** At the very bottom, however few circles there are. */
+  builtWith: { marginTop: 'auto' },
   request: { gap: 6 },
   requestHead: {
     flexDirection: 'row',

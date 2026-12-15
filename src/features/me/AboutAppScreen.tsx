@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings → General → About: the version, what leaves your phone, the licence with a link to the
- * source code, and credits.
+ * source code, credits, and "Built with Offline Protocol" at the very bottom.
  */
 import React from 'react';
 import { Linking, Text } from 'react-native';
@@ -9,6 +9,7 @@ import { getBuildNumber, getVersion } from 'react-native-device-info';
 
 import { SOURCE_URL } from '../../config';
 import { Card, Group, Row } from '../../ui/Group';
+import { OfflineProtocolBadge } from '../../ui/OfflineProtocolBadge';
 import { makeStyles } from '../../ui/theme';
 import { SettingsPage } from './SettingsPage';
 
@@ -80,6 +81,8 @@ export function AboutAppScreen() {
           <Text style={styles.small}>{PAINTINGS.join('\n')}</Text>
         </Card>
       </Group>
+
+      <OfflineProtocolBadge />
     </SettingsPage>
   );
 }

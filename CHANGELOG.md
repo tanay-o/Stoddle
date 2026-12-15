@@ -7,6 +7,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 This is the 0.9.2 to 0.17.0 work. It ships as the first part of 1.0.0, so none of it is released on its own.
 
 ### Added
+- **Built with Offline Protocol** at the very bottom of Messages, Circles and Settings → General → About, with Offline Protocol's logo: Stoddle's nearby sync comes from their SDK, and their permission to ship Stoddle on the App Store (`LICENSE-EXCEPTION`) asks for it.
 - **Report** someone from their page, or by holding their conversation in Messages: they're blocked on your phone, and your mail app opens a draft to Stoddle to say what happened.
 - **Source code** in Settings → General → About opens Stoddle's public repository on GitHub in your browser, only when you tap it.
 - **The mist shows how nearby is doing** (user's request): on every screen that works with readers nearby (circles, Messages, meetups, Friends and lending), the mist behind the dial turns red while Bluetooth is off or not allowed, and stays red when you scroll. It turns amber while sync isn't running and is trying again, and green for a moment once it works again. Other screens keep the usual mist.
