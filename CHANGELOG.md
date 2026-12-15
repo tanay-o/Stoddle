@@ -4,6 +4,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Fixed
+- **Events no longer freezes the app**: opening Events for the first time, with no meetups planned, left the screen and the dial unresponsive. Its tip card had no room beside its target and was drawn off screen, while the tip still held every tap. A tip card that fits beside neither side of its target now sits in the middle of the screen.
+
 ## [1.0.0]: 2026-12-15 (build 34, beta 1)
 
 The first public version, as a TestFlight beta. Everything up to 0.18.0 is part of it.
