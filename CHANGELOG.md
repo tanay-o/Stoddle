@@ -11,6 +11,11 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Covers come even while Open Library's search is down** (user's request): a book with an ISBN now gets its cover straight from Open Library's covers server, which kept working while the rest of Open Library was refusing phones. That is why many phones showed "Open Library couldn't be reached".
 - **Covers are looked for at every launch**, not only when Shelf opens. Stoddle picks' covers come with them. When Open Library can't be reached, Stoddle tries again on its own while the app is open: after 30 seconds, 2 minutes, 5 minutes, then every 10 minutes.
 - **A cover on the phone always replaces a binding**: an unlocked cover goes on a book that has none straight away, and any book still on its binding wears a cover the phone already holds for it (an unlocked cover, or its circle's).
+### Changed
+- **Import says exactly what comes across** (user's request): Goodreads and StoryGraph each have their own section on the Import screen. It gives numbered steps, from the export page to Import (Goodreads: Export Library; StoryGraph: Generate export), then says what Stoddle takes from the file, which pile each shelf or status goes to, and what stays behind. It also warns that Goodreads' account data download has no authors or ISBNs.
+
+### Fixed
+- **Books titled only with numbers**, such as "1984", "2001" or "11/22/63", are no longer skipped when a file is imported.
 
 ## [1.0.0]: 2026-12-15 (build 34, beta 1)
 
