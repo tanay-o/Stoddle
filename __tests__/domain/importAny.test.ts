@@ -66,6 +66,29 @@ describe('dates and piles', () => {
 });
 
 describe('JSON of any shape', () => {
+  test('a title of numbers only is still a title: 1984, 2001, 11/22/63', () => {
+    const file = JSON.stringify([
+      { book: '1984', read_status: 'read' },
+      { book: '2001', read_status: 'to-read' },
+      { title: '11/22/63', read_status: 'to-read' },
+      { book: 'Dune', read_status: 'to-read' },
+    ]);
+    expect(books(text(file)).map(b => b.title)).toEqual([
+      '1984',
+      '2001',
+      '11/22/63',
+      'Dune',
+    ]);
+  });
+
+  test('a long number is an id, not a title', () => {
+    const file = JSON.stringify([
+      { book: '2767052', read_status: 'read' },
+      { book: 'Dune', read_status: 'to-read' },
+    ]);
+    expect(books(text(file)).map(b => b.title)).toEqual(['Dune']);
+  });
+
   test('a data-request style file: nested, "(not provided)", a status, a rating of 0', () => {
     const file = JSON.stringify({
       user: { name: 'Someone', email: 'x' },

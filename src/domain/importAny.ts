@@ -164,6 +164,13 @@ const first = (fields: Fields, names: string[]) => {
 };
 
 const hasLetter = (text: string) => /\p{L}/u.test(text);
+/**
+ * A title with no letters that is still a title (2026-12-16): "1984", "2001", "11/22/63". At most
+ * four digits, or short groups of digits with separators; a longer number is an id, not a title.
+ */
+const NUMBER_TITLE = /^(\d{1,4}|\d{1,4}([/.:-]\d{1,4}){1,2})$/;
+const titleText = (text: string) =>
+  hasLetter(text) || NUMBER_TITLE.test(text.trim());
 
 // ---------------------------------------------------------------------------------------------
 // ISBNs anywhere
@@ -267,7 +274,7 @@ function bookOf(
       .flatMap(isbnsIn)[0] ?? null;
   const author = clean(first(fields, AUTHOR));
   const titled = TITLE.map(name => fields.get(name)).find(
-    (v): v is string => v !== undefined && hasLetter(v),
+    (v): v is string => v !== undefined && titleText(v),
   );
   const named =
     (author || isbn) && hasLetter(fields.get(NAME) ?? '')
