@@ -23,11 +23,16 @@ import {
   pileCounts,
   planImport,
 } from '../../domain/importCsv';
-import type { ImportSource, ImportedBook } from '../../domain/importCsv';
+import type {
+  BookFill,
+  FillField,
+  ImportSource,
+  ImportedBook,
+} from '../../domain/importCsv';
 import { BOOK_STATUSES } from '../../domain/library';
 import { planRestoreFrom, restore } from '../../stores/exportData';
 import { RESTORE_ERRORS, RestorePreview } from './RestorePreview';
-import { useLibrary } from '../../stores/library';
+import { importContext, useLibrary } from '../../stores/library';
 import { deviceTimeZone } from '../../stores/stats';
 import { PageScroll } from '../../ui/PageScroll';
 import { Button } from '../../ui/Button';
@@ -66,12 +71,23 @@ type Step =
       source: ImportSource | 'files';
       files: number;
       found: Found;
+      /** Every book in the files: the store plans them again when the import runs. */
+      books: ImportedBook[];
       add: ImportedBook[];
       already: number;
+      /** Books already here that gain what they lack (2026-12-16). */
+      fills: BookFill[];
     }
   /** `text` is the file, to plan again when another profile is chosen as main. */
   | { kind: 'restore'; plan: RestorePlan; text: string }
-  | { kind: 'done'; added: number; already: number; restored?: boolean };
+  | {
+      kind: 'done';
+      added: number;
+      already: number;
+      /** Of `already`, the books that got what they were missing. */
+      filled?: number;
+      restored?: boolean;
+    };
 
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -81,6 +97,57 @@ const listOf = (items: string[], last: string) =>
   items.length <= 1
     ? items.join('')
     : `${items.slice(0, -1).join(', ')} ${last} ${items[items.length - 1]}`;
+
+const FILL_WORDS: Record<FillField, string> = {
+  title: 'title',
+  author: 'author',
+  isbn: 'ISBN',
+  pages: 'page count',
+  rating: 'rating',
+  review: 'review',
+  dates: 'reading dates',
+};
+const FILL_ORDER: FillField[] = [
+  'title',
+  'author',
+  'isbn',
+  'pages',
+  'rating',
+  'review',
+  'dates',
+];
+
+/**
+ * What the books already here are, and what the file fills in for them (2026-12-16): "2 books are
+ * already in your library. 1 gets what it's missing: author and ISBN. Nothing you have is changed."
+ */
+export function alreadyLine(already: number, fills: BookFill[]): string {
+  if (already === 0) return '';
+  if (fills.length === 0)
+    return already === 1
+      ? '1 book is already in your library and stays as it is.'
+      : `${already} books are already in your library and stay as they are.`;
+  const gained = new Set(fills.flatMap(fill => fill.fields));
+  const words = FILL_ORDER.filter(field => gained.has(field)).map(
+    field => FILL_WORDS[field],
+  );
+  const who =
+    fills.length === already
+      ? already === 1
+        ? 'It gets'
+        : 'They get'
+      : `${fills.length} ${fills.length === 1 ? 'gets' : 'get'}`;
+  const missing =
+    fills.length === 1 ? "what it's missing" : "what they're missing";
+  return `${plural(
+    already,
+    'book is',
+    'books are',
+  )} already in your library. ${who} ${missing}: ${listOf(
+    words,
+    'and',
+  )}. Nothing you have is changed.`;
+}
 
 /** What the files held, for the preview: "Found titles and ISBNs. No authors or dates." */
 export function foundLine(found: Found, books: number): string {
@@ -169,12 +236,18 @@ export function ImportScreen() {
         });
         return;
       }
-      const plan = planImport(useLibrary.getState().books, read.books);
+      const library = useLibrary.getState();
+      const plan = planImport(
+        library.books,
+        read.books,
+        importContext(library),
+      );
       setStep({
         kind: 'preview',
         source: read.source,
         files: picked,
         found: read.found,
+        books: read.books,
         ...plan,
       });
     } catch {
@@ -318,11 +391,7 @@ export function ImportScreen() {
                 step.source === 'files'
                   ? foundLine(step.found, step.add.length + step.already)
                   : '',
-                step.already === 1
-                  ? '1 book is already in your library and stays as it is.'
-                  : step.already > 1
-                  ? `${step.already} books are already in your library and stay as they are.`
-                  : '',
+                alreadyLine(step.already, step.fills),
               ]
                 .filter(Boolean)
                 .join(' ') || null
@@ -336,11 +405,15 @@ export function ImportScreen() {
               />
             ))}
           </Group>
-          {step.add.length > 0 ? (
+          {step.add.length > 0 || step.fills.length > 0 ? (
             <Button
-              title={`Import ${plural(step.add.length, 'book', 'books')}`}
+              title={
+                step.add.length > 0
+                  ? `Import ${plural(step.add.length, 'book', 'books')}`
+                  : `Fill in ${plural(step.fills.length, 'book', 'books')}`
+              }
               busy={busy}
-              onPress={() => runImport(step.add)}
+              onPress={() => runImport(step.books)}
             />
           ) : (
             <Text style={styles.note}>
@@ -369,9 +442,20 @@ export function ImportScreen() {
         <>
           <View style={styles.done}>
             <Text style={styles.title}>
-              {`Added ${plural(step.added, 'book', 'books')}`}
+              {step.added === 0 && (step.filled ?? 0) > 0
+                ? `Filled in ${plural(step.filled ?? 0, 'book', 'books')}`
+                : `Added ${plural(step.added, 'book', 'books')}`}
             </Text>
-            {step.already > 0 && (
+            {!step.restored && (step.filled ?? 0) > 0 && (
+              <Text style={styles.note}>
+                {`${plural(
+                  step.filled ?? 0,
+                  'book already here got what it was',
+                  'books already here got what they were',
+                )} missing.`}
+              </Text>
+            )}
+            {step.already - (step.restored ? 0 : step.filled ?? 0) > 0 && (
               <Text style={styles.note}>
                 {step.restored
                   ? `${plural(
@@ -380,7 +464,7 @@ export function ImportScreen() {
                       'books were',
                     )} already here and got what they were missing.`
                   : `${plural(
-                      step.already,
+                      step.already - (step.filled ?? 0),
                       'book was',
                       'books were',
                     )} already in your library.`}

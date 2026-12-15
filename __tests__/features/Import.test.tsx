@@ -36,7 +36,7 @@ const dune = {
   title: 'Dune',
   author: 'Frank Herbert',
   isbn: null,
-  importKey: null,
+  importKey: '9780441172719',
 } as LibraryBook;
 
 let importBooks: jest.Mock;
@@ -52,6 +52,7 @@ beforeEach(() => {
   importBooks = jest.fn(async (books: unknown[]) => ({
     added: books.length,
     already: 0,
+    filled: 0,
   }));
   fillDetails = jest.fn(async () => ({ filled: 1, failed: 0, left: 0 }));
   useAppearance.setState({ internet: 'ask' });
@@ -79,6 +80,7 @@ test('links to each site’s export page', async () => {
 });
 
 test('previews by pile, leaves what is already here, then imports the rest', async () => {
+  importBooks.mockResolvedValueOnce({ added: 2, already: 1, filled: 0 });
   picked.mockResolvedValue(file(CSV));
   await render(<ImportScreen />);
   await press('Choose files');
@@ -87,10 +89,76 @@ test('previews by pile, leaves what is already here, then imports the rest', asy
     screen.getByText('1 book is already in your library and stays as it is.'),
   ).toBeTruthy();
   await press('Import 2 books');
+  // The whole file goes to the store, which plans it again against the library as it is then.
   expect(importBooks.mock.calls[0][0].map((b: LibraryBook) => b.title)).toEqual(
-    ['Piranesi', 'Middlemarch'],
+    ['Piranesi', 'Dune', 'Middlemarch'],
   );
   expect(screen.getByText('Added 2 books')).toBeTruthy();
+});
+
+test('books already here that the file knows more about are filled in, and the preview says what', async () => {
+  const bare = {
+    id: 'p',
+    title: 'Piranesi',
+    author: '',
+    isbn: null,
+    importKey: 'title:piranesi|',
+    totalPages: 0,
+    status: 'finished',
+    pageFloor: 0,
+    stoppedPage: null,
+    rating: null,
+    review: null,
+    startedAt: null,
+    finishedAt: null,
+  } as LibraryBook;
+  useLibrary.setState({ books: [dune, bare], reads: [], sessions: [] });
+  importBooks.mockResolvedValueOnce({ added: 1, already: 2, filled: 1 });
+  picked.mockResolvedValue(file(CSV));
+  await render(<ImportScreen />);
+  await press('Choose files');
+  expect(
+    screen.getByText(
+      "2 books are already in your library. 1 gets what it's missing: author, ISBN, rating and reading dates. Nothing you have is changed.",
+    ),
+  ).toBeTruthy();
+  await press('Import 1 book');
+  // The store gets the whole file and plans it again against the library as it is then.
+  expect(importBooks.mock.calls[0][0]).toHaveLength(3);
+  expect(screen.getByText('Added 1 book')).toBeTruthy();
+  expect(
+    screen.getByText('1 book already here got what it was missing.'),
+  ).toBeTruthy();
+});
+
+test('a file with nothing new but more to say about books here offers Fill in', async () => {
+  const bare = {
+    id: 'd',
+    title: 'Dune',
+    author: '',
+    isbn: null,
+    importKey: 'title:dune|',
+    totalPages: 0,
+    status: 'want',
+    pageFloor: 0,
+    stoppedPage: null,
+    rating: null,
+    review: null,
+    startedAt: null,
+    finishedAt: null,
+  } as LibraryBook;
+  useLibrary.setState({ books: [bare], reads: [], sessions: [] });
+  importBooks.mockResolvedValueOnce({ added: 0, already: 1, filled: 1 });
+  picked.mockResolvedValue(
+    file(
+      'Title,Authors,ISBN/UID,Read Status,Date Added,Last Date Read,Dates Read,Star Rating,Review\nDune,Frank Herbert,9780441172719,to-read,2025/01/01,,,,',
+    ),
+  );
+  await render(<ImportScreen />);
+  await press('Choose files');
+  await press('Fill in 1 book');
+  expect(importBooks).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('Filled in 1 book')).toBeTruthy();
 });
 
 test('a file with no books, or one Stoddle can’t read, says so; a cancelled pick changes nothing', async () => {
