@@ -19,9 +19,10 @@ export function ReadingSettingsScreen({
   const goal = useLibrary(state => state.goal);
   const [editing, setEditing] = useState(false);
   const picks = useLibrary(state => state.books.filter(b => b.pick).length);
-  const own = useLibrary(state => state.books.filter(b => !b.pick).length);
+  // Every book counts, Stoddle picks too: a binding is never done (2026-12-15).
+  const own = useLibrary(state => state.books.length);
   const covered = useLibrary(
-    state => state.books.filter(b => !b.pick && state.covers[b.id]).length,
+    state => state.books.filter(b => state.covers[b.id]).length,
   );
   const { ask, sheet } = useConfirm();
   const removePicks = () =>

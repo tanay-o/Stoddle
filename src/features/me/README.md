@@ -13,7 +13,8 @@ The Me tab.
   `NotificationSettingsScreen` (saved choices; nothing sends yet), `AppearanceScreen` (with `Dial`),
   `FeedbackScreen`, `GeneralScreen` (`AboutAppScreen`, `StorageScreen`, `OpeningTabScreen`,
   `ResetScreen`), `ReadingSettingsScreen` (goal via `../GoalPrompt.tsx`, `Import`, `Export`, `CoversScreen` as route
-  `Covers`: counts, Find missing covers, Bring back removed covers, 2026-12-05) and
+  `Covers`: counts, Find missing covers, Bring back removed covers, 2026-12-05; since 2026-12-15
+  every book counts, picks too, and each binding is listed with why, opening the book on tap) and
   `PrivacyScreen` (`BlockedScreen`), and `PermissionsScreen` (route `Permissions`, "Permissions & Sync":
   sync, Bluetooth, every access with its fix, the connection, Restart Sync; Privacy links to it too). A
   red row tops Settings while sync has a problem. A new setting that Reset settings should

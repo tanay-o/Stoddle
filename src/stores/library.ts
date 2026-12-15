@@ -60,6 +60,7 @@ import {
 } from '../domain/importCsv';
 import type { ImportedBook } from '../domain/importCsv';
 import { pickKey, planPicks, STODDLE_PICKS } from '../domain/picks';
+import type { CoverOutcome } from '../domain/coverStatus';
 import { reachedGoal } from '../domain/celebrations';
 import { listCircleCovers } from '../data/circleCovers';
 import { coversAllowed } from '../domain/look';
@@ -127,6 +128,13 @@ interface LibraryState {
   details: Record<string, BookDetails>;
   /** How many covers the reader took off on purpose (Settings → Covers). */
   coversTakenOff: number;
+  /** Which books' covers the reader took off (Settings → Covers lists them, 2026-12-15). */
+  coversTakenOffIds: string[];
+  /**
+   * What this launch's last cover lookup did for a book still on its binding (2026-12-15): Open
+   * Library had none, or couldn't be reached. Settings → Covers says so under the book.
+   */
+  coverOutcomes: Record<string, CoverOutcome>;
   /** The book Log shows, or null with no book yet. */
   selectedId: string | null;
   loaded: boolean;
@@ -208,8 +216,8 @@ interface LibraryState {
    */
   fetchPickCovers(): Promise<{ fetched: number; failed: number }>;
   /**
-   * Books with no cover at all, picks left out (`fetchPickCovers` has those), and not yet tried
-   * in this launch (2026-12-04).
+   * Books with no cover at all, not yet tried in this launch (2026-12-04). Picks are left out
+   * (`fetchPickCovers` has those) until their own cover fails to come (2026-12-15).
    */
   booksWithoutCover(): LibraryBook[];
   /**
@@ -272,6 +280,8 @@ const EMPTY = {
   covers: {},
   details: {},
   coversTakenOff: 0,
+  coversTakenOffIds: [],
+  coverOutcomes: {},
   selectedId: null,
   loaded: false,
 };
@@ -280,7 +290,8 @@ const EMPTY = {
 export type CoverRetry =
   | { kind: 'never' }
   | { kind: 'offline' }
-  | { kind: 'done'; fetched: number; missing: number };
+  /** `left`: books still on their binding afterwards, picks included (2026-12-15). */
+  | { kind: 'done'; fetched: number; missing: number; left: number };
 
 /** A book whose lookup found nothing is asked again on Shelf after this long (2026-12-05). */
 export const COVER_RETRY_MS = 10 * 60 * 1000;
@@ -330,9 +341,13 @@ let fetchingMissingCovers: Promise<{
   missing: number;
 }> | null = null;
 
-/** Lets every coverless book be looked for again: when the phone comes back online, and in tests. */
+/**
+ * Lets every coverless book be looked for again: when the phone comes back online, and in tests.
+ * What the last tries found is forgotten too, until the next try says again.
+ */
 export function clearCoverTries(): void {
   triedCovers.clear();
+  useLibrary.setState({ coverOutcomes: {} });
 }
 
 /**
@@ -345,7 +360,23 @@ export function forgetStaleCoverTries(now: number): void {
   }
 }
 
-/** Looks every coverless book up now, unless Internet is Never or the phone is offline. */
+/** Notes what the last cover lookup for a book did, for Settings → Covers. */
+function markCover(id: string, outcome: CoverOutcome): void {
+  useLibrary.setState(state => ({
+    coverOutcomes: { ...state.coverOutcomes, [id]: outcome },
+  }));
+}
+
+/** Books on their binding, picks included: a binding never counts as done (2026-12-15). */
+function bindingsLeft(): number {
+  const { books, covers } = useLibrary.getState();
+  return books.filter(book => !covers[book.id]).length;
+}
+
+/**
+ * Looks every coverless book up now, picks included, unless Internet is Never or the phone is
+ * offline, and says how many books are still on their binding.
+ */
 async function retryCovers(): Promise<CoverRetry> {
   if (!coversAllowed(useAppearance.getState().internet))
     return { kind: 'never' };
@@ -356,9 +387,17 @@ async function retryCovers(): Promise<CoverRetry> {
   )
     return { kind: 'offline' };
   clearCoverTries();
+  const library = useLibrary.getState();
+  const picks =
+    library.picksWithoutCover().length > 0
+      ? await library.fetchPickCovers()
+      : { fetched: 0 };
+  const found = await useLibrary.getState().fetchMissingCovers();
   return {
     kind: 'done',
-    ...(await useLibrary.getState().fetchMissingCovers()),
+    fetched: found.fetched + picks.fetched,
+    missing: found.missing,
+    left: bindingsLeft(),
   };
 }
 
@@ -497,6 +536,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       covers,
       details,
       coversTakenOff: removed.size,
+      coversTakenOffIds: [...removed],
       selectedId: pickSelected(books, state.selectedId ?? saved),
       loaded: true,
     }));
@@ -711,6 +751,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
           (await bookLookup().cover(coverId));
         if (!image) {
           failed++;
+          markCover(book.id, 'unreachable');
           continue;
         }
         await putPickCover(database, coverId, image);
@@ -722,16 +763,18 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       } catch (error) {
         console.warn('[picks]', error);
         failed++;
+        markCover(book.id, 'unreachable');
       }
     }
     return { fetched, failed };
   },
 
   booksWithoutCover() {
-    const { books, covers } = get();
+    const { books, covers, coverOutcomes } = get();
     return books.filter(
       book =>
-        !book.pick &&
+        // A pick whose own cover didn't come is looked up like any other book (2026-12-15).
+        (!book.pick || coverOutcomes[book.id] !== undefined) &&
         !covers[book.id] &&
         !triedCovers.has(book.id) &&
         !takenOffCovers.has(book.id),
@@ -756,11 +799,15 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
         } catch (error) {
           // Unreachable: the rest wait for the next try.
           console.warn('[covers]', error);
+          markCover(book.id, 'unreachable');
           break;
         }
         triedCovers.set(book.id, Date.now());
         if (image && (await keepFoundCover(book.id, image))) fetched++;
-        else if (!image) missing++;
+        else if (!image) {
+          missing++;
+          markCover(book.id, 'notFound');
+        }
       }
       return { fetched, missing };
     })().finally(() => {
@@ -776,7 +823,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   async bringBackCovers() {
     await clearAllCoversRemoved(await db());
     takenOffCovers.clear();
-    set({ coversTakenOff: 0 });
+    set({ coversTakenOff: 0, coversTakenOffIds: [] });
     return retryCovers();
   },
 

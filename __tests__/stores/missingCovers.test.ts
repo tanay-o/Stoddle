@@ -197,8 +197,49 @@ describe('Settings → Covers (2026-12-05)', () => {
       kind: 'done',
       fetched: 0,
       missing: 2,
+      left: 2,
     });
     expect(asked).toHaveLength(4);
+    // Each says why it is still a binding.
+    expect(library().coverOutcomes).toEqual({ b1: 'notFound', b2: 'notFound' });
+  });
+
+  test('an unreachable Open Library marks the book it was asking about', async () => {
+    setBookLookup({
+      online: async () => true,
+      coverFor: async () => {
+        throw new Error('unreachable');
+      },
+    } as unknown as BookLookup);
+    expect(await library().retryMissingCovers()).toEqual({
+      kind: 'done',
+      fetched: 0,
+      missing: 0,
+      left: 2,
+    });
+    // The run ends at the first book it asked about; the rest wait.
+    expect(Object.values(library().coverOutcomes)).toEqual(['unreachable']);
+  });
+
+  test('picks count, get their own cover, and fall back to the lookup when it fails', async () => {
+    const cover = jest.fn(async () => null);
+    setBookLookup({
+      online: async () => true,
+      cover,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        return `data:image/jpeg;base64,${book.title}`;
+      },
+    } as unknown as BookLookup);
+    const { added } = await library().addPicks();
+    expect(added).toBeGreaterThan(0);
+    const result = await library().retryMissingCovers();
+    expect(cover).toHaveBeenCalled();
+    expect(result).toMatchObject({ kind: 'done', left: 0 });
+    // Their own covers didn't come, so the lookup found them, as for any book.
+    const picks = library().books.filter(b => b.pick);
+    expect(picks.every(b => library().covers[b.id])).toBe(true);
+    expect(asked).toEqual(expect.arrayContaining([picks[0].title]));
   });
 
   test('sends nothing with Never, or offline', async () => {
@@ -240,6 +281,7 @@ describe('Settings → Covers (2026-12-05)', () => {
       kind: 'done',
       fetched: 0,
       missing: 3,
+      left: 3,
     });
     expect(asked).toContain('Emma');
     expect(library().coversTakenOff).toBe(0);
