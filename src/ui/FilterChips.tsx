@@ -24,6 +24,7 @@ export function FilterChips<T extends string>({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.scroller}
       contentContainerStyle={styles.row}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
@@ -54,6 +55,11 @@ export function FilterChips<T extends string>({
 }
 
 const useStyles = makeStyles((colors, type, fonts) => ({
+  /**
+   * A ScrollView grows by default: on a page whose content grows to fill the screen (Messages
+   * with a short inbox), the row took the spare height and stretched the chips tall.
+   */
+  scroller: { flexGrow: 0 },
   row: { gap: spacing.sm, paddingHorizontal: spacing.md },
   chip: {
     minHeight: sizes.minTap,
