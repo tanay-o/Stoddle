@@ -63,18 +63,46 @@ export const EXPORT_PAGES: Record<ImportSource, { name: string; url: string }> =
  * request). Keep in step with `mapGoodreads` and `mapStoryGraph` in `src/domain/importCsv.ts`.
  */
 export const IMPORT_GUIDE: Record<ImportSource | 'other', string> = {
-  goodreads:
-    'Open the export page, tap Export Library, then download the CSV file when its link appears.\n\n' +
-    "Stoddle takes each book's title, author, ISBN and page count, your rating and review, when you added it and when you last finished it. Read goes to Finished, Currently Reading to Reading now, Want to Read to Want to read, and a shelf named DNF to Didn't finish.\n\n" +
-    'Your other shelves, earlier reads and private notes stay on Goodreads. The data download in Goodreads account settings has no authors or ISBNs, so use the export page.',
-  storygraph:
-    'Open the export page, tap Generate export, then download the CSV file when it is ready.\n\n' +
-    "Stoddle takes each book's title, authors and ISBN, your star rating (to the nearest half star) and review, when you added it, and every read with its start and finish dates. Read goes to Finished, Currently Reading to Reading now, To Read to Want to read, and Did Not Finish to Didn't finish.\n\n" +
-    "StoryGraph's file has no page counts: after the import, Stoddle can look them up on Open Library for books with an ISBN. Moods, tags, formats and owned copies stay on StoryGraph.",
-  other:
-    "Any other file works too, one or several at once: a spreadsheet, a JSON file, or a list of titles or ISBNs, one per line. Stoddle takes each book's title, author, ISBN, pile, dates, rating, review and pages when the file has them.\n\n" +
-    'To move your library from another phone, export a Stoddle file there (Settings → Reading), then choose it here.\n\n' +
+  goodreads: [
+    '1. Tap Goodreads export page above, and sign in if it asks.',
+    '2. Tap Export Library at the top of the page.',
+    '3. Wait a minute, then refresh the page. Tap the "Your export from…" link to download the CSV file.',
+    '4. Come back to Stoddle and tap Choose files.',
+    '5. Pick the file from Downloads in the Files app.',
+    '6. Check how many books go to each pile, then tap Import.',
+    '7. If Stoddle offers Get covers and page counts, tap it.',
+    '',
+    "What comes across: each book's title, author, ISBN and page count, your rating and review, when you added it and when you last finished it. Read goes to Finished, Currently Reading to Reading now, Want to Read to Want to read, and a shelf named DNF to Didn't finish.",
+    '',
+    'What stays on Goodreads: your other shelves, earlier reads and private notes. The data download in Goodreads account settings has no authors or ISBNs, so use the export page instead.',
+  ].join('\n'),
+  storygraph: [
+    '1. Tap StoryGraph export page above, and sign in if it asks.',
+    '2. Tap Generate export.',
+    '3. Wait a few minutes, then refresh the page and tap the link to download the CSV file.',
+    '4. Come back to Stoddle and tap Choose files.',
+    '5. Pick the file from Downloads in the Files app.',
+    '6. Check how many books go to each pile, then tap Import.',
+    '7. If Stoddle offers Get covers and page counts, tap it.',
+    '',
+    "What comes across: each book's title, authors and ISBN, your star rating (to the nearest half star) and review, when you added it, and every read with its start and finish dates. Read goes to Finished, Currently Reading to Reading now, To Read to Want to read, and Did Not Finish to Didn't finish.",
+    '',
+    "What stays on StoryGraph: moods, tags, formats and owned copies. StoryGraph's file has no page counts, so step 7 looks them up on Open Library for books with an ISBN.",
+  ].join('\n'),
+  other: [
+    'Any other file:',
+    '1. Save it to your phone: a spreadsheet, a JSON file, or a list of titles or ISBNs, one per line.',
+    '2. Tap Choose files and pick it. You can pick several files at once.',
+    '3. Check how many books go to each pile, then tap Import.',
+    "Stoddle takes each book's title, author, ISBN, pile, dates, rating, review and pages when the file has them.",
+    '',
+    'From another phone:',
+    '1. On the other phone, open Settings → Reading → Export your data and save a Stoddle file.',
+    '2. Send it to this phone, with AirDrop or the Files app.',
+    '3. Tap Choose files, pick it, then tap Restore.',
+    '',
     'Files are read on this phone. Nothing is sent.',
+  ].join('\n'),
 };
 
 type Step =
