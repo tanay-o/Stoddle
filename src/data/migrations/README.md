@@ -23,3 +23,5 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 022 | `books.pick`, `pick_covers`: untouched Stoddle picks, and their covers by Open Library cover id, kept so they are never downloaded twice (Stoddle picks) |
 | 023 | `covers_removed`: books whose cover the reader took off on purpose, never fetched back (covers everywhere, 2026-12-05) |
 | 024 | `circle_covers.hash`: a circle cover's attachment hash, to hold it for members and hand it over (circle covers over the mesh, 2026-12-05) |
+| 025 | `circle_requests`: invites and join requests, kept until answered (2026-12-05) |
+| 026 | `circle_mirror`: the last copy of each circle's mesh reads, shown while the mesh is off (2026-12-15) |
