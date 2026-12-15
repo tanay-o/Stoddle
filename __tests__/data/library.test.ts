@@ -234,6 +234,59 @@ test('an import adds books and their reads at once, and never overwrites one alr
   expect(await listReads(db)).toEqual([{ bookId: 'c', ...read }]);
 });
 
+test('an import fills books already here, with their reads, in the same go', async () => {
+  const db = await migratedMemoryDb();
+  await insertBook(db, { ...book('a', 1), author: '', status: 'finished' });
+  const read = {
+    startedAt: null,
+    finishedAt: 5,
+    stoppedPage: null,
+    rating: null,
+    review: null,
+    reason: null,
+  };
+  const added = await importBooks(
+    db,
+    [book('n', 2)],
+    [],
+    [
+      {
+        bookId: 'a',
+        book: {
+          ...book('a', 1),
+          author: 'Frank Herbert',
+          status: 'finished',
+          importKey: '9780441172719',
+        },
+        reads: [read],
+        fields: ['author', 'isbn', 'dates'],
+      },
+    ],
+  );
+  expect(added).toEqual(['n']);
+  const a = (await listBooks(db)).find(b => b.id === 'a');
+  expect(a).toMatchObject({
+    author: 'Frank Herbert',
+    importKey: '9780441172719',
+  });
+  expect(await listReads(db)).toEqual([{ bookId: 'a', ...read }]);
+});
+
+test('a fill that fails rolls the new books back too', async () => {
+  const db = await migratedMemoryDb();
+  await insertBook(db, { ...book('a', 1), author: '' });
+  const broken = { ...book('a', 1), title: null as unknown as string };
+  await expect(
+    importBooks(
+      db,
+      [book('n', 2)],
+      [],
+      [{ bookId: 'a', book: broken, reads: [], fields: ['author'] }],
+    ),
+  ).rejects.toThrow();
+  expect((await listBooks(db)).map(b => [b.id, b.author])).toEqual([['a', '']]);
+});
+
 test('an import that fails part way adds nothing', async () => {
   const db = await migratedMemoryDb();
   await insertBook(db, book('a', 1));

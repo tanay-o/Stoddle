@@ -2,6 +2,7 @@
 import { BINDING_NAMES } from '../domain/bindings';
 import type { BindingName } from '../domain/bindings';
 import type { BookDetails } from '../domain/bookLookup';
+import type { BookFill } from '../domain/importCsv';
 import { isBookStatus } from '../domain/library';
 import type { BookRead, LibraryBook, StoredRead } from '../domain/library';
 import { NO_NOTES, isFeeling } from '../domain/sessionNotes';
@@ -168,6 +169,8 @@ export async function importBooks(
   db: Db,
   books: LibraryBook[],
   reads: StoredRead[],
+  /** Books already here that gain only what they lacked (2026-12-16), in the same transaction. */
+  fills: readonly BookFill[] = [],
 ): Promise<string[]> {
   const added: string[] = [];
   await db.execute('BEGIN');
@@ -186,6 +189,10 @@ export async function importBooks(
     const kept = new Set(added);
     for (const { bookId, ...read } of reads)
       if (kept.has(bookId)) await insertRead(db, bookId, read);
+    for (const fill of fills) {
+      await updateBook(db, fill.book);
+      for (const read of fill.reads) await insertRead(db, fill.bookId, read);
+    }
     await db.execute('COMMIT');
   } catch (error) {
     await db.execute('ROLLBACK');
