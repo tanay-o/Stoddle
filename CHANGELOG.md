@@ -2,6 +2,11 @@
 
 Every version given to testers or a store is listed here, newest first. The rules for versions, build numbers and tags are in `docs/RELEASING.md`. Each section's text becomes the TestFlight "What to test" note and the Play release notes.
 
+## [Unreleased]
+
+### Fixed
+- **Covers never call a binding done** (user's request): Settings → Covers now counts every book, Stoddle picks too, and lists each book still showing its binding with why: not on Open Library yet (Stoddle keeps looking), Open Library couldn't be reached, waiting to be looked up, or you took its cover off. Tap one to open it and add a photo or pick an edition. **Find missing covers** also gets the picks' covers, and never says every book has a cover while one is still a binding.
+
 ## [0.18.0]: 2026-12-14 (build 33)
 
 This is the 0.9.2 to 0.18.0 work. It leads up to 1.0.0, the first public version.
