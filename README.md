@@ -119,6 +119,7 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`.
 - Something not working? See [SUPPORT.md](SUPPORT.md), or [open an issue](https://github.com/tanay-o/Stoddle/issues).
 - Stoddle's makers collect no data. See [PRIVACY.md](PRIVACY.md).
 - The code is AGPL-3.0-or-later. See [LICENSE](LICENSE).
+- Offline Protocol grants an additional permission under AGPL section 7 that lets Stoddle ship through Apple's App Store and TestFlight. See [LICENSE-EXCEPTION](LICENSE-EXCEPTION).
 - The name "Stoddle" and the logo are reserved trademarks and aren't covered by the AGPL (its section 7(e)). Builds you distribute need their own name and icon. See [TRADEMARKS.md](TRADEMARKS.md).
 
 <p align="center">
