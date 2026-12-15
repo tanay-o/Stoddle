@@ -134,7 +134,14 @@ describe('planning an import', () => {
       author,
       isbn,
       importKey: importKeyOf(title, author, isbn),
-    } as ImportedBook);
+      totalPages: 0,
+      status: 'want',
+      startedAt: null,
+      finishedAt: null,
+      rating: null,
+      review: null,
+      earlierReads: [],
+    } as unknown as ImportedBook);
   const own = (over: Partial<LibraryBook>) => over as LibraryBook;
 
   it('skips what the library has by key, ISBN or title and author, and repeats in the file', () => {
@@ -157,5 +164,225 @@ describe('planning an import', () => {
     ]);
     expect(plan.add.map(b => b.title)).toEqual(['Fresh']);
     expect(plan.already).toBe(4);
+  });
+});
+
+describe('filling books already here (2026-12-16)', () => {
+  const DUNE = '9780441172719';
+  const shelf = (over: Partial<LibraryBook>): LibraryBook => ({
+    id: 'b1',
+    isbn: null,
+    title: 'Dune',
+    author: '',
+    totalPages: 0,
+    binding: null,
+    status: 'finished',
+    addedAt: 1,
+    finishedAt: null,
+    pageFloor: 0,
+    startedAt: null,
+    rating: null,
+    review: null,
+    stoppedPage: null,
+    dnfReason: null,
+    importKey: importKeyOf('Dune', '', null),
+    ...over,
+  });
+  const file = (over: Partial<ImportedBook>): ImportedBook => ({
+    title: 'Dune',
+    author: 'Frank Herbert',
+    totalPages: 604,
+    status: 'finished',
+    addedAt: 5,
+    startedAt: 50,
+    finishedAt: 100,
+    rating: 5,
+    review: 'Loved it.',
+    earlierReads: [],
+    isbn: DUNE,
+    importKey: DUNE,
+    ...over,
+  });
+
+  it('a book with no author matches by title and gets only what it is missing', () => {
+    const plan = planImport([shelf({})], [file({})]);
+    expect(plan.add).toEqual([]);
+    expect(plan.already).toBe(1);
+    expect(plan.fills).toHaveLength(1);
+    const [fill] = plan.fills;
+    expect(fill.fields).toEqual([
+      'author',
+      'isbn',
+      'pages',
+      'rating',
+      'review',
+      'dates',
+    ]);
+    expect(fill.book).toMatchObject({
+      id: 'b1',
+      author: 'Frank Herbert',
+      importKey: DUNE,
+      isbn: null,
+      totalPages: 604,
+      rating: 5,
+      review: 'Loved it.',
+      finishedAt: 100,
+      startedAt: 50,
+      status: 'finished',
+      addedAt: 1,
+    });
+  });
+
+  it('never replaces anything the reader has', () => {
+    const mine = shelf({
+      author: 'F. Herbert',
+      totalPages: 500,
+      rating: 3,
+      review: 'Mine.',
+      finishedAt: 7,
+      startedAt: 6,
+      status: 'finished',
+      importKey: '9780000000002',
+    });
+    const plan = planImport([mine], [file({ author: '' })]);
+    expect(plan.already).toBe(1);
+    expect(plan.fills).toEqual([]);
+  });
+
+  it('keeps the pile: a book on Want to read gets no finish date', () => {
+    const plan = planImport([shelf({ status: 'want' })], [file({})]);
+    expect(plan.fills[0].book).toMatchObject({
+      status: 'want',
+      finishedAt: null,
+      startedAt: null,
+    });
+    expect(plan.fills[0].fields).not.toContain('dates');
+  });
+
+  it('the same title by another author is another book', () => {
+    const plan = planImport(
+      [shelf({ author: 'Someone Else', importKey: null })],
+      [file({})],
+    );
+    expect(plan.add).toHaveLength(1);
+    expect(plan.fills).toEqual([]);
+  });
+
+  it('matches by ISBN first, a camera ISBN too, and leaves a camera ISBN alone', () => {
+    const plan = planImport(
+      [shelf({ title: 'Dune Messiah', isbn: DUNE, importKey: null })],
+      [file({})],
+    );
+    expect(plan.add).toEqual([]);
+    expect(plan.fills[0].book).toMatchObject({
+      isbn: DUNE,
+      importKey: null,
+      author: 'Frank Herbert',
+    });
+    expect(plan.fills[0].fields).not.toContain('isbn');
+  });
+
+  it('a placeholder title gets the real one', () => {
+    const plan = planImport(
+      [shelf({ title: `ISBN ${DUNE}`, importKey: DUNE })],
+      [file({})],
+    );
+    expect(plan.fills[0].book.title).toBe('Dune');
+    expect(plan.fills[0].fields[0]).toBe('title');
+  });
+
+  it('two books with that title and no author to tell them apart: left alone, not added', () => {
+    const plan = planImport(
+      [
+        shelf({ id: 'a', author: 'Frank Herbert', importKey: null }),
+        shelf({ id: 'b', author: 'Brian Herbert', importKey: null }),
+      ],
+      [
+        file({
+          author: '',
+          isbn: null,
+          importKey: importKeyOf('Dune', '', null),
+        }),
+      ],
+    );
+    expect(plan.add).toEqual([]);
+    expect(plan.already).toBe(1);
+    expect(plan.fills).toEqual([]);
+  });
+
+  it('an ISBN another book already holds is not given twice', () => {
+    const plan = planImport(
+      [shelf({ id: 'a' }), shelf({ id: 'b', title: 'Other', importKey: DUNE })],
+      [file({ title: 'Dune', author: '', isbn: null }), file({})],
+    );
+    // The second row matches b by ISBN; a gets nothing it can't have.
+    expect(plan.fills.find(f => f.bookId === 'a')?.book.importKey).not.toBe(
+      DUNE,
+    );
+  });
+
+  it('a page count below the pages already logged is left out', () => {
+    const plan = planImport([shelf({ status: 'reading' })], [file({})], {
+      pagesRead: { b1: 700 },
+    });
+    expect(plan.fills[0].fields).not.toContain('pages');
+    expect(plan.fills[0].book.totalPages).toBe(0);
+  });
+
+  it('earlier reads come only for a book that has none', () => {
+    const reads = [
+      {
+        startedAt: null,
+        finishedAt: 10,
+        stoppedPage: null,
+        rating: null,
+        review: null,
+        reason: null,
+      },
+    ];
+    const plan = planImport([shelf({})], [file({ earlierReads: reads })]);
+    expect(plan.fills[0].reads).toEqual(reads);
+    const again = planImport([shelf({})], [file({ earlierReads: reads })], {
+      reads: [{ ...reads[0], bookId: 'b1', finishedAt: 3 }],
+    });
+    expect(again.fills[0].reads).toEqual([]);
+  });
+
+  it('a start date after the finish date is left out', () => {
+    const plan = planImport(
+      [shelf({ finishedAt: 40 })],
+      [file({ startedAt: 50 })],
+    );
+    expect(plan.fills[0].book.startedAt).toBeNull();
+  });
+
+  it('an untouched Stoddle pick is never filled', () => {
+    const plan = planImport([shelf({ pick: true })], [file({})]);
+    expect(plan.already).toBe(1);
+    expect(plan.fills).toEqual([]);
+  });
+
+  it('a book filled earlier in the file still matches later rows by its title alone', () => {
+    const plan = planImport(
+      [shelf({})],
+      [
+        file({}),
+        file({
+          author: '',
+          isbn: null,
+          importKey: importKeyOf('Dune', '', null),
+        }),
+      ],
+    );
+    expect(plan.add).toEqual([]);
+    expect(plan.already).toBe(2);
+    expect(plan.fills).toHaveLength(1);
+  });
+
+  it('a book twice in the file fills once', () => {
+    const plan = planImport([shelf({})], [file({}), file({ rating: 1 })]);
+    expect(plan.fills).toHaveLength(1);
+    expect(plan.fills[0].book.rating).toBe(5);
+    expect(plan.already).toBe(2);
   });
 });

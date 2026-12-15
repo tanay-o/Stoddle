@@ -385,7 +385,11 @@ describe('planning against the library', () => {
     const imported = books(text('श्यामची आई\nययाति\n'));
     expect(planImport([], imported).add).toHaveLength(2);
     const library = imported.map(b => owned(b.title, b.importKey));
-    expect(planImport(library, imported)).toEqual({ add: [], already: 2 });
+    expect(planImport(library, imported)).toMatchObject({
+      add: [],
+      already: 2,
+      fills: [],
+    });
   });
 
   test('a key with an empty title, from before, blocks nothing', () => {
@@ -397,13 +401,12 @@ describe('planning against the library', () => {
     expect(planImport(library, books(text('ययाति\n'))).already).toBe(1);
   });
 
-  test('a book already here by ISBN is not added again', () => {
+  test('a book already here by ISBN is not added again, and gets its real title', () => {
     const library = [owned(`ISBN ${DUNE}`, DUNE)];
-    expect(
-      planImport(library, books(text(`Title,ISBN\nDune,${DUNE}\n`))),
-    ).toEqual({
-      add: [],
-      already: 1,
-    });
+    const plan = planImport(library, books(text(`Title,ISBN\nDune,${DUNE}\n`)));
+    expect(plan).toMatchObject({ add: [], already: 1 });
+    expect(plan.fills.map(f => [f.book.title, f.fields])).toEqual([
+      ['Dune', ['title']],
+    ]);
   });
 });
