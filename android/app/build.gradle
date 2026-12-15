@@ -82,8 +82,8 @@ android {
         applicationId "com.dankat.stoddle"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 33
-        versionName "0.18.0"
+        versionCode 34
+        versionName "1.0.0"
     }
     signingConfigs {
         debug {
