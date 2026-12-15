@@ -3,7 +3,8 @@
  * The app's internet lookups, only as Settings allows: an ISBN sent to Open Library, or a book's
  * title and author when it has no ISBN, then, if Open Library has one, that book's cover image by
  * its cover id, its description by its work id, or, for Other covers, its editions' cover ids by
- * its work id. Nothing else goes with them: no device, reader or mesh data. Each request names
+ * its work id. A book's cover by its ISBN goes straight to the covers server first (2026-12-15).
+ * Nothing else goes with them: no device, reader or mesh data. Each request names
  * the app (`openLibraryUserAgent`), and API requests are paced (2026-12-05). When Open Library
  * says it's busy, every request waits, tries again up to three times, and the pace slows to 1 a
  * second for the rest of the launch (2026-12-14).
@@ -17,6 +18,7 @@ import {
   OPEN_LIBRARY_SLOW_PACE_MS,
   busyWaitMs,
   openLibraryCoverUrl,
+  openLibraryIsbnCoverUrl,
   openLibraryUserAgent,
   openLibraryDetailsUrl,
   openLibraryEditionsUrl,
@@ -53,6 +55,11 @@ export interface BookLookup {
   /** One cover by its Open Library id, or null if it can't be had. */
   cover(coverId: number): Promise<string | null>;
   /**
+   * One cover by the book's ISBN, straight from the covers server (2026-12-15), or null if it
+   * has none, can't be had, or the ISBN isn't one.
+   */
+  coverByIsbn(isbn: string | null): Promise<string | null>;
+  /**
    * Every cover across the book's editions, for its locked cards: the same search the details
    * make, then the work's editions by its work id. Without a work, the title search's covers.
    * Throws when unreachable.
@@ -74,9 +81,10 @@ export interface BookLookup {
     author: string;
   }): Promise<FoundDetails | null>;
   /**
-   * The cover of a book that has none (2026-12-04): the same search the details make, then the
-   * work's cover by its cover id; without one, the first edition cover. Null when Open Library
-   * has no cover for it. Throws when unreachable.
+   * The cover of a book that has none (2026-12-04): by its ISBN from the covers server first
+   * (2026-12-15), which answers even while the API server is down; else the same search the
+   * details make, then the work's cover by its cover id; without one, the first edition cover.
+   * Null when Open Library has no cover for it. Throws when the API server is unreachable.
    */
   coverFor(book: {
     isbn: string | null;
@@ -95,7 +103,7 @@ const TIMEOUT_MS = 10_000;
 const MAX_COVER_BYTES = 300_000;
 /** Open Library serves some covers from the Internet Archive, which runs it, after a redirect. */
 const COVER_HOST =
-  /^https:\/\/(covers\.openlibrary\.org|[a-z0-9-]+\.us\.archive\.org)\//;
+  /^https:\/\/(covers\.openlibrary\.org|archive\.org|[a-z0-9-]+\.us\.archive\.org)\//;
 
 /** A lookup that failed, and why: so the reader is told what happened, not just that it did. */
 export class LookupError extends Error {
@@ -222,10 +230,20 @@ function dataUri(blob: Blob): Promise<string> {
 }
 
 /** The cover as a `data:` URI, or null if it can't be had or doesn't look like a cover. */
-async function fetchCover(coverId: number): Promise<string | null> {
+function fetchCover(coverId: number): Promise<string | null> {
+  return fetchCoverAt(openLibraryCoverUrl(coverId));
+}
+
+/** The cover by its ISBN from the covers server, or null as `fetchCover`. */
+function fetchCoverByIsbn(isbn: string | null): Promise<string | null> {
+  const url = openLibraryIsbnCoverUrl(isbn);
+  return url ? fetchCoverAt(url) : Promise.resolve(null);
+}
+
+async function fetchCoverAt(url: string): Promise<string | null> {
   try {
     return await get(
-      openLibraryCoverUrl(coverId),
+      url,
       'image/*',
       async response => {
         const type = response.headers.get('content-type') ?? '';
@@ -322,6 +340,8 @@ export const openLibrary: BookLookup = {
 
   cover: fetchCover,
 
+  coverByIsbn: fetchCoverByIsbn,
+
   async editions(book) {
     const hit = await workHit(book);
     const url = hit?.workKey ? openLibraryEditionsUrl(hit.workKey) : null;
@@ -366,6 +386,8 @@ export const openLibrary: BookLookup = {
   },
 
   async coverFor(book) {
+    const byIsbn = await fetchCoverByIsbn(book.isbn);
+    if (byIsbn) return byIsbn;
     const hit = await workHit(book);
     const own = hit?.coverId ? await fetchCover(hit.coverId) : null;
     if (own) return own;
