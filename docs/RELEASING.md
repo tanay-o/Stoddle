@@ -45,7 +45,6 @@ Offline Protocol needs no store setup (checked 2026-12-14): Stoddle uses only `@
 
 Before the first TestFlight upload:
 
-- Set `REPORT_EMAIL` in `src/config.ts` to Stoddle's report address (never a personal one). Until then Report only blocks.
 - App Store Connect: the store name and subtitle (30 characters each at most), the App Privacy label and the age rating. The privacy policy is `PRIVACY.md` and support is `SUPPORT.md`.
 - Export compliance: `Info.plist` sets `ITSAppUsesNonExemptEncryption` to true (2026-12-15). The mesh SDK encrypts messages between members end to end with MLS (RFC 9420: ChaCha20-Poly1305, AES-GCM, HPKE, Ed25519), which Apple's exempt answers don't cover (the SDK's `EXPORT.md`). Its encryption is standard, not proprietary. The SDK's TLS client serves only its telemetry, which Stoddle never turns on; Open Library lookups use the system's HTTPS. Answer App Store Connect's questions on that basis, and keep up whatever follows from them: for mass-market encryption, a self-classification report to the U.S. BIS each February 1; for open source, the one-time notice of the repository's address to BIS and the NSA (EAR §742.15(b)); for France, a declaration to ANSSI, or leave France out. Not legal advice.
 

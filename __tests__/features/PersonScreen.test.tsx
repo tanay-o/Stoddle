@@ -158,6 +158,8 @@ describe('Report', () => {
   });
 
   test('with no report address, Report only blocks', async () => {
+    const config = require('../../src/config');
+    const address = jest.replaceProperty(config, 'REPORT_EMAIL', null);
     const block = jest.fn(async () => {});
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     usePeople.setState({ loaded: true, people: [ada('')] });
@@ -170,6 +172,7 @@ describe('Report', () => {
     await act(() => fireEvent.press(screen.getAllByText('Report').at(-1)!));
     expect(block).toHaveBeenCalledWith('off1ada');
     expect(open).not.toHaveBeenCalled();
+    address.restore();
     open.mockRestore();
   });
 });
