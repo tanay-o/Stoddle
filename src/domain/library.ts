@@ -3,6 +3,7 @@
  * The personal library: your own books and every session you log, kept on this phone. A book's
  * log keeps every session, unlike a circle's, which drops sessions older than 8 weeks.
  */
+import { parseOlWork } from './bookLookup';
 import { toIsbn13 } from './isbn';
 import type { BindingName } from './bindings';
 import {
@@ -82,6 +83,11 @@ export interface LibraryBook {
    * stat counts. Logging, rating, moving or editing it makes it the reader's own book.
    */
   pick?: boolean;
+  /**
+   * Its Open Library work ID, `OL…W` (2026-12-16): lookups find the work by it. Shown only in
+   * Edit book, where it can be changed. Null or left out when it has none yet.
+   */
+  olWork?: string | null;
 }
 
 /** The books stats count: all but the untouched Stoddle picks. */
@@ -135,12 +141,18 @@ export interface BookEdit {
    * keeps the one the book has.
    */
   isbn?: string | null;
+  /**
+   * A new Open Library work ID typed in Edit book (2026-12-16): the ID, its key or a link to its
+   * page, or empty to clear it; left out keeps the one the book has.
+   */
+  olWork?: string | null;
 }
 
 export type BookEditError =
   | BookInputError
   | 'PAGES_BELOW_REACHED'
-  | 'ISBN_INVALID';
+  | 'ISBN_INVALID'
+  | 'OL_WORK_INVALID';
 
 /**
  * A book with your edits: only its title, author, page count and binding change. Its dates,
@@ -166,6 +178,14 @@ export function editBook(
   const isbn =
     edit.isbn === undefined ? book.isbn : typed === '' ? null : toIsbn13(typed);
   if (typed !== '' && isbn === null) errors.push('ISBN_INVALID');
+  const typedWork = edit.olWork?.trim() ?? '';
+  const olWork =
+    edit.olWork === undefined
+      ? book.olWork
+      : typedWork === ''
+        ? null
+        : parseOlWork(typedWork);
+  if (typedWork !== '' && olWork === null) errors.push('OL_WORK_INVALID');
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -176,6 +196,7 @@ export function editBook(
       totalPages: edit.totalPages,
       binding: edit.binding,
       isbn,
+      ...(olWork !== undefined && { olWork }),
     },
   };
 }

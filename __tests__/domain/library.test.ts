@@ -773,4 +773,18 @@ describe('editing a book', () => {
       errors: ['ISBN_INVALID'],
     });
   });
+  it('takes a typed Open Library ID or link, clears it when empty, keeps it when left out', () => {
+    const edit = { title: 'Dune', author: 'F', totalPages: 604, binding: null };
+    const withId = { ...kept, olWork: 'OL893415W' };
+    const typed = editBook(kept, { ...edit, olWork: 'https://openlibrary.org/works/OL1W/X' }, 200);
+    expect(typed.ok && typed.book.olWork).toBe('OL1W');
+    const cleared = editBook(withId, { ...edit, olWork: '' }, 200);
+    expect(cleared.ok && cleared.book.olWork).toBeNull();
+    const same = editBook(withId, edit, 200);
+    expect(same.ok && same.book.olWork).toBe('OL893415W');
+    expect(editBook(kept, { ...edit, olWork: 'Dune' }, 200)).toEqual({
+      ok: false,
+      errors: ['OL_WORK_INVALID'],
+    });
+  });
 });

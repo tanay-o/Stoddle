@@ -3,7 +3,8 @@ import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { putSession } from '../../src/data/library';
 import type { Db } from '../../src/data/schema';
-import { STODDLE_PICKS } from '../../src/domain/picks';
+import { choosePicks } from '../../src/domain/picks';
+import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
 import { clearCoverTries, useLibrary } from '../../src/stores/library';
 import { configureServices } from '../../src/stores/services';
@@ -35,31 +36,52 @@ beforeEach(async () => {
 });
 
 const library = () => useLibrary.getState();
+/** The genres these tests add picks for, and the catalog books they choose. */
+const GENRES = ['Horror', 'Poetry'];
+const CHOSEN = choosePicks(GENRES, PICKS_CATALOG);
+const N = CHOSEN.length;
 
-test('adding the picks puts all 17 on their shelves, marked, with no sessions', async () => {
-  const result = await library().addPicks();
-  expect(result).toEqual({ added: 17, already: 0, missingCovers: 17 });
+test('the catalog is checked and whole: every genre, every book with its ID, ISBN and cover', () => {
+  expect(PICKS_CATALOG.length).toBeGreaterThan(200);
+  for (const pick of PICKS_CATALOG) {
+    expect(pick.workId).toMatch(/^OL\d+W$/);
+    expect(pick.isbn).toMatch(/^97[89]\d{10}$/);
+    expect(pick.coverId).toBeGreaterThan(0);
+    expect(pick.totalPages).toBeGreaterThan(0);
+  }
+  expect(choosePicks(['Horror'], PICKS_CATALOG).length).toBeGreaterThanOrEqual(10);
+  expect(choosePicks([], PICKS_CATALOG)).toHaveLength(50);
+});
+
+test('adding the picks puts the genres\' books on their shelves, marked, with no sessions', async () => {
+  const result = await library().addPicks(GENRES);
+  expect(result).toEqual({ added: N, already: 0, missingCovers: N });
   expect(library().books.every(b => b.pick)).toBe(true);
+  expect(library().books.map(b => b.title).sort()).toEqual(CHOSEN.map(p => p.title).sort());
+  // Each keeps its ISBN and Open Library ID.
+  const first = library().books.find(b => b.title === CHOSEN[0]!.title)!;
+  expect(first).toMatchObject({ isbn: CHOSEN[0]!.isbn, olWork: CHOSEN[0]!.workId });
+  expect(library().books.filter(b => b.status === 'reading')).toHaveLength(4);
   expect(library().sessions).toEqual([]);
   expect(asked).toEqual([]);
   // Adding them again adds nothing.
-  expect(await library().addPicks()).toMatchObject({ added: 0, already: 17 });
+  expect(await library().addPicks(GENRES)).toMatchObject({ added: 0, already: N });
 });
 
 test('covers come by cover id, once each, and stay for the next time', async () => {
-  await library().addPicks();
+  await library().addPicks(GENRES);
   expect(await library().fetchMissingCovers()).toEqual({
-    fetched: 17,
+    fetched: N,
     missing: 0,
   });
-  expect([...asked].sort()).toEqual(STODDLE_PICKS.map(p => p.coverId).sort());
-  const dune = library().books.find(b => b.title === 'Dune')!;
-  expect(library().covers[dune.id]).toBe(`data:image/jpeg;base64,${11481354}`);
+  expect([...asked].sort()).toEqual(CHOSEN.map(p => p.coverId).sort());
+  const first = library().books.find(b => b.title === CHOSEN[0]!.title)!;
+  expect(library().covers[first.id]).toBe(`data:image/jpeg;base64,${CHOSEN[0]!.coverId}`);
 
   // Removed and added again: the covers are back without a download.
   await library().removePicks();
   asked = [];
-  const again = await library().addPicks();
+  const again = await library().addPicks(GENRES);
   expect(again.missingCovers).toBe(0);
   expect(await library().fetchMissingCovers()).toEqual({
     fetched: 0,
@@ -70,37 +92,36 @@ test('covers come by cover id, once each, and stay for the next time', async () 
 
 test('a cover that cannot be had waits, and comes when looked for again', async () => {
   lookupCovers(false);
-  await library().addPicks();
+  await library().addPicks(GENRES);
   expect(await library().fetchMissingCovers()).toEqual({
     fetched: 0,
-    missing: 17,
+    missing: N,
   });
   lookupCovers(true);
   // Found nothing: it waits a day, unless Find missing covers asks again now.
   expect((await library().fetchMissingCovers()).fetched).toBe(0);
   clearCoverTries();
-  expect((await library().fetchMissingCovers()).fetched).toBe(17);
+  expect((await library().fetchMissingCovers()).fetched).toBe(N);
 });
 
 test('Remove leaves a pick the reader has read or moved', async () => {
-  await library().addPicks();
-  const [dune, hobbit] = ['Dune', 'The Hobbit'].map(
-    title => library().books.find(b => b.title === title)!,
-  );
-  await putSession(db, dune!.id, {
+  await library().addPicks(GENRES);
+  const dune = library().books.find(b => b.status === 'reading')!;
+  const hobbit = library().books.find(b => b.status === 'want')!;
+  await putSession(db, dune.id, {
     id: 's1',
-    startPage: 288,
-    endPage: 300,
+    startPage: dune.pageFloor,
+    endPage: dune.pageFloor + 1,
     minutes: 20,
     endedAt: Date.now(),
     source: 'manual',
   });
-  await library().move(hobbit!.id, 'reading');
-  expect(await library().removePicks()).toBe(15);
+  await library().move(hobbit.id, 'reading');
+  expect(await library().removePicks()).toBe(N - 2);
   expect(
     library()
       .books.map(b => b.title)
       .sort(),
-  ).toEqual(['Dune', 'The Hobbit']);
+  ).toEqual([dune.title, hobbit.title].sort());
   expect(library().books.some(b => b.pick)).toBe(false);
 });

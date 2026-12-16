@@ -365,6 +365,7 @@ describe('the library', () => {
       isbn: null,
       title: 'Emma',
       author: 'Jane Austen',
+      olWork: null,
     });
     expect(library().details[added.id]).toMatchObject({
       publisher: 'John Murray',
@@ -435,6 +436,7 @@ describe('the library', () => {
       isbn: null,
       title: 'Dune',
       author: 'Frank Herbert',
+      olWork: null,
     });
     expect(useUnlocks.getState().editions[added.id]).toHaveLength(2);
   });

@@ -29,6 +29,7 @@ import {
   openLibraryIsbnCoverUrl,
   openLibraryUserAgent,
   openLibraryDetailsUrl,
+  parseOlWork,
   openLibraryEditionsUrl,
   openLibraryWorkUrl,
   openLibrarySearchUrl,
@@ -94,41 +95,41 @@ export interface BookLookup {
    * make, then the work's editions by its work id. Without a work, the title search's covers.
    * Throws when unreachable.
    */
-  editions(book: {
-    isbn: string | null;
-    title: string;
-    author: string;
-  }): Promise<EditionCover[]>;
+  editions(book: BookQuery): Promise<EditionCover[]>;
   /**
    * More about a book (publisher, year, subjects, description): one search by its ISBN, or its
    * title and author, then its work by the work's id. Null when Open Library doesn't know it.
    * Throws when unreachable. A description that can't be had is left out. The same search gives
    * the work's cover id, for a book that has no cover yet (2026-12-04).
    */
-  details(book: {
-    isbn: string | null;
-    title: string;
-    author: string;
-  }): Promise<FoundDetails | null>;
+  details(book: BookQuery): Promise<FoundDetails | null>;
   /**
    * The cover of a book that has none (2026-12-04): by its ISBN from the covers server first
    * (2026-12-15), which answers even while the API server is down; else the same search the
    * details make, then the work's cover by its cover id; without one, the first edition cover.
    * Null when Open Library has no cover for it. Throws when the API server is unreachable.
    */
-  coverFor(
-    book: {
-      isbn: string | null;
-      title: string;
-      author: string;
-    },
-    options?: LookupOptions,
-  ): Promise<string | null>;
+  coverFor(book: BookQuery, options?: LookupOptions): Promise<string | null>;
 }
 
-/** What the details lookup gives: the details to keep, and the work's cover id. */
+/**
+ * The book a lookup is for. `olWork`, its own Open Library work ID (2026-12-16), finds the work
+ * exactly, before the ISBN or the title; editions then need no search at all.
+ */
+export interface BookQuery {
+  isbn: string | null;
+  title: string;
+  author: string;
+  olWork?: string | null;
+}
+
+/**
+ * What the details lookup gives: the details to keep, the work's cover id, and the work's ID
+ * (`OL…W`), which a book with none keeps (2026-12-16).
+ */
 export type FoundDetails = Omit<BookDetails, 'fetchedAt'> & {
   coverId: number | null;
+  workId: string | null;
 };
 
 const TIMEOUT_MS = 10_000;
@@ -461,6 +462,12 @@ export const openLibrary: BookLookup = {
   coverByIsbn: fetchCoverByIsbn,
 
   async editions(book) {
+    // Its own ID names the work: no search (2026-12-16).
+    const own = book.olWork ? parseOlWork(book.olWork) : null;
+    if (own) {
+      const editions = await editionsOf(book, { workKey: `/works/${own}` });
+      if (editions.length > 0) return editions;
+    }
     return editionsOf(book, await workHit(book));
   },
 
@@ -484,6 +491,7 @@ export const openLibrary: BookLookup = {
       subjects: hit.subjects,
       description,
       coverId: hit.coverId,
+      workId: hit.workKey ? parseOlWork(hit.workKey) : null,
     };
   },
 
@@ -573,15 +581,8 @@ async function editionsOf(
  * The book's work: by ISBN, or by title and author; with no ISBN and no hit, by the title alone
  * (0.11.0), as the title search does.
  */
-async function workHit(
-  book: {
-    isbn: string | null;
-    title: string;
-    author: string;
-  },
-  background = false,
-) {
-  const ask = (b: typeof book) =>
+async function workHit(book: BookQuery, background = false) {
+  const ask = (b: BookQuery) =>
     get(
       openLibraryDetailsUrl(b),
       'application/json',
@@ -592,9 +593,15 @@ async function workHit(
       },
       background,
     );
-  const hit = await ask(book);
+  // Its own ID first (2026-12-16); one Open Library doesn't know falls back to the ISBN or title.
+  if (book.olWork && parseOlWork(book.olWork)) {
+    const own = await ask(book);
+    if (own) return own;
+  }
+  const plain = { ...book, olWork: null };
+  const hit = await ask(plain);
   if (hit || book.isbn || !book.author.trim()) return hit;
-  return ask({ ...book, author: '' });
+  return ask({ ...plain, author: '' });
 }
 
 let current: BookLookup = openLibrary;
