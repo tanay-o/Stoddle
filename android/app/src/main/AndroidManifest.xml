@@ -4,6 +4,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Cover downloads and an import's book details keep going off screen under a progress
+         notification that comes down when they end (`src/stores/backgroundWork.ts`, 2026-12-16). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- The SDK leaves these to the app. Wi-Fi Direct discovery needs them on Android 12 and lower. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
@@ -49,5 +52,11 @@
         android:name="com.yalantis.ucrop.UCropActivity"
         android:screenOrientation="portrait"
         tools:node="merge" />
+      <!-- notify-kit's foreground service, for that progress notification. Android 14 needs its
+           type; dataSync lets it run up to 6 hours a day, far more than covers take. -->
+      <service
+        android:name="app.notifee.core.ForegroundService"
+        android:exported="false"
+        android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

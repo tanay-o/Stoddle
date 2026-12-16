@@ -116,7 +116,7 @@ describe('Notifications', () => {
     expect(screen.queryByText(/doesn't send notifications yet/)).toBeNull();
     expect(
       screen.getByText(
-        'Message alerts arrive while Stoddle is open or listening in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.',
+        'Message alerts arrive while Stoddle is open or syncing in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.',
       ),
     ).toBeTruthy();
     await flip('Circle chats', false);
@@ -450,9 +450,9 @@ test('Reading offers Remove Stoddle picks only while a pick is left, and asks fi
 
 describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', () => {
   const books = [
-    { id: 'a', title: 'Alpha', author: 'A' },
-    { id: 'b', title: 'Beta', author: 'B' },
-    { id: 'c', title: 'Gamma', author: 'C' },
+    { id: 'a', title: 'Alpha', author: 'A', isbn: '9780000000002' },
+    { id: 'b', title: 'Beta', author: 'B', isbn: '9780000000002' },
+    { id: 'c', title: 'Gamma', author: 'C', isbn: '9780000000002' },
     { id: 'p', title: 'Pick', author: 'P', pick: true },
   ];
   const retryMissingCovers = jest.fn(async () => ({
@@ -505,12 +505,12 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
     expect(screen.getAllByText('1')).toHaveLength(2);
     expect(screen.getByText('3')).toBeTruthy();
     expect(
-      screen.getByText('Not on Open Library yet: Stoddle keeps looking.'),
+      screen.getByText('Open Library has no cover for its ISBN yet. Stoddle looks again tomorrow.'),
     ).toBeTruthy();
     expect(screen.getByText('You took its cover off.')).toBeTruthy();
     expect(
       screen.getByText(
-        "Open Library couldn't be reached: Stoddle tries again.",
+        "Open Library couldn't be reached. Stoddle keeps trying.",
       ),
     ).toBeTruthy();
     expect(screen.getByText('Pick')).toBeTruthy();

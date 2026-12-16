@@ -3,15 +3,14 @@ import { LookupError, setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { insertBook, putCover } from '../../src/data/library';
 import type { Db } from '../../src/data/schema';
+import { NOT_FOUND_PAUSE_MS } from '../../src/domain/coverStatus';
 import type { LibraryBook } from '../../src/domain/library';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
 import { useAppearance } from '../../src/stores/appearance';
 import {
   attachMissingCovers,
   clearCoverTries,
-  COVER_RETRY_MS,
   COVER_RETRY_DELAYS_MS,
-  forgetStaleCoverTries,
   stopCoverRetries,
   sweepCovers,
   useLibrary,
@@ -110,7 +109,7 @@ test('a cover added while the lookup ran is kept, not replaced', async () => {
   expect(library().covers.b1).toBe('data:image/jpeg;base64,PHOTO');
 });
 
-test('each book is tried once per launch, and again after coming back online', async () => {
+test('a book Open Library has no cover for waits, until Find missing covers asks again', async () => {
   lookup(async () => null);
   expect(await library().fetchMissingCovers()).toEqual({
     fetched: 0,
@@ -285,12 +284,12 @@ describe('sweepCovers (2026-12-15)', () => {
   });
 });
 
-test('picks are left to their own cover fetch', async () => {
+test('picks are in the one cover run with every other book (2026-12-16)', async () => {
   await library().addPicks();
   expect(
     library()
       .booksWithoutCover()
-      .every(b => !b.pick),
+      .some(b => b.pick),
   ).toBe(true);
 });
 
@@ -440,12 +439,16 @@ describe('Settings → Covers (2026-12-05)', () => {
     expect(library().coversTakenOff).toBe(0);
   });
 
-  test('Shelf asks again about a book only once ten minutes have passed', async () => {
+  test('a book that found nothing is looked for again after a day (2026-12-16)', async () => {
     await library().fetchMissingCovers();
-    forgetStaleCoverTries(Date.now());
     expect(library().booksWithoutCover()).toEqual([]);
-    forgetStaleCoverTries(Date.now() + COVER_RETRY_MS);
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now');
+    clock.mockReturnValue(now + NOT_FOUND_PAUSE_MS - 1000);
+    expect(library().booksWithoutCover()).toEqual([]);
+    clock.mockReturnValue(now + NOT_FOUND_PAUSE_MS + 1000);
     expect(library().booksWithoutCover()).toHaveLength(2);
+    clock.mockRestore();
   });
 });
 
@@ -470,21 +473,36 @@ describe('coming back online, with Always Allow', () => {
 
   const flush = () => new Promise<void>(r => setImmediate(r));
 
-  test('looks again for every coverless book', async () => {
+  test('looks again for books Open Library could not be reached for; not-found ones wait (2026-12-16)', async () => {
     useAppearance.setState({ internet: 'always' });
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        if (book.title === 'Persuasion')
+          throw new TypeError('Network request failed');
+        return null;
+      },
+    } as unknown as BookLookup);
     const stop = attachMissingCovers();
-    await library().fetchMissingCovers();
     for (let i = 0; i < 5; i++) await flush();
-    expect(asked).toHaveLength(2);
+    expect(asked.sort()).toEqual(['Middlemarch', 'Persuasion']);
     listener({ isConnected: false, type: 'none' });
     listener({ isConnected: true, type: 'wifi' });
     for (let i = 0; i < 5; i++) await flush();
-    expect(asked).toHaveLength(4);
+    expect(asked.sort()).toEqual(['Middlemarch', 'Persuasion', 'Persuasion']);
     stop();
   });
 
   test('with Ask Each Time, looks again on its own too (2026-12-05)', async () => {
     useAppearance.setState({ internet: 'ask' });
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        throw new TypeError('Network request failed');
+      },
+    } as unknown as BookLookup);
     const stop = attachMissingCovers();
     for (let i = 0; i < 5; i++) await flush();
     // At launch, then again on coming back online.

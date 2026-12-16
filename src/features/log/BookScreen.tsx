@@ -101,6 +101,8 @@ import {
 } from '../lookupConsent';
 import { BookTiles, PageLine } from './BookTiles';
 import { CoverDisplay } from './CoverDisplay';
+import { useAppearance } from '../../stores/appearance';
+import { bindingReason, bindingReasonText } from '../../domain/coverStatus';
 import { choosePhoto, photoErrorCode } from '../photoPicker';
 import type { PhotoSource } from '../photoPicker';
 import { DETAILS_DONE_MS, DETAILS_ICONS, DETAILS_LABELS } from './DetailsGem';
@@ -166,6 +168,17 @@ export function BookScreen({ route, navigation }: Props) {
   const content = useSharedValue(0);
   const book = useLibrary(state => state.books.find(b => b.id === id));
   const cover = useLibrary(state => state.covers[id]);
+  // Why it still shows its binding (2026-12-16): said under the title.
+  const bindingWhy = useLibrary(state => {
+    const shown = state.books.find(b => b.id === id);
+    if (!shown || state.covers[id]) return null;
+    return bindingReason(
+      shown,
+      state.coverOutcomes,
+      new Set(state.coversTakenOffIds),
+    );
+  });
+  const lookupsNever = useAppearance(state => state.internet === 'never');
   const details = useLibrary(state => state.details[id]);
   const sessions = useLibrary(state => state.sessions);
   const links = useLibrary(state => state.links);
@@ -809,6 +822,12 @@ export function BookScreen({ route, navigation }: Props) {
             </View>
 
             <BookLoans bookId={book.id} />
+
+            {bindingWhy ? (
+              <Text style={styles.note} testID="binding-why">
+                {bindingReasonText(bindingWhy, lookupsNever)}
+              </Text>
+            ) : null}
 
             {actions.error && (
               <Text

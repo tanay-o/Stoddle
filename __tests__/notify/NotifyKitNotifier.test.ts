@@ -139,3 +139,48 @@ test('permission reads as allowed, denied or not asked', async () => {
     expect(await notifier.permission()).toBe(expected);
   }
 });
+
+describe('the progress notification (2026-12-16)', () => {
+  const { Platform } = jest.requireActual('react-native');
+
+  test('on Android it is a quiet foreground service with a bar, and comes down when told', async () => {
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    const notifier = new NotifyKitNotifier();
+    Platform.OS = os;
+    expect(notifier.holdsInBackground).toBe(true);
+    expect(api.registerForegroundService).toHaveBeenCalled();
+    await notifier.progress({
+      title: 'Getting covers',
+      body: '4 of 40',
+      done: 3,
+      total: 40,
+    });
+    const shown = api.displayNotification.mock.calls[0][0];
+    expect(shown).toMatchObject({
+      id: 'progress',
+      title: 'Getting covers',
+      body: '4 of 40',
+      android: {
+        channelId: 'progress',
+        asForegroundService: true,
+        ongoing: true,
+        onlyAlertOnce: true,
+        progress: { max: 40, current: 3 },
+      },
+    });
+    await notifier.progress(null);
+    expect(api.stopForegroundService).toHaveBeenCalled();
+    expect(api.cancelNotification).toHaveBeenCalledWith('progress');
+  });
+
+  test('on iOS it shows nothing: the work waits off screen instead', async () => {
+    const os = Platform.OS;
+    Platform.OS = 'ios';
+    const notifier = new NotifyKitNotifier();
+    Platform.OS = os;
+    expect(notifier.holdsInBackground).toBe(false);
+    await notifier.progress({ title: 'x', body: 'y', done: 0, total: 5 });
+    expect(api.displayNotification).not.toHaveBeenCalled();
+  });
+});

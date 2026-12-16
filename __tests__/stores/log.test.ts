@@ -5,10 +5,7 @@ import { LookupError, setBookLookup } from '../../src/data/bookLookup';
 import { useUnlocks } from '../../src/stores/unlocks';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { listReads, putCover } from '../../src/data/library';
-import {
-  listCircleCovers,
-  putCircleCover,
-} from '../../src/data/circleCovers';
+import { listCircleCovers, putCircleCover } from '../../src/data/circleCovers';
 import { useAppearance } from '../../src/stores/appearance';
 import { useCelebrate } from '../../src/stores/celebrate';
 import { readImport } from '../../src/domain/importCsv';
@@ -171,7 +168,9 @@ describe('logging', () => {
 
   test('a session pays 5 Bloom once, however often it is saved', async () => {
     await log().log(bookId, manual(0, 30, 45));
-    const session = useLibrary.getState().sessions.find(s => s.bookId === bookId);
+    const session = useLibrary
+      .getState()
+      .sessions.find(s => s.bookId === bookId);
     if (!session) throw new Error('no session');
     await saveSession(bookId, { ...session, endPage: 40 });
     const logs = (await listBloom(db)).filter(r => r.kind === 'log');
@@ -822,9 +821,11 @@ describe('the library', () => {
       finishedAt: null,
     });
     // Now they have ISBNs, Get covers can look them up.
-    expect(library().missingDetails().map(b => b.title)).toEqual(
-      expect.arrayContaining(['Piranesi', 'Beloved']),
-    );
+    expect(
+      library()
+        .missingDetails()
+        .map(b => b.title),
+    ).toEqual(expect.arrayContaining(['Piranesi', 'Beloved']));
     // A third time: nothing to add, nothing left to fill.
     expect(await library().importBooks(second.books)).toEqual({
       added: 0,
@@ -835,7 +836,12 @@ describe('the library', () => {
 
   test('a book a file gave only the ISBN for gets its title and author from Open Library', async () => {
     const read = readImportFiles(
-      [{ name: 'list.txt', text: '9780441172719\nKindred by Octavia Butler 9780807083697\n' }],
+      [
+        {
+          name: 'list.txt',
+          text: '9780441172719\nKindred by Octavia Butler 9780807083697\n',
+        },
+      ],
       'Europe/London',
       Date.now(),
     );
@@ -845,14 +851,25 @@ describe('the library', () => {
       already: 0,
       filled: 0,
     });
-    const untitled = library().books.find(b => b.title === 'ISBN 9780441172719')!;
+    const untitled = library().books.find(
+      b => b.title === 'ISBN 9780441172719',
+    )!;
     expect(untitled.author).toBe('');
-    expect(library().missingDetails().map(b => b.id)).toContain(untitled.id);
+    expect(
+      library()
+        .missingDetails()
+        .map(b => b.id),
+    ).toContain(untitled.id);
     const findMany = jest.fn(async (isbns: string[]) =>
       Object.fromEntries(
         isbns.map(isbn => [
           isbn,
-          { title: 'Dune', author: 'Frank Herbert', totalPages: null, coverId: null },
+          {
+            title: 'Dune',
+            author: 'Frank Herbert',
+            totalPages: null,
+            coverId: null,
+          },
         ]),
       ),
     );
@@ -952,12 +969,12 @@ describe('the library', () => {
       findMany,
     } as unknown as BookLookup);
     await library().fillDetails();
-    expect(findMany.mock.calls.map(call => (call as unknown[][])[0].length)).toEqual([
-      20, 20, 5,
-    ]);
+    expect(
+      findMany.mock.calls.map(call => (call as unknown[][])[0].length),
+    ).toEqual([20, 20, 5]);
   });
 
-  test('the cover sweep leaves Open Library to Get covers while it runs', async () => {
+  test('the cover run waits for Get covers, then goes on (2026-12-16)', async () => {
     const csv = [
       'Title,Authors,ISBN/UID,Read Status,Date Added,Last Date Read,Dates Read,Star Rating,Review',
       'One,A,9780000000019,to-read,2025/01/01,,,,',
@@ -980,14 +997,12 @@ describe('the library', () => {
     } as unknown as BookLookup);
     const filling = library().fillDetails();
     await new Promise<void>(resolve => setTimeout(resolve, 0));
-    expect(await library().fetchMissingCovers()).toEqual({
-      fetched: 0,
-      missing: 0,
-    });
+    const covers = library().fetchMissingCovers();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
     expect(coverFor).not.toHaveBeenCalled();
     answer({});
     await filling;
-    await library().fetchMissingCovers();
+    expect((await covers).fetched).toBe(0);
     expect(coverFor).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'One' }),
       { background: true },

@@ -5,7 +5,7 @@ import { putSession } from '../../src/data/library';
 import type { Db } from '../../src/data/schema';
 import { STODDLE_PICKS } from '../../src/domain/picks';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
-import { useLibrary } from '../../src/stores/library';
+import { clearCoverTries, useLibrary } from '../../src/stores/library';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 
@@ -19,10 +19,12 @@ function lookupCovers(found = true) {
       asked.push(coverId);
       return found ? `data:image/jpeg;base64,${coverId}` : null;
     },
+    coverFor: async () => null,
   } as unknown as BookLookup);
 }
 
 beforeEach(async () => {
+  clearCoverTries();
   db = await migratedMemoryDb();
   configureServices({
     mesh: new FakeMeshNetwork().createDevice('off1me'),
@@ -46,7 +48,10 @@ test('adding the picks puts all 17 on their shelves, marked, with no sessions', 
 
 test('covers come by cover id, once each, and stay for the next time', async () => {
   await library().addPicks();
-  expect(await library().fetchPickCovers()).toEqual({ fetched: 17, failed: 0 });
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 17,
+    missing: 0,
+  });
   expect([...asked].sort()).toEqual(STODDLE_PICKS.map(p => p.coverId).sort());
   const dune = library().books.find(b => b.title === 'Dune')!;
   expect(library().covers[dune.id]).toBe(`data:image/jpeg;base64,${11481354}`);
@@ -56,16 +61,25 @@ test('covers come by cover id, once each, and stay for the next time', async () 
   asked = [];
   const again = await library().addPicks();
   expect(again.missingCovers).toBe(0);
-  expect(await library().fetchPickCovers()).toEqual({ fetched: 0, failed: 0 });
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 0,
+    missing: 0,
+  });
   expect(asked).toEqual([]);
 });
 
-test('a cover that cannot be had is counted as failed and tried again later', async () => {
+test('a cover that cannot be had waits, and comes when looked for again', async () => {
   lookupCovers(false);
   await library().addPicks();
-  expect(await library().fetchPickCovers()).toEqual({ fetched: 0, failed: 17 });
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 0,
+    missing: 17,
+  });
   lookupCovers(true);
-  expect((await library().fetchPickCovers()).fetched).toBe(17);
+  // Found nothing: it waits a day, unless Find missing covers asks again now.
+  expect((await library().fetchMissingCovers()).fetched).toBe(0);
+  clearCoverTries();
+  expect((await library().fetchMissingCovers()).fetched).toBe(17);
 });
 
 test('Remove leaves a pick the reader has read or moved', async () => {

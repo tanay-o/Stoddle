@@ -112,16 +112,95 @@ test('the page holds only the book: cover, Title, Author, Pages', async () => {
   expect(screen.queryByText('Fetch details again')).toBeNull();
   // The binding grid shows only when asked for.
   expect(screen.queryByRole('radio', { name: 'Moss' })).toBeNull();
-  // No ISBN, no ISBN row.
-  expect(screen.queryByText('ISBN')).toBeNull();
+  // No ISBN yet: an empty field to type one in (2026-12-16).
+  expect(screen.getByLabelText('ISBN').props.value).toBe('');
 });
 
-test('a scanned book shows its ISBN, read only', async () => {
+test("a scanned book's ISBN shows, and can be changed (2026-12-16)", async () => {
   useLibrary.setState({ books: [{ ...dune, isbn: '9780441172719' }] });
   await renderEdit();
-  expect(screen.getByText('ISBN')).toBeTruthy();
-  expect(screen.getByText('9780441172719')).toBeTruthy();
-  expect(screen.queryByLabelText('ISBN')?.props.onChangeText).toBeUndefined();
+  expect(screen.getByLabelText('ISBN').props.value).toBe('9780441172719');
+});
+
+test("an imported book shows the ISBN its file gave", async () => {
+  useLibrary.setState({ books: [{ ...dune, importKey: '9780441013593' }] });
+  await renderEdit();
+  expect(screen.getByLabelText('ISBN').props.value).toBe('9780441013593');
+});
+
+describe('changing the ISBN asks first (2026-12-16)', () => {
+  const isbnChanged = jest.fn(async () => {});
+  beforeEach(() => {
+    useLibrary.setState({
+      books: [{ ...dune, isbn: '9780441172719' }],
+      isbnChanged,
+    } as never);
+  });
+
+  test('with a cover: Change and Find Cover swaps it once the new one comes', async () => {
+    await renderEdit();
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('ISBN'), '0441013597'),
+    );
+    await save();
+    expect(editBook).not.toHaveBeenCalled();
+    expect(screen.getByText('Change the ISBN?')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Stoddle looks this book up by its ISBN, so its cover and details may change. Your reading, dates and notes stay as they are.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Change, Keep Cover')).toBeTruthy();
+    await act(() => fireEvent.press(screen.getByText('Change and Find Cover')));
+    expect(editBook).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ isbn: '0441013597' }),
+      undefined,
+    );
+    expect(isbnChanged).toHaveBeenCalledWith('b1', true);
+    expect(goBack).toHaveBeenCalled();
+  });
+
+  test('Change, Keep Cover keeps the cover it wears', async () => {
+    await renderEdit();
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('ISBN'), '0441013597'),
+    );
+    await save();
+    await act(() => fireEvent.press(screen.getByText('Change, Keep Cover')));
+    expect(isbnChanged).toHaveBeenCalledWith('b1', false);
+  });
+
+  test('without a cover there is one choice', async () => {
+    useLibrary.setState({ covers: {} });
+    await renderEdit();
+    await act(() => fireEvent.changeText(screen.getByLabelText('ISBN'), ''));
+    await save();
+    expect(screen.getByText('Remove the ISBN?')).toBeTruthy();
+    expect(screen.queryByText('Change, Keep Cover')).toBeNull();
+    await act(() => fireEvent.press(screen.getByText('Remove ISBN')));
+    expect(editBook).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ isbn: '' }),
+      undefined,
+    );
+  });
+
+  test("an ISBN another book has is allowed, and said", async () => {
+    useLibrary.setState({
+      books: [
+        { ...dune, isbn: '9780441172719' },
+        { ...dune, id: 'b2', isbn: '9780441013593' },
+      ],
+    });
+    await renderEdit();
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('ISBN'), '978-0-441-01359-3'),
+    );
+    expect(
+      screen.getByText('Another book in your library has this ISBN.'),
+    ).toBeTruthy();
+  });
 });
 
 test('Save is greyed out until something changes, then saves only what you edited', async () => {
