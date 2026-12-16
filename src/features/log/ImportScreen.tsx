@@ -371,14 +371,14 @@ export function ImportScreen() {
       if (waiting) setProgress('Waiting for Open Library…');
     });
     try {
-      const { filled, failed, left, stoppedBy } = await useLibrary
+      const { filled, failed, left, stoppedBy, stoppedBusy } = await useLibrary
         .getState()
         .fillDetails((done, total) => setProgress(`${done} of ${total}`));
       const done = `Filled in ${plural(filled, 'book', 'books')}`;
       setProgress(
         stoppedBy
           ? `${done}, ${left} left. ${lookupFailureText(
-              { kind: stoppedBy },
+              { kind: stoppedBy, busy: stoppedBusy },
               'later',
             )}`
           : failed > 0

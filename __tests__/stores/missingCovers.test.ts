@@ -144,6 +144,62 @@ test('a refused book goes on to the next, whose ISBN cover may still come; busy 
   expect((await library().fetchMissingCovers()).fetched).toBe(2);
 });
 
+test('a reached ISBN covers limit says so on the book, and the run goes on (2026-12-16)', async () => {
+  lookup(async () => {
+    throw new LookupError('busy', 'covers by ISBN', 'isbnLimit');
+  });
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 0,
+    missing: 0,
+  });
+  expect(asked).toHaveLength(2);
+  expect(library().coverOutcomes).toEqual({
+    b1: 'isbnLimited',
+    b2: 'isbnLimited',
+  });
+  // Not "not found": they are tried again.
+  expect(library().booksWithoutCover()).toHaveLength(2);
+});
+
+test("Open Library's request limit says so, and ends the run", async () => {
+  lookup(async () => {
+    throw new LookupError('busy', 'Open Library answered 429', 'limit');
+  });
+  await library().fetchMissingCovers();
+  expect(asked).toHaveLength(1);
+  expect(Object.values(library().coverOutcomes)).toEqual(['limited']);
+});
+
+test('books with an ISBN are asked about together, then their covers by id (2026-12-16)', async () => {
+  const findMany = jest.fn(async (isbns: string[]) =>
+    Object.fromEntries(
+      isbns.map(isbn => [
+        isbn,
+        { title: 'Middlemarch', author: '', totalPages: null, coverId: 42 },
+      ]),
+    ),
+  );
+  const cover = jest.fn(async () => 'data:image/jpeg;base64,BYID');
+  asked = [];
+  setBookLookup({
+    findMany,
+    cover,
+    coverFor: async (book: { title: string }) => {
+      asked.push(book.title);
+      return `data:image/jpeg;base64,${book.title}`;
+    },
+  } as unknown as BookLookup);
+  expect(await library().fetchMissingCovers()).toEqual({
+    fetched: 2,
+    missing: 0,
+  });
+  expect(findMany).toHaveBeenCalledWith(['9780141439549']);
+  expect(cover).toHaveBeenCalledWith(42);
+  expect(library().covers.b1).toBe('data:image/jpeg;base64,BYID');
+  // Only the book without an ISBN goes book by book.
+  expect(asked).toEqual(['Persuasion']);
+});
+
 describe('sweepCovers (2026-12-15)', () => {
   const flush = () => new Promise<void>(r => setImmediate(r));
 

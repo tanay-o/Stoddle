@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { kvGet } from '../../src/data/kv';
 import { listBloom } from '../../src/data/bloom';
-import { setBookLookup } from '../../src/data/bookLookup';
+import { LookupError, setBookLookup } from '../../src/data/bookLookup';
 import { useUnlocks } from '../../src/stores/unlocks';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { listReads, putCover } from '../../src/data/library';
@@ -736,21 +736,28 @@ describe('the library', () => {
         .map(b => b.title),
     ).toEqual(['Piranesi']);
 
-    const find = jest.fn(async () => ({
-      title: 'x',
-      author: 'y',
-      totalPages: 245,
-      coverId: 1,
-      cover: 'data:image/jpeg;base64,/9j/FOUND',
-    }));
-    setBookLookup({ online: async () => true, find } as unknown as BookLookup);
+    const findMany = jest.fn(async (isbns: string[]) =>
+      Object.fromEntries(
+        isbns.map(isbn => [
+          isbn,
+          { title: 'x', author: 'y', totalPages: 245, coverId: 1 },
+        ]),
+      ),
+    );
+    const cover = jest.fn(async () => 'data:image/jpeg;base64,/9j/FOUND');
+    setBookLookup({
+      online: async () => true,
+      findMany,
+      cover,
+    } as unknown as BookLookup);
     expect(await library().fillDetails()).toEqual({
       filled: 1,
       failed: 0,
       left: 0,
     });
-    expect(find).toHaveBeenCalledTimes(1);
-    expect(find).toHaveBeenCalledWith('9781635575637');
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith(['9781635575637']);
+    expect(cover).toHaveBeenCalledWith(1);
     expect(library().books.find(b => b.id === piranesi.id)).toEqual({
       ...piranesi,
       totalPages: 245,
@@ -841,14 +848,18 @@ describe('the library', () => {
     const untitled = library().books.find(b => b.title === 'ISBN 9780441172719')!;
     expect(untitled.author).toBe('');
     expect(library().missingDetails().map(b => b.id)).toContain(untitled.id);
-    const find = jest.fn(async () => ({
-      title: 'Dune',
-      author: 'Frank Herbert',
-      totalPages: null,
-      coverId: null,
-      cover: null,
-    }));
-    setBookLookup({ online: async () => true, find } as unknown as BookLookup);
+    const findMany = jest.fn(async (isbns: string[]) =>
+      Object.fromEntries(
+        isbns.map(isbn => [
+          isbn,
+          { title: 'Dune', author: 'Frank Herbert', totalPages: null, coverId: null },
+        ]),
+      ),
+    );
+    setBookLookup({
+      online: async () => true,
+      findMany,
+    } as unknown as BookLookup);
     await library().fillDetails();
     expect(library().books.find(b => b.id === untitled.id)).toMatchObject({
       title: 'Dune',
@@ -876,37 +887,74 @@ describe('the library', () => {
     const read = readImport(csv, 'Europe/London', Date.now());
     if (!read.ok) throw new Error('read');
     await library().importBooks(read.books);
-    const found = {
-      title: 'x',
-      author: 'y',
-      totalPages: 200,
-      coverId: 1,
-      cover: 'data:image/jpeg;base64,/9j/FOUND',
-    };
-    const find = jest
-      .fn()
-      .mockResolvedValueOnce(found)
-      .mockRejectedValueOnce(
-        Object.assign(new Error('Open Library answered 429'), { kind: 'busy' }),
+    const found = (isbns: string[]) =>
+      Object.fromEntries(
+        isbns.map(isbn => [
+          isbn,
+          { title: 'x', author: 'y', totalPages: 200, coverId: 1 },
+        ]),
       );
-    setBookLookup({ online: async () => true, find } as unknown as BookLookup);
+    const findMany = jest
+      .fn()
+      .mockRejectedValueOnce(
+        new LookupError('busy', 'Open Library answered 429', 'limit'),
+      );
+    const cover = jest.fn(async () => 'data:image/jpeg;base64,/9j/FOUND');
+    setBookLookup({
+      online: async () => true,
+      findMany,
+      cover,
+    } as unknown as BookLookup);
     expect(await library().fillDetails()).toEqual({
-      filled: 1,
+      filled: 0,
       failed: 0,
-      left: 2,
+      left: 3,
       stoppedBy: 'busy',
+      stoppedBusy: 'limit',
     });
-    expect(find).toHaveBeenCalledTimes(2);
+    expect(findMany).toHaveBeenCalledTimes(1);
 
-    find.mockReset();
-    find.mockResolvedValue(found);
+    findMany.mockReset();
+    findMany.mockImplementation(async (isbns: string[]) => found(isbns));
     expect(await library().fillDetails()).toEqual({
-      filled: 2,
+      filled: 3,
       failed: 0,
       left: 0,
     });
-    expect(find).toHaveBeenCalledTimes(2);
+    // Three books, one request.
+    expect(findMany).toHaveBeenCalledTimes(1);
     expect(library().missingDetails()).toEqual([]);
+  });
+
+  test('Get covers asks about 20 books to a request (2026-12-16)', async () => {
+    // Real ISBN-13s: the twelve digits, then their check digit.
+    const isbn13 = (twelve: string) => {
+      const sum = [...twelve].reduce(
+        (total, d, i) => total + Number(d) * (i % 2 ? 3 : 1),
+        0,
+      );
+      return `${twelve}${(10 - (sum % 10)) % 10}`;
+    };
+    const rows = Array.from({ length: 45 }, (_, i) => {
+      const isbn = isbn13(`97800000${String(i).padStart(4, '0')}`);
+      return `Book ${i},A,${isbn},to-read,2025/01/01,,,,`;
+    });
+    const csv = [
+      'Title,Authors,ISBN/UID,Read Status,Date Added,Last Date Read,Dates Read,Star Rating,Review',
+      ...rows,
+    ].join('\n');
+    const read = readImport(csv, 'Europe/London', Date.now());
+    if (!read.ok) throw new Error('read');
+    await library().importBooks(read.books);
+    const findMany = jest.fn(async () => ({}));
+    setBookLookup({
+      online: async () => true,
+      findMany,
+    } as unknown as BookLookup);
+    await library().fillDetails();
+    expect(findMany.mock.calls.map(call => (call as unknown[][])[0].length)).toEqual([
+      20, 20, 5,
+    ]);
   });
 
   test('the cover sweep leaves Open Library to Get covers while it runs', async () => {
@@ -917,14 +965,17 @@ describe('the library', () => {
     const read = readImport(csv, 'Europe/London', Date.now());
     if (!read.ok) throw new Error('read');
     await library().importBooks(read.books);
-    let answer: (value: null) => void = () => {};
-    const find = jest.fn(
-      () => new Promise<null>(resolve => (answer = resolve)),
-    );
+    let answer: (value: Record<string, never>) => void = () => {};
+    const findMany = jest
+      .fn()
+      .mockImplementationOnce(
+        () => new Promise<Record<string, never>>(resolve => (answer = resolve)),
+      )
+      .mockResolvedValue({});
     const coverFor = jest.fn(async () => null);
     setBookLookup({
       online: async () => true,
-      find,
+      findMany,
       coverFor,
     } as unknown as BookLookup);
     const filling = library().fillDetails();
@@ -934,11 +985,12 @@ describe('the library', () => {
       missing: 0,
     });
     expect(coverFor).not.toHaveBeenCalled();
-    answer(null);
+    answer({});
     await filling;
     await library().fetchMissingCovers();
     expect(coverFor).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'One' }),
+      { background: true },
     );
   });
 
@@ -1252,13 +1304,17 @@ describe('several books in a circle', () => {
     useAppearance.setState({ internet: 'ask' });
     await useCircle.getState().load(circleId);
     await flushAll();
-    expect(find).toHaveBeenCalledWith('9780441172719');
+    // Nobody waits on these: they go at the background pace (2026-12-16).
+    expect(find).toHaveBeenCalledWith('9780441172719', { background: true });
     // The main book has no ISBN: its title and author find it.
-    expect(coverFor).toHaveBeenCalledWith({
-      isbn: null,
-      title: 'Dune',
-      author: 'Frank Herbert',
-    });
+    expect(coverFor).toHaveBeenCalledWith(
+      {
+        isbn: null,
+        title: 'Dune',
+        author: 'Frank Herbert',
+      },
+      { background: true },
+    );
     expect(useCircle.getState().covers).toEqual({
       main: 'data:image/jpeg;base64,Dune',
       [added.id]: 'data:image/jpeg;base64,9780441172719',
