@@ -6,7 +6,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ### Changed
 - **Stoddle picks are curated for you** (user's request): Add Stoddle picks now fills your shelves from the genres you chose, up to 50 books: the best of each genre first, then the next best of each, until 50. The list was checked book by book against Open Library, so each pick comes with its right ISBN, cover and page count; books Open Library couldn't confirm were left out. Picks still spread over Reading now, Finished, Didn't finish and Want to read as examples, and Settings → Reading still removes them.
-- **Choose at least one genre** (user's request): onboarding's "What do you read?" has no Skip and needs one genre, and a profile can't take its last genre off.
+- **Choose at least two genres** (user's request): onboarding's "What do you read?" has no Skip and needs two genres, and a profile can't go below two.
 - **Books know their Open Library ID** (user's request): a book keeps the Open Library work it was found as, so later lookups ask for that exact work instead of searching by title. Edit book shows it and lets you change it, the same way as the ISBN.
 - **Change a book's ISBN** (user's request): Edit book's ISBN is now a field you can type in, for any book. Saving a new one asks first, and for a book with a cover offers **Change and Find Cover** or **Change, Keep Cover**. The book's details and cover are then looked up by the new ISBN.
 - **Every binding says why** (user's request): under the title of a book still showing its binding, and in Settings → Covers, including "No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book."

@@ -289,7 +289,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
 
       <Section
         title="What you read"
-        note="At least one. Stoddle picks are chosen from these."
+        note="At least two. Stoddle picks are chosen from these."
       >
         <ChipGrid
           items={GENRES}

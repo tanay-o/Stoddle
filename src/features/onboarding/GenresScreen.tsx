@@ -2,7 +2,7 @@
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { GENRES, toggleGenre } from '../../domain/profiles';
+import { GENRES, MIN_GENRES, toggleGenre } from '../../domain/profiles';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { ChipGrid } from './ChipGrid';
 import type { OnboardingParams } from './OnboardingNavigator';
@@ -14,13 +14,13 @@ export function GenresScreen({ navigation }: Props) {
   const { draft, patch } = useOnboardingDraft();
   const next = () => navigation.navigate('ReadStyle');
   return (
-    // At least one (2026-12-16): the genres choose the reader's Stoddle picks.
+    // At least two (2026-12-16): the genres choose the reader's Stoddle picks.
     <StepLayout
       step={4}
       title="What do you read?"
-      hint="Pick at least one. Stoddle picks books for you from these."
+      hint="Pick at least two. Stoddle picks books for you from these."
       onNext={next}
-      nextDisabled={draft.genres.length === 0}
+      nextDisabled={draft.genres.length < MIN_GENRES}
     >
       <ChipGrid
         items={GENRES}
