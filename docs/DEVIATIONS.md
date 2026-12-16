@@ -407,8 +407,9 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 ## Notifications: listening in the background
 
 - **The SDK's Android notification is patched** (`patches/`, applied by `postinstall`). Its words are fixed in `MeshForegroundService.kt`; the patch changes the channel's name and description, the title, the text and the Stop button's label, and makes a tap open the app. Behaviour is unchanged. patch-package warns when the SDK version moves: check the patch at every upgrade.
+- **Its words (user's decision 2026-12-16):** "Stoddle · Keeping your circles in sync nearby", the button **Stop**, the channel **Nearby sync**. It no longer says "listening". The channel id is unchanged.
 - **Importance stays Low,** not Minimum: Android raises a foreground service's channel. It is silent and shows a small status bar icon.
-- **Stop listening** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before.
+- **Stop** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before.
 - **The wake after a kill is opted into** (`com.offlineprotocol.MESH_WAKE_ENABLED`, `registerMeshWakeTask` in `index.js`). Every store attaches when `App.tsx` is imported, so a message is stored before `start()`, as the SDK requires. With no screen, Android's permissions are checked, not requested.
 - **iOS gets no such wake.** React Native starts in `SceneDelegate`, which a background Bluetooth relaunch never runs. Alerts come while the app is open or suspended, not after iOS or the reader has closed it. No `BGAppRefreshTask`: it needs native code and can receive nothing unless a phone happens to be near.
 - **With the switch off,** the app stops the mesh on leaving the screen and starts it on returning, so circle sync pauses too.

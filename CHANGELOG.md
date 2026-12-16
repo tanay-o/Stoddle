@@ -7,6 +7,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ### Changed
 - **Change a book's ISBN** (user's request): Edit book's ISBN is now a field you can type in, for any book. Saving a new one asks first, and for a book with a cover offers **Change and Find Cover** or **Change, Keep Cover**. The book's details and cover are then looked up by the new ISBN.
 - **Every binding says why** (user's request): under the title of a book still showing its binding, and in Settings → Covers, including "No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book."
+- **Android's nearby notification speaks plainly** (user's request): it now reads "Keeping your circles in sync nearby", its button is **Stop** and its channel is **Nearby sync**, instead of talking about listening.
 - **Import says exactly what comes across** (user's request): Goodreads and StoryGraph each have their own section on the Import screen. It gives numbered steps, from the export page to Import (Goodreads: Export Library; StoryGraph: Generate export), then says what Stoddle takes from the file, which pile each shelf or status goes to, and what stays behind. It also warns that Goodreads' account data download has no authors or ISBNs.
 
 ### Fixed

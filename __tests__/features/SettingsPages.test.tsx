@@ -116,7 +116,7 @@ describe('Notifications', () => {
     expect(screen.queryByText(/doesn't send notifications yet/)).toBeNull();
     expect(
       screen.getByText(
-        'Message alerts arrive while Stoddle is open or listening in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.',
+        'Message alerts arrive while Stoddle is open or syncing in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.',
       ),
     ).toBeTruthy();
     await flip('Circle chats', false);
