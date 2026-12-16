@@ -3,8 +3,10 @@
  * Local notifications through `react-native-notify-kit`. The library can download images and
  * attachments from a web address, so nothing here passes it one (a test holds it to that).
  */
+import { Platform } from 'react-native';
 import notifee, {
   AlarmType,
+  AndroidForegroundServiceType,
   AndroidImportance,
   AuthorizationStatus,
   EventType,
@@ -14,7 +16,12 @@ import type { Event, Notification } from 'react-native-notify-kit';
 
 import type { NotifyChannel, NotifyTarget, Post } from '../domain/notify';
 import type { Scheduled } from '../domain/reminders';
-import type { Notifier, NotifyPermission, ScheduledPrefix } from './Notifier';
+import type {
+  Notifier,
+  NotifyPermission,
+  Progress,
+  ScheduledPrefix,
+} from './Notifier';
 
 const CHANNELS: Record<NotifyChannel, { name: string; quiet?: true }> = {
   messages: { name: 'Messages' },
@@ -23,6 +30,9 @@ const CHANNELS: Record<NotifyChannel, { name: string; quiet?: true }> = {
   meetups: { name: 'Meetups' },
   reminder: { name: 'Reading reminder', quiet: true },
 };
+/** The quiet channel the progress notification uses (2026-12-16). */
+const PROGRESS_CHANNEL = 'progress';
+const PROGRESS_ID = 'progress';
 /** `android/app/src/main/res/drawable/ic_notification.xml`. */
 const SMALL_ICON = 'ic_notification';
 
@@ -61,7 +71,11 @@ function permissionOf(status: AuthorizationStatus): NotifyPermission {
 }
 
 export class NotifyKitNotifier implements Notifier {
+  /** Android's foreground service keeps the app running while progress shows; iOS has none. */
+  readonly holdsInBackground = Platform.OS === 'android';
   private channels: Promise<unknown> | null = null;
+  private progressChannel: Promise<unknown> | null = null;
+  private serviceOn = false;
   private readonly listeners = new Set<(target: NotifyTarget) => void>();
   /** Taps that arrived before anything listened. */
   private waiting: NotifyTarget[] = [];
@@ -71,6 +85,9 @@ export class NotifyKitNotifier implements Notifier {
     const handle = async ({ type, detail }: Event) => {
       if (type === EventType.PRESS) this.opened(detail.notification);
     };
+    // The foreground service runs for as long as its notification shows: `progress(null)` stops it.
+    if (this.holdsInBackground)
+      notifee.registerForegroundService(() => new Promise<void>(() => {}));
     // Android sends a tap to this one while the app is off screen, so it is set up at once.
     notifee.onBackgroundEvent(handle);
     notifee.onForegroundEvent(event => {
@@ -123,6 +140,49 @@ export class NotifyKitNotifier implements Notifier {
 
   async clearAll(): Promise<void> {
     await notifee.cancelAllNotifications();
+  }
+
+  async progress(progress: Progress | null): Promise<void> {
+    if (!this.holdsInBackground) return;
+    if (!progress) {
+      if (!this.serviceOn) return;
+      this.serviceOn = false;
+      await notifee.stopForegroundService();
+      await notifee.cancelNotification(PROGRESS_ID);
+      return;
+    }
+    this.progressChannel ??= notifee
+      .createChannel({
+        id: PROGRESS_CHANNEL,
+        name: 'Downloads',
+        importance: AndroidImportance.LOW,
+      })
+      .catch(error => {
+        this.progressChannel = null;
+        throw error;
+      });
+    await this.progressChannel;
+    this.serviceOn = true;
+    await notifee.displayNotification({
+      id: PROGRESS_ID,
+      title: progress.title,
+      body: progress.body,
+      android: {
+        channelId: PROGRESS_CHANNEL,
+        smallIcon: SMALL_ICON,
+        asForegroundService: true,
+        foregroundServiceTypes: [
+          AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+        ],
+        ongoing: true,
+        onlyAlertOnce: true,
+        progress: {
+          max: Math.max(progress.total, 1),
+          current: Math.min(progress.done, progress.total),
+        },
+        pressAction: { id: 'default' },
+      },
+    });
   }
 
   async setBadge(count: number): Promise<void> {
