@@ -95,3 +95,4 @@ sample import/
 *.apk
 *.aab
 *.xcarchive
+.picks-cache/
