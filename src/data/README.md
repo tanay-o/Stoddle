@@ -35,7 +35,11 @@ as its first argument; stores pass `services().db`.
   address, not per app or account, and needs no key. A 429 or 503 is `busy`: every API request
   waits (its `Retry-After`, else 5, 15, then 45 s), tries again up to three times, and the pace
   slows from 400 ms to 1 s for the rest of the launch (2026-12-14). `watchLookupWait` says when
-  lookups are waiting.
+  lookups are waiting. Since 2026-12-16 the User-Agent names the repository and the report
+  address (Open Library's contact rule), lookups nobody waits for (`{ background: true }`, and
+  `findMany`, 20 ISBNs to a request) go 1 a second behind the reader's, and a `busy` error says
+  which limit (`busy`, `limit` for a 429, `isbnLimit` for the covers server's limit on covers by
+  ISBN, which then rests 5 minutes while the search goes on).
 - `coverColours.ts`, `pickCsv.ts`: reading a cover's colours; picking files to import (any file,
   several at once, since 2026-12-15; `pickImportText` reads one file for onboarding's restore).
   `readImportFile.ts` turns a file's bytes into text (UTF-8 or UTF-16), Excel sheets (unzipped
