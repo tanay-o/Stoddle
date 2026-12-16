@@ -11,14 +11,15 @@ can't be trusted. For each book this script:
    otherwise the match with the most editions, which is the work Open Library groups them under.
    If the search matches nothing, the list's work ID is kept when its record has the same title.
 2. Keeps the list's ISBN only when Open Library files that edition under the same work. Otherwise
-   it takes an English print ISBN-13 from the work's editions.
+   it takes an ISBN-13 from the work's editions, any language or format (only the cover matters),
+   an English print one with a cover first.
 3. Takes the cover from that edition, else the work's, and the page count from that edition,
    else the editions' median.
 
 Run from the repository root:  python3 -I scripts/resolve-picks.py
 It asks Open Library at most once a second, as Stoddle/<version> with the app's contact, and keeps
 every answer in .picks-cache/ (gitignored) so a second run asks nothing again. It writes
-src/domain/picksCatalog.ts and docs/picks/report.md. Books it can't match stay out of the catalog
+src/domain/picksCatalog.ts and docs/picks/report.md. Books it can't match, or isn't sure of, stay out of the catalog
 and are listed in the report.
 """
 import json
@@ -44,13 +45,6 @@ GENRES = [
     'Classics', 'Poetry', 'Graphic novels', 'Young adult', 'Biography', 'Memoir', 'History',
     'Science', 'Philosophy', 'Self-help', 'Business', 'Travel',
 ]
-
-# Works no title or author check can find, set by hand from Open Library's own search results.
-# Each is listed in the report. Key: (genre, rank) in docs/picks/source.md.
-OVERRIDES = {
-    # Filed as Братья Карамазовы by Фёдор Достоевский, 394 editions.
-    ('Classics', 2): 'OL10432709W',
-}
 
 LINE = re.compile(
     r'^(\d+)\. \*\*(.+?)\*\* — (.+?)(?: \*\(.+?\)\*)? \| ISBN: `([0-9X]+)` \| OLID: `(OL\d+W)`'
@@ -167,11 +161,6 @@ def loose_author(names, author_names):
 
 def find_work(entry):
     """The work for an entry: (work id, search doc or None, how it was found) or (None, None, why)."""
-    override = OVERRIDES.get((entry['genre'], entry['rank']))
-    if override:
-        query = urllib.parse.urlencode({'q': f'key:/works/{override}', 'limit': 1, 'fields': FIELDS})
-        docs = (get(f'/search.json?{query}') or {}).get('docs', [])
-        return override, (docs[0] if docs else None), 'set by hand'
     names = surnames(entry['author'])
     query = urllib.parse.urlencode({
         'title': short_title(entry['title']),
@@ -260,8 +249,10 @@ def pick_edition(entry, work_id):
     edition = get(f"/isbn/{entry['isbn']}.json")
     if edition and any(w.get('key') == f'/works/{work_id}' for w in edition.get('works') or []):
         return entry['isbn'], edition, 'listed'
+    # Any language or format will do: only the cover matters (user's decision 2026-12-16). An
+    # English print edition with a cover and a page count is still preferred.
     def candidates(editions):
-        return [e for e in editions if is_print(e) and is_english(e) and isbn13_of(e)]
+        return [e for e in editions if isbn13_of(e)]
 
     editions = (get(f'/works/{work_id}/editions.json?limit=100') or {}).get('entries', [])
     found = candidates(editions)
@@ -270,10 +261,14 @@ def pick_edition(entry, work_id):
         found = candidates(editions)
 
     def score(e):
-        return (bool(e.get('covers') and e['covers'][0] > 0), bool(e.get('number_of_pages')))
+        return (
+            bool(e.get('covers') and e['covers'][0] > 0),
+            bool(e.get('number_of_pages')),
+            is_english(e) and is_print(e),
+        )
 
     if not found:
-        return None, None, 'no English print ISBN on Open Library'
+        return None, None, 'no edition with an ISBN on Open Library'
     best = max(found, key=score)
     isbn = isbn13_of(best)
     why = 'listed ISBN is another work' if edition else 'listed ISBN not on Open Library'
@@ -336,6 +331,11 @@ def main():
         if not cover or not pages:
             problems.append((entry, 'no cover' if not cover else 'no page count'))
             continue
+        editions = (doc or {}).get('edition_count') or 0
+        if 'title only' in how or 'other title' in how or editions < 10:
+            # Not sure it is the book: left out (user's decision 2026-12-16).
+            doubts.append((entry, f'{work_id}, {editions} editions, {pages} pages ({how})'))
+            continue
         notes = []
         if work_id != entry['olid']:
             notes.append(f"work ID {entry['olid']} → {work_id}")
@@ -343,9 +343,6 @@ def main():
             notes.append(f"ISBN {entry['isbn']} → {isbn} ({isbn_how})")
         if notes:
             changes.append((entry, '; '.join(notes)))
-        editions = (doc or {}).get('edition_count') or 0
-        if 'title only' in how or 'other title' in how or 'by hand' in how or editions < 10:
-            doubts.append((entry, f'{work_id}, {editions} editions, {pages} pages ({how})'))
         resolved.append({**entry, 'workId': work_id, 'isbn': isbn, 'coverId': cover, 'pages': pages})
 
     with open(CATALOG, 'w', encoding='utf-8') as f:
@@ -365,16 +362,16 @@ def main():
     with open(REPORT, 'w', encoding='utf-8') as f:
         f.write('# Stoddle picks: check against Open Library\n\n')
         f.write('Made by `scripts/resolve-picks.py` from `docs/picks/source.md`. ')
-        f.write(f'{len(entries)} books listed, {len(resolved)} bundled, {len(problems)} left out, ')
+        f.write(f'{len(entries)} books listed, {len(resolved)} bundled, {len(problems)} left out, {len(doubts)} not sure, ')
         f.write(f'{len(changes)} corrected.\n\n')
         f.write('## Left out\n\n')
         for entry, why in problems or []:
             f.write(f"- {entry['genre']} #{entry['rank']}: *{entry['title']}* — {entry['author']}: {why}\n")
         if not problems:
             f.write('None.\n')
-        f.write('\n## Worth a look\n\nFound by title alone (the author spelled otherwise), or a work with fewer than ')
-        f.write('10 editions, which may be a minor copy rather than the main work. ')
-        f.write('Check each on openlibrary.org/works/<ID>.\n\n')
+        f.write('\n## Left out, not sure\n\nFound by title alone (the author spelled otherwise), under ')
+        f.write('another title, or a work with fewer than 10 editions, which may be a minor copy rather ')
+        f.write('than the main work. Left out of the catalog.\n\n')
         for entry, why in doubts:
             f.write(f"- {entry['genre']} #{entry['rank']}: *{entry['title']}* — {entry['author']}: {why}\n")
         if not doubts:
@@ -384,7 +381,7 @@ def main():
             f.write(f"- {entry['genre']} #{entry['rank']}: *{entry['title']}*: {why}\n")
         if not changes:
             f.write('None.\n')
-    print(f'{len(resolved)} bundled, {len(problems)} left out, {len(changes)} corrected',
+    print(f'{len(resolved)} bundled, {len(problems)} left out, {len(doubts)} not sure, {len(changes)} corrected',
           file=sys.stderr)
 
 

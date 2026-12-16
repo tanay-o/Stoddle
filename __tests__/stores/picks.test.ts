@@ -42,14 +42,17 @@ const CHOSEN = choosePicks(GENRES, PICKS_CATALOG);
 const N = CHOSEN.length;
 
 test('the catalog is checked and whole: every genre, every book with its ID, ISBN and cover', () => {
-  expect(PICKS_CATALOG.length).toBeGreaterThan(200);
+  expect(PICKS_CATALOG.length).toBeGreaterThan(150);
   for (const pick of PICKS_CATALOG) {
     expect(pick.workId).toMatch(/^OL\d+W$/);
     expect(pick.isbn).toMatch(/^97[89]\d{10}$/);
     expect(pick.coverId).toBeGreaterThan(0);
     expect(pick.totalPages).toBeGreaterThan(0);
   }
-  expect(choosePicks(['Horror'], PICKS_CATALOG).length).toBeGreaterThanOrEqual(10);
+  // Every genre has some: the books Open Library couldn't confirm are left out (2026-12-16).
+  for (const genre of new Set(PICKS_CATALOG.map(p => p.genre)))
+    expect(choosePicks([genre], PICKS_CATALOG).length).toBeGreaterThanOrEqual(4);
+  expect(new Set(PICKS_CATALOG.map(p => p.genre)).size).toBe(20);
   expect(choosePicks([], PICKS_CATALOG)).toHaveLength(50);
 });
 

@@ -378,7 +378,7 @@ Screens: Welcome ("No account, no email. Your phone is your identity."), seven p
 - [ ] Validation from `validate.ts`: end > start, both in 0..totalPages, minutes 1..1440 (24 hours, since 2026-11-21; was 1..600). Over 150 pages an hour asks "That's very fast, save anyway?".
 - [ ] History list per room with edit and delete; rollups recompute.
 - [ ] Logging while fully offline works; the entry syncs later without user action.
-- [ ] An empty library (user's decision 2026-11-28) offers Scan your first book, Import a library and Add Stoddle picks, with Or type a book in. The picks are a set of books bundled with the app (`src/domain/picksCatalog.ts`, 13 or 14 per genre, checked against Open Library), up to 50 chosen from the active profile's genres (2026-12-16), spread over the shelves as examples and skipping any already there; they pay no Bloom and count in no stat. Onboarding needs at least one genre.
+- [ ] An empty library (user's decision 2026-11-28) offers Scan your first book, Import a library and Add Stoddle picks, with Or type a book in. The picks are a set of books bundled with the app (`src/domain/picksCatalog.ts`, 4 to 13 per genre, each checked against Open Library), up to 50 chosen from the active profile's genres (2026-12-16), spread over the shelves as examples and skipping any already there; they pay no Bloom and count in no stat. Onboarding needs at least one genre.
 
 ### F4. Stats and leaderboard
 

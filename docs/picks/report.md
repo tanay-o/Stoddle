@@ -1,39 +1,39 @@
 # Stoddle picks: check against Open Library
 
-Made by `scripts/resolve-picks.py` from `docs/picks/source.md`. 264 books listed, 238 bundled, 26 left out, 224 corrected.
+Made by `scripts/resolve-picks.py` from `docs/picks/source.md`. 264 books listed, 192 bundled, 26 left out, 46 not sure, 178 corrected.
 
 ## Left out
 
-- Literary #1: *One Hundred Years of Solitude* — Gabriel García Márquez: no English print ISBN on Open Library
+- Literary #1: *One Hundred Years of Solitude* — Gabriel García Márquez: no edition with an ISBN on Open Library
 - Literary #4: *The Shadow of the Wind* — Carlos Ruiz Zafón: no cover
-- Literary #9: *The Master and Margarita* — Mikhail Bulgakov: no English print ISBN on Open Library
+- Literary #9: *The Master and Margarita* — Mikhail Bulgakov: no edition with an ISBN on Open Library
 - Fantasy #9: *The Goblin Emperor* — Katherine Addison: no match on Open Library
 - Sci-fi #9: *The Three-Body Problem* — Cixin Liu: no page count
 - Mystery #2: *The Devotion of Suspect X* — Keigo Higashino: no page count
-- Mystery #4: *The Name of the Rose* — Umberto Eco: no English print ISBN on Open Library
+- Mystery #4: *The Name of the Rose* — Umberto Eco: no edition with an ISBN on Open Library
 - Mystery #8: *The 7½ Deaths of Evelyn Hardcastle* — Stuart Turton: no match on Open Library
 - Mystery #10: *The Tokyo Zodiac Murders* — Soji Shimada: no match on Open Library
 - Mystery #12: *The Shadow of the Wind* — Carlos Ruiz Zafón: no cover
 - Mystery #13: *The Honjin Murders* — Seishi Yokomizo: no page count
 - Thriller #6: *Confessions* — Kanae Minato: no cover
-- Historical #9: *Kristin Lavransdatter* — Sigrid Undset: no English print ISBN on Open Library
+- Historical #9: *Kristin Lavransdatter* — Sigrid Undset: no edition with an ISBN on Open Library
 - Horror #7: *Tender Is the Flesh* — Agustina Bazterrica: no match on Open Library
 - Poetry #8: *The Odyssey (Emily Wilson Translation)* — Homer: no match on Open Library
-- Poetry #13: *The Waste Land and Other Poems* — T.S. Eliot: no English print ISBN on Open Library
+- Poetry #13: *The Waste Land and Other Poems* — T.S. Eliot: no edition with an ISBN on Open Library
 - Graphic novels #1: *Maus* — Art Spiegelman: no cover
-- Graphic novels #5: *The Sandman: Preludes & Nocturnes* — Neil Gaiman: no English print ISBN on Open Library
+- Graphic novels #5: *The Sandman: Preludes & Nocturnes* — Neil Gaiman: no page count
 - Science #11: *An Immense World* — Ed Yong: no page count
-- Philosophy #2: *Man's Search for Meaning* — Viktor E. Frankl: no English print ISBN on Open Library
-- Philosophy #4: *The Myth of Sisyphus* — Albert Camus: no English print ISBN on Open Library
-- Philosophy #6: *The Republic* — Plato: no English print ISBN on Open Library
+- Philosophy #2: *Man's Search for Meaning* — Viktor E. Frankl: no edition with an ISBN on Open Library
+- Philosophy #4: *The Myth of Sisyphus* — Albert Camus: no edition with an ISBN on Open Library
+- Philosophy #6: *The Republic* — Plato: no edition with an ISBN on Open Library
 - Philosophy #10: *Thus Spoke Zarathustra* — Friedrich Nietzsche: no cover
 - Philosophy #11: *Tao Te Ching* — Laozi: no match on Open Library
-- Philosophy #12: *The Second Sex* — Simone de Beauvoir: no English print ISBN on Open Library
+- Philosophy #12: *The Second Sex* — Simone de Beauvoir: no edition with an ISBN on Open Library
 - Philosophy #13: *The Book of Five Rings* — Miyamoto Musashi: no cover
 
-## Worth a look
+## Left out, not sure
 
-Found by title alone (the author spelled otherwise), or a work with fewer than 10 editions, which may be a minor copy rather than the main work. Check each on openlibrary.org/works/<ID>.
+Found by title alone (the author spelled otherwise), under another title, or a work with fewer than 10 editions, which may be a minor copy rather than the main work. Left out of the catalog.
 
 - Literary #6: *If on a winter's night a traveler* — Italo Calvino: OL21784995W, 3 editions, 260 pages (searched)
 - Fantasy #14: *The Rage of Dragons* — Evan Winter: OL20084923W, 7 editions, 544 pages (searched)
@@ -49,7 +49,7 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Horror #5: *The Fisherman* — John Langan: OL17366745W, 5 editions, 282 pages (searched)
 - Horror #10: *A Short Stay in Hell* — Steven L. Peck: OL16653954W, 2 editions, 104 pages (searched)
 - Horror #12: *The Library at Mount Char* — Scott Hawkins: OL17836918W, 7 editions, 390 pages (searched)
-- Classics #2: *The Brothers Karamazov* — Fyodor Dostoevsky: OL10432709W, 394 editions, 796 pages (set by hand)
+- Classics #2: *The Brothers Karamazov* — Fyodor Dostoevsky: OL26803918W, 27 editions, 348 pages (searched by title only)
 - Poetry #1: *Devotions* — Mary Oliver: OL19720501W, 5 editions, 455 pages (searched)
 - Poetry #3: *Night Sky with Exit Wounds* — Ocean Vuong: OL20027324W, 9 editions, 89 pages (searched)
 - Poetry #4: *The Complete Poems of Emily Dickinson* — Emily Dickinson: OL20595780W, 4 editions, 172 pages (searched)
@@ -86,7 +86,6 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 
 - Literary #2: *The Secret History*: work ID OL1516593W → OL4321141W
 - Literary #3: *Stoner*: work ID OL14933413W → OL3511459W
-- Literary #6: *If on a winter's night a traveler*: work ID OL151409W → OL21784995W
 - Literary #7: *The Remains of the Day*: work ID OL59050W → OL59048W
 - Literary #8: *A Gentleman in Moscow*: work ID OL17615270W → OL17797130W
 - Literary #10: *Piranesi*: work ID OL20832820W → OL20893680W
@@ -103,7 +102,6 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Fantasy #11: *Dungeon Crawler Carl*: work ID OL24339364W → OL24593432W
 - Fantasy #12: *Lud-in-the-Mist*: work ID OL151407W → OL6945563W
 - Fantasy #13: *Jonathan Strange & Mr Norrell*: work ID OL5735363W → OL5703422W
-- Fantasy #14: *The Rage of Dragons*: work ID OL20165527W → OL20084923W
 - Sci-fi #1: *Dune*: work ID OL893415W → OL893414W
 - Sci-fi #3: *Project Hail Mary*: work ID OL21644864W → OL21745884W
 - Sci-fi #4: *Blindsight*: work ID OL8253604W → OL8514692W
@@ -111,13 +109,10 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Sci-fi #6: *Children of Time*: work ID OL17358677W → OL17373843W
 - Sci-fi #7: *The Sparrow*: work ID OL1835666W → OL2732491W
 - Sci-fi #10: *The Forever War*: work ID OL1168089W → OL271163W
-- Sci-fi #11: *A Memory Called Empire*: work ID OL20096535W → OL20157046W
 - Sci-fi #12: *Exhalation*: work ID OL20096537W → OL20149336W
-- Sci-fi #13: *The Book of the New Sun (Shadow & Claw)*: work ID OL1168091W → OL14871946W; ISBN 9780312890179 → 9782354089160 (listed ISBN is another work)
 - Sci-fi #14: *There Is No Antimemetics Division*: work ID OL24339366W → OL24726867W; ISBN 9781913462529 → 9781529979244 (listed ISBN is another work)
 - Mystery #1: *And Then There Were None*: work ID OL471790W → OL471565W
 - Mystery #3: *In the Woods*: work ID OL8258529W → OL7989979W
-- Mystery #5: *The Decagon House Murders*: work ID OL21644862W → OL22427505W
 - Mystery #6: *The Big Sleep*: work ID OL30709W → OL15400582W
 - Mystery #7: *The Thursday Murder Club*: work ID OL20947110W → OL20878311W
 - Mystery #9: *Gaudy Night*: work ID OL1082458W → OL2234851W
@@ -130,7 +125,6 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Thriller #7: *The Day of the Jackal*: work ID OL52328W → OL7923819W; ISBN 9780451203120 → 9788401464195 (listed ISBN is another work)
 - Thriller #8: *Sharp Objects*: work ID OL8258525W → OL5842018W
 - Thriller #9: *I Am Pilgrim*: work ID OL17080427W → OL17354744W
-- Thriller #10: *The Kind Worth Killing*: work ID OL17353412W → OL20248003W
 - Thriller #11: *No Country for Old Men*: work ID OL40896W → OL40875W
 - Thriller #12: *Every Dead Thing*: work ID OL1835668W → OL1998806W; ISBN 9781501195822 → 9781444712834 (listed ISBN is another work)
 - Thriller #13: *Shutter Island*: work ID OL1835664W → OL17200W
@@ -140,11 +134,8 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Romance #5: *The Seven Husbands of Evelyn Hugo*: work ID OL18020194W → OL18203673W
 - Romance #6: *Outlander*: work ID OL472715W → OL3261155W
 - Romance #7: *The Hating Game*: work ID OL17924831W → OL20032935W
-- Romance #8: *Paladin's Grace*: work ID OL20832822W → OL20943470W
 - Romance #9: *Persuasion*: work ID OL66534W → OL66544W
 - Romance #10: *Red, White & Royal Blue*: work ID OL20165529W → OL20090688W
-- Romance #11: *The Flatshare*: work ID OL20096539W → OL20664315W
-- Romance #12: *Radiance*: work ID OL17612869W → OL19353524W; ISBN 9780990790921 → 9781506119717 (listed ISBN not on Open Library)
 - Romance #13: *The Time Traveler's Wife*: work ID OL5720028W → OL4720160W
 - Historical #1: *Lonesome Dove*: work ID OL33136W → OL134601W
 - Historical #2: *All the Light We Cannot See*: work ID OL16813493W → OL16821606W
@@ -156,19 +147,13 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Historical #8: *Homegoing*: work ID OL17612867W → OL17795349W
 - Historical #10: *The Things They Carried*: work ID OL1168095W → OL2919959W
 - Historical #11: *The Nightingale*: work ID OL17080429W → OL17116910W
-- Historical #12: *Speaks the Nightbird*: work ID OL1835670W → OL16049831W; ISBN 9781451691351 → 9781880216620 (listed ISBN is another work)
 - Historical #13: *A Thousand Splendid Suns*: work ID OL5781564W → OL5782000W
 - Horror #1: *The Haunting of Hill House*: work ID OL14933417W → OL3171069W
-- Horror #2: *Between Two Fires*: work ID OL16313782W → OL16585704W; ISBN 9780425256244 → 9780425256909 (listed ISBN is another work)
 - Horror #4: *House of Leaves*: work ID OL1835675W → OL32195W
-- Horror #5: *The Fisherman*: work ID OL17612871W → OL17366745W
 - Horror #8: *The Terror*: work ID OL1963270W → OL1963316W
-- Horror #10: *A Short Stay in Hell*: work ID OL16813495W → OL16653954W
 - Horror #11: *Mexican Gothic*: work ID OL20832826W → OL20759125W
-- Horror #12: *The Library at Mount Char*: work ID OL17353414W → OL17836918W
 - Horror #13: *Let the Right One In*: work ID OL8259301W → OL13751135W
 - Classics #1: *The Count of Monte Cristo*: work ID OL118595W → OL20201553W; ISBN 9780140449266 → 9780329407742 (listed ISBN is another work)
-- Classics #2: *The Brothers Karamazov*: work ID OL166886W → OL10432709W
 - Classics #4: *East of Eden*: work ID OL1168097W → OL23166W
 - Classics #5: *Crime and Punishment*: work ID OL166894W → OL45018229W; ISBN 9780143058144 → 9785389049260 (listed ISBN is another work)
 - Classics #6: *The Picture of Dorian Gray*: work ID OL1168099W → OL8193416W
@@ -178,27 +163,16 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Classics #11: *Middlemarch*: work ID OL20949W → OL20867W
 - Classics #12: *A Month in the Country*: work ID OL1168103W → OL112983W
 - Classics #14: *All Quiet on the Western Front*: work ID OL1168105W → OL38898913W; ISBN 9780449213940 → 9781784879808 (listed ISBN is another work)
-- Poetry #1: *Devotions*: work ID OL17924833W → OL19720501W
 - Poetry #2: *Leaves of Grass*: work ID OL151411W → OL16333W
-- Poetry #3: *Night Sky with Exit Wounds*: work ID OL17615272W → OL20027324W
-- Poetry #4: *The Complete Poems of Emily Dickinson*: work ID OL151415W → OL20595780W; ISBN 9780316184137 → 9781494821814 (listed ISBN is another work)
 - Poetry #5: *Ariel*: work ID OL14933423W → OL1865549W
 - Poetry #6: *The Prophet*: work ID OL151423W → OL318900W
-- Poetry #7: *Citizen: An American Lyric*: work ID OL17080431W → OL17062866W
 - Poetry #9: *The Essential Rumi*: work ID OL1843239W → OL18987W
-- Poetry #10: *Twenty Love Poems and a Song of Despair*: work ID OL151419W → OL30526511W; ISBN 9780142437704 → 9781710627640 (listed ISBN is another work)
-- Poetry #11: *Crush*: work ID OL8253614W → OL5732639W
 - Poetry #12: *Milk and Honey*: work ID OL17363131W → OL17606111W
-- Graphic novels #2: *Saga, Vol. 1*: work ID OL16313784W → OL20104452W; ISBN 9781607066019 → 9780606324328 (listed ISBN is another work)
 - Graphic novels #3: *Watchmen*: work ID OL274529W → OL2897798W
 - Graphic novels #4: *Persepolis*: work ID OL5735367W → OL5735175W
-- Graphic novels #6: *Daytripper*: work ID OL16063468W → OL16096270W
-- Graphic novels #7: *Monster, Vol. 1*: work ID OL17080433W → OL19623418W
 - Graphic novels #8: *Fun Home*: work ID OL8253606W → OL1835957W
-- Graphic novels #9: *The Sculptor*: work ID OL17353416W → OL19993415W
 - Graphic novels #10: *Blankets*: work ID OL5720032W → OL5754211W
 - Graphic novels #11: *V for Vendetta*: work ID OL274533W → OL2897797W
-- Graphic novels #12: *Asterios Polyp*: work ID OL14933433W → OL8134931W
 - Graphic novels #13: *Akira, Vol. 1*: work ID OL274535W → OL8463012W
 - Young adult #2: *The Hunger Games*: work ID OL5735369W → OL5735363W
 - Young adult #3: *Six of Crows*: work ID OL17363133W → OL17332479W
@@ -210,7 +184,6 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Young adult #9: *The Raven Boys*: work ID OL16313792W → OL17557879W
 - Young adult #10: *The Fault in Our Stars*: work ID OL16313786W → OL16444438W
 - Young adult #11: *A Monster Calls*: work ID OL16063478W → OL16341254W
-- Young adult #12: *Percy Jackson & The Lightning Thief*: work ID OL5735371W → OL46995196W; ISBN 9780786838653 → 9789655661743 (listed ISBN is another work)
 - Young adult #13: *I'll Give You the Sun*: work ID OL17080441W → OL17081977W
 - Biography #1: *The Power Broker*: work ID OL274549W → OL4195860W
 - Biography #2: *American Prometheus*: work ID OL5720042W → OL1905682W
@@ -219,25 +192,19 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Biography #5: *Alexander Hamilton*: work ID OL5735373W → OL2665176W
 - Biography #6: *Team of Rivals*: work ID OL5735375W → OL1856010W
 - Biography #7: *Steve Jobs*: work ID OL16063470W → OL16085155W
-- Biography #8: *A Woman of No Importance*: work ID OL20096541W → OL20084541W
 - Biography #9: *Peter the Great*: work ID OL274639W → OL84465W
 - Biography #10: *Into the Wild*: work ID OL274553W → OL1974546W
 - Biography #11: *John Adams*: work ID OL274551W → OL2820749W
-- Biography #12: *Romantic Outlaws*: work ID OL17363145W → OL20245609W; ISBN 9780812980479 → 9781473518162 (listed ISBN is another work)
 - Biography #13: *Leonardo da Vinci*: work ID OL17924835W → OL17802920W
 - Memoir #1: *Educated*: work ID OL18020196W → OL18139176W; ISBN 9780399590504 → 9789722533799 (listed ISBN is another work)
 - Memoir #2: *Born a Crime*: work ID OL17615274W → OL17824318W
-- Memoir #3: *Know My Name*: work ID OL20832828W → OL20336031W
 - Memoir #4: *When Breath Becomes Air*: work ID OL17363135W → OL17356252W
 - Memoir #5: *The Glass Castle*: work ID OL5735377W → OL46760W
 - Memoir #6: *Crying in H Mart*: work ID OL21644866W → OL22448002W
 - Memoir #7: *I'm Glad My Mom Died*: work ID OL25420315W → OL26663382W
 - Memoir #8: *The Diary of a Young Girl*: work ID OL274559W → OL29167183W; ISBN 9780553296983 → 9789357401715 (listed ISBN is another work)
 - Memoir #9: *Kitchen Confidential*: work ID OL274565W → OL3348011W
-- Memoir #10: *With the Old Breed*: work ID OL274641W → OL8621576W
 - Memoir #11: *Just Kids*: work ID OL14933427W → OL15474046W
-- Memoir #12: *The Year of Magical Thinking*: work ID OL5735379W → OL46861037W; ISBN 9781400078431 → 9780307278005 (listed ISBN is another work)
-- Memoir #13: *Carrying the Fire*: work ID OL274643W → OL5332088W
 - History #1: *Say Nothing*: work ID OL20042621W → OL20153382W
 - History #2: *Endurance: Shackleton's Incredible Voyage*: work ID OL274645W → OL874159W
 - History #3: *Sapiens: A Brief History of Humankind*: work ID OL17080435W → OL17075811W
@@ -248,7 +215,6 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - History #8: *The Silk Roads*: work ID OL17363137W → OL19666939W
 - History #9: *Midnight in the Garden of Good and Evil*: work ID OL274647W → OL3524935W
 - History #10: *SPQR: A History of Ancient Rome*: work ID OL17363139W → OL17340134W
-- History #11: *The Radium Girls*: work ID OL17924841W → OL19663676W; ISBN 9781492650959 → 9780606405195 (listed ISBN is another work)
 - History #12: *The Guns of August*: work ID OL274573W → OL3378527W
 - History #13: *Behind the Beautiful Forevers*: work ID OL16313794W → OL16262891W
 - Science #1: *A Short History of Nearly Everything*: work ID OL5720036W → OL74128W
@@ -258,14 +224,10 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Science #5: *The Selfish Gene*: work ID OL274579W → OL1966488W
 - Science #6: *A Brief History of Time*: work ID OL274575W → OL1892617W
 - Science #7: *The Gene: An Intimate History*: work ID OL17615276W → OL17762235W
-- Science #8: *Hidden Valley Road*: work ID OL20832836W → OL20669647W
 - Science #9: *Cosmos*: work ID OL274577W → OL15829966W
 - Science #10: *Why We Sleep*: work ID OL17924837W → OL20168133W
 - Science #12: *Silent Spring*: work ID OL274581W → OL1884862W
-- Science #13: *How Far the Light Reaches*: work ID OL25420319W → OL27855219W
 - Philosophy #1: *Meditations*: work ID OL274585W → OL1317211W
-- Philosophy #3: *Letters from a Stoic*: work ID OL274591W → OL29022822W; ISBN 9780140442106 → 9781329894747 (listed ISBN is another work)
-- Philosophy #5: *Sophie's World*: work ID OL274599W → OL19671516W; ISBN 9780374530716 → 9780752818672 (listed ISBN is another work)
 - Philosophy #7: *The Book: On the Taboo Against Knowing Who You Are*: work ID OL274649W → OL1877201W
 - Philosophy #8: *Nicomachean Ethics*: work ID OL274589W → OL8273964W
 - Philosophy #9: *Justice: What's the Right Thing to Do?*: work ID OL14933429W → OL1810923W
@@ -277,7 +239,6 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Self-help #6: *How to Win Friends and Influence People*: work ID OL274611W → OL1063267W
 - Self-help #7: *The Psychology of Money*: work ID OL21644872W → OL21640039W
 - Self-help #8: *The 7 Habits of Highly Effective People*: work ID OL274609W → OL2629977W
-- Self-help #9: *Attached*: work ID OL16063480W → OL16929630W
 - Self-help #10: *When Things Fall Apart*: work ID OL274655W → OL263676W; ISBN 9781611803433 → 9780007183517 (listed ISBN is another work)
 - Self-help #11: *Mindset*: work ID OL8253610W → OL2003465W
 - Self-help #12: *How to Take Smart Notes*: work ID OL17924843W → OL18635700W
@@ -288,21 +249,14 @@ Found by title alone (the author spelled otherwise), or a work with fewer than 1
 - Business #4: *Empire of Pain*: work ID OL21644874W → OL24218388W
 - Business #5: *The Innovator's Dilemma*: work ID OL274617W → OL1999873W
 - Business #6: *Zero to One*: work ID OL17080437W → OL17078706W
-- Business #7: *The Lean Startup*: work ID OL16063476W → OL16086010W
-- Business #8: *Thinking in Bets*: work ID OL18020198W → OL19736287W
 - Business #9: *Made to Stick*: work ID OL8253616W → OL8423528W
-- Business #10: *The Hard Thing About Hard Things*: work ID OL17080439W → OL16818208W
 - Business #11: *Barbarians at the Gate*: work ID OL274657W → OL1975260W; ISBN 9780061655555 → 9780099469155 (listed ISBN is another work)
-- Business #12: *Good to Great*: work ID OL274615W → OL3486275W
 - Business #13: *The Intelligent Investor*: work ID OL274619W → OL273184W
 - Travel #1: *Into Thin Air*: work ID OL274625W → OL1974548W
 - Travel #2: *A Walk in the Woods*: work ID OL274623W → OL74123W
 - Travel #3: *In Patagonia*: work ID OL274621W → OL612498W
-- Travel #4: *Vagabonding*: work ID OL5720040W → OL8496860W
 - Travel #5: *The Art of Travel*: work ID OL5720038W → OL107919W
 - Travel #6: *Wild*: work ID OL16313790W → OL16142316W
-- Travel #7: *Barbarian Days: A Surfing Life*: work ID OL17363147W → OL20020207W
-- Travel #8: *Blue Highways*: work ID OL274631W → OL28619W
 - Travel #9: *The Great Railway Bazaar*: work ID OL274627W → OL37643W; ISBN 9780618658978 → 9780141038841 (listed ISBN is another work)
 - Travel #10: *West with the Night*: work ID OL274659W → OL3471099W
 - Travel #11: *Travels with Charley*: work ID OL274633W → OL23192W
