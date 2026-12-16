@@ -35,14 +35,35 @@ export function cardWidth(windowWidth: number): number {
 }
 
 /**
- * Null when there is no hole, or no room for a card on either side of it (a target that fills the
- * screen, such as empty Events): the card is centred.
+ * The part of the hole inside the window, or null when none of it is: a target measured off screen
+ * (a page slid out of view, a row below the fold) gets no hole, and its card is centred. Once the
+ * Log reading page, put away off screen by the demo, had its tip's card placed beside a hole below
+ * the window: the card was off screen too, and the tip held every tap.
+ */
+export function clipHole(
+  hole: Rect | null,
+  window: { width: number; height: number },
+): Rect | null {
+  if (hole === null) return null;
+  const left = Math.max(0, hole.x);
+  const top = Math.max(0, hole.y);
+  const right = Math.min(window.width, hole.x + hole.width);
+  const bottom = Math.min(window.height, hole.y + hole.height);
+  if (right - left < 1 || bottom - top < 1) return null;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * Null when there is no hole on screen, or no room for a card on either side of it (a target that
+ * fills the screen, such as empty Events): the card is centred. A placed card is always inside the
+ * window.
  */
 export function cardPlace(
-  hole: Rect | null,
+  target: Rect | null,
   window: { width: number; height: number },
   insets: { top: number; bottom: number },
 ): CardPlace | null {
+  const hole = clipHole(target, window);
   if (hole === null) return null;
   const width = cardWidth(window.width);
   const cap = window.height * CARD_MAX_SHARE;

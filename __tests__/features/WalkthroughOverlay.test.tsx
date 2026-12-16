@@ -218,3 +218,41 @@ test('Skip and Next are matching buttons, and a centred card has no tail', async
     screen.getAllByRole('button').map(b => b.props.accessibilityLabel),
   ).toEqual(expect.arrayContaining(['Skip', 'Next']));
 });
+
+test('a target measured below the window gets a centred card and no hole (the demo froze the app)', async () => {
+  // Log reading's disc on the page the demo puts away, slid a window's height down.
+  await mount({ 'disc.rings': { x: 40, y: 4000, width: 300, height: 300 } });
+  await show('firstSession');
+  expect(screen.getByText('Pages and minutes')).toBeTruthy();
+  expect(
+    screen.queryByTestId('walkthrough-hole', { includeHiddenElements: true }),
+  ).toBeNull();
+  expect(
+    screen.queryByTestId('walkthrough-tail', { includeHiddenElements: true }),
+  ).toBeNull();
+  const style = StyleSheet.flatten(
+    screen.getByTestId('walkthrough-card').props.style,
+  );
+  expect(style.top).toBeUndefined();
+  expect(style.bottom).toBeUndefined();
+});
+
+test('a placed card whose drawn frame reaches past the window is centred instead', async () => {
+  await mount({ dial: DIAL });
+  await show('basics');
+  expect(
+    screen.getByTestId('walkthrough-tail', { includeHiddenElements: true }),
+  ).toBeTruthy();
+  await act(async () => {
+    fireEvent(screen.getByTestId('walkthrough-card'), 'layout', {
+      nativeEvent: { layout: { x: 20, y: windowHeight - 50, width: 300, height: 200 } },
+    });
+  });
+  expect(
+    screen.queryByTestId('walkthrough-tail', { includeHiddenElements: true }),
+  ).toBeNull();
+  const style = StyleSheet.flatten(
+    screen.getByTestId('walkthrough-card').props.style,
+  );
+  expect(style.bottom).toBeUndefined();
+});
