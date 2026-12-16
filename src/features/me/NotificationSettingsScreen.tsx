@@ -15,7 +15,7 @@ import { useColors } from '../../ui/theme';
 import { SettingsPage } from './SettingsPage';
 
 export const LISTENING_FOOTER =
-  'Message alerts arrive while Stoddle is open or listening in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.';
+  'Message alerts arrive while Stoddle is open or syncing in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.';
 
 const FROM_PEOPLE: [NotificationSwitch, string][] = [
   ['messages', 'Messages'],

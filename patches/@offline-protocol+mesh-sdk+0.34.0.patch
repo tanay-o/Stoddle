@@ -1,5 +1,5 @@
 diff --git a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt
-index 4998813..a79ae1f 100644
+index 4998813..6043e2a 100644
 --- a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt
 +++ b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt
 @@ -42,7 +42,7 @@ class MeshForegroundService : Service() {
@@ -7,7 +7,7 @@ index 4998813..a79ae1f 100644
          private const val NOTIFICATION_ID = 9001
          private const val CHANNEL_ID = "mesh_foreground_channel"
 -        private const val CHANNEL_NAME = "Mesh Networking"
-+        private const val CHANNEL_NAME = "Listening nearby"
++        private const val CHANNEL_NAME = "Nearby sync"
  
          private const val ACTION_START = "com.offlineprotocol.action.START_MESH"
          private const val ACTION_STOP = "com.offlineprotocol.action.STOP_MESH"
@@ -16,29 +16,27 @@ index 4998813..a79ae1f 100644
                  NotificationManager.IMPORTANCE_LOW
              ).apply {
 -                description = "Keeps mesh networking active in the background"
-+                description = "Shows while Stoddle listens for your circles"
++                description = "Shows while Stoddle keeps your circles in sync nearby"
                  setShowBadge(false)
              }
              val manager = getSystemService(NotificationManager::class.java)
-@@ -571,13 +571,18 @@ class MeshForegroundService : Service() {
+@@ -571,12 +571,17 @@ class MeshForegroundService : Service() {
          }
  
          return NotificationCompat.Builder(this, CHANNEL_ID)
 -            .setContentTitle("Mesh Active")
 -            .setContentText("Offline mesh networking is running")
 +            .setContentTitle("Stoddle")
-+            .setContentText("Listening for your circles nearby")
++            .setContentText("Keeping your circles in sync nearby")
              .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
              .setOngoing(true)
              .setPriority(NotificationCompat.PRIORITY_LOW)
              .setCategory(NotificationCompat.CATEGORY_SERVICE)
--            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
 +            .setContentIntent(
 +                packageManager.getLaunchIntentForPackage(packageName)?.let {
 +                    PendingIntent.getActivity(this, 1, it, pendingIntentFlags)
 +                }
 +            )
-+            .addAction(android.R.drawable.ic_media_pause, "Stop listening", stopPendingIntent)
+             .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
              .build()
      }
- }
