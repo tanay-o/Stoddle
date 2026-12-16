@@ -324,17 +324,34 @@ const DETAIL_FIELDS =
   'fields=key,first_publish_year,publisher,subject,cover_i';
 
 /**
- * The search that finds a book's work: by its ISBN when it has one, or else by its title and
+ * A book's Open Library work ID (2026-12-16), from what the reader typed in Edit book: the ID
+ * itself (`OL45804W`), its key (`/works/OL45804W`) or a link to its page on openlibrary.org.
+ * Null for anything else, so only an Open Library work can ever be asked for.
+ */
+export function parseOlWork(text: string): string | null {
+  const t = text.trim();
+  const m =
+    /^(?:(?:https?:\/\/)?(?:www\.)?openlibrary\.org)?\/works\/(OL\d{1,12}W)(?:[/.?#][^\s]*)?$/i.exec(t) ??
+    /^(OL\d{1,12}W)$/i.exec(t);
+  return m ? m[1]!.toUpperCase() : null;
+}
+
+/**
+ * The search that finds a book's work: by its own Open Library ID when it has one (2026-12-16),
+ * else by its ISBN when it has one, or else by its title and
  * author, the same two the title search sends. Only the fields wanted come back.
  */
 export function openLibraryDetailsUrl(book: {
   isbn: string | null;
   title: string;
   author: string;
+  olWork?: string | null;
 }): string {
   const isbn = book.isbn?.replace(/[^0-9X]/gi, '').toUpperCase() ?? '';
-  const by =
-    isbn && ISBN.test(isbn)
+  const work = book.olWork ? parseOlWork(book.olWork) : null;
+  const by = work
+    ? [`q=${encodeURIComponent(`key:/works/${work}`)}`]
+    : isbn && ISBN.test(isbn)
       ? [`isbn=${isbn}`]
       : [
           `title=${encodeURIComponent(book.title.trim())}`,

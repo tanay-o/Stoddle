@@ -18,6 +18,7 @@ import {
   importBooks as insertImported,
   deleteSessionRow,
   insertBook,
+  setOlWork,
   listBooks,
   listCovers,
   listRemovedCovers,
@@ -67,7 +68,8 @@ import {
   planImport,
 } from '../domain/importCsv';
 import type { ImportContext, ImportedBook } from '../domain/importCsv';
-import { pickKey, planPicks, STODDLE_PICKS } from '../domain/picks';
+import { choosePicks, pickKey, planPicks, spreadPicks } from '../domain/picks';
+import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { coverOrder, coverPaused } from '../domain/coverStatus';
 import type { CoverOutcome } from '../domain/coverStatus';
 import { reachedGoal } from '../domain/celebrations';
@@ -174,9 +176,10 @@ interface LibraryState {
    * offline, its details and editions are looked up again by the new ISBN, and with
    * `replaceCover` the cover it wears is swapped for the new ISBN's once that one has come (the
    * old one stays in Your covers, and stays on if none comes). A book with no cover goes to the
-   * front of the cover run.
+   * front of the cover run. The same after its Open Library ID changed (2026-12-16); `byWork`
+   * then finds the new cover by the work, not by an ISBN that didn't change.
    */
-  isbnChanged(id: string, replaceCover: boolean): Promise<void>;
+  isbnChanged(id: string, replaceCover: boolean, byWork?: boolean): Promise<void>;
   /** Sets a book's page count, for one that came without it. */
   setPages(id: string, totalPages: number): Promise<void>;
   /** Moves a book to another pile. Reading needs its page count first. */
@@ -218,11 +221,12 @@ interface LibraryState {
     books: ImportedBook[],
   ): Promise<{ added: number; already: number; filled: number }>;
   /**
-   * Adds the Stoddle picks that aren't here yet, each on its own shelf (2026-12-03), with any
-   * cover already downloaded. They pay no Bloom and no stat counts them: they are examples.
-   * `missingCovers` is how many still have no cover: the cover run fetches them.
+   * Adds the Stoddle picks for `genres` (the active profile's, 2026-12-16; none means every genre)
+   * that aren't here yet, each on its own shelf (2026-12-03), with any cover already downloaded.
+   * They pay no Bloom and no stat counts them: they are examples. `missingCovers` is how many
+   * still have no cover: the cover run fetches them.
    */
-  addPicks(): Promise<{
+  addPicks(genres: readonly string[]): Promise<{
     added: number;
     already: number;
     missingCovers: number;
@@ -524,7 +528,7 @@ function bindingsLeft(): number {
 /** A pick's own Open Library cover id, if it is one. */
 function pickCoverId(book: LibraryBook): number | undefined {
   if (!book.pick || !book.importKey) return undefined;
-  return STODDLE_PICKS.find(pick => pickKey(pick) === book.importKey)?.coverId;
+  return PICKS_CATALOG.find(pick => pickKey(pick) === book.importKey)?.coverId;
 }
 
 /**
@@ -553,6 +557,7 @@ async function findCover(book: LibraryBook): Promise<string | null> {
       isbn: book.isbn ?? isbnOfImport(book),
       title: book.title,
       author: book.author,
+      olWork: book.olWork ?? null,
     },
     { background: true },
   );
@@ -1003,13 +1008,20 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (!book) return { ok: true };
     const result = editBook(book, changes, pageOf(book));
     if (!result.ok) return result;
+    // A new ISBN may be another work: the old ID goes, and the next lookup finds the new one,
+    // unless the reader typed an ID too (2026-12-16).
+    const edited =
+      result.book.isbn !== book.isbn && changes.olWork === undefined && book.olWork
+        ? { ...result.book, olWork: null }
+        : result.book;
     const database = await db();
-    await updateBook(database, result.book);
+    await updateBook(database, edited);
     // A new title or author may find what the old one couldn't: looked for again at once.
     if (
-      result.book.title !== book.title ||
-      result.book.author !== book.author ||
-      result.book.isbn !== book.isbn
+      edited.title !== book.title ||
+      edited.author !== book.author ||
+      edited.isbn !== book.isbn ||
+      (edited.olWork ?? null) !== (book.olWork ?? null)
     )
       forgetCoverMiss(id);
     if (cover === null) {
@@ -1026,7 +1038,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     return { ok: true };
   },
 
-  async isbnChanged(id, replaceCover) {
+  async isbnChanged(id, replaceCover, byWork = false) {
     if (!coversAllowed(useAppearance.getState().internet)) return;
     if (
       !(await bookLookup()
@@ -1039,9 +1051,10 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (book && worn && replaceCover) {
       const image = await bookLookup()
         .coverFor({
-          isbn: book.isbn ?? isbnOfImport(book),
+          isbn: byWork ? null : book.isbn ?? isbnOfImport(book),
           title: book.title,
           author: book.author,
+          olWork: book.olWork ?? null,
         })
         .catch(error => {
           console.warn('[covers]', error);
@@ -1138,8 +1151,9 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     };
   },
 
-  async addPicks() {
-    const plan = planPicks(get().books, STODDLE_PICKS, Date.now(), () =>
+  async addPicks(genres) {
+    const picks = spreadPicks(choosePicks(genres, PICKS_CATALOG));
+    const plan = planPicks(get().books, picks, Date.now(), () =>
       ulid(Date.now(), Math.random),
     );
     const database = await db();
@@ -1254,6 +1268,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       isbn: book.isbn ?? isbnOfImport(book),
       title: book.title,
       author: book.author,
+      olWork: book.olWork ?? null,
     };
     // The editions list comes with the details, in the same allowed lookup. Losing it only
     // leaves the old list (or no locked cards) in place.
@@ -1278,6 +1293,11 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (!found) return false;
     // The book may have been removed while the lookup ran.
     if (!get().books.some(b => b.id === id)) return false;
+    // The work it found is the book's from now on, unless it has one (2026-12-16).
+    if (found.workId && !book.olWork) {
+      await setOlWork(await db(), id, found.workId, true);
+      await get().refresh();
+    }
     const details: BookDetails = {
       publisher: found.publisher,
       published: found.published,

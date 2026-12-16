@@ -157,7 +157,7 @@ describe('changing the ISBN asks first (2026-12-16)', () => {
       expect.objectContaining({ isbn: '0441013597' }),
       undefined,
     );
-    expect(isbnChanged).toHaveBeenCalledWith('b1', true);
+    expect(isbnChanged).toHaveBeenCalledWith('b1', true, false);
     expect(goBack).toHaveBeenCalled();
   });
 
@@ -168,7 +168,7 @@ describe('changing the ISBN asks first (2026-12-16)', () => {
     );
     await save();
     await act(() => fireEvent.press(screen.getByText('Change, Keep Cover')));
-    expect(isbnChanged).toHaveBeenCalledWith('b1', false);
+    expect(isbnChanged).toHaveBeenCalledWith('b1', false, false);
   });
 
   test('without a cover there is one choice', async () => {
@@ -352,4 +352,53 @@ test('a book that is gone still leaves a way back', async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Back' })),
   );
   expect(goBack).toHaveBeenCalled();
+});
+
+describe('the Open Library ID (2026-12-16)', () => {
+  const isbnChanged = jest.fn(async () => {});
+  beforeEach(() => {
+    useLibrary.setState({
+      books: [{ ...dune, isbn: '9780441172719', olWork: 'OL893415W' }],
+      isbnChanged,
+    } as never);
+  });
+
+  test('shows the ID, and a new one asks first, then finds the cover by the work', async () => {
+    await renderEdit();
+    expect(screen.getByLabelText('Open Library ID').props.value).toBe('OL893415W');
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Open Library ID'), 'OL45804W'),
+    );
+    await save();
+    expect(editBook).not.toHaveBeenCalled();
+    expect(screen.getByText('Change the Open Library ID?')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Stoddle looks this book up by its Open Library ID, so its cover and details may change. Your reading, dates and notes stay as they are.',
+      ),
+    ).toBeTruthy();
+    await act(() => fireEvent.press(screen.getByText('Change and Find Cover')));
+    expect(editBook).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ olWork: 'OL45804W' }),
+      undefined,
+    );
+    expect(editBook.mock.calls[0][1]).not.toHaveProperty('isbn');
+    expect(isbnChanged).toHaveBeenCalledWith('b1', true, true);
+  });
+
+  test('a book with no ID shows an empty field, and a bad one says how it should look', async () => {
+    useLibrary.setState({ books: [dune], covers: {} });
+    editBook.mockResolvedValueOnce({ ok: false, errors: ['OL_WORK_INVALID'] });
+    await renderEdit();
+    expect(screen.getByLabelText('Open Library ID').props.value).toBe('');
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Open Library ID'), 'Dune'),
+    );
+    await save();
+    await act(() => fireEvent.press(screen.getByText('Change ID')));
+    expect(
+      screen.getByText('Enter an Open Library work ID like OL45804W, or leave it empty.'),
+    ).toBeTruthy();
+  });
 });

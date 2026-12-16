@@ -9,6 +9,8 @@ import {
   setBlocked,
 } from '../data/direct';
 import { upsertFriend } from '../data/friends';
+import { setOlWork } from '../data/library';
+import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
 import { lapsesAt } from '../domain/friends';
@@ -77,6 +79,12 @@ export const KV_DEMO_LOG_DRAFT = 'demo_log_draft_added';
 /** A cover taken off, for Settings → Covers (2026-12-05), added to every phone once. */
 export const KV_DEMO_COVERS = 'demo_covers_added';
 
+/**
+ * Open Library IDs on the demo's books (2026-12-16), from the picks catalog by title, so Edit
+ * book shows the field filled. Added to every phone once.
+ */
+export const KV_DEMO_OL_WORKS = 'demo_ol_works_added';
+
 export async function demoMessagesAdded(): Promise<boolean> {
   return (
     (await marked(KV_DEMO_MESSAGES)) &&
@@ -84,7 +92,8 @@ export async function demoMessagesAdded(): Promise<boolean> {
     (await marked(KV_DEMO_NOTES)) &&
     (await marked(KV_DEMO_LOANS)) &&
     (await marked(KV_DEMO_LOG_DRAFT)) &&
-    (await marked(KV_DEMO_COVERS))
+    (await marked(KV_DEMO_COVERS)) &&
+    (await marked(KV_DEMO_OL_WORKS))
   );
 }
 
@@ -268,6 +277,7 @@ async function makeAllMessages(now: number): Promise<void> {
   await makeDemoLoans(now);
   await makeDemoLogDraft(now);
   await makeDemoCovers(now);
+  await makeDemoOlWorks(now);
 }
 
 /**
@@ -294,6 +304,23 @@ async function makeDemoCovers(now: number): Promise<void> {
       null,
     );
   await kvSet(db, KV_DEMO_COVERS, String(now));
+}
+
+/** Each demo book the picks catalog has gets its ID, unless it has one. */
+async function makeDemoOlWorks(now: number): Promise<void> {
+  if (await marked(KV_DEMO_OL_WORKS)) return;
+  const db = await services().db;
+  await useLibrary.getState().refresh();
+  const titles = new Set(demoLibrary(now).map(b => b.title.toLowerCase()));
+  for (const book of useLibrary.getState().books) {
+    if (book.olWork || !titles.has(book.title.toLowerCase())) continue;
+    const pick = PICKS_CATALOG.find(
+      p => p.title.toLowerCase() === book.title.toLowerCase(),
+    );
+    if (pick) await setOlWork(db, book.id, pick.workId, true);
+  }
+  await useLibrary.getState().refresh();
+  await kvSet(db, KV_DEMO_OL_WORKS, String(now));
 }
 
 /**

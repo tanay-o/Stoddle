@@ -146,6 +146,7 @@ describe('find', () => {
       subjects: ['Science fiction'],
       description: 'Desert planet.',
       coverId: null,
+      workId: 'OL893415W',
     });
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
       `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,first_publish_year,publisher,subject,cover_i&limit=1`,
@@ -323,7 +324,41 @@ describe('find', () => {
       subjects: [],
       description: null,
       coverId: null,
+      workId: 'OL1W',
     });
+  });
+
+  test('details and editions by the book\'s own Open Library ID: no ISBN or title search (2026-12-16)', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ docs: [{ key: '/works/OL45804W', first_publish_year: 1937 }] }),
+      )
+      .mockResolvedValueOnce(reply({ description: 'There and back.' }));
+    const book = { isbn: ISBN, title: 'Wrong', author: '', olWork: 'OL45804W' };
+    await expect(openLibrary.details(book)).resolves.toMatchObject({
+      published: '1937',
+      workId: 'OL45804W',
+    });
+    fetchMock.mockResolvedValueOnce(
+      reply({ entries: [{ key: '/books/OL1M', covers: [9] }] }),
+    );
+    await openLibrary.editions(book);
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      'https://openlibrary.org/search.json?q=key%3A%2Fworks%2FOL45804W&fields=key,first_publish_year,publisher,subject,cover_i&limit=1',
+      'https://openlibrary.org/works/OL45804W.json',
+      'https://openlibrary.org/works/OL45804W/editions.json?limit=1000',
+    ]);
+  });
+
+  test('an ID Open Library doesn\'t know falls back to the ISBN', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply({ docs: [] }))
+      .mockResolvedValueOnce(reply({ docs: [{ key: '/works/OL893415W' }] }))
+      .mockResolvedValueOnce(reply({}));
+    await expect(
+      openLibrary.details({ isbn: ISBN, title: 'Dune', author: '', olWork: 'OL1W' }),
+    ).resolves.toMatchObject({ workId: 'OL893415W' });
+    expect(fetchMock.mock.calls[1]![0]).toContain(`isbn=${ISBN}`);
   });
 
   test('coverFor: by ISBN from the covers server first, even while the API server refuses', async () => {

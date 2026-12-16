@@ -46,6 +46,8 @@ function toBook(row: Row): LibraryBook {
     owned: Number(row.owned ?? 0) === 1,
     // Only a pick carries the flag, so a reader's own book reads back as it was written.
     ...(Number(row.pick ?? 0) === 1 && { pick: true }),
+    // Likewise its Open Library ID (2026-12-16), only once it has one.
+    ...(row.ol_work != null && { olWork: String(row.ol_work) }),
   };
 }
 
@@ -114,6 +116,23 @@ export async function insertBook(db: Db, book: LibraryBook): Promise<void> {
     await setOwned(db, book.id, true);
   if (book.pick)
     await db.execute('UPDATE books SET pick = 1 WHERE id = ?', [book.id]);
+  if (book.olWork) await setOlWork(db, book.id, book.olWork);
+}
+
+/**
+ * Keeps a book's Open Library work ID (2026-12-16). `onlyIfNone` is a lookup's: it never
+ * replaces one the book has, from a pick or typed by the reader.
+ */
+export async function setOlWork(
+  db: Db,
+  id: string,
+  olWork: string | null,
+  onlyIfNone = false,
+): Promise<void> {
+  await db.execute(
+    `UPDATE books SET ol_work = ? WHERE id = ?${onlyIfNone ? ' AND ol_work IS NULL' : ''}`,
+    [olWork, id],
+  );
 }
 
 /** Marks a Stoddle pick as the reader's own book (2026-12-03): it counts from now on. */
@@ -213,6 +232,7 @@ export async function updateBook(db: Db, book: LibraryBook): Promise<void> {
      WHERE id = ?`,
     [...rest, id],
   );
+  if (book.olWork !== undefined) await setOlWork(db, book.id, book.olWork);
 }
 
 /** An earlier read of a book, kept when it moves off Finished or Didn't finish. */

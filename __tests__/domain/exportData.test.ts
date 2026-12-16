@@ -65,6 +65,7 @@ const DUNE = book({
   rating: 5,
   review: 'Loved it.\nSaid "again", twice.',
   owned: true,
+  olWork: 'OL893415W',
 });
 const HOBBIT = book({
   id: 'b2',
@@ -300,6 +301,10 @@ describe('Stoddle export', () => {
     const read = readAppExport(text);
     if (!read.ok) throw new Error(read.error);
     expect(read.data.library.books).toEqual(data.library.books);
+    expect(read.data.library.books[0]!.olWork).toBe('OL893415W');
+    // Anything but an Open Library ID is dropped.
+    const bad = readAppExport(text.replace('OL893415W', 'https://evil.example/x'));
+    expect(bad.ok && bad.data.library.books[0]!.olWork).toBeUndefined();
     expect(read.data.library.sessions).toEqual(data.library.sessions);
     expect(read.data.library.words).toEqual(data.library.words);
     expect(read.data.library.readingGoal).toBe(24);
@@ -481,6 +486,7 @@ describe('restoring', () => {
       rating: 5,
       review: 'Loved it.\nSaid "again", twice.',
       owned: true,
+      olWork: 'OL893415W',
     });
     expect(plan.covers['phone-dune']).toBe('data:image/jpeg;base64,AAAA');
     expect(plan.listPlaces).toEqual([

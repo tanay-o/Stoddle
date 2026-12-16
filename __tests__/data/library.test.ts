@@ -5,6 +5,7 @@ import {
   deleteLinksForCircle,
   deleteSessionRow,
   insertBook,
+  setOlWork,
   listBooks,
   listCovers,
   listLinks,
@@ -80,6 +81,21 @@ test('books round-trip, newest first, and finish', async () => {
     status: 'finished',
     finishedAt: 9,
   });
+});
+
+test('a book keeps its Open Library ID; a lookup never replaces one (2026-12-16)', async () => {
+  const db = await migratedMemoryDb();
+  await insertBook(db, { ...book('a', 1), olWork: 'OL45804W' });
+  await insertBook(db, book('b', 2));
+  const byId = async () =>
+    Object.fromEntries((await listBooks(db)).map(b => [b.id, b.olWork]));
+  expect(await byId()).toEqual({ a: 'OL45804W', b: undefined });
+  await setOlWork(db, 'a', 'OL1W', true);
+  await setOlWork(db, 'b', 'OL2W', true);
+  expect(await byId()).toEqual({ a: 'OL45804W', b: 'OL2W' });
+  // The reader's own edit replaces and clears it.
+  await updateBook(db, { ...book('a', 1), olWork: null });
+  expect(await byId()).toEqual({ a: undefined, b: 'OL2W' });
 });
 
 test('the 0.9.2 fields round-trip, and an unknown status reads as Reading', async () => {
