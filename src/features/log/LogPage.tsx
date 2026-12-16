@@ -124,15 +124,6 @@ export function paceLine(
 
 function LogPageBody({ request }: { request: LogPageRequest }) {
   const styles = useStyles();
-  // The first time Log reading opens, its walkthrough explains the disc. Reached here, before the
-  // visit's effect runs: MainTabs' milestone effect would come after this child's.
-  useEffect(() => {
-    useWalkthroughs
-      .getState()
-      .reach('firstSession')
-      .catch(error => console.warn('[walkthroughs]', error));
-  }, []);
-  useWalkthroughVisit('LogPage');
   const { ask, sheet } = useConfirm();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
@@ -213,6 +204,20 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   }
 
   const minimized = useLogPage(state => state.minimized);
+  // The first time Log reading opens, its walkthrough explains the disc, once the page is up and
+  // has landed. Never while it is put away: a draft restored at launch (or by the demo) opens the
+  // page minimized, off screen, and a tip there would hold every tap with its card out of sight.
+  // Reached here, before the visit's effect runs: MainTabs' milestone effect would come after this
+  // child's.
+  const tipWaits = minimized || !landed;
+  useEffect(() => {
+    if (tipWaits) return;
+    useWalkthroughs
+      .getState()
+      .reach('firstSession')
+      .catch(error => console.warn('[walkthroughs]', error));
+  }, [tipWaits]);
+  useWalkthroughVisit('LogPage', { waitFor: tipWaits });
   const holdsRef = useRef<() => boolean>(() => false);
   const editingSession = request.as.mode === 'edit';
   /** Something typed or turned, the timer on this book, or a session brought back after a restart. */

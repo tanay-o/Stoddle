@@ -141,6 +141,51 @@ test('a blocked visit waits, then starts when called again unblocked', async () 
   expect(store().active).toBe('basics');
 });
 
+test('leaving the screen a walkthrough started on drops it unseen; the next visit starts it again', async () => {
+  await store().load(now, tz);
+  store().visit('LogHome', false);
+  await store().next();
+  store().leave('LogHome');
+  expect(store()).toMatchObject({ active: null, step: 0, activeOn: null });
+  expect(store().seen).toEqual([]);
+  store().visit('LogHome', false);
+  expect(store()).toMatchObject({ active: 'basics', step: 0 });
+});
+
+test('a screen that becomes blocked drops its walkthrough, and it starts again when unblocked', async () => {
+  // A Log reading page put away under its tip: the tip would be off screen, holding every tap.
+  await kvSet(
+    db,
+    KV_WALKTHROUGHS,
+    JSON.stringify({ ...NEW_MEMORY, seen: ['basics'], reached: ['firstSession'] }),
+  );
+  await store().load(now, tz);
+  store().visit('LogPage', false);
+  expect(store().active).toBe('firstSession');
+  store().visit('LogPage', true);
+  expect(store().active).toBeNull();
+  expect(store().seen).not.toContain('firstSession');
+  store().visit('LogPage', false);
+  expect(store().active).toBe('firstSession');
+});
+
+test("another screen's leave or block doesn't drop the walkthrough", async () => {
+  await store().load(now, tz);
+  store().visit('LogHome', false);
+  store().leave('MeHome');
+  store().visit('MeHome', true);
+  expect(store().active).toBe('basics');
+});
+
+test('a replay is never dropped by a screen', async () => {
+  await store().load(now, tz);
+  store().visit('MeHome', false);
+  store().replay('events');
+  store().leave('MeHome');
+  store().visit('MeHome', true);
+  expect(store()).toMatchObject({ active: 'events', replaying: true });
+});
+
 test('Reset settings turns tips on and keeps seen', async () => {
   await store().load(now, tz);
   store().visit('LogHome', false);

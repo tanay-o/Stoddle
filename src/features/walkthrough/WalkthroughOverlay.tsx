@@ -37,11 +37,20 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
-import { CARD_MAX_SHARE, TAIL_SIZE, cardPlace, cardWidth } from './cardPlace';
+import {
+  CARD_MAX_SHARE,
+  TAIL_SIZE,
+  cardPlace,
+  cardWidth,
+  clipHole,
+} from './cardPlace';
 import { TARGET_WAIT_MS, useWalkthroughTargets } from './targets';
 import type { Rect, TargetRegistry } from './targets';
 
 const AnimatedRect = Animated.createAnimatedComponent(SvgRect);
+
+/** After this long a step's screen has finished its transition (TAB_FADE, a push, Log reading). */
+const SETTLE_MS = duration.standard + 100;
 
 function targetIds(step: WalkthroughStep): string[] {
   if (step.target === null) return [];
@@ -188,16 +197,27 @@ function Showing({
   const replaying = useWalkthroughs(state => state.replaying);
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const [gaveUp, setGaveUp] = useState(false);
+  // The card as drawn turned out to reach past the window (Larger Text, say): centre it instead.
+  const [outside, setOutside] = useState(false);
   const ids = targetIds(step);
   const idsKey = ids.join(',');
-  const hole = holeOf(registry, ids);
-  const waiting = ids.length > 0 && hole === null;
+  const target = holeOf(registry, ids);
+  const waiting = ids.length > 0 && target === null;
+  // Only the part on screen: a target measured off screen gets no hole and a centred card.
+  const hole = clipHole(target, window);
 
   useEffect(() => registry.subscribe(changed), [registry]);
 
   // Targets on screens are measured again: a list may have scrolled since its layout.
+  // Again once the screen has settled: a target measured while its screen was still sliding or
+  // fading in (a pushed Book, Log reading rising) has moved since.
   useEffect(() => {
-    for (const id of idsKey.split(',')) registry.measurers.get(id)?.();
+    const measure = () => {
+      for (const id of idsKey.split(',')) registry.measurers.get(id)?.();
+    };
+    measure();
+    const timer = setTimeout(measure, SETTLE_MS);
+    return () => clearTimeout(timer);
   }, [registry, idsKey]);
 
   // A target that never shows: an optional step is dropped, any other centres its card.
@@ -241,7 +261,7 @@ function Showing({
   if (!ready) return null;
 
   const last = index === count - 1;
-  const place = cardPlace(hole, window, insets);
+  const place = outside ? null : cardPlace(hole, window, insets);
   const width = place?.width ?? cardWidth(window.width);
   const { next, skip, stopAll } = useWalkthroughs.getState();
   const run = (action: () => Promise<void>) => () => {
@@ -259,6 +279,20 @@ function Showing({
       testID="walkthrough-card"
       accessibilityViewIsModal
       entering={FadeIn.duration(duration.standard)}
+      onLayout={
+        place
+          ? event => {
+              const { x, y, width: w, height: h } = event.nativeEvent.layout;
+              if (
+                x < 0 ||
+                y < 0 ||
+                x + w > window.width + 0.5 ||
+                y + h > window.height + 0.5
+              )
+                setOutside(true);
+            }
+          : undefined
+      }
       style={[
         styles.card,
         { width },

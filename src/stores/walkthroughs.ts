@@ -32,13 +32,19 @@ interface WalkthroughsState extends WalkthroughMemory {
   step: number;
   /** Started from Settings → Help: its last card offers no No more tips. */
   replaying: boolean;
+  /**
+   * The screen whose visit started the one showing, or null for a replay. If that screen goes, or
+   * becomes blocked (a Log reading page put away, say), the walkthrough is dropped unseen and starts
+   * again on the next visit: a tip on a screen nobody sees would hold every tap.
+   */
+  activeOn: WalkthroughScreen | null;
   /** The screen focused now, and whether a walkthrough started during this visit. */
   focus: WalkthroughScreen | null;
   startedThisVisit: boolean;
   load(now: number, timeZone: string): Promise<void>;
   /** A screen is focused (or became unblocked): start the walkthrough due there, if any. */
   visit(screen: WalkthroughScreen, blocked: boolean): void;
-  /** The screen lost focus; its next focus is a new visit. */
+  /** The screen lost focus; its next focus is a new visit, and a walkthrough it started is dropped. */
   leave(screen: WalkthroughScreen): void;
   reach(key: MilestoneKey): Promise<void>;
   next(): Promise<void>;
@@ -67,6 +73,7 @@ const IDLE = {
   active: null,
   step: 0,
   replaying: false,
+  activeOn: null,
 } as const;
 
 export const useWalkthroughs = create<WalkthroughsState>()((set, get) => {
@@ -104,15 +111,28 @@ export const useWalkthroughs = create<WalkthroughsState>()((set, get) => {
       const state = get();
       const fresh = state.focus !== screen;
       if (fresh) set({ focus: screen, startedThisVisit: false });
+      if (blocked && state.active !== null && state.activeOn === screen) {
+        // Its screen can't show it now: it starts again once the screen is unblocked.
+        set({ ...IDLE, startedThisVisit: false });
+        return;
+      }
       if (!state.loaded || state.active !== null) return;
       if (!fresh && state.startedThisVisit) return;
       const due = dueWalkthrough(state, screen, blocked);
       if (due === null) return;
-      set({ active: due, step: 0, replaying: false, startedThisVisit: true });
+      set({
+        active: due,
+        step: 0,
+        replaying: false,
+        activeOn: screen,
+        startedThisVisit: true,
+      });
     },
 
     leave(screen) {
-      if (get().focus === screen) set({ focus: null, startedThisVisit: false });
+      const { focus, active, activeOn } = get();
+      if (active !== null && activeOn === screen) set({ ...IDLE });
+      if (focus === screen) set({ focus: null, startedThisVisit: false });
     },
 
     async reach(key) {
@@ -143,7 +163,7 @@ export const useWalkthroughs = create<WalkthroughsState>()((set, get) => {
     },
 
     replay(id) {
-      set({ active: id, step: 0, replaying: true });
+      set({ active: id, step: 0, replaying: true, activeOn: null });
     },
 
     async setShowTips(on) {

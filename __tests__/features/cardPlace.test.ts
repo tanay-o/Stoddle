@@ -3,7 +3,9 @@ import {
   CARD_GAP,
   CARD_MAX_SHARE,
   CARD_MAX_WIDTH,
+  CARD_MIN_HEIGHT,
   cardPlace,
+  clipHole,
 } from '../../src/features/walkthrough/cardPlace';
 import { radius, spacing } from '../../src/ui/theme';
 
@@ -113,4 +115,51 @@ test('little room on both sides picks the roomier one', () => {
     INSETS,
   );
   expect(below?.side).toBe('below');
+});
+
+test('a hole below the window centres the card (the demo froze the app)', () => {
+  // Log reading's disc, on the page the demo puts away: slid a window's height down.
+  const hole = { x: 40, y: 400 + WINDOW.height, width: 310, height: 310 };
+  expect(clipHole(hole, WINDOW)).toBeNull();
+  expect(cardPlace(hole, WINDOW, INSETS)).toBeNull();
+});
+
+test('a hole above the window, or off its side, centres the card', () => {
+  expect(cardPlace({ x: 8, y: -900, width: 374, height: 200 }, WINDOW, INSETS)).toBeNull();
+  expect(cardPlace({ x: 400, y: 200, width: 300, height: 100 }, WINDOW, INSETS)).toBeNull();
+});
+
+test('a hole partly off screen is clipped to the window', () => {
+  // A row whose bottom half is below the fold.
+  const hole = { x: 8, y: 700, width: 374, height: 300 };
+  expect(clipHole(hole, WINDOW)).toEqual({ x: 8, y: 700, width: 374, height: 144 });
+  const place = cardPlace(hole, WINDOW, INSETS);
+  expect(place?.side).toBe('above');
+  expect(place?.bottom).toBe(WINDOW.height - 700 + CARD_GAP);
+});
+
+test('wherever the hole is, a placed card is inside the window', () => {
+  for (const window of [WINDOW, { width: 375, height: 667 }]) {
+    for (let y = -1200; y <= 1600; y += 37) {
+      for (const height of [20, 120, 400, 900]) {
+        for (const x of [-500, -8, 40, 200, 380, 700]) {
+          const place = cardPlace({ x, y, width: 120, height }, window, INSETS);
+          if (!place) continue;
+          const top =
+            place.side === 'below'
+              ? place.top!
+              : window.height - place.bottom! - place.maxHeight;
+          const bottom =
+            place.side === 'below'
+              ? place.top! + place.maxHeight
+              : window.height - place.bottom!;
+          expect(top).toBeGreaterThanOrEqual(0);
+          expect(bottom).toBeLessThanOrEqual(window.height);
+          expect(place.maxHeight).toBeGreaterThanOrEqual(CARD_MIN_HEIGHT);
+          expect(place.left).toBeGreaterThanOrEqual(0);
+          expect(place.left + place.width).toBeLessThanOrEqual(window.width);
+        }
+      }
+    }
+  }
 });
