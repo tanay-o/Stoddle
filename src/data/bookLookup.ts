@@ -455,9 +455,14 @@ async function fetchCoverOnce(
         if (blob.size > MAX_COVER_BYTES) return { missing: true };
         if (blob.size === 0)
           return { failed: new LookupError('server', 'An empty cover') };
+        // Android's blobs carry no type, so its reader says `application/octet-stream`: the image's
+        // type comes from the answer's content type, checked above, on both platforms.
+        const kind = /^image\/png/.test(type) ? 'png' : 'jpeg';
         const uri = await dataUri(blob);
-        return /^data:image\/(jpeg|png);base64,/.test(uri)
-          ? { image: uri }
+        const at = uri.indexOf(';base64,');
+        const body = at === -1 ? '' : uri.slice(at + ';base64,'.length);
+        return uri.startsWith('data:') && body
+          ? { image: `data:image/${kind};base64,${body}` }
           : { failed: new LookupError('server', 'An unreadable cover') };
       },
       false,
