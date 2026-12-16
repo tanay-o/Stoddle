@@ -45,6 +45,13 @@ GENRES = [
     'Science', 'Philosophy', 'Self-help', 'Business', 'Travel',
 ]
 
+# Works no title or author check can find, set by hand from Open Library's own search results.
+# Each is listed in the report. Key: (genre, rank) in docs/picks/source.md.
+OVERRIDES = {
+    # Filed as Братья Карамазовы by Фёдор Достоевский, 394 editions.
+    ('Classics', 2): 'OL10432709W',
+}
+
 LINE = re.compile(
     r'^(\d+)\. \*\*(.+?)\*\* — (.+?)(?: \*\(.+?\)\*)? \| ISBN: `([0-9X]+)` \| OLID: `(OL\d+W)`'
 )
@@ -131,6 +138,12 @@ def same_title(a, b):
     return bool(a) and bool(b) and (a == b or a.startswith(b + ' ') or b.startswith(a + ' '))
 
 
+def exact_first(title, docs):
+    """Docs with exactly the title, if any; else those whose title only starts with it."""
+    exact = [d for d in docs if title_key(d.get('title', '')) == title_key(title)]
+    return exact or docs
+
+
 def same_author(names, author_names):
     found = set()
     for name in author_names or []:
@@ -139,27 +152,65 @@ def same_author(names, author_names):
     return bool(names & found)
 
 
+FIELDS = 'key,title,author_name,cover_i,edition_count,number_of_pages_median'
+
+
+def short_title(title):
+    return re.sub(r'\(.*?\)', '', title).split(':')[0].strip()
+
+
+def loose_author(names, author_names):
+    """Transliterations differ (Dostoevsky, Dostoyevsky): the first four letters of a surname."""
+    found = {w[:4] for name in author_names or [] for w in plain(name) if len(w) >= 4}
+    return any(n[:4] in found for n in names if len(n) >= 4)
+
+
 def find_work(entry):
     """The work for an entry: (work id, search doc or None, how it was found) or (None, None, why)."""
+    override = OVERRIDES.get((entry['genre'], entry['rank']))
+    if override:
+        query = urllib.parse.urlencode({'q': f'key:/works/{override}', 'limit': 1, 'fields': FIELDS})
+        docs = (get(f'/search.json?{query}') or {}).get('docs', [])
+        return override, (docs[0] if docs else None), 'set by hand'
+    names = surnames(entry['author'])
     query = urllib.parse.urlencode({
-        'title': re.sub(r'\(.*?\)', '', entry['title']).strip(),
+        'title': short_title(entry['title']),
         'author': re.sub(r'\(.*?\)', '', entry['author']).split('&')[0].strip(),
         'limit': 10,
-        'fields': 'key,title,author_name,cover_i,edition_count,number_of_pages_median',
+        'fields': FIELDS,
     })
     docs = (get(f'/search.json?{query}') or {}).get('docs', [])
-    names = surnames(entry['author'])
     matches = [
         d for d in docs
         if same_title(entry['title'], d.get('title', '')) and same_author(names, d.get('author_name'))
     ]
+    matches = exact_first(entry['title'], matches)
+    strict = bool(matches)
+    if not matches:
+        # By the title alone, the author checked loosely.
+        query = urllib.parse.urlencode({'q': short_title(entry['title']), 'limit': 20, 'fields': FIELDS})
+        docs = (get(f'/search.json?{query}') or {}).get('docs', [])
+        matches = [
+            d for d in docs
+            if same_title(entry['title'], d.get('title', '')) and loose_author(names, d.get('author_name'))
+        ]
+        matches = exact_first(entry['title'], matches)
     listed = f"/works/{entry['olid']}"
-    for d in matches:
-        if d['key'] == listed:
-            return entry['olid'], d, 'listed'
-    if matches:
-        best = max(matches, key=lambda d: d.get('edition_count') or 0)
-        return best['key'].split('/')[-1], best, 'searched'
+    # The list's own work competes too when its author matches, whatever its title: Open Library
+    # may file it under another title (Philosopher's Stone for Sorcerer's Stone).
+    query = urllib.parse.urlencode({'q': f'key:{listed}', 'limit': 1, 'fields': FIELDS})
+    own = [
+        d for d in (get(f'/search.json?{query}') or {}).get('docs', [])
+        if d.get('key') == listed and loose_author(names, d.get('author_name'))
+    ]
+    pool = {d['key']: d for d in matches + own}
+    if pool:
+        best = max(pool.values(), key=lambda d: d.get('edition_count') or 0)
+        if best['key'] == listed:
+            how = 'listed' if strict or listed in {d['key'] for d in matches} else 'listed (other title)'
+        else:
+            how = 'searched' if strict else 'searched by title only'
+        return best['key'].split('/')[-1], best, how
     work = get(f'{listed}.json')
     if work and same_title(entry['title'], work.get('title', '')):
         return entry['olid'], None, 'listed (search found nothing)'
@@ -176,25 +227,55 @@ def is_english(edition):
     return not langs or '/languages/eng' in langs
 
 
+def to_isbn13(isbn10):
+    core = '978' + isbn10[:9]
+    total = sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(core))
+    return core + str((10 - total % 10) % 10)
+
+
+def isbn13_of(edition):
+    for i in edition.get('isbn_13') or []:
+        i = i.replace('-', '')
+        if len(i) == 13 and i.startswith(('978', '979')) and i.isdigit():
+            return i
+    for i in edition.get('isbn_10') or []:
+        i = i.replace('-', '').upper()
+        if len(i) == 10 and i[:9].isdigit():
+            return to_isbn13(i)
+    return None
+
+
+def editions_of(work_id):
+    """The work's editions already asked for, for pages and covers when the chosen edition has none."""
+    for limit in (1000, 100):
+        path = f'/works/{work_id}/editions.json?limit={limit}'
+        cached = os.path.join(CACHE, re.sub(r'[^A-Za-z0-9]+', '_', path)[:180] + '.json')
+        if os.path.exists(cached):
+            return (get(path) or {}).get('entries', [])
+    return (get(f'/works/{work_id}/editions.json?limit=100') or {}).get('entries', [])
+
+
 def pick_edition(entry, work_id):
     """The edition to bundle: (isbn, edition, how)."""
     edition = get(f"/isbn/{entry['isbn']}.json")
     if edition and any(w.get('key') == f'/works/{work_id}' for w in edition.get('works') or []):
         return entry['isbn'], edition, 'listed'
+    def candidates(editions):
+        return [e for e in editions if is_print(e) and is_english(e) and isbn13_of(e)]
+
     editions = (get(f'/works/{work_id}/editions.json?limit=100') or {}).get('entries', [])
-    candidates = [
-        e for e in editions
-        if is_print(e) and is_english(e)
-        and any(i.startswith(('978', '979')) and len(i) == 13 for i in e.get('isbn_13') or [])
-    ]
+    found = candidates(editions)
+    if not found:
+        editions = (get(f'/works/{work_id}/editions.json?limit=1000') or {}).get('entries', [])
+        found = candidates(editions)
 
     def score(e):
         return (bool(e.get('covers') and e['covers'][0] > 0), bool(e.get('number_of_pages')))
 
-    if not candidates:
-        return None, None, 'no English print ISBN-13 on Open Library'
-    best = max(candidates, key=score)
-    isbn = next(i for i in best['isbn_13'] if i.startswith(('978', '979')) and len(i) == 13)
+    if not found:
+        return None, None, 'no English print ISBN on Open Library'
+    best = max(found, key=score)
+    isbn = isbn13_of(best)
     why = 'listed ISBN is another work' if edition else 'listed ISBN not on Open Library'
     return isbn, best, why
 
@@ -223,7 +304,7 @@ def ts_string(text):
 def main():
     entries = parse()
     print(f'{len(entries)} entries, as {USER_AGENT}', file=sys.stderr)
-    resolved, problems, changes = [], [], []
+    resolved, problems, changes, doubts = [], [], [], []
     for n, entry in enumerate(entries, 1):
         label = f"{entry['genre']} #{entry['rank']} {entry['title']} — {entry['author']}"
         print(f'[{n}/{len(entries)}] {label}', file=sys.stderr)
@@ -241,7 +322,17 @@ def main():
             work = get(f'/works/{work_id}.json') or {}
             work_covers = [c for c in work.get('covers') or [] if c and c > 0]
             cover = work_covers[0] if work_covers else None
+        others = None
+        if not cover:
+            others = editions_of(work_id)
+            any_covers = [c for e in others for c in (e.get('covers') or []) if c and c > 0]
+            cover = any_covers[0] if any_covers else None
         pages = edition.get('number_of_pages') or (doc or {}).get('number_of_pages_median')
+        if not pages:
+            others = others if others is not None else editions_of(work_id)
+            counts = sorted(e['number_of_pages'] for e in others
+                            if isinstance(e.get('number_of_pages'), int) and e['number_of_pages'] > 0)
+            pages = counts[len(counts) // 2] if counts else None
         if not cover or not pages:
             problems.append((entry, 'no cover' if not cover else 'no page count'))
             continue
@@ -252,6 +343,9 @@ def main():
             notes.append(f"ISBN {entry['isbn']} → {isbn} ({isbn_how})")
         if notes:
             changes.append((entry, '; '.join(notes)))
+        editions = (doc or {}).get('edition_count') or 0
+        if 'title only' in how or 'other title' in how or 'by hand' in how or editions < 10:
+            doubts.append((entry, f'{work_id}, {editions} editions, {pages} pages ({how})'))
         resolved.append({**entry, 'workId': work_id, 'isbn': isbn, 'coverId': cover, 'pages': pages})
 
     with open(CATALOG, 'w', encoding='utf-8') as f:
@@ -277,6 +371,13 @@ def main():
         for entry, why in problems or []:
             f.write(f"- {entry['genre']} #{entry['rank']}: *{entry['title']}* — {entry['author']}: {why}\n")
         if not problems:
+            f.write('None.\n')
+        f.write('\n## Worth a look\n\nFound by title alone (the author spelled otherwise), or a work with fewer than ')
+        f.write('10 editions, which may be a minor copy rather than the main work. ')
+        f.write('Check each on openlibrary.org/works/<ID>.\n\n')
+        for entry, why in doubts:
+            f.write(f"- {entry['genre']} #{entry['rank']}: *{entry['title']}* — {entry['author']}: {why}\n")
+        if not doubts:
             f.write('None.\n')
         f.write('\n## Corrected\n\n')
         for entry, why in changes:
