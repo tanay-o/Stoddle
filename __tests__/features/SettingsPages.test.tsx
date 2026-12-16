@@ -461,30 +461,19 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
     missing: 1,
     left: 2,
   }));
-  const bringBackCovers = jest.fn(async () => ({
-    kind: 'done' as const,
-    fetched: 2,
-    missing: 0,
-    left: 0,
-  }));
   beforeEach(() => {
     useAppearance.setState({ internet: 'always' });
     useLibrary.setState({
       books: books as never,
       covers: { a: 'data:image/jpeg;base64,A' },
-      coversTakenOff: 0,
-      coversTakenOffIds: [],
       coverOutcomes: {},
       retryMissingCovers,
-      bringBackCovers,
     });
   });
   afterEach(() =>
     useLibrary.setState({
       books: [],
       covers: {},
-      coversTakenOff: 0,
-      coversTakenOffIds: [],
       coverOutcomes: {},
     }),
   );
@@ -497,22 +486,21 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
   test('counts every book, picks too, and lists each binding with why', async () => {
     useLibrary.setState({
       coverOutcomes: { b: 'notFound', p: 'unreachable' },
-      coversTakenOff: 1,
-      coversTakenOffIds: ['c'],
     });
     await show(CoversScreen);
-    // With a cover 1, still a binding 3 (the pick too), and 1 cover taken off.
-    expect(screen.getAllByText('1')).toHaveLength(2);
+    // With a cover 1, still a binding 3 (the pick too).
+    expect(screen.getByText('1')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
     expect(
-      screen.getByText('Open Library has no cover for its ISBN yet. Stoddle looks again tomorrow.'),
+      screen.getByText('Open Library has no cover for this book yet. Stoddle looks again tomorrow.'),
     ).toBeTruthy();
-    expect(screen.getByText('You took its cover off.')).toBeTruthy();
     expect(
       screen.getByText(
-        "Open Library couldn't be reached. Stoddle keeps trying.",
+        "Open Library was slow or couldn't be reached. Stoddle keeps trying.",
       ),
     ).toBeTruthy();
+    // No way to take covers off for good any more (2026-12-16).
+    expect(screen.queryByText('Bring back removed covers')).toBeNull();
     expect(screen.getByText('Pick')).toBeTruthy();
     expect(screen.queryByText('Alpha')).toBeNull();
   });
@@ -549,21 +537,4 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
     ).toBeTruthy();
   });
 
-  test('Bring back removed covers shows only with one taken off, and asks first', async () => {
-    useLibrary.setState({ coversTakenOff: 2, coversTakenOffIds: ['b', 'c'] });
-    await show(CoversScreen);
-    await press('Bring back removed covers');
-    expect(bringBackCovers).not.toHaveBeenCalled();
-    expect(
-      screen.getByText(/2 covers you took off will be looked up/),
-    ).toBeTruthy();
-    await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: 'Bring Back' })),
-    );
-    await act(() => new Promise<void>(done => setTimeout(done, 0)));
-    expect(bringBackCovers).toHaveBeenCalled();
-    expect(
-      screen.getByText('2 covers found. Every book has a cover.'),
-    ).toBeTruthy();
-  });
 });

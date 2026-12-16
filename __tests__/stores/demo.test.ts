@@ -14,7 +14,6 @@ import {
   demoNotificationsAdded,
   demoMessagesAdded,
   KV_DEMO_MESSAGES,
-  KV_DEMO_COVERS,
   KV_DEMO_LOANS,
   KV_DEMO_LOG_DRAFT,
   KV_DEMO_NOTES,
@@ -356,37 +355,6 @@ test('the demo leaves a reading session waiting on the dial, once, and never ove
   await kvSet(db, KV_LOG_DRAFT, JSON.stringify(mine));
   await addDemoMessages();
   expect(parseDraft(await kvGet(db, KV_LOG_DRAFT))?.thought).toBe('My own');
-  expect(await demoMessagesAdded()).toBe(true);
-});
-
-test('the demo takes the cover off its Ulysses once, for Settings → Covers (2026-12-05)', async () => {
-  await addDemoCircles();
-  const ulysses = () =>
-    useLibrary.getState().books.find(b => b.title === 'Ulysses')!;
-  expect(useLibrary.getState().coversTakenOff).toBe(1);
-  expect(useLibrary.getState().covers[ulysses().id]).toBeUndefined();
-  // Brought back, it stays back: the demo doesn't take it off again.
-  await useLibrary
-    .getState()
-    .editBook(
-      ulysses().id,
-      {
-        title: 'Ulysses',
-        author: 'James Joyce',
-        totalPages: 783,
-        binding: null,
-      },
-      'data:image/jpeg;base64,BACK',
-    );
-  await addDemoMessages();
-  expect(useLibrary.getState().covers[ulysses().id]).toBe(
-    'data:image/jpeg;base64,BACK',
-  );
-  // A phone that ran the demo before this was part of it gets it once.
-  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_COVERS]);
-  expect(await demoMessagesAdded()).toBe(false);
-  await addDemoMessages();
-  expect(useLibrary.getState().coversTakenOff).toBe(1);
   expect(await demoMessagesAdded()).toBe(true);
 });
 

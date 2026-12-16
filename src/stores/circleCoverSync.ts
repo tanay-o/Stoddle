@@ -88,6 +88,14 @@ export const ASK_AGAIN_MS = 60_000;
 const asked = new Map<string, number>();
 /** `circle/hash` → the books waiting for those bytes, while a request is out. */
 const waiting = new Map<string, Set<string>>();
+/** `circle/hash` → when its request went out. */
+const waitingSince = new Map<string, number>();
+
+/**
+ * How long a request may go unanswered before the next holder is asked, or Open Library fills in
+ * (2026-12-16). The SDK answers every request, with a timeout at worst: this is in case it can't.
+ */
+export const UNANSWERED_MS = 120_000;
 /** `circle/book`: every holder was asked and none answered; Open Library may fill in meanwhile. */
 const failed = new Set<string>();
 /** Members in range now, asked first. */
@@ -100,6 +108,7 @@ const dirty = new Set<string>();
 export function resetCoverRequests(): void {
   asked.clear();
   waiting.clear();
+  waitingSince.clear();
   failed.clear();
   nearby.clear();
   running.clear();
@@ -246,10 +255,12 @@ async function request(
     }
     const want = `${circle}/${winner.hash}`;
     const out = waiting.get(want);
-    if (out) {
+    if (out && now - (waitingSince.get(want) ?? now) < UNANSWERED_MS) {
       out.add(book); // a request is out for these bytes already
       continue;
     }
+    // Never answered: asked again, of the next holder, or Open Library fills in.
+    waiting.delete(want);
     const holder = holdersOf(holds, book, winner.hash, me, nearby).find(
       h => (asked.get(`${want}/${h}`) ?? 0) + ASK_AGAIN_MS <= now,
     );
@@ -258,7 +269,8 @@ async function request(
       continue;
     }
     asked.set(`${want}/${holder}`, now);
-    waiting.set(want, new Set([book]));
+    waiting.set(want, new Set([...(out ?? []), book]));
+    waitingSince.set(want, now);
     await mesh.fetchAttachmentFrom(circle, holder, winner.hash).catch(error => {
       console.warn('[circle] cover request', error);
       waiting.delete(want);

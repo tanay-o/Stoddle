@@ -11,7 +11,6 @@ import { listCircleIds } from '../data/circles';
 import { kvGet, kvSet } from '../data/kv';
 import {
   deleteBook,
-  deleteCover,
   deleteLink,
   deleteLinksForCircle,
   deleteRead,
@@ -21,10 +20,6 @@ import {
   setOlWork,
   listBooks,
   listCovers,
-  listRemovedCovers,
-  clearAllCoversRemoved,
-  clearCoverRemoved,
-  markCoverRemoved,
   listDetails,
   listLinks,
   listReads,
@@ -39,6 +34,7 @@ import {
   listPickCovers,
   putPickCover,
   removePicks as removePickRows,
+  nextCover,
   wearKeptCovers,
 } from '../data/library';
 import type { BookLink, StoredSession } from '../data/library';
@@ -138,10 +134,6 @@ interface LibraryState {
   covers: Record<string, string>;
   /** What Get details found, by book id. Kept on this phone only. */
   details: Record<string, BookDetails>;
-  /** How many covers the reader took off on purpose (Settings → Covers). */
-  coversTakenOff: number;
-  /** Which books' covers the reader took off (Settings → Covers lists them, 2026-12-15). */
-  coversTakenOffIds: string[];
   /**
    * What this launch's last cover lookup did for a book still on its binding (2026-12-15): Open
    * Library had none, or couldn't be reached. Settings → Covers says so under the book.
@@ -163,14 +155,18 @@ interface LibraryState {
   >;
   /**
    * Edits a book's title, author, page count and binding (`editBook`), and its cover: a new
-   * image, null to wear the binding again, or left out to keep it. Nothing else changes, and a
-   * circle's own book stays as its admins set it.
+   * image, null to take the one it wears off, or left out to keep it. Nothing else changes, and a
+   * circle's own book stays as its admins set it. A book never goes back to its binding
+   * (2026-12-16): a cover taken off makes way for the next one the phone holds, else one looked
+   * up online; with none, it stays on and `coverKept` says so.
    */
   editBook(
     id: string,
     edit: BookEdit,
     cover?: string | null,
-  ): Promise<{ ok: true } | { ok: false; errors: BookEditError[] }>;
+  ): Promise<
+    { ok: true; coverKept?: true } | { ok: false; errors: BookEditError[] }
+  >;
   /**
    * After Edit book changed a book's ISBN (2026-12-16): unless Internet is Never or the phone is
    * offline, its details and editions are looked up again by the new ISBN, and with
@@ -255,11 +251,6 @@ interface LibraryState {
    * every coverless book up now. Sends nothing with Internet set to Never, or offline.
    */
   retryMissingCovers(): Promise<CoverRetry>;
-  /**
-   * Bring back removed covers (2026-12-05): forgets which covers the reader took off, then looks
-   * those books up with the rest, as `retryMissingCovers`.
-   */
-  bringBackCovers(): Promise<CoverRetry>;
   /** Removes the picks the reader hasn't touched; returns how many. */
   removePicks(): Promise<number>;
   /**
@@ -301,8 +292,6 @@ const EMPTY = {
   goal: null,
   covers: {},
   details: {},
-  coversTakenOff: 0,
-  coversTakenOffIds: [],
   coverOutcomes: {},
   selectedId: null,
   loaded: false,
@@ -326,11 +315,6 @@ export const KV_COVER_MISSES = 'covers.notFound';
  */
 const coverMisses = new Map<string, number>();
 let missesLoaded: Promise<void> | null = null;
-/**
- * Covers the reader took off on purpose: never fetched back (kept in `covers_removed` since
- * 2026-12-05, read at each refresh).
- */
-const takenOffCovers = new Set<string>();
 /** What the import fill did: books filled, lookups that failed, and books left for later. */
 export interface FillResult {
   filled: number;
@@ -361,12 +345,18 @@ export function importContext(state: {
   return { reads: state.reads, pagesRead };
 }
 
-/** Failures that end a cover run: every book after would fail the same way, or make it worse. */
+/**
+ * Failures that end a cover run: every book after would fail the same way, or make it worse. A
+ * book that was too slow, or whose cover failed, is marked and the run goes on to the next
+ * (2026-12-16): one slow book never holds up the rest.
+ */
 const ENDS_COVER_RUN: ReadonlySet<LookupFailure> = new Set<LookupFailure>([
   'busy',
   'offline',
-  'timeout',
 ]);
+
+/** This many books in a row too slow or out of reach end the run: Open Library is down. */
+export const COVER_RUN_FAILURES_IN_ROW = 3;
 
 /**
  * While Open Library couldn't be reached for some book and the app is open, the sweep runs again
@@ -413,10 +403,7 @@ const TRIED_AGAIN: ReadonlySet<CoverOutcome | undefined> = new Set<
 function unreachableLeft(): boolean {
   const { books, covers, coverOutcomes } = useLibrary.getState();
   return books.some(
-    book =>
-      !covers[book.id] &&
-      !takenOffCovers.has(book.id) &&
-      TRIED_AGAIN.has(coverOutcomes[book.id]),
+    book => !covers[book.id] && TRIED_AGAIN.has(coverOutcomes[book.id]),
   );
 }
 
@@ -588,7 +575,10 @@ async function coversByBatch(books: readonly LibraryBook[]): Promise<number> {
     for (const book of batch) {
       const coverId = found[isbnOf(book)!]?.coverId;
       if (!coverId) continue;
-      const image = await bookLookup().cover(coverId);
+      // One that fails to download goes the usual way next, and is marked there.
+      const image = await bookLookup()
+        .cover(coverId)
+        .catch(() => null);
       if (image && (await keepFoundCover(book.id, image))) {
         forgetCoverMiss(book.id);
         fetched++;
@@ -598,17 +588,20 @@ async function coversByBatch(books: readonly LibraryBook[]): Promise<number> {
   return fetched;
 }
 
-/** The books the cover run looks for now, in its order. */
+/**
+ * The books the cover run looks for now, in its order: books not tried yet first, then those Open
+ * Library was slow for or couldn't be reached for (2026-12-16), so a slow book never holds up the
+ * rest.
+ */
 function coverQueue(now: number): LibraryBook[] {
-  const { books, covers } = useLibrary.getState();
-  return coverOrder(
+  const { books, covers, coverOutcomes } = useLibrary.getState();
+  const queue = coverOrder(
     books.filter(
-      book =>
-        !covers[book.id] &&
-        !takenOffCovers.has(book.id) &&
-        !coverPaused(coverMisses.get(book.id), now),
+      book => !covers[book.id] && !coverPaused(coverMisses.get(book.id), now),
     ),
   );
+  const again = (book: LibraryBook) => TRIED_AGAIN.has(coverOutcomes[book.id]);
+  return [...queue.filter(b => !again(b)), ...queue.filter(again)];
 }
 
 async function runCovers(): Promise<{ fetched: number; missing: number }> {
@@ -618,6 +611,8 @@ async function runCovers(): Promise<{ fetched: number; missing: number }> {
   let epoch = coverEpoch;
   /** Books this run has had an answer for. */
   const done = new Set<string>();
+  /** Books in a row too slow or out of reach. */
+  let failedInRow = 0;
   const progress = trackProgress('covers');
   try {
     // An import's fill gets the same covers: asking twice would only make Open Library busy.
@@ -659,11 +654,14 @@ async function runCovers(): Promise<{ fetched: number; missing: number }> {
         const failure = toLookupError(error);
         markCover(book.id, failedOutcome(failure));
         // Only covers by ISBN are held: the search goes on for the books after (2026-12-16).
-        if (failure.busy === 'isbnLimit') continue;
-        // Busy, too slow or no network would fail the rest too: they wait for the next try.
+        if (failure.kind === 'busy' && failure.busy === 'isbnLimit') continue;
+        // Busy or offline would fail the rest too: they wait for the next try.
         if (ENDS_COVER_RUN.has(failure.kind)) break;
+        // A slow book goes on to the next; several in a row mean Open Library is down.
+        if (++failedInRow >= COVER_RUN_FAILURES_IN_ROW) break;
         continue;
       }
+      failedInRow = 0;
       done.add(book.id);
       if (image) {
         if (await keepFoundCover(book.id, image)) fetched++;
@@ -747,7 +745,10 @@ async function fillAll(
         // The cover by its id: Open Library sets no limit on those. Shown as soon as it comes
         // (2026-12-16), not at the next refresh.
         if (hit.coverId && !useLibrary.getState().covers[book.id]) {
-          const cover = await bookLookup().cover(hit.coverId);
+          // One that fails to download is left to the cover run.
+          const cover = await bookLookup()
+            .cover(hit.coverId)
+            .catch(() => null);
           if (cover && (await keepFoundCover(book.id, cover))) changed = true;
         }
         if (changed) filled++;
@@ -791,6 +792,52 @@ async function retryCovers(): Promise<CoverRetry> {
     missing: found.missing,
     left: bindingsLeft(),
   };
+}
+
+/** How many of a book's edition covers a removed cover's replacement is looked for among. */
+const OTHER_COVER_TRIES = 10;
+
+/**
+ * A cover for `book` other than `worn`, from Open Library (2026-12-16): its editions' covers in
+ * turn, then the usual lookup. Null when lookups aren't allowed, the phone is offline, or none
+ * differs. Never throws.
+ */
+async function otherCoverOnline(
+  book: LibraryBook,
+  worn: string,
+): Promise<string | null> {
+  if (!coversAllowed(useAppearance.getState().internet)) return null;
+  const lookup = bookLookup();
+  if (!(await lookup.online().catch(() => false))) return null;
+  const query = {
+    isbn: book.isbn ?? isbnOfImport(book),
+    title: book.title,
+    author: book.author,
+    olWork: book.olWork ?? null,
+  };
+  try {
+    const editions = await lookup.editions(query).catch(() => []);
+    for (const edition of editions.slice(0, OTHER_COVER_TRIES)) {
+      const image = await lookup.cover(edition.coverId).catch(() => null);
+      if (image && image !== worn) return image;
+    }
+    const found = await lookup.coverFor(query);
+    return found && found !== worn ? found : null;
+  } catch (error) {
+    console.warn('[covers]', error);
+    return null;
+  }
+}
+
+/**
+ * Dresses every book on its binding from a cover the phone already holds (`wearKeptCovers`), and
+ * shows them at once (2026-12-16): after a circle's cover arrives, say. Sends nothing.
+ */
+export async function dressBindings(): Promise<number> {
+  const database = await db();
+  const dressed = await wearKeptCovers(database);
+  if (dressed > 0) useLibrary.setState({ covers: await listCovers(database) });
+  return dressed;
 }
 
 /** Keeps a found cover unless the book is gone or already wears one; true when it was kept. */
@@ -909,7 +956,6 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       details,
       saved,
       goal,
-      removed,
     ] = await Promise.all([
       listBooks(database),
       listSessions(database),
@@ -919,10 +965,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       listDetails(database),
       kvGet(database, KV_LIBRARY_SELECTED),
       kvGet(database, KV_READING_GOAL),
-      listRemovedCovers(database),
     ]);
-    takenOffCovers.clear();
-    for (const id of removed) takenOffCovers.add(id);
     set(state => ({
       books,
       sessions,
@@ -931,8 +974,6 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       goal: goal ? Number(goal) || null : null,
       covers,
       details,
-      coversTakenOff: removed.size,
-      coversTakenOffIds: [...removed],
       selectedId: pickSelected(books, state.selectedId ?? saved),
       loaded: true,
     }));
@@ -1024,18 +1065,24 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       (edited.olWork ?? null) !== (book.olWork ?? null)
     )
       forgetCoverMiss(id);
+    let coverKept = false;
     if (cover === null) {
-      await deleteCover(database, id);
-      // Taken off on purpose: never looked for again (2026-12-05), until a cover is set.
-      await markCoverRemoved(database, id);
-      takenOffCovers.add(id);
+      // Never back to the binding (2026-12-16): the next cover the phone holds goes on, else one
+      // looked up online; with none, this one stays.
+      const worn = get().covers[id];
+      if (worn) {
+        const next =
+          (await nextCover(database, id, worn)) ??
+          (await otherCoverOnline(edited, worn));
+        if (next && get().books.some(b => b.id === id))
+          await putCover(database, id, next);
+        else coverKept = true;
+      }
     } else if (cover !== undefined) {
       await putCover(database, id, cover);
-      await clearCoverRemoved(database, id);
-      takenOffCovers.delete(id);
     }
     await get().refresh();
-    return { ok: true };
+    return coverKept ? { ok: true, coverKept: true } : { ok: true };
   },
 
   async isbnChanged(id, replaceCover, byWork = false) {
@@ -1199,12 +1246,6 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     return retryCovers();
   },
 
-  async bringBackCovers() {
-    await clearAllCoversRemoved(await db());
-    takenOffCovers.clear();
-    set({ coversTakenOff: 0, coversTakenOffIds: [] });
-    return retryCovers();
-  },
 
   async removePicks() {
     const removed = await removePickRows(await db());
@@ -1271,25 +1312,39 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       olWork: book.olWork ?? null,
     };
     // The editions list comes with the details, in the same allowed lookup. Losing it only
-    // leaves the old list (or no locked cards) in place.
-    const [found, editions] = await Promise.all([
+    // leaves the old list (or no locked cards) in place; losing the details keeps the editions
+    // and the cover they give (2026-12-16).
+    const [asked, listed] = await Promise.allSettled([
       bookLookup().details(query),
-      Promise.resolve()
-        .then(() => bookLookup().editions(query))
-        .catch(() => null),
+      Promise.resolve().then(() => bookLookup().editions(query)),
     ]);
+    const editions = listed.status === 'fulfilled' ? listed.value : null;
     if (editions && editions.length > 0 && get().books.some(b => b.id === id)) {
       await putEditions(await db(), id, editions, Date.now());
       await useUnlocks.getState().refresh();
     }
-    // A book with no cover gets the work's, or else its first edition's, in the same lookup.
-    const coverId = found?.coverId ?? editions?.[0]?.coverId ?? null;
-    if (coverId && !get().covers[id]) {
+    // A book with no cover gets the work's, or else each edition's in turn until one downloads,
+    // in the same lookup (2026-12-16).
+    const coverIds = [
+      ...(asked.status === 'fulfilled' && asked.value?.coverId
+        ? [asked.value.coverId]
+        : []),
+      ...(editions ?? []).map(e => e.coverId),
+    ];
+    let failed = 0;
+    for (const coverId of new Set(coverIds)) {
+      // Two that fail to download leave the rest to the cover run.
+      if (get().covers[id] || failed >= 2) break;
       const image = await Promise.resolve()
         .then(() => bookLookup().cover(coverId))
-        .catch(() => null);
+        .catch(() => {
+          failed++;
+          return null;
+        });
       if (image) await keepFoundCover(id, image);
     }
+    if (asked.status === 'rejected') throw asked.reason;
+    const found = asked.value;
     if (!found) return false;
     // The book may have been removed while the lookup ran.
     if (!get().books.some(b => b.id === id)) return false;
@@ -1324,7 +1379,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     const circleCover = (await listCircleCovers(database, circleId))[
       circleBook.id
     ];
-    if (circleCover && !get().covers[id] && !takenOffCovers.has(id))
+    if (circleCover && !get().covers[id])
       await putCover(database, id, circleCover.image);
     await get().refresh();
     // A book you read in a circle is on Reading now, wherever it sat in the library before. A

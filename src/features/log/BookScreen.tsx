@@ -172,11 +172,7 @@ export function BookScreen({ route, navigation }: Props) {
   const bindingWhy = useLibrary(state => {
     const shown = state.books.find(b => b.id === id);
     if (!shown || state.covers[id]) return null;
-    return bindingReason(
-      shown,
-      state.coverOutcomes,
-      new Set(state.coversTakenOffIds),
-    );
+    return bindingReason(shown, state.coverOutcomes);
   });
   const lookupsNever = useAppearance(state => state.internet === 'never');
   const details = useLibrary(state => state.details[id]);

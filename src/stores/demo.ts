@@ -76,9 +76,6 @@ export const KV_DEMO_LOANS = 'demo_loans_added';
 /** A Log reading session waiting on the dial (1.0.0), added to every phone once. */
 export const KV_DEMO_LOG_DRAFT = 'demo_log_draft_added';
 
-/** A cover taken off, for Settings → Covers (2026-12-05), added to every phone once. */
-export const KV_DEMO_COVERS = 'demo_covers_added';
-
 /**
  * Open Library IDs on the demo's books (2026-12-16), from the picks catalog by title, so Edit
  * book shows the field filled. Added to every phone once.
@@ -92,7 +89,6 @@ export async function demoMessagesAdded(): Promise<boolean> {
     (await marked(KV_DEMO_NOTES)) &&
     (await marked(KV_DEMO_LOANS)) &&
     (await marked(KV_DEMO_LOG_DRAFT)) &&
-    (await marked(KV_DEMO_COVERS)) &&
     (await marked(KV_DEMO_OL_WORKS))
   );
 }
@@ -276,34 +272,7 @@ async function makeAllMessages(now: number): Promise<void> {
   await makeBookNotes(now);
   await makeDemoLoans(now);
   await makeDemoLogDraft(now);
-  await makeDemoCovers(now);
   await makeDemoOlWorks(now);
-}
-
-/**
- * Takes the demo's own Ulysses cover off, so Settings → Covers shows a book still in its binding
- * and Bring back removed covers (2026-12-05). Never touches a Ulysses of your own.
- */
-async function makeDemoCovers(now: number): Promise<void> {
-  if (await marked(KV_DEMO_COVERS)) return;
-  const db = await services().db;
-  await useLibrary.getState().refresh();
-  const ulysses = demoLibrary(now).find(b => b.title === 'Ulysses');
-  const book = useLibrary
-    .getState()
-    .books.find(b => b.title === 'Ulysses' && b.isbn === ulysses?.isbn);
-  if (book)
-    await useLibrary.getState().editBook(
-      book.id,
-      {
-        title: book.title,
-        author: book.author,
-        totalPages: book.totalPages,
-        binding: book.binding,
-      },
-      null,
-    );
-  await kvSet(db, KV_DEMO_COVERS, String(now));
 }
 
 /** Each demo book the picks catalog has gets its ID, unless it has one. */
