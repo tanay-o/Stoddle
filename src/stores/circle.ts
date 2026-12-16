@@ -93,7 +93,7 @@ import { docToCard } from '../domain/shareCard';
 import type { ShareCard } from '../domain/shareCard';
 import { services } from './services';
 import { timesAway, untilActive } from './backgroundWork';
-import { coversIdle, onCoverSweep } from './library';
+import { coversIdle, dressBindings, onCoverSweep } from './library';
 import { coverPaused } from '../domain/coverStatus';
 import type { LookupFailure } from '../domain/lookupErrorText';
 
@@ -218,11 +218,13 @@ export function clearCircleCoverTries(): void {
   triedCovers.clear();
 }
 
-/** Failures every later book would meet too: the circle run stops and waits for the next. */
+/**
+ * Failures every later book would meet too: the circle run stops and waits for the next. A book
+ * too slow or whose cover failed goes on to the next (2026-12-16).
+ */
 const ENDS_CIRCLE_RUN: ReadonlySet<LookupFailure> = new Set<LookupFailure>([
   'busy',
   'offline',
-  'timeout',
 ]);
 
 async function loadMember(
@@ -465,6 +467,7 @@ export const useCircle = create<CircleState>()((set, get) => ({
     if (!circle) return true;
     const result = await fetchCircleCovers(circle);
     await syncMeshCovers(circle);
+    await dressBindings().catch(error => console.warn('[covers]', error));
     if (get().circleId === circle) {
       const covers = await loadCovers(circle, get().books, get().shared);
       if (get().circleId === circle) set(covers);
@@ -625,11 +628,12 @@ export async function shareWithCircle(
  * Gets the covers a circle's books lack on this phone (2026-12-05), for any circle, open or not:
  * this phone's own library cover first, with no request; then, unless Internet is Never and only
  * online, Open Library by a shared cover id, the ISBN, or title and author. `reached` is false when
- * Open Library was needed and couldn't be reached; the rest wait for the next try.
+ * Open Library was needed and couldn't be reached for some book; the rest wait for the next try.
+ * `stopped` when it was busy or the phone offline: every other circle would meet the same.
  */
 export async function fetchCircleCovers(
   circle: string,
-): Promise<{ fetched: number; reached: boolean }> {
+): Promise<{ fetched: number; reached: boolean; stopped?: true }> {
   const { mesh } = services();
   const database = await services().db;
   const books = circleBooksFromDoc(
@@ -668,37 +672,31 @@ export async function fetchCircleCovers(
     const tried = `${circle}/${id}/${want}`;
     if (!allowed || coverPaused(triedCovers.get(tried), Date.now())) continue;
     online ??= await lookup.online().catch(() => false);
-    if (!online) return { fetched, reached: false };
+    if (!online) return { fetched, reached: false, stopped: true };
     // iOS stops the app off screen: wait rather than fail (2026-12-16).
     await untilActive();
     const away = timesAway();
     let image: string | null;
     try {
-      if (want.startsWith('cover:')) {
-        image = await lookup.cover(Number(want.slice(6)));
-      } else {
-        const isbn = book.isbn ?? null;
-        const found = isbn
-          ? await lookup.find(isbn, { background: true })
-          : null;
-        image =
-          found?.cover ??
-          (await lookup.coverFor(
+      // A cover id's image that fails to download throws, and is tried again: only one Open
+      // Library has no image for waits a day (2026-12-16).
+      image = want.startsWith('cover:')
+        ? await lookup.cover(Number(want.slice(6)))
+        : await lookup.coverFor(
             {
-              isbn,
+              isbn: book.isbn ?? null,
               title: book.title,
               author: book.author,
             },
             { background: true },
-          ));
-      }
+          );
     } catch (error) {
-      // Unreachable: nothing is marked. Busy, too slow or no network stops the run; anything
-      // else goes on to the next book (2026-12-16).
+      // Unreachable: nothing is marked. Busy or no network stops the run; anything else (too
+      // slow, a cover that failed) goes on to the next book (2026-12-16).
       console.warn('[circle] covers', error);
       if (timesAway() !== away) return { fetched, reached: false };
       if (ENDS_CIRCLE_RUN.has(toLookupError(error).kind))
-        return { fetched, reached: false };
+        return { fetched, reached: false, stopped: true };
       unreached = true;
       continue;
     }
@@ -786,22 +784,29 @@ function myDisplayName(members: Member[]): string {
 export async function fetchAllCircleCovers(): Promise<number> {
   let fetched = 0;
   for (const { id } of useCircles.getState().circles) {
-    const result = await fetchCircleCovers(id).catch(error => {
-      console.warn('[circle] covers', error);
-      return { fetched: 0, reached: false };
-    });
+    const result = await fetchCircleCovers(id).catch(
+      (error): Awaited<ReturnType<typeof fetchCircleCovers>> => {
+        console.warn('[circle] covers', error);
+        return { fetched: 0, reached: false };
+      },
+    );
     fetched += result.fetched;
     await syncMeshCovers(id).catch(error =>
       console.warn('[circle] covers', error),
     );
-    if (!result.reached) break;
+    // Only busy or offline stops the rest: one circle's slow book doesn't (2026-12-16).
+    if (result.stopped) break;
   }
   if (fetched > 0) await showCircleCovers();
   return fetched;
 }
 
-/** Shows covers that changed: Home's cards, and the open circle's covers. */
+/**
+ * Shows covers that changed: Home's cards, the open circle's covers, and any library book on its
+ * binding that now has its circle's cover (2026-12-16).
+ */
 export async function showCircleCovers(): Promise<void> {
+  await dressBindings().catch(error => console.warn('[covers]', error));
   await useCircles.getState().refresh();
   const open = useCircle.getState().circleId;
   if (open) {

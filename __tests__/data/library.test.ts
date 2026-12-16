@@ -21,7 +21,7 @@ import {
   removePicks,
   listPickCovers,
   putPickCover,
-  markCoverRemoved,
+  nextCover,
   wearKeptCovers,
 } from '../../src/data/library';
 import { keepCover } from '../../src/data/unlocks';
@@ -227,17 +227,37 @@ test('a book on its binding wears a cover the phone already has: unlocked, then 
   await db.execute(
     `INSERT INTO circle_covers (room_id, circle_book_id, isbn, image) VALUES ('r1', 'cb1', '', 'data:circle')`,
   );
-  // d: the reader took its cover off on purpose.
+  // d: the reader took its cover off once (2026-12-05): it is dressed all the same (2026-12-16).
   await keepCover(db, 'd', 'data:off', 40);
-  await markCoverRemoved(db, 'd');
+  await db.execute("INSERT INTO covers_removed (book_id) VALUES ('d')");
   // e: nothing on the phone.
-  expect(await wearKeptCovers(db)).toBe(2);
+  expect(await wearKeptCovers(db)).toBe(3);
   expect(await listCovers(db)).toEqual({
     a: 'data:new',
     b: 'data:worn',
     c: 'data:circle',
+    d: 'data:off',
   });
   expect(await wearKeptCovers(db)).toBe(0);
+});
+
+test('the next cover after one taken off: the newest other kept, else the circle\'s, else none (2026-12-16)', async () => {
+  const db = await migratedMemoryDb();
+  for (const [id, at] of [['a', 1], ['c', 2], ['e', 3]] as const)
+    await insertBook(db, book(id, at));
+  await keepCover(db, 'a', 'data:old', 10);
+  await keepCover(db, 'a', 'data:new', 20);
+  expect(await nextCover(db, 'a', 'data:new')).toBe('data:old');
+  expect(await nextCover(db, 'a', 'data:old')).toBe('data:new');
+  await putLink(db, { bookId: 'c', circleId: 'r1', circleBookId: 'cb1' });
+  await db.execute(
+    `INSERT INTO circle_covers (room_id, circle_book_id, isbn, image) VALUES ('r1', 'cb1', '', 'data:circle')`,
+  );
+  await keepCover(db, 'c', 'data:mine', 10);
+  expect(await nextCover(db, 'c', 'data:mine')).toBe('data:circle');
+  expect(await nextCover(db, 'c', 'data:circle')).toBe('data:mine');
+  await keepCover(db, 'e', 'data:only', 10);
+  expect(await nextCover(db, 'e', 'data:only')).toBeNull();
 });
 
 test('a reset wipes the library', async () => {

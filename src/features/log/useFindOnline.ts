@@ -72,7 +72,10 @@ export function useFindOnline() {
     return confirmLookup(consent, prompt);
   }
 
-  /** The cover of a picked result, or null if it has none or it can't be had. */
+  /**
+   * The cover of a picked result, or null if Open Library has none. Throws when it couldn't be
+   * downloaded (2026-12-16).
+   */
   async function coverOf(found: FoundBook): Promise<string | null> {
     return found.coverId ? bookLookup().cover(found.coverId) : null;
   }

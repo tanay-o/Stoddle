@@ -21,11 +21,13 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 - Library and reading: `library.ts`, `log.ts` (timer, sessions), `lists.ts`, `unlocks.ts`,
   `bloom.ts`, `bloomFacts.ts`, `launch.ts`, `exportData.ts` (0.16.0: Export your data, and
   restoring a Stoddle export, which reloads every store after). `library.fetchMissingCovers` and
-  `attachMissingCovers` fill in books with no cover (2026-12-04); `retryMissingCovers` and
-  `bringBackCovers` serve Settings → Covers (2026-12-05). `sweepCovers` is the one entry point
+  `attachMissingCovers` fill in books with no cover (2026-12-04); `retryMissingCovers` serves
+  Settings → Covers (2026-12-05). `sweepCovers` is the one entry point
   for launch, foreground, back online and Shelf, picks included, and tries again on its own
   while Open Library can't be reached (2026-12-15). Since 2026-12-16 there is one cover run, in
-  Shelf's order (`coverOrder`); a book that found nothing waits a day (`coverPaused`).
+  Shelf's order (`coverOrder`); a book that found nothing waits a day (`coverPaused`). A book Open
+  Library was slow for is marked and the run goes on, and `dressBindings` dresses bare books
+  from covers the phone holds, such as a circle's (2026-12-16).
   `backgroundWork.ts` pauses long work off screen on iOS and shows Android's progress
   notification, which keeps it going; the import fill uses it too.
 - Circles: `circles.ts` (the list, requests), `circle.ts` (the open circle), `circleLog.ts`,

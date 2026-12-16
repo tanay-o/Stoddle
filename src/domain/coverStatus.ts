@@ -12,8 +12,10 @@ import { PILE_PREVIEW, pileOf } from './library';
 import type { BookStatus, LibraryBook } from './library';
 
 /**
- * What the last cover lookup for a book did, in this launch. `limited`: Open Library's request
- * limit was reached; `isbnLimited`: the covers server's limit for covers by ISBN (2026-12-16).
+ * What the last cover lookup for a book did, in this launch. `notFound` only when Open Library
+ * answered that it has no image for the book; a cover too slow to download, or one that failed,
+ * is `unreachable` (2026-12-16). `limited`: Open Library's request limit was reached;
+ * `isbnLimited`: the covers server's limit for covers by ISBN (2026-12-16).
  */
 export type CoverOutcome =
   | 'notFound'
@@ -25,7 +27,7 @@ export type CoverOutcome =
  * Why a book still shows its binding (2026-12-16: always said). `noIsbn`: Open Library has no
  * cover under its title, and it has no ISBN to look up by.
  */
-export type BindingReason = CoverOutcome | 'noIsbn' | 'takenOff' | 'waiting';
+export type BindingReason = CoverOutcome | 'noIsbn' | 'waiting';
 
 /** What `bindings` needs of a book. */
 export type BindingBook = Pick<
@@ -40,13 +42,14 @@ export interface Binding {
   reason: BindingReason;
 }
 
-/** Why one book with no cover still shows its binding. */
+/**
+ * Why one book with no cover still shows its binding. A book never shows it because the reader
+ * took its cover off (2026-12-16): another cover always goes on.
+ */
 export function bindingReason(
   book: BindingBook,
   outcomes: Readonly<Record<string, CoverOutcome>>,
-  takenOff: ReadonlySet<string>,
 ): BindingReason {
-  if (takenOff.has(book.id)) return 'takenOff';
   const outcome = outcomes[book.id];
   if (outcome === 'notFound' && !(book.isbn ?? isbnOfImport(book)))
     return 'noIsbn';
@@ -58,7 +61,6 @@ export function bindings(
   books: readonly BindingBook[],
   covers: Readonly<Record<string, string>>,
   outcomes: Readonly<Record<string, CoverOutcome>>,
-  takenOff: ReadonlySet<string>,
 ): Binding[] {
   return books
     .filter(book => !covers[book.id])
@@ -66,7 +68,7 @@ export function bindings(
       id: book.id,
       title: book.title,
       author: book.author,
-      reason: bindingReason(book, outcomes, takenOff),
+      reason: bindingReason(book, outcomes),
     }));
 }
 
@@ -76,14 +78,12 @@ export function bindingReasonText(
   never: boolean,
 ): string {
   switch (reason) {
-    case 'takenOff':
-      return 'You took its cover off.';
     case 'notFound':
-      return 'Open Library has no cover for its ISBN yet. Stoddle looks again tomorrow.';
+      return 'Open Library has no cover for this book yet. Stoddle looks again tomorrow.';
     case 'noIsbn':
       return 'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.';
     case 'unreachable':
-      return "Open Library couldn't be reached. Stoddle keeps trying.";
+      return "Open Library was slow or couldn't be reached. Stoddle keeps trying.";
     case 'limited':
       return "Open Library's request limit was reached. Stoddle tries again in a few minutes.";
     case 'isbnLimited':

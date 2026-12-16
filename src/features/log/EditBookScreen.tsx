@@ -193,7 +193,13 @@ export function EditBookScreen({ navigation, route }: Props) {
 
   async function pick(found: FoundBook) {
     online.close();
-    const image = await online.coverOf(found);
+    let image: string | null;
+    try {
+      image = await online.coverOf(found);
+    } catch {
+      online.setNote("That cover didn't download. Try again.");
+      return;
+    }
     if (image) {
       setCover(image);
       online.setNote('From Open Library. Save to keep it.');
@@ -255,11 +261,11 @@ export function EditBookScreen({ navigation, route }: Props) {
     ...(shownCover
       ? [
           {
-            title: 'Remove Photo',
+            title: 'Remove Cover',
             destructive: true,
             onPress: () => {
               setCover(null);
-              online.setNote('The binding shows instead. Save to keep it.');
+              online.setNote('Another cover goes on. Save to keep it.');
             },
           },
         ]
@@ -344,6 +350,8 @@ export function EditBookScreen({ navigation, route }: Props) {
         setErrors(result.errors);
         return;
       }
+      // A book never goes back to its binding (2026-12-16): with no other cover, this one stays.
+      const kept = 'coverKept' in result && result.coverKept;
       // The new ISBN's or ID's details, editions and (if asked) cover come on their own, after
       // the page.
       if (lookupChanged)
@@ -353,6 +361,11 @@ export function EditBookScreen({ navigation, route }: Props) {
           .catch(error => console.warn('[isbn]', error));
       if (photographed && cover)
         await useLibrary.getState().setOwned(book.id, true);
+      if (kept) {
+        setCover(undefined);
+        online.setNote('No other cover found, so this one stays.');
+        return;
+      }
       navigation.goBack();
     } catch (e) {
       online.setNote(meshErrorText(e));

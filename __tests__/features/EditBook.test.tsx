@@ -270,7 +270,7 @@ test('the cover itself opens Change Cover', async () => {
   expect(screen.getByText('Choose Photo')).toBeTruthy();
   expect(screen.getByText('Find Online')).toBeTruthy();
   expect(screen.getByText('Choose Binding')).toBeTruthy();
-  expect(screen.getByText('Remove Photo')).toBeTruthy();
+  expect(screen.getByText('Remove Cover')).toBeTruthy();
 });
 
 test('opened from No Cover Found, Change Cover is already open', async () => {
@@ -313,11 +313,23 @@ test('Find Online offers only results with a cover; the pick wears on save', asy
   expect(editBook).toHaveBeenLastCalledWith('b1', expect.anything(), NEW);
 });
 
-test('Remove Photo puts the binding back on save', async () => {
+test('Remove Cover takes it off on save; the next cover goes on, never the binding (2026-12-16)', async () => {
   await renderEdit();
-  await changeCover('Remove Photo');
+  await changeCover('Remove Cover');
+  expect(screen.getByText('Another cover goes on. Save to keep it.')).toBeTruthy();
   await save();
+  expect(keepWorn).toHaveBeenCalledWith('b1', OLD);
   expect(editBook).toHaveBeenLastCalledWith('b1', expect.anything(), null);
+  expect(goBack).toHaveBeenCalled();
+});
+
+test('with no other cover anywhere, Remove Cover keeps it on and says so', async () => {
+  editBook.mockResolvedValueOnce({ ok: true, coverKept: true });
+  await renderEdit();
+  await changeCover('Remove Cover');
+  await save();
+  expect(goBack).not.toHaveBeenCalled();
+  expect(screen.getByText('No other cover found, so this one stays.')).toBeTruthy();
 });
 
 test('Choose Binding shows the bindings; a pick saves it', async () => {
