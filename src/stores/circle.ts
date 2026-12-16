@@ -678,14 +678,19 @@ export async function fetchCircleCovers(
         image = await lookup.cover(Number(want.slice(6)));
       } else {
         const isbn = book.isbn ?? null;
-        const found = isbn ? await lookup.find(isbn) : null;
+        const found = isbn
+          ? await lookup.find(isbn, { background: true })
+          : null;
         image =
           found?.cover ??
-          (await lookup.coverFor({
-            isbn,
-            title: book.title,
-            author: book.author,
-          }));
+          (await lookup.coverFor(
+            {
+              isbn,
+              title: book.title,
+              author: book.author,
+            },
+            { background: true },
+          ));
       }
     } catch (error) {
       // Unreachable: nothing is marked. Busy, too slow or no network stops the run; anything

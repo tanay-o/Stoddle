@@ -11,8 +11,15 @@ import { isbnOfImport } from './importCsv';
 import { PILE_PREVIEW, pileOf } from './library';
 import type { BookStatus, LibraryBook } from './library';
 
-/** What the last cover lookup for a book did. */
-export type CoverOutcome = 'notFound' | 'unreachable';
+/**
+ * What the last cover lookup for a book did, in this launch. `limited`: Open Library's request
+ * limit was reached; `isbnLimited`: the covers server's limit for covers by ISBN (2026-12-16).
+ */
+export type CoverOutcome =
+  | 'notFound'
+  | 'unreachable'
+  | 'limited'
+  | 'isbnLimited';
 
 /**
  * Why a book still shows its binding (2026-12-16: always said). `noIsbn`: Open Library has no
@@ -77,6 +84,10 @@ export function bindingReasonText(
       return 'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.';
     case 'unreachable':
       return "Open Library couldn't be reached. Stoddle keeps trying.";
+    case 'limited':
+      return "Open Library's request limit was reached. Stoddle tries again in a few minutes.";
+    case 'isbnLimited':
+      return "Open Library's limit for covers by ISBN was reached. Stoddle tries again in a few minutes.";
     case 'waiting':
       return never
         ? 'Internet lookups is set to Never.'
@@ -119,6 +130,9 @@ export function coverOrder<B extends LibraryBook>(books: readonly B[]): B[] {
 export const NOT_FOUND_PAUSE_MS = 24 * 60 * 60 * 1000;
 
 /** Whether a book last found nothing so recently that it waits; `missedAt` is that time. */
-export function coverPaused(missedAt: number | undefined, now: number): boolean {
+export function coverPaused(
+  missedAt: number | undefined,
+  now: number,
+): boolean {
   return missedAt !== undefined && now - missedAt < NOT_FOUND_PAUSE_MS;
 }

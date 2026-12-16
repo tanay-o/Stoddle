@@ -43,12 +43,15 @@ import {
 import type { BookLink, StoredSession } from '../data/library';
 import {
   bookLookup,
+  isbnCoversPaused,
   toLookupError,
   watchConnection,
 } from '../data/bookLookup';
+import type { LookupError } from '../data/bookLookup';
 import { putEditions } from '../data/unlocks';
 import type { BookDetails } from '../domain/bookLookup';
-import type { LookupFailure } from '../domain/lookupErrorText';
+import { ISBN_BATCH_SIZE } from '../domain/bookLookup';
+import type { BusyReason, LookupFailure } from '../domain/lookupErrorText';
 import {
   MAIN_BOOK,
   circleBooksFromDoc,
@@ -331,6 +334,8 @@ export interface FillResult {
   left: number;
   /** Why it stopped early, when `left` is above 0. */
   stoppedBy?: LookupFailure;
+  /** Which limit, when it stopped as busy (2026-12-16). */
+  stoppedBusy?: BusyReason;
 }
 
 /** Failures that would fail every book after this one too: the fill stops and keeps the rest. */
@@ -389,14 +394,25 @@ function scheduleCoverRetry(): void {
   }, wait);
 }
 
-/** Books still on their binding because Open Library couldn't be reached for them. */
+/** What a cover lookup that failed says on the Covers page: a reached limit names it (2026-12-16). */
+function failedOutcome(error: LookupError): CoverOutcome {
+  if (error.kind !== 'busy') return 'unreachable';
+  if (error.busy === 'isbnLimit') return 'isbnLimited';
+  return error.busy === 'limit' ? 'limited' : 'unreachable';
+}
+
+const TRIED_AGAIN: ReadonlySet<CoverOutcome | undefined> = new Set<
+  CoverOutcome | undefined
+>(['unreachable', 'limited', 'isbnLimited']);
+
+/** Books still on their binding because Open Library couldn't be reached, or a limit was. */
 function unreachableLeft(): boolean {
   const { books, covers, coverOutcomes } = useLibrary.getState();
   return books.some(
     book =>
       !covers[book.id] &&
       !takenOffCovers.has(book.id) &&
-      coverOutcomes[book.id] === 'unreachable',
+      TRIED_AGAIN.has(coverOutcomes[book.id]),
   );
 }
 
@@ -532,11 +548,49 @@ async function findCover(book: LibraryBook): Promise<string | null> {
       return own;
     }
   }
-  return bookLookup().coverFor({
-    isbn: book.isbn ?? isbnOfImport(book),
-    title: book.title,
-    author: book.author,
-  });
+  return bookLookup().coverFor(
+    {
+      isbn: book.isbn ?? isbnOfImport(book),
+      title: book.title,
+      author: book.author,
+    },
+    { background: true },
+  );
+}
+
+/**
+ * Covers for the books that have an ISBN, the cheap way (2026-12-16): Open Library is asked
+ * about `ISBN_BATCH_SIZE` of them to a request, in the cover run's order, then each cover is
+ * fetched by its cover id, which has no limit. Returns how many it kept; the rest go the usual
+ * way, book by book.
+ */
+async function coversByBatch(books: readonly LibraryBook[]): Promise<number> {
+  const isbnOf = (book: LibraryBook) => book.isbn ?? isbnOfImport(book);
+  const withIsbn = books.filter(
+    book => pickCoverId(book) === undefined && isbnOf(book) !== null,
+  );
+  let fetched = 0;
+  for (let i = 0; i < withIsbn.length; i += ISBN_BATCH_SIZE) {
+    const batch = withIsbn.slice(i, i + ISBN_BATCH_SIZE);
+    let found;
+    try {
+      found = await bookLookup().findMany(batch.map(book => isbnOf(book)!));
+    } catch (error) {
+      // Book by book meets the same failure, and says so on each book.
+      console.warn('[covers] batch', error);
+      return fetched;
+    }
+    for (const book of batch) {
+      const coverId = found[isbnOf(book)!]?.coverId;
+      if (!coverId) continue;
+      const image = await bookLookup().cover(coverId);
+      if (image && (await keepFoundCover(book.id, image))) {
+        forgetCoverMiss(book.id);
+        fetched++;
+      }
+    }
+  }
+  return fetched;
 }
 
 /** The books the cover run looks for now, in its order. */
@@ -561,6 +615,9 @@ async function runCovers(): Promise<{ fetched: number; missing: number }> {
   const done = new Set<string>();
   const progress = trackProgress('covers');
   try {
+    // An import's fill gets the same covers: asking twice would only make Open Library busy.
+    if (fillRun) await fillRun.catch(() => undefined);
+    fetched += await coversByBatch(coverQueue(Date.now()));
     for (;;) {
       // An import's fill gets the same covers: asking twice would only make Open Library busy.
       if (fillRun) await fillRun.catch(() => undefined);
@@ -571,6 +628,14 @@ async function runCovers(): Promise<{ fetched: number; missing: number }> {
       const queue = coverQueue(Date.now()).filter(b => !done.has(b.id));
       const book = queue[0];
       if (!book) break;
+      // Its cover waits on the ISBN covers limit, and the search found none: not again yet.
+      if (
+        useLibrary.getState().coverOutcomes[book.id] === 'isbnLimited' &&
+        isbnCoversPaused()
+      ) {
+        done.add(book.id);
+        continue;
+      }
       progress.step(done.size, done.size + queue.length);
       // iOS stops the app off screen and every lookup would fail: wait, then pick again.
       if (!progress.held() && AppState.currentState === 'background') {
@@ -586,9 +651,12 @@ async function runCovers(): Promise<{ fetched: number; missing: number }> {
         if (timesAway() !== away && !progress.held()) continue;
         console.warn('[covers]', error);
         done.add(book.id);
-        markCover(book.id, 'unreachable');
+        const failure = toLookupError(error);
+        markCover(book.id, failedOutcome(failure));
+        // Only covers by ISBN are held: the search goes on for the books after (2026-12-16).
+        if (failure.busy === 'isbnLimit') continue;
         // Busy, too slow or no network would fail the rest too: they wait for the next try.
-        if (ENDS_COVER_RUN.has(toLookupError(error).kind)) break;
+        if (ENDS_COVER_RUN.has(failure.kind)) break;
         continue;
       }
       done.add(book.id);
@@ -621,57 +689,66 @@ async function fillAll(
   const database = await db();
   const progress = trackProgress('details');
   try {
-    for (const [index, wanted] of todo.entries()) {
-      progress.step(index, todo.length);
+    // ISBN_BATCH_SIZE books to a request (2026-12-16): a big import asks a twentieth as often.
+    for (let start = 0; start < todo.length; start += ISBN_BATCH_SIZE) {
+      const batch = todo.slice(start, start + ISBN_BATCH_SIZE);
+      progress.step(start, todo.length);
       // Backgrounded, iOS suspends the app and every lookup would time out: wait instead. On
       // Android the progress notification keeps it going.
       if (!progress.held()) await untilActive();
+      let found;
       try {
-        const found = await bookLookup().find(isbnOfImport(wanted)!);
-        // Read the book again: it may have changed while the lookup ran.
-        const book = useLibrary.getState().books.find(b => b.id === wanted.id);
-        if (found && book) {
-          let changed = false;
-          // A file that gave only the ISBN (2026-12-15): the title and author come from Open
-          // Library. A title or author the reader has is never replaced.
-          const named = isPlaceholderTitle(book.title) && found.title !== '';
-          const authored = book.author === '' && found.author !== '';
-          if (
-            (book.totalPages === 0 && found.totalPages) ||
-            named ||
-            authored
-          ) {
-            await updateBook(database, {
-              ...book,
-              title: named ? found.title : book.title,
-              author: authored ? found.author : book.author,
-              totalPages:
-                book.totalPages === 0 && found.totalPages
-                  ? found.totalPages
-                  : book.totalPages,
-            });
-            changed = true;
-          }
-          // Shown as soon as it comes (2026-12-16), not at the next refresh.
-          if (found.cover && (await keepFoundCover(book.id, found.cover)))
-            changed = true;
-          if (changed) filled++;
-        }
+        found = await bookLookup().findMany(
+          batch.map(book => isbnOfImport(book)!),
+        );
       } catch (error) {
-        const kind = (error as { kind?: LookupFailure } | null)?.kind;
-        if (kind && STOPS_FILL.has(kind)) {
+        const failure = toLookupError(error);
+        if (STOPS_FILL.has(failure.kind)) {
           await useLibrary.getState().refresh();
           return {
             filled,
             failed,
-            left: todo.length - index,
-            stoppedBy: kind,
+            left: todo.length - start,
+            stoppedBy: failure.kind,
+            ...(failure.kind === 'busy' ? { stoppedBusy: failure.busy } : {}),
           };
         }
-        failed++;
+        failed += batch.length;
+        onProgress?.(start + batch.length, todo.length);
+        continue;
       }
-      onProgress?.(index + 1, todo.length);
-      if ((index + 1) % 10 === 0) await useLibrary.getState().refresh();
+      for (const wanted of batch) {
+        const hit = found[isbnOfImport(wanted)!];
+        // Read the book again: it may have changed while the lookup ran.
+        const book = useLibrary.getState().books.find(b => b.id === wanted.id);
+        if (!hit || !book) continue;
+        let changed = false;
+        // A file that gave only the ISBN (2026-12-15): the title and author come from Open
+        // Library. A title or author the reader has is never replaced.
+        const named = isPlaceholderTitle(book.title) && hit.title !== '';
+        const authored = book.author === '' && hit.author !== '';
+        if ((book.totalPages === 0 && hit.totalPages) || named || authored) {
+          await updateBook(database, {
+            ...book,
+            title: named ? hit.title : book.title,
+            author: authored ? hit.author : book.author,
+            totalPages:
+              book.totalPages === 0 && hit.totalPages
+                ? hit.totalPages
+                : book.totalPages,
+          });
+          changed = true;
+        }
+        // The cover by its id: Open Library sets no limit on those. Shown as soon as it comes
+        // (2026-12-16), not at the next refresh.
+        if (hit.coverId && !useLibrary.getState().covers[book.id]) {
+          const cover = await bookLookup().cover(hit.coverId);
+          if (cover && (await keepFoundCover(book.id, cover))) changed = true;
+        }
+        if (changed) filled++;
+      }
+      onProgress?.(start + batch.length, todo.length);
+      await useLibrary.getState().refresh();
     }
     await useLibrary.getState().refresh();
     return { filled, failed, left: 0 };

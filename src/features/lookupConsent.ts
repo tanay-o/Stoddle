@@ -7,7 +7,11 @@ import { Alert, Linking, Platform } from 'react-native';
 
 import type { InternetChoice } from '../domain/look';
 import { lookupErrorText } from '../domain/lookupErrorText';
-import type { LookupFailure, LookupTail } from '../domain/lookupErrorText';
+import type {
+  BusyReason,
+  LookupFailure,
+  LookupTail,
+} from '../domain/lookupErrorText';
 import { useAppearance } from '../stores/appearance';
 import { useSyncHealth } from '../stores/syncHealth';
 import { stackedButtons } from '../ui/alerts';
@@ -149,9 +153,10 @@ export function offlineText(tail: LookupTail): string {
  * offers them too.
  */
 export function lookupFailureText(error: unknown, tail: LookupTail): string {
-  const kind = (error as { kind?: LookupFailure } | null)?.kind ?? 'server';
+  const { kind = 'server', busy } =
+    (error as { kind?: LookupFailure; busy?: BusyReason } | null) ?? {};
   const { connection } = useSyncHealth.getState();
-  const said = lookupErrorText(kind, tail, connection, Platform.OS);
+  const said = lookupErrorText(kind, tail, connection, Platform.OS, busy);
   if (said.settings) {
     Alert.alert('Unable to Go Online', said.text, [
       { text: 'Not Now', style: 'cancel' },

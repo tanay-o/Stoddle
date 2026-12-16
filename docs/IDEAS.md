@@ -25,6 +25,12 @@ Not in the v1 spec. Do not build these without asking.
 - Start React Native when iOS relaunches the app in the background for Bluetooth, so message alerts can arrive after iOS has closed it (today it starts only with a screen, in `SceneDelegate`).
 - More notifications: a streak about to end, someone in a circle finishing the book, a new or changed meetup (the bell shows those), quiet hours.
 - Bring Android's reminders back after a phone restart without opening the app (needs the run-at-boot permission, removed from the notification library).
+- **Google Books covers** (user, 2026-12-16, parked): if built, Google Books is asked whenever Open Library has no cover, by `isbn:`, else by title and author. What stopped it, from Google's terms:
+  - Every request needs an API key, and the Google APIs terms say keys "may not be embedded in open source projects". A key could stay out of git, but it would still ship inside the app. Without a key, every app shares an anonymous quota that runs out most days.
+  - The terms forbid "permanent copies" of API content, and Stoddle keeps covers on the phone for good.
+  - A "powered by Google" attribution and a link to each book's Google Books page are required.
+  - Titles and authors would go to Google, which needs a new privacy entry and App Store privacy label.
+  - Quota belongs to the key (reported as 1,000 a day per project by default, not confirmed), so naming the app in the User-Agent doesn't raise it.
 
 ## Sync and permissions (noted 2026-12-03, not built)
 

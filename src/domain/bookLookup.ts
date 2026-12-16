@@ -63,25 +63,44 @@ export function openLibraryUrl(isbn: string): string {
 }
 
 /**
- * The cover image for a cover id, medium size. The app builds this URL itself rather than
- * fetching one from the answer, so the second request can only ever go to Open Library's covers.
+ * How the app names itself to Open Library: Stoddle, its version, and how to reach whoever makes
+ * it (2026-12-16, user's decision): the public repository and the report address, both public
+ * already. Open Library allows an app that gives a contact 3 requests a second, else 1. Nothing
+ * about the reader goes with it.
  */
-/**
- * How the app names itself to Open Library (2026-12-05): Stoddle and its version, so Open Library
- * can tell its requests apart and allow it more of them. No link, and nothing about the reader.
- */
-export function openLibraryUserAgent(version: string): string {
-  return `Stoddle/${version}`;
+export function openLibraryUserAgent(
+  version: string,
+  link: string,
+  email: string | null,
+): string {
+  return `Stoddle/${version} (${email ? `${link}; ${email}` : link})`;
 }
 
 /** The least time between two Open Library API requests: it allows an identified app 3 a second. */
 export const OPEN_LIBRARY_PACE_MS = 400;
 
-/**
- * The pace once Open Library has said it's busy, for the rest of the launch: the 1 a second it
- * allows an app that gives no contact, which is how Stoddle names itself (user, 2026-12-14).
- */
+/** The pace once Open Library has said it's busy, for the rest of the launch (2026-12-14). */
 export const OPEN_LIBRARY_SLOW_PACE_MS = 1000;
+
+/**
+ * The pace of lookups nobody is waiting for, the cover sweep and the import fill (2026-12-16): a
+ * big library then never uses up Open Library's limit, and a lookup the reader asks for goes first.
+ */
+export const OPEN_LIBRARY_SWEEP_PACE_MS = 1000;
+
+/** How many ISBNs one Books API request asks about, for the import fill and the cover sweep. */
+export const ISBN_BATCH_SIZE = 20;
+
+/**
+ * How long covers by ISBN are left alone after the covers server said its limit was reached
+ * (2026-12-16). Covers by cover id have no limit, so they go on.
+ */
+export const ISBN_COVERS_PAUSE_MS = 5 * 60_000;
+
+/** The covers server's answers to a cover by ISBN that mean its limit was reached. */
+export function isIsbnCoverLimit(status: number): boolean {
+  return status === 403 || status === 429;
+}
 
 /** How many times a request Open Library refused as busy is sent again before giving up. */
 export const BUSY_RETRIES = 3;
@@ -107,6 +126,10 @@ export function busyWaitMs(
   return wait > MAX_BUSY_WAIT_MS ? null : wait;
 }
 
+/**
+ * The cover image for a cover id, medium size. The app builds this URL itself rather than
+ * fetching one from the answer, so the second request can only ever go to Open Library's covers.
+ */
 export function openLibraryCoverUrl(coverId: number): string {
   return `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
 }
@@ -143,6 +166,45 @@ function clean(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.replace(/\s+/g, ' ').trim();
   return text === '' ? null : text.slice(0, MAX_TEXT);
+}
+
+/** An ISBN as the batch asks for it: digits and X only. Null for anything that isn't one. */
+function isbnDigits(isbn: string): string | null {
+  const digits = isbn.replace(/[^0-9X]/gi, '').toUpperCase();
+  return ISBN.test(digits) ? digits : null;
+}
+
+/**
+ * One Books API request for many ISBNs (2026-12-16): at most `ISBN_BATCH_SIZE`, each once, as
+ * digits. Null when none is an ISBN.
+ */
+export function openLibraryBatchUrl(isbns: readonly string[]): string | null {
+  const keys = [
+    ...new Set(
+      isbns.map(isbnDigits).filter((d): d is string => d !== null),
+    ),
+  ].slice(0, ISBN_BATCH_SIZE);
+  if (keys.length === 0) return null;
+  return `https://openlibrary.org/api/books?bibkeys=${keys
+    .map(k => `ISBN:${k}`)
+    .join(',')}&format=json&jscmd=data`;
+}
+
+/**
+ * The books in a batch answer, by the ISBN as each was asked for. An ISBN Open Library doesn't
+ * know is left out.
+ */
+export function parseOpenLibraryBatch(
+  json: unknown,
+  isbns: readonly string[],
+): Record<string, FoundBook> {
+  const found: Record<string, FoundBook> = {};
+  for (const isbn of isbns) {
+    const digits = isbnDigits(isbn);
+    const book = digits ? parseOpenLibrary(json, digits) : null;
+    if (book) found[isbn] = book;
+  }
+  return found;
 }
 
 /** The book in an Open Library Books API answer, or null if it doesn't know the ISBN. */

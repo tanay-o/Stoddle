@@ -10,6 +10,7 @@ import {
 } from '../../src/data/bookLookup';
 import {
   openLibraryDetailsUrl,
+  openLibraryEditionsUrl,
   openLibrarySearchUrl,
 } from '../../src/domain/bookLookup';
 
@@ -153,8 +154,9 @@ describe('find', () => {
     for (const [, init] of fetchMock.mock.calls) {
       expect(init.credentials).toBe('omit');
       expect(Object.keys(init.headers)).toEqual(['Accept', 'User-Agent']);
+      // A contact gets Stoddle Open Library's higher limit (2026-12-16).
       expect(init.headers['User-Agent']).toMatch(
-        /^Stoddle\/\d+\.\d+\.\d+$/,
+        /^Stoddle\/\d+\.\d+\.\d+ \(https:\/\/github\.com\/tanay-o\/Stoddle; report@getdankat\.com\)$/,
       );
     }
   });
@@ -380,10 +382,9 @@ describe('find', () => {
     ]);
   });
 
-  test('coverFor: without a work cover, the first edition cover', async () => {
+  test('coverFor: without a work cover, the first edition cover, after one search only', async () => {
     const hit = reply({ docs: [{ key: '/works/OL893415W' }] });
     fetchMock
-      .mockResolvedValueOnce(hit)
       .mockResolvedValueOnce(hit)
       .mockResolvedValueOnce(
         reply({
@@ -398,9 +399,121 @@ describe('find', () => {
     await expect(
       openLibrary.coverFor({ isbn: null, title: 'Dune', author: 'Herbert' }),
     ).resolves.toBe('data:image/jpeg;base64,/9j/ED');
-    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      openLibraryDetailsUrl({ isbn: null, title: 'Dune', author: 'Herbert' }),
+      openLibraryEditionsUrl('/works/OL893415W'),
       'https://covers.openlibrary.org/b/id/555-M.jpg',
+    ]);
+  });
+
+  const refused = (status: number) => ({
+    ok: false,
+    status,
+    url: '',
+    headers: { get: () => 'text/html' },
+    json: async () => ({}),
+    blob: async () => ({ size: 0, body: '' }),
+  });
+  const isbnCoverUrl = `https://covers.openlibrary.org/b/isbn/${ISBN}-M.jpg?default=false`;
+
+  test('coverFor: a reached ISBN covers limit still tries the search, and finds the cover there', async () => {
+    fetchMock
+      .mockResolvedValueOnce(refused(403))
+      .mockResolvedValueOnce(reply({ docs: [{ key: '/works/OL1W', cover_i: 777 }] }))
+      .mockResolvedValueOnce(
+        reply('data:image/jpeg;base64,/9j/WORK', { type: 'image/jpeg' }),
+      );
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).resolves.toBe('data:image/jpeg;base64,/9j/WORK');
+  });
+
+  test('coverFor: a reached ISBN covers limit with no other cover says so, not "not found"', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === isbnCoverUrl ? refused(429) : reply({ docs: [] }),
     );
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).rejects.toMatchObject({ kind: 'busy', busy: 'isbnLimit' });
+    // For a while after, covers by ISBN are left alone, and still say so.
+    fetchMock.mockClear();
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).rejects.toMatchObject({ busy: 'isbnLimit' });
+    expect(fetchMock.mock.calls.map(call => call[0])).not.toContain(
+      isbnCoverUrl,
+    );
+  });
+
+  test('coverFor: a 404 from the covers server is no cover, not a limit', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === isbnCoverUrl ? refused(404) : reply({ docs: [] }),
+    );
+    await expect(
+      openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+    ).resolves.toBeNull();
+  });
+
+  test('a 429 from the API names the request limit; a 503 says busy', async () => {
+    fetchMock.mockResolvedValue(busy('3600', 429));
+    await expect(openLibrary.find(ISBN)).rejects.toMatchObject({
+      kind: 'busy',
+      busy: 'limit',
+    });
+    fetchMock.mockResolvedValue(busy('3600', 503));
+    await expect(openLibrary.find(ISBN)).rejects.toMatchObject({
+      kind: 'busy',
+      busy: 'busy',
+    });
+    setLookupPace(0);
+  });
+
+  test('findMany: 20 ISBNs to a request, by the ISBN as given', async () => {
+    const isbns = Array.from(
+      { length: 45 },
+      (_, i) => `978000000${String(i).padStart(4, '0')}`,
+    );
+    fetchMock.mockImplementation(async () =>
+      reply({ [`ISBN:${isbns[44]}`]: { title: 'Last' } }),
+    );
+    const found = await openLibrary.findMany(isbns);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(found[isbns[44]]).toMatchObject({ title: 'Last' });
+    expect(Object.keys(found)).toEqual([isbns[44]]);
+  });
+
+  test("background lookups go 1 a second, and the reader's go first", async () => {
+    setLookupPace(400, 1000);
+    jest.useFakeTimers();
+    try {
+      const sent: { url: string; at: number }[] = [];
+      fetchMock.mockImplementation(async (url: string) => {
+        sent.push({ url, at: Date.now() });
+        return reply({ docs: [] });
+      });
+      const sweep = [1, 2, 3].map(n =>
+        openLibrary.coverFor(
+          { isbn: null, title: `Sweep ${n}`, author: '' },
+          { background: true },
+        ),
+      );
+      await jest.advanceTimersByTimeAsync(10);
+      const mine = openLibrary.search('Mine', '');
+      await jest.advanceTimersByTimeAsync(10_000);
+      await Promise.all([...sweep, mine]);
+      const titles = sent.map(s => decodeURIComponent(s.url).match(/title=([^&]+)/)?.[1]);
+      // The first sweep request had already left; the reader's goes next.
+      expect(titles.indexOf('Mine')).toBe(1);
+      const background = sent.filter(s => !s.url.includes('Mine'));
+      for (let i = 1; i < background.length; i++)
+        expect(background[i].at - background[i - 1].at).toBeGreaterThanOrEqual(400);
+      const sweepOnly = sent.filter((s, i) => i > 1);
+      for (let i = 1; i < sweepOnly.length; i++)
+        expect(sweepOnly[i].at - sweepOnly[i - 1].at).toBeGreaterThanOrEqual(1000);
+    } finally {
+      jest.useRealTimers();
+      setLookupPace(0);
+    }
   });
 
   test('coverFor: null when Open Library has no cover, and throws when unreachable', async () => {

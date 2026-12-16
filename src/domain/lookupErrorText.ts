@@ -8,6 +8,17 @@ export type LookupFailure =
   | 'server'
   | 'network'
   | 'busy';
+/**
+ * What a `busy` answer was (2026-12-16): Open Library busy (503), its request limit reached (429),
+ * or the covers server's limit for covers by ISBN reached.
+ */
+export type BusyReason = 'busy' | 'limit' | 'isbnLimit';
+
+const BUSY_TEXT: Record<BusyReason, string> = {
+  busy: 'Open Library is busy.',
+  limit: "Open Library's request limit was reached.",
+  isbnLimit: "Open Library's limit for covers by ISBN was reached.",
+};
 export type Connection = 'wifi' | 'cellular' | 'other' | 'offline' | 'unknown';
 
 /** What the reader can do next: fill the details in, or try again (later). */
@@ -29,6 +40,7 @@ export function lookupErrorText(
   tail: LookupTail,
   connection: Connection,
   os: string,
+  busy: BusyReason = 'busy',
 ): LookupErrorText {
   switch (failure) {
     case 'offline':
@@ -53,7 +65,7 @@ export function lookupErrorText(
       };
     case 'busy':
       return {
-        text: `Open Library is busy. ${
+        text: `${BUSY_TEXT[busy]} ${
           tail === 'fill' ? TAIL.fill : 'Try again in a few minutes.'
         }`,
         settings: false,
