@@ -562,6 +562,29 @@ test('the session being edited is not among the earlier quotes', async () => {
   expect(screen.getByLabelText('A quote').props.value).toBe('This one');
 });
 
+test('a page restored minimized (a waiting draft, the demo) shows no walkthrough until it is brought up', async () => {
+  // The demo froze the app: the tip started on the put-away page, off screen, holding every tap.
+  useWalkthroughs.getState().forget();
+  useWalkthroughs.setState({ ...NEW_MEMORY, seen: ['basics'], loaded: true });
+  await renderPage();
+  await act(async () => {
+    useLogPage.getState().show({ bookId: 'b1', as: { mode: 'new' }, from: null });
+    useLogPage.getState().minimize();
+  });
+  expect(useWalkthroughs.getState().active).toBeNull();
+  expect(useWalkthroughs.getState().reached).toEqual([]);
+  await act(async () => useLogPage.getState().restore());
+  expect(useWalkthroughs.getState().active).toBe('firstSession');
+  // Put away again under its tip: the tip goes, unseen.
+  await act(async () => useLogPage.getState().minimize());
+  expect(useWalkthroughs.getState().active).toBeNull();
+  expect(useWalkthroughs.getState().seen).not.toContain('firstSession');
+  await act(async () => {
+    useWalkthroughs.getState().forget();
+    useWalkthroughs.setState({ loaded: false });
+  });
+});
+
 test('the first Log reading shows its walkthrough on that first open', async () => {
   useWalkthroughs.getState().forget();
   useWalkthroughs.setState({ ...NEW_MEMORY, seen: ['basics'], loaded: true });
