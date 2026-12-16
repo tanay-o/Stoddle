@@ -7,13 +7,24 @@
  * Which book is looked for first, and when a book that found nothing is looked for again (user's
  * decisions 2026-12-16): Shelf's books first, pile by pile, and no book is ever given up on.
  */
+import { isbnOfImport } from './importCsv';
 import { PILE_PREVIEW, pileOf } from './library';
 import type { BookStatus, LibraryBook } from './library';
 
-/** What the last cover lookup for a book did, in this launch. */
+/** What the last cover lookup for a book did. */
 export type CoverOutcome = 'notFound' | 'unreachable';
 
-export type BindingReason = CoverOutcome | 'takenOff' | 'waiting';
+/**
+ * Why a book still shows its binding (2026-12-16: always said). `noIsbn`: Open Library has no
+ * cover under its title, and it has no ISBN to look up by.
+ */
+export type BindingReason = CoverOutcome | 'noIsbn' | 'takenOff' | 'waiting';
+
+/** What `bindings` needs of a book. */
+export type BindingBook = Pick<
+  LibraryBook,
+  'id' | 'title' | 'author' | 'isbn' | 'importKey'
+>;
 
 export interface Binding {
   id: string;
@@ -22,9 +33,22 @@ export interface Binding {
   reason: BindingReason;
 }
 
+/** Why one book with no cover still shows its binding. */
+export function bindingReason(
+  book: BindingBook,
+  outcomes: Readonly<Record<string, CoverOutcome>>,
+  takenOff: ReadonlySet<string>,
+): BindingReason {
+  if (takenOff.has(book.id)) return 'takenOff';
+  const outcome = outcomes[book.id];
+  if (outcome === 'notFound' && !(book.isbn ?? isbnOfImport(book)))
+    return 'noIsbn';
+  return outcome ?? 'waiting';
+}
+
 /** Each book with no cover, in library order, with why. */
 export function bindings(
-  books: readonly { id: string; title: string; author: string }[],
+  books: readonly BindingBook[],
   covers: Readonly<Record<string, string>>,
   outcomes: Readonly<Record<string, CoverOutcome>>,
   takenOff: ReadonlySet<string>,
@@ -35,9 +59,7 @@ export function bindings(
       id: book.id,
       title: book.title,
       author: book.author,
-      reason: takenOff.has(book.id)
-        ? 'takenOff'
-        : outcomes[book.id] ?? 'waiting',
+      reason: bindingReason(book, outcomes, takenOff),
     }));
 }
 
@@ -50,9 +72,11 @@ export function bindingReasonText(
     case 'takenOff':
       return 'You took its cover off.';
     case 'notFound':
-      return 'Not on Open Library yet: Stoddle keeps looking.';
+      return 'Open Library has no cover for its ISBN yet. Stoddle looks again tomorrow.';
+    case 'noIsbn':
+      return 'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.';
     case 'unreachable':
-      return "Open Library couldn't be reached: Stoddle tries again.";
+      return "Open Library couldn't be reached. Stoddle keeps trying.";
     case 'waiting':
       return never
         ? 'Internet lookups is set to Never.'

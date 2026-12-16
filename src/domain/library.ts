@@ -3,6 +3,7 @@
  * The personal library: your own books and every session you log, kept on this phone. A book's
  * log keeps every session, unlike a circle's, which drops sessions older than 8 weeks.
  */
+import { toIsbn13 } from './isbn';
 import type { BindingName } from './bindings';
 import {
   currentPage,
@@ -47,7 +48,7 @@ export const PILE_PREVIEW = 10;
 
 export interface LibraryBook {
   id: string;
-  /** Only ever from the camera. */
+  /** From the camera, or typed in Edit book (2026-12-16), as ISBN-13. */
   isbn: string | null;
   title: string;
   author: string;
@@ -129,9 +130,17 @@ export interface BookEdit {
   totalPages: number;
   /** Null wears the title's own binding. */
   binding: BindingName | null;
+  /**
+   * A new ISBN typed in Edit book (2026-12-16), ISBN-10 or 13, or empty to clear it; left out
+   * keeps the one the book has.
+   */
+  isbn?: string | null;
 }
 
-export type BookEditError = BookInputError | 'PAGES_BELOW_REACHED';
+export type BookEditError =
+  | BookInputError
+  | 'PAGES_BELOW_REACHED'
+  | 'ISBN_INVALID';
 
 /**
  * A book with your edits: only its title, author, page count and binding change. Its dates,
@@ -153,6 +162,10 @@ export function editBook(
     edit.totalPages < page
   )
     errors.push('PAGES_BELOW_REACHED');
+  const typed = edit.isbn?.trim() ?? '';
+  const isbn =
+    edit.isbn === undefined ? book.isbn : typed === '' ? null : toIsbn13(typed);
+  if (typed !== '' && isbn === null) errors.push('ISBN_INVALID');
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -162,6 +175,7 @@ export function editBook(
       author: edit.author.trim(),
       totalPages: edit.totalPages,
       binding: edit.binding,
+      isbn,
     },
   };
 }

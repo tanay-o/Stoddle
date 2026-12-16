@@ -1009,3 +1009,16 @@ describe('the book walkthrough', () => {
     expect(useWalkthroughs.getState().active).toBeNull();
   });
 });
+
+test('a book on its binding says why, under its title (2026-12-16)', async () => {
+  useLibrary.setState({ coverOutcomes: { f1: 'notFound' } });
+  await renderBook('f1');
+  expect(screen.getByTestId('binding-why')).toHaveTextContent(
+    'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.',
+  );
+});
+
+test('a book with a cover says nothing about it', async () => {
+  await renderBook('r1');
+  expect(screen.queryByTestId('binding-why')).toBeNull();
+});

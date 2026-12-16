@@ -751,4 +751,26 @@ describe('editing a book', () => {
       editBook(libraryBook('r'), { ...edit, title: ' ', totalPages: 0 }, 0),
     ).toEqual({ ok: false, errors: ['TITLE_REQUIRED', 'PAGES_NOT_POSITIVE'] });
   });
+  it('takes a typed ISBN as ISBN-13, clears it when empty, and keeps dates and pages (2026-12-16)', () => {
+    const edit = { title: 'Dune', author: 'F', totalPages: 604, binding: null };
+    const typed = editBook(kept, { ...edit, isbn: '0-441-01359-7' }, 200);
+    expect(typed).toEqual({
+      ok: true,
+      book: expect.objectContaining({
+        isbn: '9780441013593',
+        startedAt: 2,
+        finishedAt: 9,
+        rating: 4,
+        pageFloor: 12,
+      }),
+    });
+    const cleared = editBook(kept, { ...edit, isbn: ' ' }, 200);
+    expect(cleared.ok && cleared.book.isbn).toBeNull();
+    const kept13 = editBook(kept, edit, 200);
+    expect(kept13.ok && kept13.book.isbn).toBe('9780441172719');
+    expect(editBook(kept, { ...edit, isbn: '1234' }, 200)).toEqual({
+      ok: false,
+      errors: ['ISBN_INVALID'],
+    });
+  });
 });

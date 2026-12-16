@@ -9,7 +9,13 @@ import {
 import { PILE_PREVIEW } from '../../src/domain/library';
 import type { BookStatus, LibraryBook } from '../../src/domain/library';
 
-const book = (id: string) => ({ id, title: id, author: '' });
+const book = (id: string, isbn: string | null = '9780000000001') => ({
+  id,
+  title: id,
+  author: '',
+  isbn,
+  importKey: null,
+});
 
 test('every book without a cover is a binding, with why', () => {
   expect(
@@ -92,4 +98,19 @@ test('a book Open Library had no cover for waits a day; one never tried does not
   expect(coverPaused(undefined, 1000)).toBe(false);
   expect(coverPaused(1000, 1000 + NOT_FOUND_PAUSE_MS - 1)).toBe(true);
   expect(coverPaused(1000, 1000 + NOT_FOUND_PAUSE_MS)).toBe(false);
+});
+
+test('a book with no ISBN that found nothing says to add one (2026-12-16)', () => {
+  const [noIsbn, imported] = bindings(
+    [book('a', null), { ...book('b', null), importKey: '9780141439549' }],
+    {},
+    { a: 'notFound', b: 'notFound' },
+    new Set(),
+  );
+  expect(noIsbn.reason).toBe('noIsbn');
+  // An ISBN that came with an import counts.
+  expect(imported.reason).toBe('notFound');
+  expect(bindingReasonText('noIsbn', false)).toBe(
+    'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.',
+  );
 });
