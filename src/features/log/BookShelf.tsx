@@ -7,8 +7,10 @@
  * is. The shelf is always
  * centred: a pile of its own starts on its middle book, so one book sits alone in the middle and
  * three sit as a centred group. Hold a book for its Edit menu. The last place holds "Add a book" or "See all". Log shows the
- * covers in place at launch, with no intro (0.11.1): the launch layer waits for them to load. With
- * Reduce Motion on, the shelf is a straight row and nothing pops.
+ * covers in place at launch, with no intro (0.11.1): the launch layer waits for them to load. On
+ * Reading now the middle cover is a fifth bigger and its neighbours stand back; the size follows the
+ * scroll, so a cover grows as it slides in and shrinks as it leaves. With Reduce Motion on, the
+ * shelf is a straight row and nothing pops.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
@@ -31,6 +33,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
+import type { ShelfFocus } from '../../domain/shelf';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { bindingForTitle } from '../../domain/bindings';
@@ -60,6 +63,7 @@ import {
   makeStyles,
   radius,
   shelfCurve,
+  shelfFocus as focusLook,
   sizes,
   spacing,
   tabular,
@@ -162,6 +166,16 @@ export function BookShelf<B extends ShelfBook>({
   const box = size === 'reading' ? coverSizes.shelf : coverSizes.title;
   const STEP = box.width + GAP;
   const strong = size === 'reading';
+  // Reading now's middle cover is bigger; its neighbours stand back by half the extra width.
+  const grow: ShelfFocus | undefined = strong
+    ? {
+        grow: focusLook.grow,
+        spread: (box.width * focusLook.grow) / 2 + focusLook.air,
+      }
+    : undefined;
+  /** The extra height the bigger middle cover needs above and below. */
+  const growRoom = grow ? Math.ceil((box.height * grow.grow) / 2) : 0;
+  const glowScale = grow ? 1 + grow.grow : 1;
   const count = books.length + (end ? 1 : 0);
   const chosenIndex = books.findIndex(b => b.id === selectedId);
   const firstIndex = chosenIndex >= 0 ? chosenIndex : startIndex(books.length);
@@ -417,18 +431,29 @@ export function BookShelf<B extends ShelfBook>({
       {/* The middle cover always sits in the shelf's middle, so its glow can stay put. */}
       <View
         pointerEvents="none"
-        style={[styles.glowBox, { height: box.height + spacing.xs * 2 }]}
+        style={[
+          styles.glowBox,
+          { height: box.height + spacing.xs * 2 + growRoom * 2 },
+        ]}
       >
         <CoverGlow
           binding={glow ?? null}
-          width={box.width}
-          height={box.height}
+          width={box.width * glowScale}
+          height={box.height * glowScale}
           strength={focus}
         />
       </View>
       <GestureDetector gesture={gesture}>
         <Animated.View
-          style={[styles.shelf, { paddingHorizontal: side }, rowStyle]}
+          style={[
+            styles.shelf,
+            { paddingHorizontal: side },
+            growRoom > 0 && {
+              paddingTop: spacing.xs + growRoom,
+              paddingBottom: styles.shelf.paddingBottom + growRoom,
+            },
+            rowStyle,
+          ]}
           accessibilityRole="tablist"
           accessibilityLabel={label}
         >
@@ -444,6 +469,7 @@ export function BookShelf<B extends ShelfBook>({
                 pop={pop}
                 popIndex={popIndex}
                 flat={reduceMotion}
+                focus={grow}
               >
                 <Pressable
                   accessibilityRole="tab"
@@ -519,6 +545,7 @@ export function BookShelf<B extends ShelfBook>({
               pop={pop}
               popIndex={popIndex}
               flat={reduceMotion}
+              focus={grow}
             >
               <Pressable
                 accessibilityRole="button"
@@ -576,6 +603,7 @@ function Slot({
   pop,
   popIndex,
   flat,
+  focus,
   step,
   width,
   children,
@@ -587,6 +615,8 @@ function Slot({
   pop: SharedValue<number>;
   popIndex: SharedValue<number>;
   flat: boolean;
+  /** Reading now: the middle cover grows and its neighbours stand back. */
+  focus?: ShelfFocus;
   children: React.ReactNode;
 }) {
   const pose = useAnimatedStyle(() => {
@@ -594,10 +624,12 @@ function Slot({
       (index * step - scrollX.value) / step,
       shelfCurve,
       flat,
+      focus,
     );
     const grow = popIndex.value === index ? pop.value : 1;
     return {
       transform: [
+        { translateX: p.translateX },
         { translateY: p.translateY },
         { rotate: `${p.rotateDeg}deg` },
         { scale: p.scale * grow },

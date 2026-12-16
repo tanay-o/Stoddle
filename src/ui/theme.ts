@@ -650,6 +650,12 @@ export const coverShadow: ViewStyle = {
 /** The Reading-now shelf's gentle bend (see `domain/shelf`): a slight arc, not an ellipse. */
 export const shelfCurve = { lift: 7, tilt: 5, shrink: 0.06 };
 
+/**
+ * Reading now's middle cover is a fifth bigger than its neighbours, which stand back to make room
+ * (user's request, 2026-12-16). It grows and shrinks with the scroll; the other shelves stay even.
+ */
+export const shelfFocus = { grow: 0.2, air: 4 };
+
 /** The hairline that closes Reading now on Log: how far its middle dips, and its box's height. */
 export const shelfBend = { dip: 10, height: 24 };
 

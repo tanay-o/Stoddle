@@ -17,7 +17,18 @@ export interface ShelfCurve {
 /** Past this many steps from the middle, covers stop bending further. */
 export const SHELF_REACH = 2;
 
+/**
+ * Reading now's middle cover stands taller than the rest: `grow` is how much bigger it is (0.2 is
+ * a fifth), and `spread` how far, in points, its neighbours stand back to make room. Both follow
+ * the scroll, so a cover grows as it slides into the middle and shrinks as it leaves.
+ */
+export interface ShelfFocus {
+  grow: number;
+  spread: number;
+}
+
 export interface CoverPose {
+  translateX: number;
   translateY: number;
   rotateDeg: number;
   scale: number;
@@ -25,20 +36,35 @@ export interface CoverPose {
 
 /**
  * Where a cover sits, given how many cover-widths it is from the middle (negative to the left).
- * With `flat` (Reduce Motion), every cover stands straight in a row.
+ * With `flat` (Reduce Motion), every cover stands straight in a row. With `focus` (Reading now),
+ * the middle cover is bigger and its neighbours stand back.
  */
 export function coverPose(
   offset: number,
   curve: ShelfCurve,
   flat = false,
+  focus?: ShelfFocus,
 ): CoverPose {
   'worklet';
-  if (flat) return { translateY: 0, rotateDeg: 0, scale: 1 };
+  if (flat) return { translateX: 0, translateY: 0, rotateDeg: 0, scale: 1 };
   const d = Math.max(-SHELF_REACH, Math.min(SHELF_REACH, offset));
+  const bend = 1 - curve.shrink * Math.abs(d);
+  if (!focus) {
+    return {
+      translateX: 0,
+      translateY: curve.lift * d * d,
+      rotateDeg: curve.tilt * d,
+      scale: bend,
+    };
+  }
+  // 1 in the middle, 0 a step away: the middle cover's extra size and its neighbours' push both
+  // ride on it, so neither jumps as a cover lands.
+  const near = Math.max(0, 1 - Math.abs(d));
   return {
+    translateX: Math.sign(d) * focus.spread * Math.min(Math.abs(d), 1),
     translateY: curve.lift * d * d,
     rotateDeg: curve.tilt * d,
-    scale: 1 - curve.shrink * Math.abs(d),
+    scale: bend * (1 + focus.grow * near),
   };
 }
 
