@@ -5,18 +5,26 @@
  * its cover id, its description by its work id, or, for Other covers, its editions' cover ids by
  * its work id. A book's cover by its ISBN goes straight to the covers server first (2026-12-15).
  * Nothing else goes with them: no device, reader or mesh data. Each request names
- * the app (`openLibraryUserAgent`), and API requests are paced (2026-12-05). When Open Library
- * says it's busy, every request waits, tries again up to three times, and the pace slows to 1 a
- * second for the rest of the launch (2026-12-14).
+ * the app and how to reach its maker (`openLibraryUserAgent`, 2026-12-16), and API requests are
+ * paced (2026-12-05). When Open Library says it's busy, every request waits, tries again up to three times, and the pace slows to 1 a
+ * second for the rest of the launch (2026-12-14). Lookups nobody waits for (the cover sweep, the
+ * import fill) go at most 1 a second and behind any the reader asked for, ISBNs go 20 to a request,
+ * and a reached limit says which one it was (2026-12-16).
  */
 import NetInfo from '@react-native-community/netinfo';
 
 import { version as APP_VERSION } from '../../package.json';
+import { REPORT_EMAIL, SOURCE_URL } from '../config';
 import {
   BUSY_RETRIES,
+  ISBN_BATCH_SIZE,
+  ISBN_COVERS_PAUSE_MS,
   OPEN_LIBRARY_PACE_MS,
   OPEN_LIBRARY_SLOW_PACE_MS,
+  OPEN_LIBRARY_SWEEP_PACE_MS,
   busyWaitMs,
+  isIsbnCoverLimit,
+  openLibraryBatchUrl,
   openLibraryCoverUrl,
   openLibraryIsbnCoverUrl,
   openLibraryUserAgent,
@@ -27,12 +35,17 @@ import {
   openLibraryUrl,
   parseEditions,
   parseOpenLibrary,
+  parseOpenLibraryBatch,
   parseSearch,
   matchesBook,
   parseWorkDescription,
   parseWorkHit,
 } from '../domain/bookLookup';
-import type { Connection, LookupFailure } from '../domain/lookupErrorText';
+import type {
+  BusyReason,
+  Connection,
+  LookupFailure,
+} from '../domain/lookupErrorText';
 import type {
   BookDetails,
   EditionCover,
@@ -42,6 +55,14 @@ import type {
 /** A found book, with its cover as a `data:` URI when Open Library has one. */
 export type FoundBookWithCover = FoundBook & { cover: string | null };
 
+/**
+ * `background`: nobody is waiting for this lookup (the cover sweep, the import fill, circle
+ * covers), so it goes at the sweep pace and behind any the reader asked for (2026-12-16).
+ */
+export interface LookupOptions {
+  background?: boolean;
+}
+
 export interface BookLookup {
   /** Whether the phone is online, from its own network state; checking sends nothing. */
   online(): Promise<boolean>;
@@ -49,7 +70,16 @@ export interface BookLookup {
    * What Open Library knows about an ISBN, or null if it doesn't know it. Throws when unreachable.
    * A cover that can't be fetched is left out; the details still come back.
    */
-  find(isbn: string): Promise<FoundBookWithCover | null>;
+  find(
+    isbn: string,
+    options?: LookupOptions,
+  ): Promise<FoundBookWithCover | null>;
+  /**
+   * What Open Library knows about many ISBNs, `ISBN_BATCH_SIZE` to a request, without covers
+   * (2026-12-16), by the ISBN as given. An unknown ISBN is left out. Throws when unreachable.
+   * Always a background lookup.
+   */
+  findMany(isbns: readonly string[]): Promise<Record<string, FoundBook>>;
   /** Up to five books by title and author, best first, without covers. Throws when unreachable. */
   search(title: string, author: string): Promise<FoundBook[]>;
   /** One cover by its Open Library id, or null if it can't be had. */
@@ -86,11 +116,14 @@ export interface BookLookup {
    * details make, then the work's cover by its cover id; without one, the first edition cover.
    * Null when Open Library has no cover for it. Throws when the API server is unreachable.
    */
-  coverFor(book: {
-    isbn: string | null;
-    title: string;
-    author: string;
-  }): Promise<string | null>;
+  coverFor(
+    book: {
+      isbn: string | null;
+      title: string;
+      author: string;
+    },
+    options?: LookupOptions,
+  ): Promise<string | null>;
 }
 
 /** What the details lookup gives: the details to keep, and the work's cover id. */
@@ -105,13 +138,18 @@ const MAX_COVER_BYTES = 300_000;
 const COVER_HOST =
   /^https:\/\/(covers\.openlibrary\.org|archive\.org|[a-z0-9-]+\.us\.archive\.org)\//;
 
-/** A lookup that failed, and why: so the reader is told what happened, not just that it did. */
+/**
+ * A lookup that failed, and why: so the reader is told what happened, not just that it did. A
+ * `busy` failure says which: Open Library busy, its request limit, or the ISBN covers limit.
+ */
 export class LookupError extends Error {
   kind: LookupFailure;
-  constructor(kind: LookupFailure, message: string) {
+  busy: BusyReason;
+  constructor(kind: LookupFailure, message: string, busy: BusyReason = 'busy') {
     super(message);
     this.name = 'LookupError';
     this.kind = kind;
+    this.busy = busy;
   }
 }
 
@@ -130,26 +168,69 @@ export function toLookupError(error: unknown): LookupError {
   return new LookupError('server', text);
 }
 
-const USER_AGENT = openLibraryUserAgent(APP_VERSION);
+const USER_AGENT = openLibraryUserAgent(APP_VERSION, SOURCE_URL, REPORT_EMAIL);
 
 let paceMs = OPEN_LIBRARY_PACE_MS;
-let nextApiAt = 0;
+let sweepPaceMs = OPEN_LIBRARY_SWEEP_PACE_MS;
+/** When the last API request left, and until when every one waits after a busy answer. */
+let lastSentAt = -Infinity;
+let holdUntil = 0;
+/** API requests waiting their turn: the reader's first, then background ones, each in order. */
+const turns: { background: boolean; go: () => void }[] = [];
+let turnTimer: ReturnType<typeof setTimeout> | null = null;
+/** Until when covers by ISBN are left alone, after the covers server's limit was reached. */
+let isbnCoversPausedUntil = 0;
 
-/** Tests only: the least time between API requests. */
-export function setLookupPace(ms: number): void {
+/** Tests only: the least time between API requests, for the reader's and background ones. */
+export function setLookupPace(ms: number, sweepMs: number = ms): void {
   paceMs = ms;
-  nextApiAt = 0;
+  sweepPaceMs = sweepMs;
+  lastSentAt = -Infinity;
+  holdUntil = 0;
+  isbnCoversPausedUntil = 0;
+}
+
+/** Whether covers by ISBN are being left alone, after the covers server's limit was reached. */
+export function isbnCoversPaused(): boolean {
+  return Date.now() < isbnCoversPausedUntil;
+}
+
+/** Sends the next waiting request when its turn comes. */
+function nextTurn(): void {
+  if (turnTimer) {
+    clearTimeout(turnTimer);
+    turnTimer = null;
+  }
+  const head = turns[0];
+  if (!head) return;
+  const now = Date.now();
+  const gap = head.background ? Math.max(paceMs, sweepPaceMs) : paceMs;
+  const at = Math.max(now, lastSentAt + gap, holdUntil);
+  if (at > now) {
+    turnTimer = setTimeout(nextTurn, at - now);
+    return;
+  }
+  turns.shift();
+  lastSentAt = now;
+  head.go();
+  nextTurn();
 }
 
 /**
- * Waits for this request's turn: API requests leave at least `paceMs` apart. Cover images by
- * cover id aren't limited by Open Library, so they don't wait.
+ * Waits for this request's turn: API requests leave at least `paceMs` apart, background ones at
+ * least the sweep pace, and the reader's go ahead of any background one still waiting. Cover
+ * images by cover id aren't limited by Open Library, so they don't wait.
  */
-async function paceOpenLibrary(): Promise<void> {
-  const now = Date.now();
-  const at = Math.max(now, nextApiAt);
-  nextApiAt = at + paceMs;
-  if (at > now) await new Promise<void>(resolve => setTimeout(resolve, at - now));
+function paceOpenLibrary(background: boolean): Promise<void> {
+  return new Promise(resolve => {
+    const turn = { background, go: resolve };
+    const firstBackground = background
+      ? -1
+      : turns.findIndex(w => w.background);
+    if (firstBackground === -1) turns.push(turn);
+    else turns.splice(firstBackground, 0, turn);
+    nextTurn();
+  });
 }
 
 /** Open Library's answers that mean "fewer requests for a while". */
@@ -176,10 +257,11 @@ async function get<T>(
   url: string,
   accept: string,
   read: (response: Response) => Promise<T>,
+  background = false,
 ): Promise<T> {
   const api = accept !== 'image/*';
   for (let attempt = 0; ; attempt++) {
-    if (api) await paceOpenLibrary();
+    if (api) await paceOpenLibrary(background);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
@@ -200,9 +282,10 @@ async function get<T>(
           throw new LookupError(
             'busy',
             `Open Library answered ${response.status}`,
+            response.status === 429 ? 'limit' : 'busy',
           );
         }
-        nextApiAt = Math.max(nextApiAt, Date.now() + wait);
+        holdUntil = Math.max(holdUntil, Date.now() + wait);
         tellWaiting(true);
         continue;
       }
@@ -234,18 +317,43 @@ function fetchCover(coverId: number): Promise<string | null> {
   return fetchCoverAt(openLibraryCoverUrl(coverId));
 }
 
-/** The cover by its ISBN from the covers server, or null as `fetchCover`. */
-function fetchCoverByIsbn(isbn: string | null): Promise<string | null> {
+/** What asking the covers server for a cover by ISBN gave. */
+type IsbnCover =
+  | { cover: string }
+  | { cover: null; limited: boolean };
+
+/**
+ * The cover by its ISBN from the covers server. `limited` when its limit for covers by ISBN was
+ * reached just now or a little while ago (2026-12-16): then no request goes for a while.
+ */
+async function isbnCover(isbn: string | null): Promise<IsbnCover> {
   const url = openLibraryIsbnCoverUrl(isbn);
-  return url ? fetchCoverAt(url) : Promise.resolve(null);
+  if (!url) return { cover: null, limited: false };
+  if (Date.now() < isbnCoversPausedUntil) return { cover: null, limited: true };
+  let limited = false;
+  const cover = await fetchCoverAt(url, status => {
+    if (!isIsbnCoverLimit(status)) return;
+    limited = true;
+    isbnCoversPausedUntil = Date.now() + ISBN_COVERS_PAUSE_MS;
+  });
+  return cover ? { cover } : { cover: null, limited };
 }
 
-async function fetchCoverAt(url: string): Promise<string | null> {
+/** The cover by its ISBN from the covers server, or null as `fetchCover`. */
+async function fetchCoverByIsbn(isbn: string | null): Promise<string | null> {
+  return (await isbnCover(isbn)).cover;
+}
+
+async function fetchCoverAt(
+  url: string,
+  refused?: (status: number) => void,
+): Promise<string | null> {
   try {
     return await get(
       url,
       'image/*',
       async response => {
+        if (!response.ok) refused?.(response.status);
         const type = response.headers.get('content-type') ?? '';
         if (!response.ok || !/^image\/(jpeg|png)/.test(type)) return null;
         if (response.url && !COVER_HOST.test(response.url)) return null;
@@ -305,7 +413,7 @@ export const openLibrary: BookLookup = {
     return state.isConnected === true;
   },
 
-  async find(isbn) {
+  async find(isbn, options) {
     const found = await get(
       openLibraryUrl(isbn),
       'application/json',
@@ -314,28 +422,38 @@ export const openLibrary: BookLookup = {
           throw new Error(`Open Library answered ${response.status}`);
         return parseOpenLibrary(await response.json(), isbn);
       },
+      options?.background,
     );
     if (!found) return null;
     const cover = found.coverId ? await fetchCover(found.coverId) : null;
     return { ...found, cover };
   },
 
-  async search(title, author) {
-    const ask = (t: string, a: string) =>
-      get(openLibrarySearchUrl(t, a), 'application/json', async response => {
-        if (!response.ok)
-          throw new Error(`Open Library answered ${response.status}`);
-        return parseSearch(await response.json());
-      });
-    const found = await ask(title, author);
-    // Nothing that is this title by this author (0.11.0): the same title search without the
-    // author, its hits marked so the author can be checked.
-    if (!author.trim() || found.some(f => matchesBook(f, title, author)))
-      return found;
-    const byTitle = await ask(title, '');
-    const same = byTitle.filter(f => matchesBook(f, title, ''));
-    if (same.length === 0) return found;
-    return same.map(f => ({ ...f, titleOnly: true as const }));
+  search(title, author) {
+    return searchBooks(title, author);
+  },
+
+  async findMany(isbns) {
+    const found: Record<string, FoundBook> = {};
+    for (let i = 0; i < isbns.length; i += ISBN_BATCH_SIZE) {
+      const batch = isbns.slice(i, i + ISBN_BATCH_SIZE);
+      const url = openLibraryBatchUrl(batch);
+      if (!url) continue;
+      Object.assign(
+        found,
+        await get(
+          url,
+          'application/json',
+          async response => {
+            if (!response.ok)
+              throw new Error(`Open Library answered ${response.status}`);
+            return parseOpenLibraryBatch(await response.json(), batch);
+          },
+          true,
+        ),
+      );
+    }
+    return found;
   },
 
   cover: fetchCover,
@@ -343,23 +461,7 @@ export const openLibrary: BookLookup = {
   coverByIsbn: fetchCoverByIsbn,
 
   async editions(book) {
-    const hit = await workHit(book);
-    const url = hit?.workKey ? openLibraryEditionsUrl(hit.workKey) : null;
-    const fromEditions = url
-      ? await get(url, 'application/json', async response =>
-          response.ok ? parseEditions(await response.json()) : [],
-        ).catch(() => [] as EditionCover[])
-      : [];
-    if (fromEditions.length > 0) return fromEditions;
-    const found = await openLibrary.search(book.title, book.author);
-    return found
-      .map(f => f.coverId)
-      .filter((id): id is number => id !== null)
-      .map(coverId => ({
-        editionKey: `cover:${coverId}`,
-        coverId,
-        year: null,
-      }));
+    return editionsOf(book, await workHit(book));
   },
 
   async details(book) {
@@ -385,37 +487,111 @@ export const openLibrary: BookLookup = {
     };
   },
 
-  async coverFor(book) {
-    const byIsbn = await fetchCoverByIsbn(book.isbn);
-    if (byIsbn) return byIsbn;
-    const hit = await workHit(book);
+  async coverFor(book, options) {
+    const background = options?.background ?? false;
+    const byIsbn = await isbnCover(book.isbn);
+    if (byIsbn.cover) return byIsbn.cover;
+    const hit = await workHit(book, background);
     const own = hit?.coverId ? await fetchCover(hit.coverId) : null;
     if (own) return own;
-    const editions = await openLibrary.editions(book);
+    // The search made above is the one the editions need: it isn't asked twice (2026-12-16).
+    const editions = await editionsOf(book, hit, background);
     for (const edition of editions.slice(0, 3)) {
       if (edition.coverId === hit?.coverId) continue;
       const cover = await fetchCover(edition.coverId);
       if (cover) return cover;
     }
-    return null;
+    // The covers server may well have it: not "not found", only not yet (2026-12-16).
+    if (!('limited' in byIsbn) || !byIsbn.limited) return null;
+    throw new LookupError(
+      'busy',
+      "Open Library's limit for covers by ISBN was reached",
+      'isbnLimit',
+    );
   },
 };
+
+async function searchBooks(
+  title: string,
+  author: string,
+  background = false,
+): Promise<FoundBook[]> {
+  const ask = (t: string, a: string) =>
+    get(
+      openLibrarySearchUrl(t, a),
+      'application/json',
+      async response => {
+        if (!response.ok)
+          throw new Error(`Open Library answered ${response.status}`);
+        return parseSearch(await response.json());
+      },
+      background,
+    );
+  const found = await ask(title, author);
+  // Nothing that is this title by this author (0.11.0): the same title search without the
+  // author, its hits marked so the author can be checked.
+  if (!author.trim() || found.some(f => matchesBook(f, title, author)))
+    return found;
+  const byTitle = await ask(title, '');
+  const same = byTitle.filter(f => matchesBook(f, title, ''));
+  if (same.length === 0) return found;
+  return same.map(f => ({ ...f, titleOnly: true as const }));
+}
+
+/**
+ * Every cover across the book's editions, from the work `hit` already found; without a work, the
+ * title search's covers.
+ */
+async function editionsOf(
+  book: { title: string; author: string },
+  hit: { workKey: string | null } | null,
+  background = false,
+): Promise<EditionCover[]> {
+  const url = hit?.workKey ? openLibraryEditionsUrl(hit.workKey) : null;
+  const fromEditions = url
+    ? await get(
+        url,
+        'application/json',
+        async response =>
+          response.ok ? parseEditions(await response.json()) : [],
+        background,
+      ).catch(() => [] as EditionCover[])
+    : [];
+  if (fromEditions.length > 0) return fromEditions;
+  const found = await searchBooks(book.title, book.author, background);
+  return found
+    .map(f => f.coverId)
+    .filter((id): id is number => id !== null)
+    .map(coverId => ({
+      editionKey: `cover:${coverId}`,
+      coverId,
+      year: null,
+    }));
+}
 
 /**
  * The book's work: by ISBN, or by title and author; with no ISBN and no hit, by the title alone
  * (0.11.0), as the title search does.
  */
-async function workHit(book: {
-  isbn: string | null;
-  title: string;
-  author: string;
-}) {
+async function workHit(
+  book: {
+    isbn: string | null;
+    title: string;
+    author: string;
+  },
+  background = false,
+) {
   const ask = (b: typeof book) =>
-    get(openLibraryDetailsUrl(b), 'application/json', async response => {
-      if (!response.ok)
-        throw new Error(`Open Library answered ${response.status}`);
-      return parseWorkHit(await response.json());
-    });
+    get(
+      openLibraryDetailsUrl(b),
+      'application/json',
+      async response => {
+        if (!response.ok)
+          throw new Error(`Open Library answered ${response.status}`);
+        return parseWorkHit(await response.json());
+      },
+      background,
+    );
   const hit = await ask(book);
   if (hit || book.isbn || !book.author.trim()) return hit;
   return ask({ ...book, author: '' });
