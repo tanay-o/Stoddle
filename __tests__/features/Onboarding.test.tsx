@@ -47,11 +47,13 @@ test('a bad handle blocks Continue', async () => {
   expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
 });
 
-test('genres: a pick is kept, and Skip goes on', async () => {
+test('genres: one is needed (2026-12-16), with no Skip', async () => {
   await render(<GenresScreen navigation={navigation} route={route} />);
+  expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await act(() => fireEvent.press(screen.getByLabelText('Fantasy')));
   expect(draft().genres).toEqual(['Fantasy']);
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Skip' })));
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Continue' })));
   expect(navigate).toHaveBeenCalledWith('ReadStyle');
 });
 

@@ -39,6 +39,15 @@ export const GENRES = [
   'Travel',
 ] as const;
 
+/**
+ * Toggles a genre, but never takes the last one away: every profile reads something (user's
+ * decision 2026-12-16), and its genres choose the Stoddle picks.
+ */
+export function toggleGenre(genres: readonly string[], genre: string): string[] {
+  if (!genres.includes(genre)) return [...genres, genre];
+  return genres.length === 1 ? [...genres] : genres.filter(g => g !== genre);
+}
+
 export const FORMATS = ['print', 'ebook', 'audio'] as const;
 export const PACES = ['few', 'monthly', 'many'] as const;
 export type Format = (typeof FORMATS)[number];

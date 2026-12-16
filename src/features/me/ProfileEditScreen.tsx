@@ -13,6 +13,7 @@ import {
   FORMATS,
   FORMAT_LABELS,
   GENRES,
+  toggleGenre,
   INTERESTS,
   LABEL_MAX,
   PACES,
@@ -286,11 +287,14 @@ export function ProfileEditScreen({ navigation, route }: Props) {
         </View>
       </Section>
 
-      <Section title="What you read">
+      <Section
+        title="What you read"
+        note="At least one. Stoddle picks are chosen from these."
+      >
         <ChipGrid
           items={GENRES}
           selected={profile.genres}
-          onToggle={g => save({ genres: toggled(profile.genres, g) })}
+          onToggle={g => save({ genres: toggleGenre(profile.genres, g) })}
         />
       </Section>
       <Section title="Formats">
