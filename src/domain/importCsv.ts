@@ -583,7 +583,9 @@ export function libraryBookFromImport(
 }
 
 /** An imported book's ISBN, from its import key, to look up its cover and page count. */
-export function isbnOfImport(book: LibraryBook): string | null {
+export function isbnOfImport(
+  book: Pick<LibraryBook, 'importKey'>,
+): string | null {
   return book.importKey && /^97[89]\d{10}$/.test(book.importKey)
     ? book.importKey
     : null;
