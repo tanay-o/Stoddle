@@ -52,6 +52,7 @@ const ERROR_TEXT: Record<BookEditError, string> = {
   PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
   PAGES_BELOW_REACHED: "Total pages can't be below the page you've reached.",
   ISBN_INVALID: 'Enter a 10- or 13-digit ISBN, or leave it empty.',
+  OL_WORK_INVALID: 'Enter an Open Library work ID like OL45804W, or leave it empty.',
 };
 
 /** The page's own bar: Back, the title in the book font, and Save. */
@@ -110,6 +111,12 @@ export function EditBookScreen({ navigation, route }: Props) {
   const savedIsbn = book ? book.isbn ?? isbnOfImport(book) ?? '' : '';
   const [isbn, setIsbn] = useState(savedIsbn);
   const isbnChanged = isbn.trim() !== savedIsbn;
+  /** Its Open Library work ID (2026-12-16): shown and changed only here. */
+  const savedWork = book?.olWork ?? '';
+  const [olWork, setOlWork] = useState(savedWork);
+  const workChanged = olWork.trim() !== savedWork;
+  /** What Stoddle finds the book by changed: it asks first. */
+  const lookupChanged = isbnChanged || workChanged;
   /** Another book here with the same ISBN: allowed, but said (2026-12-16). */
   const sharedIsbn = useLibrary(state => {
     const typed = toIsbn13(isbn);
@@ -150,7 +157,7 @@ export function EditBookScreen({ navigation, route }: Props) {
       author !== book.author ||
       pages !== (book.totalPages > 0 ? String(book.totalPages) : '') ||
       picked !== book.binding ||
-      isbnChanged ||
+      lookupChanged ||
       cover !== undefined);
 
   function leave() {
@@ -186,7 +193,13 @@ export function EditBookScreen({ navigation, route }: Props) {
 
   async function pick(found: FoundBook) {
     online.close();
-    const image = await online.coverOf(found);
+    let image: string | null;
+    try {
+      image = await online.coverOf(found);
+    } catch {
+      online.setNote("That cover didn't download. Try again.");
+      return;
+    }
     if (image) {
       setCover(image);
       online.setNote('From Open Library. Save to keep it.');
@@ -248,30 +261,41 @@ export function EditBookScreen({ navigation, route }: Props) {
     ...(shownCover
       ? [
           {
-            title: 'Remove Photo',
+            title: 'Remove Cover',
             destructive: true,
             onPress: () => {
               setCover(null);
-              online.setNote('The binding shows instead. Save to keep it.');
+              online.setNote('Another cover goes on. Save to keep it.');
             },
           },
         ]
       : []),
   ];
 
-  /** A changed ISBN asks first (2026-12-16): what Stoddle looks the book up by changes. */
+  /**
+   * A changed ISBN or Open Library ID asks first (2026-12-16): what Stoddle looks the book up by
+   * changes.
+   */
   function trySave() {
     if (!book) return;
-    if (!isbnChanged) {
+    if (!lookupChanged) {
       save(false).catch(() => {});
       return;
     }
     // A cover chosen on this page stays: only the one it wears now could be swapped.
     const wearsCover = !!savedCover && cover === undefined;
+    const what = isbnChanged
+      ? workChanged
+        ? 'the ISBN and Open Library ID'
+        : 'the ISBN'
+      : 'the Open Library ID';
+    const removing = isbnChanged
+      ? isbn.trim() === '' && (!workChanged || olWork.trim() === '')
+      : olWork.trim() === '';
+    const byWhat = isbnChanged ? 'its ISBN' : 'its Open Library ID';
     ask({
-      title: isbn.trim() === '' ? 'Remove the ISBN?' : 'Change the ISBN?',
-      message:
-        'Stoddle looks this book up by its ISBN, so its cover and details may change. Your reading, dates and notes stay as they are.',
+      title: `${removing ? 'Remove' : 'Change'} ${what}?`,
+      message: `Stoddle looks this book up by ${byWhat}, so its cover and details may change. Your reading, dates and notes stay as they are.`,
       action: wearsCover
         ? {
             title: 'Change and Find Cover',
@@ -280,7 +304,9 @@ export function EditBookScreen({ navigation, route }: Props) {
             },
           }
         : {
-            title: isbn.trim() === '' ? 'Remove ISBN' : 'Change ISBN',
+            title: `${removing ? 'Remove' : 'Change'} ${
+              isbnChanged && !workChanged ? 'ISBN' : isbnChanged ? 'Both' : 'ID'
+            }`,
             onPress: () => {
               save(false).catch(() => {});
             },
@@ -316,6 +342,7 @@ export function EditBookScreen({ navigation, route }: Props) {
             totalPages: Number(pages),
             binding: picked,
             ...(isbnChanged ? { isbn } : {}),
+            ...(workChanged ? { olWork } : {}),
           },
           cover,
         );
@@ -323,14 +350,22 @@ export function EditBookScreen({ navigation, route }: Props) {
         setErrors(result.errors);
         return;
       }
-      // The new ISBN's details, editions and (if asked) cover come on their own, after the page.
-      if (isbnChanged)
+      // A book never goes back to its binding (2026-12-16): with no other cover, this one stays.
+      const kept = 'coverKept' in result && result.coverKept;
+      // The new ISBN's or ID's details, editions and (if asked) cover come on their own, after
+      // the page.
+      if (lookupChanged)
         useLibrary
           .getState()
-          .isbnChanged(book.id, replaceCover)
+          .isbnChanged(book.id, replaceCover, !isbnChanged)
           .catch(error => console.warn('[isbn]', error));
       if (photographed && cover)
         await useLibrary.getState().setOwned(book.id, true);
+      if (kept) {
+        setCover(undefined);
+        online.setNote('No other cover found, so this one stays.');
+        return;
+      }
       navigation.goBack();
     } catch (e) {
       online.setNote(meshErrorText(e));
@@ -431,6 +466,16 @@ export function EditBookScreen({ navigation, route }: Props) {
             autoCorrect={false}
             keyboardType="numbers-and-punctuation"
             testID="edit-isbn"
+          />
+          <TextRow
+            label="Open Library ID"
+            placeholder="Not known"
+            value={olWork}
+            onChangeText={setOlWork}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            keyboardType="url"
+            testID="edit-ol-work"
           />
         </Group>
 

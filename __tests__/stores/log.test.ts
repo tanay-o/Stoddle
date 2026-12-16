@@ -365,6 +365,7 @@ describe('the library', () => {
       isbn: null,
       title: 'Emma',
       author: 'Jane Austen',
+      olWork: null,
     });
     expect(library().details[added.id]).toMatchObject({
       publisher: 'John Murray',
@@ -435,6 +436,7 @@ describe('the library', () => {
       isbn: null,
       title: 'Dune',
       author: 'Frank Herbert',
+      olWork: null,
     });
     expect(useUnlocks.getState().editions[added.id]).toHaveLength(2);
   });
@@ -684,7 +686,8 @@ describe('the library', () => {
       },
       null,
     );
-    expect(library().covers[bookId]).toBeUndefined();
+    // Never back to the binding (2026-12-16): with no other cover anywhere, this one stays.
+    expect(library().covers[bookId]).toBe(COVER);
   });
 
   test('importing an export twice adds each book once, and Get covers fills only what is missing', async () => {
@@ -1296,7 +1299,8 @@ describe('several books in a circle', () => {
       cover: `data:image/jpeg;base64,${isbn}`,
     }));
     const coverFor = jest.fn(
-      async (book: { title: string }) => `data:image/jpeg;base64,${book.title}`,
+      async (book: { title: string; isbn: string | null }) =>
+        `data:image/jpeg;base64,${book.isbn ?? book.title}`,
     );
     setBookLookup({
       online: async () => true,
@@ -1319,8 +1323,12 @@ describe('several books in a circle', () => {
     useAppearance.setState({ internet: 'ask' });
     await useCircle.getState().load(circleId);
     await flushAll();
-    // Nobody waits on these: they go at the background pace (2026-12-16).
-    expect(find).toHaveBeenCalledWith('9780441172719', { background: true });
+    // Nobody waits on these: they go at the background pace, one lookup each (2026-12-16).
+    expect(coverFor).toHaveBeenCalledWith(
+      { isbn: '9780441172719', title: second.title, author: second.author },
+      { background: true },
+    );
+    expect(find).not.toHaveBeenCalled();
     // The main book has no ISBN: its title and author find it.
     expect(coverFor).toHaveBeenCalledWith(
       {
@@ -1397,6 +1405,43 @@ describe('several books in a circle', () => {
     expect(await useCircle.getState().fetchCovers()).toBe(true);
     expect(useCircle.getState().covers[added.id]).toBe(
       'data:image/jpeg;base64,LATER',
+    );
+  });
+
+  test('a circle cover dresses the library book on its binding at once (2026-12-16)', async () => {
+    useAppearance.setState({ internet: 'ask' });
+    setBookLookup({
+      online: async () => true,
+      coverFor: async () => 'data:image/jpeg;base64,/9j/CIRCLE',
+    } as unknown as BookLookup);
+    await db.execute('DELETE FROM circle_covers');
+    await db.execute('DELETE FROM book_covers');
+    await useLibrary.getState().refresh();
+    expect(useLibrary.getState().covers[bookId]).toBeUndefined();
+    await useCircle.getState().fetchCovers();
+    expect(useLibrary.getState().covers[bookId]).toBe(
+      'data:image/jpeg;base64,/9j/CIRCLE',
+    );
+  });
+
+  test('a circle book too slow to look up goes on to the next (2026-12-16)', async () => {
+    useAppearance.setState({ internet: 'ask' });
+    await db.execute('DELETE FROM circle_covers');
+    await db.execute('DELETE FROM book_covers');
+    await useLibrary.getState().refresh();
+    const added = await useCircle.getState().addBook(second);
+    if (!added.ok) throw new Error('add failed');
+    await flushAll();
+    await db.execute('DELETE FROM circle_covers');
+    const coverFor = jest.fn(async (book: { title: string }) => {
+      if (book.title === 'Dune') throw new LookupError('timeout', 'Aborted');
+      return 'data:image/jpeg;base64,/9j/EMMA';
+    });
+    setBookLookup({ online: async () => true, coverFor } as unknown as BookLookup);
+    expect(await useCircle.getState().fetchCovers()).toBe(false);
+    expect(coverFor).toHaveBeenCalledTimes(2);
+    expect(useCircle.getState().covers[added.id]).toBe(
+      'data:image/jpeg;base64,/9j/EMMA',
     );
   });
 

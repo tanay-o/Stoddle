@@ -23,7 +23,7 @@ export function CoverTiles({
   readNumber,
   timeZone,
 }: {
-  item: Exclude<CarouselItem, { kind: 'pull' }>;
+  item: Exclude<CarouselItem, { kind: 'pull' } | { kind: 'find' }>;
   /** The edition this cover belongs to, when it is one of the book's editions. */
   edition: EditionCover | undefined;
   /** When it was unlocked; null for a cover the book came with. */
@@ -39,10 +39,7 @@ export function CoverTiles({
       : item.tier
       ? TIER_NAMES[item.tier]
       : 'Your cover';
-  const status =
-    item.current
-      ? 'On your book now'
-      : 'Unlocked, not in use';
+  const status = item.current ? 'On your book now' : 'Unlocked, not in use';
   const published = [edition?.publisher, edition?.year]
     .filter(Boolean)
     .join(', ');

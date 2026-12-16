@@ -19,6 +19,8 @@ import {
   suggestHandle,
   suggestLooks,
   freeLabel,
+  MIN_GENRES,
+  toggleGenre,
 } from '../../src/domain/profiles';
 
 test('lists have the planned sizes', () => {
@@ -121,4 +123,12 @@ test('freeLabel keeps a free name and numbers a taken one, ignoring case', () =>
   expect(freeLabel('Wednesday book crowd', ['Wednesday book crowd'])).toBe(
     'Wednesday book cro 2',
   );
+});
+
+test('a profile keeps at least two genres (2026-12-16)', () => {
+  expect(MIN_GENRES).toBe(2);
+  expect(toggleGenre([], 'Fantasy')).toEqual(['Fantasy']);
+  expect(toggleGenre(['Fantasy', 'Horror', 'Poetry'], 'Fantasy')).toEqual(['Horror', 'Poetry']);
+  expect(toggleGenre(['Fantasy', 'Horror'], 'Fantasy')).toEqual(['Fantasy', 'Horror']);
+  expect(toggleGenre(['Fantasy'], 'Fantasy')).toEqual(['Fantasy']);
 });

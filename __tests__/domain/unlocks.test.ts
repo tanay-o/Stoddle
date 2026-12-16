@@ -4,7 +4,9 @@ import {
   carouselCaption,
   carouselItems,
   carouselStart,
+  editionsToFetch,
   libraryTokens,
+  lockedEditions,
   milestonesReached,
   opensToUnlock,
   progressTokens,
@@ -181,8 +183,15 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
     { coverId: null, tier: null, image: 'data:mine' },
     { coverId: 12, tier: 'rare' as const, image: 'data:12' },
   ];
+  /** These editions' covers are on the phone (2026-12-16). */
+  const onPhone = (list: { coverId: number }[]) => {
+    const ids = new Set(list.map(e => e.coverId));
+    return { ready: ids, tried: ids };
+  };
   test('unlocked covers on the left in the order unlocked, the worn one in the middle, one pull tile on the right', () => {
-    expect(carouselItems('data:mine', unlocks, editions)).toEqual([
+    expect(
+      carouselItems('data:mine', unlocks, editions, onPhone(editions)),
+    ).toEqual([
       {
         kind: 'cover',
         key: 'c:12',
@@ -218,11 +227,44 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
       coverId: 100 + i,
       year: null,
     }));
-    const items = carouselItems(null, [], seven);
+    const items = carouselItems(null, [], seven, onPhone(seven));
     expect(items).toEqual([
       { kind: 'binding', key: 'binding', current: true },
       { kind: 'pull', key: 'pull', lockedCount: 7 },
     ]);
+  });
+  test('the pull card counts only covers on the phone (2026-12-16)', () => {
+    const items = carouselItems(null, [], editions, {
+      ready: new Set([13]),
+      tried: new Set([11, 13]),
+    });
+    expect(items.at(-1)).toEqual({ kind: 'pull', key: 'pull', lockedCount: 1 });
+  });
+  test('none on the phone: the Find more covers box, for up to three not yet tried', () => {
+    const seven = Array.from({ length: 7 }, (_, i) => ({
+      editionKey: `x${i}`,
+      coverId: 100 + i,
+      year: null,
+    }));
+    expect(carouselItems(null, [], seven).at(-1)).toEqual({
+      kind: 'find',
+      key: 'find',
+      toFind: 3,
+    });
+    // Two found missing: one left to try.
+    expect(
+      carouselItems(null, [], editions, {
+        ready: new Set(),
+        tried: new Set([11, 13]),
+      }).at(-1),
+    ).toEqual({ kind: 'find', key: 'find', toFind: 1 });
+  });
+  test('every locked edition tried and none on the phone: no box and no pull card', () => {
+    const items = carouselItems(null, [], editions, {
+      ready: new Set(),
+      tried: new Set([11, 12, 13]),
+    });
+    expect(items.map(i => i.kind)).toEqual(['binding']);
   });
   test('a cover the book wears that was never kept still shows, in the middle', () => {
     const items = carouselItems('data:new', unlocks, editions);
@@ -238,11 +280,20 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
   });
   test('a book in its cloth shows the binding as its own cover', () => {
     const items = carouselItems(null, [], editions.slice(0, 1));
-    expect(items[0]).toEqual({ kind: 'binding', key: 'binding', current: true });
+    expect(items[0]).toEqual({
+      kind: 'binding',
+      key: 'binding',
+      current: true,
+    });
     expect(carouselStart(items)).toBe(0);
   });
   test('wearing an unlocked cover puts it in the middle, with your old cover on the left', () => {
-    const items = carouselItems('data:12', unlocks, editions);
+    const items = carouselItems(
+      'data:12',
+      unlocks,
+      editions,
+      onPhone(editions),
+    );
     expect(items.map(i => i.key)).toEqual(['own:0', 'c:12', 'pull']);
     expect(carouselStart(items)).toBe(1);
   });
@@ -342,7 +393,48 @@ describe('opensToUnlock: a save that paid this book a reading milestone opens it
   });
 });
 
-describe('pullChoices: the five posters of a cover pull', () => {
+describe('editionsToFetch: three locked covers kept on the phone (2026-12-16)', () => {
+  const locked = [1, 2, 3, 4, 5].map(coverId => ({ coverId }));
+  test('none on the phone: the first three not yet tried', () => {
+    expect(editionsToFetch(locked, new Set(), new Set())).toEqual(
+      locked.slice(0, 3),
+    );
+  });
+  test('one missing is skipped for the next', () => {
+    expect(
+      editionsToFetch(locked, new Set(), new Set([2])).map(e => e.coverId),
+    ).toEqual([1, 3, 4]);
+  });
+  test('only what is short of three, and nothing once three are ready', () => {
+    expect(
+      editionsToFetch(locked, new Set([1, 2]), new Set([1, 2])).map(
+        e => e.coverId,
+      ),
+    ).toEqual([3]);
+    expect(
+      editionsToFetch(locked, new Set([1, 2, 3]), new Set([1, 2, 3])),
+    ).toEqual([]);
+  });
+  test('a downloaded cover the book wears is tried but not ready: the next is fetched', () => {
+    expect(
+      editionsToFetch(locked, new Set([2, 3]), new Set([1, 2, 3])).map(
+        e => e.coverId,
+      ),
+    ).toEqual([4]);
+  });
+  test('lockedEditions leaves out the unlocked', () => {
+    const editions = [11, 12, 13].map(coverId => ({
+      editionKey: `e${coverId}`,
+      coverId,
+      year: 2000 + coverId,
+    }));
+    expect(
+      lockedEditions(editions, new Set([12, null]), null).map(e => e.coverId),
+    ).toEqual([11, 13]);
+  });
+});
+
+describe('pullChoices: the three posters of a cover pull', () => {
   const locked = Array.from({ length: 7 }, (_, i) => ({
     editionKey: `e${i}`,
     coverId: 200 + i,
@@ -350,13 +442,13 @@ describe('pullChoices: the five posters of a cover pull', () => {
     pages: i === 0 ? undefined : 300 + i,
   }));
 
-  test('seven locked editions make five posters, then the team poster', () => {
+  test('seven locked editions make three posters, then the team poster', () => {
     const choices = pullChoices(locked, seeded(7));
-    expect(choices).toHaveLength(6);
-    expect(choices.slice(0, 5).every(c => c.kind === 'edition')).toBe(true);
-    expect(choices[5]).toEqual({ kind: 'team', key: 'team' });
+    expect(choices).toHaveLength(4);
+    expect(choices.slice(0, 3).every(c => c.kind === 'edition')).toBe(true);
+    expect(choices[3]).toEqual({ kind: 'team', key: 'team' });
     const ids = choices.flatMap(c => (c.kind === 'edition' ? [c.coverId] : []));
-    expect(new Set(ids).size).toBe(5);
+    expect(new Set(ids).size).toBe(3);
   });
 
   test('two locked editions make two posters, then the team poster', () => {

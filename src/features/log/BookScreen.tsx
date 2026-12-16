@@ -44,11 +44,17 @@ import type { Rect } from '../../domain/coverFlight';
 import { detailsStatus } from '../../domain/detailsState';
 import { lastRead } from '../../domain/lastRead';
 import { bookStats } from '../../domain/library';
-import { carouselItems, carouselStart } from '../../domain/unlocks';
+import {
+  MAX_EDITIONS,
+  carouselItems,
+  carouselStart,
+} from '../../domain/unlocks';
 import { UNLOCK_COST } from '../../domain/bloom';
 import { shareWithCircle } from '../../stores/circle';
 import { useCircles } from '../../stores/circles';
 import { useBloom } from '../../stores/bloom';
+import { useEditionCovers } from '../../stores/editionCovers';
+import type { FindResult } from '../../stores/editionCovers';
 import { useUnlocks } from '../../stores/unlocks';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { deviceLocale, deviceTimeZone } from '../../stores/stats';
@@ -96,6 +102,7 @@ import { CoverGlow } from '../../ui/CoverGlow';
 import { circlesOfBook, openCircleFrom } from './bookCircles';
 import {
   BOOK_VIEW_CONSENT,
+  LOOKUPS_OFF_FIND,
   confirmLookup,
   useLookupConsent,
 } from '../lookupConsent';
@@ -121,8 +128,15 @@ import { useBookActions } from './useBookActions';
 type Props = NativeStackScreenProps<LogParams, 'Book'>;
 
 const FADE_MS = duration.standard;
-/** The most edition covers a book shows. */
-const MAX_COVERS = 10;
+
+/** What a Find more covers tap that found none says under the carousel (2026-12-16). */
+const FIND_NOTES: Record<Exclude<FindResult, 'done'>, string> = {
+  none: 'Open Library has no more covers for this book.',
+  off: LOOKUPS_OFF_FIND,
+  offline: "You're offline. Find more covers when you're online.",
+  busy: 'Open Library is busy. Try again in a few minutes.',
+  failed: "Open Library was slow or couldn't be reached. Try again.",
+};
 
 /** Books whose details and editions this launch has already tried to fetch. */
 const triedLookup = new Set<string>();
@@ -172,11 +186,7 @@ export function BookScreen({ route, navigation }: Props) {
   const bindingWhy = useLibrary(state => {
     const shown = state.books.find(b => b.id === id);
     if (!shown || state.covers[id]) return null;
-    return bindingReason(
-      shown,
-      state.coverOutcomes,
-      new Set(state.coversTakenOffIds),
-    );
+    return bindingReason(shown, state.coverOutcomes);
   });
   const lookupsNever = useAppearance(state => state.internet === 'never');
   const details = useLibrary(state => state.details[id]);
@@ -188,6 +198,20 @@ export function BookScreen({ route, navigation }: Props) {
   const unlocksLoaded = useUnlocks(state => state.loaded);
   const allUnlocks = useUnlocks(state => state.unlocks);
   const balance = useBloom(state => state.balance);
+  const ahead = useUnlocks(state => state.ahead);
+  /** This book's locked covers downloading now, from a Find more covers tap. */
+  const finding = useEditionCovers(state => state.finding[id] ?? null);
+  const [findNote, setFindNote] = useState<string | null>(null);
+  // A cover put on is no longer offered to open (2026-12-16): what's ready is read again.
+  const wornBefore = useRef(cover);
+  useEffect(() => {
+    if (wornBefore.current === cover) return;
+    wornBefore.current = cover;
+    useUnlocks
+      .getState()
+      .refresh()
+      .catch(error => console.warn('[editions]', error));
+  }, [cover]);
   /** At most ten editions, every one already unlocked kept. */
   const shown = useMemo(() => {
     if (!editions) return [];
@@ -197,7 +221,7 @@ export function BookScreen({ route, navigation }: Props) {
         .map(u => u.coverId!),
     );
     return pickEditions(editions, {
-      max: MAX_COVERS,
+      max: MAX_EDITIONS,
       language: openLibraryLanguage(deviceLocale()),
       keep,
     });
@@ -208,8 +232,12 @@ export function BookScreen({ route, navigation }: Props) {
         cover ?? null,
         allUnlocks.filter(u => u.bookId === id),
         shown,
+        {
+          ready: new Set(ahead.ready[id] ?? []),
+          tried: new Set([...ahead.downloaded, ...ahead.missing]),
+        },
       ),
-    [cover, allUnlocks, shown, id],
+    [cover, allUnlocks, shown, id, ahead],
   );
   /**
    * The card the carousel opens on, chosen once everything it shows has loaded: the cover the book
@@ -271,6 +299,7 @@ export function BookScreen({ route, navigation }: Props) {
     failed,
     hasCover: !!cover,
     editionCovers: editions?.length ?? 0,
+    findingCovers: !!finding,
   });
   /** The Share with circle sheet (0.11.0). */
   const [sharing, setSharing] = useState(false);
@@ -679,6 +708,12 @@ export function BookScreen({ route, navigation }: Props) {
     centred?.kind === 'cover'
       ? allUnlocks.find(u => u.bookId === id && u.image === centred.image)
       : undefined;
+  /** The Find more covers box was tapped: this book's next covers download (2026-12-16). */
+  async function findMore() {
+    setFindNote(null);
+    const result = await useEditionCovers.getState().findMore(id);
+    if (result !== 'done') setFindNote(FIND_NOTES[result]);
+  }
   /** The pull card was tapped: the cover pull opens over the book view, from the card's place. */
   async function openPull() {
     const place = await measureInWindow(coverRef.current);
@@ -791,6 +826,11 @@ export function BookScreen({ route, navigation }: Props) {
                 onPull={() => {
                   openPull().catch(() => {});
                 }}
+                onFind={() => {
+                  findMore().catch(error => console.warn('[editions]', error));
+                }}
+                finding={finding}
+                notice={findNote}
               />
               {centred?.kind === 'cover' && !centred.current ? (
                 <IconButton
@@ -869,7 +909,7 @@ export function BookScreen({ route, navigation }: Props) {
             quotes={savedQuotes(ownSessions)}
             notes={savedThoughts(ownSessions)}
             cover={
-              centred && centred.kind !== 'pull' ? (
+              centred && centred.kind !== 'pull' && centred.kind !== 'find' ? (
                 <CoverTiles
                   item={centred}
                   edition={

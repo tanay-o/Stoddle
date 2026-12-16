@@ -20,6 +20,7 @@
 import { isBindingName } from './bindings';
 import type { BloomRow } from './bloom';
 import type { BookDetails, EditionCover } from './bookLookup';
+import { parseOlWork } from './bookLookup';
 import { importKeyOf, isbnOfImport } from './importCsv';
 import { countedBooks, isBookStatus } from './library';
 import type { Loan } from './loans';
@@ -501,6 +502,9 @@ function readBook(v: unknown): LibraryBook {
     dnfReason: strOrNull(o.dnfReason, MAX_LONG),
     importKey: strOrNull(o.importKey),
     owned: o.owned === true,
+    // Its Open Library ID (2026-12-16), only when it is one.
+    ...(typeof o.olWork === 'string' &&
+      parseOlWork(o.olWork) && { olWork: parseOlWork(o.olWork)! }),
   };
 }
 
@@ -999,6 +1003,7 @@ export function planRestore(
         totalPages: here.totalPages > 0 ? here.totalPages : book.totalPages,
         isbn: here.isbn ?? book.isbn,
         owned: here.owned || book.owned,
+        ...((here.olWork ?? book.olWork) && { olWork: here.olWork ?? book.olWork }),
       };
       if (JSON.stringify(filled) !== JSON.stringify(here))
         filledBooks.push(filled);

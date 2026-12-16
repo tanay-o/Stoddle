@@ -23,14 +23,22 @@ test('every book without a cover is a binding, with why', () => {
       [book('a'), book('b'), book('c'), book('d'), book('e')],
       { a: 'data:image/jpeg;base64,A' },
       { b: 'notFound', c: 'unreachable', d: 'notFound' },
-      new Set(['d']),
     ).map(b => [b.id, b.reason]),
   ).toEqual([
     ['b', 'notFound'],
     ['c', 'unreachable'],
-    ['d', 'takenOff'],
+    ['d', 'notFound'],
     ['e', 'waiting'],
   ]);
+});
+
+test('"not found" never blames the ISBN, and a slow cover is not "not found" (2026-12-16)', () => {
+  expect(bindingReasonText('notFound', false)).toBe(
+    'Open Library has no cover for this book yet. Stoddle looks again tomorrow.',
+  );
+  expect(bindingReasonText('unreachable', false)).toBe(
+    "Open Library was slow or couldn't be reached. Stoddle keeps trying.",
+  );
 });
 
 test('waiting says Never when lookups are off', () => {
@@ -114,7 +122,6 @@ test('a book with no ISBN that found nothing says to add one (2026-12-16)', () =
     [book('a', null), { ...book('b', null), importKey: '9780141439549' }],
     {},
     { a: 'notFound', b: 'notFound' },
-    new Set(),
   );
   expect(noIsbn.reason).toBe('noIsbn');
   // An ISBN that came with an import counts.

@@ -120,3 +120,46 @@ test('without a work cover, the first edition cover', async () => {
   await useLibrary.getState().fetchDetails('b1');
   expect(useLibrary.getState().covers.b1).toBe('data:image/jpeg;base64,7');
 });
+
+describe('the Open Library ID (2026-12-16)', () => {
+  const found = (workId: string | null) => ({
+    publisher: null,
+    published: null,
+    subjects: [],
+    description: null,
+    coverId: null,
+    workId,
+  });
+  const olWork = () => useLibrary.getState().books.find(b => b.id === 'b1')!.olWork;
+
+  test('a lookup keeps the work it found, asks by it next time, and never replaces it', async () => {
+    const details = jest.fn(async () => found('OL20949W'));
+    const editions = jest.fn(async () => []);
+    setBookLookup({ details, editions } as unknown as BookLookup);
+    await useLibrary.getState().fetchDetails('b1');
+    expect(olWork()).toBe('OL20949W');
+
+    details.mockResolvedValue(found('OL999W'));
+    await useLibrary.getState().fetchDetails('b1');
+    expect(details).toHaveBeenLastCalledWith(
+      expect.objectContaining({ olWork: 'OL20949W' }),
+    );
+    expect(editions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ olWork: 'OL20949W' }),
+    );
+    expect(olWork()).toBe('OL20949W');
+  });
+
+  test('a new ISBN lets go of the old ID, unless one was typed with it', async () => {
+    setBookLookup({
+      details: async () => found('OL20949W'),
+      editions: async () => [],
+    } as unknown as BookLookup);
+    await useLibrary.getState().fetchDetails('b1');
+    const edit = { title: 'Middlemarch', author: 'George Eliot', totalPages: 880, binding: null };
+    await useLibrary.getState().editBook('b1', { ...edit, isbn: '9780140434880', olWork: 'OL5W' });
+    expect(olWork()).toBe('OL5W');
+    await useLibrary.getState().editBook('b1', { ...edit, isbn: '9780141439549' });
+    expect(olWork()).toBeUndefined();
+  });
+});

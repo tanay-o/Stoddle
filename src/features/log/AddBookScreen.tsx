@@ -76,7 +76,8 @@ export function AddBookScreen({ navigation, route }: Props) {
     online.setNote(
       'Filled in from Open Library. Check the details before you add it.',
     );
-    const image = await online.coverOf(found);
+    // One that fails to download comes later, with the other missing covers.
+    const image = await online.coverOf(found).catch(() => null);
     if (image) setCover(image);
   }
 

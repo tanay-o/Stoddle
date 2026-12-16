@@ -12,7 +12,6 @@ import {
   lookupFailureText,
   offlineText,
   SEARCH_CONSENT,
-  UNLOCK_CONSENT,
 } from '../../src/features/lookupConsent';
 
 jest.mock('../../src/features/navigationRef', () => ({ goTo: jest.fn() }));
@@ -76,7 +75,6 @@ test('each prompt names the app and says that nothing else is sent', () => {
   for (const prompt of [
     SEARCH_CONSENT,
     BOOK_VIEW_CONSENT,
-    UNLOCK_CONSENT,
     detailsConsent(1),
     detailsConsent(3),
   ]) {

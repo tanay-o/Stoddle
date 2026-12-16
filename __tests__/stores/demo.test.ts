@@ -14,11 +14,13 @@ import {
   demoNotificationsAdded,
   demoMessagesAdded,
   KV_DEMO_MESSAGES,
-  KV_DEMO_COVERS,
   KV_DEMO_LOANS,
   KV_DEMO_LOG_DRAFT,
   KV_DEMO_NOTES,
+  KV_DEMO_OL_WORKS,
 } from '../../src/stores/demo';
+import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
+import { demoLibrary } from '../../src/domain/demo';
 import { kvGet, kvSet } from '../../src/data/kv';
 import { parseDraft } from '../../src/domain/logDraft';
 import { KV_LOG_DRAFT } from '../../src/stores/logDraft';
@@ -356,33 +358,21 @@ test('the demo leaves a reading session waiting on the dial, once, and never ove
   expect(await demoMessagesAdded()).toBe(true);
 });
 
-test('the demo takes the cover off its Ulysses once, for Settings → Covers (2026-12-05)', async () => {
+test('the demo’s books show their Open Library ID in Edit book, once (2026-12-16)', async () => {
   await addDemoCircles();
-  const ulysses = () =>
-    useLibrary.getState().books.find(b => b.title === 'Ulysses')!;
-  expect(useLibrary.getState().coversTakenOff).toBe(1);
-  expect(useLibrary.getState().covers[ulysses().id]).toBeUndefined();
-  // Brought back, it stays back: the demo doesn't take it off again.
-  await useLibrary
-    .getState()
-    .editBook(
-      ulysses().id,
-      {
-        title: 'Ulysses',
-        author: 'James Joyce',
-        totalPages: 783,
-        binding: null,
-      },
-      'data:image/jpeg;base64,BACK',
-    );
-  await addDemoMessages();
-  expect(useLibrary.getState().covers[ulysses().id]).toBe(
-    'data:image/jpeg;base64,BACK',
-  );
-  // A phone that ran the demo before this was part of it gets it once.
-  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_COVERS]);
+  const inCatalog = (title: string) =>
+    PICKS_CATALOG.find(p => p.title.toLowerCase() === title.toLowerCase());
+  const demoTitles = new Set(demoLibrary(Date.now()).map(b => b.title));
+  const books = () =>
+    useLibrary.getState().books.filter(b => demoTitles.has(b.title) && inCatalog(b.title));
+  expect(books().length).toBeGreaterThan(0);
+  for (const book of books()) expect(book.olWork).toBe(inCatalog(book.title)!.workId);
+  // A phone that ran the demo before gets them once, never over an ID of its own.
+  const own = books()[0]!;
+  await db.execute('UPDATE books SET ol_work = ? WHERE id = ?', ['OL1W', own.id]);
+  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_OL_WORKS]);
   expect(await demoMessagesAdded()).toBe(false);
   await addDemoMessages();
-  expect(useLibrary.getState().coversTakenOff).toBe(1);
+  expect(useLibrary.getState().books.find(b => b.id === own.id)!.olWork).toBe('OL1W');
   expect(await demoMessagesAdded()).toBe(true);
 });

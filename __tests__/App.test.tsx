@@ -66,7 +66,7 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
   await act(async () => {
     await fireEvent.press(last('Continue'));
   });
-  // Look, Theme, Genres, Read style and Interests can each be skipped.
+  // Look, Theme, Read style and Interests can each be skipped; Genres needs two (2026-12-16).
   for (const step of [
     'Pick a look.',
     'Pick a theme.',
@@ -75,6 +75,19 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
     'Beyond books?',
   ]) {
     expect(await screen.findByText(step)).toBeTruthy();
+    if (step === 'What do you read?') {
+      expect(screen.queryByText('Skip')).toBeNull();
+      await act(async () => {
+        await fireEvent.press(screen.getByLabelText('Fantasy'));
+      });
+      await act(async () => {
+        await fireEvent.press(screen.getByLabelText('Horror'));
+      });
+      await act(async () => {
+        await fireEvent.press(last('Continue'));
+      });
+      continue;
+    }
     await act(async () => {
       await fireEvent.press(last('Skip'));
     });

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings → Reading → Covers (2026-12-05, user's decision): how many of your books have a cover
- * and how many still show their binding, a button to look for the missing ones now, and a way to
- * bring back covers you took off. Uses the same Open Library cover lookup as Shelf; sends nothing
- * with Internet lookups set to Never. A cover a book already has is never replaced.
+ * and how many still show their binding, and a button to look for the missing ones now. Uses the
+ * same Open Library cover lookup as Shelf; sends nothing with Internet lookups set to Never. A
+ * cover a book already has is never replaced, and a book never goes back to its binding
+ * (2026-12-16): Bring back removed covers went with that.
  *
  * A binding is never "done" (user's decision 2026-12-15): every book counts, Stoddle picks too,
  * each book still on its binding is listed with why, and tapping it opens the book, where Edit
@@ -17,7 +18,6 @@ import { useAppearance } from '../../stores/appearance';
 import { useLibrary } from '../../stores/library';
 import type { CoverRetry } from '../../stores/library';
 import { Group, Row } from '../../ui/Group';
-import { useConfirm } from '../../ui/useConfirm';
 import { nested } from '../navigationRef';
 import type { MeParams } from './MeNavigator';
 import { SettingsPage } from './SettingsPage';
@@ -53,16 +53,13 @@ export function CoversScreen({ navigation }: Props) {
   const books = useLibrary(state => state.books);
   const covers = useLibrary(state => state.covers);
   const outcomes = useLibrary(state => state.coverOutcomes);
-  const takenOffIds = useLibrary(state => state.coversTakenOffIds);
-  const takenOff = useLibrary(state => state.coversTakenOff);
   const left = useMemo(
-    () => bindings(books, covers, outcomes, new Set(takenOffIds)),
-    [books, covers, outcomes, takenOffIds],
+    () => bindings(books, covers, outcomes),
+    [books, covers, outcomes],
   );
   const withCover = books.length - left.length;
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<string | null>(null);
-  const { ask, sheet } = useConfirm();
 
   const run = (job: () => Promise<CoverRetry>) => {
     setBusy(true);
@@ -77,18 +74,6 @@ export function CoversScreen({ navigation }: Props) {
   };
 
   const find = () => run(() => useLibrary.getState().retryMissingCovers());
-  const bringBack = () =>
-    ask({
-      message: `${plural(
-        takenOff,
-        'cover you took off',
-        'covers you took off',
-      )} will be looked up again with the other missing covers.`,
-      action: {
-        title: 'Bring Back',
-        onPress: () => run(() => useLibrary.getState().bringBackCovers()),
-      },
-    });
   const open = (id: string) =>
     navigation?.getParent()?.navigate('Log', nested('Book', { id }));
 
@@ -130,17 +115,6 @@ export function CoversScreen({ navigation }: Props) {
           ))}
         </Group>
       )}
-      {takenOff > 0 && (
-        <Group footer="Covers you took off in Edit book stay off until you bring them back.">
-          <Row
-            title="Bring back removed covers"
-            value={String(takenOff)}
-            disabled={never || busy}
-            onPress={bringBack}
-          />
-        </Group>
-      )}
-      {sheet}
     </SettingsPage>
   );
 }

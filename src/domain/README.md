@@ -15,7 +15,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   `xmlTree.ts` (Excel sheets and a forgiving XML/HTML reader for it), `isbn.ts`,
   `coverStatus.ts` (2026-12-15: which books are still a binding, and why),
   `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a
-  restore that only adds, but for which profile is main), `picks.ts` (the 17 Stoddle picks an empty library can add, a few on each shelf; untouched picks count in no stat, see `countedBooks` in `library.ts`).
+  restore that only adds, but for which profile is main), `picks.ts` (the Stoddle picks an empty library can add: up to 50 chosen from the profile's genres out of `picksCatalog.ts`, which `scripts/resolve-picks.py` generates, a few on each shelf; untouched picks count in no stat, see `countedBooks` in `library.ts`).
 - **Circles and sync:** `docs.ts` (doc names, the chat envelope `encodeChat`/`decodeChat`),
   `docJson.ts`, `memberDoc.ts`, `circleBooks.ts`, `eventDocs.ts`, `events.ts`, `readingWindow.ts`,
   `ranking.ts`, `validate.ts`, `types.ts`, `presence.ts`, `people.ts`, `profile.ts`, `profiles.ts`,

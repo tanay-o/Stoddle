@@ -59,13 +59,6 @@ export const BOOK_VIEW_CONSENT: ConsentPrompt = {
     'Its ISBN, or title and author, then its Open Library ID, are sent to Open Library to get its details and edition covers. Nothing else is sent.',
 };
 
-/** What unlocking a cover sends, said before it is sent. */
-export const UNLOCK_CONSENT: ConsentPrompt = {
-  title: allowTitle('download this cover'),
-  message:
-    'Its cover number is sent to Open Library to get the picture. Nothing else is sent.',
-};
-
 /** What filling in imported books sends, said before it is sent. */
 export function detailsConsent(count: number): ConsentPrompt {
   return {
@@ -79,17 +72,14 @@ export function detailsConsent(count: number): ConsentPrompt {
   };
 }
 
-export const LOOKUPS_OFF_UNLOCK =
-  "Internet lookups are off in Settings, so covers can't be unlocked.";
+/** Find more covers while Internet is Never (2026-12-16): nothing is sent. */
+export const LOOKUPS_OFF_FIND =
+  "Internet lookups are off in Settings, so more covers can't be found.";
 
 /** Why an unlock didn't happen; no Bloom is spent either way. */
-export const UNLOCK_FAILED: Record<
-  'short' | 'offline' | 'unreachable' | 'taken',
-  string
-> = {
+export const UNLOCK_FAILED: Record<'short' | 'missing' | 'taken', string> = {
   short: 'You need more Bloom to unlock this cover.',
-  offline: "You're offline. Connect to unlock this cover.",
-  unreachable: "Open Library isn't answering right now. Try again later.",
+  missing: "This cover isn't on your phone yet. Choose another.",
   taken: 'This cover is already unlocked.',
 };
 

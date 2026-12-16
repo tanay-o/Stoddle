@@ -32,7 +32,9 @@ import type { LibraryBook } from '../../domain/library';
 import { notesLine } from '../../domain/sessionNotes';
 import type { Session } from '../../domain/types';
 import { lastRead } from '../../domain/lastRead';
-import { STODDLE_PICKS } from '../../domain/picks';
+import { choosePicks, picksMessage } from '../../domain/picks';
+import { PICKS_CATALOG } from '../../domain/picksCatalog';
+import { useProfiles } from '../../stores/profiles';
 import { localDate } from '../../domain/week';
 import { useCircles } from '../../stores/circles';
 import { sessionsOf, sweepCovers, useLibrary } from '../../stores/library';
@@ -68,6 +70,8 @@ import { MIST_THROTTLE, useMistScrollAt } from '../../ui/mistScroll';
 import { useConfirm } from '../../ui/useConfirm';
 import { useWalkthroughTarget } from '../walkthrough/targets';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
+
+const NO_GENRES: readonly string[] = [];
 
 /** How long the circle's painting behind Reading now takes to fade in or out. */
 const PAINTING_FADE_MS = 400;
@@ -200,14 +204,16 @@ export function LogScreen({ route, navigation }: Props) {
   // The one cover run gets them, in Shelf's order, with every other book (2026-12-16).
   const fetchPickCovers = () =>
     sweepCovers().catch(failure => console.warn('[picks]', failure));
+  // Curated from the active profile's genres (2026-12-16).
+  const genres = useProfiles(state => state.active()?.genres ?? NO_GENRES);
   const addPicks = () =>
     ask({
-      message: `${STODDLE_PICKS.length} books we love go on your shelves as examples. They don't count in your stats; remove them any time in Settings.`,
+      message: picksMessage(genres, choosePicks(genres, PICKS_CATALOG).length),
       action: {
         title: 'Add Books',
         onPress: () => {
           (async () => {
-            const { missingCovers } = await useLibrary.getState().addPicks();
+            const { missingCovers } = await useLibrary.getState().addPicks(genres);
             if (missingCovers > 0 && coversAllowed(consent.choice))
               await fetchPickCovers();
           })().catch(failure => console.warn('[picks]', failure));
@@ -267,7 +273,7 @@ export function LogScreen({ route, navigation }: Props) {
       <EmptyState
         icon={LogIcon}
         title="Your library is empty"
-        text="Scan the book you're reading now, bring your library from another app, or start with books we love."
+        text="Scan the book you're reading now, bring your library from another app, or start with books picked for you."
       >
         <Button title="Scan your first book" onPress={scanBook} />
         <Button

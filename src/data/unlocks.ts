@@ -178,9 +178,8 @@ export async function spendBloomAndUnlock(
        VALUES (?, ?, ?, ?, ?, ?)`,
       [u.bookId, u.coverId, u.tier, u.readNumber, u.cost.createdAt, u.image],
     );
-    // An unlock asks for a cover: a book on its binding wears this one, even one whose cover was
-    // taken off before (2026-12-15). A worn cover stays until the reader picks another.
-    await db.execute('DELETE FROM covers_removed WHERE book_id = ?', [u.bookId]);
+    // An unlock asks for a cover: a book on its binding wears this one (2026-12-15). A worn
+    // cover stays until the reader picks another.
     await db.execute(
       'INSERT OR IGNORE INTO book_covers (book_id, image) VALUES (?, ?)',
       [u.bookId, u.image],
@@ -191,4 +190,73 @@ export async function spendBloomAndUnlock(
     await db.execute('ROLLBACK');
     throw error;
   }
+}
+
+/**
+ * The locked edition covers on the phone (2026-12-16): `downloaded` and `missing` by cover id,
+ * and by book the downloaded ones that differ from the cover it wears, so opening one always
+ * gives something new.
+ */
+export interface EditionImages {
+  downloaded: number[];
+  missing: number[];
+  ready: Record<string, number[]>;
+}
+
+export async function listEditionImages(db: Db): Promise<EditionImages> {
+  const all = await db.execute(
+    'SELECT cover_id, image IS NOT NULL AS have FROM edition_images',
+  );
+  const downloaded: number[] = [];
+  const missing: number[] = [];
+  for (const row of all.rows)
+    (Number(row.have) === 1 ? downloaded : missing).push(Number(row.cover_id));
+  const { rows } = await db.execute(
+    `SELECT e.book_id, e.cover_id FROM book_editions e
+     JOIN edition_images i ON i.cover_id = e.cover_id
+     LEFT JOIN book_covers c ON c.book_id = e.book_id
+     WHERE i.image IS NOT NULL AND (c.image IS NULL OR c.image <> i.image)
+     ORDER BY e.book_id, e.position`,
+  );
+  const ready: Record<string, number[]> = {};
+  for (const row of rows)
+    (ready[String(row.book_id)] ??= []).push(Number(row.cover_id));
+  return { downloaded, missing, ready };
+}
+
+/** One downloaded edition cover, or null when the phone doesn't hold it. */
+export async function editionImage(
+  db: Db,
+  coverId: number,
+): Promise<string | null> {
+  const { rows } = await db.execute(
+    'SELECT image FROM edition_images WHERE cover_id = ? AND image IS NOT NULL',
+    [coverId],
+  );
+  return rows[0] ? String(rows[0].image) : null;
+}
+
+export async function putEditionImage(
+  db: Db,
+  coverId: number,
+  image: string,
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO edition_images (cover_id, image, missing_at) VALUES (?, ?, NULL)
+     ON CONFLICT(cover_id) DO UPDATE SET image = excluded.image, missing_at = NULL`,
+    [coverId, image],
+  );
+}
+
+/** Open Library has no picture for this cover id: it is skipped for the next edition. */
+export async function markEditionMissing(
+  db: Db,
+  coverId: number,
+  now: number,
+): Promise<void> {
+  await db.execute(
+    `INSERT INTO edition_images (cover_id, image, missing_at) VALUES (?, NULL, ?)
+     ON CONFLICT(cover_id) DO NOTHING`,
+    [coverId, now],
+  );
 }

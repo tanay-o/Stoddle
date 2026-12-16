@@ -234,7 +234,7 @@ describe('sweepCovers (2026-12-15)', () => {
       coverFor: async () => null,
     } as unknown as BookLookup);
     useAppearance.setState({ internet: 'never' });
-    await library().addPicks();
+    await library().addPicks(['Horror']);
     useAppearance.setState({ internet: 'always' });
     expect(library().picksWithoutCover().length).toBeGreaterThan(0);
     await sweepCovers();
@@ -285,7 +285,7 @@ describe('sweepCovers (2026-12-15)', () => {
 });
 
 test('picks are in the one cover run with every other book (2026-12-16)', async () => {
-  await library().addPicks();
+  await library().addPicks(['Horror']);
   expect(
     library()
       .booksWithoutCover()
@@ -293,36 +293,101 @@ test('picks are in the one cover run with every other book (2026-12-16)', async 
   ).toBe(true);
 });
 
-test('a cover the reader takes off is never fetched back, after a restart too; a new cover clears that', async () => {
-  await library().editBook(
-    'b3',
-    { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null },
-    null,
-  );
-  expect(library().covers.b3).toBeUndefined();
-  expect(
-    library()
-      .booksWithoutCover()
-      .map(b => b.id),
-  ).not.toContain('b3');
-  // A later launch: the mark is read from the database.
-  clearCoverTries();
-  await library().refresh();
-  expect(
-    library()
-      .booksWithoutCover()
-      .map(b => b.id),
-  ).not.toContain('b3');
-  // Setting a cover again, then taking it off with the binding chosen, keeps the rule.
-  await library().editBook(
-    'b3',
-    { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null },
-    'data:image/jpeg;base64,NEW',
-  );
-  expect(library().covers.b3).toBe('data:image/jpeg;base64,NEW');
-  expect(await db.execute('SELECT * FROM covers_removed')).toEqual(
-    expect.objectContaining({ rows: [] }),
-  );
+describe('a book never goes back to its binding (2026-12-16)', () => {
+  const emma = { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null };
+
+  test('taking a cover off puts the next one the phone holds on', async () => {
+    await db.execute(
+      `INSERT INTO cover_unlocks (book_id, cover_id, tier, read_number, unlocked_at, image)
+       VALUES ('b3', NULL, NULL, 1, 5, 'data:image/jpeg;base64,KEPT'),
+              ('b3', NULL, NULL, 1, 9, 'data:image/jpeg;base64,MINE')`,
+    );
+    expect(await library().editBook('b3', emma, null)).toEqual({ ok: true });
+    expect(library().covers.b3).toBe('data:image/jpeg;base64,KEPT');
+  });
+
+  test('with no other on the phone, one is looked up online; with none, it stays', async () => {
+    useAppearance.setState({ internet: 'always' });
+    setBookLookup({
+      online: async () => true,
+      editions: async () => [{ editionKey: '/books/OL1M', coverId: 1, year: null }],
+      cover: async () => 'data:image/jpeg;base64,MINE',
+      coverFor: async () => 'data:image/jpeg;base64,OTHER',
+    } as unknown as BookLookup);
+    expect(await library().editBook('b3', emma, null)).toEqual({ ok: true });
+    expect(library().covers.b3).toBe('data:image/jpeg;base64,OTHER');
+    setBookLookup({
+      online: async () => true,
+      editions: async () => [],
+      coverFor: async () => 'data:image/jpeg;base64,OTHER',
+    } as unknown as BookLookup);
+    expect(await library().editBook('b3', emma, null)).toEqual({
+      ok: true,
+      coverKept: true,
+    });
+    expect(library().covers.b3).toBe('data:image/jpeg;base64,OTHER');
+  });
+
+  test('offline or with Never, it stays and says so', async () => {
+    useAppearance.setState({ internet: 'never' });
+    expect(await library().editBook('b3', emma, null)).toEqual({
+      ok: true,
+      coverKept: true,
+    });
+    expect(library().covers.b3).toBe('data:image/jpeg;base64,MINE');
+  });
+
+  test('a cover taken off before is looked for again', async () => {
+    await db.execute("DELETE FROM book_covers WHERE book_id = 'b3'");
+    await db.execute("INSERT INTO covers_removed (book_id) VALUES ('b3')");
+    await library().refresh();
+    expect(
+      library()
+        .booksWithoutCover()
+        .map(b => b.id),
+    ).toContain('b3');
+  });
+});
+
+describe('a slow Open Library never holds up the rest (2026-12-16)', () => {
+  const slow = () => new LookupError('timeout', 'Aborted');
+
+  test('a book too slow is marked unreachable, not "not found", and the next is tried', async () => {
+    lookup(async title => {
+      if (title === 'Middlemarch') throw slow();
+      return `data:image/jpeg;base64,${title}`;
+    });
+    expect(await library().fetchMissingCovers()).toEqual({
+      fetched: 1,
+      missing: 0,
+    });
+    expect(library().coverOutcomes).toEqual({ b1: 'unreachable' });
+    expect(library().covers.b2).toBe('data:image/jpeg;base64,Persuasion');
+    // Not paused: looked for again, after books not tried yet.
+    expect(library().booksWithoutCover().map(b => b.id)).toEqual(['b1']);
+  });
+
+  test('books Open Library was slow for go after those not tried yet', async () => {
+    lookup(async () => {
+      throw slow();
+    });
+    await library().fetchMissingCovers();
+    expect(asked).toHaveLength(2);
+    await insertBook(db, { ...base, id: 'b4', isbn: null, title: 'Lady Susan', addedAt: 0 });
+    await library().refresh();
+    expect(library().booksWithoutCover().map(b => b.id)[0]).toBe('b4');
+  });
+
+  test('three books in a row too slow end the run', async () => {
+    for (const [id, title] of [['b4', 'A'], ['b5', 'B'], ['b6', 'C']] as const)
+      await insertBook(db, { ...base, id, isbn: null, title });
+    await library().refresh();
+    lookup(async () => {
+      throw slow();
+    });
+    await library().fetchMissingCovers();
+    expect(asked).toHaveLength(3);
+  });
 });
 
 describe('Settings → Covers (2026-12-05)', () => {
@@ -381,7 +446,7 @@ describe('Settings → Covers (2026-12-05)', () => {
         return `data:image/jpeg;base64,${book.title}`;
       },
     } as unknown as BookLookup);
-    const { added } = await library().addPicks();
+    const { added } = await library().addPicks(['Horror']);
     expect(added).toBeGreaterThan(0);
     const result = await library().retryMissingCovers();
     expect(cover).toHaveBeenCalled();
@@ -418,25 +483,6 @@ describe('Settings → Covers (2026-12-05)', () => {
     await library().retryMissingCovers();
     expect(asked).not.toContain('Emma');
     expect(library().covers.b3).toBe('data:image/jpeg;base64,MINE');
-  });
-
-  test('Bring back removed covers forgets the mark and looks those books up', async () => {
-    await library().editBook(
-      'b3',
-      { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null },
-      null,
-    );
-    expect(library().coversTakenOff).toBe(1);
-    expect(await library().bringBackCovers()).toEqual({
-      kind: 'done',
-      fetched: 0,
-      missing: 3,
-      left: 3,
-    });
-    expect(asked).toContain('Emma');
-    expect(library().coversTakenOff).toBe(0);
-    await library().refresh();
-    expect(library().coversTakenOff).toBe(0);
   });
 
   test('a book that found nothing is looked for again after a day (2026-12-16)', async () => {

@@ -39,6 +39,18 @@ export const GENRES = [
   'Travel',
 ] as const;
 
+/**
+ * The fewest genres a profile picks (user's decision 2026-12-16): its genres choose the Stoddle
+ * picks, and some genres have only a few, so two make a fuller starting library.
+ */
+export const MIN_GENRES = 2;
+
+/** Toggles a genre, but never takes one away from a profile at `MIN_GENRES` or fewer. */
+export function toggleGenre(genres: readonly string[], genre: string): string[] {
+  if (!genres.includes(genre)) return [...genres, genre];
+  return genres.length <= MIN_GENRES ? [...genres] : genres.filter(g => g !== genre);
+}
+
 export const FORMATS = ['print', 'ebook', 'audio'] as const;
 export const PACES = ['few', 'monthly', 'many'] as const;
 export type Format = (typeof FORMATS)[number];

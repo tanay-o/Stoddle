@@ -2,6 +2,7 @@
 import {
   busyWaitMs,
   openLibraryDetailsUrl,
+  parseOlWork,
   openLibraryEditionsUrl,
   openLibraryWorkUrl,
   parseEditions,
@@ -605,5 +606,35 @@ describe('isIsbnCoverLimit', () => {
     expect(isIsbnCoverLimit(429)).toBe(true);
     expect(isIsbnCoverLimit(404)).toBe(false);
     expect(isIsbnCoverLimit(503)).toBe(false);
+  });
+});
+
+describe('a book\'s own Open Library ID (2026-12-16)', () => {
+  it('reads an ID, a key or a pasted link, and nothing else', () => {
+    expect(parseOlWork('OL45804W')).toBe('OL45804W');
+    expect(parseOlWork(' ol45804w ')).toBe('OL45804W');
+    expect(parseOlWork('/works/OL45804W')).toBe('OL45804W');
+    expect(parseOlWork('https://openlibrary.org/works/OL45804W/The_Hobbit')).toBe('OL45804W');
+    expect(parseOlWork('openlibrary.org/works/OL45804W.json')).toBe('OL45804W');
+    expect(parseOlWork('OL45804M')).toBeNull();
+    expect(parseOlWork('https://evil.example/works/OL1W')).toBeNull();
+    expect(parseOlWork('OL1W; drop')).toBeNull();
+    expect(parseOlWork('')).toBeNull();
+  });
+
+  it('finds the work by its key, before the ISBN or the title', () => {
+    expect(
+      openLibraryDetailsUrl({
+        isbn: '9780441172719',
+        title: 'Dune',
+        author: 'Frank Herbert',
+        olWork: 'OL893415W',
+      }),
+    ).toBe(
+      'https://openlibrary.org/search.json?q=key%3A%2Fworks%2FOL893415W&fields=key,first_publish_year,publisher,subject,cover_i&limit=1',
+    );
+    expect(
+      openLibraryDetailsUrl({ isbn: null, title: 'Dune', author: '', olWork: 'bad' }),
+    ).toContain('title=Dune');
   });
 });

@@ -46,6 +46,8 @@ function toBook(row: Row): LibraryBook {
     owned: Number(row.owned ?? 0) === 1,
     // Only a pick carries the flag, so a reader's own book reads back as it was written.
     ...(Number(row.pick ?? 0) === 1 && { pick: true }),
+    // Likewise its Open Library ID (2026-12-16), only once it has one.
+    ...(row.ol_work != null && { olWork: String(row.ol_work) }),
   };
 }
 
@@ -114,6 +116,25 @@ export async function insertBook(db: Db, book: LibraryBook): Promise<void> {
     await setOwned(db, book.id, true);
   if (book.pick)
     await db.execute('UPDATE books SET pick = 1 WHERE id = ?', [book.id]);
+  if (book.olWork) await setOlWork(db, book.id, book.olWork);
+}
+
+/**
+ * Keeps a book's Open Library work ID (2026-12-16). `onlyIfNone` is a lookup's: it never
+ * replaces one the book has, from a pick or typed by the reader.
+ */
+export async function setOlWork(
+  db: Db,
+  id: string,
+  olWork: string | null,
+  onlyIfNone = false,
+): Promise<void> {
+  await db.execute(
+    `UPDATE books SET ol_work = ? WHERE id = ?${
+      onlyIfNone ? ' AND ol_work IS NULL' : ''
+    }`,
+    [olWork, id],
+  );
 }
 
 /** Marks a Stoddle pick as the reader's own book (2026-12-03): it counts from now on. */
@@ -213,6 +234,7 @@ export async function updateBook(db: Db, book: LibraryBook): Promise<void> {
      WHERE id = ?`,
     [...rest, id],
   );
+  if (book.olWork !== undefined) await setOlWork(db, book.id, book.olWork);
 }
 
 /** An earlier read of a book, kept when it moves off Finished or Didn't finish. */
@@ -281,6 +303,10 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
   await db.execute('DELETE FROM book_links WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM book_reads WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM books WHERE id = ?', [id]);
+  // Edition covers downloaded ahead go with the last book that lists them (2026-12-16).
+  await db.execute(
+    'DELETE FROM edition_images WHERE cover_id NOT IN (SELECT cover_id FROM book_editions)',
+  );
 }
 
 /** Every library cover, by book id: `data:` URIs from the ISBN lookup. */
@@ -304,14 +330,13 @@ export async function putCover(
 }
 
 /**
- * A binding is never kept while the phone holds a picture for the book (2026-12-15, user's
- * decision): each book with no cover, unless the reader took it off on purpose, wears its newest
- * unlocked or kept cover, else its circle's cover. A worn cover is never replaced. Returns how
- * many books it dressed.
+ * A binding is never kept while the phone holds a picture for the book (2026-12-15, 2026-12-16,
+ * user's decisions): each book with no cover wears its newest unlocked or kept cover, else its
+ * circle's cover, else an edition cover downloaded ahead. A worn cover is never replaced. Returns
+ * how many books it dressed.
  */
 export async function wearKeptCovers(db: Db): Promise<number> {
-  const bare = `b.id NOT IN (SELECT book_id FROM book_covers)
-    AND b.id NOT IN (SELECT book_id FROM covers_removed)`;
+  const bare = 'b.id NOT IN (SELECT book_id FROM book_covers)';
   const before = await db.execute('SELECT COUNT(*) AS n FROM book_covers');
   await db.execute(
     `INSERT OR IGNORE INTO book_covers (book_id, image)
@@ -333,32 +358,45 @@ export async function wearKeptCovers(db: Db): Promise<number> {
          ON c.room_id = l.room_id AND c.circle_book_id = l.circle_book_id
        WHERE l.book_id = b.id)`,
   );
+  // Last, an edition cover downloaded ahead of an unlock (2026-12-16).
+  await db.execute(
+    `INSERT OR IGNORE INTO book_covers (book_id, image)
+     SELECT b.id, (SELECT i.image FROM book_editions e
+                   JOIN edition_images i ON i.cover_id = e.cover_id
+                   WHERE e.book_id = b.id AND i.image IS NOT NULL
+                   ORDER BY e.position LIMIT 1)
+     FROM books b
+     WHERE ${bare} AND EXISTS (
+       SELECT 1 FROM book_editions e
+       JOIN edition_images i ON i.cover_id = e.cover_id
+       WHERE e.book_id = b.id AND i.image IS NOT NULL)`,
+  );
   const after = await db.execute('SELECT COUNT(*) AS n FROM book_covers');
   return Number(after.rows[0]?.n ?? 0) - Number(before.rows[0]?.n ?? 0);
 }
 
-/** Marks a book whose cover the reader took off on purpose: no missing-cover lookup brings it back. */
-export async function markCoverRemoved(db: Db, bookId: string): Promise<void> {
-  await db.execute(
-    'INSERT OR IGNORE INTO covers_removed (book_id) VALUES (?)',
-    [bookId],
+/**
+ * The cover a book wears next when the reader removes `except` (2026-12-16): its newest unlocked
+ * or kept cover that isn't that one, else its circle's cover. Null when the phone holds no other.
+ */
+export async function nextCover(
+  db: Db,
+  bookId: string,
+  except: string,
+): Promise<string | null> {
+  const kept = await db.execute(
+    `SELECT image FROM cover_unlocks WHERE book_id = ? AND image <> ?
+     ORDER BY unlocked_at DESC, rowid DESC LIMIT 1`,
+    [bookId, except],
   );
-}
-
-/** A cover the reader set again undoes taking it off. */
-export async function clearCoverRemoved(db: Db, bookId: string): Promise<void> {
-  await db.execute('DELETE FROM covers_removed WHERE book_id = ?', [bookId]);
-}
-
-/** Bring back removed covers (2026-12-05): every taken-off cover may be looked for again. */
-export async function clearAllCoversRemoved(db: Db): Promise<void> {
-  await db.execute('DELETE FROM covers_removed');
-}
-
-/** The books whose cover the reader took off on purpose. */
-export async function listRemovedCovers(db: Db): Promise<Set<string>> {
-  const { rows } = await db.execute('SELECT book_id FROM covers_removed');
-  return new Set(rows.map(row => String(row.book_id)));
+  if (kept.rows[0]) return String(kept.rows[0].image);
+  const circle = await db.execute(
+    `SELECT c.image FROM book_links l
+     JOIN circle_covers c ON c.room_id = l.room_id AND c.circle_book_id = l.circle_book_id
+     WHERE l.book_id = ? AND c.image <> ? LIMIT 1`,
+    [bookId, except],
+  );
+  return circle.rows[0] ? String(circle.rows[0].image) : null;
 }
 
 function subjectsOf(value: unknown): string[] {
@@ -410,11 +448,6 @@ export async function putDetails(
       details.fetchedAt,
     ],
   );
-}
-
-/** Takes a book's cover away, so it wears its binding again. */
-export async function deleteCover(db: Db, bookId: string): Promise<void> {
-  await db.execute('DELETE FROM book_covers WHERE book_id = ?', [bookId]);
 }
 
 export async function listSessions(db: Db): Promise<StoredSession[]> {

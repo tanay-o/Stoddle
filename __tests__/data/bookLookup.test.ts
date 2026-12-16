@@ -95,6 +95,15 @@ describe('find', () => {
     };
   }
 
+  const refused = (status: number) => ({
+    ok: false,
+    status,
+    url: '',
+    headers: { get: () => 'text/html' },
+    json: async () => ({}),
+    blob: async () => ({ size: 0, body: '' }),
+  });
+
   let fetchMock: jest.Mock;
   const realFetch = globalThis.fetch;
   const realReader = (globalThis as any).FileReader;
@@ -146,6 +155,7 @@ describe('find', () => {
       subjects: ['Science fiction'],
       description: 'Desert planet.',
       coverId: null,
+      workId: 'OL893415W',
     });
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
       `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,first_publish_year,publisher,subject,cover_i&limit=1`,
@@ -323,7 +333,41 @@ describe('find', () => {
       subjects: [],
       description: null,
       coverId: null,
+      workId: 'OL1W',
     });
+  });
+
+  test('details and editions by the book\'s own Open Library ID: no ISBN or title search (2026-12-16)', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ docs: [{ key: '/works/OL45804W', first_publish_year: 1937 }] }),
+      )
+      .mockResolvedValueOnce(reply({ description: 'There and back.' }));
+    const book = { isbn: ISBN, title: 'Wrong', author: '', olWork: 'OL45804W' };
+    await expect(openLibrary.details(book)).resolves.toMatchObject({
+      published: '1937',
+      workId: 'OL45804W',
+    });
+    fetchMock.mockResolvedValueOnce(
+      reply({ entries: [{ key: '/books/OL1M', covers: [9] }] }),
+    );
+    await openLibrary.editions(book);
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      'https://openlibrary.org/search.json?q=key%3A%2Fworks%2FOL45804W&fields=key,first_publish_year,publisher,subject,cover_i&limit=1',
+      'https://openlibrary.org/works/OL45804W.json',
+      'https://openlibrary.org/works/OL45804W/editions.json?limit=1000',
+    ]);
+  });
+
+  test('an ID Open Library doesn\'t know falls back to the ISBN', async () => {
+    fetchMock
+      .mockResolvedValueOnce(reply({ docs: [] }))
+      .mockResolvedValueOnce(reply({ docs: [{ key: '/works/OL893415W' }] }))
+      .mockResolvedValueOnce(reply({}));
+    await expect(
+      openLibrary.details({ isbn: ISBN, title: 'Dune', author: '', olWork: 'OL1W' }),
+    ).resolves.toMatchObject({ workId: 'OL893415W' });
+    expect(fetchMock.mock.calls[1]![0]).toContain(`isbn=${ISBN}`);
   });
 
   test('coverFor: by ISBN from the covers server first, even while the API server refuses', async () => {
@@ -342,13 +386,19 @@ describe('find', () => {
     ]);
   });
 
-  test('coverByIsbn: null when the covers server has none, or is down', async () => {
-    fetchMock.mockResolvedValueOnce(reply('', { ok: false }));
+  test('coverByIsbn: null when the covers server has none; a server that is down throws (2026-12-16)', async () => {
+    fetchMock.mockResolvedValueOnce(refused(404));
     await expect(openLibrary.coverByIsbn(ISBN)).resolves.toBeNull();
     fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
-    await expect(openLibrary.coverByIsbn(ISBN)).resolves.toBeNull();
+    await expect(openLibrary.coverByIsbn(ISBN)).rejects.toMatchObject({
+      kind: 'network',
+    });
+    fetchMock.mockResolvedValueOnce(reply('', { ok: false }));
+    await expect(openLibrary.coverByIsbn(ISBN)).rejects.toMatchObject({
+      kind: 'server',
+    });
     await expect(openLibrary.coverByIsbn('nope')).resolves.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   test('a cover whose redirect ends on archive.org itself is kept', async () => {
@@ -406,14 +456,6 @@ describe('find', () => {
     ]);
   });
 
-  const refused = (status: number) => ({
-    ok: false,
-    status,
-    url: '',
-    headers: { get: () => 'text/html' },
-    json: async () => ({}),
-    blob: async () => ({ size: 0, body: '' }),
-  });
   const isbnCoverUrl = `https://covers.openlibrary.org/b/isbn/${ISBN}-M.jpg?default=false`;
 
   test('coverFor: a reached ISBN covers limit still tries the search, and finds the cover there', async () => {
@@ -517,7 +559,9 @@ describe('find', () => {
   });
 
   test('coverFor: null when Open Library has no cover, and throws when unreachable', async () => {
-    fetchMock.mockResolvedValue(reply({ docs: [] }));
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith('https://covers.') ? refused(404) : reply({ docs: [] }),
+    );
     await expect(
       openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
     ).resolves.toBeNull();
@@ -623,6 +667,107 @@ describe('find', () => {
     fetchMock.mockResolvedValueOnce(reply({}, { ok: false }));
     await expect(openLibrary.find(ISBN)).rejects.toMatchObject({
       kind: 'server',
+    });
+  });
+
+  describe('covers take their time, and a failure is never "no cover" (2026-12-16)', () => {
+    const jpeg = (body: string) => reply(body, { type: 'image/jpeg' });
+    const placeholder = () => reply('GIF89a', { type: 'image/gif', size: 43 });
+    const aborted = () =>
+      Promise.reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    const coverUrl = (id: number) => `https://covers.openlibrary.org/b/id/${id}-M.jpg`;
+    const editions = (ids: number[]) =>
+      reply({
+        entries: ids.map(id => ({ key: `/books/OL${id}M`, covers: [id] })),
+      });
+
+    test('a cover that times out throws as too slow; the book is not "not found"', async () => {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url.startsWith('https://covers.openlibrary.org/b/isbn/'))
+          return refused(404);
+        if (url === coverUrl(777)) return aborted();
+        if (url.includes('/editions.json')) return editions([]);
+        return reply({ docs: [{ key: '/works/OL1W', cover_i: 777 }] });
+      });
+      await expect(
+        openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+      ).rejects.toMatchObject({ kind: 'timeout' });
+    });
+
+    test('every edition is tried, past the first three, until one downloads', async () => {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url === coverUrl(5)) return jpeg('data:image/jpeg;base64,/9j/FIVE');
+        if (url.startsWith('https://covers.')) return placeholder();
+        if (url.includes('/editions.json')) return editions([1, 2, 3, 4, 5]);
+        return reply({ docs: [{ key: '/works/OL1W' }] });
+      });
+      await expect(
+        openLibrary.coverFor({ isbn: null, title: 'Dune', author: 'Herbert' }),
+      ).resolves.toBe('data:image/jpeg;base64,/9j/FIVE');
+    });
+
+    test('a failed cover is asked for again before it counts as failed', async () => {
+      setLookupPace(0, 0, [0, 0]);
+      fetchMock
+        .mockRejectedValueOnce(new TypeError('Network request failed'))
+        .mockResolvedValueOnce(reply('', { ok: false }))
+        .mockResolvedValueOnce(jpeg('data:image/jpeg;base64,/9j/THIRD'));
+      await expect(openLibrary.cover(42)).resolves.toBe(
+        'data:image/jpeg;base64,/9j/THIRD',
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      setLookupPace(0);
+    });
+
+    test('a limit is not asked for again at once', async () => {
+      setLookupPace(0, 0, [0, 0]);
+      fetchMock.mockResolvedValue(refused(429));
+      await expect(openLibrary.cover(42)).rejects.toMatchObject({ kind: 'busy' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      setLookupPace(0);
+    });
+
+    test('two covers that fail end the lookup, to be tried again later', async () => {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url.startsWith('https://covers.openlibrary.org/b/isbn/'))
+          return refused(404);
+        if (url.startsWith('https://covers.')) return reply('', { ok: false });
+        if (url.includes('/editions.json')) return editions([1, 2, 3, 4]);
+        return reply({ docs: [{ key: '/works/OL1W', cover_i: 9 }] });
+      });
+      await expect(
+        openLibrary.coverFor({ isbn: ISBN, title: 'Dune', author: '' }),
+      ).rejects.toMatchObject({ kind: 'server' });
+      const covers = fetchMock.mock.calls
+        .map(call => call[0] as string)
+        .filter(url => url.startsWith('https://covers.openlibrary.org/b/id/'));
+      expect(covers).toEqual([coverUrl(9), coverUrl(1)]);
+    });
+
+    test('last, a book of the same title by another author: a binding is the last option', async () => {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url === coverUrl(31)) return jpeg('data:image/jpeg;base64,/9j/LOOSE');
+        if (url.startsWith('https://covers.')) return refused(404);
+        const query = decodeURIComponent(url);
+        if (query.includes('title=Dune') && !query.includes('author='))
+          return reply({ docs: [{ title: 'Dune', author_name: ['Someone Else'], cover_i: 31 }] });
+        return reply({ docs: [] });
+      });
+      await expect(
+        openLibrary.coverFor({ isbn: null, title: 'Dune', author: 'Herbert' }),
+      ).resolves.toBe('data:image/jpeg;base64,/9j/LOOSE');
+    });
+
+    test("an ISBN-only import's placeholder title is never searched for", async () => {
+      fetchMock.mockImplementation(async (url: string) =>
+        url.startsWith('https://covers.') ? refused(404) : reply({ docs: [] }),
+      );
+      await expect(
+        openLibrary.coverFor({ isbn: ISBN, title: `ISBN ${ISBN}`, author: '' }),
+      ).resolves.toBeNull();
+      expect(
+        fetchMock.mock.calls.some(call => String(call[0]).includes('title=ISBN')),
+      ).toBe(false);
     });
   });
 });

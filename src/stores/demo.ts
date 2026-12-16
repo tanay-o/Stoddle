@@ -9,6 +9,8 @@ import {
   setBlocked,
 } from '../data/direct';
 import { upsertFriend } from '../data/friends';
+import { setOlWork } from '../data/library';
+import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
 import { lapsesAt } from '../domain/friends';
@@ -38,6 +40,7 @@ import { useFriends } from './friends';
 import { useNoticeState } from './notices';
 import { useProfiles } from './profiles';
 import { useBloom, withoutEarning } from './bloom';
+import { useEditionCovers } from './editionCovers';
 import { useUnlocks } from './unlocks';
 import { useEvents } from './events';
 import { meshReady } from './identity';
@@ -74,8 +77,11 @@ export const KV_DEMO_LOANS = 'demo_loans_added';
 /** A Log reading session waiting on the dial (1.0.0), added to every phone once. */
 export const KV_DEMO_LOG_DRAFT = 'demo_log_draft_added';
 
-/** A cover taken off, for Settings → Covers (2026-12-05), added to every phone once. */
-export const KV_DEMO_COVERS = 'demo_covers_added';
+/**
+ * Open Library IDs on the demo's books (2026-12-16), from the picks catalog by title, so Edit
+ * book shows the field filled. Added to every phone once.
+ */
+export const KV_DEMO_OL_WORKS = 'demo_ol_works_added';
 
 export async function demoMessagesAdded(): Promise<boolean> {
   return (
@@ -84,7 +90,7 @@ export async function demoMessagesAdded(): Promise<boolean> {
     (await marked(KV_DEMO_NOTES)) &&
     (await marked(KV_DEMO_LOANS)) &&
     (await marked(KV_DEMO_LOG_DRAFT)) &&
-    (await marked(KV_DEMO_COVERS))
+    (await marked(KV_DEMO_OL_WORKS))
   );
 }
 
@@ -267,33 +273,24 @@ async function makeAllMessages(now: number): Promise<void> {
   await makeBookNotes(now);
   await makeDemoLoans(now);
   await makeDemoLogDraft(now);
-  await makeDemoCovers(now);
+  await makeDemoOlWorks(now);
 }
 
-/**
- * Takes the demo's own Ulysses cover off, so Settings → Covers shows a book still in its binding
- * and Bring back removed covers (2026-12-05). Never touches a Ulysses of your own.
- */
-async function makeDemoCovers(now: number): Promise<void> {
-  if (await marked(KV_DEMO_COVERS)) return;
+/** Each demo book the picks catalog has gets its ID, unless it has one. */
+async function makeDemoOlWorks(now: number): Promise<void> {
+  if (await marked(KV_DEMO_OL_WORKS)) return;
   const db = await services().db;
   await useLibrary.getState().refresh();
-  const ulysses = demoLibrary(now).find(b => b.title === 'Ulysses');
-  const book = useLibrary
-    .getState()
-    .books.find(b => b.title === 'Ulysses' && b.isbn === ulysses?.isbn);
-  if (book)
-    await useLibrary.getState().editBook(
-      book.id,
-      {
-        title: book.title,
-        author: book.author,
-        totalPages: book.totalPages,
-        binding: book.binding,
-      },
-      null,
+  const titles = new Set(demoLibrary(now).map(b => b.title.toLowerCase()));
+  for (const book of useLibrary.getState().books) {
+    if (book.olWork || !titles.has(book.title.toLowerCase())) continue;
+    const pick = PICKS_CATALOG.find(
+      p => p.title.toLowerCase() === book.title.toLowerCase(),
     );
-  await kvSet(db, KV_DEMO_COVERS, String(now));
+    if (pick) await setOlWork(db, book.id, pick.workId, true);
+  }
+  await useLibrary.getState().refresh();
+  await kvSet(db, KV_DEMO_OL_WORKS, String(now));
 }
 
 /**
@@ -562,8 +559,8 @@ async function addDemoPeople(now: number): Promise<void> {
 }
 
 /**
- * The covers, details and editions of the demo's own books, then one cover unlocked on the first
- * finished book. The covers come through the one cover run (2026-12-16), so the demo shows its
+ * The covers, details and editions of the demo's own books, then the first finished book's locked
+ * covers found and one of them unlocked. The covers come through the one cover run (2026-12-16), so the demo shows its
  * order, Reading now first and down Shelf, each cover as it comes, and on Android the "Getting
  * covers" notification. Anything that can't be reached is left for the run's retries and the
  * book view.
@@ -585,15 +582,24 @@ async function lookUpDemoBooks(ids: string[]): Promise<void> {
   const finished = useLibrary
     .getState()
     .books.find(b => ids.includes(b.id) && b.status === 'finished');
-  const edition = finished && useUnlocks.getState().editions[finished.id]?.[0];
-  if (finished && edition && useBloom.getState().balance >= UNLOCK_COST.normal)
+  if (!finished) return;
+  // Its covers are found as a Find more covers tap would (2026-12-16), then one is opened from
+  // the phone: the pull card shows the rest. The other books show the dotted box.
+  await useEditionCovers
+    .getState()
+    .findMore(finished.id)
+    .catch(error => console.warn('[demo]', error));
+  const coverId = useUnlocks.getState().ahead.ready[finished.id]?.[0];
+  if (
+    coverId !== undefined &&
+    useBloom.getState().balance >= UNLOCK_COST.normal
+  )
     await useUnlocks
       .getState()
       .unlock(
         finished.id,
-        edition.coverId,
+        coverId,
         Math.random,
-        undefined,
         readNumberOf(finished.id, useLibrary.getState().reads),
       )
       .catch(error => console.warn('[demo]', error));
