@@ -106,6 +106,9 @@ jest.mock('react-native-notify-kit', () => {
     getInitialNotification: jest.fn(async () => null),
     onForegroundEvent: jest.fn(() => () => {}),
     onBackgroundEvent: jest.fn(),
+    registerForegroundService: jest.fn(),
+    stopForegroundService: jest.fn(async () => {}),
+    cancelNotification: jest.fn(async () => {}),
   };
   return {
     __esModule: true,
@@ -116,7 +119,8 @@ jest.mock('react-native-notify-kit', () => {
       AUTHORIZED: 1,
       PROVISIONAL: 2,
     },
-    AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+    AndroidImportance: { LOW: 2, DEFAULT: 3, HIGH: 4 },
+    AndroidForegroundServiceType: { FOREGROUND_SERVICE_TYPE_DATA_SYNC: 1 },
     EventType: { PRESS: 1 },
     TriggerType: { TIMESTAMP: 0 },
     AlarmType: { SET_AND_ALLOW_WHILE_IDLE: 1 },

@@ -35,7 +35,7 @@ import { lastRead } from '../../domain/lastRead';
 import { STODDLE_PICKS } from '../../domain/picks';
 import { localDate } from '../../domain/week';
 import { useCircles } from '../../stores/circles';
-import { sessionsOf, useLibrary } from '../../stores/library';
+import { sessionsOf, sweepCovers, useLibrary } from '../../stores/library';
 import { useLaunch } from '../../stores/launch';
 import { deviceTimeZone } from '../../stores/stats';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
@@ -197,11 +197,9 @@ export function LogScreen({ route, navigation }: Props) {
   // covers aren't bundled (Open Library's licence): they come on their own unless Internet is
   // Never (2026-12-05), and once had are kept for good.
   const consent = useLookupConsent();
+  // The one cover run gets them, in Shelf's order, with every other book (2026-12-16).
   const fetchPickCovers = () =>
-    useLibrary
-      .getState()
-      .fetchPickCovers()
-      .catch(failure => console.warn('[picks]', failure));
+    sweepCovers().catch(failure => console.warn('[picks]', failure));
   const addPicks = () =>
     ask({
       message: `${STODDLE_PICKS.length} books we love go on your shelves as examples. They don't count in your stats; remove them any time in Settings.`,
