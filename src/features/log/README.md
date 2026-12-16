@@ -20,11 +20,13 @@ The personal library (the Shelf tab; its route is still `Log`).
 - **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's stats and
   `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the editions carousel
   (`EditionCarousel.tsx`) shows covers you own on the left, the worn one in the middle and one
-  sealed pull card (`PullCard.tsx`) while editions are locked; `BookTiles.tsx`, `CoverTiles.tsx`,
+  sealed pull card (`PullCard.tsx`) while locked editions' covers are on the phone, else the dotted
+  Find more covers box (`FindMoreCard.tsx`, 2026-12-16) that downloads three; `BookTiles.tsx`, `CoverTiles.tsx`,
   `StatGrids.tsx`, `CoverDisplay.tsx` (full size), and the gems round the dial (+, Edit, Move, and the
   details gem from `DetailsGem.tsx` while details are missing).
 - **The cover pull** (`CoverPullScreen.tsx`, route `CoverPull`): the card flies to the middle, fans into
-  posters (`PosterPicker.tsx`: up to five sealed editions with year, pages and rarity, and a team
+  posters (`PosterPicker.tsx`: up to three sealed editions whose covers are on the phone, with year,
+  pages and rarity, and a team
   poster coming soon), opens with `UnlockReveal.tsx` (foil face that charges, then opens), then `CoverAdmire.tsx` (tilt sheen).
 - **Edit menu** (`useBookActions.tsx`): Log Reading, finish, rate, Edit Book, Move To…, Add to List…,
   Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):

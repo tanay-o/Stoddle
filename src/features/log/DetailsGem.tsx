@@ -127,7 +127,7 @@ export const DETAILS_LABELS: Record<
   string
 > = {
   will: 'Details will download. Download now',
-  downloading: 'Downloading details',
+  downloading: 'Downloading details and covers',
   failed: 'Unable to download details. Try again',
   off: 'Internet lookups are off. Details and covers stay as they are',
   noCover: 'No cover found for this book. Add one',

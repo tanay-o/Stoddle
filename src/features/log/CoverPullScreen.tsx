@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The cover pull (0.10.0), opened from the sealed card in the book view. Everything else falls
- * away: the card flies from its place to the middle of the screen, then fans out into up to five
+ * away: the card flies from its place to the middle of the screen, then fans out into up to three
  * sealed edition posters and the team's poster (`PosterPicker`). The poster tapped is opened: Bloom
- * is spent and its cover fetched (`useUnlocks.unlock`, as the Internet setting allows), the card
+ * is spent and its cover, already on the phone, kept (`useUnlocks.unlock`; 2026-12-16: nothing is
+ * sent), the card
  * charges and opens to the cover with the rarity stamp and confetti (`UnlockReveal`), then the cover can be
  * admired (`CoverAdmire`) and worn or kept. A failed opening says why and spends nothing.
  */
@@ -38,14 +39,7 @@ import { haptics } from '../../ui/haptics';
 import { motionTiming } from '../../ui/motion';
 import { makeStyles, radius, spacing, useColors } from '../../ui/theme';
 import { meshErrorText } from '../meshErrorText';
-import {
-  LOOKUPS_OFF_UNLOCK,
-  UNLOCK_CONSENT,
-  UNLOCK_FAILED,
-  confirmLookup,
-  explainLookupsOff,
-  useLookupConsent,
-} from '../lookupConsent';
+import { UNLOCK_FAILED } from '../lookupConsent';
 import { CoverAdmire } from './CoverAdmire';
 import { CARD } from './LockedCard';
 import type { LogParams } from './LogNavigator';
@@ -78,11 +72,11 @@ export function CoverPullScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const consent = useLookupConsent();
   const book = useLibrary(state => state.books.find(b => b.id === id));
   const cover = useLibrary(state => state.covers[id]);
   const editions = useUnlocks(state => state.editions[id]);
   const unlocks = useUnlocks(state => state.unlocks);
+  const ready = useUnlocks(state => state.ahead.ready[id]);
   const celebrations = useAppearance(state => state.celebrations);
   const [stage, setStage] = useState<Stage>({ kind: 'arrive' });
   const [note, setNote] = useState<string | null>(null);
@@ -97,8 +91,12 @@ export function CoverPullScreen({ route, navigation }: Props) {
     const done = new Set(
       unlocks.filter(u => u.bookId === id).map(u => u.coverId),
     );
+    // Only editions whose cover is on the phone (2026-12-16).
+    const onPhone = new Set(ready ?? []);
     return pullChoices(
-      (editions ?? []).filter(e => !done.has(e.coverId)),
+      (editions ?? []).filter(
+        e => !done.has(e.coverId) && onPhone.has(e.coverId),
+      ),
       Math.random,
     );
   });
@@ -149,12 +147,6 @@ export function CoverPullScreen({ route, navigation }: Props) {
   async function open(choice: Extract<PullChoice, { kind: 'edition' }>) {
     if (!book) return;
     setNote(null);
-    if (consent.choice === 'never') {
-      setNote(LOOKUPS_OFF_UNLOCK);
-      explainLookupsOff();
-      return;
-    }
-    if (!(await confirmLookup(consent, UNLOCK_CONSENT))) return;
     setStage({ kind: 'opening', choice });
     let result: Awaited<
       ReturnType<ReturnType<typeof useUnlocks.getState>['unlock']>
@@ -165,7 +157,6 @@ export function CoverPullScreen({ route, navigation }: Props) {
         choice.coverId,
         // The poster's own draw, so it opens as the rarity it showed.
         () => choice.roll,
-        undefined,
         readNumberOf(id, useLibrary.getState().reads),
       );
     } catch {

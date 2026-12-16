@@ -19,6 +19,8 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 ## Stores
 
 - Library and reading: `library.ts`, `log.ts` (timer, sessions), `lists.ts`, `unlocks.ts`,
+  `editionCovers.ts` (2026-12-16: a Find more covers tap downloads a book's next three locked
+  edition covers, so unlocking sends nothing; nothing downloads on its own),
   `bloom.ts`, `bloomFacts.ts`, `launch.ts`, `exportData.ts` (0.16.0: Export your data, and
   restoring a Stoddle export, which reloads every store after). `library.fetchMissingCovers` and
   `attachMissingCovers` fill in books with no cover (2026-12-04); `retryMissingCovers` serves

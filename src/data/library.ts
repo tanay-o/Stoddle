@@ -130,7 +130,9 @@ export async function setOlWork(
   onlyIfNone = false,
 ): Promise<void> {
   await db.execute(
-    `UPDATE books SET ol_work = ? WHERE id = ?${onlyIfNone ? ' AND ol_work IS NULL' : ''}`,
+    `UPDATE books SET ol_work = ? WHERE id = ?${
+      onlyIfNone ? ' AND ol_work IS NULL' : ''
+    }`,
     [olWork, id],
   );
 }
@@ -301,6 +303,10 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
   await db.execute('DELETE FROM book_links WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM book_reads WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM books WHERE id = ?', [id]);
+  // Edition covers downloaded ahead go with the last book that lists them (2026-12-16).
+  await db.execute(
+    'DELETE FROM edition_images WHERE cover_id NOT IN (SELECT cover_id FROM book_editions)',
+  );
 }
 
 /** Every library cover, by book id: `data:` URIs from the ISBN lookup. */
@@ -326,7 +332,8 @@ export async function putCover(
 /**
  * A binding is never kept while the phone holds a picture for the book (2026-12-15, 2026-12-16,
  * user's decisions): each book with no cover wears its newest unlocked or kept cover, else its
- * circle's cover. A worn cover is never replaced. Returns how many books it dressed.
+ * circle's cover, else an edition cover downloaded ahead. A worn cover is never replaced. Returns
+ * how many books it dressed.
  */
 export async function wearKeptCovers(db: Db): Promise<number> {
   const bare = 'b.id NOT IN (SELECT book_id FROM book_covers)';
@@ -350,6 +357,19 @@ export async function wearKeptCovers(db: Db): Promise<number> {
        JOIN circle_covers c
          ON c.room_id = l.room_id AND c.circle_book_id = l.circle_book_id
        WHERE l.book_id = b.id)`,
+  );
+  // Last, an edition cover downloaded ahead of an unlock (2026-12-16).
+  await db.execute(
+    `INSERT OR IGNORE INTO book_covers (book_id, image)
+     SELECT b.id, (SELECT i.image FROM book_editions e
+                   JOIN edition_images i ON i.cover_id = e.cover_id
+                   WHERE e.book_id = b.id AND i.image IS NOT NULL
+                   ORDER BY e.position LIMIT 1)
+     FROM books b
+     WHERE ${bare} AND EXISTS (
+       SELECT 1 FROM book_editions e
+       JOIN edition_images i ON i.cover_id = e.cover_id
+       WHERE e.book_id = b.id AND i.image IS NOT NULL)`,
   );
   const after = await db.execute('SELECT COUNT(*) AS n FROM book_covers');
   return Number(after.rows[0]?.n ?? 0) - Number(before.rows[0]?.n ?? 0);

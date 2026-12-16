@@ -6,6 +6,8 @@
  * random source is a parameter. `TokenGrant` names a milestone; 1.0.0 kept them as tokens.
  */
 import { UNLOCK_COST } from './bloom';
+import { pickEditions } from './bookLookup';
+import type { EditionCover } from './bookLookup';
 import type { BloomAction } from './bloom';
 import type { BookStatus } from './library';
 import { currentPage, streak } from './stats';
@@ -153,20 +155,68 @@ export type CarouselItem =
       current: boolean;
     }
   | { kind: 'binding'; key: 'binding'; current: true }
-  /** The one sealed card on the right that opens the cover pull, while any edition is locked. */
-  | { kind: 'pull'; key: 'pull'; lockedCount: number };
+  /** The one sealed card on the right that opens the cover pull, while any downloaded edition is locked. */
+  | { kind: 'pull'; key: 'pull'; lockedCount: number }
+  /**
+   * The dotted Find more covers box (2026-12-16): in the pull card's place while no locked
+   * edition is downloaded but some may be. `toFind` is how many a tap downloads.
+   */
+  | { kind: 'find'; key: 'find'; toFind: number };
+
+/** The most editions a book's carousel and cover pull choose from. */
+export const MAX_EDITIONS = 10;
+
+/** How many locked edition covers each book keeps downloaded, ready to open (2026-12-16). */
+export const EDITIONS_AHEAD = 3;
+
+/**
+ * A book's locked editions, in the order its carousel and downloads use: at most `MAX_EDITIONS`
+ * chosen by `pickEditions` (every unlocked one kept among them), less the unlocked.
+ */
+export function lockedEditions<E extends EditionCover>(
+  editions: E[],
+  unlockedCoverIds: Set<number | null>,
+  language: string | null,
+): E[] {
+  const keep = new Set<number>();
+  for (const id of unlockedCoverIds) if (id !== null) keep.add(id);
+  return pickEditions(editions, { max: MAX_EDITIONS, language, keep }).filter(
+    e => !unlockedCoverIds.has(e.coverId),
+  );
+}
+
+/**
+ * The locked editions to download next so `ahead` stay ready (2026-12-16): none while that many
+ * are; otherwise the first not yet tried. `ready` are downloaded and differ from the worn cover;
+ * `tried` were downloaded or found missing, and are never asked for again.
+ */
+export function editionsToFetch<E extends { coverId: number }>(
+  locked: E[],
+  ready: Set<number>,
+  tried: Set<number>,
+  ahead: number = EDITIONS_AHEAD,
+): E[] {
+  const have = locked.filter(e => ready.has(e.coverId)).length;
+  if (have >= ahead) return [];
+  return locked.filter(e => !tried.has(e.coverId)).slice(0, ahead - have);
+}
 
 /**
  * The big cover's carousel. Every cover already unlocked sits on the left, in the order it was
  * unlocked (`unlocks` come oldest first); the cover the book wears now (or its cloth) sits in the
- * middle; while any edition is still locked, one sealed pull card sits on the right (0.10.0: the
- * locked editions themselves are chosen from on the cover pull screen, not listed here). An
- * unlocked edition has the key `c:<cover id>`, so the carousel can follow it.
+ * middle; while any downloaded edition is still locked, one sealed pull card sits on the right
+ * (0.10.0: the locked editions themselves are chosen from on the cover pull screen, not listed
+ * here). With none downloaded but some not yet tried, the Find more covers box sits there instead
+ * (2026-12-16). An unlocked edition has the key `c:<cover id>`, so the carousel can follow it.
  */
 export function carouselItems(
   wearing: string | null,
   unlocks: { coverId: number | null; tier: Tier | null; image: string }[],
   editions: { coverId: number; year: number | null }[],
+  ahead: { ready: Set<number>; tried: Set<number> } = {
+    ready: new Set(),
+    tried: new Set(),
+  },
 ): CarouselItem[] {
   let own = 0;
   const unlocked: Extract<CarouselItem, { kind: 'cover' }>[] = unlocks.map(
@@ -197,14 +247,23 @@ export function carouselItems(
   const done = new Set(
     unlocks.filter(u => u.coverId !== null).map(u => u.coverId),
   );
-  const lockedCount = editions.filter(e => !done.has(e.coverId)).length;
+  const locked = editions.filter(e => !done.has(e.coverId));
+  const lockedCount = locked.filter(e => ahead.ready.has(e.coverId)).length;
+  const toFind = Math.min(
+    EDITIONS_AHEAD,
+    locked.filter(e => !ahead.tried.has(e.coverId)).length,
+  );
   const pull: CarouselItem[] =
-    lockedCount > 0 ? [{ kind: 'pull', key: 'pull', lockedCount }] : [];
+    lockedCount > 0
+      ? [{ kind: 'pull', key: 'pull', lockedCount }]
+      : toFind > 0
+      ? [{ kind: 'find', key: 'find', toFind }]
+      : [];
   return [...left, worn, ...pull];
 }
 
-/** How many edition posters a cover pull offers. */
-export const PULL_POSTERS = 5;
+/** How many edition posters a cover pull offers (2026-12-16: was five). */
+export const PULL_POSTERS = 3;
 
 /**
  * One poster on the cover pull. An edition poster shows its year, pages and the rarity it opens as:
@@ -230,8 +289,9 @@ export type PullChoice =
   | { kind: 'team'; key: 'team' };
 
 /**
- * The posters of a cover pull: up to five locked editions chosen at random (no repeats), each with
- * its rarity drawn now, then the team poster. Nothing locked, no posters.
+ * The posters of a cover pull: up to `PULL_POSTERS` locked editions chosen at random (no repeats),
+ * each with its rarity drawn now, then the team poster. Nothing locked, no posters. Only editions
+ * whose cover the phone holds are passed in (2026-12-16), so opening one sends nothing.
  */
 export function pullChoices(
   locked: {
@@ -272,7 +332,7 @@ export function pullChoices(
 export function carouselStart(items: CarouselItem[]): number {
   return Math.max(
     0,
-    items.findIndex(i => i.kind !== 'pull' && i.current),
+    items.findIndex(i => i.kind !== 'pull' && i.kind !== 'find' && i.current),
   );
 }
 
@@ -326,7 +386,7 @@ export function streakMilestone(
 /**
  * Whether a save goes straight to an unlock: it paid this book a reading milestone (a quarter mark
  * or the finish), there is Bloom enough for one unlock, and the book has a cover left to unlock.
- * Streak and meetup Bloom wait.
+ * Streak and meetup Bloom wait. `editions` are those whose cover the phone holds (2026-12-16).
  */
 export function opensToUnlock(
   bookId: string,

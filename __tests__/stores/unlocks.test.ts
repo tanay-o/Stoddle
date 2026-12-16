@@ -2,7 +2,7 @@
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { listBloom } from '../../src/data/bloom';
-import { listUnlocks } from '../../src/data/unlocks';
+import { listUnlocks, putEditionImage } from '../../src/data/unlocks';
 import type { Db } from '../../src/data/schema';
 import type { LibraryBook } from '../../src/domain/library';
 import { NO_NOTES } from '../../src/domain/sessionNotes';
@@ -130,12 +130,21 @@ test('the 7th day of a streak pays the book logged that day', async () => {
 });
 
 describe('unlock', () => {
-  const lookup = (over: Partial<BookLookup> = {}) =>
+  /** Edition covers 11 to 13 are on the phone; Open Library is never asked (2026-12-16). */
+  const lookup = (over: Partial<BookLookup> = {}) => {
     setBookLookup({
-      online: async () => true,
-      cover: async (id: number) => `data:image/jpeg;base64,C${id}`,
+      online: jest.fn(async () => true),
+      cover: jest.fn(async () => {
+        throw new Error('an unlock must not download');
+      }),
       ...over,
     } as unknown as BookLookup);
+    return Promise.all(
+      [11, 12, 13].map(id =>
+        putEditionImage(db, id, `data:image/jpeg;base64,C${id}`),
+      ),
+    );
+  };
   /** The welcome's 50 Bloom. */
   const start = () =>
     useBloom.getState().start(NOW, 'UTC', {
@@ -148,7 +157,7 @@ describe('unlock', () => {
     });
 
   test('pays 20 Bloom, rolls the tier and keeps the cover, together', async () => {
-    lookup();
+    await lookup();
     await start();
     const result = await useUnlocks.getState().unlock('b', 11, () => 0.99);
     expect(result).toEqual({
@@ -160,39 +169,35 @@ describe('unlock', () => {
     expect(useUnlocks.getState().unlocks.map(u => u.coverId)).toEqual([11]);
   });
 
-  test('a fetch that fails spends nothing and unlocks nothing', async () => {
-    lookup({ cover: async () => null });
+  test('a cover not on the phone spends nothing and unlocks nothing', async () => {
+    await lookup();
     await start();
-    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
+    expect(await useUnlocks.getState().unlock('b', 99, () => 0.5)).toEqual({
       ok: false,
-      reason: 'unreachable',
-    });
-    lookup({
-      cover: async () => {
-        throw new Error('timeout');
-      },
-    });
-    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
-      ok: false,
-      reason: 'unreachable',
+      reason: 'missing',
     });
     expect(bloom()).toBe(50);
     expect(useUnlocks.getState().unlocks).toEqual([]);
   });
 
-  test('offline it says so and spends nothing', async () => {
-    lookup({ online: async () => false });
+  test('offline it still unlocks, and sends nothing', async () => {
+    const online = jest.fn(async () => false);
+    const cover = jest.fn(async () => 'data:x');
+    await lookup({ online, cover } as Partial<BookLookup>);
     await start();
-    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
-      ok: false,
-      reason: 'offline',
-    });
-    expect(bloom()).toBe(50);
+    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual(
+      expect.objectContaining({
+        ok: true,
+        image: 'data:image/jpeg;base64,C11',
+      }),
+    );
+    expect(online).not.toHaveBeenCalled();
+    expect(cover).not.toHaveBeenCalled();
   });
 
   test('too little Bloom is short and fetches nothing, and a cover never unlocks twice', async () => {
     const cover = jest.fn(async () => 'data:x');
-    lookup({ cover });
+    await lookup({ cover } as Partial<BookLookup>);
     // No welcome yet: 0 Bloom.
     expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
       ok: false,
@@ -201,9 +206,9 @@ describe('unlock', () => {
     expect(cover).not.toHaveBeenCalled();
     await start();
     for (const coverId of [11, 12])
-      expect(await useUnlocks.getState().unlock('b', coverId, () => 0.5)).toEqual(
-        expect.objectContaining({ ok: true }),
-      );
+      expect(
+        await useUnlocks.getState().unlock('b', coverId, () => 0.5),
+      ).toEqual(expect.objectContaining({ ok: true }));
     // 10 left: short for another unlock.
     expect(await useUnlocks.getState().unlock('b', 13, () => 0.5)).toEqual({
       ok: false,
@@ -218,16 +223,14 @@ describe('unlock', () => {
   });
 
   test('the cover keeps the read number the caller passes', async () => {
-    lookup();
+    await lookup();
     await start();
-    await useUnlocks
-      .getState()
-      .unlock('b', 11, () => 0.5, undefined, 2);
+    await useUnlocks.getState().unlock('b', 11, () => 0.5, 2);
     expect((await listUnlocks(db)).map(u => u.readNumber)).toEqual([2]);
   });
 
   test('a cover already unlocked is taken, and costs nothing', async () => {
-    lookup();
+    await lookup();
     await start();
     await useUnlocks.getState().unlock('b', 11, () => 0.5);
     expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
@@ -239,10 +242,7 @@ describe('unlock', () => {
 });
 
 test('a tier forced on the Debug screen comes up whatever the roll, for the phone check', async () => {
-  setBookLookup({
-    online: async () => true,
-    cover: async () => 'data:image/jpeg;base64,X',
-  } as unknown as BookLookup);
+  await putEditionImage(db, 5, 'data:image/jpeg;base64,X');
   await useUnlocks
     .getState()
     .earn(

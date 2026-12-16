@@ -22,6 +22,7 @@ import { useAppearance } from '../../src/stores/appearance';
 import { useLibrary } from '../../src/stores/library';
 import { useBloom } from '../../src/stores/bloom';
 import { useUnlocks } from '../../src/stores/unlocks';
+import { useEditionCovers } from '../../src/stores/editionCovers';
 import { useLists } from '../../src/stores/lists';
 import { useLogPage } from '../../src/stores/logPage';
 import { MEASURE_GIVE_UP_MS } from '../../src/ui/measure';
@@ -604,8 +605,62 @@ describe('the pull card', () => {
     useUnlocks.setState({
       loaded: true,
       editions: { r1: editions },
+      ahead: { downloaded: [11], missing: [], ready: { r1: [11] } },
       unlocks: [],
     });
+  });
+
+  const toRight = () =>
+    act(() =>
+      fireEvent(
+        screen.getByLabelText('Editions of Book r1'),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'increment' } },
+      ),
+    );
+
+  test('none on the phone: the dotted Find more covers box, and a tap downloads them (2026-12-16)', async () => {
+    useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
+    const findMore = jest.fn(async () => 'done' as const);
+    useEditionCovers.setState({ finding: {}, findMore });
+    await renderBook('r1');
+    await toRight();
+    expect(screen.queryByTestId('pull-card')).toBeNull();
+    expect(screen.getByText('Find more covers')).toBeTruthy();
+    expect(screen.getByText('1 edition')).toBeTruthy();
+    await act(() =>
+      fireEvent.press(screen.getByLabelText(/^Find more covers/)),
+    );
+    expect(findMore).toHaveBeenCalledWith('r1');
+  });
+
+  test('while they download the box fills a bar, and the details gem downloads too', async () => {
+    useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
+    useEditionCovers.setState({ finding: { r1: { done: 1, total: 3 } } });
+    await renderBook('r1');
+    await toRight();
+    expect(screen.getByText('2 of 3')).toBeTruthy();
+    expect(screen.getByTestId('find-more-bar')).toBeTruthy();
+    expect(
+      screen.getAllByTestId('page-gem').map(g => g.props.accessibilityLabel),
+    ).toContain('Downloading details and covers');
+    useEditionCovers.setState({ finding: {} });
+  });
+
+  test('a tap that finds none says why under the carousel', async () => {
+    useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
+    useEditionCovers.setState({
+      finding: {},
+      findMore: jest.fn(async () => 'offline' as const),
+    });
+    await renderBook('r1');
+    await toRight();
+    await act(() =>
+      fireEvent.press(screen.getByLabelText(/^Find more covers/)),
+    );
+    expect(
+      screen.getByText("You're offline. Find more covers when you're online."),
+    ).toBeTruthy();
   });
 
   test('one sealed card stands for every locked edition, and a tap opens the cover pull', async () => {
@@ -798,7 +853,7 @@ describe('the details gem', () => {
     setBookLookup({ online: async () => true } as unknown as BookLookup);
     useLibrary.setState({ detailsFetching: { r1: true } });
     await renderBook('r1');
-    expect(gemLabels()).toContain('Downloading details');
+    expect(gemLabels()).toContain('Downloading details and covers');
     await act(() =>
       useLibrary.setState({
         detailsFetching: { r1: false },
@@ -816,7 +871,7 @@ describe('the details gem', () => {
     await act(() =>
       useUnlocks.setState({ loaded: true, editions: { r1: [] } }),
     );
-    expect(gemLabels()).not.toContain('Downloading details');
+    expect(gemLabels()).not.toContain('Downloading details and covers');
   });
 
   test('a failed lookup says so, and a tap tries again', async () => {
