@@ -909,7 +909,7 @@ describe('the library', () => {
     expect(library().missingDetails()).toEqual([]);
   });
 
-  test('the cover sweep leaves Open Library to Get covers while it runs', async () => {
+  test('the cover run waits for Get covers, then goes on (2026-12-16)', async () => {
     const csv = [
       'Title,Authors,ISBN/UID,Read Status,Date Added,Last Date Read,Dates Read,Star Rating,Review',
       'One,A,9780000000019,to-read,2025/01/01,,,,',
@@ -929,14 +929,12 @@ describe('the library', () => {
     } as unknown as BookLookup);
     const filling = library().fillDetails();
     await new Promise<void>(resolve => setTimeout(resolve, 0));
-    expect(await library().fetchMissingCovers()).toEqual({
-      fetched: 0,
-      missing: 0,
-    });
+    const covers = library().fetchMissingCovers();
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
     expect(coverFor).not.toHaveBeenCalled();
     answer(null);
     await filling;
-    await library().fetchMissingCovers();
+    expect((await covers).fetched).toBe(0);
     expect(coverFor).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'One' }),
     );

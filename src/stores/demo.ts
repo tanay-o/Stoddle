@@ -41,7 +41,7 @@ import { useBloom, withoutEarning } from './bloom';
 import { useUnlocks } from './unlocks';
 import { useEvents } from './events';
 import { meshReady } from './identity';
-import { useLibrary } from './library';
+import { sweepCovers, useLibrary } from './library';
 import { KV_TIMER, useLog } from './log';
 import { useWords } from './words';
 import {
@@ -562,29 +562,20 @@ async function addDemoPeople(now: number): Promise<void> {
 }
 
 /**
- * The covers, details and editions of the demo's own books, as a scan and the book view would
- * fetch them, then one cover unlocked on the first finished book. Anything that can't be reached
- * is left for the book view to fetch later.
+ * The covers, details and editions of the demo's own books, then one cover unlocked on the first
+ * finished book. The covers come through the one cover run (2026-12-16), so the demo shows its
+ * order, Reading now first and down Shelf, each cover as it comes, and on Android the "Getting
+ * covers" notification. Anything that can't be reached is left for the run's retries and the
+ * book view.
  */
 async function lookUpDemoBooks(ids: string[]): Promise<void> {
   const lookup = bookLookup();
   if (!(await lookup.online().catch(() => false))) return;
+  await sweepCovers().catch(error => console.warn('[demo]', error));
   for (const id of ids) {
     const book = useLibrary.getState().books.find(b => b.id === id);
     if (!book?.isbn) continue;
     try {
-      const found = await lookup.find(book.isbn);
-      if (found?.cover)
-        await useLibrary.getState().editBook(
-          id,
-          {
-            title: book.title,
-            author: book.author,
-            totalPages: book.totalPages,
-            binding: book.binding,
-          },
-          found.cover,
-        );
       await useLibrary.getState().fetchDetails(id);
     } catch (error) {
       console.warn('[demo]', error);

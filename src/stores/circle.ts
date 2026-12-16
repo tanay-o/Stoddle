@@ -4,7 +4,11 @@ import { ulid } from 'ulid';
 import { create } from 'zustand';
 
 import { MAX_CIRCLE_MEMBERS } from '../config';
-import { bookLookup, watchConnection } from '../data/bookLookup';
+import {
+  bookLookup,
+  toLookupError,
+  watchConnection,
+} from '../data/bookLookup';
 import { listCircleCovers, putCircleCover } from '../data/circleCovers';
 import { addPendingInvite } from '../data/invites';
 import {
@@ -88,6 +92,10 @@ import type { ProfileLook } from '../domain/profile';
 import { docToCard } from '../domain/shareCard';
 import type { ShareCard } from '../domain/shareCard';
 import { services } from './services';
+import { timesAway, untilActive } from './backgroundWork';
+import { coversIdle, onCoverSweep } from './library';
+import { coverPaused } from '../domain/coverStatus';
+import type { LookupFailure } from '../domain/lookupErrorText';
 
 export interface Member {
   address: string;
@@ -199,15 +207,23 @@ const EMPTY = {
 const stoppedCircles = new Set<string>();
 
 /**
- * Circle covers Open Library had none for this launch, as `circle/book/key`, so an automatic
- * fetch isn't retried at each sync. An unreachable Open Library marks nothing.
+ * Circle covers Open Library had none for, as `circle/book/key`, and when: like library books,
+ * each waits a day before it is looked for again (user's decision 2026-12-16). An unreachable
+ * Open Library marks nothing: those are tried again at every sweep.
  */
-const triedCovers = new Set<string>();
+const triedCovers = new Map<string, number>();
 
-/** Lets covers be looked for again: the phone came back online. */
+/** Lets every circle cover be looked for again at once: tests. */
 export function clearCircleCoverTries(): void {
   triedCovers.clear();
 }
+
+/** Failures every later book would meet too: the circle run stops and waits for the next. */
+const ENDS_CIRCLE_RUN: ReadonlySet<LookupFailure> = new Set<LookupFailure>([
+  'busy',
+  'offline',
+  'timeout',
+]);
 
 async function loadMember(
   circle: string,
@@ -626,6 +642,8 @@ export async function fetchCircleCovers(
   const lookup = bookLookup();
   let online: boolean | null = null;
   let fetched = 0;
+  /** Some book's lookup failed; the run went on to the next. */
+  let unreached = false;
   for (const { id, book } of books) {
     const own = ownCoverOf(circle, id);
     let want = coverKeyFor(
@@ -648,9 +666,12 @@ export async function fetchCircleCovers(
       continue;
     }
     const tried = `${circle}/${id}/${want}`;
-    if (!allowed || triedCovers.has(tried)) continue;
+    if (!allowed || coverPaused(triedCovers.get(tried), Date.now())) continue;
     online ??= await lookup.online().catch(() => false);
     if (!online) return { fetched, reached: false };
+    // iOS stops the app off screen: wait rather than fail (2026-12-16).
+    await untilActive();
+    const away = timesAway();
     let image: string | null;
     try {
       if (want.startsWith('cover:')) {
@@ -667,18 +688,23 @@ export async function fetchCircleCovers(
           }));
       }
     } catch (error) {
-      // Unreachable: nothing is marked, and the rest wait for the next try.
+      // Unreachable: nothing is marked. Busy, too slow or no network stops the run; anything
+      // else goes on to the next book (2026-12-16).
       console.warn('[circle] covers', error);
-      return { fetched, reached: false };
+      if (timesAway() !== away) return { fetched, reached: false };
+      if (ENDS_CIRCLE_RUN.has(toLookupError(error).kind))
+        return { fetched, reached: false };
+      unreached = true;
+      continue;
     }
     if (!image) {
-      triedCovers.add(tried);
+      triedCovers.set(tried, Date.now());
       continue;
     }
     await putCircleCover(database, circle, id, { isbn: want, image });
     fetched++;
   }
-  return { fetched, reached: true };
+  return { fetched, reached: !unreached };
 }
 
 async function loadCovers(
@@ -786,11 +812,16 @@ export async function showCircleCovers(): Promise<void> {
  */
 export function attachCircleCovers(): () => void {
   let running: Promise<number> | null = null;
+  // After the library's covers: Shelf's books come first (user's decision 2026-12-16).
   const run = () => {
-    running ??= fetchAllCircleCovers().finally(() => {
-      running = null;
-    });
+    running ??= coversIdle()
+      .then(() => fetchAllCircleCovers())
+      .finally(() => {
+        running = null;
+      });
   };
+  // Each library sweep, the retry timer's included, looks at circle covers after it.
+  const stopSweeps = onCoverSweep(run);
   let seen = '';
   const stopCircles = useCircles.subscribe(state => {
     const ids = state.circles.map(c => c.id).join(',');
@@ -804,7 +835,6 @@ export function attachCircleCovers(): () => void {
       offline = true;
     } else if (now !== 'unknown' && offline) {
       offline = false;
-      clearCircleCoverTries();
       run();
     }
   });
@@ -812,6 +842,7 @@ export function attachCircleCovers(): () => void {
     if (state === 'active') run();
   });
   return () => {
+    stopSweeps();
     stopCircles();
     stopConnection();
     appState.remove();

@@ -65,6 +65,7 @@ import {
 } from '../domain/importCsv';
 import type { ImportContext, ImportedBook } from '../domain/importCsv';
 import { pickKey, planPicks, STODDLE_PICKS } from '../domain/picks';
+import { coverOrder, coverPaused } from '../domain/coverStatus';
 import type { CoverOutcome } from '../domain/coverStatus';
 import { reachedGoal } from '../domain/celebrations';
 import { listCircleCovers } from '../data/circleCovers';
@@ -108,6 +109,7 @@ import { bloomDone } from './bloomFacts';
 import { useUnlocks } from './unlocks';
 import { useLists } from './lists';
 import { useAppearance } from './appearance';
+import { timesAway, trackProgress, untilActive } from './backgroundWork';
 
 /** Set once the first 0.9 launch has added each circle's book to the library. */
 export const KV_LIBRARY_IMPORTED = 'library_imported';
@@ -207,7 +209,7 @@ interface LibraryState {
   /**
    * Adds the Stoddle picks that aren't here yet, each on its own shelf (2026-12-03), with any
    * cover already downloaded. They pay no Bloom and no stat counts them: they are examples.
-   * `missingCovers` is how many still need `fetchPickCovers`.
+   * `missingCovers` is how many still have no cover: the cover run fetches them.
    */
   addPicks(): Promise<{
     added: number;
@@ -217,23 +219,20 @@ interface LibraryState {
   /** Untouched picks with no cover yet. */
   picksWithoutCover(): LibraryBook[];
   /**
-   * Downloads the covers `picksWithoutCover` lacks, one at a time by Open Library cover id, and
-   * keeps each for good. Call only once the user has agreed.
-   */
-  fetchPickCovers(): Promise<{ fetched: number; failed: number }>;
-  /**
-   * Books with no cover at all, not yet tried in this launch (2026-12-04). Picks are left out
-   * (`fetchPickCovers` has those) until their own cover fails to come (2026-12-15).
+   * Books with no cover the cover run looks for now, in the order it does (2026-12-16): Shelf's
+   * books first (`coverOrder`). Left out: covers the reader took off, and books Open Library had
+   * no cover for in the last day (`coverPaused`). Picks are in: their own cover id comes first.
    */
   booksWithoutCover(): LibraryBook[];
   /**
-   * Looks each of `booksWithoutCover` up on Open Library, one at a time, by its ISBN or title and
-   * author, and keeps the cover it finds. Never replaces a cover the book already has, even one
-   * added while the lookup ran. Each book is tried once per launch, or again when the phone comes
-   * back online. A book Open Library refused is marked unreachable and the run goes on, since the
-   * next book's cover may come by its ISBN from the covers server (2026-12-15); a busy Open
-   * Library, a timeout or no network ends the run and leaves the rest for later. Call only once
-   * the user has agreed.
+   * The cover run (2026-12-16): looks each of `booksWithoutCover` up on Open Library, one at a
+   * time and in that order, picking the next book again after each one, and shows each cover as it
+   * comes. A pick asks for its own cover id first; any book then by its ISBN, or its title and
+   * author. Never replaces a cover the book already has, even one added while the lookup ran. One
+   * run at a time: a second call joins it. A book Open Library refused is marked unreachable and
+   * the run goes on; busy, a timeout or no network ends the run, and `sweepCovers` tries again.
+   * On iOS the run waits while the app is off screen; on Android the progress notification keeps
+   * it going. Call only once the user has agreed.
    */
   fetchMissingCovers(): Promise<{ fetched: number; missing: number }>;
   /**
@@ -301,13 +300,17 @@ export type CoverRetry =
   /** `left`: books still on their binding afterwards, picks included (2026-12-15). */
   | { kind: 'done'; fetched: number; missing: number; left: number };
 
-/** A book whose lookup found nothing is asked again on Shelf after this long (2026-12-05). */
-export const COVER_RETRY_MS = 10 * 60 * 1000;
-
 const db = () => services().db;
 
-/** Books whose missing cover was looked for in this launch (2026-12-04), and when. */
-const triedCovers = new Map<string, number>();
+/** Where the books Open Library had no cover for are kept, with when (2026-12-16). */
+export const KV_COVER_MISSES = 'covers.notFound';
+
+/**
+ * Books Open Library had no cover for, and when it last said so: they wait a day
+ * (`coverPaused`), across launches. Read from kv at the first cover run.
+ */
+const coverMisses = new Map<string, number>();
+let missesLoaded: Promise<void> | null = null;
 /**
  * Covers the reader took off on purpose: never fetched back (kept in `covers_removed` since
  * 2026-12-05, read at each refresh).
@@ -330,18 +333,6 @@ const STOPS_FILL: ReadonlySet<LookupFailure> = new Set<LookupFailure>([
   'network',
 ]);
 
-/** Resolves at once unless the app is in the background, else once it comes back. */
-function untilActive(): Promise<void> {
-  if (AppState.currentState !== 'background') return Promise.resolve();
-  return new Promise(resolve => {
-    const listener = AppState.addEventListener('change', state => {
-      if (state === 'background') return;
-      listener.remove();
-      resolve();
-    });
-  });
-}
-
 /** What an import checks a fill against: the reads kept, and the furthest page logged per book. */
 export function importContext(state: {
   reads: StoredRead[];
@@ -361,8 +352,9 @@ const ENDS_COVER_RUN: ReadonlySet<LookupFailure> = new Set<LookupFailure>([
 ]);
 
 /**
- * While a cover sweep leaves books unreachable and the app is open, it runs again after these
- * waits, then every 10 minutes (2026-12-15: a binding is never left without trying).
+ * While Open Library couldn't be reached for some book and the app is open, the sweep runs again
+ * after these waits, then every 10 minutes (2026-12-15; user's decision 2026-12-16: a server
+ * problem is always tried again).
  */
 export const COVER_RETRY_DELAYS_MS = [30_000, 120_000, 300_000, 600_000];
 let coverRetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -393,16 +385,30 @@ function scheduleCoverRetry(): void {
 function unreachableLeft(): boolean {
   const { books, covers, coverOutcomes } = useLibrary.getState();
   return books.some(
-    book => !covers[book.id] && coverOutcomes[book.id] === 'unreachable',
+    book =>
+      !covers[book.id] &&
+      !takenOffCovers.has(book.id) &&
+      coverOutcomes[book.id] === 'unreachable',
   );
 }
 
+/** Called after each sweep: circle covers follow the library's (2026-12-16). */
+const afterSweep = new Set<() => void>();
+
+/** Calls `fn` after each cover sweep. Returns a function that stops it. */
+export function onCoverSweep(fn: () => void): () => void {
+  afterSweep.add(fn);
+  return () => {
+    afterSweep.delete(fn);
+  };
+}
+
 /**
- * Every way a binding gets its cover, in one go (2026-12-15): at launch, when the app comes to
- * the front, when the phone comes back online, and when Shelf opens. Stoddle picks' own covers
- * first, then every other coverless book. Unless Internet is Never or the phone is offline. When
- * Open Library couldn't be reached for some book, it runs again on its own while the app is
- * open, as `COVER_RETRY_DELAYS_MS` says.
+ * Every way a binding gets its cover, in one run (2026-12-15, 2026-12-16): at launch, when the
+ * app comes to the front, when the phone comes back online, when Shelf opens or a book comes in,
+ * and on the retry timer. Unless Internet is Never or the phone is offline. While Open Library
+ * couldn't be reached for some book, it runs again on its own while the app is open, as
+ * `COVER_RETRY_DELAYS_MS` says. Circle covers go after it.
  */
 export async function sweepCovers(): Promise<void> {
   if (!coversAllowed(useAppearance.getState().internet)) return;
@@ -412,38 +418,70 @@ export async function sweepCovers(): Promise<void> {
       .catch(() => false))
   )
     return;
-  const library = useLibrary.getState();
-  if (library.picksWithoutCover().length > 0) await library.fetchPickCovers();
-  if (useLibrary.getState().booksWithoutCover().length > 0)
-    await useLibrary.getState().fetchMissingCovers();
+  await useLibrary.getState().fetchMissingCovers();
   if (unreachableLeft()) scheduleCoverRetry();
   else stopCoverRetries();
+  for (const fn of afterSweep) fn();
 }
 
-/** The import fill is under way: the cover sweep leaves Open Library to it. */
-let fillingDetails = false;
-let fetchingMissingCovers: Promise<{
+/** The import fill under way, if any: the cover run waits for it, then goes on. */
+let fillRun: Promise<FillResult> | null = null;
+let coverRun: Promise<{
   fetched: number;
   missing: number;
 }> | null = null;
+/** Bumped when every try is forgotten: a running cover run looks at every book again. */
+let coverEpoch = 0;
 
 /**
- * Lets every coverless book be looked for again: when the phone comes back online, and in tests.
- * What the last tries found is forgotten too, until the next try says again.
+ * Lets every coverless book be looked for again at once: Find missing covers, and tests. What
+ * the last tries found is forgotten too, until the next try says again.
  */
 export function clearCoverTries(): void {
-  triedCovers.clear();
+  coverMisses.clear();
+  missesLoaded = Promise.resolve();
+  coverEpoch++;
   useLibrary.setState({ coverOutcomes: {} });
+  saveMisses();
 }
 
-/**
- * Shelf asks again each time it opens (2026-12-05), but not about a book tried less than
- * `COVER_RETRY_MS` ago, so Open Library isn't asked over and over.
- */
-export function forgetStaleCoverTries(now: number): void {
-  for (const [id, at] of triedCovers) {
-    if (now - at >= COVER_RETRY_MS) triedCovers.delete(id);
-  }
+/** Lets one book be looked for again at once: its ISBN, title or author changed. */
+function forgetCoverMiss(id: string): void {
+  if (!coverMisses.delete(id)) return;
+  useLibrary.setState(state => {
+    const rest = { ...state.coverOutcomes };
+    delete rest[id];
+    return { coverOutcomes: rest };
+  });
+  saveMisses();
+}
+
+function saveMisses(): void {
+  const value = JSON.stringify(Object.fromEntries(coverMisses));
+  Promise.resolve()
+    .then(db)
+    .then(database => kvSet(database, KV_COVER_MISSES, value))
+    .catch(error => console.warn('[covers]', error));
+}
+
+/** Reads the books that found nothing from kv, once a launch, and says so on Settings → Covers. */
+function loadMisses(): Promise<void> {
+  missesLoaded ??= (async () => {
+    const raw = await kvGet(await db(), KV_COVER_MISSES);
+    const saved = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    const outcomes: Record<string, CoverOutcome> = {};
+    for (const [id, at] of Object.entries(saved)) {
+      if (typeof at !== 'number' || coverMisses.has(id)) continue;
+      coverMisses.set(id, at);
+      outcomes[id] = 'notFound';
+    }
+    useLibrary.setState(state => ({
+      coverOutcomes: { ...outcomes, ...state.coverOutcomes },
+    }));
+  })().catch(error => {
+    console.warn('[covers]', error);
+  });
+  return missesLoaded;
 }
 
 /** Notes what the last cover lookup for a book did, for Settings → Covers. */
@@ -457,6 +495,189 @@ function markCover(id: string, outcome: CoverOutcome): void {
 function bindingsLeft(): number {
   const { books, covers } = useLibrary.getState();
   return books.filter(book => !covers[book.id]).length;
+}
+
+/** A pick's own Open Library cover id, if it is one. */
+function pickCoverId(book: LibraryBook): number | undefined {
+  if (!book.pick || !book.importKey) return undefined;
+  return STODDLE_PICKS.find(pick => pickKey(pick) === book.importKey)?.coverId;
+}
+
+/**
+ * One book's cover: a pick's own by its cover id (kept for good, or already kept), then by its
+ * ISBN, or its title and author, as for any book.
+ */
+async function findCover(book: LibraryBook): Promise<string | null> {
+  const coverId = pickCoverId(book);
+  if (coverId !== undefined) {
+    const database = await db();
+    const kept = (await listPickCovers(database)).get(coverId);
+    if (kept) return kept;
+    let own: string | null = null;
+    try {
+      own = await bookLookup().cover(coverId);
+    } catch (error) {
+      console.warn('[picks]', error);
+    }
+    if (own) {
+      await putPickCover(database, coverId, own);
+      return own;
+    }
+  }
+  return bookLookup().coverFor({
+    isbn: book.isbn ?? isbnOfImport(book),
+    title: book.title,
+    author: book.author,
+  });
+}
+
+/** The books the cover run looks for now, in its order. */
+function coverQueue(now: number): LibraryBook[] {
+  const { books, covers } = useLibrary.getState();
+  return coverOrder(
+    books.filter(
+      book =>
+        !covers[book.id] &&
+        !takenOffCovers.has(book.id) &&
+        !coverPaused(coverMisses.get(book.id), now),
+    ),
+  );
+}
+
+async function runCovers(): Promise<{ fetched: number; missing: number }> {
+  await loadMisses();
+  let fetched = 0;
+  let missing = 0;
+  let epoch = coverEpoch;
+  /** Books this run has had an answer for. */
+  const done = new Set<string>();
+  const progress = trackProgress('covers');
+  try {
+    for (;;) {
+      // An import's fill gets the same covers: asking twice would only make Open Library busy.
+      if (fillRun) await fillRun.catch(() => undefined);
+      if (epoch !== coverEpoch) {
+        epoch = coverEpoch;
+        done.clear();
+      }
+      const queue = coverQueue(Date.now()).filter(b => !done.has(b.id));
+      const book = queue[0];
+      if (!book) break;
+      progress.step(done.size, done.size + queue.length);
+      // iOS stops the app off screen and every lookup would fail: wait, then pick again.
+      if (!progress.held() && AppState.currentState === 'background') {
+        await untilActive();
+        continue;
+      }
+      const away = timesAway();
+      let image: string | null;
+      try {
+        image = await findCover(book);
+      } catch (error) {
+        // The app went off screen mid-lookup: no answer, so it is asked again on return.
+        if (timesAway() !== away && !progress.held()) continue;
+        console.warn('[covers]', error);
+        done.add(book.id);
+        markCover(book.id, 'unreachable');
+        // Busy, too slow or no network would fail the rest too: they wait for the next try.
+        if (ENDS_COVER_RUN.has(toLookupError(error).kind)) break;
+        continue;
+      }
+      done.add(book.id);
+      if (image) {
+        if (await keepFoundCover(book.id, image)) fetched++;
+        forgetCoverMiss(book.id);
+      } else {
+        missing++;
+        coverMisses.set(book.id, Date.now());
+        saveMisses();
+        markCover(book.id, 'notFound');
+      }
+    }
+  } finally {
+    progress.end();
+  }
+  return { fetched, missing };
+}
+
+/**
+ * The import fill's work (`fillDetails`), one book at a time. Android's progress notification
+ * shows it and keeps it going off screen (2026-12-16); on iOS it waits while the app is off screen.
+ */
+async function fillAll(
+  onProgress?: (done: number, total: number) => void,
+): Promise<FillResult> {
+  const todo = useLibrary.getState().missingDetails();
+  let filled = 0;
+  let failed = 0;
+  const database = await db();
+  const progress = trackProgress('details');
+  try {
+    for (const [index, wanted] of todo.entries()) {
+      progress.step(index, todo.length);
+      // Backgrounded, iOS suspends the app and every lookup would time out: wait instead. On
+      // Android the progress notification keeps it going.
+      if (!progress.held()) await untilActive();
+      try {
+        const found = await bookLookup().find(isbnOfImport(wanted)!);
+        // Read the book again: it may have changed while the lookup ran.
+        const book = useLibrary.getState().books.find(b => b.id === wanted.id);
+        if (found && book) {
+          let changed = false;
+          // A file that gave only the ISBN (2026-12-15): the title and author come from Open
+          // Library. A title or author the reader has is never replaced.
+          const named = isPlaceholderTitle(book.title) && found.title !== '';
+          const authored = book.author === '' && found.author !== '';
+          if (
+            (book.totalPages === 0 && found.totalPages) ||
+            named ||
+            authored
+          ) {
+            await updateBook(database, {
+              ...book,
+              title: named ? found.title : book.title,
+              author: authored ? found.author : book.author,
+              totalPages:
+                book.totalPages === 0 && found.totalPages
+                  ? found.totalPages
+                  : book.totalPages,
+            });
+            changed = true;
+          }
+          // Shown as soon as it comes (2026-12-16), not at the next refresh.
+          if (found.cover && (await keepFoundCover(book.id, found.cover)))
+            changed = true;
+          if (changed) filled++;
+        }
+      } catch (error) {
+        const kind = (error as { kind?: LookupFailure } | null)?.kind;
+        if (kind && STOPS_FILL.has(kind)) {
+          await useLibrary.getState().refresh();
+          return {
+            filled,
+            failed,
+            left: todo.length - index,
+            stoppedBy: kind,
+          };
+        }
+        failed++;
+      }
+      onProgress?.(index + 1, todo.length);
+      if ((index + 1) % 10 === 0) await useLibrary.getState().refresh();
+    }
+    await useLibrary.getState().refresh();
+    return { filled, failed, left: 0 };
+  } finally {
+    progress.end();
+  }
+}
+
+/** Resolves once no cover run is going: circle covers wait for the library's (2026-12-16). */
+export function coversIdle(): Promise<void> {
+  return (coverRun ?? Promise.resolve()).then(
+    () => undefined,
+    () => undefined,
+  );
 }
 
 /**
@@ -473,15 +694,10 @@ async function retryCovers(): Promise<CoverRetry> {
   )
     return { kind: 'offline' };
   clearCoverTries();
-  const library = useLibrary.getState();
-  const picks =
-    library.picksWithoutCover().length > 0
-      ? await library.fetchPickCovers()
-      : { fetched: 0 };
   const found = await useLibrary.getState().fetchMissingCovers();
   return {
     kind: 'done',
-    fetched: found.fetched + picks.fetched,
+    fetched: found.fetched,
     missing: found.missing,
     left: bindingsLeft(),
   };
@@ -703,6 +919,13 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (!result.ok) return result;
     const database = await db();
     await updateBook(database, result.book);
+    // A new title or author may find what the old one couldn't: looked for again at once.
+    if (
+      result.book.title !== book.title ||
+      result.book.author !== book.author ||
+      result.book.isbn !== book.isbn
+    )
+      forgetCoverMiss(id);
     if (cover === null) {
       await deleteCover(database, id);
       // Taken off on purpose: never looked for again (2026-12-05), until a cover is set.
@@ -827,86 +1050,15 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     return books.filter(book => book.pick && !covers[book.id]);
   },
 
-  async fetchPickCovers() {
-    const coverIds = new Map(
-      STODDLE_PICKS.map(pick => [pickKey(pick), pick.coverId]),
-    );
-    let fetched = 0;
-    let failed = 0;
-    const database = await db();
-    for (const book of get().picksWithoutCover()) {
-      const coverId = book.importKey ? coverIds.get(book.importKey) : undefined;
-      if (coverId === undefined) continue;
-      try {
-        const image =
-          (await listPickCovers(database)).get(coverId) ??
-          (await bookLookup().cover(coverId));
-        if (!image) {
-          failed++;
-          markCover(book.id, 'unreachable');
-          continue;
-        }
-        await putPickCover(database, coverId, image);
-        // The pick may have been removed while the cover came; the cover is kept all the same.
-        if (!get().books.some(b => b.id === book.id)) continue;
-        await putCover(database, book.id, image);
-        set(state => ({ covers: { ...state.covers, [book.id]: image } }));
-        fetched++;
-      } catch (error) {
-        console.warn('[picks]', error);
-        failed++;
-        markCover(book.id, 'unreachable');
-      }
-    }
-    return { fetched, failed };
-  },
-
   booksWithoutCover() {
-    const { books, covers, coverOutcomes } = get();
-    return books.filter(
-      book =>
-        // A pick whose own cover didn't come is looked up like any other book (2026-12-15).
-        (!book.pick || coverOutcomes[book.id] !== undefined) &&
-        !covers[book.id] &&
-        !triedCovers.has(book.id) &&
-        !takenOffCovers.has(book.id),
-    );
+    return coverQueue(Date.now());
   },
 
   fetchMissingCovers() {
-    // The import fill gets the same covers; asking twice would only make Open Library busy.
-    if (fillingDetails) return Promise.resolve({ fetched: 0, missing: 0 });
-    // One run at a time: Shelf, coming back online and the foreground can all ask together.
-    fetchingMissingCovers ??= (async () => {
-      let fetched = 0;
-      let missing = 0;
-      for (const book of get().booksWithoutCover()) {
-        let image: string | null;
-        try {
-          image = await bookLookup().coverFor({
-            isbn: book.isbn ?? isbnOfImport(book),
-            title: book.title,
-            author: book.author,
-          });
-        } catch (error) {
-          console.warn('[covers]', error);
-          markCover(book.id, 'unreachable');
-          // Busy, too slow or no network would fail the rest too: they wait for the next try.
-          if (ENDS_COVER_RUN.has(toLookupError(error).kind)) break;
-          continue;
-        }
-        triedCovers.set(book.id, Date.now());
-        if (image && (await keepFoundCover(book.id, image))) fetched++;
-        else if (!image) {
-          missing++;
-          markCover(book.id, 'notFound');
-        }
-      }
-      return { fetched, missing };
-    })().finally(() => {
-      fetchingMissingCovers = null;
+    coverRun ??= runCovers().finally(() => {
+      coverRun = null;
     });
-    return fetchingMissingCovers;
+    return coverRun;
   },
 
   retryMissingCovers() {
@@ -938,69 +1090,12 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     );
   },
 
-  async fillDetails(onProgress) {
-    const todo = get().missingDetails();
-    let filled = 0;
-    let failed = 0;
-    const database = await db();
-    fillingDetails = true;
-    try {
-      for (const [index, wanted] of todo.entries()) {
-        // Backgrounded, the phone suspends the app and every lookup would time out: wait instead.
-        await untilActive();
-        try {
-          const found = await bookLookup().find(isbnOfImport(wanted)!);
-          // Read the book again: it may have changed while the lookup ran.
-          const book = get().books.find(b => b.id === wanted.id);
-          if (found && book) {
-            let changed = false;
-            // A file that gave only the ISBN (2026-12-15): the title and author come from Open
-            // Library. A title or author the reader has is never replaced.
-            const named = isPlaceholderTitle(book.title) && found.title !== '';
-            const authored = book.author === '' && found.author !== '';
-            if (
-              (book.totalPages === 0 && found.totalPages) ||
-              named ||
-              authored
-            ) {
-              await updateBook(database, {
-                ...book,
-                title: named ? found.title : book.title,
-                author: authored ? found.author : book.author,
-                totalPages:
-                  book.totalPages === 0 && found.totalPages
-                    ? found.totalPages
-                    : book.totalPages,
-              });
-              changed = true;
-            }
-            if (found.cover && !get().covers[book.id]) {
-              await putCover(database, book.id, found.cover);
-              changed = true;
-            }
-            if (changed) filled++;
-          }
-        } catch (error) {
-          const kind = (error as { kind?: LookupFailure } | null)?.kind;
-          if (kind && STOPS_FILL.has(kind)) {
-            await get().refresh();
-            return {
-              filled,
-              failed,
-              left: todo.length - index,
-              stoppedBy: kind,
-            };
-          }
-          failed++;
-        }
-        onProgress?.(index + 1, todo.length);
-        if ((index + 1) % 10 === 0) await get().refresh();
-      }
-      await get().refresh();
-      return { filled, failed, left: 0 };
-    } finally {
-      fillingDetails = false;
-    }
+  fillDetails(onProgress) {
+    const run = fillAll(onProgress);
+    fillRun = run;
+    return run.finally(() => {
+      if (fillRun === run) fillRun = null;
+    });
   },
 
   async remove(id) {
@@ -1306,8 +1401,9 @@ export function attachMissingCovers(): () => void {
     if (now === 'offline') {
       offline = true;
     } else if (now !== 'unknown' && offline) {
+      // Books Open Library couldn't be reached for are always due; ones it had no cover for
+      // still wait their day (2026-12-16).
       offline = false;
-      clearCoverTries();
       fetchIfAllowed();
     }
   });
