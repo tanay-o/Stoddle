@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { kvGet } from '../../src/data/kv';
-import { insertBook } from '../../src/data/library';
+import { insertBook, putCover } from '../../src/data/library';
 import type { Db } from '../../src/data/schema';
 import type { BookStatus, LibraryBook } from '../../src/domain/library';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
@@ -19,6 +19,7 @@ import {
   useLibrary,
 } from '../../src/stores/library';
 import { configureServices } from '../../src/stores/services';
+import { useUnlocks } from '../../src/stores/unlocks';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 
 const book = (
@@ -223,5 +224,51 @@ describe("Android's progress notification", () => {
     expect(notifier.progressShown).toEqual([]);
     goTo('active');
     await run;
+  });
+});
+
+describe('after a new ISBN (2026-12-16)', () => {
+  const OLD = 'data:image/jpeg;base64,OLD';
+
+  beforeEach(async () => {
+    await putCover(db, 'Reading', OLD);
+    await library().refresh();
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (b: { isbn: string | null }) =>
+        b.isbn ? cover(b.isbn) : null,
+      details: async () => null,
+      editions: async () => [],
+    } as unknown as BookLookup);
+  });
+
+  test("Change and Find Cover wears the new ISBN's cover and keeps the old in Your covers", async () => {
+    const keepWorn = jest.fn(async () => {});
+    useUnlocks.setState({ keepWorn });
+    await library().editBook(
+      'Reading',
+      {
+        title: 'Reading',
+        author: 'Someone',
+        totalPages: 100,
+        binding: null,
+        isbn: '9780441013593',
+      },
+      undefined,
+    );
+    await library().isbnChanged('Reading', true);
+    expect(library().covers.Reading).toBe(cover('9780441013593'));
+    expect(keepWorn).toHaveBeenCalledWith('Reading', OLD);
+  });
+
+  test('keeping the cover leaves it on', async () => {
+    await library().isbnChanged('Reading', false);
+    expect(library().covers.Reading).toBe(OLD);
+  });
+
+  test('sends nothing with Never', async () => {
+    useAppearance.setState({ internet: 'never' });
+    await library().isbnChanged('Reading', true);
+    expect(library().covers.Reading).toBe(OLD);
   });
 });

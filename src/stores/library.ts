@@ -166,6 +166,14 @@ interface LibraryState {
     edit: BookEdit,
     cover?: string | null,
   ): Promise<{ ok: true } | { ok: false; errors: BookEditError[] }>;
+  /**
+   * After Edit book changed a book's ISBN (2026-12-16): unless Internet is Never or the phone is
+   * offline, its details and editions are looked up again by the new ISBN, and with
+   * `replaceCover` the cover it wears is swapped for the new ISBN's once that one has come (the
+   * old one stays in Your covers, and stays on if none comes). A book with no cover goes to the
+   * front of the cover run.
+   */
+  isbnChanged(id: string, replaceCover: boolean): Promise<void>;
   /** Sets a book's page count, for one that came without it. */
   setPages(id: string, totalPages: number): Promise<void>;
   /** Moves a book to another pile. Reading needs its page count first. */
@@ -893,7 +901,8 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (errors.length > 0) return { ok: false, errors };
     const book = await newBook(input);
     await get().refresh();
-    // An ISBN only ever comes from the camera: the scan pays Bloom for this book.
+    // A new book's ISBN comes from the camera (Edit book can type one later, 2026-12-16): the
+    // scan pays Bloom for this book.
     if (book.isbn)
       await useUnlocks
         .getState()
@@ -938,6 +947,40 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     }
     await get().refresh();
     return { ok: true };
+  },
+
+  async isbnChanged(id, replaceCover) {
+    if (!coversAllowed(useAppearance.getState().internet)) return;
+    if (
+      !(await bookLookup()
+        .online()
+        .catch(() => false))
+    )
+      return;
+    const book = get().books.find(b => b.id === id);
+    const worn = get().covers[id];
+    if (book && worn && replaceCover) {
+      const image = await bookLookup()
+        .coverFor({
+          isbn: book.isbn ?? isbnOfImport(book),
+          title: book.title,
+          author: book.author,
+        })
+        .catch(error => {
+          console.warn('[covers]', error);
+          return null;
+        });
+      // Only if the reader hasn't changed it meanwhile.
+      if (image && image !== worn && get().covers[id] === worn) {
+        await useUnlocks.getState().keepWorn(id, worn);
+        await putCover(await db(), id, image);
+        set(state => ({ covers: { ...state.covers, [id]: image } }));
+      }
+    }
+    await get()
+      .fetchDetails(id)
+      .catch(error => console.warn('[details]', error));
+    if (!get().covers[id]) await sweepCovers();
   },
 
   async setPages(id, totalPages) {

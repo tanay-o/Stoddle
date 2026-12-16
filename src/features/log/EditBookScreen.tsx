@@ -3,7 +3,8 @@
  * Editing a library book (1.0.0, redesigned 2026-12-02): a short page with only the book's own
  * details. The cover sits at the top; a tap on it, or Change Cover under it, offers a photo, Open
  * Library (as Settings allows), a binding, or taking the photo off. Under it Title, Author, Pages,
- * and the ISBN, read only (it only ever comes from the camera). Save sits in the bar, greyed out
+ * and the ISBN, which can be typed or changed after a short warning (2026-12-16, user's decision:
+ * it was read only before, from the camera alone). Save sits in the bar, greyed out
  * until something changes; Back asks before throwing changes away. Reading, owning, lists, Fetch
  * details again and Remove live in the Edit menu. A circle's own book stays as its admins set it.
  *
@@ -21,6 +22,8 @@ import { bindingForTitle } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
 import type { FoundBook } from '../../domain/bookLookup';
 import type { BookEditError } from '../../domain/library';
+import { isbnOfImport } from '../../domain/importCsv';
+import { toIsbn13 } from '../../domain/isbn';
 import { linksOf, useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
 import { ActionSheet } from '../../ui/ActionSheet';
@@ -29,7 +32,7 @@ import { BackButton } from '../../ui/BackButton';
 import { BindingPicker } from '../../ui/BindingPicker';
 import { BookCover } from '../../ui/BookCover';
 import { TextRow } from '../../ui/FormRows';
-import { Group, Row } from '../../ui/Group';
+import { Group } from '../../ui/Group';
 import { HeaderButton } from '../../ui/HeaderButton';
 import { bindings, makeStyles, sizes, spacing } from '../../ui/theme';
 import { choosePhoto, photoErrorCode } from '../photoPicker';
@@ -48,6 +51,7 @@ const ERROR_TEXT: Record<BookEditError, string> = {
   AUTHOR_REQUIRED: 'Enter the author.',
   PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
   PAGES_BELOW_REACHED: "Total pages can't be below the page you've reached.",
+  ISBN_INVALID: 'Enter a 10- or 13-digit ISBN, or leave it empty.',
 };
 
 /** The page's own bar: Back, the title in the book font, and Save. */
@@ -102,6 +106,21 @@ export function EditBookScreen({ navigation, route }: Props) {
   const [pages, setPages] = useState(
     book && book.totalPages > 0 ? String(book.totalPages) : '',
   );
+  /** The ISBN it has: the camera's or one typed here, else the one an import brought. */
+  const savedIsbn = book ? book.isbn ?? isbnOfImport(book) ?? '' : '';
+  const [isbn, setIsbn] = useState(savedIsbn);
+  const isbnChanged = isbn.trim() !== savedIsbn;
+  /** Another book here with the same ISBN: allowed, but said (2026-12-16). */
+  const sharedIsbn = useLibrary(state => {
+    const typed = toIsbn13(isbn);
+    return (
+      typed !== null &&
+      isbnChanged &&
+      state.books.some(
+        b => b.id !== id && (b.isbn ?? isbnOfImport(b)) === typed,
+      )
+    );
+  });
   const [picked, setPicked] = useState<BindingName | null>(
     book?.binding ?? null,
   );
@@ -131,6 +150,7 @@ export function EditBookScreen({ navigation, route }: Props) {
       author !== book.author ||
       pages !== (book.totalPages > 0 ? String(book.totalPages) : '') ||
       picked !== book.binding ||
+      isbnChanged ||
       cover !== undefined);
 
   function leave() {
@@ -239,7 +259,46 @@ export function EditBookScreen({ navigation, route }: Props) {
       : []),
   ];
 
-  async function save() {
+  /** A changed ISBN asks first (2026-12-16): what Stoddle looks the book up by changes. */
+  function trySave() {
+    if (!book) return;
+    if (!isbnChanged) {
+      save(false).catch(() => {});
+      return;
+    }
+    // A cover chosen on this page stays: only the one it wears now could be swapped.
+    const wearsCover = !!savedCover && cover === undefined;
+    ask({
+      title: isbn.trim() === '' ? 'Remove the ISBN?' : 'Change the ISBN?',
+      message:
+        'Stoddle looks this book up by its ISBN, so its cover and details may change. Your reading, dates and notes stay as they are.',
+      action: wearsCover
+        ? {
+            title: 'Change and Find Cover',
+            onPress: () => {
+              save(true).catch(() => {});
+            },
+          }
+        : {
+            title: isbn.trim() === '' ? 'Remove ISBN' : 'Change ISBN',
+            onPress: () => {
+              save(false).catch(() => {});
+            },
+          },
+      more: wearsCover
+        ? [
+            {
+              title: 'Change, Keep Cover',
+              onPress: () => {
+                save(false).catch(() => {});
+              },
+            },
+          ]
+        : undefined,
+    });
+  }
+
+  async function save(replaceCover: boolean) {
     if (!book) return;
     setBusy(true);
     setErrors([]);
@@ -251,13 +310,25 @@ export function EditBookScreen({ navigation, route }: Props) {
         .getState()
         .editBook(
           book.id,
-          { title, author, totalPages: Number(pages), binding: picked },
+          {
+            title,
+            author,
+            totalPages: Number(pages),
+            binding: picked,
+            ...(isbnChanged ? { isbn } : {}),
+          },
           cover,
         );
       if (!result.ok) {
         setErrors(result.errors);
         return;
       }
+      // The new ISBN's details, editions and (if asked) cover come on their own, after the page.
+      if (isbnChanged)
+        useLibrary
+          .getState()
+          .isbnChanged(book.id, replaceCover)
+          .catch(error => console.warn('[isbn]', error));
       if (photographed && cover)
         await useLibrary.getState().setOwned(book.id, true);
       navigation.goBack();
@@ -274,6 +345,7 @@ export function EditBookScreen({ navigation, route }: Props) {
       linked
         ? 'Changes stay in your library. Your circles keep the book as their admins set it.'
         : null,
+      sharedIsbn ? 'Another book in your library has this ISBN.' : null,
     ]
       .filter(Boolean)
       .join('\n') || null;
@@ -282,7 +354,7 @@ export function EditBookScreen({ navigation, route }: Props) {
     <View style={styles.page} testID="edit-book">
       <EditBookBar
         onBack={leave}
-        save={{ disabled: !changed || busy, onPress: () => save() }}
+        save={{ disabled: !changed || busy, onPress: trySave }}
       />
       <KeyboardAwareScrollView
         {...mistScroll}
@@ -350,7 +422,16 @@ export function EditBookScreen({ navigation, route }: Props) {
             onChangeText={text => setPages(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
           />
-          {book.isbn ? <Row title="ISBN" value={book.isbn} /> : null}
+          <TextRow
+            label="ISBN"
+            placeholder="Not known"
+            value={isbn}
+            onChangeText={text => setIsbn(text.replace(/[^0-9Xx -]/g, ''))}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            keyboardType="numbers-and-punctuation"
+            testID="edit-isbn"
+          />
         </Group>
 
         {sheet}

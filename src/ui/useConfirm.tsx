@@ -9,6 +9,8 @@ export interface Confirmation {
   title?: string;
   message: string;
   action: SheetAction;
+  /** Other choices, under the first. */
+  more?: SheetAction[];
   /** The way back, where "Cancel" would be unclear. */
   cancelTitle?: string;
   /**
@@ -43,7 +45,7 @@ export function useConfirm(): {
         visible={asked !== null}
         title={asked?.title}
         message={asked?.message}
-        actions={action ? [action] : []}
+        actions={action ? [action, ...(asked?.more ?? [])] : []}
         cancelTitle={asked?.cancelTitle}
         onClose={() => setAsked(null)}
         onDismissed={() => {
