@@ -579,7 +579,7 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 - Only when the phone refuses them, first: a group with "Notifications are off for Stoddle" and **Open Settings** (`buckram`, centred).
 - **From your circles and people:** switches **Messages**, **Circle chats**, **Meetups**, **Friend requests and invites**, **Show previews**, all on.
 - **From you:** **Reading reminder**, off. On, a **Time** row (8 pm) with the system's time picker, as in the meetup editor.
-- **In the background:** **Listen for messages in the background**, on. Footer: "Message alerts arrive while Stoddle is open or listening in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed."
+- **In the background:** **Listen for messages in the background**, on. Footer: "Message alerts arrive while Stoddle is open or syncing in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed."
 - Android only, its own group: **Allow background activity** (`buckram`, centred; opens the app's system settings), footer "Some phones stop apps to save battery."
 - Turning a switch on (other than Show previews) asks the phone's permission if it still can.
 - **The notifications themselves:** a message is titled with the sender ("Chani · Arrakis Readers" in a circle) over its text, "Spoiler" or "New message"; requests read as in the bell; a meetup, its title over "In 1 hour · place · circle"; the reminder, "Time to read" over "Log what you read today." Android's status bar icon is an open book (`ic_notification`).
