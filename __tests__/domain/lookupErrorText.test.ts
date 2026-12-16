@@ -49,3 +49,12 @@ describe('lookupErrorText', () => {
     );
   });
 });
+
+test('busy names the limit that was reached (2026-12-16)', () => {
+  expect(lookupErrorText('busy', 'later', 'wifi', 'ios', 'limit').text).toBe(
+    "Open Library's request limit was reached. Try again in a few minutes.",
+  );
+  expect(lookupErrorText('busy', 'fill', 'wifi', 'ios', 'isbnLimit').text).toBe(
+    "Open Library's limit for covers by ISBN was reached. Fill in the details yourself.",
+  );
+});

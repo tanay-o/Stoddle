@@ -14,7 +14,12 @@ import {
   openLibraryCoverUrl,
   openLibraryIsbnCoverUrl,
   openLibraryUrl,
+  openLibraryBatchUrl,
+  openLibraryUserAgent,
   parseOpenLibrary,
+  parseOpenLibraryBatch,
+  isIsbnCoverLimit,
+  ISBN_BATCH_SIZE,
   openLibrarySearchUrl,
   parseSearch,
   matchesBook,
@@ -535,5 +540,70 @@ describe('openLibraryIsbnCoverUrl', () => {
     expect(openLibraryIsbnCoverUrl('')).toBeNull();
     expect(openLibraryIsbnCoverUrl('12345')).toBeNull();
     expect(openLibraryIsbnCoverUrl('../b/id/1')).toBeNull();
+  });
+});
+
+describe('openLibraryUserAgent (2026-12-16)', () => {
+  it('names Stoddle, its version and how to reach its maker', () => {
+    expect(
+      openLibraryUserAgent(
+        '1.0.0',
+        'https://github.com/tanay-o/Stoddle',
+        'report@getdankat.com',
+      ),
+    ).toBe(
+      'Stoddle/1.0.0 (https://github.com/tanay-o/Stoddle; report@getdankat.com)',
+    );
+    expect(
+      openLibraryUserAgent('1.0.0', 'https://github.com/tanay-o/Stoddle', null),
+    ).toBe('Stoddle/1.0.0 (https://github.com/tanay-o/Stoddle)');
+  });
+});
+
+describe('batched ISBN lookups (2026-12-16)', () => {
+  it('asks about many ISBNs in one request, each once, as digits', () => {
+    expect(openLibraryBatchUrl(['978-0-441-17271-9', ISBN, '0441172717'])).toBe(
+      'https://openlibrary.org/api/books?bibkeys=ISBN:9780441172719,ISBN:0441172717&format=json&jscmd=data',
+    );
+  });
+
+  it('asks about at most ISBN_BATCH_SIZE, and nothing that is not an ISBN', () => {
+    const many = Array.from(
+      { length: 30 },
+      (_, i) => `978000000${String(i).padStart(4, '0')}`,
+    );
+    const url = openLibraryBatchUrl(many) ?? '';
+    expect(url.match(/ISBN:/g)).toHaveLength(ISBN_BATCH_SIZE);
+    expect(openLibraryBatchUrl(['nope', '../b/id/1'])).toBeNull();
+  });
+
+  it('reads each book by the ISBN as it was asked for, and leaves out the unknown', () => {
+    const found = parseOpenLibraryBatch(
+      {
+        'ISBN:9780441172719': {
+          title: 'Dune',
+          authors: [{ name: 'Frank Herbert' }],
+          cover: { medium: 'https://covers.openlibrary.org/b/id/15110282-M.jpg' },
+        },
+      },
+      ['978-0-441-17271-9', '9780141439549'],
+    );
+    expect(found).toEqual({
+      '978-0-441-17271-9': {
+        title: 'Dune',
+        author: 'Frank Herbert',
+        totalPages: null,
+        coverId: 15110282,
+      },
+    });
+  });
+});
+
+describe('isIsbnCoverLimit', () => {
+  it('is the covers server refusing, not a missing cover or a failure', () => {
+    expect(isIsbnCoverLimit(403)).toBe(true);
+    expect(isIsbnCoverLimit(429)).toBe(true);
+    expect(isIsbnCoverLimit(404)).toBe(false);
+    expect(isIsbnCoverLimit(503)).toBe(false);
   });
 });

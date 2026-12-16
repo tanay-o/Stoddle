@@ -25,3 +25,12 @@ test('waiting says Never when lookups are off', () => {
     'Internet lookups is set to Never.',
   );
 });
+
+test('a reached limit says which one, and that Stoddle tries again (2026-12-16)', () => {
+  expect(bindingReasonText('limited', false)).toBe(
+    "Open Library's request limit was reached: Stoddle tries again in a few minutes.",
+  );
+  expect(bindingReasonText('isbnLimited', false)).toBe(
+    "Open Library's limit for covers by ISBN was reached: Stoddle tries again in a few minutes.",
+  );
+});

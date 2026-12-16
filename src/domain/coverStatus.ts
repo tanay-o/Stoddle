@@ -5,8 +5,15 @@
  * picks included, and a binding is never "done": each one says why it has no cover yet. Pure.
  */
 
-/** What the last cover lookup for a book did, in this launch. */
-export type CoverOutcome = 'notFound' | 'unreachable';
+/**
+ * What the last cover lookup for a book did, in this launch. `limited`: Open Library's request
+ * limit was reached; `isbnLimited`: the covers server's limit for covers by ISBN (2026-12-16).
+ */
+export type CoverOutcome =
+  | 'notFound'
+  | 'unreachable'
+  | 'limited'
+  | 'isbnLimited';
 
 export type BindingReason = CoverOutcome | 'takenOff' | 'waiting';
 
@@ -48,6 +55,10 @@ export function bindingReasonText(
       return 'Not on Open Library yet: Stoddle keeps looking.';
     case 'unreachable':
       return "Open Library couldn't be reached: Stoddle tries again.";
+    case 'limited':
+      return "Open Library's request limit was reached: Stoddle tries again in a few minutes.";
+    case 'isbnLimited':
+      return "Open Library's limit for covers by ISBN was reached: Stoddle tries again in a few minutes.";
     case 'waiting':
       return never
         ? 'Internet lookups is set to Never.'
