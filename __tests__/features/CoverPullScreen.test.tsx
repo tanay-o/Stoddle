@@ -58,6 +58,17 @@ async function renderPull() {
   await wait(450);
 }
 
+/** Sets the book's editions, every cover on the phone unless `onPhone` names some. */
+function withEditions(
+  list: { editionKey: string; coverId: number; year: number | null }[],
+  onPhone: number[] = list.map(e => e.coverId),
+) {
+  useUnlocks.setState({
+    editions: { r1: list },
+    ahead: { downloaded: onPhone, missing: [], ready: { r1: onPhone } },
+  });
+}
+
 const unlockWith = (result: object) => {
   const unlock = jest.fn(async () => result as never);
   useUnlocks.setState({ unlock });
@@ -81,27 +92,24 @@ beforeEach(() => {
     loaded: true,
     editBook,
   });
-  useUnlocks.setState({
-    loaded: true,
-    unlocks: [],
-    editions: {
-      r1: Array.from({ length: 7 }, (_, i) => ({
-        editionKey: `e${i}`,
-        coverId: 10 + i,
-        year: 1965 + i,
-        pages: 400 + i,
-        publisher: 'Penguin',
-        language: 'eng',
-        isbn: `978014044${String(9130 + i)}`,
-      })),
-    },
-  });
+  useUnlocks.setState({ loaded: true, unlocks: [] });
+  withEditions(
+    Array.from({ length: 7 }, (_, i) => ({
+      editionKey: `e${i}`,
+      coverId: 10 + i,
+      year: 1965 + i,
+      pages: 400 + i,
+      publisher: 'Penguin',
+      language: 'eng',
+      isbn: `978014044${String(9130 + i)}`,
+    })),
+  );
 });
 
-test('it offers five sealed posters and the team poster, the middle one with its year, pages and rarity', async () => {
+test('it offers three sealed posters and the team poster, the middle one with its year, pages and rarity', async () => {
   await renderPull();
   expect(screen.getByText('Choose a cover')).toBeTruthy();
-  expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(5);
+  expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(3);
   expect(
     screen.getByLabelText('A cover from the Stoddle team, coming soon'),
   ).toBeTruthy();
@@ -115,9 +123,7 @@ test('it offers five sealed posters and the team poster, the middle one with its
 });
 
 test('details an edition does not give are left out, not shown as dashes', async () => {
-  useUnlocks.setState({
-    editions: { r1: [{ editionKey: 'a', coverId: 1, year: 2001 }] },
-  });
+  withEditions([{ editionKey: 'a', coverId: 1, year: 2001 }]);
   await renderPull();
   expect(screen.getByText('Year')).toBeTruthy();
   expect(screen.queryByText('Publisher')).toBeNull();
@@ -125,16 +131,25 @@ test('details an edition does not give are left out, not shown as dashes', async
 });
 
 test('a book with two locked editions offers two posters', async () => {
-  useUnlocks.setState({
-    editions: {
-      r1: [
-        { editionKey: 'a', coverId: 1, year: 2001 },
-        { editionKey: 'b', coverId: 2, year: null },
-      ],
-    },
-  });
+  withEditions([
+    { editionKey: 'a', coverId: 1, year: 2001 },
+    { editionKey: 'b', coverId: 2, year: null },
+  ]);
   await renderPull();
   expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(2);
+});
+
+test('only editions whose cover is on the phone are offered (2026-12-16)', async () => {
+  withEditions(
+    [
+      { editionKey: 'a', coverId: 1, year: 2001 },
+      { editionKey: 'b', coverId: 2, year: 2002 },
+      { editionKey: 'c', coverId: 3, year: 2003 },
+    ],
+    [2],
+  );
+  await renderPull();
+  expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(1);
 });
 
 test('the poster opens as the rarity it showed, with its own draw', async () => {
@@ -152,7 +167,6 @@ test('the poster opens as the rarity it showed, with its own draw', async () => 
     'r1',
     expect.any(Number),
     expect.any(Function),
-    undefined,
     1,
   );
   const calls = unlock.mock.calls as unknown as [
@@ -208,30 +222,29 @@ test('Use this cover puts it on, keeping the old one', async () => {
   );
 });
 
-test('offline, it says so and stays on the posters', async () => {
-  unlockWith({ ok: false, reason: 'offline' });
+test('a cover no longer on the phone says so and stays on the posters', async () => {
+  unlockWith({ ok: false, reason: 'missing' });
   await renderPull();
   await pickFirst();
   expect(
-    await screen.findByText("You're offline. Connect to unlock this cover."),
+    await screen.findByText(
+      "This cover isn't on your phone yet. Choose another.",
+    ),
   ).toBeTruthy();
   expect(screen.getByText('Choose a cover')).toBeTruthy();
 });
 
-test('with lookups off, nothing is fetched or spent', async () => {
+test('with lookups off a cover on the phone still opens: nothing is sent', async () => {
   useAppearance.setState({ internet: 'never' });
   const unlock = unlockWith({ ok: true, tier: 'rare', image: 'x' });
   await renderPull();
   await pickFirst();
-  expect(unlock).not.toHaveBeenCalled();
-  expect(screen.getByText(/Internet lookups are off/)).toBeTruthy();
+  expect(unlock).toHaveBeenCalled();
 });
 
 test('the team poster cannot be opened', async () => {
   const unlock = unlockWith({ ok: true, tier: 'rare', image: 'x' });
-  useUnlocks.setState({
-    editions: { r1: [] },
-  });
+  withEditions([]);
   await renderPull();
   // Nothing locked: no posters at all.
   expect(screen.queryByLabelText(/coming soon/)).toBeNull();

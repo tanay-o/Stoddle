@@ -40,6 +40,7 @@ import { useFriends } from './friends';
 import { useNoticeState } from './notices';
 import { useProfiles } from './profiles';
 import { useBloom, withoutEarning } from './bloom';
+import { useEditionCovers } from './editionCovers';
 import { useUnlocks } from './unlocks';
 import { useEvents } from './events';
 import { meshReady } from './identity';
@@ -558,8 +559,8 @@ async function addDemoPeople(now: number): Promise<void> {
 }
 
 /**
- * The covers, details and editions of the demo's own books, then one cover unlocked on the first
- * finished book. The covers come through the one cover run (2026-12-16), so the demo shows its
+ * The covers, details and editions of the demo's own books, then the first finished book's locked
+ * covers found and one of them unlocked. The covers come through the one cover run (2026-12-16), so the demo shows its
  * order, Reading now first and down Shelf, each cover as it comes, and on Android the "Getting
  * covers" notification. Anything that can't be reached is left for the run's retries and the
  * book view.
@@ -581,15 +582,24 @@ async function lookUpDemoBooks(ids: string[]): Promise<void> {
   const finished = useLibrary
     .getState()
     .books.find(b => ids.includes(b.id) && b.status === 'finished');
-  const edition = finished && useUnlocks.getState().editions[finished.id]?.[0];
-  if (finished && edition && useBloom.getState().balance >= UNLOCK_COST.normal)
+  if (!finished) return;
+  // Its covers are found as a Find more covers tap would (2026-12-16), then one is opened from
+  // the phone: the pull card shows the rest. The other books show the dotted box.
+  await useEditionCovers
+    .getState()
+    .findMore(finished.id)
+    .catch(error => console.warn('[demo]', error));
+  const coverId = useUnlocks.getState().ahead.ready[finished.id]?.[0];
+  if (
+    coverId !== undefined &&
+    useBloom.getState().balance >= UNLOCK_COST.normal
+  )
     await useUnlocks
       .getState()
       .unlock(
         finished.id,
-        edition.coverId,
+        coverId,
         Math.random,
-        undefined,
         readNumberOf(finished.id, useLibrary.getState().reads),
       )
       .catch(error => console.warn('[demo]', error));

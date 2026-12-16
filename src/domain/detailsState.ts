@@ -4,7 +4,7 @@
  * phone, on their way, still to come (offline, or waiting for you to allow the lookup), or the
  * lookup failed and can be tried again. Since 0.11.0 it also says when lookups are off, and when
  * a book was looked up but has no cover anywhere, so the cover can be found by its title alone or
- * photographed.
+ * photographed. Since 2026-12-16 it shows downloading while the book's edition covers download.
  */
 import type { InternetChoice } from './look';
 
@@ -31,7 +31,10 @@ export function detailsStatus(state: {
   hasCover: boolean;
   /** Covers among its editions that could be opened or worn. */
   editionCovers: number;
+  /** Its locked edition covers download now (2026-12-16): the gem bounces with the box. */
+  findingCovers?: boolean;
 }): DetailsState {
+  if (state.findingCovers) return 'downloading';
   if (state.hasDetails && state.hasEditions)
     return !state.hasCover && state.editionCovers === 0 ? 'noCover' : 'have';
   if (state.inFlight) return 'downloading';

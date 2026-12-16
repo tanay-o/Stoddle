@@ -24,7 +24,13 @@ import {
   nextCover,
   wearKeptCovers,
 } from '../../src/data/library';
-import { keepCover } from '../../src/data/unlocks';
+import {
+  keepCover,
+  listEditionImages,
+  markEditionMissing,
+  putEditionImage,
+  putEditions,
+} from '../../src/data/unlocks';
 import { addToList } from '../../src/data/lists';
 import { wipeDb } from '../../src/data/schema';
 import { saveWord } from '../../src/data/words';
@@ -212,9 +218,15 @@ test('a cover is kept per book, replaced, and goes with its book', async () => {
   expect(await listCovers(db)).toEqual({ b: 'data:image/jpeg;base64,CCCC' });
 });
 
-test('a book on its binding wears a cover the phone already has: unlocked, then a circle\'s', async () => {
+test("a book on its binding wears a cover the phone already has: unlocked, then a circle's", async () => {
   const db = await migratedMemoryDb();
-  for (const [id, at] of [['a', 1], ['b', 2], ['c', 3], ['d', 4], ['e', 5]] as const)
+  for (const [id, at] of [
+    ['a', 1],
+    ['b', 2],
+    ['c', 3],
+    ['d', 4],
+    ['e', 5],
+  ] as const)
     await insertBook(db, book(id, at));
   // a: two unlocked covers kept, the newest goes on.
   await keepCover(db, 'a', 'data:old', 10);
@@ -241,9 +253,13 @@ test('a book on its binding wears a cover the phone already has: unlocked, then 
   expect(await wearKeptCovers(db)).toBe(0);
 });
 
-test('the next cover after one taken off: the newest other kept, else the circle\'s, else none (2026-12-16)', async () => {
+test("the next cover after one taken off: the newest other kept, else the circle's, else none (2026-12-16)", async () => {
   const db = await migratedMemoryDb();
-  for (const [id, at] of [['a', 1], ['c', 2], ['e', 3]] as const)
+  for (const [id, at] of [
+    ['a', 1],
+    ['c', 2],
+    ['e', 3],
+  ] as const)
     await insertBook(db, book(id, at));
   await keepCover(db, 'a', 'data:old', 10);
   await keepCover(db, 'a', 'data:new', 20);
@@ -258,6 +274,33 @@ test('the next cover after one taken off: the newest other kept, else the circle
   expect(await nextCover(db, 'c', 'data:circle')).toBe('data:mine');
   await keepCover(db, 'e', 'data:only', 10);
   expect(await nextCover(db, 'e', 'data:only')).toBeNull();
+});
+
+test('edition covers on the phone: ready by book unless worn, dressing a bare book, gone with the last book (2026-12-16)', async () => {
+  const db = await migratedMemoryDb();
+  for (const id of ['a', 'b']) await insertBook(db, book(id, 1));
+  const editions = [1, 2, 3].map(coverId => ({
+    editionKey: `e${coverId}`,
+    coverId,
+    year: 2000 + coverId,
+  }));
+  await putEditions(db, 'a', editions, 1);
+  await putEditions(db, 'b', editions.slice(0, 1), 1);
+  await putEditionImage(db, 1, 'data:1');
+  await putEditionImage(db, 2, 'data:2');
+  await markEditionMissing(db, 3, 5);
+  // A bare book wears its first edition cover on the phone.
+  expect(await wearKeptCovers(db)).toBe(2);
+  expect((await listCovers(db)).a).toBe('data:1');
+  const images = await listEditionImages(db);
+  expect(images.downloaded.sort()).toEqual([1, 2]);
+  expect(images.missing).toEqual([3]);
+  // The worn one isn't offered: opening it would change nothing.
+  expect(images.ready).toEqual({ a: [2] });
+  await deleteBook(db, 'a');
+  expect((await listEditionImages(db)).downloaded).toEqual([1]);
+  await deleteBook(db, 'b');
+  expect((await listEditionImages(db)).downloaded).toEqual([]);
 });
 
 test('a reset wipes the library', async () => {

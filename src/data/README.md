@@ -25,7 +25,9 @@ as its first argument; stores pass `services().db`.
 - `circleMirror.ts` (2026-12-15): the last copy of each circle's mesh reads (`circle_mirror`), for
   `stores/mirroredMesh.ts`. Leaving a circle deletes it; it is never exported.
 - `people.ts`: everyone this phone has met. Forgetting someone deletes their row (blocks live apart).
-- `bloom.ts`, `unlocks.ts`: the Bloom ledger, edition lists and unlocked covers. An unlock puts its
+- `bloom.ts`, `unlocks.ts`: the Bloom ledger, edition lists and unlocked covers, and
+  `edition_images` (2026-12-16): locked edition covers downloaded ahead, by cover id, which an
+  unlock takes instead of downloading; `deleteBook` drops those no book lists. An unlock puts its
   cover on a book that shows its binding; `library.wearKeptCovers` dresses any bare book from a
   picture the phone already holds (2026-12-15), and `library.nextCover` is the one that goes on
   when the reader removes a cover (2026-12-16).

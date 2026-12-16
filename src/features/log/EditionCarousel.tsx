@@ -2,7 +2,8 @@
 /**
  * The book view's big cover as a carousel of the book's editions: the cover in the middle full
  * size, its neighbours peeking smaller on a curve. Unlocked covers show their picture; while any
- * edition is locked, one sealed pull card sits last and opens the cover pull (0.10.0). A sideways swipe turns it and settles on the kit's glide with a tick per cover; the
+ * edition is locked, one sealed pull card sits last and opens the cover pull (0.10.0); while none
+ * of the locked covers is on the phone, the dotted Find more covers box sits there (2026-12-16). A sideways swipe turns it and settles on the kit's glide with a tick per cover; the
  * cover in the middle tilts under a resting finger and comes closer when tapped. Screen readers turn
  * it from the line under it.
  */
@@ -35,6 +36,7 @@ import { BookCover } from '../../ui/BookCover';
 import { haptics } from '../../ui/haptics';
 import { motionTiming, spring } from '../../ui/motion';
 import { makeStyles, spacing } from '../../ui/theme';
+import { FindMoreCard } from './FindMoreCard';
 import { CARD } from './LockedCard';
 import { PullCard } from './PullCard';
 import { SWIPE_FROM, TiltCover } from './TiltCover';
@@ -55,6 +57,8 @@ export function EditionCarousel({
   onOpen,
   onIndex,
   onPull,
+  onFind,
+  finding,
   notice,
 }: {
   title: string;
@@ -72,6 +76,10 @@ export function EditionCarousel({
   onIndex: (index: number) => void;
   /** The pull card was tapped in the middle, with Bloom enough: open the cover pull. */
   onPull: () => void;
+  /** The Find more covers box was tapped in the middle (2026-12-16). */
+  onFind?: () => void;
+  /** While this book's covers download: how far along, for the box's bar. */
+  finding?: { done: number; total: number } | null;
   /** A line under the carousel about the last unlock (offline, say). */
   notice?: string | null;
 }) {
@@ -207,7 +215,7 @@ export function EditionCarousel({
     index,
     count,
     tier,
-    items.some(i => i.kind === 'pull'),
+    items.some(i => i.kind === 'pull' || i.kind === 'find'),
   );
 
   const step = (by: number) => {
@@ -236,6 +244,12 @@ export function EditionCarousel({
                       onPull={onPull}
                       onHowToEarn={onHowToEarn}
                     />
+                  ) : it.kind === 'find' ? (
+                    <FindMoreCard
+                      toFind={it.toFind}
+                      progress={finding}
+                      onFind={onFind}
+                    />
                   ) : (
                     <TiltCover tilt={false} onTap={onOpen} label={title}>
                       <BookCover
@@ -251,6 +265,14 @@ export function EditionCarousel({
                     {it.kind === 'pull' ? (
                       <View pointerEvents="none">
                         <PullCard lockedCount={it.lockedCount} quiet />
+                      </View>
+                    ) : it.kind === 'find' ? (
+                      <View pointerEvents="none">
+                        <FindMoreCard
+                          toFind={it.toFind}
+                          progress={finding}
+                          quiet
+                        />
                       </View>
                     ) : (
                       <BookCover

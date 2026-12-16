@@ -7,13 +7,14 @@
 import { create } from 'zustand';
 
 import {
+  editionImage,
   keepCover,
+  listEditionImages,
   listEditions,
   listUnlocks,
   spendBloomAndUnlock,
 } from '../data/unlocks';
-import { bookLookup } from '../data/bookLookup';
-import type { CoverUnlock, Edition } from '../data/unlocks';
+import type { CoverUnlock, Edition, EditionImages } from '../data/unlocks';
 import { unlockRow } from '../domain/bloom';
 import type { BloomAction, BloomRow } from '../domain/bloom';
 import type { LibraryBook, StoredRead } from '../domain/library';
@@ -34,6 +35,8 @@ import { services } from './services';
 interface UnlocksState {
   unlocks: CoverUnlock[];
   editions: Record<string, Edition[]>;
+  /** Locked edition covers downloaded ahead of an unlock (2026-12-16). */
+  ahead: EditionImages;
   loaded: boolean;
   refresh(): Promise<void>;
   /**
@@ -68,16 +71,14 @@ interface UnlocksState {
     timeZone: string,
   ): Promise<boolean>;
   /**
-   * Unlocks one locked cover: online, its image fetched (or `image`, already on its way since the
-   * hold began), the tier rolled, then the Bloom paid and the cover kept, in one transaction.
-   * Anything that fails spends nothing. `readNumber` is the book's current read, kept with the
-   * cover.
+   * Unlocks one locked cover from its image already on the phone (2026-12-16: nothing is sent):
+   * the tier rolled, then the Bloom paid and the cover kept, in one transaction. Anything that
+   * fails spends nothing. `readNumber` is the book's current read, kept with the cover.
    */
   unlock(
     bookId: string,
     coverId: number,
     random: () => number,
-    image?: Promise<string | null>,
     readNumber?: number,
   ): Promise<UnlockResult>;
   /** A tier every unlock gives, from the Debug screen, so each reveal can be checked; null rolls. */
@@ -90,9 +91,14 @@ interface UnlocksState {
 
 export type UnlockResult =
   | { ok: true; tier: Tier; image: string }
-  | { ok: false; reason: 'short' | 'offline' | 'unreachable' | 'taken' };
+  | { ok: false; reason: 'short' | 'missing' | 'taken' };
 
-const EMPTY = { unlocks: [], editions: {}, loaded: false };
+const EMPTY = {
+  unlocks: [],
+  editions: {},
+  ahead: { downloaded: [], missing: [], ready: {} },
+  loaded: false,
+};
 
 const db = () => services().db;
 
@@ -113,11 +119,12 @@ export const useUnlocks = create<UnlocksState>()((set, get) => ({
 
   async refresh() {
     const database = await db();
-    const [unlocks, editions] = await Promise.all([
+    const [unlocks, editions, ahead] = await Promise.all([
       listUnlocks(database),
       listEditions(database),
+      listEditionImages(database),
     ]);
-    set({ unlocks, editions, loaded: true });
+    set({ unlocks, editions, ahead, loaded: true });
   },
 
   async syncProgress(books, sessions, reads, now) {
@@ -163,13 +170,7 @@ export const useUnlocks = create<UnlocksState>()((set, get) => ({
     );
   },
 
-  async unlock(
-    bookId,
-    coverId,
-    random,
-    image,
-    readNumber = 1,
-  ) {
+  async unlock(bookId, coverId, random, readNumber = 1) {
     // The demo's own unlock is free: making the demo never touches your Bloom.
     const free = earningQuiet();
     const cost = (now: number): BloomRow => {
@@ -181,14 +182,8 @@ export const useUnlocks = create<UnlocksState>()((set, get) => ({
       return { ok: false, reason: 'short' };
     if (get().unlocks.some(u => u.bookId === bookId && u.coverId === coverId))
       return { ok: false, reason: 'taken' };
-    const online = await bookLookup()
-      .online()
-      .catch(() => false);
-    if (!online) return { ok: false, reason: 'offline' };
-    const picture = await (image ?? bookLookup().cover(coverId)).catch(
-      () => null,
-    );
-    if (!picture) return { ok: false, reason: 'unreachable' };
+    const picture = await editionImage(await db(), coverId);
+    if (!picture) return { ok: false, reason: 'missing' };
     const tier = get().forcedTier ?? rollTier(random);
     // In Bloom's write queue: an earning can't land inside this transaction and roll back with it.
     const kept = await useBloom.getState().spend(database =>

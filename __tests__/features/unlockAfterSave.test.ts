@@ -14,6 +14,7 @@ const q50 = {
 beforeEach(() => {
   useUnlocks.setState({
     editions: { b: [{ editionKey: 'e1', coverId: 1, year: null }] },
+    ahead: { downloaded: [1], missing: [], ready: { b: [1] } },
     unlocks: [],
   });
   useBloom.setState({ balance: 60 });
@@ -39,4 +40,11 @@ test('a save that crossed a quarter with less than 20 Bloom stays on Log', () =>
   const navigate = jest.fn();
   expect(unlockAfterSave('b', navigate)).toBe(false);
   expect(navigate).not.toHaveBeenCalled();
+});
+
+test('a save with no locked cover on the phone stays on Log (2026-12-16)', () => {
+  jest.spyOn(library, 'lastEarnedReading').mockReturnValue([q50]);
+  useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
+  const navigate = jest.fn();
+  expect(unlockAfterSave('b', navigate)).toBe(false);
 });
