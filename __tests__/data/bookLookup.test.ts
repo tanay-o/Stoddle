@@ -413,6 +413,38 @@ describe('find', () => {
     );
   });
 
+  test("Android's untyped blob still gives a JPEG cover, typed by the answer's content type", async () => {
+    fetchMock.mockResolvedValueOnce(
+      reply('data:application/octet-stream;base64,/9j/AND', {
+        type: 'image/jpeg',
+      }),
+    );
+    await expect(openLibrary.cover(41)).resolves.toBe(
+      'data:image/jpeg;base64,/9j/AND',
+    );
+  });
+
+  test("Android's untyped blob still gives a PNG cover", async () => {
+    fetchMock.mockResolvedValueOnce(
+      reply('data:application/octet-stream;base64,iVBORw0KGgo', {
+        type: 'image/png',
+      }),
+    );
+    await expect(openLibrary.cover(42)).resolves.toBe(
+      'data:image/png;base64,iVBORw0KGgo',
+    );
+  });
+
+  test('a cover the reader could not turn into base64 is a failure, not a cover', async () => {
+    fetchMock.mockResolvedValue(
+      reply('data:image/jpeg,notbase64', { type: 'image/jpeg' }),
+    );
+    await expect(openLibrary.cover(43)).rejects.toMatchObject({
+      kind: 'server',
+      message: 'An unreadable cover',
+    });
+  });
+
   test("coverFor: with no ISBN cover, the work's cover by its id, after the same search the details make", async () => {
     fetchMock
       .mockResolvedValueOnce(reply('', { ok: false }))
