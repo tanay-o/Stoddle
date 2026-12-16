@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Changed
+- **Reading now's middle cover stands out** (user's request): the book in the middle of the Reading now shelf is a fifth bigger, and the covers beside it stand back to make room. The size follows your thumb: a cover grows as it slides into the middle and shrinks as it leaves. The other shelves are unchanged, and with Reduce Motion the shelf stays a straight row.
 - **Change a book's ISBN** (user's request): Edit book's ISBN is now a field you can type in, for any book. Saving a new one asks first, and for a book with a cover offers **Change and Find Cover** or **Change, Keep Cover**. The book's details and cover are then looked up by the new ISBN.
 - **Every binding says why** (user's request): under the title of a book still showing its binding, and in Settings → Covers, including "No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book."
 - **Android's nearby notification speaks plainly** (user's request): it now reads "Keeping your circles in sync nearby", its button is **Stop** and its channel is **Nearby sync**, instead of talking about listening.

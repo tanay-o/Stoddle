@@ -11,10 +11,12 @@ import {
 } from '../../src/domain/shelf';
 
 const curve = { lift: 10, tilt: 6, shrink: 0.05 };
+const focus = { grow: 0.2, spread: 12 };
 
 describe('the Reading-now shelf', () => {
   it('stands the middle cover straight and full size', () => {
     expect(coverPose(0, curve)).toEqual({
+      translateX: 0,
       translateY: 0,
       rotateDeg: 0,
       scale: 1,
@@ -24,8 +26,18 @@ describe('the Reading-now shelf', () => {
   it('bends the covers on each side down and away, the same both ways', () => {
     const right = coverPose(1, curve);
     const left = coverPose(-1, curve);
-    expect(right).toEqual({ translateY: 10, rotateDeg: 6, scale: 0.95 });
-    expect(left).toEqual({ translateY: 10, rotateDeg: -6, scale: 0.95 });
+    expect(right).toEqual({
+      translateX: 0,
+      translateY: 10,
+      rotateDeg: 6,
+      scale: 0.95,
+    });
+    expect(left).toEqual({
+      translateX: 0,
+      translateY: 10,
+      rotateDeg: -6,
+      scale: 0.95,
+    });
     // A gentle arc: the drop grows with the square of the distance.
     expect(coverPose(2, curve).translateY).toBe(40);
   });
@@ -37,10 +49,40 @@ describe('the Reading-now shelf', () => {
 
   it('is a straight row with Reduce Motion on', () => {
     expect(coverPose(1.5, curve, true)).toEqual({
+      translateX: 0,
       translateY: 0,
       rotateDeg: 0,
       scale: 1,
     });
+    expect(coverPose(1.5, curve, true, focus)).toEqual(
+      coverPose(1.5, curve, true),
+    );
+  });
+
+  it('makes the middle cover bigger with focus, and stands its neighbours back', () => {
+    const middle = coverPose(0, curve, false, focus);
+    expect(middle.scale).toBeCloseTo(1.2);
+    expect(middle.translateX).toBe(0);
+    expect(coverPose(1, curve, false, focus)).toEqual({
+      ...coverPose(1, curve),
+      translateX: 12,
+    });
+    expect(coverPose(-1, curve, false, focus).translateX).toBe(-12);
+    // Covers further out move by the same amount, so the gaps between them stay even.
+    expect(coverPose(2, curve, false, focus).translateX).toBe(12);
+    expect(coverPose(2, curve, false, focus).scale).toBe(
+      coverPose(2, curve).scale,
+    );
+  });
+
+  it('grows and pushes in step with the scroll, with no jump as a cover lands', () => {
+    const half = coverPose(0.5, curve, false, focus);
+    expect(half.scale).toBeGreaterThan(coverPose(1, curve).scale);
+    expect(half.scale).toBeLessThan(1.2);
+    expect(half.translateX).toBeCloseTo(6);
+    const nearly = coverPose(0.001, curve, false, focus);
+    expect(nearly.scale).toBeCloseTo(1.2, 2);
+    expect(nearly.translateX).toBeCloseTo(0, 1);
   });
 
   it('finds the cover in the middle, and the scroll that brings one there', () => {
