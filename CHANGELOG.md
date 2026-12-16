@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Changed
+- **Android's nearby notification speaks plainly** (user's request): it now reads "Keeping your circles in sync nearby", its button is **Stop** and its channel is **Nearby sync**, instead of talking about listening.
 - **Import says exactly what comes across** (user's request): Goodreads and StoryGraph each have their own section on the Import screen. It gives numbered steps, from the export page to Import (Goodreads: Export Library; StoryGraph: Generate export), then says what Stoddle takes from the file, which pile each shelf or status goes to, and what stays behind. It also warns that Goodreads' account data download has no authors or ISBNs.
 
 ### Fixed
