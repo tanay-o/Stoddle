@@ -4,6 +4,10 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+## [1.0.0]: 2026-12-16 (build 36, beta 1)
+
+Beta 1 of 1.0.0 on TestFlight, for internal and external testers. The `v1.0.0-beta.1` tag moved here from build 35.
+
 ### Changed
 - **Reading now's middle cover stands out** (user's request): the book in the middle of the Reading now shelf is a fifth bigger, and the covers beside it stand back to make room. The size follows your thumb: a cover grows as it slides into the middle and shrinks as it leaves. The other shelves are unchanged, and with Reduce Motion the shelf stays a straight row.
 - **Stoddle picks are curated for you** (user's request): Add Stoddle picks now fills your shelves from the genres you chose, up to 50 books: the best of each genre first, then the next best of each, until 50. The list was checked book by book against Open Library, so each pick comes with its right ISBN, cover and page count; books Open Library couldn't confirm were left out. Picks still spread over Reading now, Finished, Didn't finish and Want to read as examples, and Settings → Reading still removes them.
