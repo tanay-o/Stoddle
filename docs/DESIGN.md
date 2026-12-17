@@ -6,12 +6,12 @@ Status of each part:
 
 | Part | State |
 | --- | --- |
-| Appearance (section 1) | Built in 0.6.0 (milestone M4.5). `docs/DEVIATIONS.md`, "Restyle", lists what differs. Waiting on its phone check |
+| Appearance (section 1) | Built in 0.6.0 (milestone M4.5). `docs/DEVIATIONS.md`, "Restyle", lists what differs |
 | Screens (section 2) | Everything up to M4 is restyled in 0.6.0. M5's screens are built in the new look |
 | Loading (section 3) | Built: the launch animation in 0.5.0, the rest in 0.6.0 |
 | Events (M4) | Built in 0.5.0, restyled in 0.6.0 |
-| Walkthroughs (section 4) | **Drafts.** To be designed in a brainstorming session with the Design agent |
-| Questions (section 5) | Open |
+| Walkthroughs (section 4) | The main flows as first written. The in-app walkthroughs shipped in 1.0.0 follow `docs/SPEC.md` F10 |
+| Questions (section 5) | Three still open |
 
 ## 1. Appearance and aesthetics
 
@@ -697,7 +697,7 @@ Data in a room arrives from other phones, so "loading" can mean waiting for a fr
 
 ## 4. Walkthroughs and user flows
 
-> **Draft. To be designed with the Design agent in a later brainstorming session.** These are the flows the app supports today or will by M5, written from the current behaviour. The session should turn each into screens and wording, and decide where the app needs a walkthrough or hint.
+> The main flows as first written, before circles and the library; names such as Home and room are from then. The in-app walkthroughs that shipped in 1.0.0 follow `docs/SPEC.md` F10.
 
 0. **Moving between tabs.** Hold the dial, turn your thumb toward a tab until it lights, and lift. Or tap the dial and tap a tab. Lift at the centre, or tap outside, to stay where you are.
 1. **First launch.** The logo reveal, then Welcome ("Get started"), then why the phone asks, then choose a name and "Continue". The system asks for Bluetooth, nearby devices (Android), notifications (Android) and the camera. Then the empty Home.
@@ -720,28 +720,8 @@ Data in a room arrives from other phones, so "loading" can mean waiting for a fr
 
 ## 5. Questions to settle
 
-1. **Where does a room's binding live?** Settled 2026-11-16: an admin-written key `meta.palette` in the `room` doc (text: the binding's name), now in the spec's data model. A missing or unknown name falls back to the title-hash binding.
-2. **Should non-members ever see a room nearby?** For example, an event that is open to anyone at a meetup. Room data is encrypted for the group, so this needs a join-request flow (see the parked room-QR idea in `docs/IDEAS.md`).
-3. **Events tab: "nothing planned" vs "not synced yet".** Should a room you just joined show "Events from this room appear once it syncs"? This needs a signal that the room's events doc has synced at least once.
-4. **The other room's timer.** Today "Stop that timer" throws its minutes away without asking. Proposed: "Log it there" or "Discard", with discard asking first.
-5. **Chapter field in Chat.** Keep the chapter after sending (handy when chatting through one chapter) or clear it? Today it stays, which may be an accident.
-6. **Dark mode.** Settled 2026-11-17: dark sepia, following the phone or the choice on Me (section 1, "Colour").
-7. **Wi-Fi Direct on iOS** is still undecided (see `docs/DEVIATIONS.md`). It doesn't change any screen, only how fast iPhones sync with each other.
-8. **Literata's size.** Check the real size of the three static cuts in the bundle before shipping. If it is over 1 MB, consider subsetting to Latin.
-9. **Cancelling one occurrence** of a repeating meetup is parked. Until it's built, cancelling a series cancels every occurrence. Is that acceptable for the gate?
+Settled questions are recorded in `docs/DEVIATIONS.md`; parked ones are in `docs/IDEAS.md`.
 
-## Appendix: clean-up for the restyle
-
-The current UI has these inconsistencies. The restyle fixes them by moving every value into `src/ui/theme.ts`.
-
-- **Colours outside the theme:** button pressed states, the Log pill, the segmented track, the past chart bars, the camera and debug tiles, the chat composer, the camera overlays, the sheet backdrops and the avatar palette.
-- **Radii:** 4, 6, 7, 9, 14, 18 and 28 are all in use. Reduce them to the three in section 1.
-- **Card padding:** 16, 20 and 24 are all in use. Use 20 for cards and 16 for groups.
-- **Separator insets:** these differ between Home and Members. Use one.
-- **Unread badges:** red on Room, blue on Home. Use one style.
-- **Empty states:** icon circles of 104, 88, 80 and 76; headings in `title2` or `title3`; text in body or subhead. Use the one pattern in section 2.
-- **Errors:** some show as inline text, some in group footers, and one uses an empty group. Use footers.
-- **Room's schedule bar** is hand-drawn. Use `ProgressBar`.
-- **Book covers:** two separate placeholders. Make one `BookCover` component that takes a binding.
-- **Header titles:** Members and Chat set theirs at runtime, so they flash the route name first. Debug has no title.
-- **Copy:** fix the repeated "Invite sent", and the SESSION_NOT_READY text that shows while sync is still starting.
+1. **Events tab: "nothing planned" vs "not synced yet".** Should a room you just joined show "Events from this room appear once it syncs"? This needs a signal that the room's events doc has synced at least once.
+2. **Wi-Fi Direct on iOS** is still undecided (see `docs/DEVIATIONS.md`). It doesn't change any screen, only how fast iPhones sync with each other.
+3. **Chapter field in Chat.** Keep the chapter after sending (handy when chatting through one chapter) or clear it? Today it stays, which may be an accident.

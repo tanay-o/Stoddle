@@ -4,7 +4,15 @@ Open-source React Native app for iOS and Android where reading circles track a b
 
 ## Status
 
-Rooms are called circles in the app and the code since 0.7.0 (see `docs/DEVIATIONS.md`). `main` is 1.0.0 (build 36), the first TestFlight beta (`v1.0.0-beta.1`), for internal and external testers. 1.0.0 is the first public version: a personal reading library first (shelves, ISBN scan, owned books, custom lists, logging, stats, cover pull), circles that read one or more books together, or only chat, with meetups, bundled paintings as backgrounds and quotes and covers members share, a Messages tab, lending to friends, onboarding and walkthroughs, up to five reader profiles with friends, Bloom points and cover unlocks, new words per book, a full-screen Log reading screen with a timer, the nav dial with gems on its own ring, Export your data with restore, and local notifications (no push). 1.0.0 goes to testers through TestFlight first, and the approved build is promoted to the App Store; Google Play follows later. M0 to M2 passed on an iPhone 13 and a OnePlus Nord CE 2; the 1.0.0 betas are the phone test for everything since. Feature batches take a minor version, fixes a patch. Each folder under `src/` has a README for whoever works there. `CHANGELOG.md` has the history and `docs/IDEAS.md` what is parked. Versions, build numbers, tags and `CHANGELOG.md` follow `docs/RELEASING.md`; change versions only with `scripts/bump-version.sh`. The layout still follows Apple's design on both platforms; every colour, radius, padding and text style comes from `src/ui/theme.ts` (see "Look and feel" and "Restyle" in `docs/DEVIATIONS.md`). The app is called Stoddle since 2026-12-01 (app ID `com.dankat.stoddle`; see "Name: Stoddle" in `docs/DEVIATIONS.md`). The name "Stoddle" and the logo are reserved (`TRADEMARKS.md`); `scripts/make-icons.sh` makes every icon from `assets/brand/logo.png`. Use Node 24 (`/opt/homebrew/opt/node@24/bin` on this Mac): React Native 0.88 does not support Node 25.
+- `main` is 1.0.0 (build 36), the first TestFlight beta (`v1.0.0-beta.1`). Builds go to testers through TestFlight, and the approved build is promoted to the App Store; Google Play follows later. The betas are the phone test.
+- `CHANGELOG.md` has what each version holds, `docs/IDEAS.md` what is parked, and `docs/DEVIATIONS.md` every change to the spec and why.
+- Each folder under `src/` has a README for whoever works there.
+- Rooms are called circles in the app and the code.
+
+## Setup
+
+- Use Node 24 (`/opt/homebrew/opt/node@24/bin` on this Mac). React Native 0.88 does not support Node 25.
+- Versions, build numbers, tags and `CHANGELOG.md` follow `docs/RELEASING.md`. Features take a minor version, fixes a patch. Change versions only with `scripts/bump-version.sh`.
 
 ## Commands
 
@@ -14,7 +22,7 @@ Run all three before calling a task done. A task with failing checks is not done
 - `npm run lint`
 - `npm test`
 
-Also available after M0: `npm run android`, `npm run ios`.
+Run the app with `npm run ios` or `npm run android`.
 
 ## Folder rules
 
@@ -24,6 +32,11 @@ Imports point downward: `features/` to `stores/` to `domain/`, `data/` and `mesh
 - Only `src/notify/` imports `react-native-notify-kit`, and never passes it a web address: it would download it.
 - `src/domain/` is pure TypeScript with tests: no React, SDK, SQLite or other I/O. `now` and `timeZone` are always parameters.
 - Use `import type` for types.
+
+## Look and name
+
+- The layout follows Apple's design on both platforms. Every colour, radius, padding and text style comes from `src/ui/theme.ts`.
+- The app is Stoddle, app ID `com.dankat.stoddle`. The name and the logo are reserved (`TRADEMARKS.md`). `scripts/make-icons.sh` makes every icon from `assets/brand/logo.png`.
 
 ## Rules
 
@@ -35,4 +48,60 @@ Imports point downward: `features/` to `stores/` to `domain/`, `data/` and `mesh
 - Bluetooth needs physical devices. Use `FakeMeshService` on simulators, and never claim a mesh feature works without a device run.
 - Re-read "SDK gotchas" in the spec before every milestone.
 - Commit each step on its own and push it. Never commit secrets, signing material, device IDs, real `off1…` addresses or personal emails. `scripts/check-sensitive.sh` refuses them through the hooks in `.githooks/`, which `npm install` switches on. Xcode adds `DEVELOPMENT_TEAM` to `project.pbxproj` when you sign locally: keep those lines out of commits.
-- Nothing leaves the phone except to nearby room members, and to the nearby people you message or add as friends (0.10.0). Visible nearby (0.12.0, user's decision 2026-11-26, off by default) sends phones in range that don't know you yet a hello with one profile's name, emoji and colour; nothing else goes to strangers. Keep the internet and Nostr transports off, never call the SDK's `enableTelemetry`, and keep app data out of cloud backups and device transfers. The one exception (0.9 to 0.9.3, user's decisions): Open Library, only through `src/data/bookLookup.ts`, only when the phone is online and the Internet setting allows it (Ask Each Time, Always Allow or Never). It may receive a book's ISBN, or its title and author for a title search, then the book's cover by its Open Library cover id, and, in the same allowed lookup (an ISBN lookup, a title-search pick, Fetch details again, or the first time an older book's view opens), its details and its editions list by its Open Library work id; then one cover image by its cover id for each of a book's next three locked editions when the user taps its Find more covers card (2026-12-16, user's decision; unlocking itself sends nothing, and nothing downloads on its own), or when a circle member shared that cover's id (0.11.0, user's decision 2026-11-25). Import fills and circle covers use the same calls. Covers and details stay on the phone. Words (0.13.0, user's decision 2026-11-27): Look up uses the phone's own dictionary, and **Search the web** hands a search for the word to the Safari app (iOS, since 2026-12-14; it opened inside Stoddle before) or the browser (Android), only when the reader taps it; the app itself sends nothing. Export your data (0.16.0, user's decision 2026-11-28): the reader saves a file of their own reading where they pick in the system's Save dialog; it holds no circle data or addresses, and the app sends nothing itself. Notifications (2026-12-01) are local only: no push service and no internet call. On Android, cover downloads and an import's book details show a local progress notification that keeps them going off screen and comes down when they end (2026-12-16, user's decision). Lending (2026-12-02, user's decision): lending a book sends the friend, over the nearby mesh only, the book's details, the loan's state and the lent edition's cover image; the borrower sends back their progress and only the extras they tick on Give back. A cover that doesn't arrive is fetched by its cover id through `src/data/bookLookup.ts` only when Internet is Always Allow. Exports hold loans without addresses. Stoddle picks (2026-12-03, user's decision): their covers are never bundled (Open Library's licence); after Add Stoddle picks and the Internet question, each is fetched once by its cover id through `src/data/bookLookup.ts` and kept on the phone, and with Always Allow a missing one is tried again when Shelf opens. Missing covers (2026-12-04, user's decision): a book with no cover is looked up by its ISBN, or title and author, then its cover is fetched by its cover id (the work's, else an edition's), through `src/data/bookLookup.ts`: with Always Allow on its own when Shelf opens, when the phone comes back online and when the app comes to the front; with Ask Each Time after one question on Shelf per launch; never with Never. A book view lookup fills a missing cover the same way. A cover the book already has is never replaced. Covers by ISBN (2026-12-15, user's decision): a book with an ISBN asks `covers.openlibrary.org` for its cover by that ISBN first, through `src/data/bookLookup.ts`, before any search; covers are swept at every launch too, and again on their own while the app is open after Open Library couldn't be reached. Covers everywhere (2026-12-05, user's decision): cover lookups run on their own under Ask Each Time too (no question; Never still sends nothing), for library and circle books, falling back to title and author; and a circle book's cover, whatever its source (Open Library, an unlocked edition, a photo), goes to that circle's members over the nearby mesh as an SDK data attachment, late joiners included. Profile photos still stay on the phone. Covers always arrive (2026-12-16, user's decision): a slow or failed cover download is never "no cover" (it is tried again), every edition's cover is tried, and a book never goes back to its binding; removing a cover puts the next one the phone holds on, else one looked up online by the same calls. Open Library IDs (2026-12-16, user's decision): each book keeps its Open Library work ID (from the picks, its first details lookup, or typed in Edit book), and lookups ask for that work by its key before the ISBN or the title; it is the same work id as above, sent instead of a search, nothing new. Source code (2026-12-14, user's decision): Settings → About has a Source code row that hands the public repository's address (`SOURCE_URL` in `src/config.ts`) to the browser, only when the reader taps it; the app itself sends nothing. Report (2026-12-14, user's decision): reporting someone blocks them and, when `REPORT_EMAIL` is set, opens a draft in the reader's mail app naming them only as this phone calls them (never their address), sent only if the reader sends it. Add no other internet call.
+
+## What may leave the phone
+
+Nothing leaves the phone except what this section allows. Add no other internet call. `docs/DEVIATIONS.md` records when and why each item was decided.
+
+Always:
+
+- Keep the SDK's internet and Nostr transports off, and never call `enableTelemetry`.
+- Keep app data out of cloud backups and device transfers.
+- Profile photos stay on the phone.
+
+### Over the nearby mesh
+
+- Circle data goes to the circle's members. A circle book's cover, whatever its source (Open Library, an unlocked edition, a photo), goes to them as an SDK data attachment, late joiners included.
+- Messages and friend data go only to the nearby people you message or add as friends.
+- Visible nearby is off by default. When on, it sends phones in range that don't know you yet a hello with one profile's name, emoji and colour. Nothing else goes to strangers.
+- Lending sends the friend the book's details, the loan's state and the lent edition's cover image. The borrower sends back their progress and only the extras they tick on Give back.
+
+### Open Library
+
+The only internet service. It is reached only through `src/data/bookLookup.ts`, only when the phone is online, and only as the Internet setting allows: Ask Each Time, Always Allow or Never. Never sends nothing.
+
+It may receive:
+
+- A book's Open Library work ID, asked for first. A book keeps it from the picks, its first details lookup, or Edit book.
+- A book's ISBN. For a cover, a book with an ISBN asks `covers.openlibrary.org` by that ISBN before any search.
+- A title and author, for a title search or when there is no ISBN.
+- A cover id, to download that cover.
+- A work id, for the book's details and editions list, in the same allowed lookup: an ISBN lookup, a title-search pick, Fetch details again, or the first time an older book's view opens.
+
+When it is called:
+
+- Missing covers, for library and circle books, run on their own under Always Allow and Ask Each Time, with no question: at launch, when Shelf opens, when the phone comes back online, when the app comes to the front, and again while the app is open after Open Library couldn't be reached. A book view lookup fills a missing cover the same way. Imports use the same calls.
+- Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Unlocking sends nothing, and nothing downloads on its own.
+- A cover a circle member shared by its id is downloaded by that id.
+- A lent cover that didn't arrive over the mesh is downloaded by its id only under Always Allow.
+- Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks and the Internet question, each is downloaded once and kept. Under Always Allow, a missing one is tried again when Shelf opens.
+
+Covers:
+
+- A slow or failed download is tried again, never treated as no cover. Every edition's cover is tried.
+- A book never goes back to its binding. A lookup never replaces a cover the book already has.
+- Removing a cover puts on the next one the phone holds, else one looked up by the same calls.
+- Covers and details stay on the phone.
+
+### Handed to another app
+
+The app itself sends nothing. Each of these happens only when the reader taps it.
+
+- Words: Look up uses the phone's own dictionary. **Search the web** hands a search for the word to Safari (iOS) or the browser (Android).
+- Settings → About → Source code hands `SOURCE_URL` (`src/config.ts`) to the browser.
+- Report blocks the person and, when `REPORT_EMAIL` is set, opens a draft in the reader's mail app. The draft names the person only as this phone calls them, never by their address, and goes only if the reader sends it.
+- Export your data saves a file of the reader's own reading where they pick in the system's Save dialog. It holds no circle data and no addresses; loans are kept without addresses.
+
+### Notifications
+
+Local only: no push service and no internet call. On Android, cover downloads and an import's book details show a local progress notification that keeps them running off screen and comes down when they end.

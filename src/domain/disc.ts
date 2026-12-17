@@ -81,7 +81,7 @@ export function hapticAllowed(
   return Math.abs(rate) < FAST_RATE && now - lastAt >= TICK_GAP_MS;
 }
 
-/** The slice's height with the safe area under it: about 22% of an iPhone 13, never over a quarter. */
+/** The slice's height with the safe area under it: about 22% of a 6.1-inch iPhone, never over a quarter. */
 export function discBand(screenHeight: number, bottomInset: number): number {
   'worklet';
   const { pages, gap, minutes, lift, gems } = DISC.rows;

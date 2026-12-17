@@ -28,9 +28,9 @@ export async function android() {
       'appium:appActivity': '.MainActivity',
       'appium:noReset': true,
       'appium:newCommandTimeout': 900,
-      // OnePlus blocks the hidden-API setting Appium tries to change; the app doesn't need it.
+      // Some Android makers block the hidden-API setting Appium tries to change; the app doesn't need it.
       'appium:ignoreHiddenApiPolicyError': true,
-      // OnePlus also stops Appium's settings helper from starting; nothing here needs it.
+      // Some also stop Appium's settings helper from starting; nothing here needs it.
       'appium:skipDeviceInitialization': true,
     },
   });

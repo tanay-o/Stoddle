@@ -7,7 +7,7 @@ Stoddle has no account and no server, so all help happens here, in the open.
 Open an issue at <https://github.com/tanay-o/Stoddle/issues> and include:
 
 - Stoddle's version and build (Settings → General → About).
-- Your phone and its system version (for example, iPhone 13 with iOS 26).
+- Your phone model and its system version.
 - What you did, what you expected and what happened instead.
 - For anything with circles, messages or lending: how many phones were nearby, and whether Bluetooth was on (Settings → Permissions & Sync shows how sync is doing).
 
