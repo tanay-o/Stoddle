@@ -72,7 +72,7 @@ describe('hapticAllowed', () => {
 });
 
 describe('discBand and discRadius', () => {
-  test('about 22% of an iPhone 13, never over a quarter', () => {
+  test('about 22% of a 6.1-inch iPhone, never over a quarter', () => {
     expect(discBand(844, 34)).toBe(188);
     expect(discBand(667, 0)).toBe(162);
     expect(discBand(480, 0)).toBe(120);
@@ -149,7 +149,7 @@ describe('discGrowFrame', () => {
 });
 
 describe('a ring’s drawn marks', () => {
-  // The OnePlus upright: 360 wide, the page ring's radius 556, its row 40 tall.
+  // An Android test phone upright: 360 wide, the page ring's radius 556, its row 40 tall.
   const strip = rimStrip(360, 556, 40);
 
   test('are drawn in a strip little wider than the screen, not the whole circle', () => {
