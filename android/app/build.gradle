@@ -72,6 +72,32 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+/**
+ * Release signing with your own upload key; nothing secret is in the repo. See "Android upload key"
+ * in docs/RELEASING.md. ~/.gradle/gradle.properties names the keystore (STODDLE_UPLOAD_STORE_FILE,
+ * STODDLE_UPLOAD_KEY_ALIAS). The password comes from the STODDLE_UPLOAD_PASSWORD environment
+ * variable or, on macOS, the login Keychain entry STODDLE_UPLOAD_KEYCHAIN_SERVICE names (default
+ * "stoddle-upload-key"). It is read only when a release task runs, so debug builds never ask.
+ */
+def uploadStoreFile = findProperty('STODDLE_UPLOAD_STORE_FILE')
+def uploadKeyPassword = null
+if (uploadStoreFile && gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }) {
+    uploadKeyPassword = System.getenv('STODDLE_UPLOAD_PASSWORD')
+    def keychainService = findProperty('STODDLE_UPLOAD_KEYCHAIN_SERVICE') ?: 'stoddle-upload-key'
+    if (!uploadKeyPassword && System.getProperty('os.name').toLowerCase().contains('mac')) {
+        def lookup = providers.exec {
+            commandLine 'security', 'find-generic-password', '-a', System.getProperty('user.name'), '-s', keychainService, '-w'
+            ignoreExitValue = true
+        }
+        if (lookup.result.get().exitValue == 0) {
+            uploadKeyPassword = lookup.standardOutput.asText.get().trim()
+        }
+    }
+    if (!uploadKeyPassword) {
+        throw new GradleException("No upload key password: set STODDLE_UPLOAD_PASSWORD, or on macOS add the Keychain entry \"${keychainService}\". See \"Android upload key\" in docs/RELEASING.md.")
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -92,15 +118,23 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (uploadKeyPassword) {
+            release {
+                storeFile file(uploadStoreFile)
+                storePassword uploadKeyPassword
+                keyAlias findProperty('STODDLE_UPLOAD_KEY_ALIAS') ?: 'upload'
+                keyPassword uploadKeyPassword
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Signed with the upload key when ~/.gradle/gradle.properties names it, else
+            // with the public debug key, which Play refuses but a phone install accepts.
+            signingConfig uploadKeyPassword ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

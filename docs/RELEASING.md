@@ -33,6 +33,28 @@ The people in a circle update at different times, so a newer app must read whate
 5. Upload the iOS build to TestFlight and the Android build to Play closed testing, both from the tagged commit.
 6. Paste the changelog section into TestFlight's "What to test" and Play's release notes.
 
+## Android upload key
+
+Play App Signing holds the key Play signs the app with; whoever releases uploads builds signed with their own upload key, kept outside the repo with a backup of it and its password somewhere safe. Nothing secret is in the repo, and the password is never written to a file.
+
+One-time setup:
+
+1. Make a keystore outside the repo: `keytool -genkeypair -v -keystore /path/outside/the/repo/upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`, and make it readable only by you (`chmod 600`).
+2. Name it in `~/.gradle/gradle.properties` (no password there):
+
+   ```
+   STODDLE_UPLOAD_STORE_FILE=/path/outside/the/repo/upload.jks
+   STODDLE_UPLOAD_KEY_ALIAS=upload
+   ```
+
+3. Give the build the password, one of two ways:
+   - **macOS (preferred):** `security add-generic-password -a "$USER" -s stoddle-upload-key -T "" -w` (it asks for the password twice). `-T ""` trusts no app with the entry, so every read shows a macOS prompt; without it, any script running as you could read the password silently. Another entry name goes in `STODDLE_UPLOAD_KEYCHAIN_SERVICE` in `gradle.properties`.
+   - **Any system, or CI:** the `STODDLE_UPLOAD_PASSWORD` environment variable, filled from your password manager or the CI's secret store for that one command. Never put it in a file or your shell history.
+
+`android/app/build.gradle` asks for the password only when a release task runs. With the Keychain, macOS asks each time: click **Allow**, never **Always Allow** (that trusts `security` for good and removes the prompt), and **Deny** any prompt you didn't start with a release build. If Always Allow was clicked, delete the entry (`security delete-generic-password -s stoddle-upload-key`) and add it again. A release build with the keystore named but no password stops with an error. Without `STODDLE_UPLOAD_STORE_FILE`, release builds are signed with the public debug key: they install on a phone, but Play refuses them.
+
+Build the upload with `cd android && ./gradlew bundleRelease`; the file is `android/app/build/outputs/bundle/release/app-release.aab`. A lost upload key is replaced through Play Console's upload key reset, which takes days.
+
 ## Promoting to the stores
 
 1. Tag the approved beta's commit `vX.Y.Z` and push the tag.
@@ -50,7 +72,6 @@ Before the first TestFlight upload:
 
 Before Google Play:
 
-- An Android upload keystore kept outside the repo and read from `~/.gradle/gradle.properties`. Until then release builds are signed with the debug key, which Play refuses.
 - The Data safety form, and the foreground service declaration for the SDK's `connectedDevice` service.
 - Raising `targetSdkVersion` to 37 (Android 17) means declaring and requesting `ACCESS_LOCAL_NETWORK` before the mesh starts (SDK `mesh-networking` skill). Stoddle targets 36.
 
