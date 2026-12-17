@@ -116,13 +116,13 @@ These differences remain because a platform requires them:
 Built from `docs/DESIGN.md` and the Stoddle design system. The user asked for it before the M3 and M4 phone checks had run, so those checks now run in the new look.
 
 - **Theme.** Every colour, radius, padding, text style and shared size is in `src/ui/theme.ts`. The debug screen keeps its own text sizes, because the design leaves it alone.
-- **Literata** Regular, Italic and SemiBold are bundled as static TTFs (508 KB together, under the 1 MB limit in DESIGN.md question 8, so they are not subset). They sit in `assets/fonts/` with their licence, are copied to `android/app/src/main/assets/fonts/`, and are listed in the Xcode project and `UIAppFonts`. The files have lining figures by default and a tabular set, which numbers that change use.
+- **Literata** Regular, Italic and SemiBold are bundled as static TTFs (508 KB together, under the design's 1 MB limit, so they are not subset). They sit in `assets/fonts/` with their licence, are copied to `android/app/src/main/assets/fonts/`, and are listed in the Xcode project and `UIAppFonts`. The files have lining figures by default and a tabular set, which numbers that change use.
 - **Bindings.** `meta.palette` in the room doc, as the spec's data model says. `src/domain/bindings.ts` holds the eight names and the title hash; the order of the list is fixed, because the hash indexes it. New room writes the key only when the admin picks a binding, so a room nobody picked for keeps following its title.
 - **Avatars** use the eight binding colours, picked by a hash of the address, in place of the old bright palette. The avatar picker in the design system is a parked idea and is not built.
 - **Headers** keep the centred inline title, now in Literata. The design system's mock-ups show large left-aligned titles on the tab roots; that would change the layout, which the milestone says stays.
 - **Room.** The actions are a group of rows, as in the mock-ups, instead of four tiles. The admin alarm stays above the title page, as DESIGN.md lists it; the mock-up shows it below.
-- **The other room's timer** keeps "Stop that timer". "Log it there" and "Discard" are DESIGN.md question 4, which is still open.
-- **Chat's chapter field** still keeps its text after sending (question 5, open).
+- **The other room's timer** keeps "Stop that timer". Since then, starting a timer while another book's runs asks first ("Stop the Timer for …?") and says its minutes are not logged.
+- **Chat's chapter field** still keeps its text after sending (`docs/DESIGN.md`, section 5, still open).
 - **Invite** keeps the camera screen up after sending and reports "Sending the invite…" and "Invite sent" in the panel, with "Scan another".
 - **New room** opens the new room when it is created, as DESIGN.md asks, instead of going back to Home.
 - **Sync starting.** `meshReady()` in `src/stores/identity.ts` makes every action that needs the mesh wait while it starts (up to 20 seconds) instead of failing. If sync is not running at all, the error says "Sync isn't running. Check Bluetooth is on, then try again." in place of "You're not connected to them yet".
