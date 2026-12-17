@@ -61,7 +61,7 @@ The spec says to drop sessions older than 8 weeks. The code keeps every session 
 
 ### Still to confirm on phones (M2)
 
-- Confirmed on an iPhone 13 and a OnePlus Nord CE 2 (2026-11-11): `setInterest` after `start()` works (a joined room showed its book without a restart), and a connection request to someone already connected still shows the card and joins the second room. The three-phone part of the M2 gate is still open.
+- Confirmed on an iPhone and an Android phone (2026-11-11): `setInterest` after `start()` works (a joined room showed its book without a restart), and a connection request to someone already connected still shows the card and joins the second room. The three-phone part of the M2 gate is still open.
 
 ### Open questions
 
@@ -272,7 +272,7 @@ Read against the 0.33.0 and 0.34.0 type definitions, README and native sources i
 - **Development warnings.** In `__DEV__` builds the SDK now logs once when a peer id is not an `off1…` address, when calls come in the wrong order around `start()` (such as a `setInterest` after `start()` that narrows interest), and for some transport diagnostics. They never block a call, and release builds stay quiet. The app's order (listeners, then `setInterest`, then `start()`) and its widening-only `setInterest` while running should raise none; a debug run on the phones confirms it.
 - **Fast links (0.34.0).** The `wifiDirect` slot gains `requestFastLink`, `closeFastLink`, a `fast_link_changed` event and a `fastLink` option (`off`, `requestedOnly` or `any`), which defaults to `any` on both platforms: the phone accepts a faster Wi-Fi link a peer asks for. The app never asks for one and does not set the option. The slot is on for Android only, so only two Android phones could form one, and the app's debug log shows any `fast_link_changed` through its `all` listener. If phone checks show unwanted links, set `fastLink: 'requestedOnly'` or `'off'`.
 - Internet and Nostr stay off and `enableTelemetry` is still never called.
-- Needs a phone check: nearby sync between the iPhone and the OnePlus on 0.34.0.
+- Nearby sync on 0.34.0 between an iPhone and an Android phone is covered by the 1.0.0 TestFlight betas.
 
 ## 0.10.0: the cover pull, the Me page, direct messages (2026-11-25)
 
@@ -444,7 +444,7 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 
 ## Header: no bar, a faint top veil (2026-12-02)
 
-- **No bar anywhere (user's rule).** The blur bar of 0.16.0 read as a near-white block on an iPhone 13, hid the status bar text and cut paintings off below it. Stack headers are now see-through on both platforms: the title and buttons float, and a picture runs to the very top. Forms and cameras keep a header the colour of the page, with no border, so it reads as no bar.
+- **No bar anywhere (user's rule).** The blur bar of 0.16.0 read as a near-white block on a 6.1-inch iPhone, hid the status bar text and cut paintings off below it. Stack headers are now see-through on both platforms: the title and buttons float, and a picture runs to the very top. Forms and cameras keep a header the colour of the page, with no border, so it reads as no bar.
 - **One faint veil.** `TopFade` is drawn once above the navigator (`App.tsx`): paper at about half strength behind the status bar, thinning to nothing just below it, so the clock and battery stay readable over a picture or scrolled text. It replaces the per-screen fades in `Screen` and Log.
 - **Android makes the room itself (2026-12-03).** `contentInsetAdjustmentBehavior` is iOS only, so screens under a see-through header scroll with `ui/PageScroll.tsx`, which adds the header's height on Android.
 - **Status bar text** is set by the native stack (`statusBarStyle`), because the app's status bar follows the view controller; RN's `<StatusBar>` alone did not change it.
@@ -470,7 +470,7 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 ## Log reading disc: tinted rings and an arced button row (user's decision 2026-12-03)
 
 - The two rings are the accent over the leaf at two strengths (`discRings` in `theme.ts`), not `buckramSoft`, which outside Old book is the theme's Welcome colour. Each has a soft shade drawn as arcs, so iOS and Android match.
-- The disc grows from about 18% of an iPhone 13 to about 22% (24% on an SE), still under the quarter limit, and the buttons drop along the rings' curve. This replaces the flat row and the wide ▶ Start reading pill of the 2026-12-02 design: the button is round, with its words under it.
+- The disc grows from about 18% of a 6.1-inch iPhone to about 22% (24% on an SE), still under the quarter limit, and the buttons drop along the rings' curve. This replaces the flat row and the wide ▶ Start reading pill of the 2026-12-02 design: the button is round, with its words under it.
 
 
 ## Sync and permissions, hardened (user's decisions 2026-12-03)
@@ -507,7 +507,7 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 
 ## Mist behind the dial (user's decisions 2026-12-07)
 
-- **A soft dome of mist sets the dial apart.** It is the page's own colour, tallest round the dial (162 pt on an iPhone 13, 122 pt at the sides), thick at the bottom edge (about 1% shows through) and thinning all the way up. The sides are that high so the mist can sit behind a button at the left and right in a later version; no such buttons are built. It shows and hides with the dial. This replaces "nothing behind the dial".
+- **A soft dome of mist sets the dial apart.** It is the page's own colour, tallest round the dial (162 pt on a 6.1-inch iPhone, 122 pt at the sides), thick at the bottom edge (about 1% shows through) and thinning all the way up. The sides are that high so the mist can sit behind a button at the left and right in a later version; no such buttons are built. It shows and hides with the dial. This replaces "nothing behind the dial".
 - **It clears at the speed of the scroll**, up or down: all of it over 120 pt. It starts to gather 0.3 s after the page stops and takes 6 s (user's choice), wisp by wisp from the bottom. A first version that slid up as one solid bank was turned down on the phone as a bar.
 - **Pages end 24 pt higher** (`dialInset`), so their last row is clear of it.
 - **No new package** at first: five pictures from a script, tinted and swayed with Reanimated. Replaced by one Skia shader on 2026-12-14 (see "Tide mist and its capsule").

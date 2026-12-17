@@ -2,7 +2,7 @@
 
 Not in the v1 spec. Do not build these without asking.
 
-- Profile pictures sent to circles, using SDK attachments. (Book covers go to circles since 2026-12-05.) (A photo kept on your own phone, with a symbol and colour that circles see, is built in 0.9.5.) (Library covers from the ISBN lookup are built in 0.9.1 and stay on the phone.)
+- Profile pictures sent to circles, using SDK attachments. Today the photo stays on your own phone and circles see a symbol and colour; book covers already go to circles.
 - Cancelling one occurrence of a recurring event.
 - Typing indicators and read receipts.
 - Encrypted backup of the device identity to a file the user keeps.
@@ -11,7 +11,6 @@ Not in the v1 spec. Do not build these without asking.
 - Limit check-in to Bluetooth links, so someone on the venue's Wi-Fi elsewhere in the building can't check in. Needs the `transport` field of `neighbor_discovered`, which the app drops today.
 - A "Next meetup" row on the Room screen (proposed in `docs/DESIGN.md`).
 - Offline ID: claim `@handle` with `registerUsername` after the TestFlight betas (handles already follow its username rules; needs a product call on email/phone verification and server use).
-- Profile to strangers nearby before any connection (needs a phone check over BLE discovery/broadcasts; today cards show only for circle mates and friends). Partly built in 0.12.0: Visible nearby sends a name, emoji and colour (not the whole card) to phones in range, opt-in.
 - More dial gems after Events, such as Stats or a timer gem. The user will decide later (2026-11-17).
 - A book's format (paper, ebook, audio), with ebook progress logged in percent and audio in minutes, both converted to pages. Planned for 0.9.2, moved to a later version by the user on 2026-11-18.
 - Finish questions beyond rating and review: moods, pace, and plot- or character-driven, as StoryGraph asks. Moved to a later version by the user on 2026-11-18.
@@ -51,8 +50,8 @@ Not in the v1 spec. Do not build these without asking.
 ## To watch in TestFlight
 
 - **Chat to a member out of range.** After 15 s a circle message reads "Sends when they're nearby", and a group delivery report counts as Delivered. Watch whether `meshSendGroupMessage` resolves at all with nobody in range, using the Debug screen's events, before changing code.
-- **Bluetooth state on Android** is polled every 10 s (no SDK event); confirm the red line appears and clears on the OnePlus.
+- **Bluetooth state on Android** is polled every 10 s (no SDK event); confirm the red line appears and clears on an Android phone.
 
-## Internet sync (M5)
+## Internet sync (a later version)
 
 - Read the SDK's `custody` skill first: a phone can hold circle-document updates for members who are away (off by default).
