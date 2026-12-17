@@ -16,7 +16,7 @@ as its first argument; stores pass `services().db`.
 - `lists.ts`: your own lists (`lists`, `list_books`).
 - `messages.ts`: circle chat rows and SDK delivery statuses (`outbound_ids`).
 - `direct.ts`: direct messages (rows of `messages` with `peer` set and an empty `room_id`),
-  `direct_reads`, `blocked_peers`, and `inbox()` for the People tab.
+  `direct_reads`, `blocked_peers`, and `inbox()` for the Messages tab.
 - `profiles.ts`: up to five reader profiles (`profiles`, `profile_versions`, and `rooms.profile_id`).
 - `friends.ts`: in-person friendships (`friends`) and their cached `ShareCard`s.
 - `notices.ts` (0.12.0): which notices were seen (`notice_seen`). `people.ts` also keeps Visible
