@@ -39,6 +39,25 @@ The people in a circle update at different times, so a newer app must read whate
 2. Submit that same build for App Store review and promote it to production on Play.
 3. Make sure the source for every shipped build is public (AGPL).
 
+## Play publishing from the terminal
+
+`scripts/play.mjs` uploads Android builds to Play's testing tracks through the Google Play Developer Publishing API, with Node's own modules only. It publishes the `applicationId` in `android/app/build.gradle`, so a fork publishes its own app.
+
+One-time setup (all free):
+
+1. In Google Cloud, make a project, enable the **Google Play Android Developer API**, and create a service account with no Cloud roles. Create a JSON key for it.
+2. In Play Console, **Users and permissions → Invite new users**: the service account's email, with your app only and the least it needs: view app information, release to testing tracks, manage testing tracks and tester lists, and manage store presence. Never production releases or admin, so a stolen key can't publish to the public store.
+3. Keep the key off disk, one of two ways, then delete the downloaded file (`rm`, not the Bin):
+   - **macOS (preferred):** `security add-generic-password -a "$USER" -s stoddle-play-publisher -T "" -w "$(base64 -i KEY.json)" && rm KEY.json`. `-T ""` makes macOS ask before every read: click Allow, never Always Allow. Another entry name goes in the `PLAY_KEYCHAIN_SERVICE` environment variable.
+   - **Any system, or CI:** the `PLAY_SERVICE_ACCOUNT` environment variable holding the base64 key, from your password manager or the CI's secret store, for that one command.
+
+Commands:
+
+- `node scripts/play.mjs check` shows each track's releases and changes nothing.
+- `node scripts/play.mjs upload android/app/build/outputs/bundle/release/app-release.aab --track internal --notes "..."` uploads and rolls out. `--track alpha` is Closed testing; `--draft` leaves the release for Play Console.
+
+To replace the key, create a new one in Google Cloud, delete the old one there, and store the new one the same way (on macOS, `security delete-generic-password -s stoddle-play-publisher` first). Play wants an app's first upload made by hand in Play Console, and the API can't fill in the app content forms or make the first production release: those stay in the browser.
+
 ## Not set up yet (see `docs/SPEC.md` M6)
 
 Offline Protocol needs no store setup (checked 2026-12-14): Stoddle uses only `@offline-protocol/mesh-sdk`, whose `appId` is a stable name and not a portal registration. The developer portal's apps, production mode and signing fingerprints are for Offline ID sign-in, which Stoddle doesn't use, and the SDK makes no licence checks and calls no server with the internet and Nostr transports off. App Store distribution does depend on the SDK's licence: see its `LICENSE-COMMERCIAL.md` and licensing FAQ.
@@ -58,5 +77,5 @@ After launch:
 
 - The iOS team in a gitignored `ios/Signing.local.xcconfig` (today it goes on the `xcodebuild` command line).
 - R8 for Android release builds, and removing `console` calls from release bundles.
-- CI on every PR, and fastlane lanes for the TestFlight and Play uploads.
+- CI on every PR, and a script for the TestFlight upload like `scripts/play.mjs`.
 - A migration test from every past database version, and refusing a database newer than the app.
