@@ -1,19 +1,19 @@
-# Stoddle: Build Spec for Claude Code
+# Stoddle: build spec
 
 Nov 9, 2026
 
-This spec tells a coding agent how to build Stoddle, an open-source React Native app for iOS and Android where reading circles track a book together over the Offline Protocol mesh SDK. Version 1 is nearby only: phones sync over Bluetooth, Wi-Fi Direct and local Wi-Fi with no internet; internet sync comes in a later version.
+This spec says how Stoddle is built: an open-source React Native app for iOS and Android where reading circles track a book together over the Offline Protocol mesh SDK. Version 1 is nearby only: phones sync over Bluetooth, Wi-Fi Direct and local Wi-Fi with no internet; internet sync comes in a later version.
 
 ## How to use this spec
 
-Export this doc as Markdown, save it in the repo as `docs/SPEC.md`, and start Claude Code with: "Read docs/SPEC.md and build milestone M0, then stop for review." Work one milestone at a time; each ends at a gate a human checks on real phones.
+Work one milestone at a time; each ends at a gate a human checks on real phones.
 
-Ground rules for the agent:
+Ground rules:
 
 1. **The SDK's types are the source of truth.** Before calling any SDK method, open `node_modules/@offline-protocol/mesh-sdk` type definitions and the [React Native guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/react-native-integration.md). If a name or signature here disagrees with the installed types, follow the types and note the difference in `docs/DEVIATIONS.md`.
 2. **Only `src/mesh/` imports the SDK.** Every other module talks to the `MeshService` interface, so screens can run against an in-memory fake.
 3. **Keep domain logic pure.** Stats, rollups, validation and ranking live in `src/domain/` as pure TypeScript functions with unit tests. No React, no SDK, no SQLite there.
-4. **Write `CLAUDE.md` first** (milestone M0) summarising commands, folder rules and the rules in this list, and keep it current.
+4. **Keep `CLAUDE.md` current.** It summarises the commands, the folder rules and the rules in this list.
 5. **Run checks before declaring a task done:** `npm run typecheck`, `npm run lint`, `npm test`. A task with failing checks is not done.
 6. **Do not invent features.** Anything not in this spec goes in `docs/IDEAS.md`, not the code.
 7. **Every source file carries the AGPL-3.0 SPDX header:** `// SPDX-License-Identifier: AGPL-3.0-or-later`.
@@ -21,7 +21,7 @@ Ground rules for the agent:
 
 ## Locked decisions and scope
 
-These are settled; the agent must not change them without asking.
+These are settled; do not change them without asking.
 
 The app calls a room a **circle** (user's request, 2026-11-17). Screens and code say circle; the SQLite `rooms` table, its `room_id` columns and the replicated `room` doc keep their names so existing phones keep their data. The rest of this spec still says room.
 
@@ -110,7 +110,7 @@ Folders follow the layers in the architecture diagram; imports only point downwa
 
 ```text
 Stoddle/
-  CLAUDE.md                 agent conventions (written in M0)
+  CLAUDE.md                 working conventions
   LICENSE                   AGPL-3.0
   docs/SPEC.md              this document
   docs/DEVIATIONS.md        where code differs from spec, and why
@@ -488,67 +488,11 @@ Two-phone checks are written as numbered steps with expected results, so a non-d
 
 ## Milestones
 
-The agent builds one milestone per session and stops at its gate; a human runs the gate on phones and replies "gate passed" or lists failures.
+Each milestone stops at its gate; a human runs the gate on phones and says "gate passed" or lists failures.
 
-### M0. Scaffold
+### M0 to M4.5: done
 
-- [ ] `git init` if needed, generate the app per Project setup into the repo root, install dependencies, iOS and Android build on a device
-- [ ] `LICENSE`, `README.md`, `CLAUDE.md`, `docs/SPEC.md`, `docs/DEVIATIONS.md`, `docs/IDEAS.md`
-- [ ] TypeScript strict, ESLint, Prettier, Jest; scripts green
-- [ ] Navigation shell with the five tabs and placeholder screens
-
-Gate: an empty app opens on one iPhone and one Android phone.
-
-### M1. Mesh core
-
-- [ ] `MeshService` interface, `OfflineMeshService`, `FakeMeshService`
-- [ ] Permissions, startup order, battery feed, foreground reconcile
-- [ ] F1 onboarding and QR address
-- [ ] Debug screen (dev builds only): address, transports, neighbour count, last 50 events
-- [ ] Confirm the SDK accepts the doc name `p.<address>` (its docs mention an unnamed separator character). If it does not, use `p_<address>` and record it in `docs/DEVIATIONS.md`
-
-Gate: two phones in airplane mode with Bluetooth on see each other on the debug screen.
-
-### M2. Rooms and chat
-
-- [ ] F2 rooms, roles, QR invite flow, members list
-- [ ] F5 chat with SQLite persistence and spoiler guard (blur covered by store and UI tests with fixed pages, because nobody can log pages until M3)
-- [ ] On a device, test whether `setInterest` works after `start()` (see Rooms added while running)
-- [ ] Confirm the payloads of `group_message_received`, `group_message_partial_failure` and the delivery events against the installed types
-- [ ] Confirm what the SDK does when a connection request goes to someone already connected, for example inviting them to a second room
-
-Gate: three phones, Bluetooth only: create a room, invite two by QR, chat both ways, kill and reopen the app, history is intact.
-
-### M3. Logging and stats
-
-- [ ] `domain/` stats, ranking, validation, week helpers with full tests
-- [ ] F3 log sheet, timer, history edit and delete
-- [ ] F4 stats screens, weekly chart, leaderboard
-
-Gate: three phones log while out of range of each other, then come together; within 2 minutes all show the same leaderboard. A reader who is behind sees a later chat message blurred and can reveal it.
-
-### M4. Events
-
-- [ ] F6 events, RSVP, event mode, proximity check-in, host list
-- [ ] Android: run the SDK's foreground service during event mode, with the manifest entries from the Android integration guide (the SDK runs it whenever the mesh runs; see F9 and `docs/DEVIATIONS.md`)
-
-Gate: one real meetup with your circle; everyone present checks in, nobody absent can.
-
-### M4.5. Restyle
-
-Builds the old-book look agreed in `docs/DESIGN.md` on every screen built so far. The Stoddle design system (a claude.ai artifact) holds the tokens, the components and phone mock-ups of every screen; where it and `docs/DESIGN.md` disagree, `DESIGN.md` wins, and this spec wins over both. Layout and behaviour stay as they are: the look changes, not the structure.
-
-- [ ] Theme: move every colour, radius, padding and text style into `src/ui/theme.ts` (DESIGN.md section 1 and the appendix): the paper-and-ink palette, `warningSoft` and `scrim`, the eight bindings, radii 6, 12 and 20 (covers 3 and 6), cards padded 20 and groups 16, one separator inset. Nothing outside the theme
-- [ ] Literata Regular, Italic and SemiBold as static TTFs on both platforms, for book titles, room names, screen titles, empty-state headings and big numbers; tabular lining figures where numbers change. Check the bundle size first (DESIGN.md question 8)
-- [ ] Room bindings: `meta.palette` in the room doc (approved 2026-11-16). The admin picks one of the eight in New room, with the title-hash binding selected; a room without the key, or with an unknown name, uses the title-hash binding
-- [ ] Shared parts: one `BookCover` that takes a binding, `ProgressBar` for the schedule bar too, the event date tile, one badge style (`buckram`), one empty-state pattern, sentence-case group headers, errors in group footers, skeletons, and busy buttons that keep their width
-- [ ] Every screen restyled to DESIGN.md section 2: onboarding, Home, New room, Room with its title page, Members, Invite, Chat, Log and its sheet, Events, Event, Plan a meetup, Me
-- [ ] Loading (DESIGN.md section 3): the launch layer matches the app's paper; Home's shelf skeleton instead of the flashing empty state; the "Starting sync…" line on Home and Room; actions wait for the mesh instead of showing "You're not connected to them yet"; waiting-for-sync wording
-- [ ] Motion: the check-in stamp, the leaderboard's layout move, the timer's gilt dot; with Reduce Motion, cross-fades only
-- [ ] The copy fixes in the DESIGN.md appendix
-- [ ] Update "Look and feel" in `docs/DEVIATIONS.md`, and add a restyle walk-through to the two-phone checks
-
-Gate: on one iPhone and one Android phone, walk every screen against the design system's screen mock-ups. Both phones match the mock-ups and each other, nothing shows the old grey look, and with Reduce Motion on nothing zooms, spins or slides.
+Built and passed their gates: M0 to M2 (scaffold, mesh core, rooms and chat) in 0.3.0, M3 (logging and stats) in 0.4.0, M4 (events) in 0.5.0, and M4.5 (the restyle to `docs/DESIGN.md`) in 0.6.0. `CHANGELOG.md` and `docs/DEVIATIONS.md` record what each one shipped and where it differs from this spec.
 
 ### M5. Nearby hardening
 
@@ -562,16 +506,16 @@ Gate: phones A and C are out of Bluetooth range of each other with phone B betwe
 - [ ] First, check F-Droid eligibility: find out whether the SDK ships prebuilt Android binaries. If that rules F-Droid out, ask whether to drop it and ship only the GitHub APK
 - [ ] Android: signed release AAB for Google Play and a signed APK attached to a GitHub Release; keystore kept out of the repo, path from env
 - [ ] F-Droid: `fastlane/metadata/android/` store text and screenshots, reproducible build notes; no proprietary dependencies
-- [ ] iOS: release scheme, app icon, launch screen, privacy manifest stating no tracking and no data collected; upload to TestFlight
+- [x] iOS: release scheme, app icon, launch screen, privacy manifest stating no tracking and no data collected; upload to TestFlight
 - [ ] Store listing text, privacy policy page (one page in the repo: no data leaves the device except to the nearby phones you choose: your circles' members, the people you message or add as friends, and, only with Visible nearby on, a name-and-emoji hello to phones in range (0.12.0); there is no server)
-- [ ] Make the repository public before any build goes to testers (TestFlight, Play closed testing, GitHub Release)
-- [ ] Tag the release; the source for every shipped build is public (AGPL)
+- [x] Make the repository public before any build goes to testers (TestFlight, Play closed testing, GitHub Release)
+- [x] Tag the release; the source for every shipped build is public (AGPL)
 
 Gate: a friend installs from TestFlight and from Play closed testing, and both join a room.
 
 ## SDK gotchas
 
-These come straight from the SDK docs and each one has bitten integrators; the agent should re-read this list before every milestone.
+These come straight from the SDK docs and each one has bitten integrators; re-read this list before every milestone.
 
 - **Listeners before `start()`.** Inbound messages are acknowledged before `message_received` fires. A late listener, or one that only updates React state, loses the message permanently.
 - **Never reuse a destroyed instance.** `destroy()` removes event subscriptions; a restarted destroyed instance delivers zero events. Construct a new one.
