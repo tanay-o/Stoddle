@@ -231,7 +231,7 @@ test('a refused edit says why and stays', async () => {
   await act(() => fireEvent.changeText(screen.getByLabelText('Pages'), '10'));
   await save();
   expect(
-    screen.getByText("Total pages can't be below the page you've reached."),
+    screen.getByText("Total pages can't be below the furthest page you've logged."),
   ).toBeTruthy();
   expect(goBack).not.toHaveBeenCalled();
 });

@@ -29,8 +29,6 @@ import {
 } from '../../domain/library';
 import type { Rect } from '../../domain/coverFlight';
 import type { LibraryBook } from '../../domain/library';
-import { notesLine } from '../../domain/sessionNotes';
-import type { Session } from '../../domain/types';
 import { lastRead } from '../../domain/lastRead';
 import { choosePicks, picksMessage } from '../../domain/picks';
 import { PICKS_CATALOG } from '../../domain/picksCatalog';
@@ -43,7 +41,7 @@ import { deviceTimeZone } from '../../stores/stats';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { formatDate, formatDateTime } from '../../ui/format';
+import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
 import { GoalPrompt } from '../GoalPrompt';
@@ -62,6 +60,7 @@ import { BookShelf } from './BookShelf';
 import { BookTiles } from './BookTiles';
 import { LogoEgg } from './LogoEgg';
 import { BookStatsGrid, ReadingStatsGrid } from './StatGrids';
+import { SessionHistory } from './SessionHistory';
 import { ShelfBend } from './ShelfBend';
 import { useBookActions } from './useBookActions';
 import { LOWER_PILES, PILE_TITLES, ratingText } from './piles';
@@ -80,13 +79,6 @@ const PAINTING_FADE_MS = 400;
 const WARM_COLOURS_AFTER_MS = 600;
 
 type Props = NativeStackScreenProps<LogParams, 'LogHome'>;
-
-/** "28 minutes, with the timer": one plain line instead of a dotted string. */
-function sessionLine(session: Session): string {
-  const minutes =
-    session.minutes === 1 ? '1 minute' : `${session.minutes} minutes`;
-  return session.source === 'timer' ? `${minutes}, with the timer` : minutes;
-}
 
 const coverOf = (book: LibraryBook) =>
   book.binding ?? bindingForTitle(book.title);
@@ -167,7 +159,7 @@ export function LogScreen({ route, navigation }: Props) {
   );
   const timeZone = deviceTimeZone();
   const stats = book
-    ? bookStats(book.totalPages, sessions, Date.now(), timeZone, book.pageFloor)
+    ? bookStats(book.totalPages, sessions, Date.now(), timeZone, book)
     : null;
   const totals = useMemo(
     () => readingTotals(allSessions, Date.now(), timeZone),
@@ -415,35 +407,14 @@ export function LogScreen({ route, navigation }: Props) {
             history={
               <View style={styles.historyBlock}>
                 {(isReading || history.length > 0 || error) && (
-                  <Group
-                    header="History"
-                    footer={
-                      error ??
-                      (history.length === 0
-                        ? 'Sessions you log appear here. Tap one to change or delete it.'
-                        : null)
-                    }
-                    footerTone={error ? 'danger' : 'muted'}
-                  >
-                    {history.map(session => (
-                      <Row
-                        key={session.id}
-                        title={`Pages ${session.startPage}–${session.endPage}`}
-                        subtitle={[
-                          notesLine(session.notes),
-                          sessionLine(session),
-                          formatDateTime(session.endedAt),
-                        ]}
-                        chevron
-                        onPress={() => {
-                          setError(null);
-                          openLogPage(book.id, {
-                            as: { mode: 'edit', session },
-                          });
-                        }}
-                      />
-                    ))}
-                  </Group>
+                  <SessionHistory
+                    sessions={history}
+                    error={error}
+                    onOpen={session => {
+                      setError(null);
+                      openLogPage(book.id, { as: { mode: 'edit', session } });
+                    }}
+                  />
                 )}
 
                 {earlierReads.length > 0 && (

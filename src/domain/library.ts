@@ -88,6 +88,45 @@ export interface LibraryBook {
    * Edit book, where it can be changed. Null or left out when it has none yet.
    */
   olWork?: string | null;
+  /**
+   * The page the reader says they are on (1.1), and when they said so: see `bookPage`. Left out
+   * until they set one, or start a re-read.
+   */
+  pageSet?: number;
+  pageSetAt?: number;
+}
+
+/** What decides a book's page, besides its sessions. */
+export type PagePlace = Pick<
+  LibraryBook,
+  'pageFloor' | 'pageSet' | 'pageSetAt'
+>;
+
+/**
+ * The page you are on in a book (1.1): the furthest one logged, until you set it yourself. From
+ * then it is the page you set, or the furthest reached by the sessions logged after that, so a log
+ * that went too far no longer holds it. The sessions themselves never change.
+ */
+export function bookPage(place: PagePlace, sessions: Session[]): number {
+  if (place.pageSet === undefined)
+    return currentPage(sessions, place.pageFloor);
+  const since = place.pageSetAt ?? 0;
+  return currentPage(
+    sessions.filter(s => s.endedAt > since),
+    place.pageSet,
+  );
+}
+
+/** The furthest page any of a book's sessions, or you, reached: it can't be shorter than this. */
+export function furthestLogged(place: PagePlace, sessions: Session[]): number {
+  return currentPage(sessions, bookPage(place, sessions));
+}
+
+/** Whether you can be on `page` of a book: a whole page of one whose page count is known. */
+export function isPageIn(page: number, totalPages: number): boolean {
+  return (
+    totalPages > 0 && Number.isInteger(page) && page >= 0 && page <= totalPages
+  );
 }
 
 /** The books stats count: all but the untouched Stoddle picks. */
@@ -156,13 +195,13 @@ export type BookEditError =
 
 /**
  * A book with your edits: only its title, author, page count and binding change. Its dates,
- * rating, review, ISBN, import key and sessions stay. The page count can't go below the page you
- * have reached (`page`), and a book you are reading needs one.
+ * rating, review, ISBN, import key and sessions stay. The page count can't go below the furthest
+ * page you have logged (`furthest`), and a book you are reading needs one.
  */
 export function editBook(
   book: LibraryBook,
   edit: BookEdit,
-  page: number,
+  furthest: number,
 ): { ok: true; book: LibraryBook } | { ok: false; errors: BookEditError[] } {
   const errors: BookEditError[] = validateLibraryBook({
     ...edit,
@@ -171,7 +210,7 @@ export function editBook(
   if (
     !errors.includes('PAGES_NOT_POSITIVE') &&
     edit.totalPages > 0 &&
-    edit.totalPages < page
+    edit.totalPages < furthest
   )
     errors.push('PAGES_BELOW_REACHED');
   const typed = edit.isbn?.trim() ?? '';
@@ -225,8 +264,8 @@ export interface BookRead {
  * dated now; Didn't finish keeps the page you stopped on. Moving off Finished or Didn't finish
  * keeps that read in `previousRead` (dates, page, rating and review), so no move loses it. The
  * book keeps its latest rating and review until a new read is rated. Reading again after
- * Finished starts a new read; going back to Reading from Want to read or Didn't finish keeps the
- * start date. Leaving Didn't finish moves its reason into `previousRead`. A move to the pile it
+ * Finished starts a new read, from page 0 (1.1); going back to Reading from Want to read or
+ * Didn't finish keeps the start date. Leaving Didn't finish moves its reason into `previousRead`. A move to the pile it
  * is on changes nothing.
  */
 export function moveBook(
@@ -263,6 +302,7 @@ export function moveBook(
           startedAt: book.status === 'finished' ? now : book.startedAt ?? now,
           finishedAt: null,
           stoppedPage: null,
+          ...(book.status === 'finished' && { pageSet: 0, pageSetAt: now }),
         },
       };
     case 'next':
@@ -522,7 +562,7 @@ const byEnd = (a: Session, b: Session) => a.endedAt - b.endedAt;
 export function bookLog(
   sessions: Session[],
   timeZone: string,
-  pageFloor = 0,
+  place: PagePlace = { pageFloor: 0 },
 ): MemberLog {
   const sorted = [...sessions].sort(byEnd);
   const weeks: Record<string, WeekRollup> = {};
@@ -542,8 +582,8 @@ export function bookLog(
     sessions: sorted,
     weeks,
     days,
-    pageFloor,
-    page: currentPage(sorted, pageFloor),
+    pageFloor: place.pageFloor,
+    page: bookPage(place, sorted),
   };
 }
 
@@ -563,9 +603,9 @@ export function bookStats(
   sessions: Session[],
   now: number,
   timeZone: string,
-  pageFloor = 0,
+  place: PagePlace = { pageFloor: 0 },
 ): BookStats {
-  const page = currentPage(sessions, pageFloor);
+  const page = bookPage(place, sessions);
   const pagesPerHour = speed(sessions, now);
   const pagesPerDay = pace(sessions, now);
   return {
@@ -614,13 +654,16 @@ const same = (a: Session, b: Session) =>
 /**
  * A circle log brought in line with a linked library book's sessions: new ones are logged, edited
  * ones rewritten and missing ones deleted, all by the circle's own write rules. Sessions older than
- * the circle keeps are left out, since the circle has already folded those weeks away.
+ * the circle keeps are left out, since the circle has already folded those weeks away. Once the
+ * reader has set their page (`place`, 1.1), the circle's page is the library's; until then it is
+ * the furthest one the circle holds.
  */
 export function syncCircleLog(
   log: MemberLog,
   sessions: Session[],
   now: number,
   timeZone: string,
+  place?: PagePlace,
 ): MemberLog {
   const oldestWeek = oldestRetainedWeek(now, timeZone);
   const wanted = [...sessions]
@@ -636,5 +679,6 @@ export function syncCircleLog(
     if (!existing) result = logSession(result, s, now, timeZone);
     else if (!same(existing, s)) result = editSession(result, s, timeZone);
   }
-  return result;
+  if (place?.pageSet === undefined) return result;
+  return { ...result, page: bookPage(place, sessions) };
 }

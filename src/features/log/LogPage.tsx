@@ -51,8 +51,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { bindingForTitle } from '../../domain/bindings';
 import { flightPose } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
+import { bookPage, furthestLogged } from '../../domain/library';
 import { minutesLabel } from '../../domain/minuteOptions';
-import { currentPage, minutesLeft, speed } from '../../domain/stats';
+import { minutesLeft, speed } from '../../domain/stats';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import type { Session } from '../../domain/types';
 import { sessionsOf, useLibrary } from '../../stores/library';
@@ -158,7 +159,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     () => sessionsOf(allSessions, request.bookId),
     [allSessions, request.bookId],
   );
-  const page = book ? currentPage(sessions, book.pageFloor) : 0;
+  const page = book ? bookPage(book, sessions) : 0;
 
   // Where the cover lands: on the left under the bar.
   const coverWidth = Math.round(
@@ -523,7 +524,10 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     });
     if (result.ok) return null;
     return result.errors.includes('PAGES_BELOW_REACHED')
-      ? `The book can't be shorter than page ${page}, which you've reached.`
+      ? `The book can't be shorter than page ${furthestLogged(
+          book,
+          sessions,
+        )}, the furthest you've logged.`
       : 'Total pages must be a whole number above 0.';
   }
 
@@ -587,6 +591,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
             />
           }
           editing={editing !== null}
+          currentPage={editing ? undefined : page}
           hub={hub}
           onHub={pressHub}
           dropTimer={() => discardTimer(book.id)}
