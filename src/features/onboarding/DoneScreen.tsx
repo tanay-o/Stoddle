@@ -96,5 +96,5 @@ const useStyles = makeStyles((colors, type) => ({
     gap: spacing.xl,
   },
   card: {},
-  title: { ...type.blackletter, color: colors.ink, textAlign: 'center' },
+  title: { ...type.ceremony, color: colors.ink, textAlign: 'center' },
 }));
