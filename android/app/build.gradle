@@ -151,3 +151,18 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+/**
+ * ML Kit (the barcode reader) brings Google's metrics sender with it, and nothing may leave the phone.
+ * AndroidManifest.xml takes it out; this stops any build whose finished manifest has it back.
+ */
+def metricsSender = 'com.google.android.datatransport.cct.CctBackendFactory'
+tasks.matching { it.name ==~ /process\w+MainManifest/ }.configureEach { task ->
+    task.doLast {
+        task.outputs.files.asFileTree.matching { include '**/AndroidManifest.xml' }.each { manifest ->
+            if (manifest.text.contains(metricsSender)) {
+                throw new GradleException("Google's metrics sender is in ${manifest}. See \"No metrics to Google\" in docs/DEVIATIONS.md.")
+            }
+        }
+    }
+}
