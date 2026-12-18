@@ -21,6 +21,8 @@ export const MIST_RECOVERED_MS = 1500;
 
 /** The mist's ribbons changing colour. */
 export const MIST_TONE_MS = 400;
+/** How long the mist takes to rise to the book scanner's box, and to sink back (1.1). */
+export const MIST_RISE_MS = 600;
 
 /** Exits are about 20% shorter than the matching entrance. */
 export function exitMs(entranceMs: number): number {

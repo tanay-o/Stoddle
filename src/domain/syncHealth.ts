@@ -154,7 +154,10 @@ export function retryDelay(attempt: number): number {
  * The colour of the mist behind the dial on a nearby screen: red while Bluetooth stands in the way,
  * amber while sync has failed or is retrying, a brief green once it is back after either.
  */
-export type MistTone = 'normal' | 'alarm' | 'struggle' | 'recovered';
+export type SyncMistTone = 'normal' | 'alarm' | 'struggle' | 'recovered';
+
+/** Every colour the mist can have: sync's, and the accent while the book scanner finds a book (1.1). */
+export type MistTone = SyncMistTone | 'seeking';
 
 /** The lasting tone a sync problem gives the mist, or null. Starting is not a problem worth colour. */
 export function syncTone(
@@ -199,7 +202,7 @@ export interface MistCapsuleText {
  * capsule, without a fix to offer.
  */
 export function mistCapsule(
-  tone: MistTone,
+  tone: SyncMistTone,
   problem: SyncProblem | null,
 ): MistCapsuleText | null {
   if (tone === 'normal') return null;
