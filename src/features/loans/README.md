@@ -3,7 +3,7 @@
 Lending (2026-12-02): a reader lends a scanned, owned book to a friend. Decisions under
 "Lending" in `docs/DEVIATIONS.md`.
 
-- `LendScreen.tsx`: opens on `PickBook.tsx`, the list of books you own (`lendableBooks`; search; lent
+- `LendScreen.tsx`: opens on `PickBook.tsx`, the list of books you own (`lendableBooks`, drawn by `log/ShelfList.tsx`; search; lent
   and no-ISBN books greyed with the reason). A ready book goes to the friend step; "Not here? Scan the
   book" scans the copy (`ScanBook` from `log/ScanBookScreen.tsx`), decide what the scan
   means (`lendStep`), pick the friend, Return by, then lend. Offers to extend a friendship that ends

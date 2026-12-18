@@ -47,3 +47,5 @@ book is read in, via `stores/circle.shareWithCircle`), `useCoverLean.ts` (phone 
 in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem's `off` and
 `noCover` states (photograph a cover via `features/photoPicker.ts`), the Owned tag and Edit menu
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
+
+1.1: `ShelfList.tsx` is a searchable list of library books to choose one from, shared by Lend and the circle forms.
