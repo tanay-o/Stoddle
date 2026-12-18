@@ -1,0 +1,154 @@
+# Stoddle 1.1 plan
+
+## Context
+
+1.0.0 (build 36) is on TestFlight. First feedback: onboarding and circle backgrounds are loved, but a book scanned and typed in by hand couldn't be picked when creating a circle, and the shelf ended up with it twice. The user also wants a scanner that works, more imports, meaningful stats, a redesigned profile and new fonts. 1.1 delivers these.
+
+**Decided by the user (2026-12-18)**
+- (i) buttons hold the import steps; Import becomes a short list.
+- The page scanner reads page number, quotes, words and total pages, for owned books.
+- Fonts are picked from samples before anything changes.
+- Stats: Rhythm, Depth, Each book's story. Not "Your year".
+- Profile order: smaller picture, stats, current reads, calendar with reading streak, shelves. No layout options yet.
+- The streak is plain: read today = 1, read again tomorrow = 2.
+- Profile photos go. Photographing a book cover stays.
+
+**Not in 1.1:** Your year, layout choices, streak hints or glow, anything else in `docs/IDEAS.md`.
+
+## How the work runs
+
+Each step is built on its own, by whoever picks it up (an agent or a person), from this file.
+
+**Every step**
+1. Read `CLAUDE.md`, `docs/PLAN-1.1.md` (the decisions and your step), the README of each `src/` folder you touch, and the files named in your step. Use Node 24.
+2. Work on your own branch, named below. Use a separate worktree if someone else is working in the folder. The git stash is shared, so don't use it.
+3. Write the failing test first. Build only your step; put other ideas in `docs/IDEAS.md`.
+4. Update `docs/DESIGN.md`, `docs/DEVIATIONS.md`, `CHANGELOG.md` [Unreleased] and the folder READMEs, and add your feature's states to the demo.
+5. Run `npm run typecheck`, `npm run lint` and `npm test`. Open a PR with numbered phone checks for the user. Don't merge: PRs are merged together at the end.
+
+**Never:** bump a version or build number, add a co-author trailer or a "generated with" line to commits or PRs (the user's standing rule, over any tool's default), name the user's phone models, add an internet call, or say a camera or mesh feature works without a run on a phone.
+
+**Stop and ask the user** when a step says so, when a spike fails, or when a decision below doesn't fit what you find.
+
+| Step | Branch | Needs first | Main shared files |
+| --- | --- | --- | --- |
+| 0 Docs | `docs/plan-1.1` | nothing; merge before the rest start | `SPEC.md` |
+| 1 Circle books | `fix/circle-shelf-book` | 0 | `stores/circles.ts`, `PickBook.tsx` |
+| 2 Book scanner | `feat/book-scanner` | 0 | `QrScanner.tsx`, `NavDial.tsx`, `DialMist.tsx` |
+| 3 Page scanner | `feat/page-scanner` | 2, 4 | `BookScreen.tsx`, `LogForm.tsx`, migration 030 |
+| 4 Log gem | `feat/book-log-gem` | 0 | `BookScreen.tsx` |
+| 5 Imports | `feat/imports-1.1` | 3 (for `book_quotes`) | `ImportScreen.tsx`, `importAny.ts` |
+| 6 Fonts and logo | `feat/fonts-1.1` | 0, then the user's pick | `theme.ts` |
+| 7 Stats | `feat/reading-stats` | 3 (quotes on the book's story) | `BookScreen.tsx`, `library.ts` |
+| 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 031 |
+| 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
+
+- Steps 1, 2, 4 and the samples in step 6 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
+- Migration numbers are fixed: 030 is `book_quotes` (step 3), 031 is profile photos (step 8). Both are append only.
+- Only the user can do these: phone checks, the font pick, and supplying real export files for step 5.
+
+## Steps
+
+### 0. Write it down
+Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
+
+### 1. Circle books come from your shelf (bug)
+**Cause:** `createCircle` in `src/stores/circles.ts` calls `readCircleBook` without a `bookId`, so it always makes a new library book. The form also has no way to pick one.
+- `CreateCircleScreen` and `AddCircleBookScreen`: a **From your shelf** row opens a searchable picker, and fills title, author, ISBN and pages. Typing by hand stays. A picked book without a page count asks for it, and saves it to that book too.
+- Build the picker by taking the search and list out of `src/features/loans/PickBook.tsx` into a shared component; lending keeps its own rules.
+- `CircleInput` gains optional `isbn` and `libraryBookId`. `isbn` already exists on the synced `BookMeta`; `libraryBookId` never leaves the phone.
+- `matchLibraryBook` (`src/domain/circleBooks.ts`): match automatically on the same ISBN, or the same title and author, when the page counts agree. If the page counts differ, ask "Is this the book on your shelf?". This covers typed books and "I'm reading this".
+- Duplicates already on testers' shelves are left alone; nothing is merged silently.
+
+### 2. Book scanner
+**Faults found:** it looks only at the first barcode in view; any other barcode turns the hint red; it uses the default lens, with no tap to focus and no light; nothing tells you why it isn't reading. Reproduce on both phones first and record which of these matter.
+- **Reading** (`src/features/scan/QrScanner.tsx`, `qrOutput.*.ts`): check every code in view for a valid ISBN and ignore the rest; accept after two matching reads; tap to focus; a light button; on iPhones with an ultra-wide lens use the combined camera, so it can focus close up. Joining circles uses the same component and must not change.
+- **States**, as a pure, tested function in `src/domain/scanState.ts`. Words always go with the colour:
+
+| State | Mist | Box under the camera |
+| --- | --- | --- |
+| Looking | usual | Point at the barcode on the back |
+| Blurry, too dark, or nothing read for 4 s | amber | Hold steady / Turn on the light / Move back a little |
+| ISBN read | green | ISBN 978-… |
+| Asking Open Library | accent, moving | Finding your book… |
+| Not a book, offline or failed | red | What happened, with Try again and Type it in |
+
+- **Blur** is measured from small camera snapshots, kept in memory only. Spike this on both phones first. If snapshots come back empty or slow the camera, fall back to the 4 s timer and say "Can't read it yet", never "blurry".
+- **Waiting:** once the ISBN is read, the camera card becomes a book-shaped placeholder with the ISBN and a gentle shimmer (still with Reduce Motion), with **Type it in** always available. The Internet question stays as it is.
+- **Mist:** `DialMist` takes a height and a scan tone, so on this screen it rises to just below the box. `NavDial` uses the scan tone ahead of the sync tone while scanning.
+- The box is a readable `leaf` card in `ink` with a coloured mark, not small red text.
+
+### 3. Page scanner for owned books
+- New screen `src/features/scan/ScanPageScreen.tsx`: take one shot, read it on the phone, choose what to keep, confirm. The image is deleted straight after reading and never saved or sent.
+- **Text reading:** a small native module beside `modules/dictionary`, using Apple's Vision on iPhone and ML Kit on Android (bundled, no download). No third-party camera plugin. Test which Indian scripts each one reads, and say plainly when a page can't be read.
+- **Page number:** suggested from the top or bottom edge (`src/domain/pageText.ts`, tested); you confirm or correct it.
+- **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (030), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together.
+- **Words:** tap a word to look it up and save it to `book_words`.
+- **Total pages:** scan the last numbered page to fill in a missing count, after you confirm. Never below a page already logged.
+- **Where:** camera buttons in Log reading (page, Quotes, Words), the book view's Words and Quotes, and Edit book's Pages. Books not marked owned offer **Mark as Owned** first.
+
+### 4. Log gem in the book view
+In `BookScreen.tsx` the Log reading gem shows only for books on Reading now. Show it on every pile. Saving moves a book that isn't being read to Reading now, after saying so; a finished book asks whether it's a re-read, so its dates and rating are kept.
+
+### 5. Imports
+- `ImportScreen` becomes a list of sources, each row with an (i) that opens its steps and what comes across in a sheet (move `IMPORT_GUIDE` there). One **Choose files** button stays.
+
+| Source | What's possible |
+| --- | --- |
+| Goodreads, StoryGraph | As today |
+| Readwise | Its CSV holds highlights, not a library: books are added with their highlights as quotes |
+| Fable | No export found in its help pages. The (i) says so; a Goodreads-style file of your Fable books works |
+| Apple Books | No export found on iPhone. The (i) says so and points to Paste a list |
+| LibraryThing, Libby, Kindle clippings | Each has a file to read |
+
+- **Paste a list** (added while planning, for apps with no export; approved with the plan): a text box using the existing line reader in `src/domain/importAny.ts`.
+- Get a real file from each service before writing its reader; exact columns aren't published. A source without a real file doesn't get its own row.
+- Imported highlights are matched by text and book, so importing twice adds nothing. Files that aren't UTF-8 are read correctly too.
+- Never recommend unofficial browser extensions that use someone's login.
+
+### 6. Fonts and the onboarding logo
+- **Samples first:** a private page with Young Serif + Source Sans, Fraunces + Literata and Young Serif + Literata, on Welcome, Shelf, book view and chat, light and dark, with small text and numbers. **Stop for the user's pick.**
+- Then swap the files in `assets/fonts`, `android/app/src/main/assets/fonts` and `Info.plist`, change `fonts` and `BLACKLETTER` in `src/ui/theme.ts`, rename the `blackletter` styles to `ceremony`, and update licences, `docs/CREDITS.md` and About. Check clipping on small screens and at large text sizes.
+- `DoneScreen`: the Stoddle logo above "You're in.", fading in with it, using the tinted `logo.png` from Welcome.
+
+### 7. Stats
+Inspired by Readwise Books (words, pace, depth, immersion, sessions), with our own plain definitions. Pure functions in `src/domain/readingStats.ts`; all from sessions already on the phone; nothing new is shared with circles. Untouched Stoddle picks never count. Too little data says "Not enough yet".
+
+| Stat | Definition |
+| --- | --- |
+| Rhythm: days | Minutes by weekday over the last 12 weeks |
+| Rhythm: hours | The same by time of day, from timed sessions only, since typed ones don't say when you read |
+| Depth: sitting | Sessions less than 10 minutes apart count as one. Shows your usual (median) and longest |
+| Depth: pace | Pages an hour in short, medium and long sittings, with at least 3 of each |
+| Book's story | Page against date, with sittings, feelings and quotes marked, and a finish range from your slower and faster recent weeks |
+
+- Rhythm and Depth live on a new **Reading stats** screen, opened from the profile's stats. The book's story goes in the book view, above today's `BookStatsGrid`.
+- Charts use theme colours and `react-native-svg`, and each has a spoken summary.
+
+### 8. Profile
+Rebuild `MeScreen.tsx` in this order:
+1. Picture at 72 pt (now 120), name, About, Bloom
+2. Stats: books, finished this year, reading now; tap for Reading stats
+3. Current reads: covers with progress
+4. Calendar: this month, with days you read filled in, swipe for earlier months, tap a day for what you read; the streak count beside it, from the existing `streak()` in `src/domain/stats.ts`
+5. Shelves, as today
+6. Friends, What others see and favourites; the four old number tiles move to Reading stats
+
+**Photos:** remove the photo choice from `PictureScreen`, `LookScreen`, `ProfileEditScreen` and the avatar code. Migration 031 returns anyone with a photo to their emoji or initials and deletes the photo. Old exports with photos still restore, without the photo. Update the permission texts, `CLAUDE.md` and the in-app privacy page.
+
+### 9. Demo and release
+- Check the steps together: each one added its own demo states, so this fills the gaps. Demo: sessions at varied times and lengths, a broken and a running streak, quotes from pages, an owned book with no page count, a circle made from a shelf book. Use a new `kv` mark so phones that already ran the demo get it.
+- Update `CLAUDE.md`'s "What may leave the phone": page scans are read on the phone and deleted, and no profile photos exist. Export and restore cover `book_quotes`.
+
+## Verification
+
+- `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: one shelf entry after creating a circle from a shelf book; ISBN choice among several barcodes; every scan state; page number finding; each import from a real, anonymised file, imported twice; stats across midnight and time zones; migrations 030 and 031; restoring an old export.
+- **By hand on both phones** (numbered steps in each PR): 10 books scanned in good light, dim light, close up and shiny; count how many read and how fast, before and after step 2. Scan pages in a paperback and a hardback. Check joining a circle by QR still works.
+- **Two phones, one still on 1.0.0:** create a circle from a shelf book, join, and confirm both see the book and its cover once.
+- Check every changed screen in light and dark, at the largest text size, with Reduce Motion and a screen reader.
+
+## Risks
+
+- Blur detection and text reading need real phones; simulators can't show either.
+- Android page reading adds ML Kit, which is proprietary like today's barcode reader and makes the app larger. Measure the size, and note it under the existing F-Droid entry in `docs/DEVIATIONS.md`.
+- Fable and Apple Books may stay "paste a list" only.

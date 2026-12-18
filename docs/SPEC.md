@@ -446,6 +446,44 @@ All are local: raised or scheduled by the phone itself. No push service and no i
 - [ ] Settings → Help: Start walkthrough, a Show tips switch, and every walkthrough listed, ticked when seen, any one replayed with a tap.
 - [ ] One at a time, never over the keyboard, a chat or a sheet. Kept on the phone; Reset this phone clears it.
 
+### 1.1 (user's decisions 2026-12-18)
+
+F11 to F16 are 1.1. How they are built, in what order, and what is still open is in `docs/PLAN-1.1.md`.
+
+### F11. Circle books from your shelf (1.1)
+
+- [ ] Creating a circle, or adding a book to one, offers From your shelf: a searchable list that fills in the title, author, ISBN and pages. Typing a book in stays.
+- [ ] A book picked from the shelf is linked to the circle, so the shelf holds it once. A typed book, or a circle book you start reading, uses the shelf's copy when the ISBN, or the title and author, and the page count match. When only the page count differs, it asks.
+
+### F12. Scanning books and pages (1.1)
+
+- [ ] The book scanner finds the ISBN among every code in view, focuses where you tap, and has a light.
+- [ ] The mist and a readable box under the camera say what is happening: looking, can't read it yet, ISBN read, asking Open Library, or what went wrong with what to do next. Colour never carries it alone.
+- [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
+- [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. You confirm before anything is saved. The page is read on the phone, and its image is deleted straight after and never sent.
+
+### F13. Log reading from any book view (1.1)
+
+- [ ] The book view has the Log reading gem on every pile. Logging a book you aren't reading moves it to Reading now and says so; a finished one asks if it is a re-read, and keeps its dates and rating.
+
+### F14. Import sources (1.1)
+
+- [ ] Import a library lists its sources, each with an (i) that opens the steps and says what comes across. One Choose files button reads any of them.
+- [ ] Besides Goodreads, StoryGraph and a Stoddle export: Readwise (its highlights, kept as quotes), LibraryThing, Libby and Kindle clippings, each once checked against a real file. Fable and Apple Books say that no export was found, and what to do instead.
+- [ ] Paste a list reads titles or ISBNs, one per line. Importing anything twice adds nothing.
+
+### F15. Reading stats (1.1)
+
+- [ ] Reading stats, opened from the profile: Rhythm (minutes by weekday, and by time of day from timed sessions) and Depth (your usual and longest sitting, and pages an hour in short, medium and long ones).
+- [ ] The book view shows the book's story: the page you were on over time, with its sittings, feelings and quotes, and the range of dates you may finish in.
+- [ ] Everything is worked out on the phone, from sessions already there, and none of it goes to circles. Too little reading says "Not enough yet".
+
+### F16. Profile (1.1)
+
+- [ ] Me, from the top: a smaller picture with your name, About and Bloom; your stats; current reads; a calendar of the days you read, with your streak; your shelves; then friends, What others see and favourites.
+- [ ] The streak counts days in a row with reading: 1 the first day, 2 if you read the next.
+- [ ] No profile photos: a picture is your initials or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
+
 ## Stats engine
 
 All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days, pageFloor, book, schedule, now, timeZone)`; `now` and `timeZone` are parameters so tests are deterministic.
