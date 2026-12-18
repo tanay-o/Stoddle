@@ -86,3 +86,17 @@ test('a draft for a deleted book is cleared and opens nothing', async () => {
   expect(useLogPage.getState().open).toBeNull();
   expect(JSON.parse((await kvGet(db, KV_LOG_DRAFT)) ?? 'null')).toBeNull();
 });
+
+test('a waiting re-read comes back as one (1.1)', async () => {
+  withBooks(['b1']);
+  await kvSet(
+    db,
+    KV_LOG_DRAFT,
+    JSON.stringify({ ...draft, finished: 'reread' }),
+  );
+  await useLogDraft.getState().restoreDraft();
+  expect(useLogPage.getState().open?.as).toEqual({
+    mode: 'new',
+    finished: 'reread',
+  });
+});

@@ -32,3 +32,13 @@ test('a field of the wrong kind gives none', () => {
     parseDraft(JSON.stringify({ ...draft, quote: undefined })),
   ).toBeNull();
 });
+
+test('a log on a finished book keeps whether it is a re-read (1.1)', () => {
+  for (const finished of ['reread', 'keep'] as const)
+    expect(parseDraft(JSON.stringify({ ...draft, finished }))).toEqual({
+      ...draft,
+      finished,
+    });
+  // Anything else is no answer, and never loses the draft.
+  expect(parseDraft(JSON.stringify({ ...draft, finished: 1 }))).toEqual(draft);
+});
