@@ -4,7 +4,11 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Changed
+- **The book scanner tells you what it sees**: a box under the camera says whether it is looking, can't read the barcode yet, has the ISBN, is finding your book, or what went wrong and what to do. The mist behind the dial takes the same colour. Tap to focus, turn on the light, and tap Type it in whenever you like. If Open Library can't be reached you can try again without scanning twice.
+
 ### Fixed
+- **Scanning a book with more than one barcode**: the scanner looks for the ISBN among every barcode in view and ignores the price and shop ones. It used to look only at the first.
 - **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
 
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)

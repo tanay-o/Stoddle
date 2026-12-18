@@ -62,6 +62,7 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 - Duplicates already on testers' shelves are left alone; nothing is merged silently.
 
 ### 2. Book scanner
+**Built on `feat/book-scanner`** (phone checks pending). What differs from this step is under "Book scanner" in `docs/DEVIATIONS.md`.
 **Start from** `fix/android-no-metrics` (#44) while it is unmerged.
 - **ZXing replaces ML Kit on Android:** `zxing-cpp` (Apache-2.0) instead of `react-native-vision-camera-barcode-scanner`, behind `qrOutput.ts`, for QR and EAN-13. First test how it gets camera frames, since the old package brought its own camera output; stop and ask if it can't be connected well. Then remove ML Kit, its entry in `react-native.config.js`, and the manifest entry that blocks its sender. Keep the build's check for the sender.
 - **Shared camera:** put permission, settling, tap to focus and the light in `src/features/scan/ScanCamera.tsx`, so the page scanner uses them too.

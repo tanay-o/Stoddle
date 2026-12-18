@@ -596,3 +596,12 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **The fix.** `AndroidManifest.xml` removes `TransportBackendDiscovery`, the only place the sender is registered. Read from the library's code (transport-runtime 2.2.6): with no sender, a new metric is refused before it is stored, and the uploader deletes any already stored. `JobInfoSchedulerService` and `AlarmManagerSchedulerBroadcastReceiver` stay on purpose: they run that uploader, and without them the old metrics would stay on the phone and scheduling would fail at every launch.
 - **The guard.** `android/app/build.gradle` stops any build whose finished manifest has the sender.
 - **ML Kit is gone (2026-12-19).** ZXing (`io.github.zxing-cpp:android`, Apache-2.0) reads codes on Android, as a Vision Camera output of our own (`modules/barcode`). The manifest entry went with ML Kit; the build's check stays, and `no-metrics.test.ts` fails if any package brings ML Kit back. The part that deleted metrics already waiting went too: on a phone updated from build 36 or earlier they may stay in the app's private storage, with nothing left that could send them. ZXing stays at 3.0.2, the last release built for Kotlin 2.2, which React Native 0.88 uses.
+
+## Book scanner (1.1, 2026-12-19)
+
+- **Every code in view is checked** and the first valid ISBN wins; price and shop barcodes are ignored. An ISBN counts once two reads agree. A barcode that isn't a book's is named only after 1.5 s alone in view.
+- **Blur and darkness come from the reader's own frames on Android** (`modules/barcode`, the middle of the grey picture), not from snapshots as planned: no extra pictures are taken. The limits (`BLURRED_BELOW`, `DARK_BELOW` in `domain/scanState.ts`) are first guesses until phones have been tried.
+- **iPhone has no blur hint.** Vision Camera can't take preview snapshots on iOS and Apple's detector says nothing of blur, so the 4-second "Can't read it yet" stands in, as the plan allowed.
+- **Close focus on iPhone:** where there is an ultra-wide lens, the scanner uses it and the normal lens as one camera, so iOS can switch to the one that focuses close up. Android chooses its lens itself.
+- **A lookup that fails no longer drops you into the form.** The scanner says what happened, with Try again and Type it in. Trying again after you allowed the lookup doesn't ask twice. Never still goes straight to the form.
+- **QR scanning is unchanged**: no light, no tap to focus, the same lens. It shares the camera code (`ScanCamera.tsx`).

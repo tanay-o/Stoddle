@@ -39,7 +39,11 @@ import type { SharedValue } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { MIST_GATHER_MS, MIST_RISE_MS, MIST_TONE_MS } from '../domain/motionValues';
+import {
+  MIST_GATHER_MS,
+  MIST_RISE_MS,
+  MIST_TONE_MS,
+} from '../domain/motionValues';
 import type { MistTone } from '../domain/syncHealth';
 import { dialBottom, useMistHeight } from './dialInset';
 import { MIST_LOOP_S, MIST_SHADER } from './mistShader';
