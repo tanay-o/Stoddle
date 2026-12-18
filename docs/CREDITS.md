@@ -16,3 +16,10 @@ The paintings in `assets/circles/` are public-domain works from The Met, resized
 | 8 | The Rocky Mountains, Lander's Peak | Albert Bierstadt | 1863 |
 
 All eight images come from The Metropolitan Museum of Art's Open Access collection, which releases images of public-domain works under Creative Commons Zero (CC0).
+
+## Fonts
+
+Both are under the SIL Open Font Licence 1.1; the licences sit beside the files in `assets/fonts/`.
+
+- **Vollkorn**, by The Vollkorn Project Authors (https://github.com/FAlthausen/Vollkorn-Typeface), changed for the app by `scripts/make-fonts.py`.
+- **Young Serif**, by The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif), unmodified.

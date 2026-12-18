@@ -4,6 +4,10 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Changed
+- **New fonts** (1.1, user's request): all text is set in Vollkorn, a warm book serif, a little larger than before. The onboarding titles and the name under Log's logo are in Young Serif instead of blackletter.
+- The logo appears above "You're in." at the end of onboarding.
+
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)
 
 Beta 1 of 1.0.0 on TestFlight, for internal and external testers. The `v1.0.0-beta.1` tag moved here from build 35.
