@@ -12,6 +12,9 @@
 - Profile order: smaller picture, stats, current reads, calendar with reading streak, shelves. No layout options yet.
 - The streak is plain: read today = 1, read again tomorrow = 2.
 - Profile photos go. Photographing a book cover stays.
+- Making a circle with a finished book asks whether it's a re-read.
+- A shelf book added to a circle is linked at once, and moves to Reading now only if its start date is today or earlier.
+- Members can suggest a book, with its dates; an admin confirms it. Everyone in the circle sees the suggestion (step 1b).
 
 **Not in 1.1:** Your year, layout choices, streak hints or glow, anything else in `docs/IDEAS.md`.
 
@@ -34,6 +37,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | --- | --- | --- | --- |
 | 0 Docs | `docs/plan-1.1` | nothing; merge before the rest start | `SPEC.md` |
 | 1 Circle books | `fix/circle-shelf-book` | 0 | `stores/circles.ts`, `PickBook.tsx` |
+| 1b Suggest a book | `feat/suggest-book` | 1 | `stores/circle.ts`, `AddCircleBookScreen.tsx`, `notices.ts` |
 | 2 Book scanner | `feat/book-scanner` | 0 | `QrScanner.tsx`, `NavDial.tsx`, `DialMist.tsx` |
 | 3 Page scanner | `feat/page-scanner` | 2, 4 | `BookScreen.tsx`, `LogForm.tsx`, migration 030 |
 | 4 Log gem | `feat/book-log-gem` | 0 | `BookScreen.tsx` |
@@ -60,6 +64,17 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 - `CircleInput` gains optional `isbn` and `libraryBookId`. `isbn` already exists on the synced `BookMeta`; `libraryBookId` never leaves the phone.
 - `matchLibraryBook` (`src/domain/circleBooks.ts`): match automatically on the same ISBN, or the same title and author, when the page counts agree. If the page counts differ, ask "Is this the book on your shelf?". This covers typed books and "I'm reading this".
 - Duplicates already on testers' shelves are left alone; nothing is merged silently.
+
+### 1b. Members suggest a book
+A member suggests a book for the circle, and it joins once an admin confirms. Add it to the spec as F17, with its collections, when it is built. It is a mesh feature: read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
+- **Data** (`src/domain/bookSuggestions.ts`, tested): the member writes `{ book, at }` to the `suggested` collection of their own `p.<address>` doc, under a ULID, as `shareWithCircle` does. `book` holds the title, author, ISBN, pages and dates. Bad or oversized entries are ignored. No migration.
+- **Confirming** adds the circle book under the suggestion's own id, so two admins confirming apart add it once. **Declining** writes the id to a `declined` collection in the `room` doc, which only admins write. An added book beats a decline.
+- **Suggesting:** members who aren't admins get **Suggest a book** where admins have Add a book: the same form, with From your shelf, the dates and a **Suggest** button. They can withdraw it while it waits.
+- **Seeing it:** the circle's page lists "Suggested by {name}" with the book and dates, for everyone. Admins get **Add**, **Change First** (opens Add a book filled in) and **Decline**. The suggester sees if it was declined.
+- **Telling admins:** a `book_suggestion` notice in the bell, and a local notification under the existing Requests setting.
+- Once added, each reader, the suggester too, taps "I'm reading this", and step 1's matching finds their shelf copy.
+- Phones on 1.0.0 don't show suggestions, but get the book once it's added.
+- **Checks:** two fake phones that suggest, confirm, decline and withdraw, and two admins confirming while apart. Then a two-phone check. Demo: a waiting suggestion.
 
 ### 2. Book scanner
 **Faults found:** it looks only at the first barcode in view; any other barcode turns the hint red; it uses the default lens, with no tap to focus and no light; nothing tells you why it isn't reading. Reproduce on both phones first and record which of these matter.
