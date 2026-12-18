@@ -12,8 +12,13 @@ import { useIdentity } from '../../src/stores/identity';
 let scan: (code: string | undefined) => void = () => {};
 
 jest.mock('../../src/features/scan/qrOutput', () => ({
-  useQrOutput: (onCode: (code: string | undefined) => void) => {
-    scan = onCode;
+  useQrOutput: (onFrame: (frame: object) => void) => {
+    scan = code =>
+      onFrame({
+        codes: code === undefined ? [] : [code],
+        sharpness: null,
+        brightness: null,
+      });
     return {};
   },
 }));

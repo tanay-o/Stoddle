@@ -5,7 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Fixed
-- **No usage metrics to Google on Android**: the barcode reader Stoddle uses on Android, Google's ML Kit, comes with a part that sends Google metrics about how it is used. Stoddle now leaves that part out, and metrics still waiting on a phone are deleted unsent. Scans and camera pictures were never part of them, by Google's terms. iPhones never had it.
+- **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
 
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)
 

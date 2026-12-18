@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -37,7 +37,7 @@ import {
   useColors,
 } from '../../ui/theme';
 import { useQrOutput } from './qrOutput';
-import type { CodeKind } from './qrOutput';
+import type { CodeKind, ScanFrame } from './qrOutput';
 
 const FRAME_BORDER = 3;
 const RESULT_ICON = 28;
@@ -115,7 +115,13 @@ export function QrScanner({
   const running = focused && settled;
   // The preview fades in once it shows and out as the screen leaves, instead of popping.
   const shown = useSharedValue(0);
-  const scanner = useQrOutput(onCode, onError, codes);
+  const onFrame = useCallback(
+    (frame: ScanFrame) => {
+      if (frame.codes.length > 0) onCode(frame.codes[0]);
+    },
+    [onCode],
+  );
+  const scanner = useQrOutput(onFrame, onError, codes);
   const dark = useSharedValue(0);
 
   useEffect(() => {
