@@ -40,7 +40,7 @@ The spec says to drop sessions older than 8 weeks. The code keeps every session 
 ## Rooms and chat (M2)
 
 - `setInterest` is called while the mesh runs, and the mesh is not restarted when a room is added. SDK 0.32.0 documents that a call after `start()` applies immediately and asks peers for what it adds. A phone test confirms it.
-- QR scanning uses Vision Camera's core detector on iOS and `react-native-vision-camera-barcode-scanner` on Android, because the core detector is iOS only. That package is unlinked on iOS in `react-native.config.js`, because its Google ML Kit dependency stops the app building for Apple Silicon simulators. ML Kit is proprietary, so M6 must replace it on Android or drop F-Droid.
+- (Since 1.1 Android uses ZXing instead: see "No metrics to Google".) QR scanning uses Vision Camera's core detector on iOS and `react-native-vision-camera-barcode-scanner` on Android, because the core detector is iOS only. That package is unlinked on iOS in `react-native.config.js`, because its Google ML Kit dependency stops the app building for Apple Silicon simulators. ML Kit is proprietary, so M6 must replace it on Android or drop F-Droid.
 - `MeshService` gains `roomInfo()` and `watchRoom()`. `member_added` carries the room name when the SDK gives one.
 - Connection requests and acceptances carry MLS key packages, and the receiver imports them, as the SDK's peer-discovery guide shows. The SDK refuses an invite with "No key package available" otherwise.
 - Migration 002 adds `outbound_ids.failed`, so "failed only if every recipient fails" can be tracked, and `messages.quote_sender` and `quote_text`.
@@ -608,3 +608,19 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A finished book asks first**, "Reading it again?", before the page opens, because the answer decides where it starts. **Read Again** starts at page 0 and moves the book on Done, as Read It Again does; its earlier dates and rating stay. **Keep on Finished** saves the session and leaves the book, for one you forgot to log. It starts at page 0 too, as a finished book sits on its last page, where the disc can't turn.
 - **The move comes before the session**, since a re-read's page counts only the sessions logged after it went back to 0.
 - The answer is kept in the waiting log's draft (`finished`), which older drafts don't have.
+
+## No metrics to Google (user's decision 2026-12-18)
+
+- **What was found.** ML Kit, Android's barcode reader, sends "metrics about the performance and utilization of the APIs" to Google (its terms), through `com.google.android.datatransport`. Builds up to 36 have the sender and internet access in their finished manifest, against "What may leave the phone". ML Kit's terms say images and results are not sent. Nobody has watched the traffic, so what those builds sent is not known. iOS uses Apple's detector and has no Google code.
+- **The fix.** `AndroidManifest.xml` removes `TransportBackendDiscovery`, the only place the sender is registered. Read from the library's code (transport-runtime 2.2.6): with no sender, a new metric is refused before it is stored, and the uploader deletes any already stored. `JobInfoSchedulerService` and `AlarmManagerSchedulerBroadcastReceiver` stay on purpose: they run that uploader, and without them the old metrics would stay on the phone and scheduling would fail at every launch.
+- **The guard.** `android/app/build.gradle` stops any build whose finished manifest has the sender.
+- **ML Kit is gone (2026-12-19).** ZXing (`io.github.zxing-cpp:android`, Apache-2.0) reads codes on Android, as a Vision Camera output of our own (`modules/barcode`). The manifest entry went with ML Kit; the build's check stays, and `no-metrics.test.ts` fails if any package brings ML Kit back. The part that deleted metrics already waiting went too: on a phone updated from build 36 or earlier they may stay in the app's private storage, with nothing left that could send them. ZXing stays at 3.0.2, the last release built for Kotlin 2.2, which React Native 0.88 uses.
+
+## Book scanner (1.1, 2026-12-19)
+
+- **Every code in view is checked** and the first valid ISBN wins; price and shop barcodes are ignored. An ISBN counts once two reads agree. A barcode that isn't a book's is named only after 1.5 s alone in view.
+- **Blur and darkness come from the reader's own frames on Android** (`modules/barcode`, the middle of the grey picture), not from snapshots as planned: no extra pictures are taken. The limits (`BLURRED_BELOW`, `DARK_BELOW` in `domain/scanState.ts`) are first guesses until phones have been tried.
+- **iPhone has no blur hint.** Vision Camera can't take preview snapshots on iOS and Apple's detector says nothing of blur, so the 4-second "Can't read it yet" stands in, as the plan allowed.
+- **Close focus on iPhone:** where there is an ultra-wide lens, the scanner uses it and the normal lens as one camera, so iOS can switch to the one that focuses close up. Android chooses its lens itself.
+- **A lookup that fails no longer drops you into the form.** The scanner says what happened, with Try again and Type it in. Trying again after you allowed the lookup doesn't ask twice. Never still goes straight to the form.
+- **QR scanning is unchanged**: no light, no tap to focus, the same lens. It shares the camera code (`ScanCamera.tsx`).

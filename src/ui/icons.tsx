@@ -204,6 +204,16 @@ export function CameraIcon(props: IconProps) {
   );
 }
 
+/** The phone's light, in the scanners (1.1): a torch with its beam. */
+export function TorchIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M7 3h10v3.5c0 1.8-2 2.6-2 4.5v9a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-9c0-1.9-2-2.7-2-4.5V3z" />
+      <Path d="M7 6.5h10M12 12.5v2.5" />
+    </Icon>
+  );
+}
+
 export function QrCodeIcon(props: IconProps) {
   return (
     <Icon {...props}>

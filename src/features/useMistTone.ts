@@ -8,10 +8,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { MIST_RECOVERED_MS } from '../domain/motionValues';
 import { nextMistTone } from '../domain/syncHealth';
-import type { MistTone } from '../domain/syncHealth';
+import type { SyncMistTone } from '../domain/syncHealth';
 import { useSyncProblem } from '../stores/syncHealth';
 
-export function useMistTone(nearby: boolean): MistTone {
+export function useMistTone(nearby: boolean): SyncMistTone {
   const problem = useSyncProblem();
   const previous = useRef<'alarm' | 'struggle' | null>(null);
   const [lasting, setLasting] = useState(previous.current);

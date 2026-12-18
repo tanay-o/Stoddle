@@ -22,6 +22,8 @@ export const MIST_SIDES = 122 / 162;
 
 export const MIST_SHADER = `
 uniform float2 size;
+// How far down the canvas the mist starts: 0 when it fills it.
+uniform float drop;
 uniform float time;
 uniform float amount;
 uniform half3 paper;
@@ -29,7 +31,9 @@ uniform half3 usual;
 uniform half3 alarm;
 uniform half3 struggle;
 uniform half3 recovered;
+uniform half3 seeking;
 uniform half4 tone;
+uniform float seek;
 
 const float TAU = 6.2831853;
 const float LOOP = ${MIST_LOOP_S.toFixed(1)};
@@ -92,7 +96,7 @@ float ribbon(float y, float at, float width) {
 
 half4 main(float2 pos) {
   float x = pos.x;
-  float y = pos.y;
+  float y = pos.y - drop;
   float h = size.y;
   float side = clamp(abs(x - size.x / 2.0) / (size.x / 2.0), 0.0, 1.0);
   float top = h * SIDES + h * (1.0 - SIDES) * pow(cos(side * TAU / 4.0), 1.4);
@@ -121,9 +125,10 @@ half4 main(float2 pos) {
     * (0.55 + 0.45 * puff(float2(x + 10.4 * t, y), 11.0))
     * ease((amount - 0.2) / 0.8);
 
-  float sum = max(0.001, tone.x + tone.y + tone.z + tone.w);
-  half3 hue = (usual * tone.x + alarm * tone.y + struggle * tone.z + recovered * tone.w) / sum;
-  float strength = (USUAL * tone.x + SIGNAL * (tone.y + tone.z + tone.w)) / sum;
+  float sum = max(0.001, tone.x + tone.y + tone.z + tone.w + seek);
+  half3 hue = (usual * tone.x + alarm * tone.y + struggle * tone.z + recovered * tone.w
+    + seeking * seek) / sum;
+  float strength = (USUAL * tone.x + SIGNAL * (tone.y + tone.z + tone.w + seek)) / sum;
   half3 rgb = mix(paper, hue, colour * strength);
   return half4(rgb * alpha, alpha);
 }

@@ -13,7 +13,18 @@ module.exports = {
         },
       },
     },
-    // Android only. Its Google ML Kit dependency excludes Apple Silicon simulators.
-    'react-native-vision-camera-barcode-scanner': { platforms: { ios: null } },
+    // Local: reads QR codes and book barcodes with ZXing on Android (1.1). iPhone has its own reader.
+    'stoddle-barcode': {
+      root: `${__dirname}/modules/barcode`,
+      platforms: {
+        ios: null,
+        android: {
+          sourceDir: `${__dirname}/modules/barcode/android`,
+          packageImportPath:
+            'import com.margelo.nitro.stoddle.barcode.BarcodePackage;',
+          packageInstance: 'new BarcodePackage()',
+        },
+      },
+    },
   },
 };
