@@ -124,6 +124,10 @@ test('Done finishes onboarding with the draft', async () => {
   useOnboardingDraft.getState().patch({ name: 'Ana', handle: 'ana' });
   await render(<DoneScreen navigation={navigation} route={route} />);
   expect(screen.getByText("You're in.")).toBeTruthy();
+  // The logo sits over the words, and says nothing the words don't.
+  expect(
+    screen.getByTestId('done-logo', { includeHiddenElements: true }),
+  ).toBeTruthy();
   await act(async () => {
     jest.advanceTimersByTime(3000);
   });

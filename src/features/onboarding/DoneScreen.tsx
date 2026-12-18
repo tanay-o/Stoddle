@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React, { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
   useAnimatedStyle,
@@ -18,7 +18,7 @@ import { useIdentity } from '../../stores/identity';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { duration, motionTiming } from '../../ui/motion';
 import { Screen } from '../../ui/Screen';
-import { makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { ShareCardView } from '../ShareCardView';
 import type { OnboardingParams } from './OnboardingNavigator';
 
@@ -78,7 +78,18 @@ export function DoneScreen(_props: Props) {
             photo={draft.picture === 'photo' ? draft.photo : null}
           />
         </Animated.View>
-        <Animated.View entering={FadeIn.delay(HOLD_MS + duration.standard)}>
+        <Animated.View
+          entering={FadeIn.delay(HOLD_MS + duration.standard)}
+          style={styles.welcome}
+        >
+          <Image
+            testID="done-logo"
+            source={require('../../ui/assets/logo.png')}
+            style={styles.logo}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            accessibilityIgnoresInvertColors
+          />
           <Text style={styles.title} accessibilityRole="header">
             You're in.
           </Text>
@@ -96,5 +107,7 @@ const useStyles = makeStyles((colors, type) => ({
     gap: spacing.xl,
   },
   card: {},
+  welcome: { alignItems: 'center', gap: spacing.sm },
+  logo: { width: sizes.logo, height: sizes.logo, tintColor: colors.logo },
   title: { ...type.ceremony, color: colors.ink, textAlign: 'center' },
 }));
