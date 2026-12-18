@@ -16,6 +16,8 @@ import {
   WEEKS_COLLECTION,
 } from './docs';
 import { asJson, collection, isObject, unwrap } from './docJson';
+import { normalise } from './importCsv';
+import { toIsbn13 } from './isbn';
 import type { MemberLog } from './stats';
 import type { BookMeta } from './types';
 
@@ -172,27 +174,55 @@ export function editedBookMeta(
   };
 }
 
+/** A shelf book that is, or may be, a circle's book. */
+export interface ShelfMatch<B> {
+  /** `same`: the page counts agree too. `ask`: they differ or one is missing, so the reader says. */
+  kind: 'same' | 'ask';
+  book: B;
+}
+
 /**
- * The library book a circle book is, when you already have it: the same title (ignoring case and
- * spaces at the ends) and page count, and not yet linked to that circle. Null means a new one.
+ * The library book a circle book is, when you already have it and it isn't linked to that circle
+ * yet (1.1): the same ISBN, else the same title and author, whatever their case, accents and
+ * punctuation. A copy with the same page count wins. Null means a new one.
  */
 export function matchLibraryBook<
-  B extends { id: string; title: string; totalPages: number },
+  B extends {
+    id: string;
+    isbn: string | null;
+    title: string;
+    author: string;
+    totalPages: number;
+  },
 >(
   books: B[],
   links: { bookId: string; circleId: string }[],
-  circleId: string,
-  circleBook: { title: string; totalPages: number },
-): B | null {
-  const title = circleBook.title.trim().toLowerCase();
-  return (
-    books.find(
-      b =>
-        b.title.trim().toLowerCase() === title &&
-        b.totalPages === circleBook.totalPages &&
-        !links.some(l => l.bookId === b.id && l.circleId === circleId),
-    ) ?? null
+  circleId: string | null,
+  circleBook: {
+    title: string;
+    author: string;
+    isbn?: string;
+    totalPages: number;
+  },
+): ShelfMatch<B> | null {
+  const free = books.filter(
+    b => !links.some(l => l.bookId === b.id && l.circleId === circleId),
   );
+  const isbn = circleBook.isbn ? toIsbn13(circleBook.isbn) : null;
+  const title = normalise(circleBook.title);
+  const author = normalise(circleBook.author);
+  const found = [
+    ...free.filter(b => isbn !== null && b.isbn === isbn),
+    ...free.filter(
+      b =>
+        title !== '' &&
+        normalise(b.title) === title &&
+        normalise(b.author) === author,
+    ),
+  ];
+  const same = found.find(b => b.totalPages === circleBook.totalPages);
+  if (same) return { kind: 'same', book: same };
+  return found[0] ? { kind: 'ask', book: found[0] } : null;
 }
 
 /** You read a circle book: you have logged in it, or have a page in it. */

@@ -14,3 +14,7 @@ circle may have no book (chat only): code must not assume `books[0]`.
 0.11.1: `PaintingPlacer.tsx` (under the picker when a painting is chosen: previews of Reading now, the
 card and the chat header; drag to place, Centre to reset; `useCircle.setBackgroundPlace`, rules in
 `domain/paintingPlace.ts`). Every view draws the painting with `ui/PaintingBackdrop.tsx`.
+
+1.1: `shelfBook.tsx` has the From your shelf group both circle forms show, and `useShelfMatch`, which finds
+your copy of a circle's book and asks when it isn't sure or would re-read a finished one.
+`PickShelfBookScreen.tsx` picks the book and returns its id to the form as `shelfBookId`.

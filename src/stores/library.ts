@@ -269,12 +269,15 @@ interface LibraryState {
   ): Promise<FillResult>;
   /**
    * Starts reading a circle's book: links `bookId` from the library to it, or adds the circle's
-   * book to the library first. Your sessions of it go to the circle from then on.
+   * book to the library first. Your sessions of it go to the circle from then on. It moves to
+   * Reading now, unless `move` is false: then it is only linked (1.1). A linked book with no page
+   * count takes the circle's.
    */
   readCircleBook(
     circleId: string,
     circleBook: CircleBook,
     bookId?: string,
+    options?: { move?: boolean },
   ): Promise<string>;
   /** Stops writing a library book's sessions to one circle book; the book stays in the library. */
   unlink(circleId: string, circleBookId: string): Promise<void>;
@@ -916,7 +919,15 @@ async function newBook(input: BookInput, pageFloor = 0): Promise<LibraryBook> {
   return book;
 }
 
-/** The page you have reached in a book. */
+/**
+ * The furthest page a circle book must hold to fill in this library book's missing page count
+ * (1.1); 0 when there is no book or it has a count of its own.
+ */
+export function pagesNeeded(bookId: string | null | undefined): number {
+  const book = useLibrary.getState().books.find(b => b.id === bookId);
+  return book?.totalPages === 0 ? pageOf(book) : 0;
+}
+
 /** The page a book's log has reached. */
 export function pageOf(book: LibraryBook): number {
   return bookLog(
@@ -1365,7 +1376,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     return true;
   },
 
-  async readCircleBook(circleId, circleBook, bookId) {
+  async readCircleBook(circleId, circleBook, bookId, { move = true } = {}) {
     const id =
       bookId ??
       (await newBook(bookFromCircle(circleBook.book, circleBook.binding))).id;
@@ -1385,11 +1396,16 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     // A book you read in a circle is on Reading now, wherever it sat in the library before. A
     // move keeps its dates, rating and stops; one with no page count stays put until it has one.
     const linked = get().books.find(b => b.id === id);
-    if (linked && linked.status !== 'reading')
+    if (
+      linked?.totalPages === 0 &&
+      circleBook.book.totalPages >= pageOf(linked)
+    )
+      await get().setPages(id, circleBook.book.totalPages);
+    if (move && linked && linked.status !== 'reading')
       await get()
         .move(id, 'reading')
         .catch(error => console.warn('[library]', error));
-    get().select(id);
+    if (move) get().select(id);
     await syncBook(id);
     return id;
   },
@@ -1532,7 +1548,7 @@ export async function importCircleBooks(): Promise<string[]> {
 /**
  * Every circle book you read (you have logged in it, or have a page in it) is in the library and
  * on Reading now: a book read in a circle but missing from Log, from an older version or another
- * path, joins it, linked, with your sessions. A library book of the same title and pages is used
+ * path, joins it, linked, with your sessions. A library book that surely matches is used
  * rather than a second copy. Returns how many books joined.
  */
 export async function adoptCircleReading(): Promise<number> {
@@ -1556,7 +1572,8 @@ export async function adoptCircleReading(): Promise<number> {
       );
       if (!readsCircleBook(log)) continue;
       const match = matchLibraryBook(library, links, circleId, circleBook.book);
-      let bookId = match?.id;
+      // Nobody can be asked here, so only a sure match is used (1.1).
+      let bookId = match?.kind === 'same' ? match.book.id : undefined;
       if (!bookId) {
         const book = await newBook(
           bookFromCircle(circleBook.book, circleBook.binding),
