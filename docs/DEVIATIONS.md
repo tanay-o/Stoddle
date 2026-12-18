@@ -590,3 +590,14 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **Locked covers are on the phone before they're opened.** The cover pull offers only editions whose cover is downloaded (`edition_images`, migration 029, by cover id; not exported), three posters (was five), and an unlock takes the stored image: no `online()` check, no fetch, no Internet question, so it works offline and under Never. A book with none downloaded shows the dotted **Find more covers** card in the pull card's place; a tap downloads its next three locked editions (`editionsToFetch`: in `pickEditions` order, skipping any Open Library has no picture for, one at a time through the 30-second cover download) with a bar in the card, and the details gem shows downloading. Nothing downloads on its own, for any book (user's decision: only on that tap), and nothing tops up after an unlock: when the downloaded ones are all opened, the card comes back. A downloaded cover the book already wears isn't offered; a book on its binding wears the first one. The editions list must already be on the phone for the carousel to show; without one, the box's tap gets it with the details.
 - **Get details keeps what it got.** When the details request fails, the editions list it fetched alongside is still kept, and a bare book tries the work's cover then each edition's until one downloads.
 
+## Moving your page back (user's decisions 2026-12-18)
+
+A tester logged a book to its last page by mistake and couldn't go back: the spec made the current page the furthest one ever logged.
+
+- **You set your page.** Change Page… in the Edit menu, for a book on Reading now with a page count, moves it forward or back. Kept as `books.page_set` and `page_set_at` (migration 030). From then the page is the one you set, or the furthest reached by the sessions logged after it. A book whose page was never set works as before.
+- **Sessions stay** as logged, with their minutes, pages and pace. A wrong one is corrected or deleted in History, which the book view now shows too.
+- **Logging from an earlier page asks.** A new session that ends before your page offers to move the page to its end or leave it. Never silent.
+- **A re-read starts at page 0.** Read It Again sets the page to 0; the first read's sessions, dates and rating stay.
+- **Circles** get the page in `now.page`, which may now go down. There is no new field, so older versions read it. The spoiler guard follows it.
+- **No Bloom** for moving the page: milestones still count sessions only.
+- **The page count** still can't go below the furthest page logged, so old sessions stay valid.

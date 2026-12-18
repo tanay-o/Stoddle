@@ -35,16 +35,16 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 0 Docs | `docs/plan-1.1` | nothing; merge before the rest start | `SPEC.md` |
 | 1 Circle books | `fix/circle-shelf-book` | 0 | `stores/circles.ts`, `PickBook.tsx` |
 | 2 Book scanner | `feat/book-scanner` | 0 | `QrScanner.tsx`, `NavDial.tsx`, `DialMist.tsx` |
-| 3 Page scanner | `feat/page-scanner` | 2, 4 | `BookScreen.tsx`, `LogForm.tsx`, migration 030 |
+| 3 Page scanner | `feat/page-scanner` | 2, 4 | `BookScreen.tsx`, `LogForm.tsx`, migration 031 |
 | 4 Log gem | `feat/book-log-gem` | 0 | `BookScreen.tsx` |
 | 5 Imports | `feat/imports-1.1` | 3 (for `book_quotes`) | `ImportScreen.tsx`, `importAny.ts` |
 | 6 Fonts and logo | `feat/fonts-1.1` | 0, then the user's pick | `theme.ts` |
 | 7 Stats | `feat/reading-stats` | 3 (quotes on the book's story) | `BookScreen.tsx`, `library.ts` |
-| 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 031 |
+| 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 032 |
 | 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
 
 - Steps 1, 2, 4 and the samples in step 6 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
-- Migration numbers are fixed: 030 is `book_quotes` (step 3), 031 is profile photos (step 8). Both are append only.
+- Migration numbers are fixed: 030 is the page you set (`fix/change-page`), 031 is `book_quotes` (step 3), 032 is profile photos (step 8). All are append only.
 - Only the user can do these: phone checks, the font pick, and supplying real export files for step 5.
 
 ## Steps
@@ -82,7 +82,7 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 - New screen `src/features/scan/ScanPageScreen.tsx`: take one shot, read it on the phone, choose what to keep, confirm. The image is deleted straight after reading and never saved or sent.
 - **Text reading:** a small native module beside `modules/dictionary`, using Apple's Vision on iPhone and ML Kit on Android (bundled, no download). No third-party camera plugin. Test which Indian scripts each one reads, and say plainly when a page can't be read.
 - **Page number:** suggested from the top or bottom edge (`src/domain/pageText.ts`, tested); you confirm or correct it.
-- **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (030), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together.
+- **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (031), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together.
 - **Words:** tap a word to look it up and save it to `book_words`.
 - **Total pages:** scan the last numbered page to fill in a missing count, after you confirm. Never below a page already logged.
 - **Where:** camera buttons in Log reading (page, Quotes, Words), the book view's Words and Quotes, and Edit book's Pages. Books not marked owned offer **Mark as Owned** first.
@@ -134,7 +134,7 @@ Rebuild `MeScreen.tsx` in this order:
 5. Shelves, as today
 6. Friends, What others see and favourites; the four old number tiles move to Reading stats
 
-**Photos:** remove the photo choice from `PictureScreen`, `LookScreen`, `ProfileEditScreen` and the avatar code. Migration 031 returns anyone with a photo to their emoji or initials and deletes the photo. Old exports with photos still restore, without the photo. Update the permission texts, `CLAUDE.md` and the in-app privacy page.
+**Photos:** remove the photo choice from `PictureScreen`, `LookScreen`, `ProfileEditScreen` and the avatar code. Migration 032 returns anyone with a photo to their emoji or initials and deletes the photo. Old exports with photos still restore, without the photo. Update the permission texts, `CLAUDE.md` and the in-app privacy page.
 
 ### 9. Demo and release
 - Check the steps together: each one added its own demo states, so this fills the gaps. Demo: sessions at varied times and lengths, a broken and a running streak, quotes from pages, an owned book with no page count, a circle made from a shelf book. Use a new `kv` mark so phones that already ran the demo get it.
@@ -142,7 +142,7 @@ Rebuild `MeScreen.tsx` in this order:
 
 ## Verification
 
-- `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: one shelf entry after creating a circle from a shelf book; ISBN choice among several barcodes; every scan state; page number finding; each import from a real, anonymised file, imported twice; stats across midnight and time zones; migrations 030 and 031; restoring an old export.
+- `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: one shelf entry after creating a circle from a shelf book; ISBN choice among several barcodes; every scan state; page number finding; each import from a real, anonymised file, imported twice; stats across midnight and time zones; migrations 031 and 032; restoring an old export.
 - **By hand on both phones** (numbered steps in each PR): 10 books scanned in good light, dim light, close up and shiny; count how many read and how fast, before and after step 2. Scan pages in a paperback and a hardback. Check joining a circle by QR still works.
 - **Two phones, one still on 1.0.0:** create a circle from a shelf book, join, and confirm both see the book and its cover once.
 - Check every changed screen in light and dark, at the largest text size, with Reduce Motion and a screen reader.

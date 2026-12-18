@@ -4,6 +4,14 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Added
+- **Change Page…** (tester's report): a book's Edit menu now sets the page you're on, forward or back. Your logged sessions stay as they are.
+- **History in the book view**: every session you logged for the book, at the foot of its page. Tap one to change or delete it.
+
+### Fixed
+- **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.
+- **Read It Again starts at page 0**, instead of the last page, where nothing more could be logged. The first read's sessions, dates and rating stay.
+
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)
 
 Beta 1 of 1.0.0 on TestFlight, for internal and external testers. The `v1.0.0-beta.1` tag moved here from build 35.

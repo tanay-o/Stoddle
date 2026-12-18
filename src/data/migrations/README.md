@@ -27,3 +27,4 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 026 | `circle_mirror`: the last copy of each circle's mesh reads, shown while the mesh is off (2026-12-15) |
 | 028 | Clears `covers_removed`: a book never goes back to its binding, and the table is no longer written (2026-12-16) |
 | 029 | `edition_images`: locked edition covers downloaded ahead of an unlock, by cover id, or marked missing (2026-12-16) |
+| 030 | `books.page_set`, `books.page_set_at`: the page the reader says they are on, and since when (1.1) |
