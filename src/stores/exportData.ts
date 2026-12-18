@@ -33,6 +33,7 @@ import { useProfiles } from './profiles';
 import { services } from './services';
 import { deviceTimeZone } from './stats';
 import { useUnlocks } from './unlocks';
+import { useQuotes } from './quotes';
 import { useWords } from './words';
 
 const db = () => services().db;
@@ -71,13 +72,14 @@ export async function planRestoreFrom(
   };
 }
 
-/** Writes the restore, then reloads the library, lists, words, covers, Bloom and profiles. */
+/** Writes the restore, then reloads the library, lists, words, quotes, covers, Bloom and profiles. */
 export async function restore(plan: RestorePlan): Promise<void> {
   await applyRestore(await db(), plan);
   await Promise.all([
     useLibrary.getState().refresh(),
     useLists.getState().refresh(),
     useWords.getState().load(),
+    useQuotes.getState().load(),
     useUnlocks.getState().refresh(),
     useBloom.getState().refresh(),
     useProfiles.getState().load(),

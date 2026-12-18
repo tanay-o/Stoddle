@@ -71,6 +71,7 @@ import { useConfirm } from '../../ui/useConfirm';
 import { meshErrorText } from '../meshErrorText';
 import { LogDisc, useDiscBand } from './LogDisc';
 import type { LogDiscProps } from './LogDisc';
+import { QuotesSection } from './QuotesSection';
 import { SavedLines } from './SavedLines';
 
 export type { LogTab };
@@ -775,11 +776,10 @@ export function LogForm({
               )}
             </Group>
             {past ? (
-              <SavedLines
-                key="quotes"
+              <QuotesSection
                 header="From this book"
                 lines={past.quotes}
-                noun="quotes"
+                totalPages={totalPages}
                 empty="Earlier quotes from this book appear here."
               />
             ) : null}

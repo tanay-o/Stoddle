@@ -20,6 +20,7 @@ import {
   listProfiles,
 } from '../../src/data/profiles';
 import { addCircle } from '../../src/data/circles';
+import { saveQuote } from '../../src/data/quotes';
 import { saveWord } from '../../src/data/words';
 import {
   planRestore,
@@ -111,6 +112,13 @@ async function filledPhone() {
     page: 12,
     createdAt: 30,
   });
+  await saveQuote(db, {
+    id: 'q1',
+    bookId: 'b1',
+    text: 'The sleeper must awaken.',
+    page: 14,
+    createdAt: 31,
+  });
   await putCover(db, 'b1', 'data:image/jpeg;base64,AAAA');
   await createList(db, { id: 'l1', name: 'Desert', createdAt: 40 });
   await addToList(db, 'l1', 'b1', 41);
@@ -146,6 +154,8 @@ test('a Stoddle export restores whole onto an empty phone, and only once', async
   expect(after.reads).toEqual(before.reads);
   expect(after.sessions).toEqual(before.sessions);
   expect(after.words).toEqual(before.words);
+  expect(after.quotes).toEqual(before.quotes);
+  expect(after.quotes).toHaveLength(1);
   expect(after.covers).toEqual(before.covers);
   expect(after.lists.map(l => l.name)).toEqual(['Desert']);
   expect(after.listPlaces).toEqual(before.listPlaces);
@@ -181,6 +191,7 @@ test('a restore adds a book’s missing sessions and words without touching its 
     ['mine', 'Fear is the mind-killer.'],
   ]);
   expect(after.words.map(w => w.bookId)).toEqual(['mine']);
+  expect(after.quotes.map(q => q.bookId)).toEqual(['mine']);
   expect(after.reads.map(r => r.bookId)).toEqual(['mine']);
   expect(after.listPlaces.map(p => p.bookId)).toEqual(['mine']);
 });
@@ -189,7 +200,9 @@ test('a restore adds a book’s missing sessions and words without touching its 
 async function resetPhone() {
   const from = await filledPhone();
   const read = readAppExport(
-    JSON.stringify(toAppExport(await gatherExport(from, ['p1']), 100, '0.16.0')),
+    JSON.stringify(
+      toAppExport(await gatherExport(from, ['p1']), 100, '0.16.0'),
+    ),
   );
   if (!read.ok) throw new Error(read.error);
   const to = await migratedMemoryDb();

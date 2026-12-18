@@ -63,6 +63,7 @@ import {
   timerElapsedMs,
   useLog,
 } from '../../stores/log';
+import { useBookQuotes } from '../../stores/quotes';
 import { useWords } from '../../stores/words';
 import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
@@ -139,6 +140,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     state.books.find(b => b.id === request.bookId),
   );
   const allSessions = useLibrary(state => state.sessions);
+  const ownQuotes = useBookQuotes(request.bookId);
   const cover = useLibrary(state => state.covers[request.bookId]);
   const details = useLibrary(state => state.details[request.bookId]);
   const { log, edit, remove, stopTimer } = useLog.getState();
@@ -444,7 +446,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     s => s.bookId === book.id && s.id !== editing?.id,
   );
   const past = {
-    quotes: savedQuotes(earlier),
+    quotes: savedQuotes(earlier, ownQuotes),
     notes: savedThoughts(earlier),
   };
 

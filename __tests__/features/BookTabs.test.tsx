@@ -45,7 +45,7 @@ const show = async () =>
     <GestureHandlerRootView>
       <BookTabs
         words={<WordsSection bookId="b1" totalPages={300} page={40} />}
-        quotes={[]}
+        quotes={null}
         notes={[]}
         cover={null}
         noCover="No cover yet."
