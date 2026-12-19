@@ -593,8 +593,14 @@ function buildType(f: FontFaces) {
     title1: book(f.semiBold, 30, 34),
     title2: book(f.semiBold, 24, 29),
     title3: book(f.regular, 21, 26),
-    /** A shelf's heading on Log: Apple's Title 3, in the weight that stands out. */
-    heading: book(f.semiBold, 21, 26),
+    /** Reading now's heading on Log, beside its small coloured icon: the main one. */
+    heading: book(f.semiBold, 16, 20),
+    /** The other shelves' headings, a few sizes under Reading now's. */
+    headingSmall: book(f.semiBold, 13, 16),
+    /** The title of the book in the middle of Reading now. */
+    bookTitle: book(f.semiBold, 20, 25),
+    /** The title of the book in the middle of Log's other shelves. */
+    bookTitleSmall: book(f.regular, 17, 21),
     /** The header title of a screen. */
     navTitle: book(f.semiBold, 18, 22),
     /** The running timer. */
@@ -724,6 +730,9 @@ export const sizes = {
   emptyIcon: 64,
   /** An icon at the start of a row. */
   rowIcon: 24,
+  /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */
+  headingIcon: 14,
+  headingIconSmall: 12,
   /** The magnifier in Settings' search field. */
   searchIcon: 20,
   logo: 120,

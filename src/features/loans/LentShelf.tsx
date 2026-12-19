@@ -55,11 +55,12 @@ export function LentShelf() {
     <>
       {shelf.length > 0 ? (
         <View style={styles.band}>
-          <ShelfHeading title={LENT_TITLE} count={shelf.length} />
+          <ShelfHeading shelf="lent" title={LENT_TITLE} count={shelf.length} />
           <BookShelf
             label={LENT_TITLE}
             covers={covers}
             books={shelf}
+            smallCaption
             caption={item => [item.title, captionOf(item.id)]}
             coverLabel={item => `${item.title}, ${captionOf(item.id) ?? ''}`}
             onOpen={(id, from) => {

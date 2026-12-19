@@ -381,7 +381,7 @@ export function LogScreen({ route, navigation }: Props) {
             onLayout={coverTarget.onLayout}
             style={styles.shelfBand}
           >
-            <ShelfHeading title={PILE_TITLES.reading} />
+            <ShelfHeading shelf="reading" title={PILE_TITLES.reading} />
             <BookShelf
               label={PILE_TITLES.reading}
               covers={covers}
@@ -514,6 +514,7 @@ export function LogScreen({ route, navigation }: Props) {
             pile.count > 0 && (
               <View key={pile.status} style={styles.shelfBand}>
                 <ShelfHeading
+                  shelf={pile.status}
                   title={PILE_TITLES[pile.status]}
                   count={pile.count}
                 />
@@ -523,6 +524,7 @@ export function LogScreen({ route, navigation }: Props) {
                   books={pile.shown}
                   onOpen={openBook}
                   onHold={holdBook}
+                  smallCaption
                   caption={item => [item.title, item.author]}
                   end={
                     pile.more > 0
@@ -565,7 +567,7 @@ const useStyles = makeStyles((colors, type) => ({
   flex: { flex: 1 },
   shelfBand: { gap: spacing.xs, marginHorizontal: -spacing.md },
   /** Reading now, from the logo to the bend: the painting lies behind all of it. */
-  readingNow: { gap: spacing.row },
+  readingNow: { gap: spacing.sm },
   /** To the screen's top and edges; it ends where the bend is with View more closed. */
   painting: {
     position: 'absolute',

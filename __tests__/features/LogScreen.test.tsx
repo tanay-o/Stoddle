@@ -672,7 +672,7 @@ describe('Reading now (0.9.2)', () => {
   });
 });
 
-test('each shelf has a heading that stands out, its count quieter', async () => {
+test('Reading now has the main heading; the other shelves’ are smaller, their counts quieter', async () => {
   await renderLog();
   const look = (node: { props: Record<string, unknown> }) =>
     StyleSheet.flatten(node.props.style as StyleProp<TextStyle>);
@@ -682,6 +682,9 @@ test('each shelf has a heading that stands out, its count quieter', async () => 
   expect(
     screen.getByRole('header', { name: 'Want to read · 12' }),
   ).toBeTruthy();
+  expect(
+    look(screen.getByRole('header', { name: 'Want to read · 12' })),
+  ).toMatchObject(type.headingSmall);
   expect(look(screen.getByText(' · 12'))).toMatchObject({
     color: palettes.light.faded,
   });
