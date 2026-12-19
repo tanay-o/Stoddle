@@ -932,7 +932,15 @@ async function newBook(input: BookInput, pageFloor = 0): Promise<LibraryBook> {
  */
 export function pagesNeeded(bookId: string | null | undefined): number {
   const book = useLibrary.getState().books.find(b => b.id === bookId);
-  return book?.totalPages === 0 ? pageOf(book) : 0;
+  return book?.totalPages === 0 ? furthestOf(book) : 0;
+}
+
+/** The furthest page logged in a book, also after its page was moved back (1.1). */
+function furthestOf(book: LibraryBook): number {
+  return furthestLogged(
+    book,
+    sessionsOf(useLibrary.getState().sessions, book.id),
+  );
 }
 
 /** The page a book's log has reached. */
@@ -1065,11 +1073,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   async editBook(id, changes, cover) {
     const book = get().books.find(b => b.id === id);
     if (!book) return { ok: true };
-    const result = editBook(
-      book,
-      changes,
-      furthestLogged(book, sessionsOf(get().sessions, id)),
-    );
+    const result = editBook(book, changes, furthestOf(book));
     if (!result.ok) return result;
     // A new ISBN may be another work: the old ID goes, and the next lookup finds the new one,
     // unless the reader typed an ID too (2026-12-16).
@@ -1423,7 +1427,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     const linked = get().books.find(b => b.id === id);
     if (
       linked?.totalPages === 0 &&
-      circleBook.book.totalPages >= pageOf(linked)
+      circleBook.book.totalPages >= furthestOf(linked)
     )
       await get().setPages(id, circleBook.book.totalPages);
     if (move && linked && linked.status !== 'reading')

@@ -120,6 +120,26 @@ test('a shelf book with no page count takes the one typed', async () => {
   ]);
 });
 
+test('a page count below one logged before the page was moved back is refused', async () => {
+  const id = await shelf({ status: 'reading' });
+  await useLog
+    .getState()
+    .log(id, { startPage: 0, endPage: 500, minutes: 30, source: 'manual' });
+  await library().setPage(id, 100);
+  await library().move(id, 'next');
+  const book = library().books.find(b => b.id === id)!;
+  const cleared = await library().editBook(id, { ...book, totalPages: 0 });
+  expect(cleared.ok).toBe(true);
+  const made = await useCircles.getState().createCircle({
+    name: 'Readers',
+    ...dune,
+    totalPages: 300,
+    libraryBookId: id,
+  });
+  expect(made.ok).toBe(false);
+  expect(library().books.find(b => b.id === id)!.totalPages).toBe(0);
+});
+
 test('a bad ISBN is refused before the circle is made', async () => {
   const make = jest.spyOn(me, 'createCircle');
   expect(
