@@ -25,7 +25,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **The dial's label is clear of your thumb** (user's request): while you hold the dial, the name of what you're pointing at shows above all the gems. On a tab's own gem, such as Scan a book, it shows the tab's name too.
 - **The book scanner tells you what it sees**: a box under the camera says whether it is looking, can't read the barcode yet, has the ISBN, is finding your book, or what went wrong and what to do. The mist behind the dial takes the same colour. Tap to focus, turn on the light, and tap Type it in whenever you like. If Open Library can't be reached you can try again without scanning twice.
 - **New fonts** (1.1, user's request): all text is set in Vollkorn, a warm book serif, a little larger than before. The onboarding titles and the name under Log's logo are in Young Serif instead of blackletter.
-- The logo appears above "You're in." at the end of onboarding.
+- The logo appears in the centre of the page, above "You're in.", at the end of onboarding.
 
 ### Fixed
 - **The demo keeps your yearly goal**: adding it used to change the goal to 24.

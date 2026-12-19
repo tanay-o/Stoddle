@@ -298,7 +298,7 @@ Every screen handles the same five states in the same way:
 - "Continue" starts the mesh with "Starting sync…" and a spinner, then navigates to Done. If the mesh fails: "Sync couldn't start. Check Bluetooth is on, then try again." in the footer.
 
 **Done** (0.10.0)
-- The logo at 120 pt sits above "You're in." and fades in with it (1.1).
+- The logo at 120 pt sits in the exact centre of the page, with "You're in." under it. They fade in together once the card has gone (1.1, user's request, 2026-12-19).
 - Centred `ShareCardView` holds for 400 ms, then scales to 0.2 and slides down toward the dial over `duration.emphasized`, followed by `celebrate('goal')` confetti and haptic and "You're in." in `ceremony` for 900 ms before entering the app. Under Reduce Motion it only fades.
 
 **Bluetooth denied** (built)
