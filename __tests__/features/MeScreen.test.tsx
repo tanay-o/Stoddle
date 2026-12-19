@@ -147,9 +147,21 @@ test('the About line, the Bloom chip and the three numbers', async () => {
     fireEvent.press(screen.getByRole('button', { name: '145 Bloom' })),
   );
   expect(navigate).toHaveBeenLastCalledWith('Bloom');
-  expect(screen.getByLabelText('3 Books')).toBeTruthy();
-  expect(screen.getByLabelText('1 Finished this year')).toBeTruthy();
-  expect(screen.getByLabelText('1 Reading now')).toBeTruthy();
+  expect(
+    screen.getByLabelText(/^3 Books, 1 Finished this year, 1 Reading now/),
+  ).toBeTruthy();
+});
+
+test('the three numbers open Reading stats (1.1)', async () => {
+  await renderMe();
+  await act(() =>
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: '3 Books, 1 Finished this year, 1 Reading now. Reading stats',
+      }),
+    ),
+  );
+  expect(navigate).toHaveBeenLastCalledWith('ReadingStats');
 });
 
 test('the shelf wheel shows the five piles and your lists; a tap opens a shelf in place (0.11.0)', async () => {

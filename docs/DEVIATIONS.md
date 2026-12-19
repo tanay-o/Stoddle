@@ -643,6 +643,17 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Ancient Greek falls back.** Vollkorn has modern Greek, Cyrillic and Vietnamese, but not ancient Greek's accented letters, which Literata had. Those show in the phone's own font.
 - **Done shows the logo** above "You're in.", fading in with it.
 
+## Reading stats (1.1, user's decisions 2026-12-19)
+
+- **Depth counts timed sessions only** (user's decision). A typed session is stamped when it is saved, so two typed in a row would look like one long sitting. Typed ones still count in Rhythm's days and as points in a book's story.
+- **Twelve weeks for all of Reading stats**, Depth too. The plan gave no period for Depth.
+- **Hours can run late:** a timed session is stamped when it is saved, not when the timer stops.
+- **A day is the day a session ended**, as in the streak. Only the hours are split at midnight.
+- **The finish range passes over weeks without reading**, so a holiday doesn't push it out for ever. It is widened to hold the 14-day pace, so it normally holds the Projected finish tile's date. The two can differ for up to two weeks after a log that went too far, or after you finish a book and start it again: the tile counts that reading, the range doesn't.
+- **Tapping a sitting** isn't in the plan. Without it the marks would show that you felt something, but not what.
+- **Quotes** marked are those saved with a session. Quotes from scanned pages (`book_quotes`) join when the page scanner is merged.
+- **The demo** has Jane Eyre, 16 timed sessions over six weeks. The approved plan said Middlemarch, but at 896 pages its finish is too far off to show the band.
+
 ## Shelf's headings and the dial's label (1.1, user's decisions 2026-12-19)
 
 - **Reading now is the main shelf, and looks it.** The user tried larger headings (21 pt) and a larger book title (26 pt) on a simulator and found both too big. Reading now's heading is now 16 pt semibold (it was 14 pt grey) and its book title 20 pt (was 24). The other shelves are a few sizes smaller: headings 13 pt semibold, book titles 17 pt (were 21). Each heading has a very small icon in its own colour.

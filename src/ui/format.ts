@@ -78,6 +78,14 @@ export function formatTime(at: number): string {
   });
 }
 
+/** An hour of the day, 0 to 23, as "21:00" or "9:00 PM" in the phone's own format. */
+export function formatHour(hour: number): string {
+  return new Date(2026, 0, 1, hour).toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 /** A meetup's day: "Today", "Tomorrow", or "Sat 22 Nov". */
 export function dayLabel(at: number, now: number): string {
   const day = isoFromDate(new Date(at));

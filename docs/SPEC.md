@@ -506,6 +506,19 @@ All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days
 | Most improved | Largest `minutesThisWeek - minutesLastWeek` among visible members |
 | Events attended | Count of `.in` keys for the member in `rsvp` |
 
+Reading stats (1.1, F15) live in `src/domain/readingStats.ts`, as pure functions too. They cover the last 12 weeks, except a book's story, which covers the read you are on.
+
+| Metric | Formula |
+| --- | --- |
+| Sitting | Timed sessions less than 10 minutes apart, joined; a typed session is a sitting of its own |
+| Minutes by weekday | Every session, on the day it ended; the busiest day needs 3 days read |
+| Minutes by hour | Timed sessions, spread back from when they ended; needs 3 |
+| When you read most | The fewest hours in a row, at most 4, that hold half the timed minutes |
+| Usual and longest sitting | Median (needs 3) and maximum of timed sittings |
+| Pages an hour by length | Median over timed sittings of 5 minutes or more: short under 20, medium 20 to 45, long over 45; each needs 3 |
+| This read | Sessions after the last finish. A stopped and resumed book is one read |
+| Finish range | What is left at the pace of the fastest and slowest of the last four 7-day blocks with reading, at least 2, widened to hold the 14-day pace. Pages past the current page don't count |
+
 Leaderboard (`ranking.ts`): input is a list of `{ address, name, value }`; sort by `value` descending, then `address` ascending; equal values share a rank number (1, 2, 2, 4).
 
 ISO week keys (`week.ts`): `YYYY-Www`, computed in the device time zone. The same session may land in different weeks on devices in different time zones; that is accepted, because each member's own device writes their rollup.

@@ -20,7 +20,7 @@ const booksText = (count: number) =>
   count === 1 ? '1 book' : `${count} books`;
 
 /** A titled grid: tiles two to a row, a wide tile on a row of its own. */
-function Grid({ title, rows }: { title: string; rows: ReactNode[] }) {
+export function Grid({ title, rows }: { title: string; rows: ReactNode[] }) {
   const styles = useStyles();
   return (
     <View style={styles.grid}>

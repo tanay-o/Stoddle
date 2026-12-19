@@ -29,7 +29,7 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 Book covers (`BookCover`, `BindingFill`, `CoverGlow`, `Foil`), people (`Avatar`), lists and forms
 (`Group`/`Row`, `FormRows`, `SegmentedControl`, `Chips`, `WheelPicker`, `StarRating`),
 prompts and sheets (`ActionSheet`, `GrowSheet`, `TextPrompt`, `NumberPrompt`), and the rest:
-`Button`, `Badge`, `EmptyState`, `Skeleton`, `ProgressBar`, `Marquee`, `DateTile`, `WeeklyChart`,
+`Button`, `Badge`, `EmptyState`, `Skeleton`, `ProgressBar`, `Marquee`, `DateTile`, `BarChart` (minutes as bars) and `WeeklyChart` on it,
 `StatusLine`, `icons.tsx` (24-box stroke icons; add new ones with `Icon`), `TabIcons.tsx`,
 `measure.ts`, `dialInset.ts` (space for the floating dial), `DialMist.tsx` (the mist behind it, a Skia shader in `mistShader.ts` coloured by its `tone`, with an optional capsule above the dial) with `mistScroll.ts`, `navigation.ts`, `format.ts`,
 `PageScroll.tsx` (use it, not `ScrollView`, on a screen under a see-through header: Android needs the room added).

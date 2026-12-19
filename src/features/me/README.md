@@ -5,7 +5,8 @@ The Me tab.
 - `MeScreen.tsx`: your profile page (0.10.0). `ProfileSwitcher.tsx` picks among up to five profiles;
   gear at the top right → Settings; your picture large in the middle; your name edited in place
   (`changeMyName`); About; the Bloom chip; `What others see` & `Friends` rows; optional profile
-  suggestion (`useProfileSuggestion.ts`); three numbers and the insights from `domain/meStats.ts`;
+  suggestion (`useProfileSuggestion.ts`); three numbers, which open `ReadingStatsScreen.tsx` (1.1: Rhythm and Depth, from
+  `domain/readingStats.ts`), and the insights from `domain/meStats.ts`;
   the shelf wheel (`ListWheel.tsx`) of piles and lists, which open in Log's `Pile` screen.
 - `SettingsScreen.tsx` (route `Settings`, 2026-12-01, laid out like iPhone Settings): search
   (`domain/settingsSearch.ts`: add every new setting there), the profile card, six categories, the
