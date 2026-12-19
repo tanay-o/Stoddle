@@ -327,7 +327,7 @@ export function planMerge(
 
   // Your page stays the furthest of the two. A read already finished says nothing of the page you
   // are on in this one.
-  const pageIn = (b: LibraryBook) => bookPage(b, sessionsFor(b.id));
+  const pageIn = (copy: LibraryBook) => bookPage(copy, sessionsFor(copy.id));
   const page =
     current.status !== 'finished' && past.status === 'finished'
       ? pageIn(current)

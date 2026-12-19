@@ -101,6 +101,20 @@ export const useLogDraft = create<LogDraftState>()(() => ({
   },
 }));
 
+/**
+ * Two copies of a book became one (1.1): a session being logged for the one that went, open,
+ * waiting or still to be saved, goes on for the other.
+ */
+export async function moveDraft(from: string, to: string): Promise<void> {
+  const { open } = useLogPage.getState();
+  // The same `at`, so the open page keeps what was typed.
+  if (open?.bookId === from)
+    useLogPage.setState({ open: { ...open, bookId: to } });
+  if (pending?.bookId === from) pending = { ...pending, bookId: to };
+  const saved = parseDraft(await kvGet(await services().db, KV_LOG_DRAFT));
+  if (saved?.bookId === from) await write({ ...saved, bookId: to });
+}
+
 /** Writes a waiting draft when the app goes to the background. */
 export function attachLogDraft(): () => void {
   const subscription = AppState.addEventListener('change', state => {
