@@ -49,8 +49,6 @@ import Animated, {
   ReduceMotion,
   interpolate,
   interpolateColor,
-  FadeIn,
-  FadeOut,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -124,6 +122,7 @@ import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
 import { DialBloomFace } from './DialBloomFace';
+import { DialReadout } from './DialReadout';
 import { useBloomSignal } from './useBloomSignal';
 import { useSubGemDwell } from './useSubGemDwell';
 import { MistCapsule } from './MistCapsule';
@@ -366,6 +365,9 @@ export function NavDial({
   const newGem = names.find(name => fresh.includes(name)) ?? null;
   const bottom = dialBottom(insets.bottom);
   const centreFromBottom = bottom + DIAL / 2;
+  // Over the outer ring whether or not it is out, so the name never jumps or goes under the hand.
+  const readoutBottom =
+    centreFromBottom + outerRadius + (OPTION * LIT_SCALE) / 2 + spacing.sm;
 
   // A screen's own gems (the book view's + / Edit / Move) rest round the dial; holding it or
   // opening it swaps them for the tabs. They travel out of the centre when a screen sets them and
@@ -1063,14 +1065,14 @@ export function NavDial({
   const closedDot =
     names.some((name, i) => i !== current && badges[name]) ||
     (!restingShown && gemCounts(page) > 0);
-  const readout =
-    lit >= OUTER
-      ? outerPage?.gems[lit - OUTER]?.label ?? tabLabel(currentName)
-      : lit >= 0
-      ? tabLabel(names[lit])
-      : introNote && newGem
+  /** The gem under the thumb on the outer ring, and the tab it belongs to: the ring's own. */
+  const litGem =
+    lit >= OUTER ? outerPage?.gems[lit - OUTER]?.label ?? null : null;
+  const litTab = lit >= 0 && lit < OUTER ? lit : outerTab ?? -1;
+  const readoutTab =
+    litTab < 0 && introNote && newGem
       ? `New on your dial: ${tabLabel(newGem)}`
-      : tabLabel(currentName);
+      : tabLabel(names[litTab] ?? currentName);
   const open = mode !== 'closed';
 
   // A number shows once: on the tab, or on the gem under it that holds it while that gem shows.
@@ -1178,20 +1180,12 @@ export function NavDial({
         pointerEvents="none"
         style={[
           styles.readoutPlace,
-          { bottom: bottom + DIAL + spacing.md },
+          { bottom: readoutBottom },
           faceOff,
         ]}
+        testID="nav-dial-readout"
       >
-        {/* Keyed by its words, so one name cross-fades into the next in the same spot. */}
-        <Animated.Text
-          key={readout}
-          entering={FadeIn.duration(duration.quick)}
-          exiting={FadeOut.duration(duration.quick)}
-          accessible={false}
-          style={styles.readout}
-        >
-          {readout}
-        </Animated.Text>
+        <DialReadout tab={readoutTab} gem={litGem} />
       </Animated.View>
 
       {names.map((name, index) => (
@@ -1966,7 +1960,7 @@ const rimStyle: ViewStyle = {
   left: DIAL / 2 - RIBBON.width / 2,
 };
 
-const useStyles = makeStyles((colors, type) => ({
+const useStyles = makeStyles(colors => ({
   scrim: { backgroundColor: colors.dim },
   track: { position: 'absolute' },
   glow: {
@@ -1975,22 +1969,7 @@ const useStyles = makeStyles((colors, type) => ({
     height: GLOW,
     top: (DIAL - GLOW) / 2,
   },
-  /** One line tall; the two names of a cross-fade share its bottom edge. */
-  readoutPlace: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: type.title3.lineHeight,
-  },
-  readout: {
-    ...type.title3,
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    textAlign: 'center',
-    color: colors.onDim,
-  },
+  readoutPlace: { position: 'absolute', left: 0, right: 0 },
   gemGlow: {
     position: 'absolute',
     width: GEM_GLOW,
