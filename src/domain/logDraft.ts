@@ -9,6 +9,12 @@ export type LogTab = 'words' | 'quotes' | 'notes';
 
 const TABS: readonly LogTab[] = ['words', 'quotes', 'notes'];
 
+/**
+ * What you said when logging a book on Finished (1.1): you are reading it again, or it stays on
+ * Finished and only the session is kept.
+ */
+export type FinishedAnswer = 'reread' | 'keep';
+
 export interface LogDraft {
   v: 1;
   bookId: string;
@@ -19,6 +25,8 @@ export interface LogDraft {
   quotePage: string;
   thought: string;
   tab: LogTab;
+  /** Only for a book that was on Finished. */
+  finished?: FinishedAnswer;
 }
 
 const NUMBERS = ['startPage', 'endPage', 'minutes'] as const;
@@ -49,5 +57,8 @@ export function parseDraft(raw: string | null): LogDraft | null {
     quotePage: draft.quotePage as string,
     thought: draft.thought as string,
     tab: draft.tab as LogTab,
+    ...(draft.finished === 'reread' || draft.finished === 'keep'
+      ? { finished: draft.finished }
+      : {}),
   };
 }

@@ -617,3 +617,10 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Circles** get the page in `now.page`, which may now go down. There is no new field, so older versions read it. The spoiler guard follows it.
 - **No Bloom** for moving the page: milestones still count sessions only.
 - **The page count** still can't go below the furthest page logged, so old sessions stay valid.
+
+## Log reading from any pile (user's decision 2026-12-18)
+
+- **The gem shows on every pile** (F13; before, only on Reading now). Log reading says "Saving moves this book to Reading now." over the disc, so the move is never a surprise. Nothing moves until Done, and a session that can't be saved moves nothing.
+- **A finished book asks first**, "Reading it again?", before the page opens, because the answer decides where it starts. **Read Again** starts at page 0 and moves the book on Done, as Read It Again does; its earlier dates and rating stay. **Keep on Finished** saves the session and leaves the book, for one you forgot to log. It starts at page 0 too, as a finished book sits on its last page, where the disc can't turn.
+- **The move comes before the session**, since a re-read's page counts only the sessions logged after it went back to 0.
+- The answer is kept in the waiting log's draft (`finished`), which older drafts don't have.

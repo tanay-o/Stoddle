@@ -21,6 +21,7 @@ import { useIdentity } from '../../src/stores/identity';
 import {
   adoptCircleReading,
   importCircleBooks,
+  pageOf,
   saveSession,
   useLibrary,
 } from '../../src/stores/library';
@@ -590,6 +591,27 @@ describe('the library', () => {
       page: 0,
       sessions: [{ endPage: 80 }],
     });
+  });
+
+  test('a session logged as a re-read begins counts from page 0 (1.1)', async () => {
+    await log().log(bookId, manual(0, 80, 30));
+    await library().finish(bookId, { rating: 4, review: null });
+    const finishedAt = library().books.find(b => b.id === bookId)?.finishedAt;
+    // What Log reading does on Done: the move, then the session.
+    await library().move(bookId, 'reading');
+    await new Promise<void>(next => setTimeout(next, 2));
+    await log().log(bookId, manual(0, 12, 10));
+    expect(pageOf(library().books.find(b => b.id === bookId)!)).toBe(12);
+    expect(library().reads.filter(r => r.bookId === bookId)).toEqual([
+      expect.objectContaining({ finishedAt, rating: 4 }),
+    ]);
+  });
+
+  test('a session logged on a finished book leaves it finished (1.1)', async () => {
+    await library().finish(bookId, { rating: 4, review: null });
+    const before = library().books.find(b => b.id === bookId);
+    await log().log(bookId, manual(0, 12, 10));
+    expect(library().books.find(b => b.id === bookId)).toEqual(before);
   });
 
   test('finishing a re-read keeps the first read and its rating', async () => {
