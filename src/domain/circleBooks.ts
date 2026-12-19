@@ -16,7 +16,7 @@ import {
   WEEKS_COLLECTION,
 } from './docs';
 import { asJson, collection, isObject, unwrap } from './docJson';
-import { normalise } from './importCsv';
+import { isbnOfImport, normalise } from './importCsv';
 import { toIsbn13 } from './isbn';
 import type { MemberLog } from './stats';
 import type { BookMeta } from './types';
@@ -223,6 +223,118 @@ export function matchLibraryBook<
   const same = found.find(b => b.totalPages === circleBook.totalPages);
   if (same) return { kind: 'same', book: same };
   return found[0] ? { kind: 'ask', book: found[0] } : null;
+}
+
+/** What tells two shelf books apart. */
+export interface ShelfCopy {
+  id: string;
+  isbn: string | null;
+  /** An imported book's ISBN sits here: see `isbnOfImport`. */
+  importKey?: string | null;
+  title: string;
+  author: string;
+  totalPages: number;
+}
+
+/** The title and author as compared, whatever their case, accents and punctuation; null without a title. */
+function titleKey(book: { title: string; author: string }): string | null {
+  const title = normalise(book.title);
+  return title === '' ? null : `${title}|${normalise(book.author)}`;
+}
+
+/** Every ISBN a copy is known by: its own, and the one its import gave. */
+function isbnsOf(book: Pick<ShelfCopy, 'isbn' | 'importKey'>): string[] {
+  return [
+    book.isbn ? toIsbn13(book.isbn) : null,
+    isbnOfImport({ importKey: book.importKey ?? null }),
+  ].filter((isbn): isbn is string => isbn !== null);
+}
+
+const otherEdition = (a: string | null, b: string | null): boolean =>
+  a !== null && b !== null && toIsbn13(a) !== toIsbn13(b);
+
+/**
+ * Two shelf books that are one (1.1): the same ISBN, else the same title and author, whatever
+ * their page counts. Two copies with ISBNs of their own that differ are two editions, and stay two
+ * books. An import's ISBN can match but never tells copies apart: it needn't be the edition held.
+ */
+export function sameShelfBook(a: ShelfCopy, b: ShelfCopy): boolean {
+  if (otherEdition(a.isbn, b.isbn)) return false;
+  const isbns = isbnsOf(b);
+  if (isbnsOf(a).some(isbn => isbns.includes(isbn))) return true;
+  const title = titleKey(a);
+  return title !== null && title === titleKey(b);
+}
+
+/** Names a pair of books whichever comes first, so Keep Both is remembered for it. */
+export function pairKey(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+/**
+ * The books on the shelf twice, to offer merging (1.1): pairs that `sameShelfBook` says are one,
+ * in shelf order. Left out: pairs the reader kept (`kept`, by `pairKey`), two copies that both
+ * have an open loan (`onLoan`), and two linked to the same circle, which can't become one.
+ */
+export function doubledBooks<B extends ShelfCopy>(
+  books: B[],
+  {
+    links,
+    onLoan,
+    kept,
+  }: {
+    links: { bookId: string; circleId: string }[];
+    onLoan: ReadonlySet<string>;
+    kept: ReadonlySet<string>;
+  },
+): [B, B][] {
+  const circles = new Map<string, Set<string>>();
+  for (const { bookId, circleId } of links)
+    circles.set(bookId, (circles.get(bookId) ?? new Set()).add(circleId));
+  const sharesCircle = (a: string, b: string) =>
+    [...(circles.get(a) ?? [])].some(id => circles.get(b)?.has(id));
+
+  const pairs: [B, B][] = [];
+  // Only books that share a title or an ISBN are compared, so a long shelf stays quick.
+  const seen = new Map<string, B[]>();
+  for (const book of books) {
+    const title = titleKey(book);
+    const keys = [...isbnsOf(book), ...(title === null ? [] : [`t:${title}`])];
+    const before = new Set(keys.flatMap(key => seen.get(key) ?? []));
+    for (const other of before)
+      if (
+        sameShelfBook(other, book) &&
+        !kept.has(pairKey(other.id, book.id)) &&
+        !(onLoan.has(other.id) && onLoan.has(book.id)) &&
+        !sharesCircle(other.id, book.id)
+      )
+        pairs.push([other, book]);
+    for (const key of new Set(keys))
+      seen.set(key, [...(seen.get(key) ?? []), book]);
+  }
+  return pairs;
+}
+
+/**
+ * Your copy of a book you are about to add (1.1). `same`: the same ISBN, or the same title, author
+ * and page count. `ask`: the page counts differ, or your copy is another edition. Null: you don't
+ * have it.
+ */
+export function copyOnShelf<B extends ShelfCopy>(
+  books: B[],
+  input: { title: string; author: string; isbn?: string; totalPages: number },
+): ShelfMatch<B> | null {
+  const isbn = input.isbn ? toIsbn13(input.isbn) : null;
+  const byIsbn =
+    isbn === null ? undefined : books.find(b => isbnsOf(b).includes(isbn));
+  if (byIsbn) return { kind: 'same', book: byIsbn };
+  const title = titleKey(input);
+  const titled = books.filter(b => title !== null && titleKey(b) === title);
+  const mine = titled.filter(b => !otherEdition(b.isbn, isbn));
+  const same = mine.find(b => b.totalPages === input.totalPages);
+  if (same) return { kind: 'same', book: same };
+  const ask = mine[0] ?? titled[0];
+  return ask ? { kind: 'ask', book: ask } : null;
 }
 
 /** You read a circle book: you have logged in it, or have a page in it. */

@@ -21,9 +21,12 @@ import {
   KV_DEMO_SHELF_CIRCLE,
   KV_DEMO_PAGE_BACK,
   KV_DEMO_STATS,
+  KV_DEMO_DOUBLE,
 } from '../../src/stores/demo';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
 import { demoLibrary } from '../../src/domain/demo';
+import { putCover } from '../../src/data/library';
+import { doubledBooks } from '../../src/domain/circleBooks';
 import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
 import { parseDraft } from '../../src/domain/logDraft';
@@ -465,4 +468,40 @@ test('your own Jane Eyre gets no made-up reading (1.1)', async () => {
   const { books, sessions } = useLibrary.getState();
   expect(books.filter(b => b.title === 'Jane Eyre')).toHaveLength(1);
   expect(sessions.filter(s => s.bookId === mine.id)).toEqual([]);
+});
+
+test('a book is on the shelf twice, with one cover and its own page count, also where the demo ran before', async () => {
+  await addDemoCircles();
+  const copies = () =>
+    useLibrary
+      .getState()
+      .books.filter(b => b.title === 'The Left Hand of Darkness');
+  expect(copies()).toHaveLength(2);
+  const [first, second] = copies();
+  const { links, sessions } = useLibrary.getState();
+  expect(first!.totalPages).not.toBe(second!.totalPages);
+  expect(
+    doubledBooks(useLibrary.getState().books, {
+      links,
+      onLoan: new Set(),
+      kept: new Set(),
+    }),
+  ).toHaveLength(1);
+  // The one typed in has reading of its own; the other is the circle's.
+  const typed = copies().find(b => !links.some(l => l.bookId === b.id))!;
+  expect(sessions.some(s => s.bookId === typed.id)).toBe(true);
+
+  // A phone that ran the demo before this: one copy, and no mark.
+  const original = copies().find(b => b.id !== typed.id)!;
+  await useLibrary.getState().remove(typed.id);
+  await putCover(db, original.id, 'data:cover');
+  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_DOUBLE]);
+  expect(await demoMessagesAdded()).toBe(false);
+  await addDemoMessages();
+  expect(copies()).toHaveLength(2);
+  const { covers } = useLibrary.getState();
+  expect(copies().map(b => covers[b.id])).toEqual(['data:cover', 'data:cover']);
+  // Once only.
+  await addDemoMessages();
+  expect(copies()).toHaveLength(2);
 });

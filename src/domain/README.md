@@ -9,6 +9,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
 
 - **Library and reading:** `library.ts` (books, piles, sessions, reads, finishes, and `bookPage`, the page you are on), `stats.ts` and
   `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `readingStats.ts` (1.1: Rhythm, Depth, a book's story and when you may finish), `lists.ts` (your own lists),
+  `mergeBooks.ts` (1.1: two copies of a book made one; what counts as two is in `circleBooks.ts`),
   `lastRead.ts`, `sessionNotes.ts`, `minuteOptions.ts`, `importCsv.ts` (Goodreads and StoryGraph;
   `planImport` matches books already here and fills only what they lack, 2026-12-16),
   `importAny.ts` (2026-12-15: books from any file, and merging several), `xlsxRows.ts` and

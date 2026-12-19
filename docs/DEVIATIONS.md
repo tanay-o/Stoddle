@@ -633,7 +633,21 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Adding a book to a circle** links a book picked from the shelf at once, but moves it to Reading now only when its start date is today or earlier. A typed book still touches nothing until "I'm reading this".
 - **What travels:** a new circle's book now carries its ISBN in `meta.book`, as Edit book already wrote it, so 1.0.0 phones read it. Which library book it is (`libraryBookId`) never leaves the phone. As with any linked book, the sessions the circle still keeps are sent to it, without notes; the form says so.
 - **The demo** always makes its own books, so its made-up reading can't land on a reader's own copy.
-- Copies already doubled on testers' shelves are left alone.
+- Copies already doubled can be merged since 2026-12-19: see Doubled books.
+
+## Doubled books (1.1, user's decisions 2026-12-19)
+
+- **Why:** #41 stopped circles from doubling a book, but adding one by hand or by scan never looked for your copy, and the doubles already there stayed.
+- **Adding a book you have** offers your copy (`copyOnShelf`). The same ISBN, or the same title, author and page count, is a sure match: Open My Copy, or Cancel. When the page counts differ, or your copy is another edition, it asks, and Add as a New Book stays. Your copy gains only what it lacked: the scanned ISBN (and it becomes owned), the page count, the cover.
+- **Existing doubles are merged only when the reader says so.** Shelf shows one double at a time. Keep Both is remembered by the two book ids (`kv`, `shelf.doubles_kept`).
+- **What counts as a double** (`sameShelfBook`): the same ISBN, or the same title and author, also when the page counts differ, since a book typed in by hand rarely has the scanned copy's count. Two copies with different ISBNs of their own are two editions and are never offered. An import's ISBN can match a copy but never tells two apart: it needn't be the edition held.
+- **Not offered:** two copies that both have an open loan, or that are both linked to one circle. Neither can become one book without dropping something.
+- **Only the book becomes one** (`planMerge`; the user's decision, in place of asking which rating to keep): nothing is chosen between. Every quote and word stays, and every session, one logged in both once. A second finish becomes an earlier read with its own rating and review, also when both are from the same day but say different things. Where the other copy has no finish date, its rating and review are added to the book's review, so no date is made up. A cover that differs is kept as an unlocked one. When one copy is finished and the other is being read, the page is the new read's.
+- **Bloom is never paid twice.** It is paid by book id, so a merge writes rows of 0 Bloom for what either copy was paid for. The balance doesn't change.
+- **All or nothing:** one transaction, in Bloom's write queue. It can't be undone, and the sheet says so.
+- **Circles** linked to either copy get the merged sessions, without notes; the sheet names them. Nothing new is sent, and phones on 1.0.0 read it.
+- **The Lent shelf** still shows a lent book a second time, by the user's choice.
+- Quotes kept on their own (`book_quotes`, migration 031) move with the rest. The "every table" test in `__tests__/data/mergeBooks.test.ts` fails when a new table that points at a book is left out.
 
 ## Locking never stops the timer, and many quotes a session (1.1, 2026-12-19)
 

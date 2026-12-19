@@ -242,6 +242,11 @@ export const useLog = create<LogState>()((set, get) => ({
   },
 }));
 
+/** Two copies of a book became one (1.1): a timer on the one that went runs on for the other. */
+export function moveTimer(from: string, to: string): void {
+  update(timer => (timer.bookId === from ? { ...timer, bookId: to } : timer));
+}
+
 /** Follows the library, so a 0.8 timer finds its book once the import has run. */
 export function attachLog(): void {
   useLibrary.subscribe((state, previous) => {

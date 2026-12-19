@@ -58,6 +58,7 @@ import { LentShelf } from '../loans/LentShelf';
 import { useMissingCovers } from './useMissingCovers';
 import { BookShelf } from './BookShelf';
 import { BookTiles } from './BookTiles';
+import { DoubledBook } from './DoubledBook';
 import { LogoEgg } from './LogoEgg';
 import { BookStatsGrid, ReadingStatsGrid } from './StatGrids';
 import { SessionHistory } from './SessionHistory';
@@ -508,6 +509,8 @@ export function LogScreen({ route, navigation }: Props) {
 
           <ShelfBend />
         </View>
+
+        <DoubledBook />
 
         {piles.map(
           pile =>

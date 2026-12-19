@@ -51,3 +51,5 @@ in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem'
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
 
 1.1: `ShelfList.tsx` is a searchable list of library books to choose one from, shared by Lend and the circle forms.
+`DoubledBook.tsx` is Shelf's row for a book that is there twice, with its sheets (rules in
+`domain/mergeBooks.ts`, the merge in `stores/doubles.ts`). `AddBookScreen` offers your own copy before adding another.

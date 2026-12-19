@@ -9,7 +9,7 @@ import {
   setBlocked,
 } from '../data/direct';
 import { upsertFriend } from '../data/friends';
-import { putPageSet, setOlWork } from '../data/library';
+import { putCover, putPageSet, setOlWork } from '../data/library';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
@@ -29,7 +29,7 @@ import {
   demoShelfCircle,
   demoStatsBook,
 } from '../domain/demo';
-import { hasNotes } from '../domain/sessionNotes';
+import { NO_NOTES, hasNotes } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
 import { UNLOCK_COST } from '../domain/bloom';
 import { readNumberOf } from '../domain/unlocks';
@@ -93,6 +93,8 @@ export const KV_DEMO_PAGE_BACK = 'demo_page_back_added';
 
 /** Jane Eyre with weeks of timed reading, for Reading stats (1.1), on every phone once. */
 export const KV_DEMO_STATS = 'demo_stats_added';
+/** The Left Hand of Darkness on the shelf twice, to merge (1.1), on every phone once. */
+export const KV_DEMO_DOUBLE = 'demo_double_added';
 
 export async function demoMessagesAdded(): Promise<boolean> {
   return (
@@ -104,7 +106,8 @@ export async function demoMessagesAdded(): Promise<boolean> {
     (await marked(KV_DEMO_OL_WORKS)) &&
     (await marked(KV_DEMO_SHELF_CIRCLE)) &&
     (await marked(KV_DEMO_PAGE_BACK)) &&
-    (await marked(KV_DEMO_STATS))
+    (await marked(KV_DEMO_STATS)) &&
+    (await marked(KV_DEMO_DOUBLE))
   );
 }
 
@@ -295,6 +298,7 @@ async function makeAllMessages(now: number): Promise<void> {
   await makeDemoShelfCircle(now);
   await makeDemoPageBack(now);
   await makeDemoStats(now);
+  await makeDemoDouble(now);
 }
 
 /**
@@ -319,6 +323,46 @@ async function makeDemoStats(now: number): Promise<void> {
         .log(made.id, { ...pages, source: 'timer', notes }, endedAt);
   }
   await kvSet(await services().db, KV_DEMO_STATS, String(now));
+}
+
+/**
+ * The Left Hand of Darkness typed in a second time, with another page count and a session of its
+ * own (1.1): Shelf offers to merge it with the copy a circle reads. It wears the same cover. Only
+ * while the book is there once.
+ */
+async function makeDemoDouble(now: number): Promise<void> {
+  if (await marked(KV_DEMO_DOUBLE)) return;
+  const db = await services().db;
+  await useLibrary.getState().refresh();
+  const { books, covers, selectedId, select } = useLibrary.getState();
+  const copies = books.filter(b => b.title === 'The Left Hand of Darkness');
+  const book = copies[0];
+  if (book && copies.length === 1) {
+    const added = await useLibrary.getState().addBook({
+      title: book.title,
+      author: book.author,
+      totalPages: book.totalPages + 16,
+      status: 'reading',
+    });
+    if (!added.ok) throw new Error(added.errors.join(', '));
+    if (book.olWork) await setOlWork(db, added.id, book.olWork, true);
+    const cover = covers[book.id];
+    if (cover) await putCover(db, added.id, cover);
+    await useLog.getState().log(
+      added.id,
+      {
+        startPage: 0,
+        endPage: 24,
+        minutes: 35,
+        source: 'manual',
+        notes: { ...NO_NOTES, note: 'The ice, and the two of them on it.' },
+      },
+      now - 30 * 3_600_000,
+    );
+    // The shelf stays on the book it was on.
+    if (selectedId) select(selectedId);
+  }
+  await kvSet(db, KV_DEMO_DOUBLE, String(now));
 }
 
 /** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */

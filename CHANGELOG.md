@@ -10,6 +10,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Change Page…** (tester's report): a book's Edit menu now sets the page you're on, forward or back. Your logged sessions stay as they are.
 - **Log reading from any book** (user's request): the **Log reading** gem now shows in every book's view, not only for books on Reading now. Saving moves the book to Reading now, and the page says so first. A finished book asks whether you're reading it again: **Read Again** starts at page 0 and keeps your earlier dates and rating, and **Keep on Finished** saves only the session.
 - **History in the book view**: every session you logged for the book, at the foot of its page. Tap one to change or delete it.
+- **Merge a book that's on your shelf twice** (tester feedback): Shelf says so under Reading now. One book stays, with everything from both: sessions, dates, ratings, reviews, quotes, words and covers. Keep Both if they really are two books.
+- **Adding a book you already have** now opens your own copy instead of making a second one. If the page count differs, or it's another edition, Stoddle asks.
 - **Many quotes in one session** (user's request): on Log reading, type a quote and tap Enter or **Add quote**. It is kept with the book and the field is ready for the next one.
 - **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
@@ -27,7 +29,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Read It Again starts at page 0**, instead of the last page, where nothing more could be logged. The first read's sessions, dates and rating stay.
 - **Scanning a book with more than one barcode**: the scanner looks for the ISBN among every barcode in view and ignores the price and shop ones. It used to look only at the first.
 - **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
-- **A circle's book no longer appears on your shelf twice.** A book you type in, or start with "I'm reading this", uses your own copy when the ISBN, or the title and author, and the page count match. When only the page count differs, Stoddle asks if it's the book on your shelf. Copies already doubled are left as they are.
+- **A circle's book no longer appears on your shelf twice.** A book you type in, or start with "I'm reading this", uses your own copy when the ISBN, or the title and author, and the page count match. When only the page count differs, Stoddle asks if it's the book on your shelf. Copies already on your shelf twice can be merged: see Added.
+- **Sheets with a lot of text scroll** instead of running off the top of the screen at large text sizes.
 - A book on Finished isn't moved without asking: making a circle with it asks if you're reading it again, and your earlier dates and rating are kept.
 
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)
