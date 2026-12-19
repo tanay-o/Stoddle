@@ -2,6 +2,7 @@
 /** What a profile holds: the symbol and colour others see, and one line About. */
 import type { BindingName } from './bindings';
 import { isBindingName } from './bindings';
+import { singleEmoji } from './emoji';
 
 /**
  * The ten profile emojis (0.11.1, the user's pick), in the order the pickers show them. Each
@@ -21,6 +22,13 @@ export const SYMBOLS = [
 ] as const;
 
 export type SymbolName = (typeof SYMBOLS)[number];
+
+/**
+ * A profile's emoji: one of the ten by its name, or since 1.1 any other single emoji as itself.
+ * A phone with an older version doesn't know the second kind and shows initials.
+ */
+export type ProfileSymbol = SymbolName | (string & {});
+
 /** Each name's emoji. */
 export const EMOJI: Record<SymbolName, string> = {
   book: '📚',
@@ -65,16 +73,39 @@ const OLD_SYMBOLS: Record<string, SymbolName> = {
   flower: 'blossom',
 };
 
-/** A name this version knows, an older symbol's emoji, or null. */
-export function toSymbolName(value: unknown): SymbolName | null {
+/** A name this version knows, an older symbol's emoji, any single emoji, or null. */
+export function toSymbol(value: unknown): ProfileSymbol | null {
   if (isSymbolName(value)) return value;
-  return typeof value === 'string' ? OLD_SYMBOLS[value] ?? null : null;
+  if (typeof value !== 'string') return null;
+  if (Object.hasOwn(OLD_SYMBOLS, value)) return OLD_SYMBOLS[value]!;
+  const emoji = singleEmoji(value);
+  return SYMBOLS.find(name => EMOJI[name] === emoji) ?? emoji;
+}
+
+/** The emoji to draw. */
+export const emojiOf = (symbol: ProfileSymbol): string =>
+  isSymbolName(symbol) ? EMOJI[symbol] : symbol;
+
+/** What a screen reader says: it names the reader's own emoji itself. */
+export const emojiLabel = (symbol: ProfileSymbol): string =>
+  isSymbolName(symbol) ? EMOJI_LABELS[symbol] : symbol;
+
+/** As many of the reader's own emoji are kept in the picker. */
+export const OWN_EMOJI_MAX = 12;
+
+/** The picker's own emoji with one more, newest last; the oldest makes room. */
+export function withOwnEmoji(
+  own: ProfileSymbol[],
+  symbol: ProfileSymbol,
+): ProfileSymbol[] {
+  if (isSymbolName(symbol) || own.includes(symbol)) return own;
+  return [...own, symbol].slice(-OWN_EMOJI_MAX);
 }
 
 export type PictureKind = 'initials' | 'symbol';
 
 export interface ProfileLook {
-  symbol: SymbolName | null;
+  symbol: ProfileSymbol | null;
   colour: BindingName | null;
 }
 
@@ -93,7 +124,7 @@ export function isPictureKind(value: unknown): value is PictureKind {
 /** Names this phone does not know (from a newer app, say) become none: the reader falls back to initials. */
 export function parseLook(symbol: unknown, colour: unknown): ProfileLook {
   return {
-    symbol: toSymbolName(symbol),
+    symbol: toSymbol(symbol),
     colour: isBindingName(colour) ? colour : null,
   };
 }

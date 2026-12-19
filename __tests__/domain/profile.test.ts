@@ -4,7 +4,10 @@ import {
   EMOJI,
   SYMBOLS,
   cleanAbout,
+  emojiOf,
+  OWN_EMOJI_MAX,
   parseLook,
+  withOwnEmoji,
 } from '../../src/domain/profile';
 
 test('ten emojis, each drawn by its name', () => {
@@ -48,4 +51,23 @@ test('cleanAbout does not split an emoji', () => {
   const text = '😀'.repeat(81);
   expect(Array.from(cleanAbout(text))).toHaveLength(80);
   expect(cleanAbout(text)).toBe('😀'.repeat(80));
+});
+
+test('any single emoji is kept as itself, and one of the ten by its name (1.1)', () => {
+  expect(parseLook('🌻', 'plum').symbol).toBe('🌻');
+  expect(emojiOf('🌻')).toBe('🌻');
+  expect(parseLook('🦉', 'plum').symbol).toBe('owl');
+  expect(emojiOf('owl')).toBe('🦉');
+  expect(parseLook('🌻🌻', 'plum').symbol).toBeNull();
+  expect(parseLook('constructor', 'plum').symbol).toBeNull();
+});
+
+test('the picker keeps your own emoji once each, the newest of them', () => {
+  expect(withOwnEmoji(['🌻'], '🌻')).toEqual(['🌻']);
+  expect(withOwnEmoji(['🌻'], 'owl')).toEqual(['🌻']);
+  expect(withOwnEmoji(['🌻'], '🐝')).toEqual(['🌻', '🐝']);
+  const full = Array.from({ length: OWN_EMOJI_MAX }, (_, i) =>
+    String.fromCodePoint(0x1f600 + i),
+  );
+  expect(withOwnEmoji(full, '🐝')).toEqual([...full.slice(1), '🐝']);
 });

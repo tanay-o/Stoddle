@@ -6,14 +6,20 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { BINDING_NAMES } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
-import { EMOJI_LABELS, SYMBOLS } from '../../domain/profile';
-import type { SymbolName } from '../../domain/profile';
+import type { ProfileSymbol } from '../../domain/profile';
 import { suggestLooks } from '../../domain/profiles';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { Avatar } from '../../ui/Avatar';
 import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
-import { bindings, makeStyles, sizes, spacing, useColors } from '../../ui/theme';
+import {
+  bindings,
+  makeStyles,
+  sizes,
+  spacing,
+  useColors,
+} from '../../ui/theme';
+import { EmojiPicker } from '../EmojiPicker';
 import type { OnboardingParams } from './OnboardingNavigator';
 import { StepLayout } from './StepLayout';
 
@@ -30,7 +36,7 @@ export function LookScreen({ navigation }: Props) {
   const suggestions = suggestLooks(draft.name, draft.interests, seed);
   const next = () => navigation.navigate('Theme', {});
 
-  function pick(symbol: SymbolName | null, colour: BindingName) {
+  function pick(symbol: ProfileSymbol | null, colour: BindingName) {
     haptics.choose();
     patch({
       symbol,
@@ -62,10 +68,17 @@ export function LookScreen({ navigation }: Props) {
           <Pressable
             key={`${s.symbol}|${s.colour}`}
             accessibilityRole="button"
-            accessibilityLabel={`Suggested look, ${bindings[s.colour].label}${s.symbol ? `, ${s.symbol}` : ''}`}
+            accessibilityLabel={`Suggested look, ${bindings[s.colour].label}${
+              s.symbol ? `, ${s.symbol}` : ''
+            }`}
             onPress={() => pick(s.symbol, s.colour)}
           >
-            <Avatar name={draft.name} seed={draft.handle} size={sizes.avatarLarge} look={s} />
+            <Avatar
+              name={draft.name}
+              seed={draft.handle}
+              size={sizes.avatarLarge}
+              look={s}
+            />
           </Pressable>
         ))}
       </View>
@@ -82,25 +95,11 @@ export function LookScreen({ navigation }: Props) {
       </Pressable>
 
       <Text style={styles.label}>Emoji</Text>
-      <View style={styles.grid}>
-        {SYMBOLS.map(symbol => (
-          <Pressable
-            key={symbol}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: draft.symbol === symbol }}
-            accessibilityLabel={EMOJI_LABELS[symbol]}
-            onPress={() => pick(draft.symbol === symbol ? null : symbol, draft.colour)}
-          >
-            <Avatar
-              name=""
-              seed={draft.handle}
-              size={DISC}
-              look={{ symbol, colour: draft.colour }}
-            />
-            {draft.symbol === symbol && <View style={styles.ring} />}
-          </Pressable>
-        ))}
-      </View>
+      <EmojiPicker
+        symbol={draft.symbol}
+        colour={draft.colour}
+        onPick={symbol => pick(symbol, draft.colour)}
+      />
 
       <Text style={styles.label}>Colour</Text>
       <View style={styles.grid}>
@@ -113,7 +112,9 @@ export function LookScreen({ navigation }: Props) {
             onPress={() => pick(draft.symbol, colour)}
             style={[styles.swatch, { backgroundColor: bindings[colour].light }]}
           >
-            {draft.colour === colour && <CheckIcon color={colors.onBinding} size={18} />}
+            {draft.colour === colour && (
+              <CheckIcon color={colors.onBinding} size={18} />
+            )}
           </Pressable>
         ))}
       </View>
@@ -122,8 +123,16 @@ export function LookScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  preview: { alignItems: 'center', marginTop: spacing.sm, height: sizes.avatarHero },
-  suggestRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.lg },
+  preview: {
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    height: sizes.avatarHero,
+  },
+  suggestRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: spacing.lg,
+  },
   shuffle: { alignSelf: 'center' },
   link: { ...type.body, color: colors.buckram },
   label: { ...type.footnote, color: colors.faded, marginBottom: -spacing.xs },

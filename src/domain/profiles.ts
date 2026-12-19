@@ -6,7 +6,7 @@
  */
 import type { BindingName } from './bindings';
 import { BINDING_NAMES, bindingForSeed } from './bindings';
-import type { PictureKind, SymbolName } from './profile';
+import type { PictureKind, ProfileSymbol, SymbolName } from './profile';
 import { SYMBOLS } from './profile';
 
 export const MAX_PROFILES = 5;
@@ -231,7 +231,7 @@ export interface ReaderProfile {
   handle: string;
   about: string;
   picture: PictureKind;
-  symbol: SymbolName | null;
+  symbol: ProfileSymbol | null;
   colour: BindingName;
   genres: string[];
   formats: Format[];

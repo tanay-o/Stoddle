@@ -4,19 +4,17 @@
  * once through `changeMyProfile`.
  */
 import React, { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { BINDING_NAMES, bindingForSeed } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
-import { EMOJI, EMOJI_LABELS, SYMBOLS } from '../../domain/profile';
 import type { ProfileLook } from '../../domain/profile';
 import { changeMyProfile } from '../../stores/circles';
 import { useIdentity } from '../../stores/identity';
 import { PageScroll } from '../../ui/PageScroll';
 import { Avatar } from '../../ui/Avatar';
 import { useDialInset } from '../../ui/dialInset';
-import { initials } from '../../ui/format';
 import { Group } from '../../ui/Group';
 import { CheckIcon } from '../../ui/icons';
 import {
@@ -26,6 +24,7 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
+import { EmojiPicker } from '../EmojiPicker';
 import type { MeParams } from './MeNavigator';
 
 type Props = NativeStackScreenProps<MeParams, 'Picture'>;
@@ -51,7 +50,6 @@ export function PictureScreen(_props: Props) {
   const seed = address ?? name;
   const look: ProfileLook = { symbol, colour };
   const shown: BindingName = colour ?? bindingForSeed(seed);
-  const disc = bindings[shown].light;
 
   /** The section whose last change didn't save, so the message shows where the tap was. */
   const [failed, setFailed] = useState<Section | null>(null);
@@ -77,33 +75,13 @@ export function PictureScreen(_props: Props) {
       </View>
 
       <Group header="Emoji" {...footer('emoji', PICTURE_FOOTER)}>
-        <View style={styles.grid} accessibilityRole="radiogroup">
-          <Choice
-            label="Initials"
-            picked={symbol === null}
-            onPress={() => save({ look: { symbol: null, colour } }, 'emoji')}
-          >
-            <View style={[styles.disc, { backgroundColor: disc }]}>
-              <Text style={styles.initials}>{initials(name)}</Text>
-            </View>
-          </Choice>
-          {SYMBOLS.map(each => (
-            <Choice
-              key={each}
-              label={EMOJI_LABELS[each]}
-              picked={symbol === each}
-              onPress={() => save({ look: { symbol: each, colour } }, 'emoji')}
-            >
-              <View style={[styles.disc, { backgroundColor: disc }]}>
-                <Text
-                  style={{ fontSize: (TILE - 2 * RING) * 0.5 }}
-                  allowFontScaling={false}
-                >
-                  {EMOJI[each]}
-                </Text>
-              </View>
-            </Choice>
-          ))}
+        <View style={styles.emoji}>
+          <EmojiPicker
+            symbol={symbol}
+            colour={shown}
+            name={name}
+            onPick={each => save({ look: { symbol: each, colour } }, 'emoji')}
+          />
         </View>
       </Group>
 
@@ -157,10 +135,11 @@ function Choice({
   );
 }
 
-const useStyles = makeStyles((colors, type, fonts) => ({
+const useStyles = makeStyles(colors => ({
   scroll: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl },
   preview: { alignItems: 'center', gap: spacing.sm },
+  emoji: { padding: spacing.md },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -181,10 +160,5 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     borderRadius: TILE / 2,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  initials: {
-    ...type.footnote,
-    color: colors.onBinding,
-    fontFamily: fonts.semiBold,
   },
 }));

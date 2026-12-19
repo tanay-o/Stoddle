@@ -4,6 +4,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { PictureScreen } from '../../src/features/me/PictureScreen';
 import { changeMyProfile } from '../../src/stores/circles';
+import { kvGet } from '../../src/data/kv';
+import type { Db } from '../../src/data/schema';
+import { useOwnEmoji } from '../../src/stores/ownEmoji';
+import { configureServices } from '../../src/stores/services';
+import { migratedMemoryDb } from '../../test-support/memoryDb';
 import { useIdentity } from '../../src/stores/identity';
 
 jest.mock('../../src/stores/circles', () => ({
@@ -23,8 +28,13 @@ jest.mock(
 
 const save = changeMyProfile as jest.Mock;
 
-beforeEach(() => {
+let db: Db;
+
+beforeEach(async () => {
   jest.clearAllMocks();
+  db = await migratedMemoryDb();
+  configureServices({ db: Promise.resolve(db) } as never);
+  useOwnEmoji.getState().forget();
   useIdentity.setState({
     name: 'Ada',
     address: 'off1test',
@@ -105,4 +115,43 @@ test('a failure shows in the section that was tapped, not off screen', async () 
     fireEvent.press(screen.getByLabelText('Moss'));
   });
   expect(placed().failure).toBeGreaterThan(placed().colour);
+});
+
+describe('your own emoji (1.1)', () => {
+  const type = async (text: string) => {
+    await act(() =>
+      fireEvent.press(screen.getByLabelText('Add your own emoji')),
+    );
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Your own emoji'), text),
+    );
+    await act(async () => fireEvent.press(screen.getByText('Add')));
+  };
+
+  test('the plus takes one emoji, which is picked and stays among the others', async () => {
+    await renderPicture();
+    await type('🌻');
+    expect(save).toHaveBeenLastCalledWith({
+      look: { symbol: '🌻', colour: null },
+    });
+    expect(screen.queryByLabelText('Your own emoji')).toBeNull();
+    expect(screen.getByRole('radio', { name: '🌻' })).toBeTruthy();
+    expect(await kvGet(db, 'profile_own_emoji')).toBe('["🌻"]');
+  });
+
+  test('anything else is refused, in words', async () => {
+    await renderPicture();
+    await type('hi');
+    expect(screen.getByText('That isn’t one emoji. Try another.')).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test('one of the ten, typed, is that one', async () => {
+    await renderPicture();
+    await type('🦉');
+    expect(save).toHaveBeenLastCalledWith({
+      look: { symbol: 'owl', colour: null },
+    });
+    expect(screen.getAllByRole('radio', { name: 'Owl' })).toHaveLength(1);
+  });
 });

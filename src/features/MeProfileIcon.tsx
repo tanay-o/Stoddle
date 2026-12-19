@@ -7,8 +7,8 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 
-import { EMOJI } from '../domain/profile';
 import { useProfiles } from '../stores/profiles';
+import { EmojiFace } from '../ui/EmojiFace';
 import { initials } from '../ui/format';
 import { MeTabIcon } from '../ui/TabIcons';
 import type { TabIconProps } from '../ui/TabIcons';
@@ -39,9 +39,7 @@ export function MeProfileIcon(props: TabIconProps) {
       style={[styles.disc, round]}
     >
       {profile.symbol ? (
-        <Text style={{ fontSize: size * 0.55 }} allowFontScaling={false}>
-          {EMOJI[profile.symbol]}
-        </Text>
+        <EmojiFace symbol={profile.symbol} size={size * 0.55} />
       ) : (
         <Text
           style={[styles.initials, { fontSize: size * 0.38 }]}

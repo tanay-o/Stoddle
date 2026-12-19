@@ -3,8 +3,8 @@ import React from 'react';
 import { Text, View } from 'react-native';
 
 import { bindingForSeed } from '../domain/bindings';
-import { EMOJI } from '../domain/profile';
 import type { ProfileLook } from '../domain/profile';
+import { EmojiFace } from './EmojiFace';
 import { initials } from './format';
 import { bindings, makeStyles, radius, sizes } from './theme';
 
@@ -45,12 +45,7 @@ export function Avatar({
     >
       {look?.symbol ? (
         <View testID={`avatar-symbol-${look.symbol}`}>
-          <Text
-            style={[styles.emoji, { fontSize: size * EMOJI_SCALE }]}
-            allowFontScaling={false}
-          >
-            {EMOJI[look.symbol]}
-          </Text>
+          <EmojiFace symbol={look.symbol} size={size * EMOJI_SCALE} />
         </View>
       ) : (
         <Text style={[styles.text, { fontSize: size * 0.39 }]}>
@@ -64,5 +59,4 @@ export function Avatar({
 const useStyles = makeStyles((colors, _type, fonts) => ({
   circle: { alignItems: 'center', justifyContent: 'center' },
   text: { color: colors.onBinding, fontFamily: fonts.semiBold },
-  emoji: { textAlign: 'center' },
 }));

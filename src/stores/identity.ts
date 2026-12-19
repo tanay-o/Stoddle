@@ -15,6 +15,7 @@ import { useAppearance } from './appearance';
 import { useWalkthroughs } from './walkthroughs';
 import { useNotificationPrefs } from './notificationPrefs';
 import { useBloom } from './bloom';
+import { useOwnEmoji } from './ownEmoji';
 import { useProfiles } from './profiles';
 import { services } from './services';
 
@@ -230,6 +231,7 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     useNotificationPrefs.getState().forget();
     useBloom.getState().reset();
     useProfiles.getState().reset();
+    useOwnEmoji.getState().forget();
     set({ ...INITIAL, phase: 'onboarding' });
   },
 }));

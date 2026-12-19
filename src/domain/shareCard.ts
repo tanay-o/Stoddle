@@ -7,7 +7,7 @@
 import type { BindingName } from './bindings';
 import { collection, isObject, unwrap } from './docJson';
 import { PROFILE_COLLECTION } from './docs';
-import type { SymbolName } from './profile';
+import type { ProfileSymbol } from './profile';
 import { cleanAbout, parseLook } from './profile';
 import type { FavouriteBook, Format, Pace, ReaderProfile } from './profiles';
 import { FAVOURITES_MAX, FORMATS, GENRES, PACES } from './profiles';
@@ -22,7 +22,7 @@ export interface PastVersion {
 export interface ShareCard {
   name: string;
   handle: string;
-  symbol: SymbolName | null;
+  symbol: ProfileSymbol | null;
   colour: BindingName | null;
   about: string | null;
   genres: string[];
