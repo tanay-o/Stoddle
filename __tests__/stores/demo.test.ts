@@ -13,6 +13,10 @@ import {
   removeDemo,
   useDemo,
 } from '../../src/stores/demo';
+import {
+  circlesOfBook,
+  readingPainting,
+} from '../../src/features/log/bookCircles';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
 import { demoLibrary } from '../../src/domain/demo';
 import { bookPage } from '../../src/domain/library';
@@ -309,6 +313,21 @@ test('your own Jane Eyre gets no made-up reading (1.1)', async () => {
   const { books, sessions } = useLibrary.getState();
   expect(books.filter(b => b.title === 'Jane Eyre')).toHaveLength(1);
   expect(sessions.filter(s => s.bookId === mine.id)).toEqual([]);
+});
+
+test('Shelf opens on a demo book with its circle’s painting behind it (1.1)', async () => {
+  await addDemo();
+  const { books, links, selectedId } = useLibrary.getState();
+  const { circles } = useCircles.getState();
+  expect(books.find(b => b.id === selectedId)?.status).toBe('reading');
+  expect(
+    readingPainting(circlesOfBook(links, circles, selectedId!)),
+  ).not.toBeNull();
+  // The next launch opens on the book whose reading session waits: it has one too.
+  const waiting = useLog.getState().timer!.bookId;
+  expect(
+    readingPainting(circlesOfBook(links, circles, waiting)),
+  ).not.toBeNull();
 });
 
 describe('the one button (1.1)', () => {

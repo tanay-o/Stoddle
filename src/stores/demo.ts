@@ -372,6 +372,9 @@ async function makeDemo(now: number, lookups: boolean): Promise<void> {
     await part(now, made);
     step();
   }
+  // Shelf opens on a book whose circle has a painting, so it shows behind Reading now.
+  const dune = demoBook(made, 'Dune');
+  if (dune) useLibrary.getState().select(dune.id);
   // Only samples: the demo is whole without them.
   await addDemoNotifications(made).catch(error =>
     console.warn('[demo]', error),

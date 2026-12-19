@@ -197,6 +197,8 @@ export function demoShelfCircle(now: number, timeZone: string): CircleInput {
   const today = localDate(now, timeZone);
   return {
     name: 'Hail Mary Crew',
+    // Its book has the session waiting on the dial, so a launch opens Shelf on it.
+    background: 2,
     title: 'Project Hail Mary',
     author: 'Andy Weir',
     isbn: '9780593135204',

@@ -194,6 +194,7 @@ Not in the spec; the user asked for demo circles and logs on their phone. Me sho
 - **What it made is written down** (`demo_made` in `kv`) as it goes, so a run that failed or was stopped can be removed too. The separate marks and the Add demo messages and Add demo notifications rows are gone: a phone with an older demo gets newer parts by removing it and adding it again. An older demo has no record, so its circles are told by name, and its books by title and author, and only those made within an hour after a part of it ran.
 - **A demo book you used stays** with what you added; the made-up reading, words, rating and review go (`demoBookUsed`). Anything in doubt counts as used.
 - **Demo circles are hidden, not left.** The SDK lets no last admin leave a group and has no call to delete one, and at launch the app picks up every group the SDK holds. So the ids are kept in `circles_removed` (`kv`) and skipped. The empty groups stay in the SDK, not synced, until Reset this phone. A circle a real person joined stays, with its book; only the made-up messages go.
+- **It ends with Dune in the middle of Shelf**, so its circle's painting shows behind Reading now (user's request). It used to end on the last book added, which is in no circle. Hail Mary Crew has a painting too: its book has the session waiting on the dial, so the next launch opens Shelf on it.
 - **Your yearly goal stays.** The demo used to replace it with 24. It now sets one only where there is none, and takes back only its own.
 
 ## Look and feel on Me (0.8.0, 2026-11-17)
