@@ -10,6 +10,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Change Page…** (tester's report): a book's Edit menu now sets the page you're on, forward or back. Your logged sessions stay as they are.
 - **Log reading from any book** (user's request): the **Log reading** gem now shows in every book's view, not only for books on Reading now. Saving moves the book to Reading now, and the page says so first. A finished book asks whether you're reading it again: **Read Again** starts at page 0 and keeps your earlier dates and rating, and **Keep on Finished** saves only the session.
 - **History in the book view**: every session you logged for the book, at the foot of its page. Tap one to change or delete it.
+- **Many quotes in one session** (user's request): on Log reading, type a quote and tap Enter or **Add quote**. It is kept with the book and the field is ready for the next one.
 - **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
 ### Changed
@@ -20,10 +21,11 @@ Every version given to testers or a store is listed here, newest first. The rule
 - The logo appears above "You're in." at the end of onboarding.
 
 ### Fixed
-- **Scanning a book with more than one barcode**: the scanner looks for the ISBN among every barcode in view and ignores the price and shop ones. It used to look only at the first.
-- **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
+- **Locking the phone no longer stops the reading timer** (user's report): on the Log reading page, the timer keeps running when the phone locks, by itself or by you, however long it is. Stoddle used to ask the phone whether it had locked, and lost the time when the phone couldn't say. Leaving the page still pauses it until you're back.
 - **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.
 - **Read It Again starts at page 0**, instead of the last page, where nothing more could be logged. The first read's sessions, dates and rating stay.
+- **Scanning a book with more than one barcode**: the scanner looks for the ISBN among every barcode in view and ignores the price and shop ones. It used to look only at the first.
+- **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
 - **A circle's book no longer appears on your shelf twice.** A book you type in, or start with "I'm reading this", uses your own copy when the ISBN, or the title and author, and the page count match. When only the page count differs, Stoddle asks if it's the book on your shelf. Copies already doubled are left as they are.
 - A book on Finished isn't moved without asking: making a circle with it asks if you're reading it again, and your earlier dates and rating are kept.
 

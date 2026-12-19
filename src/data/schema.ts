@@ -29,6 +29,7 @@ import { migration027 } from './migrations/027_ol_work';
 import { migration028 } from './migrations/028_covers_never_removed';
 import { migration029 } from './migrations/029_edition_images';
 import { migration030 } from './migrations/030_page_set';
+import { migration031 } from './migrations/031_book_quotes';
 
 export type SqlValue = string | number | null;
 export type Row = Record<string, unknown>;
@@ -69,6 +70,7 @@ const MIGRATIONS: string[][] = [
   migration028,
   migration029,
   migration030,
+  migration031,
 ];
 
 /** Brings the database up to date, or only up to version `upTo` (tests of a later migration). */
@@ -114,6 +116,7 @@ export async function wipeDb(db: Db): Promise<void> {
     'circle_shared',
     'notice_seen',
     'book_words',
+    'book_quotes',
     'pick_covers',
     'edition_images',
     'covers_removed',

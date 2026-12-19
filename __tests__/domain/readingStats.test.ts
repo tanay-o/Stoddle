@@ -423,6 +423,26 @@ describe('bookStory', () => {
     expect(story.pages).toBe(400);
   });
 
+  it('marks a quote kept on its own on the sitting it was kept in', () => {
+    const quote = (text: string, createdAt: number) => ({
+      id: text,
+      bookId: 'b',
+      text,
+      page: null,
+      createdAt,
+    });
+    const story = bookStory(book(), sessions, [], NOW, TZ, [
+      quote('during', at(12, 20, 30)),
+      quote('before a pause', at(10, 19)),
+      quote('another day', at(11, 12)),
+      quote('after the last', at(13)),
+    ])!;
+    expect(story.sittings.map(s => s.quotes)).toEqual([
+      ['before a pause'],
+      ['during'],
+    ]);
+  });
+
   it('drops where you moved your page back', () => {
     const moved = book({ pageSet: 20, pageSetAt: at(13) });
     expect(bookStory(moved, sessions, [], NOW, TZ)!.line.at(-1)).toEqual({

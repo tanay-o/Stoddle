@@ -17,6 +17,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { BookRead, LibraryBook } from '../../domain/library';
+import type { BookQuote } from '../../domain/quotes';
 import {
   bookStory,
   nearestSitting,
@@ -71,12 +72,15 @@ function finishLine({ from, to, openEnded }: FinishRange): string {
 export function BookStoryCard({
   book,
   sessions,
+  quotes,
   reads,
   timeZone,
 }: {
   book: LibraryBook;
   /** Every session of this book, with its notes. */
   sessions: NotedSession[];
+  /** This book's quotes kept on their own. */
+  quotes: BookQuote[];
   /** This book's earlier reads. */
   reads: BookRead[];
   timeZone: string;
@@ -85,8 +89,11 @@ export function BookStoryCard({
   // The time is read along with the sessions, so a redraw doesn't work the story out again.
   const { story, now } = useMemo(() => {
     const at = Date.now();
-    return { now: at, story: bookStory(book, sessions, reads, at, timeZone) };
-  }, [book, sessions, reads, timeZone]);
+    return {
+      now: at,
+      story: bookStory(book, sessions, reads, at, timeZone, quotes),
+    };
+  }, [book, sessions, quotes, reads, timeZone]);
   if (sessions.length === 0) return null;
   return (
     <Grid

@@ -279,7 +279,7 @@ const hailMary = () => {
 test('Project Hail Mary has more words, quotes and notes than a list first shows', async () => {
   await addDemoCircles();
   const { book, sessions } = hailMary();
-  expect(savedQuotes(sessions).length).toBeGreaterThan(3);
+  expect(savedQuotes(sessions, []).length).toBeGreaterThan(3);
   expect(savedThoughts(sessions).length).toBeGreaterThan(3);
   const words = (await listWords(db)).filter(w => w.bookId === book.id);
   expect(words.length).toBeGreaterThan(3);

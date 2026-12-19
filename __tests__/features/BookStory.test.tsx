@@ -78,6 +78,7 @@ async function show(
       <BookStoryCard
         book={book(over)}
         sessions={sessions}
+        quotes={[]}
         reads={reads}
         timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
       />
