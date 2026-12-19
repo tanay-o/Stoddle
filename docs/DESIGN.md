@@ -209,7 +209,7 @@ Prompts and errors follow iOS and Apple's Human Interface Guidelines (2026-11-30
 | What it is | Where it shows |
 | --- | --- |
 | Permission to go online, an unexpected problem or warning, access that is off | The phone's own alert, centred. With three buttons they stack, the way back last on iPhone; Android puts the main one in its positive place (`ui/alerts.ts`) |
-| Confirming something just tapped, and menus | The sheet from the bottom (`ActionSheet`, `useConfirm`), the same on both phones: a short message, a red button naming the action, **Cancel** on its own below. A tap outside or Android back cancels. From a menu, it opens once the menu has faded |
+| Confirming something just tapped, and menus | The sheet from the bottom (`ActionSheet`, `useConfirm`), the same on both phones: a short message, a red button naming the action, **Cancel** on its own below. The title is `headline` in `ink`, the message `sheetMessage` (16 / 23) in `faded`, or `ink` with no title; 24 pt round them, 20 pt under, 8 pt between (1.1, user's request, 2026-12-19). A tap outside or Android back cancels. From a menu, it opens once the menu has faded |
 | A problem with a field or a section | A `danger` footer under it |
 | Access the app can't work without | Its own screen |
 

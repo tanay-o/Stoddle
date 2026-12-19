@@ -116,7 +116,11 @@ export function ActionSheet({
           {(title || message) && (
             <View style={styles.heading}>
               {title && <Text style={styles.title}>{title}</Text>}
-              {message && <Text style={styles.message}>{message}</Text>}
+              {message && (
+                <Text style={[styles.message, !title && styles.alone]}>
+                  {message}
+                </Text>
+              )}
             </View>
           )}
           {actions.map((action, index) => (
@@ -184,31 +188,35 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     flexShrink: 1,
   },
   heading: {
-    paddingVertical: 14,
-    paddingHorizontal: spacing.md,
-    gap: 2,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.card,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
     alignItems: 'center',
   },
-  title: {
-    ...type.footnote,
-    fontFamily: fonts.semiBold,
-    color: colors.faded,
-    textAlign: 'center',
-  },
-  message: { ...type.footnote, color: colors.faded, textAlign: 'center' },
+  title: { ...type.headline, color: colors.ink, textAlign: 'center' },
+  message: { ...type.sheetMessage, color: colors.faded, textAlign: 'center' },
+  /** With no title over it, the message is the question itself. */
+  alone: { color: colors.ink },
   action: {
     minHeight: 57,
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
+    // Only felt when the words wrap or the text is large.
+    paddingVertical: spacing.sm,
   },
   divider: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.rule,
   },
   pressed: { backgroundColor: colors.pressed },
-  actionText: { ...type.action, color: colors.buckram },
+  actionText: {
+    ...type.action,
+    color: colors.buckram,
+    textAlign: 'center',
+  },
   destructive: { color: colors.danger },
   cancel: { fontFamily: fonts.semiBold },
 }));
