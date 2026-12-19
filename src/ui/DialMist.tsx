@@ -15,6 +15,9 @@
  * never clears with scrolling; the others do. `capsule`, when given, sits above the dial and fades
  * with the mist: the screen says there why the mist has a colour.
  *
+ * The book scanner (1.1) raises it to just under its box (`top`) and gives it its own colours, with
+ * the accent while it finds the book.
+ *
  * The mist itself never takes touches.
  */
 import React, { useCallback, useContext, useEffect, useState } from 'react';
@@ -36,7 +39,11 @@ import type { SharedValue } from 'react-native-reanimated';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
-import { MIST_GATHER_MS, MIST_TONE_MS } from '../domain/motionValues';
+import {
+  MIST_GATHER_MS,
+  MIST_RISE_MS,
+  MIST_TONE_MS,
+} from '../domain/motionValues';
 import type { MistTone } from '../domain/syncHealth';
 import { dialBottom, useMistHeight } from './dialInset';
 import { MIST_LOOP_S, MIST_SHADER } from './mistShader';
@@ -83,16 +90,38 @@ const ease = (t: number) => {
 
 export function DialMist({
   tone = 'normal',
+  top = null,
   capsule,
 }: {
   tone?: MistTone;
+  /** Where its top goes, in points from the window's top. Never lower than usual. */
+  top?: number | null;
   capsule?: ReactNode;
 }) {
   const colors = useColors();
-  const height = useMistHeight();
-  const { width } = useWindowDimensions();
+  const usual = useMistHeight();
+  const { width, height: windowHeight } = useWindowDimensions();
+  const wanted = top === null ? usual : Math.max(usual, windowHeight - top);
   const bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const still = useReducedMotion();
+  /** How high it stands; the canvas keeps the taller size until it has sunk back. */
+  const risen = useSharedValue(wanted);
+  const [height, setHeight] = useState(wanted);
+  useEffect(() => {
+    setHeight(now => Math.max(now, wanted));
+    risen.value = withTiming(
+      wanted,
+      {
+        duration: still ? 0 : MIST_RISE_MS,
+        easing: Easing.inOut(Easing.sin),
+        reduceMotion: ReduceMotion.Never,
+      },
+      done => {
+        'worklet';
+        if (done) scheduleOnRN(setHeight, wanted);
+      },
+    );
+  }, [risen, wanted, still]);
   /** How much mist there is: 0 is clear, 1 is settled. */
   const amount = useSharedValue(0);
   /** Where scrolling is taking it. */
@@ -144,6 +173,8 @@ export function DialMist({
   const struggle = useToneFade(tone === 'struggle', still);
   const recovered = useToneFade(tone === 'recovered', still);
 
+  const seek = useToneFade(tone === 'seeking', still);
+
   // Red stays put: scrolling never clears it, and it fills back in if it was cleared.
   useEffect(gather, [gather]);
   useEffect(() => {
@@ -159,8 +190,10 @@ export function DialMist({
   const danger = shaderColour(colors.danger);
   const warning = shaderColour(colors.warning);
   const success = shaderColour(colors.success);
+  const accent = shaderColour(colors.buckram);
   const uniforms = useDerivedValue(() => ({
-    size: [width, height],
+    size: [width, risen.value],
+    drop: height - risen.value,
     time: time.value,
     amount: amount.value,
     paper,
@@ -168,6 +201,8 @@ export function DialMist({
     alarm: danger,
     struggle: warning,
     recovered: success,
+    seeking: accent,
+    seek: seek.value,
     tone: [normal.value, alarm.value, struggle.value, recovered.value],
   }));
 
