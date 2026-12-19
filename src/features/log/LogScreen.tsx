@@ -30,9 +30,6 @@ import {
 import type { Rect } from '../../domain/coverFlight';
 import type { LibraryBook } from '../../domain/library';
 import { lastRead } from '../../domain/lastRead';
-import { choosePicks, picksMessage } from '../../domain/picks';
-import { PICKS_CATALOG } from '../../domain/picksCatalog';
-import { useProfiles } from '../../stores/profiles';
 import { localDate } from '../../domain/week';
 import { useCircles } from '../../stores/circles';
 import { sessionsOf, sweepCovers, useLibrary } from '../../stores/library';
@@ -49,6 +46,7 @@ import { makeStyles, spacing } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
 import { useLookupConsent } from '../lookupConsent';
+import { usePicks } from '../usePicks';
 import { coversAllowed } from '../../domain/look';
 import { useDialPageGems, useDialScrollAt } from '../dialPageGems';
 import { openLogFor as openLogPage } from './openLog';
@@ -70,7 +68,6 @@ import { useConfirm } from '../../ui/useConfirm';
 import { useWalkthroughTarget } from '../walkthrough/targets';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 
-const NO_GENRES: readonly string[] = [];
 
 /** How long the circle's painting behind Reading now takes to fade in or out. */
 const PAINTING_FADE_MS = 400;
@@ -189,29 +186,12 @@ export function LogScreen({ route, navigation }: Props) {
 
   const addBook = () => navigation.navigate('AddBook');
   const scanBook = () => navigation.navigate('ScanBook');
-  // The starter library (Stoddle picks): asks first, since it fills every shelf at once. Their
-  // covers aren't bundled (Open Library's licence): they come on their own unless Internet is
-  // Never (2026-12-05), and once had are kept for good.
+  // The starter library (Stoddle picks).
+  const picks = usePicks(ask);
   const consent = useLookupConsent();
   // The one cover run gets them, in Shelf's order, with every other book (2026-12-16).
   const fetchPickCovers = () =>
     sweepCovers().catch(failure => console.warn('[picks]', failure));
-  // Curated from the active profile's genres (2026-12-16).
-  const genres = useProfiles(state => state.active()?.genres ?? NO_GENRES);
-  const addPicks = () =>
-    ask({
-      message: picksMessage(genres, choosePicks(genres, PICKS_CATALOG).length),
-      action: {
-        title: 'Add Books',
-        onPress: () => {
-          (async () => {
-            const { missingCovers } = await useLibrary.getState().addPicks(genres);
-            if (missingCovers > 0 && coversAllowed(consent.choice))
-              await fetchPickCovers();
-          })().catch(failure => console.warn('[picks]', failure));
-        },
-      },
-    });
   // A pick's cover that didn't come (offline, say) is tried again here, unless Internet is Never.
   const picksWaiting = useLibrary(state =>
     state.books.some(b => b.pick && !state.covers[b.id]),
@@ -273,7 +253,7 @@ export function LogScreen({ route, navigation }: Props) {
           variant="plain"
           onPress={() => navigation.navigate('Import')}
         />
-        <Button title="Add Stoddle picks" variant="plain" onPress={addPicks} />
+        <Button title="Add Stoddle picks" variant="plain" onPress={picks.add} />
         <Pressable
           accessibilityRole="button"
           onPress={addBook}

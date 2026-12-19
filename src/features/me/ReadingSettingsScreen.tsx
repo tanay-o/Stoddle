@@ -10,6 +10,7 @@ import { useLibrary } from '../../stores/library';
 import { Group, Row } from '../../ui/Group';
 import { useConfirm } from '../../ui/useConfirm';
 import { GoalPrompt } from '../GoalPrompt';
+import { usePicks } from '../usePicks';
 import type { MeParams } from './MeNavigator';
 import { SettingsPage } from './SettingsPage';
 
@@ -18,29 +19,13 @@ export function ReadingSettingsScreen({
 }: NativeStackScreenProps<MeParams, 'ReadingSettings'>) {
   const goal = useLibrary(state => state.goal);
   const [editing, setEditing] = useState(false);
-  const picks = useLibrary(state => state.books.filter(b => b.pick).length);
   // Every book counts, Stoddle picks too: a binding is never done (2026-12-15).
   const own = useLibrary(state => state.books.length);
   const covered = useLibrary(
     state => state.books.filter(b => state.covers[b.id]).length,
   );
   const { ask, sheet } = useConfirm();
-  const removePicks = () =>
-    ask({
-      message: `${picks} ${
-        picks === 1 ? 'pick' : 'picks'
-      } you haven't touched will be removed. Books you've read or changed stay.`,
-      action: {
-        title: 'Remove Picks',
-        destructive: true,
-        onPress: () => {
-          useLibrary
-            .getState()
-            .removePicks()
-            .catch(error => console.warn('[picks]', error));
-        },
-      },
-    });
+  const picks = usePicks(ask);
   return (
     <SettingsPage>
       <Group footer="How many books you mean to finish this year. Only this phone keeps it.">
@@ -72,12 +57,12 @@ export function ReadingSettingsScreen({
           onPress={() => navigation.navigate('Covers')}
         />
       </Group>
-      {picks > 0 && (
+      {picks.left > 0 && (
         <Group footer="The books Stoddle added as examples. Any you've read, rated or changed are yours and stay.">
           <Row
             title="Remove Stoddle picks"
             tone="danger"
-            onPress={removePicks}
+            onPress={picks.remove}
           />
         </Group>
       )}
