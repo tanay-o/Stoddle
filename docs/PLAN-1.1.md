@@ -12,6 +12,9 @@
 - Profile order: smaller picture, stats, current reads, calendar with reading streak, shelves. No layout options yet.
 - The streak is plain: read today = 1, read again tomorrow = 2.
 - Profile photos go. Photographing a book cover stays.
+- Making a circle with a finished book asks whether it's a re-read.
+- A shelf book added to a circle is linked at once, and moves to Reading now only if its start date is today or earlier.
+- Members can suggest a book, with its dates; an admin confirms it. Everyone in the circle sees the suggestion (step 1b).
 - No ML Kit: it sends usage metrics to Google ("No metrics to Google" in `docs/DEVIATIONS.md`). Android reads barcodes with ZXing (step 2) and pages with PaddleOCR (step 3). iPhone keeps Apple's own readers. The page scanner's screen, rules and storage are our own: no ready-made library fits.
 
 **Not in 1.1:** Your year, layout choices, streak hints or glow, anything else in `docs/IDEAS.md`.
@@ -35,6 +38,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | --- | --- | --- | --- |
 | 0 Docs | `docs/plan-1.1` | nothing; merge before the rest start | `SPEC.md` |
 | 1 Circle books | `fix/circle-shelf-book` | 0 | `stores/circles.ts`, `PickBook.tsx` |
+| 1b Suggest a book | `feat/suggest-book` | 1 | `stores/circle.ts`, `AddCircleBookScreen.tsx`, `notices.ts` |
 | 2 Book scanner | `feat/book-scanner` | 0 | `QrScanner.tsx`, `NavDial.tsx`, `DialMist.tsx` |
 | 3 Page scanner | `feat/page-scanner` | 2, 4 | `BookScreen.tsx`, `LogForm.tsx`, migration 031 |
 | 4 Log gem | `feat/book-log-gem` | 0 | `BookScreen.tsx` |
@@ -42,6 +46,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 6 Fonts and logo | `feat/fonts-1.1` | 0, then the user's pick | `theme.ts` |
 | 7 Stats | `feat/reading-stats` | 3 (quotes on the book's story) | `BookScreen.tsx`, `library.ts` |
 | 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 032 |
+| 8b Smaller Android code (R8) | `chore/android-r8` | 0 | `android/app/build.gradle`, `proguard-rules.pro` |
 | 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
 
 - Steps 1, 2, 4 and the samples in step 6 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
@@ -60,6 +65,17 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 - `CircleInput` gains optional `isbn` and `libraryBookId`. `isbn` already exists on the synced `BookMeta`; `libraryBookId` never leaves the phone.
 - `matchLibraryBook` (`src/domain/circleBooks.ts`): match automatically on the same ISBN, or the same title and author, when the page counts agree. If the page counts differ, ask "Is this the book on your shelf?". This covers typed books and "I'm reading this".
 - Duplicates already on testers' shelves are left alone; nothing is merged silently.
+
+### 1b. Members suggest a book
+A member suggests a book for the circle, and it joins once an admin confirms. Add it to the spec as F17, with its collections, when it is built. It is a mesh feature: read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
+- **Data** (`src/domain/bookSuggestions.ts`, tested): the member writes `{ book, at }` to the `suggested` collection of their own `p.<address>` doc, under a ULID, as `shareWithCircle` does. `book` holds the title, author, ISBN, pages and dates. Bad or oversized entries are ignored. No migration.
+- **Confirming** adds the circle book under the suggestion's own id, so two admins confirming apart add it once. **Declining** writes the id to a `declined` collection in the `room` doc, which only admins write. An added book beats a decline.
+- **Suggesting:** members who aren't admins get **Suggest a book** where admins have Add a book: the same form, with From your shelf, the dates and a **Suggest** button. They can withdraw it while it waits.
+- **Seeing it:** the circle's page lists "Suggested by {name}" with the book and dates, for everyone. Admins get **Add**, **Change First** (opens Add a book filled in) and **Decline**. The suggester sees if it was declined.
+- **Telling admins:** a `book_suggestion` notice in the bell, and a local notification under the existing Requests setting.
+- Once added, each reader, the suggester too, taps "I'm reading this", and step 1's matching finds their shelf copy.
+- Phones on 1.0.0 don't show suggestions, but get the book once it's added.
+- **Checks:** two fake phones that suggest, confirm, decline and withdraw, and two admins confirming while apart. Then a two-phone check. Demo: a waiting suggestion.
 
 ### 2. Book scanner
 **Built on `feat/book-scanner`** (phone checks pending). What differs from this step is under "Book scanner" in `docs/DEVIATIONS.md`.
@@ -148,6 +164,14 @@ Rebuild `MeScreen.tsx` in this order:
 
 **Photos:** remove the photo choice from `PictureScreen`, `LookScreen`, `ProfileEditScreen` and the avatar code. Migration 032 returns anyone with a photo to their emoji or initials and deletes the photo. Old exports with photos still restore, without the photo. Update the permission texts, `CLAUDE.md` and the in-app privacy page.
 
+### 8b. Shrink and obfuscate the Android code (R8)
+**Deadline: February 2027.** Play Console (seen 2026-12-18) marks the release "Needs attention: DEX code optimisation is below our threshold", with obfuscation at 1%. Under 25% in any category may affect the app's visibility and publishing on Google Play. This must reach Play by then, even if the rest of 1.1 is late.
+- **Cause:** `enableProguardInReleaseBuilds` is `false` in `android/app/build.gradle`, so R8 doesn't run on release builds. Turn it on.
+- **Keep rules:** start with the rules the libraries ship (the mesh SDK has a `consumer-rules.pro`). Add to `proguard-rules.pro` only what a real failure needs, with a comment saying why. No blanket `-keep` or `-dontobfuscate`, which would bring the percentage back down.
+- **Crash reports:** check that the release bundle carries R8's `mapping.txt`, so Play can show readable stack traces.
+- **Checks:** R8 can break code that only release builds run, and Jest can't see it. Install a release build on an Android phone and go through launch, the database, scanning, notifications, Look up, import and export, then a two-phone mesh check. Steps that add native code later (3) repeat this for their part.
+- **Done when** Play Console shows every category at 25% or more for the uploaded bundle. Only the user can check this.
+
 ### 9. Demo and release
 - Check the steps together: each one added its own demo states, so this fills the gaps. Demo: sessions at varied times and lengths, a broken and a running streak, quotes from pages, an owned book with no page count, a circle made from a shelf book. Use a new `kv` mark so phones that already ran the demo get it.
 - Update `CLAUDE.md`'s "What may leave the phone": page scans are read on the phone and deleted, and no profile photos exist. Export and restore cover `book_quotes`.
@@ -163,4 +187,5 @@ Rebuild `MeScreen.tsx` in this order:
 
 - Blur detection and text reading need real phones; simulators can't show either.
 - Android page reading makes the app larger: the models and ONNX Runtime. Measure the size, and note it in `docs/DEVIATIONS.md`. Curved or dim pages may read badly, so test before building the screen.
+- R8 can remove or rename code that native modules find by name, which shows only in a release build on a phone (step 8b).
 - Fable and Apple Books may stay "paste a list" only.

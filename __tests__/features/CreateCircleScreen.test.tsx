@@ -7,6 +7,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { CreateCircleScreen } from '../../src/features/home/CreateCircleScreen';
 import { useCircles } from '../../src/stores/circles';
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
+
 const navigation = { replace: jest.fn(), getParent: () => undefined };
 let createCircle: jest.Mock;
 

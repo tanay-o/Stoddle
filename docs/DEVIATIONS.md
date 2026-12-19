@@ -624,3 +624,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A finished book asks first**, "Reading it again?", before the page opens, because the answer decides where it starts. **Read Again** starts at page 0 and moves the book on Done, as Read It Again does; its earlier dates and rating stay. **Keep on Finished** saves the session and leaves the book, for one you forgot to log. It starts at page 0 too, as a finished book sits on its last page, where the disc can't turn.
 - **The move comes before the session**, since a re-read's page counts only the sessions logged after it went back to 0.
 - The answer is kept in the waiting log's draft (`finished`), which older drafts don't have.
+
+## Circle books from your shelf (1.1, user's decisions 2026-12-18)
+
+- **The bug:** `createCircle` always made a new library book, so a book already on the shelf was there twice. It now links the book picked, or one that surely matches (`matchLibraryBook`).
+- **What counts as the same book:** the same ISBN, or the same title and author (case, accents and punctuation aside), with the same page count. Before, title and page count alone decided, so another author's book could match. When the page counts differ or one is missing, the reader is asked. The launch catch-up (`adoptCircleReading`) can't ask, so it uses only sure matches.
+- **Finished books:** linking used to move any book to Reading now. Making a circle with a finished book, or adding one the circle has already started, asks whether it is a re-read; Keep on Finished only links it. "I'm reading this" doesn't ask: the tap says so.
+- **Adding a book to a circle** links a book picked from the shelf at once, but moves it to Reading now only when its start date is today or earlier. A typed book still touches nothing until "I'm reading this".
+- **What travels:** a new circle's book now carries its ISBN in `meta.book`, as Edit book already wrote it, so 1.0.0 phones read it. Which library book it is (`libraryBookId`) never leaves the phone. As with any linked book, the sessions the circle still keeps are sent to it, without notes; the form says so.
+- **The demo** always makes its own books, so its made-up reading can't land on a reader's own copy.
+- Copies already doubled on testers' shelves are left alone.

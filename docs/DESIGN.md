@@ -325,6 +325,8 @@ Every screen handles the same five states in the same way:
 - From the restyle: a fourth group, "Binding", a row of the 8 bindings as small covers, with the title-hash default selected. It writes `meta.palette` in the room doc.
 - "Create room" shows a spinner while it works. Afterwards the app opens the new room; today it only goes back to Home.
 - Errors appear in the footer of the group they belong to (the six messages from `validateRoomInput`).
+- **From your shelf (1.1).** Above Book, here and in Add a book (not in Edit book): an accent row with a chevron, footer "Or type the book in below."; hidden when the library is empty. It opens **From your shelf**, every library book by title with the search field from Lend (`log/ShelfList`), without books that circle already reads. A picked book shows as a row with its cover and fills the form; **Type a book in instead** clears it, and changing the title, author or ISBN drops it. The footer says the circle sees your pages and reading times in it, and that a missing page count is saved to your copy too.
+- **Before saving (1.1)**, a sheet asks only when it must. "Is this the book on your shelf?": **Use My Copy** / **Add as a New Book**, when only the page counts differ (also on "I'm reading this"). "Reading it again?": **Read Again** / **Keep on Finished**, when the book is on Finished and would move to Reading now. Cancel goes back to the form.
 
 ### Room
 
@@ -344,7 +346,7 @@ Every screen handles the same five states in the same way:
      - The schedule bar: "Day 12 of 30" and "Finish by 14 Dec". Before the start it shows "Starts 2 Dec", and after the end "Schedule finished".
      - Before the book doc syncs, the cover shows its skeleton, with "Waiting for the book details to sync…".
      - **Readers (Profiles and Bloom).** Under the schedule, the members reading the chosen book: up to 5 small avatars (28 pt, each ringed in `paper`, tucked a third under the one before), then "+3", and "4 reading" in `footnote` `faded`. A member reads a book once their log of it has a session or a page. Nobody reading yet: no row.
-  4. **Actions:** "I'm reading this" in the accent until the chosen book is in your library (it adds it, linked, or links a library book with the same title and pages), then "Log reading"; **Book chat**, the chosen book's own chat, and **Circle chat**, for everything else (0.9.2; each with its own unread count); Members ({n}), Show circle code, Invite (admins only).
+  4. **Actions:** "I'm reading this" in the accent until the chosen book is in your library (it adds it, linked, or links your own copy, 1.1: see From your shelf under Create room), then "Log reading"; **Book chat**, the chosen book's own chat, and **Circle chat**, for everything else (0.9.2; each with its own unread count); Members ({n}), Show circle code, Invite (admins only).
      - One badge style across the app: a `buckram` pill with leaf text. Today the badge is red here and blue on Home.
   4. **Next meetup** (proposed, not in the spec, parked in `docs/IDEAS.md`): the room's next meetup, as one row with its date tile and your RSVP. Tapping it opens the meetup. Hidden when there is none.
   5. **The circle:** % read, members on schedule, minutes this week.

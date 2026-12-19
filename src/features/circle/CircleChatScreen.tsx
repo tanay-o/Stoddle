@@ -16,7 +16,8 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { matchLibraryBook } from '../../domain/circleBooks';
+import type { CircleBook } from '../../domain/circleBooks';
+import { useShelfMatch } from './shelfBook';
 import { useChat } from '../../stores/chat';
 import { useCircle } from '../../stores/circle';
 import { useCircles } from '../../stores/circles';
@@ -124,8 +125,8 @@ export function CircleChatScreen({ navigation, route }: Props) {
   const selectBook = useCircle(state => state.selectBook);
   const chatUnread = useChat(state => state.unread);
   const links = useLibrary(state => state.links);
-  const libraryBooks = useLibrary(state => state.books);
   const readCircleBook = useLibrary(state => state.readCircleBook);
+  const { match, sheet } = useShelfMatch();
   const [thread, setThread] = useState<Thread>('book');
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -184,17 +185,23 @@ export function CircleChatScreen({ navigation, route }: Props) {
   const circleUnread = chatUnread[''] ?? 0;
   const showing: Thread = bookId ? thread : 'circle';
 
-  async function startReading() {
+  function startReading() {
     const chosen = books.find(b => b.id === bookId);
     if (!chosen || !activeCircleId) return;
+    match({ circleId: activeCircleId, book: chosen.book }, choice =>
+      join(activeCircleId, chosen, choice.libraryBookId),
+    );
+  }
+
+  async function join(
+    circleId: string,
+    circleBook: CircleBook,
+    libraryBookId: string | null,
+  ) {
     setJoining(true);
     setError(null);
     try {
-      await readCircleBook(
-        activeCircleId,
-        chosen,
-        matchLibraryBook(libraryBooks, links, activeCircleId, chosen.book)?.id,
-      );
+      await readCircleBook(circleId, circleBook, libraryBookId ?? undefined);
     } catch (e) {
       setError(meshErrorText(e));
     } finally {
@@ -378,12 +385,15 @@ export function CircleChatScreen({ navigation, route }: Props) {
   );
 
   const chat = (
-    <ChatThread
-      circleId={activeCircleId}
-      bookId={showing === 'book' ? bookId : null}
-      header={header}
-      floating
-    />
+    <>
+      <ChatThread
+        circleId={activeCircleId}
+        bookId={showing === 'book' ? bookId : null}
+        header={header}
+        floating
+      />
+      {sheet}
+    </>
   );
   return cloth ? (
     <ThemeChoiceProvider value={{ theme, accent: cloth, cloth: true }}>
