@@ -47,6 +47,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 7 Stats | `feat/reading-stats` | 3 (quotes on the book's story) | `BookScreen.tsx`, `library.ts` |
 | 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 032 |
 | 8b Smaller Android code (R8) | `chore/android-r8` | 0 | `android/app/build.gradle`, `proguard-rules.pro` |
+| 8d Dial label | `fix/dial-label` | 0 | `NavDial.tsx` |
 | 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
 
 - Steps 1, 2, 4 and the samples in step 6 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
@@ -174,6 +175,13 @@ Rebuild `MeScreen.tsx` in this order:
 - **Crash reports:** check that the release bundle carries R8's `mapping.txt`, so Play can show readable stack traces.
 - **Checks:** R8 can break code that only release builds run, and Jest can't see it. Install a release build on an Android phone and go through launch, the database, scanning, notifications, Look up, import and export, then a two-phone mesh check. Steps that add native code later (3) repeat this for their part.
 - **Done when** Play Console shows every category at 25% or more for the uploaded bundle. Only the user can check this.
+
+### 8d. The tab's name on the open dial
+Asked for by the user on 2026-12-19. While the dial is held or turned, the name of the tab you're on sits too near the middle of the screen, straight on top of the page, so it is hard to read over a cover or text.
+- Move the name down, so it sits just above the dial's fan, and above a screen's own gems (the secondary nav) when they show.
+- Give it a background that covers the page behind it, so it reads over anything, in light and dark.
+- Show the user a design before building it.
+- **Check** it over covers and over text, on a screen with its own gems and one without, at the largest text size, and on both platforms.
 
 ### 9. Demo and release
 - Check the steps together: each one added its own demo states, so this fills the gaps. Demo: sessions at varied times and lengths, a broken and a running streak, quotes from pages, an owned book with no page count, a circle made from a shelf book. Use a new `kv` mark so phones that already ran the demo get it.
