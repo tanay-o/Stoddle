@@ -203,7 +203,7 @@ test('a new page count goes through the book edit, which keeps your pages', asyn
   );
   expect(
     screen.getByText(
-      "The book can't be shorter than page 50, which you've reached.",
+      "The book can't be shorter than page 50, the furthest you've logged.",
     ),
   ).toBeTruthy();
   expect(log).not.toHaveBeenCalled();
@@ -595,4 +595,55 @@ test('the first Log reading shows its walkthrough on that first open', async () 
     useWalkthroughs.getState().forget();
     useWalkthroughs.setState({ loaded: false });
   });
+});
+
+describe('logging from an earlier page (1.1)', () => {
+  /** Starts at page 10 of a book you are on page 50 of, and reads to 15. */
+  async function logEarlier() {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alert.mockClear();
+    await renderPage();
+    await act(() => openLogFor('b1'));
+    await act(() =>
+      fireEvent.press(screen.getByLabelText('Started on page 50')),
+    );
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Started on page'), '10'),
+    );
+    await act(() => fireEvent.press(screen.getByText('Save')));
+    // The disc you hadn't turned goes back with the start.
+    expect(pageOnDisc()).toBe(10);
+    await turnTo(15);
+    await done();
+    const [title, , buttons] = alert.mock.calls.at(-1)!;
+    expect(title).toBe('Move Your Page Back to 15?');
+    expect(log).not.toHaveBeenCalled();
+    return (text: string) =>
+      act(async () => buttons!.find(b => b.text === text)!.onPress?.());
+  }
+
+  test('Move takes your page back with the session', async () => {
+    const press = await logEarlier();
+    await press('Move to 15');
+    expect(log).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ startPage: 10, endPage: 15, movePage: true }),
+    );
+  });
+
+  test('Stay saves the session and leaves your page', async () => {
+    const press = await logEarlier();
+    await press('Stay on 50');
+    expect(log).toHaveBeenCalledWith(
+      'b1',
+      expect.not.objectContaining({ movePage: true }),
+    );
+  });
+});
+
+test('a page moved back is where Log reading starts (1.1)', async () => {
+  useLibrary.setState({ books: [{ ...book, pageSet: 20, pageSetAt: NOW }] });
+  await renderPage();
+  await act(() => openLogFor('b1'));
+  expect(pageOnDisc()).toBe(20);
 });

@@ -505,6 +505,11 @@ function readBook(v: unknown): LibraryBook {
     // Its Open Library ID (2026-12-16), only when it is one.
     ...(typeof o.olWork === 'string' &&
       parseOlWork(o.olWork) && { olWork: parseOlWork(o.olWork)! }),
+    // The page the reader set (1.1); exports from before have none.
+    ...(o.pageSet != null && {
+      pageSet: Math.max(0, Math.floor(num(o.pageSet))),
+      pageSetAt: num(o.pageSetAt ?? 0),
+    }),
   };
 }
 

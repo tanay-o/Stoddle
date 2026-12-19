@@ -605,3 +605,15 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **Close focus on iPhone:** where there is an ultra-wide lens, the scanner uses it and the normal lens as one camera, so iOS can switch to the one that focuses close up. Android chooses its lens itself.
 - **A lookup that fails no longer drops you into the form.** The scanner says what happened, with Try again and Type it in. Trying again after you allowed the lookup doesn't ask twice. Never still goes straight to the form.
 - **QR scanning is unchanged**: no light, no tap to focus, the same lens. It shares the camera code (`ScanCamera.tsx`).
+
+## Moving your page back (user's decisions 2026-12-18)
+
+A tester logged a book to its last page by mistake and couldn't go back: the spec made the current page the furthest one ever logged.
+
+- **You set your page.** Change Page… in the Edit menu, for a book on Reading now with a page count, moves it forward or back. Kept as `books.page_set` and `page_set_at` (migration 030). From then the page is the one you set, or the furthest reached by the sessions logged after it. A book whose page was never set works as before.
+- **Sessions stay** as logged, with their minutes, pages and pace. A wrong one is corrected or deleted in History, which the book view now shows too.
+- **Logging from an earlier page asks.** A new session that ends before your page offers to move the page to its end or leave it. Never silent.
+- **A re-read starts at page 0.** Read It Again sets the page to 0; the first read's sessions, dates and rating stay.
+- **Circles** get the page in `now.page`, which may now go down. There is no new field, so older versions read it. The spoiler guard follows it.
+- **No Bloom** for moving the page: milestones still count sessions only.
+- **The page count** still can't go below the furthest page logged, so old sessions stay valid.

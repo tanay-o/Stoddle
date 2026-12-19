@@ -116,6 +116,7 @@ import { DETAILS_DONE_MS, DETAILS_ICONS, DETAILS_LABELS } from './DetailsGem';
 import { CoverTiles } from './CoverTiles';
 import { EditionCarousel } from './EditionCarousel';
 import { CARD } from './LockedCard';
+import { SessionHistory } from './SessionHistory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
@@ -532,7 +533,7 @@ export function BookScreen({ route, navigation }: Props) {
             sessionsOf(sessions, book.id),
             Date.now(),
             timeZone,
-            book.pageFloor,
+            book,
           )
         : null,
     [book, sessions, timeZone],
@@ -934,6 +935,14 @@ export function BookScreen({ route, navigation }: Props) {
                 openLogFor(book.id, { as: { mode: 'edit', session } });
             }}
           />
+          {ownSessions.length > 0 ? (
+            <SessionHistory
+              sessions={[...ownSessions].reverse()}
+              onOpen={session =>
+                openLogFor(book.id, { as: { mode: 'edit', session } })
+              }
+            />
+          ) : null}
         </Animated.View>
       </ScrollView>
       {/* The way back floats over the page, which runs the full screen under it. */}

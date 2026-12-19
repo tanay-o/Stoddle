@@ -1007,7 +1007,8 @@ test('tabs under the stats: words first, then saved quotes and notes that open t
   expect(screen.getByText('Slow middle')).toBeTruthy();
   await openTab('Quotes');
   await act(() =>
-    fireEvent.press(screen.getByText('“Fear is the mind-killer.”')),
+    // The tab's own line comes first; History, under it, names the quote too.
+    fireEvent.press(screen.getAllByText('“Fear is the mind-killer.”')[0]!),
   );
   expect(useLogPage.getState().open).toMatchObject({
     bookId: 'r1',
@@ -1076,4 +1077,45 @@ test('a book on its binding says why, under its title (2026-12-16)', async () =>
 test('a book with a cover says nothing about it', async () => {
   await renderBook('r1');
   expect(screen.queryByTestId('binding-why')).toBeNull();
+});
+
+test('Change Page… sets the page you are on, and History opens a session (1.1)', async () => {
+  const setPage = jest.fn(async () => {});
+  useLogPage.setState({ open: null });
+  useLibrary.setState({
+    setPage,
+    sessions: [
+      {
+        id: 's1',
+        bookId: 'r1',
+        startPage: 0,
+        endPage: 290,
+        minutes: 20,
+        endedAt: 1,
+        source: 'manual' as const,
+        notes: {
+          chapter: null,
+          feeling: null,
+          note: null,
+          quote: null,
+          quotePage: null,
+        },
+      },
+    ],
+  });
+  await renderBook('r1');
+  await choose('Change Page…');
+  await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '301'));
+  await act(() => fireEvent.press(screen.getByText('Save')));
+  expect(screen.getByText('Type a page from 0 to 300.')).toBeTruthy();
+  expect(setPage).not.toHaveBeenCalled();
+  await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '40'));
+  await act(() => fireEvent.press(screen.getByText('Save')));
+  expect(setPage).toHaveBeenCalledWith('r1', 40);
+
+  await act(() => fireEvent.press(screen.getByText('Pages 0–290')));
+  expect(useLogPage.getState().open).toMatchObject({
+    as: { mode: 'edit', session: { id: 's1' } },
+  });
+  await act(() => useLogPage.setState({ open: null }));
 });

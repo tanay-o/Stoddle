@@ -79,6 +79,8 @@ import {
   editBook,
   finishBook,
   finishedInYear,
+  furthestLogged,
+  isPageIn,
   moveBook,
   restoreRead,
   stopBook,
@@ -178,6 +180,11 @@ interface LibraryState {
   isbnChanged(id: string, replaceCover: boolean, byWork?: boolean): Promise<void>;
   /** Sets a book's page count, for one that came without it. */
   setPages(id: string, totalPages: number): Promise<void>;
+  /**
+   * The page you are on, forward or back (1.1). Logs nothing, changes no session and earns no
+   * Bloom; the book's circles follow. A page outside the book is ignored.
+   */
+  setPage(id: string, page: number): Promise<void>;
   /** Moves a book to another pile. Reading needs its page count first. */
   move(
     id: string,
@@ -922,7 +929,7 @@ export function pageOf(book: LibraryBook): number {
   return bookLog(
     sessionsOf(useLibrary.getState().sessions, book.id),
     deviceTimeZone(),
-    book.pageFloor,
+    book,
   ).page;
 }
 
@@ -1047,7 +1054,11 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   async editBook(id, changes, cover) {
     const book = get().books.find(b => b.id === id);
     if (!book) return { ok: true };
-    const result = editBook(book, changes, pageOf(book));
+    const result = editBook(
+      book,
+      changes,
+      furthestLogged(book, sessionsOf(get().sessions, id)),
+    );
     if (!result.ok) return result;
     // A new ISBN may be another work: the old ID goes, and the next lookup finds the new one,
     // unless the reader typed an ID too (2026-12-16).
@@ -1127,12 +1138,26 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     await get().refresh();
   },
 
+  async setPage(id, page) {
+    const book = get().books.find(b => b.id === id);
+    if (!book || !isPageIn(page, book.totalPages)) return;
+    await updateBook(await db(), {
+      ...book,
+      pageSet: page,
+      pageSetAt: Date.now(),
+    });
+    await get().refresh();
+    await syncBook(id);
+  },
+
   async move(id, to) {
     const book = get().books.find(b => b.id === id);
     if (!book) return { ok: true };
     const result = moveBook(book, to, Date.now(), pageOf(book));
     if (!result.ok) return result;
     await saveMove(result);
+    // A re-read starts at page 0, in the book's circles too (1.1).
+    if (result.book.pageSetAt !== book.pageSetAt) await syncBook(id);
     return { ok: true };
   },
 
@@ -1423,7 +1448,8 @@ function finishedThisYear(): number {
  * written now (sync not running, say) catches up the next time the book is synced.
  */
 export async function syncBook(bookId: string): Promise<void> {
-  const { links, sessions } = useLibrary.getState();
+  const { books, links, sessions } = useLibrary.getState();
+  const place = books.find(b => b.id === bookId);
   const mine = sessionsOf(sessions, bookId);
   const targets = linksOf(links, bookId);
   if (targets.length === 0) return;
@@ -1431,7 +1457,7 @@ export async function syncBook(bookId: string): Promise<void> {
   const results = await Promise.allSettled(
     targets.map(link =>
       updateOwnCircleLog(link.circleId, link.circleBookId, log =>
-        syncCircleLog(log, mine, Date.now(), deviceTimeZone()),
+        syncCircleLog(log, mine, Date.now(), deviceTimeZone(), place),
       ),
     ),
   );

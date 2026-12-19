@@ -2,12 +2,15 @@
 import {
   bookFromCircle,
   bookLog,
+  bookPage,
   bookStats,
   cleanAnswers,
   editBook,
   finishBook,
   finishSummary,
   finishedInYear,
+  furthestLogged,
+  isPageIn,
   isValidRating,
   moveBook,
   stopBook,
@@ -52,8 +55,8 @@ describe('library', () => {
   });
 
   it('starts a book at its floor page when sessions were folded away', () => {
-    expect(bookLog([], TZ, 120).page).toBe(120);
-    expect(bookLog([session('a', 120, 140, 30, NOW)], TZ, 120).page).toBe(140);
+    expect(bookLog([], TZ, { pageFloor: 120 }).page).toBe(120);
+    expect(bookLog([session('a', 120, 140, 30, NOW)], TZ, { pageFloor: 120 }).page).toBe(140);
   });
 
   it('works out one book’s page, progress, pace and finish', () => {
@@ -786,5 +789,74 @@ describe('editing a book', () => {
       ok: false,
       errors: ['OL_WORK_INVALID'],
     });
+  });
+});
+
+describe('the page you say you are on (1.1)', () => {
+  const tooFar = session('a', 400, 883, 60, NOW - DAY);
+  const back = { pageFloor: 0, pageSet: 402, pageSetAt: NOW };
+
+  it('is the furthest page logged until you set one', () => {
+    expect(bookPage({ pageFloor: 0 }, [tooFar])).toBe(883);
+  });
+
+  it('goes back past a log that went too far, and keeps the log', () => {
+    expect(bookPage(back, [tooFar])).toBe(402);
+    const log = bookLog([tooFar], TZ, back);
+    expect(log.page).toBe(402);
+    expect(log.sessions).toEqual([tooFar]);
+    expect(
+      bookStats(883, [tooFar], NOW, TZ, back).progress,
+    ).toBeCloseTo(402 / 883);
+  });
+
+  it('goes on from there with the sessions logged after', () => {
+    const next = session('b', 402, 430, 30, NOW + 1);
+    expect(bookPage(back, [tooFar, next])).toBe(430);
+  });
+
+  it('can be lower than the folded-away reading, down to 0', () => {
+    expect(
+      bookPage({ pageFloor: 120, pageSet: 0, pageSetAt: NOW }, []),
+    ).toBe(0);
+  });
+
+  it('is a whole page of the book', () => {
+    expect(isPageIn(0, 300)).toBe(true);
+    expect(isPageIn(300, 300)).toBe(true);
+    expect(isPageIn(301, 300)).toBe(false);
+    expect(isPageIn(-1, 300)).toBe(false);
+    expect(isPageIn(1.5, 300)).toBe(false);
+    expect(isPageIn(0, 0)).toBe(false);
+  });
+
+  it('never lets the book get shorter than a page you logged', () => {
+    expect(furthestLogged(back, [tooFar])).toBe(883);
+    expect(furthestLogged({ pageFloor: 120 }, [])).toBe(120);
+    expect(
+      furthestLogged({ pageFloor: 120, pageSet: 10, pageSetAt: NOW }, []),
+    ).toBe(10);
+  });
+
+  it('starts a re-read at 0, and leaves a book picked up again where it was', () => {
+    const finished = libraryBook('a', { status: 'finished', finishedAt: 5 });
+    expect(moveBook(finished, 'reading', NOW, 200)).toMatchObject({
+      book: { pageSet: 0, pageSetAt: NOW },
+    });
+    const stopped = moveBook(
+      libraryBook('a', { status: 'dnf', finishedAt: 5, stoppedPage: 50 }),
+      'reading',
+      NOW,
+      50,
+    );
+    expect(stopped.ok && stopped.book.pageSet).toBeUndefined();
+  });
+
+  it('reaches a linked circle, where the sessions stay too', () => {
+    const circle = logSession(emptyLog(), tooFar, NOW, TZ);
+    const synced = syncCircleLog(circle, [tooFar], NOW, TZ, back);
+    expect(synced.page).toBe(402);
+    expect(synced.sessions).toEqual([tooFar]);
+    expect(syncCircleLog(synced, [tooFar], NOW, TZ, back)).toEqual(synced);
   });
 });

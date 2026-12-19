@@ -8,6 +8,7 @@ import { ulid } from 'ulid';
 import { create } from 'zustand';
 
 import { kvGet, kvSet } from '../data/kv';
+import { putPageSet } from '../data/library';
 import { MAIN_BOOK } from '../domain/circleBooks';
 import {
   elapsedMs as timerElapsedMs,
@@ -43,6 +44,8 @@ export interface LogInput {
   timedMinutes?: number;
   /** Kept on this phone only. */
   notes?: SessionNotes;
+  /** It ends before the page you were on, and you go on from where it ends (1.1). */
+  movePage?: boolean;
 }
 
 /** Thrown when a session breaks the spec's rules; the sheet shows the reasons. */
@@ -243,12 +246,16 @@ export const useLog = create<LogState>()((set, get) => ({
 
   async log(bookId, input, endedAt = Date.now()) {
     check(input, bookId);
-    const { notes, timedMinutes: timed, ...fields } = input;
+    const { notes, timedMinutes: timed, movePage, ...fields } = input;
     const session: Session = {
       id: ulid(endedAt, Math.random),
       ...fields,
       endedAt,
     };
+    // The page first: a save that fails after it can be tried again without logging twice. The
+    // session's save then refreshes the library and the circles with both.
+    if (movePage)
+      await putPageSet(await services().db, bookId, session.endPage, endedAt);
     // Minutes raised by hand earn nothing more than the timer measured.
     await saveSession(
       bookId,

@@ -48,6 +48,11 @@ function toBook(row: Row): LibraryBook {
     ...(Number(row.pick ?? 0) === 1 && { pick: true }),
     // Likewise its Open Library ID (2026-12-16), only once it has one.
     ...(row.ol_work != null && { olWork: String(row.ol_work) }),
+    // The page the reader set (1.1), only once they have.
+    ...(row.page_set != null && {
+      pageSet: Number(row.page_set),
+      pageSetAt: Number(row.page_set_at ?? 0),
+    }),
   };
 }
 
@@ -117,6 +122,21 @@ export async function insertBook(db: Db, book: LibraryBook): Promise<void> {
   if (book.pick)
     await db.execute('UPDATE books SET pick = 1 WHERE id = ?', [book.id]);
   if (book.olWork) await setOlWork(db, book.id, book.olWork);
+  if (book.pageSet !== undefined)
+    await putPageSet(db, book.id, book.pageSet, book.pageSetAt ?? 0);
+}
+
+/** Keeps the page the reader says they are on, from `at` (1.1). */
+export async function putPageSet(
+  db: Db,
+  id: string,
+  page: number,
+  at: number,
+): Promise<void> {
+  await db.execute(
+    'UPDATE books SET page_set = ?, page_set_at = ? WHERE id = ?',
+    [page, at, id],
+  );
 }
 
 /**
@@ -235,6 +255,8 @@ export async function updateBook(db: Db, book: LibraryBook): Promise<void> {
     [...rest, id],
   );
   if (book.olWork !== undefined) await setOlWork(db, book.id, book.olWork);
+  if (book.pageSet !== undefined)
+    await putPageSet(db, book.id, book.pageSet, book.pageSetAt ?? 0);
 }
 
 /** An earlier read of a book, kept when it moves off Finished or Didn't finish. */
