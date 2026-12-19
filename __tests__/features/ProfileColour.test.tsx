@@ -6,7 +6,6 @@ import { DEFAULT_SHARES } from '../../src/domain/profiles';
 import type { ReaderProfile } from '../../src/domain/profiles';
 import { MeProfileIcon } from '../../src/features/MeProfileIcon';
 import { AppearanceScreen } from '../../src/features/me/AppearanceScreen';
-import { useIdentity } from '../../src/stores/identity';
 import { useProfiles } from '../../src/stores/profiles';
 import { bindings } from '../../src/ui/theme';
 
@@ -48,7 +47,6 @@ function onProfiles(profiles: ReaderProfile[], activeId: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useIdentity.setState({ photo: null } as any);
 });
 
 test('a profile’s colour is not picked on Appearance: it is the picture’s alone', async () => {

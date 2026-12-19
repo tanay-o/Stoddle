@@ -15,6 +15,7 @@ import { useAppearance } from './appearance';
 import { useWalkthroughs } from './walkthroughs';
 import { useNotificationPrefs } from './notificationPrefs';
 import { useBloom } from './bloom';
+import { useOwnEmoji } from './ownEmoji';
 import { useProfiles } from './profiles';
 import { services } from './services';
 
@@ -22,8 +23,6 @@ export const KV_PROFILE_PICTURE = 'profile_picture';
 export const KV_PROFILE_SYMBOL = 'profile_symbol';
 export const KV_PROFILE_COLOUR = 'profile_colour';
 export const KV_PROFILE_ABOUT = 'profile_about';
-/** A small JPEG data URI. It stays in the database, which is kept out of backups. */
-export const KV_PROFILE_PHOTO = 'profile_photo';
 
 export type IdentityPhase = 'loading' | 'onboarding' | 'ready' | 'failed';
 export type MeshStatus =
@@ -43,8 +42,6 @@ interface IdentityState {
   picture: PictureKind;
   symbol: ProfileLook['symbol'];
   colour: ProfileLook['colour'];
-  /** The photo as a data URI, shown on this phone only. */
-  photo: string | null;
   address: string | null;
   meshStatus: MeshStatus;
   error: string | null;
@@ -60,7 +57,6 @@ interface IdentityState {
     about?: string;
     picture?: PictureKind;
     look?: ProfileLook;
-    photo?: string | null;
   }): Promise<void>;
   startMesh(): Promise<boolean>;
   retryMesh(): Promise<void>;
@@ -76,7 +72,6 @@ const INITIAL = {
   picture: 'initials' as PictureKind,
   symbol: null as ProfileLook['symbol'],
   colour: null as ProfileLook['colour'],
-  photo: null as string | null,
   address: null,
   meshStatus: 'idle' as MeshStatus,
   error: null,
@@ -102,12 +97,11 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
         return;
       }
       // Home appears at once. The mesh comes up behind it.
-      const [about, picture, symbol, colour, photo] = await Promise.all([
+      const [about, picture, symbol, colour] = await Promise.all([
         kvGet(database, KV_PROFILE_ABOUT),
         kvGet(database, KV_PROFILE_PICTURE),
         kvGet(database, KV_PROFILE_SYMBOL),
         kvGet(database, KV_PROFILE_COLOUR),
-        kvGet(database, KV_PROFILE_PHOTO),
       ]);
       const look = parseLook(symbol, colour);
       // Before 0.10.0 the one profile lived in kv: it becomes Personal, every value kept.
@@ -120,7 +114,6 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
         picture: isPictureKind(picture) ? picture : 'initials',
         symbol: look.symbol,
         colour: look.colour,
-        photo: photo || null,
         ...mirrorActive(),
       });
       get().startMesh();
@@ -163,13 +156,12 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
         ulid(Date.now(), Math.random),
         Date.now(),
       );
-      await profiles.create(profile, draft.photo);
+      await profiles.create(profile);
       // Kept in kv too, as before 0.10.0, for anything that still reads it.
       await kvSet(database, KV_PROFILE_ABOUT, profile.about);
       await kvSet(database, KV_PROFILE_PICTURE, profile.picture);
       await kvSet(database, KV_PROFILE_SYMBOL, profile.symbol ?? '');
       await kvSet(database, KV_PROFILE_COLOUR, profile.colour);
-      if (draft.photo) await kvSet(database, KV_PROFILE_PHOTO, draft.photo);
     }
     await kvSet(database, KV_DISPLAY_NAME, name);
     set({
@@ -211,10 +203,6 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
       await kvSet(database, KV_PROFILE_SYMBOL, look.symbol ?? '');
       await kvSet(database, KV_PROFILE_COLOUR, look.colour ?? '');
     }
-    if (patch.photo !== undefined) {
-      next.photo = patch.photo;
-      await kvSet(database, KV_PROFILE_PHOTO, patch.photo ?? '');
-    }
     const active = useProfiles.getState().active();
     if (active)
       await useProfiles.getState().update(active.id, {
@@ -224,7 +212,6 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
           symbol: next.symbol ?? null,
           ...(next.colour ? { colour: next.colour } : {}),
         }),
-        ...(patch.photo !== undefined && { photo: patch.photo }),
       });
     set(next);
   },
@@ -244,6 +231,7 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     useNotificationPrefs.getState().forget();
     useBloom.getState().reset();
     useProfiles.getState().reset();
+    useOwnEmoji.getState().forget();
     set({ ...INITIAL, phase: 'onboarding' });
   },
 }));
@@ -259,7 +247,6 @@ function mirrorActive(): Partial<IdentityState> {
     picture: active.picture,
     symbol: active.symbol,
     colour: active.colour,
-    photo: profiles.photos[active.id] ?? null,
   };
 }
 

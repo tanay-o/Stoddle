@@ -14,7 +14,7 @@ import { usePeople } from '../../stores/people';
 import { PageScroll } from '../../ui/PageScroll';
 import { ChatIcon } from '../../ui/icons';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
-import { PersonAvatar, useLookOf } from '../PersonAvatar';
+import { PersonAvatar } from '../PersonAvatar';
 import { AddFriendSheet } from '../me/AddFriendSheet';
 import { ShareCardView } from '../ShareCardView';
 import { formatDateTime } from '../../ui/format';
@@ -45,7 +45,6 @@ export function PersonScreen({ route, navigation }: Props) {
   const circles = usePeopleCircles().get(address) ?? [];
   const blocked = useDirect(state => state.blocked.includes(address));
   const { card, common } = usePersonCard(address);
-  const { photo } = useLookOf(address);
   const [friendSheet, setFriendSheet] = useState<{ renewing: boolean } | null>(
     null,
   );
@@ -120,7 +119,6 @@ export function PersonScreen({ route, navigation }: Props) {
           <ShareCardView
             card={shownCard}
             seed={address}
-            photo={photo}
             common={common}
             aboutTestID="person-about"
           />

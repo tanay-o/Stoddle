@@ -24,7 +24,8 @@ import {
 import { filterPeople } from '../../src/domain/people';
 import type { Person } from '../../src/domain/people';
 import { toIsbn13 } from '../../src/domain/isbn';
-import { isValidRating } from '../../src/domain/library';
+import { isValidRating, readingTotals } from '../../src/domain/library';
+import { readingDays } from '../../src/domain/readingCalendar';
 import type { LibraryBook } from '../../src/domain/library';
 import { isFeeling } from '../../src/domain/sessionNotes';
 import {
@@ -277,6 +278,27 @@ describe('demoLoans', () => {
       loans.find(l => l.role === 'borrower' && l.state === 'offered')?.bookId,
     ).toBe('');
   });
+});
+
+test('Me’s calendar has a running streak, broken ones, and days with two books (1.1)', () => {
+  const all = [
+    ...demoCircles(NOW, ZONE).map(c => ({ id: c.input.title, of: c.sessions })),
+    ...demoLibrary(NOW).map(b => ({ id: b.title, of: b.sessions })),
+    { id: 'Jane Eyre', of: demoStatsBook(NOW, ZONE).sessions },
+  ].flatMap(({ id, of }) =>
+    of.map((s, i) => ({
+      ...s,
+      id: `${id}${i}`,
+      bookId: id,
+      source: 'timer' as const,
+      endedAt: s.endedAt ?? NOW,
+    })),
+  );
+  const { streak } = readingTotals(all, NOW, ZONE);
+  expect(streak).toBeGreaterThanOrEqual(5);
+  const days = [...readingDays(all, ZONE)];
+  expect(days.length).toBeGreaterThan(streak);
+  expect(days.some(([, day]) => day.books.length >= 2)).toBe(true);
 });
 
 describe('the book with a story (1.1)', () => {

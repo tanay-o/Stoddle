@@ -41,8 +41,8 @@ test('hidden fields are empty on the card', () => {
   expect(card.handle).toBe('ana');
 });
 
-test('the symbol goes out even with a photo, which never leaves the phone', () => {
-  expect(shareCard(profile({ picture: 'photo' }), []).symbol).toBe('moon');
+test('the emoji goes out, or nothing for initials', () => {
+  expect(shareCard(profile(), []).symbol).toBe('moon');
   expect(shareCard(profile({ symbol: null }), []).symbol).toBeNull();
 });
 

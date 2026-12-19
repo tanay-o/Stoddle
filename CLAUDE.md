@@ -57,7 +57,7 @@ Always:
 
 - Keep the SDK's internet and Nostr transports off, and never call `enableTelemetry`.
 - Keep app data out of cloud backups and device transfers.
-- Profile photos stay on the phone.
+- There are no profile photos: a picture is initials or an emoji.
 
 ### Over the nearby mesh
 

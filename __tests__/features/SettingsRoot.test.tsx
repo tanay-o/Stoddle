@@ -38,7 +38,6 @@ beforeEach(() => {
     picture: 'initials',
     symbol: null,
     colour: null,
-    photo: null,
   } as never);
 });
 

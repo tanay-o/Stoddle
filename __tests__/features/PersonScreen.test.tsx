@@ -59,7 +59,6 @@ beforeEach(() => {
   useProfiles.setState({
     profiles: [myProfile()],
     activeId: 'p1',
-    photos: {},
     versions: {},
     loaded: true,
     dismissed: [],
@@ -134,7 +133,11 @@ describe('Report', () => {
 
   test('Report asks first, then blocks and opens a mail draft to Stoddle', async () => {
     const config = require('../../src/config');
-    const address = jest.replaceProperty(config, 'REPORT_EMAIL', 'report@stoddle.test');
+    const address = jest.replaceProperty(
+      config,
+      'REPORT_EMAIL',
+      'report@stoddle.test',
+    );
     const block = jest.fn(async () => {});
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     usePeople.setState({ loaded: true, people: [ada('')] });
@@ -151,7 +154,9 @@ describe('Report', () => {
     expect(block).toHaveBeenCalledWith('off1ada');
     expect(open).toHaveBeenCalledTimes(1);
     const url = open.mock.calls[0][0] as string;
-    expect(url.startsWith('mailto:report@stoddle.test?subject=Report%3A%20Ada')).toBe(true);
+    expect(
+      url.startsWith('mailto:report@stoddle.test?subject=Report%3A%20Ada'),
+    ).toBe(true);
     expect(url).not.toContain('off1ada');
     address.restore();
     open.mockRestore();
@@ -167,7 +172,9 @@ describe('Report', () => {
     await render(<PersonScreen navigation={navigation} route={route} />);
     await act(() => fireEvent.press(screen.getByText('Report')));
     expect(
-      screen.getByText("Ada will be blocked on this phone. They won't be told."),
+      screen.getByText(
+        "Ada will be blocked on this phone. They won't be told.",
+      ),
     ).toBeTruthy();
     await act(() => fireEvent.press(screen.getAllByText('Report').at(-1)!));
     expect(block).toHaveBeenCalledWith('off1ada');

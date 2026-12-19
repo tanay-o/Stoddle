@@ -42,17 +42,3 @@ test('a colour without a symbol keeps the initials on that colour', async () => 
   expect(screen.getByText('AL', hidden)).toBeTruthy();
   expect(background('avatar')).toBe(bindings.plum.light);
 });
-
-test('a photo wins over the look', async () => {
-  await render(
-    <Avatar
-      name="Ada Lovelace"
-      seed="off1ada"
-      look={{ symbol: 'moon', colour: 'moss' }}
-      photo="data:image/jpeg;base64,AAAA"
-    />,
-  );
-  const image = screen.getByTestId('avatar-photo', hidden);
-  expect(image.props.source).toEqual({ uri: 'data:image/jpeg;base64,AAAA' });
-  expect(screen.queryByTestId('avatar-symbol-moon', hidden)).toBeNull();
-});

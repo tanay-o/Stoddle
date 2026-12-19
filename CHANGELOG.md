@@ -5,8 +5,10 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **A calendar of the days you read** (user's request): on your profile, with your streak beside the month. Tap a day to see what you read, and swipe for earlier months. Your current reads are under it, with how far you are in each.
+- **Any emoji as your picture** (user's request): tap + beside the ten in Picture and choose one from your keyboard. The ten are now drawn at one size. Friends on an older version see your initials.
 - **Remove the demo** (user's request): Settings has one button that adds the whole demo, with a bar showing how far it is, and then removes it. Demo books you've used stay, without the made-up reading. Under it, one button adds and removes Stoddle picks.
-- **Reading stats** (user's request): tap the three numbers on your profile to see which days and hours you read, your usual and longest sitting, and how fast you go in short, medium and long ones. It looks at the last 12 weeks. Hours and sittings come from sessions you timed.
+- **Reading stats** (user's request): tap View more stats under the calendar on your profile to see which days and hours you read, your usual and longest sitting, and how fast you go in short, medium and long ones. It looks at the last 12 weeks. Hours and sittings come from sessions you timed.
 - **This book's story** (user's request): the book view draws the page you were on over time, with each sitting, how it felt and the quotes you kept. Tap or slide along it to see one. For a book you're reading, it says between which dates you may finish.
 - **Change Page…** (tester's report): a book's Edit menu now sets the page you're on, forward or back. Your logged sessions stay as they are.
 - **Log reading from any book** (user's request): the **Log reading** gem now shows in every book's view, not only for books on Reading now. Saving moves the book to Reading now, and the page says so first. A finished book asks whether you're reading it again: **Read Again** starts at page 0 and keeps your earlier dates and rating, and **Keep on Finished** saves only the session.
@@ -17,6 +19,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
 ### Changed
+- **Your profile has a new layout** (user's request): a smaller picture beside your name, and an edit button on it for your default profile, What others see and Friends.
+- **No profile photos** (user's decision): your picture is an emoji or your initials. If you had a photo, your profile goes back to one of those and the photo is deleted from the phone. You can still photograph a book's cover.
 - **Shelf is tidier** (user's request): each shelf's heading has a small coloured icon of its own, Reading now stands out as the main shelf with the others a little smaller under it, and it takes less room.
 - **The dial's label is clear of your thumb** (user's request): while you hold the dial, the name of what you're pointing at shows above all the gems. On a tab's own gem, such as Scan a book, it shows the tab's name too.
 - **The book scanner tells you what it sees**: a box under the camera says whether it is looking, can't read the barcode yet, has the ISBN, is finding your book, or what went wrong and what to do. The mist behind the dial takes the same colour. Tap to focus, turn on the light, and tap Type it in whenever you like. If Open Library can't be reached you can try again without scanning twice.

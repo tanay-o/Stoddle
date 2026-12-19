@@ -30,6 +30,7 @@ import { migration028 } from './migrations/028_covers_never_removed';
 import { migration029 } from './migrations/029_edition_images';
 import { migration030 } from './migrations/030_page_set';
 import { migration031 } from './migrations/031_book_quotes';
+import { migration032 } from './migrations/032_no_profile_photos';
 
 export type SqlValue = string | number | null;
 export type Row = Record<string, unknown>;
@@ -71,6 +72,7 @@ const MIGRATIONS: string[][] = [
   migration029,
   migration030,
   migration031,
+  migration032,
 ];
 
 /** Brings the database up to date, or only up to version `upTo` (tests of a later migration). */

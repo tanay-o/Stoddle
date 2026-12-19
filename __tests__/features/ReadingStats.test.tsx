@@ -3,7 +3,8 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 
 import { NO_NOTES } from '../../src/domain/sessionNotes';
-import { ReadingStatsScreen } from '../../src/features/me/ReadingStatsScreen';
+import { ReadingStats } from '../../src/features/me/ReadingStats';
+import { meStats } from '../../src/domain/meStats';
 import { useLibrary } from '../../src/stores/library';
 import type { LibrarySession } from '../../src/stores/library';
 
@@ -39,7 +40,9 @@ const session = (
 
 const show = (sessions: LibrarySession[]) => {
   useLibrary.setState({ sessions });
-  return render(<ReadingStatsScreen />);
+  return render(
+    <ReadingStats stats={meStats([], [], sessions, Date.now(), 'UTC')} />,
+  );
 };
 
 test('says when you read, how long you sit and how fast you go', async () => {
@@ -50,7 +53,9 @@ test('says when you read, how long you sit and how fast you go', async () => {
   });
   expect(screen.getByText('The last 12 weeks')).toBeTruthy();
   expect(screen.getByText(`You read most on ${weekday}s`)).toBeTruthy();
-  expect(screen.getByText(/^Mostly .*9:00.* to .*10:00|^Mostly 21:00 to 22:00/)).toBeTruthy();
+  expect(
+    screen.getByText(/^Mostly .*9:00.* to .*10:00|^Mostly 21:00 to 22:00/),
+  ).toBeTruthy();
   expect(screen.getByLabelText('Usual sitting: 30 min')).toBeTruthy();
   expect(screen.getByLabelText('Longest sitting: 30 min')).toBeTruthy();
   expect(
@@ -77,9 +82,7 @@ test('with nothing read, every part says so', async () => {
 });
 
 test('typed sessions fill the days but not the hours or Depth', async () => {
-  await show(
-    [1, 2, 3].map(days => session(20, 30, ended(days, 22), 'manual')),
-  );
+  await show([1, 2, 3].map(days => session(20, 30, ended(days, 22), 'manual')));
   expect(screen.getByLabelText(/^Minutes read by day/)).toBeTruthy();
   expect(screen.queryByLabelText(/^Minutes read by hour/)).toBeNull();
   expect(screen.getByLabelText('Usual sitting: Not enough yet')).toBeTruthy();
@@ -95,4 +98,24 @@ test('one minute is spoken as one', async () => {
   expect(
     screen.getAllByLabelText(/^Minutes read by hour: .* 1 minute, /).length,
   ).toBeGreaterThan(0);
+});
+
+test('this year and overall shows the four numbers that were tiles on Me', async () => {
+  await render(
+    <ReadingStats
+      stats={{
+        ...meStats([], [], [], 0, 'UTC'),
+        pagesThisYear: 84,
+        avgRating: 4.5,
+        reviews: 3,
+        busiestMonth: 'December',
+      }}
+    />,
+  );
+  expect(screen.getByLabelText('Pages this year: 84')).toBeTruthy();
+  expect(screen.getByLabelText('Busiest month: December')).toBeTruthy();
+  expect(
+    screen.getByLabelText('Average rating, all time: 4.5 stars'),
+  ).toBeTruthy();
+  expect(screen.getByLabelText('Reviews written, all time: 3')).toBeTruthy();
 });

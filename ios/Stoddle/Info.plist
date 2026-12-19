@@ -40,11 +40,11 @@
 		<string>_offlineprotocol._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera scans circle codes, friend codes and book barcodes, and takes photos for your profile and book covers.</string>
+	<string>The camera scans circle codes, friend codes and book barcodes, and takes photos of book covers.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Your local network syncs your circles with phones nearby.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photos you choose are used for your profile or a book cover, and stay on this phone.</string>
+	<string>A photo you choose becomes a book's cover.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

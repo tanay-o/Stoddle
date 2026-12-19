@@ -7,16 +7,13 @@ import { useCircle } from '../../src/stores/circle';
 import { useIdentity } from '../../src/stores/identity';
 import { usePeople } from '../../src/stores/people';
 
-const PHOTO = 'data:image/jpeg;base64,AAAA';
-
 beforeEach(() => {
   useIdentity.setState({
     address: 'off1me',
     name: 'Me',
-    picture: 'photo',
+    picture: 'symbol',
     symbol: 'moon',
     colour: 'moss',
-    photo: PHOTO,
   } as any);
   useCircle.setState({
     members: [
@@ -57,7 +54,9 @@ test("a circle member's symbol comes from the circle", async () => {
 test('someone in People shows their symbol outside a circle', async () => {
   await render(<PersonAvatar address="off1zoe" name="Zoe" />);
   expect(
-    screen.getByTestId('avatar-symbol-blossom', { includeHiddenElements: true }),
+    screen.getByTestId('avatar-symbol-blossom', {
+      includeHiddenElements: true,
+    }),
   ).toBeTruthy();
 });
 
@@ -66,12 +65,7 @@ test('someone unknown shows initials', async () => {
   expect(screen.getByText('N', { includeHiddenElements: true })).toBeTruthy();
 });
 
-test('only my own avatar can show the photo', async () => {
-  await render(<PersonAvatar address="off1me" name="Me" />);
-  expect(
-    screen.getByTestId('avatar-photo', { includeHiddenElements: true }),
-  ).toBeTruthy();
-  useIdentity.setState({ picture: 'symbol' } as any);
+test('my own avatar shows my own look', async () => {
   await render(<PersonAvatar address="off1me" name="Me" />);
   expect(
     screen.getByTestId('avatar-symbol-moon', { includeHiddenElements: true }),

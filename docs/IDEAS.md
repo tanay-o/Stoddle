@@ -2,7 +2,7 @@
 
 Not in the v1 spec. Do not build these without asking.
 
-- Profile pictures sent to circles, using SDK attachments. Today the photo stays on your own phone and circles see a symbol and colour; book covers already go to circles.
+- Profile pictures sent to circles, using SDK attachments. There are no profile photos since 1.1: circles see an emoji and colour; book covers already go to circles.
 - Cancelling one occurrence of a recurring event.
 - Typing indicators and read receipts.
 - Encrypted backup of the device identity to a file the user keeps.

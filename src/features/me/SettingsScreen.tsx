@@ -128,10 +128,8 @@ export function SettingsScreen({ navigation }: Props) {
   const styles = useStyles();
   const name = useIdentity(state => state.name);
   const address = useIdentity(state => state.address);
-  const picture = useIdentity(state => state.picture);
   const symbol = useIdentity(state => state.symbol);
   const colour = useIdentity(state => state.colour);
-  const photo = useIdentity(state => state.photo);
   const [query, setQuery] = useState('');
   const demo = useDemo(state => state.phase);
   const progress = useDemo(state => state.progress);
@@ -260,7 +258,6 @@ export function SettingsScreen({ navigation }: Props) {
                   seed={address ?? name ?? ''}
                   size={sizes.avatarInbox}
                   look={{ symbol, colour }}
-                  photo={picture === 'photo' ? photo : null}
                 />
               }
               chevron

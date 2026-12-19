@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Reading stats (1.1, F15), opened from the three numbers on Me: what the last 12 weeks say about
- * how you read. Rhythm is the days and hours you read; Depth is how long you sit and how fast you
+ * Reading stats (1.1, F15), opened in place under Me's calendar: this year and overall, then what
+ * the last 12 weeks say about how you read. Rhythm is the days and hours you read; Depth is how long you sit and how fast you
  * go in short, medium and long sittings. Worked out on this phone; nothing is shared.
  */
 import React, { useMemo } from 'react';
@@ -15,16 +15,18 @@ import {
   rhythmDays,
   rhythmHours,
 } from '../../domain/readingStats';
+import type { MeStats } from '../../domain/meStats';
 import type { SittingLength } from '../../domain/readingStats';
 import { useLibrary } from '../../stores/library';
 import { deviceTimeZone } from '../../stores/stats';
 import { BarChart } from '../../ui/BarChart';
 import { formatHour, formatMinutes } from '../../ui/format';
+import { StarRating } from '../../ui/StarRating';
 import { makeStyles, radius, spacing, tabular } from '../../ui/theme';
-import { SettingsPage } from './SettingsPage';
 
 const NOT_YET = 'Not enough yet';
 const TIMED = 'From sessions you timed.';
+const PERIOD = `The last ${STATS_WEEKS} weeks`;
 const WEEKDAYS = [
   'Monday',
   'Tuesday',
@@ -47,7 +49,7 @@ const STACK_FROM = 1.6;
 const within = (hour: number, { from, to }: { from: number; to: number }) =>
   from < to ? hour >= from && hour < to : hour >= from || hour < to;
 
-export function ReadingStatsScreen() {
+export function ReadingStats({ stats }: { stats: MeStats }) {
   const styles = useStyles();
   const stacked = useWindowDimensions().fontScale >= STACK_FROM;
   const sessions = useLibrary(state => state.sessions);
@@ -64,12 +66,45 @@ export function ReadingStatsScreen() {
   const fastest = Math.max(...sitting.pace.map(p => p.pagesPerHour ?? 0), 1);
 
   return (
-    <SettingsPage>
-      <Text
-        style={styles.period}
-      >{`The last ${STATS_WEEKS} weeks`}</Text>
+    <View style={styles.all}>
+      <Section title="This year and overall">
+        <View style={stacked ? styles.stack : styles.tiles}>
+          <Tile
+            label="Pages this year"
+            value={stats.pagesThisYear.toLocaleString()}
+            wide={stacked}
+          />
+          <Tile
+            label="Busiest month"
+            value={stats.busiestMonth ?? '—'}
+            wide={stacked}
+          />
+          <Tile
+            label="Average rating, all time"
+            value={stats.avgRating === null ? '—' : stats.avgRating.toFixed(1)}
+            spoken={
+              stats.avgRating === null
+                ? 'None yet'
+                : `${stats.avgRating.toFixed(1)} stars`
+            }
+            wide={stacked}
+          >
+            {stats.avgRating === null ? null : (
+              <StarRating
+                value={Math.round(stats.avgRating * 2) / 2}
+                size={14}
+              />
+            )}
+          </Tile>
+          <Tile
+            label="Reviews written, all time"
+            value={String(stats.reviews)}
+            wide={stacked}
+          />
+        </View>
+      </Section>
 
-      <Section title="Rhythm">
+      <Section title="Rhythm" note={PERIOD}>
         <Card
           label="Days"
           says={
@@ -98,10 +133,10 @@ export function ReadingStatsScreen() {
             !hours.enough
               ? null
               : usualHours
-                ? `Mostly ${formatHour(usualHours.from)} to ${formatHour(
-                    usualHours.to,
-                  )}`
-                : 'Spread through the day'
+              ? `Mostly ${formatHour(usualHours.from)} to ${formatHour(
+                  usualHours.to,
+                )}`
+              : 'Spread through the day'
           }
           note={TIMED}
           hint="Shows after three sessions with the timer."
@@ -129,7 +164,7 @@ export function ReadingStatsScreen() {
         </Card>
       </Section>
 
-      <Section title="Depth" note={TIMED}>
+      <Section title="Depth" note={`${PERIOD}, from sessions you timed`}>
         <View style={stacked ? styles.stack : styles.row}>
           <Figure
             label="Usual sitting"
@@ -162,7 +197,9 @@ export function ReadingStatsScreen() {
                     {name}
                     <Text style={styles.quiet}>{`  ${range}`}</Text>
                   </Text>
-                  <Text style={pages === null ? styles.quiet : styles.paceValue}>
+                  <Text
+                    style={pages === null ? styles.quiet : styles.paceValue}
+                  >
                     {pages === null ? NOT_YET : pages}
                   </Text>
                 </View>
@@ -179,7 +216,7 @@ export function ReadingStatsScreen() {
           })}
         </View>
       </Section>
-    </SettingsPage>
+    </View>
   );
 }
 
@@ -237,6 +274,36 @@ function Card({
   );
 }
 
+function Tile({
+  label,
+  value,
+  spoken = value,
+  wide,
+  children,
+}: {
+  label: string;
+  value: string;
+  spoken?: string;
+  /** On a row of its own. */
+  wide: boolean;
+  children?: ReactNode;
+}) {
+  const styles = useStyles();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${label}: ${spoken}`}
+      style={[styles.card, styles.figure, !wide && styles.tile]}
+    >
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.tileValue}>
+        <Text style={styles.value}>{value}</Text>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 function Figure({
   label,
   minutes,
@@ -264,9 +331,12 @@ function Figure({
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  period: { ...type.subhead, color: colors.faded, textAlign: 'center' },
+  all: { gap: spacing.lg, paddingHorizontal: spacing.md },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: { flexGrow: 1, flexBasis: '45%' },
+  tileValue: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   section: { gap: spacing.sm },
-  heading: { ...type.title3, color: colors.ink },
+  heading: { ...type.headline, color: colors.ink },
   row: { flexDirection: 'row', gap: spacing.sm },
   stack: { gap: spacing.sm },
   card: {

@@ -49,7 +49,7 @@ const PRIVACY = 'Privacy & Security';
 
 export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   entry('Profile', 'Settings', 'ProfileSettings', 'me account my code qr'),
-  entry('Picture', 'Profile', 'Picture', 'photo emoji avatar colour initials'),
+  entry('Picture', 'Profile', 'Picture', 'emoji avatar colour initials'),
   entry('Name', 'Profile', 'Name', 'rename'),
   entry('About', 'Profile', 'About', 'bio line'),
   entry('My code', 'Profile', 'ProfileSettings', 'qr address'),

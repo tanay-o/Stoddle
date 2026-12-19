@@ -14,11 +14,11 @@ Stoddle is a reading log and book club app that works without an account and wit
 
 ## What stays on your phone
 
-Your library, reading logs, timers, notes, quotes, new words, ratings and reviews, lists, Bloom points and unlocked covers, your profiles and their photos, your settings, and your copies of your circles, messages and loans.
+Your library, reading logs, timers, notes, quotes, new words, ratings and reviews, lists, Bloom points and unlocked covers, your profiles, your settings, and your copies of your circles, messages and loans.
 
 ## What leaves your phone, and when
 
-1. **To your circles' members, nearby.** Circles sync phone to phone over Bluetooth, Wi-Fi Direct (Android) and the local Wi-Fi network, end-to-end encrypted for the circle. What you share in a circle goes to its members: chat, your pages and progress, meetups and replies, quotes, book covers, and the profile you chose for that circle (its name, emoji, colour and the details you switch on). Profile photos are not sent.
+1. **To your circles' members, nearby.** Circles sync phone to phone over Bluetooth, Wi-Fi Direct (Android) and the local Wi-Fi network, end-to-end encrypted for the circle. What you share in a circle goes to its members: chat, your pages and progress, meetups and replies, quotes, book covers, and the profile you chose for that circle (its name, emoji, colour and the details you switch on).
 2. **To people you message or add as friends, nearby.** Your messages, and the card you show them. When you lend a book: its details, the loan's state and the lent edition's cover image. A borrower sends back their progress and only what they tick when giving the book back.
 3. **Visible nearby** (off by default). With it on, phones in range that don't know you yet get one profile's name, emoji and colour, and nothing else.
 4. **Open Library** (run by the Internet Archive), only when your phone is online and the Internet lookups setting allows it (Ask Each Time, Always Allow or Never). To find a book's details, editions and covers, Stoddle sends a book's ISBN, or its title and author, and Open Library's own numbers for the book and its covers. The app names itself as "Stoddle" and its version, with this app's public repository and its report address so Open Library can reach its maker. Nothing in it is about you. As with any website, Open Library sees your phone's internet address; its own privacy policy applies. With Never, nothing is sent.
@@ -34,8 +34,8 @@ Anything you sent to circle members or friends is on their phones too. Deleting 
 
 - **Bluetooth** (and, on Android, Nearby devices), and the **local network**: to sync with phones nearby.
 - **Location**, on Android 12 and older only: Android requires it for Bluetooth scanning. Stoddle never reads or keeps your location.
-- **Camera**: to scan circle codes, friend codes and book barcodes, and to take photos for a profile or a book cover.
-- **Photos**: to pick a photo for a profile or a book cover. Stoddle sees only the photo you pick.
+- **Camera**: to scan circle codes, friend codes and book barcodes, and to take photos of book covers.
+- **Photos**: to pick a photo for a book cover. Stoddle sees only the photo you pick.
 - **Notifications**: for messages, requests, meetups and your reading reminder.
 
 ## Your device's identity

@@ -7,7 +7,7 @@
 import type { BindingName } from './bindings';
 import { collection, isObject, unwrap } from './docJson';
 import { PROFILE_COLLECTION } from './docs';
-import type { SymbolName } from './profile';
+import type { ProfileSymbol } from './profile';
 import { cleanAbout, parseLook } from './profile';
 import type { FavouriteBook, Format, Pace, ReaderProfile } from './profiles';
 import { FAVOURITES_MAX, FORMATS, GENRES, PACES } from './profiles';
@@ -22,7 +22,7 @@ export interface PastVersion {
 export interface ShareCard {
   name: string;
   handle: string;
-  symbol: SymbolName | null;
+  symbol: ProfileSymbol | null;
   colour: BindingName | null;
   about: string | null;
   genres: string[];
@@ -38,12 +38,14 @@ const TEXT_MAX = 120;
 const TAG_MAX = 30;
 const TAGS_MAX = 20;
 
-export function shareCard(p: ReaderProfile, versions: PastVersion[]): ShareCard {
+export function shareCard(
+  p: ReaderProfile,
+  versions: PastVersion[],
+): ShareCard {
   const on = p.shares;
   return {
     name: p.name,
     handle: p.handle,
-    // As before 0.10.0: the photo stays here, so others see the symbol (or initials).
     symbol: p.symbol,
     colour: p.colour,
     about: on.about && p.about !== '' ? p.about : null,

@@ -26,6 +26,7 @@ import { countedBooks, isBookStatus } from './library';
 import type { Loan } from './loans';
 import type { LibraryBook, StoredRead } from './library';
 import type { BookList } from './lists';
+import { isPictureKind } from './profile';
 import { freeColour, freeLabel } from './profiles';
 import type { ReaderProfile } from './profiles';
 import type { BookQuote } from './quotes';
@@ -64,8 +65,6 @@ export interface ExportedUnlock {
   image: string;
 }
 
-export type ExportedProfile = ReaderProfile & { photo: string | null };
-
 /** Everything an export reads from the phone. */
 export interface ExportInput {
   books: LibraryBook[];
@@ -85,7 +84,7 @@ export interface ExportInput {
   /** Lending (2026-12-02): written without the friend's address; restored, they never sync. */
   loans: Loan[];
   /** Only the profiles the reader picked. */
-  profiles: ExportedProfile[];
+  profiles: ReaderProfile[];
 }
 
 /** The keys of `record` whose book is in `books`. */
@@ -119,7 +118,7 @@ export interface AppExport {
   version: number;
   exportedAt: number;
   appVersion: string;
-  profiles: ExportedProfile[];
+  profiles: ReaderProfile[];
   library: Omit<ExportInput, 'profiles'>;
 }
 
@@ -645,8 +644,11 @@ function readBloom(v: unknown): BloomRow {
   };
 }
 
-/** A profile as the file has it; the profile store's reader cleans any odd detail on load. */
-function readProfile(v: unknown): ExportedProfile {
+/**
+ * A profile as the file has it; the profile store's reader cleans any odd detail on load. A file
+ * from before 1.1 may hold a photo: it is left out, and the emoji or initials show instead.
+ */
+function readProfile(v: unknown): ReaderProfile {
   const o = obj(v);
   const shares = obj(o.shares ?? {});
   return {
@@ -655,7 +657,11 @@ function readProfile(v: unknown): ExportedProfile {
     name: str(o.name),
     handle: str(o.handle),
     about: str(o.about ?? ''),
-    picture: str(o.picture ?? 'initials') as ReaderProfile['picture'],
+    picture: isPictureKind(o.picture)
+      ? o.picture
+      : strOrNull(o.symbol)
+      ? 'symbol'
+      : 'initials',
     symbol: strOrNull(o.symbol) as ReaderProfile['symbol'],
     colour: isBindingName(o.colour) ? o.colour : fail(),
     genres: arr(o.genres ?? []).map(s => str(s)),
@@ -671,7 +677,6 @@ function readProfile(v: unknown): ExportedProfile {
       Object.entries(shares).filter(([, on]) => typeof on === 'boolean'),
     ) as ReaderProfile['shares'],
     createdAt: num(o.createdAt),
-    photo: o.photo == null ? null : image(o.photo),
   };
 }
 
@@ -867,7 +872,7 @@ export interface RestorePlan {
   listPlaces: ListPlace[];
   bloom: BloomRow[];
   readingGoal: number | null;
-  profiles: ExportedProfile[];
+  profiles: ReaderProfile[];
   /** The main profile once restored; null on a phone left with none. */
   mainId: string | null;
   /** Profiles already here that give up a label, @handle or colour to the new main one. */
@@ -916,7 +921,7 @@ function freeHandle(handle: string, taken: Set<string>): string {
  */
 function settleProfiles(
   phone: PhoneProfile[],
-  incoming: ExportedProfile[],
+  incoming: ReaderProfile[],
   wanted: string | undefined,
 ): Pick<
   RestorePlan,
@@ -1178,7 +1183,7 @@ export function planRestore(
 
   const profileIds = new Set(phone.profiles.map(p => p.id));
   let room = MAX_PROFILES - phone.profiles.length;
-  const profiles: ExportedProfile[] = [];
+  const profiles: ReaderProfile[] = [];
   let profilesSkipped = 0;
   for (const p of data.profiles) {
     if (profileIds.has(p.id)) continue;

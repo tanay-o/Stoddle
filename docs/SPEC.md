@@ -39,7 +39,7 @@ The app calls a room a **circle** (user's request, 2026-11-17). Screens and code
 
 In scope: onboarding, reader profiles and timed friends (0.10.0), rooms and roles, QR invites, manual logging, personal and room stats, room leaderboard, chat with spoiler guard, events with RSVP and proximity check-in.
 
-Out of scope for v1: internet sync and any relay server, cross-room rankings, in-app reading, multiple devices per account, identity backup, sending profile photos and other attachments (a profile photo is kept on the phone only and never synced; the user's decision of 2026-11-21; the exceptions are a lent book's cover, see Lending in `docs/DEVIATIONS.md`, and since 2026-12-05 the covers of a circle's books, sent to its members as SDK data attachments, see "Covers everywhere" in `docs/DEVIATIONS.md`), push notifications (notifications are local, raised on the phone: F9), web or desktop clients.
+Out of scope for v1: internet sync and any relay server, cross-room rankings, in-app reading, multiple devices per account, identity backup, profile photos (none since 1.1) and sending attachments (the exceptions are a lent book's cover, see Lending in `docs/DEVIATIONS.md`, and since 2026-12-05 the covers of a circle's books, sent to its members as SDK data attachments, see "Covers everywhere" in `docs/DEVIATIONS.md`), push notifications (notifications are local, raised on the phone: F9), web or desktop clients.
 
 ## Architecture
 
@@ -83,8 +83,8 @@ If a package version conflicts with the installed React Native, pick the newest 
 **iOS (`ios/Stoddle/Info.plist`):**
 
 - `NSBluetoothAlwaysUsageDescription`: "Stoddle uses Bluetooth to sync with your reading circle nearby, even without internet."
-- `NSCameraUsageDescription`: "Scan a friend's code to invite them to a circle, or a circle's code to join it. You can also take a photo for your profile, which stays on this phone."
-- `NSPhotoLibraryUsageDescription` (Profiles and Bloom): "Choose a photo for your profile. It stays on this phone."
+- `NSCameraUsageDescription`: "Scan a friend's code to invite them to a circle, or a circle's code to join it." Since 1.1 also: photos of book covers.
+- `NSPhotoLibraryUsageDescription`: "A photo you choose becomes a book's cover."
 - `NSLocalNetworkUsageDescription` and `NSBonjourServices` with `_offlineprotocol._tcp`, for the LAN carrier. Confirm the exact entries in the SDK's [iOS integration guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/ios-integration.md).
 
 **Android:**
@@ -229,7 +229,7 @@ Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Value
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>` | text: `going`, `maybe`, `no` |
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>.in` | int: check-in time, epoch ms |
 | `p.<address>` | That member | `profile` | `name` | text |
-| `p.<address>` | That member | `profile` | `symbol`, `colour`, `about` (Profiles and Bloom, 2026-11-21); `handle`, `genres`, `formats`, `pace`, `languages`, `interests`, `favourites`, `past` (0.10.0) | text: symbol, binding colour, About up to 80 chars, handle (`3–20` `[a-z0-9_]`), pace, and JSON lists for reading details and shown past names; hidden fields go empty, and readers fall back cleanly when keys are missing or unknown |
+| `p.<address>` | That member | `profile` | `symbol`, `colour`, `about` (Profiles and Bloom, 2026-11-21); `handle`, `genres`, `formats`, `pace`, `languages`, `interests`, `favourites`, `past` (0.10.0) | text: symbol (one of ten names, or since 1.1 any single emoji as itself), binding colour, About up to 80 chars, handle (`3–20` `[a-z0-9_]`), pace, and JSON lists for reading details and shown past names; hidden fields go empty, and readers fall back cleanly when keys are missing or unknown |
 | `p.<address>` | That member | `now` | `page`, `pageFloor`, `updatedAt` | int |
 | `p.<address>` | That member | `sessions` | list | `Session` JSON, newest last, last 8 weeks only |
 | `p.<address>` | That member | `weeks` | `<isoWeek>` e.g. `2026-W46` | `WeekRollup` JSON |
@@ -336,7 +336,7 @@ CREATE TABLE friends (address TEXT PRIMARY KEY, profile_id TEXT NOT NULL, days I
 ALTER TABLE rooms ADD COLUMN profile_id TEXT;
 ```
 
-The profile photo is a small JPEG `data:` URI in `kv`, on the phone only, out of backups with the rest of SQLite.
+There are no profile photos since 1.1: migration 032 deleted them, and `profiles.photo` is always empty.
 
 Outbound messages get a local ulid as `messages.id`, because the SDK returns one message id per recipient. Chat is ordered by `lamport`; the SDK does not document that field for group messages, so when `lamport` is null, order by `ts`, then `id`.
 
@@ -474,15 +474,16 @@ F11 to F16 are 1.1. How they are built, in what order, and what is still open is
 
 ### F15. Reading stats (1.1)
 
-- [ ] Reading stats, opened from the profile: Rhythm (minutes by weekday, and by time of day from timed sessions) and Depth (your usual and longest sitting, and pages an hour in short, medium and long ones).
+- [ ] Reading stats, opened in place on the profile: Rhythm (minutes by weekday, and by time of day from timed sessions) and Depth (your usual and longest sitting, and pages an hour in short, medium and long ones).
 - [ ] The book view shows the book's story: the page you were on over time, with its sittings, feelings and quotes, and the range of dates you may finish in.
 - [ ] Everything is worked out on the phone, from sessions already there, and none of it goes to circles. Too little reading says "Not enough yet".
 
 ### F16. Profile (1.1)
 
-- [ ] Me, from the top: a smaller picture with your name, About and Bloom; your stats; current reads; a calendar of the days you read, with your streak; your shelves; then friends, What others see and favourites.
-- [ ] The streak counts days in a row with reading: 1 the first day, 2 if you read the next.
-- [ ] No profile photos: a picture is your initials or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
+- [x] Me, from the top: a smaller picture with your name, About and Bloom, and an edit button for your default profile, What others see and Friends; your three numbers; a calendar of the days you read, with your streak; View more stats, which opens Reading stats in place; current reads; your shelves; then favourites.
+- [x] The streak counts days in a row with reading: 1 the first day, 2 if you read the next.
+- [x] Your picture can be any one emoji, not only the ten.
+- [x] No profile photos: a picture is your initials or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
 
 ## Stats engine
 
@@ -583,4 +584,4 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 
 ## Out of scope
 
-Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, sending profile photos and other attachments (a photo stays on the phone; a lent book's cover is the one exception), server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.
+Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.
