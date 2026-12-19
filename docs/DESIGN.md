@@ -434,7 +434,20 @@ Every screen handles the same five states in the same way:
 - **Book:** title, author, total pages. "Add to my library".
 - A footnote: "Your library stays on this phone. A book only reaches a circle when you start reading one of that circle's books."
 
-**Scan a book** (0.9): the circle-code scanner with a wide, short frame and "Point the camera at the barcode on the back of the book." A barcode that isn't an ISBN: "That barcode isn't a book's ISBN." in `danger`.
+**Scan a book** (0.9; redone in 1.1, F12). A camera card at most 300 pt high with a wide, short frame, and under it a `leaf` box with a coloured dot and the words in `headline` `ink`. The mist behind the dial rises to just under the box in the same colour (`domain/scanState`):
+
+| State | Dot and mist | Box |
+| --- | --- | --- |
+| Looking | `faded`; usual mist | Point at the barcode on the back |
+| Blurred, too dark, or nothing read for 4 s | `warning` | Blurry. Hold steady. / Too dark. Turn on the light. / Can't read it yet. Move back a little. |
+| ISBN read | `success` | ISBN 978-…, then the internet question |
+| Asking Open Library | `buckram` | Finding your book… |
+| Not a book, offline, unknown or failed | `danger` | What happened, with **Try again** and **Type it in** |
+
+- A tap on the camera focuses there. A round torch button in the card's corner turns the light on, where the phone has one.
+- Once the ISBN is read, a haptic plays and the camera gives way to a book-shaped placeholder with the ISBN on it and a slow pulse (still with Reduce Motion).
+- **Type it in** is there in every state but the internet question, whose Don't Allow does the same. Before an ISBN is read it opens an empty form; after, the ISBN goes along. Lending needs an ISBN, so there it waits for one.
+- Blurred and Too dark show on Android only: an iPhone's reader doesn't say how the picture looks, so an iPhone goes straight to "Can't read it yet".
 - Online: the panel shows "ISBN 978-0-441-17271-9", then the internet question and what it sends, with **Allow Once**, **Always Allow** and **Don't Allow** stacked. Nothing is sent before one of the first two. Don't Allow opens the form with "Fill in the details yourself."
 - Offline: straight to Add a book, with "You're offline, so fill in the details yourself."
 - After the lookup: Add a book filled in, with the cover if Open Library has one, and "Filled in from Open Library. Check the details before you add it.", or "Open Library doesn't know this ISBN…" or "Couldn't reach Open Library…" with the form empty.

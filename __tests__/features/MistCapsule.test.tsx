@@ -3,7 +3,7 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import type { MistTone } from '../../src/domain/syncHealth';
+import type { SyncMistTone } from '../../src/domain/syncHealth';
 import { MistCapsule } from '../../src/features/MistCapsule';
 import { useIdentity } from '../../src/stores/identity';
 import { useSyncHealth } from '../../src/stores/syncHealth';
@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 const capsule = () => screen.queryByTestId('mist-capsule');
-const show = (tone: MistTone) => render(<MistCapsule tone={tone} />);
+const show = (tone: SyncMistTone) => render(<MistCapsule tone={tone} />);
 
 test('nothing with the usual mist', async () => {
   await sync('running', false);

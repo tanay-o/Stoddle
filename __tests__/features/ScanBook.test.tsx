@@ -5,24 +5,31 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { setBookLookup } from '../../src/data/bookLookup';
 import { LOOKUPS_OFF } from '../../src/features/lookupConsent';
 import { useAppearance } from '../../src/stores/appearance';
+import { useScanMist } from '../../src/stores/scanMist';
 import type { BookLookup } from '../../src/data/bookLookup';
 import {
   LOOKUP_CONSENT,
   ScanBookScreen,
 } from '../../src/features/log/ScanBookScreen';
 
-let scan: (code: string | undefined) => void = () => {};
+let show: (frame: object) => void = () => {};
+/** What the camera reads, twice: one read is not enough. */
+const scan = (code: string) => {
+  const frame = { codes: [code], sharpness: null, brightness: null };
+  show(frame);
+  show(frame);
+};
 
 jest.mock('../../src/features/scan/qrOutput', () => ({
-  useQrOutput: (onCode: (code: string | undefined) => void) => {
-    scan = onCode;
+  useQrOutput: (onFrame: (frame: object) => void) => {
+    show = onFrame;
     return {};
   },
 }));
 jest.mock('react-native-vision-camera', () => ({
-  Camera: ({ isActive }: { isActive: boolean }) =>
-    require('react').createElement('View', { testID: 'camera', isActive }),
-  useCameraDevice: () => ({ id: 'back' }),
+  Camera: (props: object) =>
+    require('react').createElement('View', { testID: 'camera', ...props }),
+  useCameraDevice: () => ({ id: 'back', hasTorch: true }),
   useCameraPermission: () => ({
     hasPermission: true,
     canRequestPermission: true,
@@ -68,11 +75,87 @@ beforeEach(() => {
   setBookLookup(lookup as unknown as BookLookup);
 });
 
-test('a barcode that is not a book is refused and nothing is sent', async () => {
-  await scanCode('4006381333931');
+test('a barcode that is not a book is ignored, then named, and nothing is sent', async () => {
+  jest.useFakeTimers();
+  await render(
+    <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
+  );
+  const tin = { codes: ['4006381333931'], sharpness: 500, brightness: 0.5 };
+  await act(async () => show(tin));
+  expect(screen.getByText('Point at the barcode on the back')).toBeTruthy();
+  for (let i = 0; i < 4; i++)
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+      show(tin);
+    });
   expect(screen.getByText("That barcode isn't a book's ISBN.")).toBeTruthy();
+  expect(useScanMist.getState().mist?.tone).toBe('alarm');
   expect(lookup.online).not.toHaveBeenCalled();
   expect(lookup.find).not.toHaveBeenCalled();
+  jest.useRealTimers();
+});
+
+test('one read is not enough, and the ISBN is found next to other barcodes', async () => {
+  await render(
+    <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
+  );
+  const back = {
+    codes: ['4006381333931', DUNE],
+    sharpness: null,
+    brightness: null,
+  };
+  await act(async () => show(back));
+  expect(screen.queryByText(LOOKUP_CONSENT.message)).toBeNull();
+  await act(async () => show(back));
+  expect(screen.getByText(LOOKUP_CONSENT.message)).toBeTruthy();
+});
+
+test('nothing read for four seconds: it says what to try, in amber', async () => {
+  jest.useFakeTimers();
+  await render(
+    <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
+  );
+  expect(useScanMist.getState().mist?.tone).toBe('normal');
+  await act(async () => jest.advanceTimersByTime(4500));
+  expect(
+    screen.getByText("Can't read it yet. Move back a little."),
+  ).toBeTruthy();
+  expect(useScanMist.getState().mist?.tone).toBe('struggle');
+  jest.useRealTimers();
+});
+
+test('too dark: it offers the light, which the button turns on', async () => {
+  jest.useFakeTimers();
+  await render(
+    <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
+  );
+  const dark = { codes: [], sharpness: 1, brightness: 0.02 };
+  for (let i = 0; i < 4; i++)
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+      show(dark);
+    });
+  expect(screen.getByText('Too dark. Turn on the light.')).toBeTruthy();
+  await act(() => fireEvent.press(screen.getByLabelText('Turn on the light')));
+  expect(screen.getByTestId('camera').props.torchMode).toBe('on');
+  jest.useRealTimers();
+});
+
+test('the mist goes back to usual when the scanner leaves', async () => {
+  const { unmount } = await render(
+    <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
+  );
+  expect(useScanMist.getState().mist).not.toBeNull();
+  await unmount();
+  expect(useScanMist.getState().mist).toBeNull();
+});
+
+test('before anything is read, Type it in opens an empty form', async () => {
+  await render(
+    <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
+  );
+  await act(() => fireEvent.press(screen.getByText('Type it in')));
+  expect(replace).toHaveBeenCalledWith('AddBook', {});
 });
 
 test('online: it asks first, and only sends the ISBN once you agree', async () => {
@@ -117,20 +200,72 @@ test('online: saying no fills in nothing and sends nothing', async () => {
   });
 });
 
-test('offline: straight to the form, with the ISBN locked in', async () => {
+test('offline: it says so, and Type it in keeps the ISBN', async () => {
   lookup.online.mockResolvedValue(false);
   await scanCode(DUNE);
   expect(lookup.find).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
+  expect(useScanMist.getState().mist?.tone).toBe('alarm');
+  await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
     note: "You're offline, so fill in the details yourself.",
   });
 });
 
+test('back online, Try again asks before anything is sent', async () => {
+  lookup.online.mockResolvedValueOnce(false);
+  await scanCode(DUNE);
+  await act(async () => fireEvent.press(screen.getByText('Try again')));
+  expect(screen.getByText(LOOKUP_CONSENT.message)).toBeTruthy();
+  expect(lookup.find).not.toHaveBeenCalled();
+});
+
+test('a failed lookup can be tried again without asking twice', async () => {
+  lookup.find.mockRejectedValueOnce(new Error('Open Library answered 503'));
+  await scanCode(DUNE);
+  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Try again')));
+  expect(lookup.find).toHaveBeenCalledTimes(2);
+  expect(replace).toHaveBeenCalledWith(
+    'AddBook',
+    expect.objectContaining({ title: 'Dune' }),
+  );
+});
+
+test('a book Open Library does not know says so before the form', async () => {
+  lookup.find.mockResolvedValue(null as any);
+  await scanCode(DUNE);
+  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  const text =
+    "Open Library doesn't know this ISBN. Fill in the details yourself.";
+  expect(screen.getByText(text)).toBeTruthy();
+  await act(() => fireEvent.press(screen.getByText('Type it in')));
+  expect(replace).toHaveBeenCalledWith('AddBook', { isbn: DUNE, note: text });
+});
+
+test('typing it in while it looks stops waiting for the answer', async () => {
+  let answer: (found: object) => void = () => {};
+  lookup.find.mockReturnValue(
+    new Promise(resolve => {
+      answer = resolve;
+    }) as any,
+  );
+  await scanCode(DUNE);
+  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  expect(screen.getByText('Finding your book…')).toBeTruthy();
+  expect(useScanMist.getState().mist?.tone).toBe('seeking');
+  await act(() => fireEvent.press(screen.getByText('Type it in')));
+  expect(replace).toHaveBeenCalledTimes(1);
+  await act(async () => answer({ title: 'Dune' }));
+  expect(replace).toHaveBeenCalledTimes(1);
+});
+
 test('an unreachable Open Library leaves the form for you', async () => {
   lookup.find.mockRejectedValue(new Error('Open Library answered 503'));
   await scanCode(DUNE);
-  await act(() => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
     note: "Open Library isn't answering right now. Fill in the details yourself.",
@@ -142,7 +277,8 @@ test('a lookup that took too long says so', async () => {
     Object.assign(new Error('Aborted'), { kind: 'timeout' }),
   );
   await scanCode(DUNE);
-  await act(() => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
     note: 'Open Library took too long to answer. Fill in the details yourself.',
@@ -178,19 +314,21 @@ test('with lookups off, nothing is sent and it does not even check the network',
   });
 });
 
-test('only the camera card shows: no painting behind it', async () => {
+test('it shows a small camera card, focused by a tap', async () => {
   await render(
     <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
   );
   expect(screen.getByTestId('scan-card')).toBeTruthy();
-  expect(screen.queryByTestId('scan-painting')).toBeNull();
-  expect(screen.getByTestId('scan-dark').props.style).toBeTruthy();
+  const { isActive, enableNativeTapToFocusGesture } =
+    screen.getByTestId('camera').props;
+  expect(isActive).toBe(true);
+  expect(enableNativeTapToFocusGesture).toBe(true);
 });
 
-test('a barcode that is found keeps the camera running under the dark layer', async () => {
+test('once read, a book shape with the ISBN takes the camera’s place', async () => {
   await scanCode(DUNE);
-  // The consent question is showing, so the code was found and acted on.
   expect(screen.getByText(LOOKUP_CONSENT.message)).toBeTruthy();
-  expect(screen.getByTestId('scan-dark')).toBeTruthy();
-  expect(screen.getByTestId('camera').props.isActive).toBe(true);
+  expect(screen.queryByTestId('camera')).toBeNull();
+  expect(screen.getByTestId('scan-book-shape')).toBeTruthy();
+  expect(screen.getAllByText(/978-0-441-17271-9/).length).toBeGreaterThan(0);
 });

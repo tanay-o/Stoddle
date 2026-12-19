@@ -29,9 +29,6 @@ jest.mock('react-native-vision-camera', () => ({
     requestPermission: jest.fn(),
   }),
 }));
-jest.mock('react-native-vision-camera-barcode-scanner', () => ({
-  useBarcodeScannerOutput: () => ({}),
-}));
 jest.mock('react-native-permissions', () => ({
   PERMISSIONS: { ANDROID: {}, IOS: {} },
   RESULTS: {},
