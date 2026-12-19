@@ -14,10 +14,12 @@ import {
   clearPageSet,
   deleteRead,
   deleteSessionRow,
+  putCover,
   putPageSet,
   setOlWork,
   updateBook,
 } from '../data/library';
+import { listQuotes } from '../data/quotes';
 import { deleteWord, listWords } from '../data/words';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
@@ -25,6 +27,7 @@ import { insertOutbound } from '../data/messages';
 import { lapsesAt } from '../domain/friends';
 import { bookLookup } from '../data/bookLookup';
 import {
+  DEMO_DOUBLE,
   DEMO_DRAFT_MINUTES,
   DEMO_DRAFT_THOUGHT,
   DEMO_GOAL,
@@ -65,6 +68,7 @@ import { useEvents } from './events';
 import { meshReady } from './identity';
 import { sweepCovers, syncBook, useLibrary } from './library';
 import { KV_TIMER, useLog } from './log';
+import { useQuotes } from './quotes';
 import { useWords } from './words';
 import {
   noteDemoNear,
@@ -198,7 +202,7 @@ export async function demoAdded(): Promise<boolean> {
 /** How much of the bar the covers of the demo's own books take. */
 const COVER_STEPS = 10;
 /** The words, loans, messages and so on that `makeDemo` adds after the books. */
-const PART_STEPS = 9;
+const PART_STEPS = 10;
 
 /**
  * Makes the demo through the same store calls the screens use, so everything is real: circles
@@ -368,6 +372,7 @@ async function makeDemo(now: number, lookups: boolean): Promise<void> {
     makeDemoShelfCircle,
     makeDemoPageBack,
     makeDemoStats,
+    makeDemoDouble,
   ]) {
     await part(now, made);
     step();
@@ -409,6 +414,39 @@ async function makeDemoStats(now: number, made: DemoMade): Promise<void> {
         .getState()
         .log(added.id, { ...pages, source: 'timer', notes }, endedAt);
   }
+}
+
+/**
+ * The Left Hand of Darkness typed in a second time, with another page count and a session of its
+ * own (1.1): Shelf offers to merge it with the copy a circle reads. It wears the same cover. With
+ * a copy of the reader's own on the shelf, there are two already.
+ */
+async function makeDemoDouble(now: number, made: DemoMade): Promise<void> {
+  const db = await services().db;
+  await useLibrary.getState().refresh();
+  const { books, covers } = useLibrary.getState();
+  const copies = books.filter(b => b.title === DEMO_DOUBLE.title);
+  const book = demoBook(made, DEMO_DOUBLE.title);
+  if (!book || copies.length > 1) return;
+  const added = await useLibrary.getState().addBook({
+    title: book.title,
+    author: book.author,
+    totalPages: DEMO_DOUBLE.totalPages,
+    status: 'reading',
+  });
+  if (!added.ok) throw new Error(added.errors.join(', '));
+  made.books.push(added.id);
+  await saveMade(made);
+  if (book.olWork) await setOlWork(db, added.id, book.olWork, true);
+  const cover = covers[book.id];
+  if (cover) await putCover(db, added.id, cover);
+  await useLog
+    .getState()
+    .log(
+      added.id,
+      { ...DEMO_DOUBLE.session, source: 'manual' },
+      now - 30 * 3_600_000,
+    );
 }
 
 /** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */
@@ -878,6 +916,8 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
   if (!book) return;
   const sessions = state.sessions.filter(s => s.bookId === id);
   const words = (await listWords(db)).filter(w => w.bookId === id);
+  // The demo keeps no quote on its own, so each one is the reader's.
+  const quotes = (await listQuotes(db)).filter(q => q.bookId === id);
   const reads = state.reads.filter(r => r.bookId === id);
   // The session the demo left waiting goes; one of the reader's own means the book is in use.
   const draft = parseDraft(await kvGet(db, KV_LOG_DRAFT));
@@ -908,6 +948,7 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
   const elsewhere =
     state.links.some(l => l.bookId === id) ||
     onOwnList ||
+    quotes.length > 0 ||
     (waits && !demoWaits) ||
     real.length > 0 ||
     bought.length > 0;
@@ -966,6 +1007,7 @@ async function refreshAll(): Promise<void> {
   await useLibrary.getState().refresh();
   await useLists.getState().refresh();
   await useWords.getState().load();
+  await useQuotes.getState().load();
   await useLoans.getState().load();
   await useDirect.getState().refresh();
   await useFriends.getState().load();

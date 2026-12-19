@@ -10,6 +10,7 @@
  */
 import { bookPage } from './library';
 import type { BookRead, BookStatus, LibraryBook } from './library';
+import type { BookQuote } from './quotes';
 import type { Feeling, SessionNotes } from './sessionNotes';
 import { median, pace, projectedFinish, sessionPages } from './stats';
 import type { Session } from './types';
@@ -324,6 +325,30 @@ export interface BookStory {
   finish: FinishRange | null;
 }
 
+/**
+ * Puts each quote kept on its own with the sitting it was kept in: the first to end after it, if
+ * that one had begun or ended the same day. Pauses and typed sessions make a sitting's start
+ * uncertain, so the day decides. A quote kept at another time has no sitting.
+ */
+function withQuotes(
+  list: Sitting[],
+  quotes: BookQuote[],
+  timeZone: string,
+): Sitting[] {
+  const result = list.map(s => ({ ...s, quotes: [...s.quotes] }));
+  for (const q of [...quotes].sort((a, b) => a.createdAt - b.createdAt)) {
+    const sitting = result.find(s => s.endedAt >= q.createdAt);
+    if (
+      sitting &&
+      (sitting.startedAt <= q.createdAt ||
+        localDate(sitting.endedAt, timeZone) ===
+          localDate(q.createdAt, timeZone))
+    )
+      sitting.quotes.push(q.text);
+  }
+  return result;
+}
+
 /** A book's story in this read; null before two sessions. */
 export function bookStory(
   book: StoryBook,
@@ -331,10 +356,11 @@ export function bookStory(
   reads: BookRead[],
   now: number,
   timeZone: string,
+  quotes: BookQuote[] = [],
 ): BookStory | null {
   const own = thisRead(book, sessions, reads);
   if (own.length < 2) return null;
-  const list = sittings(own);
+  const list = withQuotes(sittings(own), quotes, timeZone);
   const first = list[0]!;
   const line = [
     { at: first.startedAt, page: first.startPage },

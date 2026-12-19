@@ -192,7 +192,8 @@ Not in the spec; the user asked for demo circles and logs on their phone. Me sho
 1.1 (2026-12-19, user's request): one button adds the whole demo and then removes it, with a progress bar, and the Stoddle picks button sits under it. Add Stoddle picks on an empty Shelf and Remove Stoddle picks in Settings → Reading stay.
 
 - **What it made is written down** (`demo_made` in `kv`) as it goes, so a run that failed or was stopped can be removed too. The separate marks and the Add demo messages and Add demo notifications rows are gone: a phone with an older demo gets newer parts by removing it and adding it again. An older demo has no record, so its circles are told by name, and its books by title and author, and only those made within an hour after a part of it ran.
-- **A demo book you used stays** with what you added; the made-up reading, words, rating and review go (`demoBookUsed`). Anything in doubt counts as used.
+- **A demo book you used stays** with what you added; the made-up reading, words, rating and review go (`demoBookUsed`). A quote kept from one counts, and so does anything in doubt.
+- **One book is there twice**, The Left Hand of Darkness, so Shelf offers to merge it. Removing the demo takes both copies, or the merged one. With a copy of your own on the shelf, no third one is added.
 - **Demo circles are hidden, not left.** The SDK lets no last admin leave a group and has no call to delete one, and at launch the app picks up every group the SDK holds. So the ids are kept in `circles_removed` (`kv`) and skipped. The empty groups stay in the SDK, not synced, until Reset this phone. A circle a real person joined stays, with its book; only the made-up messages go.
 - **It ends with Dune in the middle of Shelf**, so its circle's painting shows behind Reading now (user's request). It used to end on the last book added, which is in no circle. Hail Mary Crew has a painting too: its book has the session waiting on the dial, so the next launch opens Shelf on it.
 - **Your yearly goal stays.** The demo used to replace it with 24. It now sets one only where there is none, and takes back only its own.
@@ -346,8 +347,8 @@ Built from the user's onboarding, profiles and friends design of 2026-11-25.
 ## 0.15.0: the Log reading screen reworked (2026-11-28)
 
 - **Sideways wheels (user's decision).** `WheelPicker` is horizontal: five slots, drawn no further. The old drum formula brought far rows back into the middle. Tapping the middle number types it, so the keyboard is back for pages and minutes when wanted. This replaces 0.14.0's upright drums.
-- **What the reading timer counts (user's decision).** The Log screen showing, the phone locked from it, and apps opened from it. Minimized, or in an app you switched to, it doesn't. The rules are in `domain/readingTimer.ts`; a gap away is judged on return. The screen is not kept awake.
-- **Telling a lock apart** needs native code (`RCPhoneLock` in `modules/dictionary`). iOS only offers data protection (`UIApplicationProtectedDataWillBecomeUnavailable`, about 10 s after locking, heard inside a short background task), so it needs a passcode required at once; without one, locked time doesn't count and the page says so. Public APIs only. Known edge: lock, unlock straight into another app, then return, and the whole gap may count. On Android, a screen off at pause or within 2 s of it is a lock.
+- **What the reading timer counts (user's decision).** The Log screen showing, the phone locked from it, and apps opened from it. Minimized, or in an app you switched to, it doesn't. The rules are in `domain/readingTimer.ts`; a gap away is judged on return. The screen is not kept awake. **Changed in 1.1 (user, 2026-12-19):** see "Locking never stops the timer".
+- **Telling a lock apart** (removed in 1.1, see "Locking never stops the timer") needs native code (`RCPhoneLock` in `modules/dictionary`). iOS only offers data protection (`UIApplicationProtectedDataWillBecomeUnavailable`, about 10 s after locking, heard inside a short background task), so it needs a passcode required at once; without one, locked time doesn't count and the page says so. Public APIs only. Known edge: lock, unlock straight into another app, then return, and the whole gap may count. On Android, a screen off at pause or within 2 s of it is a lock.
 - **The session stays (user's decision).** A page with typing or a timer is minimized, still mounted, by a tab, a swipe down or Android back; Cancel discards. Typed fields don't survive the app being closed; the timer does. The way back is a gem **beside** the dial (`SessionGem.tsx`) with a gilt ring and a minutes badge, not a gem in the tabs' fan or a ring round the dial, which keeps it one tap away and apart from the secondary rings. **Since 1.0.0 (user, 2026-12-02)** the gem is gone: the dial itself shows ⏸ and a tap returns, a hold opens the tabs; the typed fields now survive the app being closed (`stores/logDraft.ts`).
 - **Timed Bloom (user's decision):** 1 per 10 timed minutes (never more than the minutes saved), 10 a day, inside the everyday 40, new sessions only.
 - **A second font (user's decision, 2026-11-28).** UnifrakturMaguntia sets the onboarding titles and Log's logo Easter egg; Literata still sets everything else. This changes 0.9.2's "one font". The file is Google Fonts' `UnifrakturMaguntia-Book.ttf`, unmodified, renamed to its PostScript name; its name is reserved under the OFL, so it must not be subset or edited.
@@ -641,7 +642,29 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Adding a book to a circle** links a book picked from the shelf at once, but moves it to Reading now only when its start date is today or earlier. A typed book still touches nothing until "I'm reading this".
 - **What travels:** a new circle's book now carries its ISBN in `meta.book`, as Edit book already wrote it, so 1.0.0 phones read it. Which library book it is (`libraryBookId`) never leaves the phone. As with any linked book, the sessions the circle still keeps are sent to it, without notes; the form says so.
 - **The demo** always makes its own books, so its made-up reading can't land on a reader's own copy.
-- Copies already doubled on testers' shelves are left alone.
+- Copies already doubled can be merged since 2026-12-19: see Doubled books.
+
+## Doubled books (1.1, user's decisions 2026-12-19)
+
+- **Why:** #41 stopped circles from doubling a book, but adding one by hand or by scan never looked for your copy, and the doubles already there stayed.
+- **Adding a book you have** offers your copy (`copyOnShelf`). The same ISBN, or the same title, author and page count, is a sure match: Open My Copy, or Cancel. When the page counts differ, or your copy is another edition, it asks, and Add as a New Book stays. Your copy gains only what it lacked: the scanned ISBN (and it becomes owned), the page count, the cover.
+- **Existing doubles are merged only when the reader says so.** Shelf shows one double at a time. Keep Both is remembered by the two book ids (`kv`, `shelf.doubles_kept`).
+- **What counts as a double** (`sameShelfBook`): the same ISBN, or the same title and author, also when the page counts differ, since a book typed in by hand rarely has the scanned copy's count. Two copies with different ISBNs of their own are two editions and are never offered. An import's ISBN can match a copy but never tells two apart: it needn't be the edition held.
+- **Not offered:** two copies that both have an open loan, or that are both linked to one circle. Neither can become one book without dropping something.
+- **Only the book becomes one** (`planMerge`; the user's decision, in place of asking which rating to keep): nothing is chosen between. Every quote and word stays, and every session, one logged in both once. A second finish becomes an earlier read with its own rating and review, also when both are from the same day but say different things. Where the other copy has no finish date, its rating and review are added to the book's review, so no date is made up. A cover that differs is kept as an unlocked one. When one copy is finished and the other is being read, the page is the new read's.
+- **Bloom is never paid twice.** It is paid by book id, so a merge writes rows of 0 Bloom for what either copy was paid for. The balance doesn't change.
+- **All or nothing:** one transaction, in Bloom's write queue. It can't be undone, and the sheet says so.
+- **Circles** linked to either copy get the merged sessions, without notes; the sheet names them. Nothing new is sent, and phones on 1.0.0 read it.
+- **The Lent shelf** still shows a lent book a second time, by the user's choice.
+- Quotes kept on their own (`book_quotes`, migration 031) move with the rest. The "every table" test in `__tests__/data/mergeBooks.test.ts` fails when a new table that points at a book is left out.
+
+## Locking never stops the timer, and many quotes a session (1.1, 2026-12-19)
+
+- **The phone locking on Log reading leaves the timer running (user's decision)**, whether it locks itself or you lock it. Leaving the page for another screen of the app pauses it until you are back, as before.
+- **Other apps count too, when you go straight from Log reading.** An iPhone can't reliably tell an app whether it was locked or left for another app; guessing wrong is what lost long reads. So all time away from the page in the background counts, the same on Android. One session still counts at most 24 hours.
+- **If the phone closes Stoddle while it is locked**, the time until the next launch counts. The timer then waits on the dial, paused, until the page is opened.
+- **`RCPhoneLock` is gone**, on both platforms, with nothing left to ask it.
+- **Several quotes in one session (user's request).** On Log reading, Enter or **Add quote** keeps the quote with the book at once (`book_quotes`) and clears the field for the next. Quotes added stay if the log is discarded, and can be changed or deleted in the list under the field. One still in the field at Done is saved with the session, as before. Editing an old session keeps its one quote field.
 
 ## New fonts (1.1, user's decisions 2026-12-18)
 
@@ -659,5 +682,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A day is the day a session ended**, as in the streak. Only the hours are split at midnight.
 - **The finish range passes over weeks without reading**, so a holiday doesn't push it out for ever. It is widened to hold the 14-day pace, so it normally holds the Projected finish tile's date. The two can differ for up to two weeks after a log that went too far, or after you finish a book and start it again: the tile counts that reading, the range doesn't.
 - **Tapping a sitting** isn't in the plan. Without it the marks would show that you felt something, but not what.
-- **Quotes** marked are those saved with a session. Quotes from scanned pages (`book_quotes`) join when the page scanner is merged.
+- **Quotes** marked are those saved with a session, and those kept on their own (`book_quotes`) on the day of a sitting, before it ended. One kept at another time has no mark.
 - **The demo** has Jane Eyre, 16 timed sessions over six weeks. The approved plan said Middlemarch, but at 896 pages its finish is too far off to show the band.
+
+## Shelf's headings and the dial's label (1.1, user's decisions 2026-12-19)
+
+- **Reading now is the main shelf, and looks it.** The user tried larger headings (21 pt) and a larger book title (26 pt) on a simulator and found both too big. Reading now's heading is now 16 pt semibold (it was 14 pt grey) and its book title 20 pt (was 24). The other shelves are a few sizes smaller: headings 13 pt semibold, book titles 17 pt (were 21). Each heading has a very small icon in its own colour.
+- **Reading now is shorter**, by about 64 pt from the logo to the bend. Covers keep their size. `BookShelf` is shared, so Circles' shelves have less room under their covers too; their titles keep their size.
+- **The dial's label moved above the gems.** In the middle of the arc it was under the thumb. On a tab's own gem it now names the tab as well.

@@ -20,9 +20,9 @@ import { useCircles } from '../../src/stores/circles';
 import { useLibrary } from '../../src/stores/library';
 import { useLog } from '../../src/stores/log';
 import { dialInset } from '../../src/ui/dialInset';
-import { sizes, spacing } from '../../src/ui/theme';
+import { palettes, sizes, spacing, type } from '../../src/ui/theme';
 import { StyleSheet } from 'react-native';
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 const navigate = jest.fn();
 const setParams = jest.fn();
@@ -669,6 +669,24 @@ describe('Reading now (0.9.2)', () => {
     expect(StyleSheet.flatten(style)).toMatchObject({
       height: sizes.thinBar,
     });
+  });
+});
+
+test('Reading now has the main heading; the other shelves’ are smaller, their counts quieter', async () => {
+  await renderLog();
+  const look = (node: { props: Record<string, unknown> }) =>
+    StyleSheet.flatten(node.props.style as StyleProp<TextStyle>);
+  expect(
+    look(screen.getByRole('header', { name: 'Reading now' })),
+  ).toMatchObject({ ...type.heading, color: palettes.light.ink });
+  expect(
+    screen.getByRole('header', { name: 'Want to read · 12' }),
+  ).toBeTruthy();
+  expect(
+    look(screen.getByRole('header', { name: 'Want to read · 12' })),
+  ).toMatchObject(type.headingSmall);
+  expect(look(screen.getByText(' · 12'))).toMatchObject({
+    color: palettes.light.faded,
   });
 });
 

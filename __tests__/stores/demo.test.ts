@@ -19,6 +19,7 @@ import {
 } from '../../src/features/log/bookCircles';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
 import { demoLibrary } from '../../src/domain/demo';
+import { doubledBooks } from '../../src/domain/circleBooks';
 import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
 import { parseDraft } from '../../src/domain/logDraft';
@@ -36,6 +37,8 @@ import { useEvents } from '../../src/stores/events';
 import { useIdentity } from '../../src/stores/identity';
 import { useLists } from '../../src/stores/lists';
 import { useWords } from '../../src/stores/words';
+import { useDoubles } from '../../src/stores/doubles';
+import { useQuotes } from '../../src/stores/quotes';
 import { useCircle } from '../../src/stores/circle';
 import { useLibrary } from '../../src/stores/library';
 import { usePeople } from '../../src/stores/people';
@@ -195,7 +198,7 @@ const hailMary = () => {
 test('Project Hail Mary has more words, quotes and notes than a list first shows', async () => {
   await addDemo();
   const { book, sessions } = hailMary();
-  expect(savedQuotes(sessions).length).toBeGreaterThan(3);
+  expect(savedQuotes(sessions, []).length).toBeGreaterThan(3);
   expect(savedThoughts(sessions).length).toBeGreaterThan(3);
   const words = (await listWords(db)).filter(w => w.bookId === book.id);
   expect(words.length).toBeGreaterThan(3);
@@ -330,6 +333,43 @@ test('Shelf opens on a demo book with its circle’s painting behind it (1.1)', 
   ).not.toBeNull();
 });
 
+const twice = () =>
+  useLibrary
+    .getState()
+    .books.filter(b => b.title === 'The Left Hand of Darkness');
+
+test('the demo has a book on the shelf twice, to merge (1.1)', async () => {
+  await addDemo();
+  expect(twice()).toHaveLength(2);
+  const [first, second] = twice();
+  expect(first!.totalPages).not.toBe(second!.totalPages);
+  const { books, links, sessions } = useLibrary.getState();
+  expect(
+    doubledBooks(books, { links, onLoan: new Set(), kept: new Set() }),
+  ).toHaveLength(1);
+  // The one typed in has reading of its own; the other is the circle's.
+  const typed = twice().find(b => !links.some(l => l.bookId === b.id))!;
+  expect(sessions.some(s => s.bookId === typed.id)).toBe(true);
+  await addDemo();
+  expect(twice()).toHaveLength(2);
+});
+
+test('with your own copy on the shelf, the demo adds no third one (1.1)', async () => {
+  const mine = await useLibrary.getState().addBook({
+    title: 'The Left Hand of Darkness',
+    author: 'Ursula K. Le Guin',
+    totalPages: 304,
+  });
+  if (!mine.ok) throw new Error('add failed');
+  await addDemo();
+  expect(twice().length).toBeLessThanOrEqual(2);
+  expect(
+    useLibrary.getState().sessions.filter(s => s.bookId === mine.id),
+  ).toEqual([]);
+  await removeDemo();
+  expect(twice().map(b => b.id)).toEqual([mine.id]);
+});
+
 describe('the one button (1.1)', () => {
   /** Every row the reader could see, without the ledger, whose demo rows pay nothing. */
   const TABLES = [
@@ -340,6 +380,7 @@ describe('the one button (1.1)', () => {
     'book_links',
     'book_reads',
     'book_words',
+    'book_quotes',
     'lists',
     'list_books',
     'people',
@@ -433,6 +474,50 @@ describe('the one button (1.1)', () => {
     await addDemo();
     expect(names()).toHaveLength(5);
     expect(library().books.filter(b => b.title === 'Dune')).toHaveLength(1);
+  });
+
+  test('the doubled book goes with the demo, merged or not, and comes back with it', async () => {
+    await addDemo();
+    const [a, b] = twice();
+    await useDoubles.getState().merge(a!.id, b!.id);
+    expect(twice()).toHaveLength(1);
+    await removeDemo();
+    expect(library().books).toEqual([]);
+
+    await addDemo();
+    expect(twice()).toHaveLength(2);
+    await removeDemo();
+    expect(library().books).toEqual([]);
+    expect(library().sessions).toEqual([]);
+  });
+
+  test('a merged demo book you read stays, with your reading alone', async () => {
+    await addDemo();
+    const [a, b] = twice();
+    const kept = await useDoubles.getState().merge(a!.id, b!.id);
+    await useLog.getState().log(kept, {
+      startPage: 24,
+      endPage: 60,
+      minutes: 50,
+      source: 'manual',
+    });
+    await removeDemo();
+    expect(twice().map(copy => copy.id)).toEqual([kept]);
+    expect(library().sessions.map(s => s.endPage)).toEqual([60]);
+  });
+
+  test('a demo book you kept a quote from stays, with the quote', async () => {
+    await addDemo();
+    const pride = book('Pride and Prejudice')!;
+    await useQuotes
+      .getState()
+      .add(pride.id, { text: 'It is a truth', page: 1 }, 432);
+    await removeDemo();
+    expect(library().books.map(b => b.id)).toEqual([pride.id]);
+    await useQuotes.getState().load();
+    expect(useQuotes.getState().quotes.map(q => q.text)).toEqual([
+      'It is a truth',
+    ]);
   });
 
   test('a demo book you read keeps your reading, without the made-up part', async () => {

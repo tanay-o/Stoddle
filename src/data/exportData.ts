@@ -44,6 +44,7 @@ import {
 import type { Db } from './schema';
 import { listEditions, listUnlocks } from './unlocks';
 import { listLoans, upsertLoan } from './loans';
+import { listQuotes, saveQuote } from './quotes';
 import { listWords, saveWord } from './words';
 
 /** The same key as the library store's yearly goal. */
@@ -100,6 +101,7 @@ export async function gatherExport(
     listProfiles(db),
   ]);
   const loans = await listLoans(db);
+  const quotes = await listQuotes(db);
   const picked = new Set(profileIds);
   return {
     books,
@@ -108,6 +110,7 @@ export async function gatherExport(
     lists,
     listPlaces: places,
     words,
+    quotes,
     covers,
     details,
     editions,
@@ -143,6 +146,7 @@ export async function readPhoneState(db: Db): Promise<PhoneState> {
     lists: input.lists,
     listPlaces: input.listPlaces,
     words: input.words,
+    quotes: input.quotes,
     covers: input.covers,
     details: input.details,
     editions: input.editions,
@@ -205,6 +209,7 @@ export async function applyRestore(db: Db, plan: RestorePlan): Promise<void> {
     for (const { bookId, notes, ...session } of plan.sessions)
       await putSession(db, bookId, session, notes);
     for (const word of plan.words) await saveWord(db, word);
+    for (const quote of plan.quotes) await saveQuote(db, quote);
     for (const loan of plan.loans) await upsertLoan(db, loan);
     for (const [bookId, image] of Object.entries(plan.covers))
       await putCover(db, bookId, image);

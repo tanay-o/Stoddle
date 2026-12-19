@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  copyOnShelf,
+  doubledBooks,
   matchLibraryBook,
+  pairKey,
   readsCircleBook,
 } from '../../src/domain/circleBooks';
 import {
@@ -308,5 +311,71 @@ describe('readingOf', () => {
   test("a book that isn't the circle's is ignored", () => {
     const reading = readingOf(books, { off1bo: { gone: log(9) } });
     expect(reading.off1bo.bookIds).toEqual([]);
+  });
+});
+
+describe('doubled books on the shelf', () => {
+  const ISBN = '9780441172719';
+  const OTHER = '9780141439587';
+  const copy = (id: string, over: object = {}) => ({
+    id,
+    title: 'Dune',
+    author: 'Frank Herbert',
+    totalPages: 412,
+    isbn: null as string | null,
+    importKey: null as string | null,
+    ...over,
+  });
+  const none = { links: [], onLoan: new Set<string>(), kept: new Set<string>() };
+  const doubled = (a: object, b: object, over: object = {}) =>
+    doubledBooks([copy('a', a), copy('b', b)], { ...none, ...over }).length > 0;
+
+  test.each([
+    ['the same ISBN, whatever the title', { isbn: ISBN }, { isbn: ISBN, title: 'Dune (Penguin)' }, true],
+    ['the same title, author and pages', {}, { title: ' DUNE! ' }, true],
+    ['page counts that differ, one scanned', { isbn: ISBN }, { totalPages: 400 }, true],
+    ['page counts that differ, none scanned', {}, { totalPages: 0 }, true],
+    ['two editions', { isbn: ISBN }, { isbn: OTHER }, false],
+    ['an import with the same ISBN', { isbn: ISBN }, { importKey: ISBN, title: 'ISBN 1' }, true],
+    ['an import of another edition', { isbn: ISBN }, { importKey: OTHER }, true],
+    ['another author', {}, { author: 'Someone Else' }, false],
+    ['no titles', { title: '' }, { title: '!' }, false],
+  ])('%s', (_name, a, b, expected) => {
+    expect(doubled(a, b)).toBe(expected);
+  });
+
+  test('a kept pair, two open loans and one circle for both are not offered', () => {
+    expect(doubled({}, {}, { kept: new Set([pairKey('b', 'a')]) })).toBe(false);
+    expect(doubled({}, {}, { onLoan: new Set(['a']) })).toBe(true);
+    expect(doubled({}, {}, { onLoan: new Set(['a', 'b']) })).toBe(false);
+    const link = (bookId: string, circleId: string) => ({ bookId, circleId });
+    expect(doubled({}, {}, { links: [link('a', 'c1'), link('b', 'c2')] })).toBe(true);
+    expect(doubled({}, {}, { links: [link('a', 'c1'), link('b', 'c1')] })).toBe(false);
+  });
+
+  test('three copies are three pairs, each once', () => {
+    const books = [copy('a', { isbn: ISBN }), copy('b', { isbn: ISBN }), copy('c')];
+    expect(doubledBooks(books, none).map(p => p.map(b => b.id))).toEqual([
+      ['a', 'b'],
+      ['a', 'c'],
+      ['b', 'c'],
+    ]);
+  });
+
+  test('a book being added finds your copy, and asks when it may be another', () => {
+    const scanned = copy('a', { isbn: ISBN });
+    const typed = copy('b', { totalPages: 400 });
+    const input = { title: 'dune', author: 'frank herbert', totalPages: 412 };
+    const find = (books: ReturnType<typeof copy>[], over: object = {}) => {
+      const found = copyOnShelf(books, { ...input, ...over });
+      return found && [found.kind, found.book.id];
+    };
+    expect(find([scanned], { isbn: ISBN, totalPages: 999 })).toEqual(['same', 'a']);
+    expect(find([scanned])).toEqual(['same', 'a']);
+    expect(find([typed])).toEqual(['ask', 'b']);
+    // Another edition with the same page count is not a sure match.
+    expect(find([scanned], { isbn: OTHER })).toEqual(['ask', 'a']);
+    expect(find([scanned, typed], { isbn: OTHER })).toEqual(['ask', 'b']);
+    expect(find([scanned], { title: 'Emma' })).toBeNull();
   });
 });

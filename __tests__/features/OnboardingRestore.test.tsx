@@ -29,6 +29,7 @@ const plan = {
     sessions: 0,
     reads: 0,
     words: 0,
+    quotes: 0,
     lists: 0,
     profiles: 1,
     profilesSkipped: 0,

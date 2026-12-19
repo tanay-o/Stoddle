@@ -7,8 +7,11 @@ import { isBookStatus } from '../domain/library';
 import type { BookRead, LibraryBook, StoredRead } from '../domain/library';
 import { NO_NOTES, isFeeling } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
+import type { MergePlan } from '../domain/mergeBooks';
 import type { Session } from '../domain/types';
+import { addBloom } from './bloom';
 import type { Db, Row } from './schema';
+import { keepCover } from './unlocks';
 
 /** A library book linked to one of a circle's books. */
 export interface BookLink {
@@ -324,6 +327,7 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
     'unlock_tokens',
     'list_books',
     'book_words',
+    'book_quotes',
     'covers_removed',
   ])
     await db.execute(`DELETE FROM ${table} WHERE book_id = ?`, [id]);
@@ -337,6 +341,88 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
   await db.execute(
     'DELETE FROM edition_images WHERE cover_id NOT IN (SELECT cover_id FROM book_editions)',
   );
+}
+
+/**
+ * Makes two copies of a book one, as `planMerge` worked out, in one transaction: all of it or
+ * none (1.1). Everything the other copy holds moves to the one that stays; where both have the
+ * same thing, the staying copy's is kept. A cover that differs is kept as an unlocked one. Run it
+ * through Bloom's write queue. A new table with a library `book_id` must be moved here: the
+ * "every table" test fails until it is.
+ */
+export async function mergeBooks(
+  db: Db,
+  plan: MergePlan,
+  now: number,
+): Promise<void> {
+  const { keepId, dropId, book, reads, dropSessions, settled } = plan;
+  const ids = [keepId, dropId];
+  await db.execute('BEGIN');
+  try {
+    const { rows } = await db.execute(
+      'SELECT id FROM books WHERE id IN (?, ?)',
+      ids,
+    );
+    if (rows.length !== 2) throw new Error('A copy is no longer on the shelf');
+
+    for (const id of dropSessions) await deleteSessionRow(db, id);
+    await db.execute('DELETE FROM book_reads WHERE book_id IN (?, ?)', ids);
+    for (const read of reads) await insertRead(db, keepId, read);
+
+    // A cover of the reader's own, kept in both, stays once.
+    await db.execute(
+      `DELETE FROM cover_unlocks WHERE book_id = ? AND cover_id IS NULL AND image IN (
+         SELECT image FROM cover_unlocks WHERE book_id = ?)`,
+      [dropId, keepId],
+    );
+    // The editions are one list in Open Library's order: two are never mixed.
+    const listed = await db.execute(
+      'SELECT 1 FROM book_editions WHERE book_id = ? LIMIT 1',
+      [keepId],
+    );
+    if (listed.rows.length > 0)
+      await db.execute('DELETE FROM book_editions WHERE book_id = ?', [dropId]);
+    const worn = await db.execute(
+      'SELECT image FROM book_covers WHERE book_id = ?',
+      [dropId],
+    );
+
+    for (const table of [
+      'book_sessions',
+      'book_links',
+      'book_covers',
+      'book_details',
+      'book_editions',
+      'cover_unlocks',
+      'unlock_tokens',
+      'list_books',
+      'book_words',
+      'book_quotes',
+      'covers_removed',
+      'loans',
+    ])
+      // Ignored where the staying copy already has it: `deleteBook` takes the rest.
+      await db.execute(
+        `UPDATE OR IGNORE ${table} SET book_id = ? WHERE book_id = ?`,
+        ids,
+      );
+    const image = worn.rows[0]?.image;
+    const mine = await db.execute(
+      'SELECT image FROM book_covers WHERE book_id = ?',
+      [keepId],
+    );
+    if (image != null && mine.rows[0]?.image !== image)
+      await keepCover(db, keepId, String(image), now);
+
+    await updateBook(db, book);
+    await setOwned(db, keepId, book.owned ?? false);
+    await deleteBook(db, dropId);
+    await addBloom(db, settled);
+    await db.execute('COMMIT');
+  } catch (error) {
+    await db.execute('ROLLBACK');
+    throw error;
+  }
 }
 
 /** Every library cover, by book id: `data:` URIs from the ISBN lookup. */

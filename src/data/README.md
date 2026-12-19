@@ -13,6 +13,8 @@ as its first argument; stores pass `services().db`.
 - `kv.ts`: small settings as key/value.
 - `library.ts`: books, sessions, reads, covers, details, links to circle books. `deleteBook` removes
   everything that belongs to a book (add new per-book tables there too).
+  `mergeBooks` (1.1) moves every row of one copy to another: a new table with a library `book_id`
+  must be added to it and to `deleteBook` (a test fails until it is).
 - `lists.ts`: your own lists (`lists`, `list_books`).
 - `messages.ts`: circle chat rows and SDK delivery statuses (`outbound_ids`).
 - `direct.ts`: direct messages (rows of `messages` with `peer` set and an empty `room_id`),

@@ -953,6 +953,18 @@ export const DEMO_PAGE_BACK = {
   session: { startPage: 30, endPage: 42, minutes: 18 },
 };
 
+/** The second copy of The Left Hand of Darkness, typed in with another page count. */
+export const DEMO_DOUBLE = {
+  title: 'The Left Hand of Darkness',
+  totalPages: 320,
+  session: {
+    startPage: 0,
+    endPage: 24,
+    minutes: 35,
+    notes: { ...NO_NOTES, note: 'The ice, and the two of them on it.' },
+  },
+};
+
 /** The thought typed in the demo's session waiting on the dial. */
 export const DEMO_DRAFT_THOUGHT = 'Rocky is the best part so far.';
 export const DEMO_DRAFT_MINUTES = 18;
@@ -974,6 +986,8 @@ export interface DemoOriginal {
   title: string;
   author: string;
   totalPages: number;
+  /** The second copy's page count, where the demo has the book twice: merged, either may stay. */
+  otherPages?: number;
   status: BookStatus;
   rating: number | null;
   review: string | null;
@@ -991,6 +1005,7 @@ export function demoOriginals(): DemoOriginal[] {
       .filter(c => !c.input.noBook)
       .map(({ input, sessions }): DemoOriginal => {
         const moved = input.title === DEMO_PAGE_BACK.title;
+        const twice = input.title === DEMO_DOUBLE.title;
         return {
           ...plain,
           title: input.title,
@@ -998,7 +1013,12 @@ export function demoOriginals(): DemoOriginal[] {
           totalPages: input.totalPages,
           status: 'reading',
           ...(moved && { pageSet: DEMO_PAGE_BACK.page }),
-          sessions: moved ? [...sessions, DEMO_PAGE_BACK.session] : sessions,
+          ...(twice && { otherPages: DEMO_DOUBLE.totalPages }),
+          sessions: [
+            ...sessions,
+            ...(moved ? [DEMO_PAGE_BACK.session] : []),
+            ...(twice ? [DEMO_DOUBLE.session] : []),
+          ],
         };
       }),
     ...demoLibrary(0).map(
@@ -1062,8 +1082,8 @@ export interface DemoBookUse {
   /** Earlier reads kept: the demo makes none. */
   reads: number;
   /**
-   * In a circle or on a list that isn't the demo's, lent to a real person, a cover bought with
-   * Bloom, or a reading session of the reader's own under way.
+   * In a circle or on a list that isn't the demo's, with a quote kept from it, lent to a real
+   * person, a cover bought with Bloom, or a reading session of the reader's own under way.
    */
   elsewhere: boolean;
 }
@@ -1074,7 +1094,8 @@ export function demoBookUsed(use: DemoBookUse): boolean {
   const original = demoOriginal(book);
   if (!original || elsewhere || reads > 0) return true;
   return (
-    book.totalPages !== original.totalPages ||
+    (book.totalPages !== original.totalPages &&
+      book.totalPages !== original.otherPages) ||
     book.status !== original.status ||
     book.rating !== original.rating ||
     book.review !== original.review ||

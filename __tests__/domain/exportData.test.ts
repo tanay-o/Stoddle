@@ -134,6 +134,9 @@ function input(over: Partial<ExportInput> = {}): ExportInput {
     ],
     lists: [{ id: 'l1', name: 'Sci-Fi Faves', createdAt: 1, position: 0 }],
     listPlaces: [{ listId: 'l1', bookId: 'b1', addedAt: 2 }],
+    quotes: [
+      { id: 'q1', bookId: 'b1', text: 'Scanned', page: 9, createdAt: 7 },
+    ],
     words: [
       {
         id: 'w1',
@@ -305,10 +308,13 @@ describe('Stoddle export', () => {
     expect(read.data.library.books).toEqual(data.library.books);
     expect(read.data.library.books[0]!.olWork).toBe('OL893415W');
     // Anything but an Open Library ID is dropped.
-    const bad = readAppExport(text.replace('OL893415W', 'https://evil.example/x'));
+    const bad = readAppExport(
+      text.replace('OL893415W', 'https://evil.example/x'),
+    );
     expect(bad.ok && bad.data.library.books[0]!.olWork).toBeUndefined();
     expect(read.data.library.sessions).toEqual(data.library.sessions);
     expect(read.data.library.words).toEqual(data.library.words);
+    expect(read.data.library.quotes).toEqual(data.library.quotes);
     expect(read.data.library.readingGoal).toBe(24);
   });
 
@@ -363,6 +369,7 @@ const EMPTY_PHONE: PhoneState = {
   lists: [],
   listPlaces: [],
   words: [],
+  quotes: [],
   covers: {},
   details: {},
   editions: {},
@@ -422,6 +429,7 @@ describe('restoring', () => {
       lists: plan.newLists,
       listPlaces: plan.listPlaces,
       words: plan.words,
+      quotes: plan.quotes,
       covers: plan.covers,
       details: plan.details,
       editions: plan.editions,

@@ -13,6 +13,7 @@ import { kvGet, kvSet } from '../data/kv';
 import { bookLookup } from '../data/bookLookup';
 import { putCover, updateBook } from '../data/library';
 import { getLoan, listLoans, loansWithPeer, upsertLoan } from '../data/loans';
+import { listQuotes } from '../data/quotes';
 import { listWords } from '../data/words';
 import { friendState } from '../domain/friends';
 import { coversAllowed } from '../domain/look';
@@ -170,10 +171,13 @@ async function extrasFor(
   if (pick.rating && book?.rating != null) out.rating = book.rating;
   if (pick.review && book?.review) out.review = clip(book.review);
   if (pick.quotes) {
-    const quotes = notes
-      .filter(n => n.quote)
-      .map(n => ({ text: clip(n.quote ?? ''), page: n.quotePage }))
-      .slice(0, MAX_ITEMS);
+    const own = (await listQuotes(await db())).filter(q => q.bookId === bookId);
+    const quotes = [
+      ...own.map(q => ({ text: clip(q.text), page: q.page })),
+      ...notes
+        .filter(n => n.quote)
+        .map(n => ({ text: clip(n.quote ?? ''), page: n.quotePage })),
+    ].slice(0, MAX_ITEMS);
     if (quotes.length) out.quotes = quotes;
   }
   if (pick.notes) {

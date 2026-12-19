@@ -1071,7 +1071,7 @@ test('with nothing saved, each tab says so', async () => {
   await renderBook('r1');
   await openTab('Quotes');
   expect(
-    screen.getByText('Quotes you save while logging appear here.'),
+    screen.getByText('Quotes you save from this book appear here.'),
   ).toBeTruthy();
   await openTab('Notes');
   expect(

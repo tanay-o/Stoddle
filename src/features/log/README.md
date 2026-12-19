@@ -2,7 +2,7 @@
 
 The personal library (the Shelf tab; its route is still `Log`).
 
-- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
+- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`, under its `ShelfHeading.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
   lower piles and View more. `LogoEgg.tsx` is the logo and its three-tap Easter egg. `FinishSheet.tsx`, `StopSheet.tsx`, `FinishCard.tsx`.
 - **Log reading** (`LogPage.tsx`, 0.13.0): opens in place over any screen through `openLog.ts`'s
   `openLogFor` (the one way in: Log's swipe and history, the dial's ⏸, the book view, Home, Circle, Chat);
@@ -15,7 +15,9 @@ The personal library (the Shelf tab; its route is still `Log`).
   `SavedLines.tsx` quotes and notes, and `useCapped.tsx` shows three with an arrow. A page
   holding something waits minimized while the nav dial shows ⏸ (a tap returns); its fields are kept
   in `stores/logDraft.ts` so it survives the app closing. `TimerPanel.tsx` is the line about a timer
-  on another book. After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
+  on another book. Leaving the page pauses the timer;
+  the phone locking on it doesn't. Enter or
+  Add quote in Quotes keeps each quote with the book at once (`stores/quotes.ts`). After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
   `stores/howWasIt.ts`) asks how it felt and where you stopped, then any cover unlock opens.
 - **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's story (`BookStory.tsx`, 1.1), its stats and
   `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the editions carousel
@@ -49,3 +51,5 @@ in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem'
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
 
 1.1: `ShelfList.tsx` is a searchable list of library books to choose one from, shared by Lend and the circle forms.
+`DoubledBook.tsx` is Shelf's row for a book that is there twice, with its sheets (rules in
+`domain/mergeBooks.ts`, the merge in `stores/doubles.ts`). `AddBookScreen` offers your own copy before adding another.
