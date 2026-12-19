@@ -64,6 +64,7 @@ import {
   radius,
   shelfCurve,
   shelfFocus as focusLook,
+  shelfFoot,
   sizes,
   spacing,
   tabular,
@@ -448,9 +449,9 @@ export function BookShelf<B extends ShelfBook>({
           style={[
             styles.shelf,
             { paddingHorizontal: side },
-            growRoom > 0 && {
+            {
               paddingTop: spacing.xs + growRoom,
-              paddingBottom: styles.shelf.paddingBottom + growRoom,
+              paddingBottom: shelfFoot[size] + growRoom,
             },
             rowStyle,
           ]}
@@ -647,9 +648,6 @@ const useStyles = makeStyles((colors, type) => ({
     flexDirection: 'row',
     alignSelf: 'flex-start',
     gap: GAP,
-    paddingTop: spacing.xs,
-    // Room for the covers at the ends, which drop as the shelf bends.
-    paddingBottom: shelfCurve.lift * SHELF_REACH * SHELF_REACH,
   },
   book: { alignItems: 'center', gap: 6 },
   mark: { width: 40, height: 2, borderRadius: 1 },
@@ -669,7 +667,6 @@ const useStyles = makeStyles((colors, type) => ({
   caption: {
     alignItems: 'center',
     gap: 2,
-    marginTop: spacing.xs,
     paddingHorizontal: spacing.lg,
   },
   /** Big enough to read, on one line: a long title scrolls. */

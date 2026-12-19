@@ -360,7 +360,6 @@ const useStyles = makeStyles((colors, type) => ({
   heading: {
     alignItems: 'center',
     gap: 2,
-    marginBottom: spacing.sm,
     paddingHorizontal: spacing.md,
   },
   title: { ...type.title2, color: colors.ink },

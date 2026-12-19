@@ -593,6 +593,8 @@ function buildType(f: FontFaces) {
     title1: book(f.semiBold, 30, 34),
     title2: book(f.semiBold, 24, 29),
     title3: book(f.regular, 21, 26),
+    /** A shelf's heading on Log: Apple's Title 3, in the weight that stands out. */
+    heading: book(f.semiBold, 21, 26),
     /** The header title of a screen. */
     navTitle: book(f.semiBold, 18, 22),
     /** The running timer. */
@@ -653,6 +655,12 @@ export const coverShadow: ViewStyle = {
 /** Sizes shared by more than one screen. */
 /** The Reading-now shelf's gentle bend (see `domain/shelf`): a slight arc, not an ellipse. */
 export const shelfCurve = { lift: 7, tilt: 5, shrink: 0.06 };
+
+/**
+ * The room under a shelf's covers for the ones beside the middle, which drop as the shelf bends.
+ * Reading now's are wider, so the second one along is at or past the screen's edge and needs none.
+ */
+export const shelfFoot = { reading: spacing.sm, pile: spacing.md };
 
 /**
  * Reading now's middle cover is a fifth bigger than its neighbours, which stand back to make room

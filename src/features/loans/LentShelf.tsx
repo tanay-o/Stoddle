@@ -8,7 +8,7 @@
  * nothing is lent. Borrowed books get no shelf.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { Rect } from '../../domain/coverFlight';
 import { lentOut, lentShelfCaption } from '../../domain/loans';
@@ -17,6 +17,7 @@ import { useLoans } from '../../stores/loans';
 import { GrowSheet } from '../../ui/GrowSheet';
 import { makeStyles, spacing } from '../../ui/theme';
 import { BookShelf } from '../log/BookShelf';
+import { ShelfHeading } from '../log/ShelfHeading';
 import { LoanCard } from './LoanViews';
 
 export const LENT_TITLE = 'Lent';
@@ -54,9 +55,7 @@ export function LentShelf() {
     <>
       {shelf.length > 0 ? (
         <View style={styles.band}>
-          <Text style={styles.header} accessibilityRole="header">
-            {`${LENT_TITLE} · ${shelf.length}`}
-          </Text>
+          <ShelfHeading title={LENT_TITLE} count={shelf.length} />
           <BookShelf
             label={LENT_TITLE}
             covers={covers}
@@ -85,11 +84,6 @@ export function LentShelf() {
   );
 }
 
-const useStyles = makeStyles((colors, type) => ({
-  band: { gap: 6, marginHorizontal: -spacing.md },
-  header: {
-    ...type.footnote,
-    color: colors.faded,
-    paddingHorizontal: spacing.md,
-  },
+const useStyles = makeStyles(() => ({
+  band: { gap: spacing.xs, marginHorizontal: -spacing.md },
 }));
