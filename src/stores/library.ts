@@ -851,7 +851,7 @@ export async function dressBindings(): Promise<number> {
 }
 
 /** Keeps a found cover unless the book is gone or already wears one; true when it was kept. */
-async function keepFoundCover(id: string, image: string): Promise<boolean> {
+export async function keepFoundCover(id: string, image: string): Promise<boolean> {
   const state = useLibrary.getState();
   if (!state.books.some(b => b.id === id) || state.covers[id]) return false;
   await putCover(await db(), id, image);

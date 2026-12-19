@@ -2,7 +2,8 @@
 /**
  * Adding a book to the library: typed in, or filled from a scan. The ISBN only ever comes from
  * the camera, so it shows locked; "Scan the barcode" fills it. Without one, Find online searches
- * Open Library by the title and author, as Settings allows, and fills in the book you pick.
+ * Open Library by the title and author, as Settings allows, and fills in the book you pick. A book
+ * you already have offers your own copy first, so the shelf holds it once (1.1).
  */
 import React, { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
@@ -12,9 +13,12 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bindingForTitle } from '../../domain/bindings';
+import { copyOnShelf } from '../../domain/circleBooks';
 import type { FoundBook } from '../../domain/bookLookup';
-import type { BookInputError } from '../../domain/library';
-import { useLibrary } from '../../stores/library';
+import { validateLibraryBook } from '../../domain/library';
+import type { BookInputError, LibraryBook } from '../../domain/library';
+import { keepFoundCover, pagesNeeded, useLibrary } from '../../stores/library';
+import { adoptScan } from '../../stores/loans';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
@@ -26,6 +30,7 @@ import type { LogParams } from './LogNavigator';
 import { resultLine, useFindOnline } from './useFindOnline';
 import { useDialInset } from '../../ui/dialInset';
 import { useMistScroll } from '../../ui/mistScroll';
+import { useConfirm } from '../../ui/useConfirm';
 
 type Props = NativeStackScreenProps<LogParams, 'AddBook'>;
 
@@ -63,6 +68,7 @@ export function AddBookScreen({ navigation, route }: Props) {
   const pagesRef = useRef<ComponentRef<typeof TextInput>>(null);
   const isbn = draft?.isbn;
   const online = useFindOnline();
+  const { ask, sheet } = useConfirm();
   const [cover, setCover] = useState(draft?.cover);
   /** Filled in by a lookup you agreed to: its details and editions come with it once added. */
   const [lookedUp, setLookedUp] = useState(draft?.lookedUp ?? false);
@@ -81,7 +87,71 @@ export function AddBookScreen({ navigation, route }: Props) {
     if (image) setCover(image);
   }
 
-  async function save() {
+  /** Asks about a copy already on the shelf before adding another (1.1). */
+  function save() {
+    const input = { title, author, totalPages: Number(pages) };
+    const problems = validateLibraryBook(input);
+    setErrors(problems);
+    if (problems.length > 0) return;
+    const found = copyOnShelf(useLibrary.getState().books, {
+      ...input,
+      ...(isbn ? { isbn } : {}),
+    });
+    if (!found) {
+      add().catch(error => console.warn('[library]', error));
+      return;
+    }
+    const mine = found.book;
+    const openMine = () => {
+      openCopy(mine).catch(error => console.warn('[library]', error));
+    };
+    if (found.kind === 'same') {
+      ask({
+        message: `“${mine.title}” is already on your shelf.`,
+        action: { title: 'Open My Copy', onPress: openMine },
+        afterClose: true,
+      });
+      return;
+    }
+    const theirs = `“${mine.title}” by ${mine.author} on your shelf has ${
+      mine.totalPages > 0 ? `${mine.totalPages} pages` : 'no page count'
+    }.`;
+    ask({
+      title: 'Is this the book on your shelf?',
+      message:
+        isbn && mine.isbn
+          ? `${theirs} It's another edition, with its own ISBN.`
+          : `${theirs} This one has ${input.totalPages}.`,
+      action: { title: 'Use My Copy', onPress: openMine },
+      more: [
+        {
+          title: 'Add as a New Book',
+          onPress: () => {
+            add().catch(error => console.warn('[library]', error));
+          },
+        },
+      ],
+      afterClose: true,
+    });
+  }
+
+  /** Opens your own copy, which gains only what it lacked: the scanned ISBN, the pages, a cover. */
+  async function openCopy(mine: LibraryBook) {
+    setBusy(true);
+    try {
+      const typed = Number(pages);
+      if (mine.totalPages === 0 && typed >= pagesNeeded(mine.id))
+        await useLibrary.getState().setPages(mine.id, typed);
+      if (isbn && !mine.isbn) await adoptScan(mine.id, isbn);
+      if (cover) await keepFoundCover(mine.id, cover);
+      navigation.popTo('LogHome');
+      navigation.navigate('Book', { id: mine.id });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function add() {
     setBusy(true);
     setErrors([]);
     try {
@@ -218,6 +288,7 @@ export function AddBookScreen({ navigation, route }: Props) {
         }))}
         onClose={online.close}
       />
+      {sheet}
     </KeyboardAwareScrollView>
   );
 }
