@@ -47,7 +47,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 7 Stats | `feat/reading-stats` | 3 (quotes on the book's story) | `BookScreen.tsx`, `library.ts` |
 | 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 032 |
 | 8b Smaller Android code (R8) | `chore/android-r8` | 0 | `android/app/build.gradle`, `proguard-rules.pro` |
-| 8c Send feedback (proposed) | `feat/send-feedback` | the user's yes | `index.js`, `MeNavigator.tsx`, `settingsSearch.ts`, `CLAUDE.md`, `PRIVACY.md` |
+| 8c Send feedback (**next**) | `feat/send-feedback` | the user's go-ahead, then a yes to the mock-up | `index.js`, `MeNavigator.tsx`, `settingsSearch.ts`, `CLAUDE.md`, `PRIVACY.md` |
 | 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
 
 - Steps 1, 2, 4 and the samples in step 6 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
@@ -175,7 +175,7 @@ Rebuild `MeScreen.tsx` in this order:
 - **Done when** Play Console shows every category at 25% or more for the uploaded bundle. Only the user can check this.
 
 ### 8c. Send feedback
-**Proposed 2026-12-19; don't build until the user approves it.** Testers have no way to write to us from the app. Settings → Feedback is about haptics, and Report is for reporting a person.
+**The next step to do** (user, 2026-12-19), but not started yet: wait until the user says to begin. Then show a mock-up of the page and the after-crash question, and build once the user approves it. Testers have no way to write to us from the app. Settings → Feedback is about haptics, and Report is for reporting a person.
 
 **What the reader sees:** a **Send feedback** page under Settings → General, also found by Settings search ("feedback", "bug", "problem", "crash", "contact").
 1. **Google Play** (Android only): "Your feedback goes to Stoddle's maker." Opens Stoddle's page in the Play Store. During the closed test, what testers write there is private. Once the app is public, reviews are public and the line under the row says so.
