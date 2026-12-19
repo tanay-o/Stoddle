@@ -12,6 +12,7 @@
 - Profile order: smaller picture, stats, current reads, calendar with reading streak, shelves. No layout options yet.
 - The streak is plain: read today = 1, read again tomorrow = 2.
 - Profile photos go. Photographing a book cover stays.
+- No ML Kit: it sends usage metrics to Google ("No metrics to Google" in `docs/DEVIATIONS.md`). Android reads barcodes with ZXing (step 2) and pages with PaddleOCR (step 3). iPhone keeps Apple's own readers. The page scanner's screen, rules and storage are our own: no ready-made library fits.
 
 **Not in 1.1:** Your year, layout choices, streak hints or glow, anything else in `docs/IDEAS.md`.
 
@@ -61,6 +62,10 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 - Duplicates already on testers' shelves are left alone; nothing is merged silently.
 
 ### 2. Book scanner
+**Start from** `fix/android-no-metrics` (#44) while it is unmerged.
+- **ZXing replaces ML Kit on Android:** `zxing-cpp` (Apache-2.0) instead of `react-native-vision-camera-barcode-scanner`, behind `qrOutput.ts`, for QR and EAN-13. First test how it gets camera frames, since the old package brought its own camera output; stop and ask if it can't be connected well. Then remove ML Kit, its entry in `react-native.config.js`, and the manifest entry that blocks its sender. Keep the build's check for the sender.
+- **Shared camera:** put permission, settling, tap to focus and the light in `src/features/scan/ScanCamera.tsx`, so the page scanner uses them too.
+
 **Faults found:** it looks only at the first barcode in view; any other barcode turns the hint red; it uses the default lens, with no tap to focus and no light; nothing tells you why it isn't reading. Reproduce on both phones first and record which of these matter.
 - **Reading** (`src/features/scan/QrScanner.tsx`, `qrOutput.*.ts`): check every code in view for a valid ISBN and ignore the rest; accept after two matching reads; tap to focus; a light button; on iPhones with an ultra-wide lens use the combined camera, so it can focus close up. Joining circles uses the same component and must not change.
 - **States**, as a pure, tested function in `src/domain/scanState.ts`. Words always go with the colour:
@@ -80,7 +85,13 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 
 ### 3. Page scanner for owned books
 - New screen `src/features/scan/ScanPageScreen.tsx`: take one shot, read it on the phone, choose what to keep, confirm. The image is deleted straight after reading and never saved or sent.
-- **Text reading:** a small native module beside `modules/dictionary`, using Apple's Vision on iPhone and ML Kit on Android (bundled, no download). No third-party camera plugin. Test which Indian scripts each one reads, and say plainly when a page can't be read.
+- **Start from** `feat/book-log-gem` (step 4) with `feat/book-scanner` (step 2) merged in, while they are unmerged.
+- **Text reading:** a small native module, `modules/page-text`, beside `modules/dictionary`. It gives lines with their place and confidence, so the reader can change without touching the screen. No third-party camera plugin. Say plainly when a page can't be read.
+  - iPhone: Apple's Vision. Its list has Hindi and Marathi. Developers report worse results and missed lines on iOS 27, so test there.
+  - Android: PaddleOCR's phone models (Apache-2.0) on ONNX Runtime (MIT): the text finder, Latin and Devanagari, about 20 MB, bundled and never downloaded. Check each converted model's source and licence, and credit them in `docs/CREDITS.md`. Tesseract is the fallback.
+  - **Stop here for the user:** about 10 real pages, in English and Hindi, paperback and hardback, good and dim light. Compare mistakes, time and app size, with Tesseract on the same Android pages. The user chooses before the screen is built.
+- **The photo** goes in the module's own cache folder. Native code deletes it when reading ends, also on failure, and empties the folder each time the scanner opens.
+- **The screen opens over the current one**, as Log reading does, because Log reading isn't a navigation screen.
 - **Page number:** suggested from the top or bottom edge (`src/domain/pageText.ts`, tested); you confirm or correct it.
 - **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (030), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together.
 - **Words:** tap a word to look it up and save it to `book_words`.
@@ -150,5 +161,5 @@ Rebuild `MeScreen.tsx` in this order:
 ## Risks
 
 - Blur detection and text reading need real phones; simulators can't show either.
-- Android page reading adds ML Kit, which is proprietary like today's barcode reader and makes the app larger. Measure the size, and note it under the existing F-Droid entry in `docs/DEVIATIONS.md`.
+- Android page reading makes the app larger: the models and ONNX Runtime. Measure the size, and note it in `docs/DEVIATIONS.md`. Curved or dim pages may read badly, so test before building the screen.
 - Fable and Apple Books may stay "paste a list" only.

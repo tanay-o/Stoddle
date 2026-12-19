@@ -58,5 +58,11 @@
         android:name="app.notifee.core.ForegroundService"
         android:exported="false"
         android:foregroundServiceType="dataSync" />
+      <!-- ML Kit (the barcode reader) sends usage metrics to Google through this. Without it they
+           are refused, and any already waiting are deleted. Its job service stays, to do that
+           (`docs/DEVIATIONS.md`, "No metrics to Google"). -->
+      <service
+        android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+        tools:node="remove" />
     </application>
 </manifest>
