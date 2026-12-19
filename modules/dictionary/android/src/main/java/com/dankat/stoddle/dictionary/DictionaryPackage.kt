@@ -8,7 +8,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class DictionaryPackage : ReactPackage {
   override fun createNativeModules(context: ReactApplicationContext): List<NativeModule> =
-    listOf(DictionaryModule(context), PhoneLockModule(context), ExportFileModule(context))
+    listOf(DictionaryModule(context), ExportFileModule(context))
 
   override fun createViewManagers(context: ReactApplicationContext): List<ViewManager<*, *>> =
     emptyList()

@@ -50,6 +50,7 @@ export function RestorePreview({
     ['Reading sessions', c.sessions],
     ['Earlier reads', c.reads],
     ['Words', c.words],
+    ['Quotes', c.quotes],
     ['New lists', c.lists],
     ['Profiles', c.profiles],
   ];

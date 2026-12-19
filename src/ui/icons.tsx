@@ -179,6 +179,15 @@ export function CopyIcon(props: IconProps) {
   );
 }
 
+/** A ribbon bookmark: the books you want to read. */
+export function BookmarkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M6.5 4h11v16.5L12 16l-5.5 4.5z" />
+    </Icon>
+  );
+}
+
 export function CheckIcon(props: IconProps) {
   return (
     <Icon {...props}>

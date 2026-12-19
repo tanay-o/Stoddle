@@ -110,7 +110,7 @@ A member suggests a book for the circle, and it joins once an admin confirms. Ad
 - **The photo** goes in the module's own cache folder. Native code deletes it when reading ends, also on failure, and empties the folder each time the scanner opens.
 - **The screen opens over the current one**, as Log reading does, because Log reading isn't a navigation screen.
 - **Page number:** suggested from the top or bottom edge (`src/domain/pageText.ts`, tested); you confirm or correct it.
-- **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (031), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together.
+- **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (031), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together, and `bookStory` (`src/domain/readingStats.ts`, step 7) should mark both.
 - **Words:** tap a word to look it up and save it to `book_words`.
 - **Total pages:** scan the last numbered page to fill in a missing count, after you confirm. Never below a page already logged.
 - **Where:** camera buttons in Log reading (page, Quotes, Words), the book view's Words and Quotes, and Edit book's Pages. Books not marked owned offer **Mark as Owned** first.
@@ -140,6 +140,7 @@ In `BookScreen.tsx` the Log reading gem shows only for books on Reading now. Sho
 - `DoneScreen`: the Stoddle logo above "You're in.", fading in with it, using the tinted `logo.png` from Welcome.
 
 ### 7. Stats
+**Built on `feat/reading-stats`** (phone checks pending). What differs from this step is under "Reading stats" in `docs/DEVIATIONS.md`.
 Inspired by Readwise Books (words, pace, depth, immersion, sessions), with our own plain definitions. Pure functions in `src/domain/readingStats.ts`; all from sessions already on the phone; nothing new is shared with circles. Untouched Stoddle picks never count. Too little data says "Not enough yet".
 
 | Stat | Definition |

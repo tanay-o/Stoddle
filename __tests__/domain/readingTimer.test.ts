@@ -2,9 +2,7 @@
 import {
   elapsedMs,
   hideTimer,
-  leaveApp,
-  restoreAfterKill,
-  returnToApp,
+  restoreTimer,
   showTimer,
 } from '../../src/domain/readingTimer';
 import type { ReadingTimer } from '../../src/domain/readingTimer';
@@ -16,7 +14,34 @@ const running: ReadingTimer = {
   accumulatedMs: 0,
 };
 
-test('leaving the Log screen pauses, and coming back resumes', () => {
+test('a started timer counts all the time since, however long it was out of sight', () => {
+  expect(elapsedMs({ runningSince: 0, accumulatedMs: 0 }, 95 * MIN)).toBe(
+    95 * MIN,
+  );
+  expect(
+    elapsedMs({ runningSince: 10 * MIN, accumulatedMs: 5 * MIN }, 30 * MIN),
+  ).toBe(25 * MIN);
+});
+
+test('a paused timer stays where it was', () => {
+  expect(
+    elapsedMs({ runningSince: null, accumulatedMs: 5 * MIN }, 99 * MIN),
+  ).toBe(5 * MIN);
+});
+
+test('it stops at 24 hours, the longest session', () => {
+  expect(elapsedMs({ runningSince: 0, accumulatedMs: 0 }, 3000 * MIN)).toBe(
+    1440 * MIN,
+  );
+});
+
+test('a clock set back takes nothing away', () => {
+  expect(
+    elapsedMs({ runningSince: 50 * MIN, accumulatedMs: 5 * MIN }, 10 * MIN),
+  ).toBe(5 * MIN);
+});
+
+test('leaving the page pauses, and coming back resumes', () => {
   const hidden = hideTimer(running, 5 * MIN);
   expect(elapsedMs(hidden, 60 * MIN)).toBe(5 * MIN);
   const shown = showTimer(hidden, 60 * MIN);
@@ -30,56 +55,16 @@ test('a pause you made stays paused', () => {
     accumulatedMs: MIN,
   };
   expect(showTimer(hideTimer(paused, 2 * MIN), 3 * MIN)).toEqual(paused);
-  expect(leaveApp(paused, 3 * MIN, false)).toEqual(paused);
+  expect(restoreTimer(paused, 3 * MIN)).toEqual(paused);
 });
 
-test('time with the phone locked counts', () => {
-  const away = leaveApp(running, 5 * MIN, false);
-  const back = returnToApp(away, 25 * MIN, true);
-  expect(elapsedMs(back, 25 * MIN)).toBe(25 * MIN);
-  expect(back.awaySince).toBeUndefined();
-});
-
-test('time in another app you switched to does not count', () => {
-  const away = leaveApp(running, 5 * MIN, false);
-  const back = returnToApp(away, 25 * MIN, false);
-  expect(elapsedMs(back, 25 * MIN)).toBe(5 * MIN);
-  expect(elapsedMs(back, 26 * MIN)).toBe(6 * MIN);
-});
-
-test('time in an app opened from the Log screen counts', () => {
-  const away = leaveApp(running, 5 * MIN, true);
-  expect(elapsedMs(returnToApp(away, 9 * MIN, false), 9 * MIN)).toBe(9 * MIN);
-});
-
-test('counted time stops at 24 hours', () => {
-  const away = leaveApp(running, MIN, false);
-  const back = returnToApp(away, 3000 * MIN, true);
-  expect(elapsedMs(back, 3000 * MIN)).toBe(1440 * MIN);
-});
-
-test('after a kill, closed time counts only if the phone was locked', () => {
-  const away = leaveApp(running, 5 * MIN, false);
-  const open = restoreAfterKill(away, 50 * MIN, false);
-  expect(open.runningSince).toBeNull();
-  expect(elapsedMs(open, 99 * MIN)).toBe(5 * MIN);
-  expect(elapsedMs(restoreAfterKill(away, 50 * MIN, true), 99 * MIN)).toBe(
-    50 * MIN,
-  );
-});
-
-test('killed on screen, it counts up to when it was last seen', () => {
-  const seen = { ...running, seenAt: 7 * MIN };
-  const restored = restoreAfterKill(seen, 90 * MIN, false);
-  expect(elapsedMs(restored, 90 * MIN)).toBe(7 * MIN);
-  expect(restored.pausedBy).toBe('away');
-});
-
-test('a timer saved by an older build, never seen, counts nothing more', () => {
-  const restored = restoreAfterKill(
-    { ...running, accumulatedMs: 3 * MIN },
-    90 * MIN,
-    false,
-  );
-  expect(elapsedMs(restored, 90 * MIN)).toBe(3 * MIN);
+test('closed by the phone while locked, the time until launch counts, then it waits', () => {
+  const back = restoreTimer(running, 50 * MIN);
+  expect(back).toEqual({
+    bookId: 'b1',
+    runningSince: null,
+    accumulatedMs: 50 * MIN,
+    pausedBy: 'away',
+  });
+  expect(elapsedMs(showTimer(back, 60 * MIN), 61 * MIN)).toBe(51 * MIN);
 });

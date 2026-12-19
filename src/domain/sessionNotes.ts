@@ -4,6 +4,8 @@
  * it felt, a thought and a quote. Kept on this phone only; a circle gets the pages and minutes.
  */
 
+import type { BookQuote } from './quotes';
+
 /** How a session felt: one word, or none. */
 export const FEELINGS = [
   'gripped',
@@ -101,9 +103,13 @@ export const FEELING_LABELS: Record<Feeling, string> = {
   lost: 'Lost',
 };
 
-/** One saved quote or thought in a book's list; the session is where it is edited. */
+/**
+ * One saved quote or thought in a book's list. One saved with a session is edited there; a quote
+ * kept on its own (1.1) is edited by itself.
+ */
 export interface SavedLine {
-  sessionId: string;
+  sessionId?: string;
+  quoteId?: string;
   endedAt: number;
   title: string;
   detail: string | null;
@@ -120,20 +126,31 @@ const newestFirst = (lines: (SavedLine | null)[]): SavedLine[] =>
     .filter((line): line is SavedLine => line !== null)
     .sort((a, b) => b.endedAt - a.endedAt);
 
-/** The quotes saved with a book's sessions, newest first. */
-export function savedQuotes(sessions: NotedSession[]): SavedLine[] {
-  return newestFirst(
-    sessions.map(({ id, endedAt, notes }) =>
+const onPage = (page: number | null) => (page === null ? null : `p. ${page}`);
+
+/** A book's quotes, newest first: those saved with its sessions, and those kept on their own. */
+export function savedQuotes(
+  sessions: NotedSession[],
+  own: BookQuote[],
+): SavedLine[] {
+  return newestFirst([
+    ...own.map(q => ({
+      quoteId: q.id,
+      endedAt: q.createdAt,
+      title: `“${q.text}”`,
+      detail: onPage(q.page),
+    })),
+    ...sessions.map(({ id, endedAt, notes }) =>
       notes.quote === null
         ? null
         : {
             sessionId: id,
             endedAt,
             title: `“${notes.quote}”`,
-            detail: notes.quotePage === null ? null : `p. ${notes.quotePage}`,
+            detail: onPage(notes.quotePage),
           },
     ),
-  );
+  ]);
 }
 
 /**

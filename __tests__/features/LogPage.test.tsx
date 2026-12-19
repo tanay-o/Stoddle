@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, AppState, Text } from 'react-native';
 import {
   act,
   fireEvent,
@@ -20,6 +20,7 @@ import { useLog } from '../../src/stores/log';
 import { useHowWasIt } from '../../src/stores/howWasIt';
 import { useLogDraft } from '../../src/stores/logDraft';
 import { useLogPage } from '../../src/stores/logPage';
+import { useQuotes } from '../../src/stores/quotes';
 import { useWords } from '../../src/stores/words';
 import { useWalkthroughs } from '../../src/stores/walkthroughs';
 import { NEW_MEMORY } from '../../src/domain/walkthroughs';
@@ -278,7 +279,35 @@ test('going to a tab with nothing typed closes the page', async () => {
   await waitFor(() => expect(useLogPage.getState().open).toBeNull());
 });
 
-test('the timer waits while the page is away, runs when it is back, and Cancel ends it', async () => {
+test('locked on the logging page for 40 minutes, the timer has counted them all', async () => {
+  const start = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+  await renderPage();
+  await act(() => openLogFor('b1'));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Start reading' })),
+  );
+  const started = useLog.getState().timer;
+  // The phone locks: the app goes to the background and nothing ticks until it is back.
+  const listeners = jest
+    .mocked(AppState.addEventListener)
+    .mock.calls.map(([, listener]) => listener);
+  await act(() => listeners.forEach(tell => tell('background')));
+  clock.mockReturnValue(start + 40 * 60_000);
+  await act(() => listeners.forEach(tell => tell('active')));
+  expect(useLog.getState().timer).toEqual(started);
+  await waitFor(
+    () =>
+      expect(
+        screen.getByLabelText(/^Minutes, /).props.accessibilityValue.now,
+      ).toBe(40),
+    { timeout: 3000 },
+  );
+  expect(useLog.getState().stopTimer()).toBe(40);
+  clock.mockRestore();
+});
+
+test('the timer waits while you are on another screen, runs when you are back, and Cancel ends it', async () => {
   await renderPage();
   await act(() => openLogFor('b1'));
   await act(() =>
@@ -292,6 +321,29 @@ test('the timer waits while the page is away, runs when it is back, and Cancel e
   await act(() => fireEvent.press(screen.getByText('Cancel')));
   await act(() => fireEvent.press(screen.getByText('Discard Log')));
   expect(useLog.getState().timer).toBeNull();
+});
+
+test('each quote added is kept with the book, and leaves no draft to bring it back', async () => {
+  const add = jest.fn(async () => null);
+  useQuotes.setState({ quotes: [], loaded: true, add });
+  await renderPage();
+  await act(() => openLogFor('b1'));
+  await act(() => fireEvent.press(screen.getByRole('tab', { name: 'Quotes' })));
+  for (const text of ['Fear is the mind-killer.', 'The spice must flow.']) {
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('A quote'), text),
+    );
+    await act(() =>
+      fireEvent(screen.getByLabelText('A quote'), 'submitEditing'),
+    );
+    expect(add).toHaveBeenLastCalledWith('b1', { text, page: null }, 300);
+    expect(screen.getByLabelText('A quote').props.value).toBe('');
+  }
+  expect(add).toHaveBeenCalledTimes(2);
+  expect(clearDraft).toHaveBeenCalled();
+  expect(clearDraft.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(
+    saveDraft.mock.invocationCallOrder.at(-1)!,
+  );
 });
 
 test('opening another book while a log waits asks first', async () => {
@@ -568,7 +620,9 @@ test('a page restored minimized (a waiting draft, the demo) shows no walkthrough
   useWalkthroughs.setState({ ...NEW_MEMORY, seen: ['basics'], loaded: true });
   await renderPage();
   await act(async () => {
-    useLogPage.getState().show({ bookId: 'b1', as: { mode: 'new' }, from: null });
+    useLogPage
+      .getState()
+      .show({ bookId: 'b1', as: { mode: 'new' }, from: null });
     useLogPage.getState().minimize();
   });
   expect(useWalkthroughs.getState().active).toBeNull();

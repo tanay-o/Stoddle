@@ -343,6 +343,39 @@ test("the disc's Quote opens its tab; earlier quotes sit under the field, read o
   ).toBeTruthy();
 });
 
+test('Enter or Add quote keeps a quote and clears the field for the next', async () => {
+  const onAddQuote = jest.fn(async () => null);
+  await show({ onAddQuote, openNote: { field: 'quote', at: 1 } });
+  expect(screen.queryByRole('button', { name: 'Add quote' })).toBeNull();
+  await type('A quote', 'First');
+  await type('Quote page', '72');
+  expect(screen.getByLabelText('A quote').props.submitBehavior).toBe('submit');
+  await fireEvent(screen.getByLabelText('A quote'), 'submitEditing');
+  expect(onAddQuote).toHaveBeenLastCalledWith({ text: 'First', page: 72 }, 300);
+  await waitFor(() =>
+    expect(screen.getByLabelText('A quote').props.value).toBe(''),
+  );
+  await type('A quote', 'Second');
+  expect(screen.getByLabelText('Quote page').props.value).toBe('');
+  await fireEvent.press(screen.getByRole('button', { name: 'Add quote' }));
+  expect(onAddQuote).toHaveBeenLastCalledWith(
+    { text: 'Second', page: null },
+    300,
+  );
+  await fireEvent(screen.getByLabelText('A quote'), 'submitEditing');
+  expect(onAddQuote).toHaveBeenCalledTimes(2);
+});
+
+test('a quote that cannot be kept stays in the field, with why', async () => {
+  const onAddQuote = jest.fn(async () => 'The page must be 1 to 300.');
+  await show({ onAddQuote, openNote: { field: 'quote', at: 1 } });
+  await type('A quote', 'First');
+  await type('Quote page', '400');
+  await fireEvent.press(screen.getByRole('button', { name: 'Add quote' }));
+  expect(await screen.findByText('The page must be 1 to 300.')).toBeTruthy();
+  expect(screen.getByLabelText('A quote').props.value).toBe('First');
+});
+
 /** Stands in for the Words list: something only it holds, like a half-typed word. */
 function Draft() {
   const [value, setValue] = React.useState('');

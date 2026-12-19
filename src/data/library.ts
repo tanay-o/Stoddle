@@ -319,6 +319,7 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
     'unlock_tokens',
     'list_books',
     'book_words',
+    'book_quotes',
     'covers_removed',
   ])
     await db.execute(`DELETE FROM ${table} WHERE book_id = ?`, [id]);

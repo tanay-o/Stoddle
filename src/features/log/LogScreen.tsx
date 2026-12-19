@@ -63,6 +63,7 @@ import { LogoEgg } from './LogoEgg';
 import { BookStatsGrid, ReadingStatsGrid } from './StatGrids';
 import { SessionHistory } from './SessionHistory';
 import { ShelfBend } from './ShelfBend';
+import { ShelfHeading } from './ShelfHeading';
 import { useBookActions } from './useBookActions';
 import { LOWER_PILES, PILE_TITLES, ratingText } from './piles';
 import { useDialInset } from '../../ui/dialInset';
@@ -381,9 +382,7 @@ export function LogScreen({ route, navigation }: Props) {
             onLayout={coverTarget.onLayout}
             style={styles.shelfBand}
           >
-            <Text style={styles.groupHeader} accessibilityRole="header">
-              {PILE_TITLES.reading}
-            </Text>
+            <ShelfHeading shelf="reading" title={PILE_TITLES.reading} />
             <BookShelf
               label={PILE_TITLES.reading}
               covers={covers}
@@ -517,15 +516,18 @@ export function LogScreen({ route, navigation }: Props) {
           pile =>
             pile.count > 0 && (
               <View key={pile.status} style={styles.shelfBand}>
-                <Text style={styles.groupHeader} accessibilityRole="header">
-                  {`${PILE_TITLES[pile.status]} · ${pile.count}`}
-                </Text>
+                <ShelfHeading
+                  shelf={pile.status}
+                  title={PILE_TITLES[pile.status]}
+                  count={pile.count}
+                />
                 <BookShelf
                   label={PILE_TITLES[pile.status]}
                   covers={covers}
                   books={pile.shown}
                   onOpen={openBook}
                   onHold={holdBook}
+                  smallCaption
                   caption={item => [item.title, item.author]}
                   end={
                     pile.more > 0
@@ -566,9 +568,9 @@ const useStyles = makeStyles((colors, type) => ({
   // Compact since 0.11.0 (at the user's request): md between sections, not lg.
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   flex: { flex: 1 },
-  shelfBand: { gap: 6, marginHorizontal: -spacing.md },
+  shelfBand: { gap: spacing.xs, marginHorizontal: -spacing.md },
   /** Reading now, from the logo to the bend: the painting lies behind all of it. */
-  readingNow: { gap: spacing.md },
+  readingNow: { gap: spacing.sm },
   /** To the screen's top and edges; it ends where the bend is with View more closed. */
   painting: {
     position: 'absolute',
@@ -579,9 +581,4 @@ const useStyles = makeStyles((colors, type) => ({
   /** Once that height is known, it holds the painting instead of the foot of Reading now. */
   paintingHeld: { bottom: 'auto' },
   historyBlock: { gap: spacing.md, marginTop: spacing.sm },
-  groupHeader: {
-    ...type.footnote,
-    color: colors.faded,
-    paddingHorizontal: spacing.md,
-  },
 }));
