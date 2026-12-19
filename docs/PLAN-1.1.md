@@ -155,6 +155,8 @@ Inspired by Readwise Books (words, pace, depth, immersion, sessions), with our o
 - Charts use theme colours and `react-native-svg`, and each has a spoken summary.
 
 ### 8. Profile
+**Built on `feat/profile-1.1`** (phone checks pending), to the design approved on 2026-12-19. What differs from this step is under "Me, laid out again" and "Any emoji can be your picture" in `docs/DEVIATIONS.md`.
+
 Rebuild `MeScreen.tsx` in this order:
 1. Picture at 72 pt (now 120), name, About, Bloom
 2. Stats: books, finished this year, reading now; tap for Reading stats

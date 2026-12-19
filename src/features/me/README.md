@@ -2,12 +2,14 @@
 
 The Me tab.
 
-- `MeScreen.tsx`: your profile page (0.10.0). `ProfileSwitcher.tsx` picks among up to five profiles;
-  gear at the top right → Settings; your picture large in the middle; your name edited in place
-  (`changeMyName`); About; the Bloom chip; `What others see` & `Friends` rows; optional profile
-  suggestion (`useProfileSuggestion.ts`); three numbers, which open `ReadingStatsScreen.tsx` (1.1: Rhythm and Depth, from
-  `domain/readingStats.ts`), and the insights from `domain/meStats.ts`;
-  the shelf wheel (`ListWheel.tsx`) of piles and lists, which open in Log's `Pile` screen.
+- `MeScreen.tsx`: your profile page (0.10.0, laid out again in 1.1): your picture with the edit button
+  (`ProfilesSheet.tsx`: your default profile, What others see, Friends) and the QR badge, your name
+  edited in place (`changeMyName`), About, the Bloom chip; three numbers from `domain/meStats.ts`;
+  `ReadingCalendar.tsx` (from `domain/readingCalendar.ts`); **View more stats**, which opens
+  `ReadingStats.tsx` in place (this year and overall, then Rhythm and Depth from
+  `domain/readingStats.ts`); `CurrentReads.tsx`; the shelf wheel (`ListWheel.tsx`) of piles and lists,
+  which open in Log's `Pile` screen; your reading in your circle; an optional profile suggestion
+  (`useProfileSuggestion.ts`); favourites.
 - `SettingsScreen.tsx` (route `Settings`, 2026-12-01, laid out like iPhone Settings): search
   (`domain/settingsSearch.ts`: add every new setting there), the profile card, six categories, the
   demo and Debug. Each category is its own page in a `SettingsPage` frame: `ProfileSettingsScreen`,
@@ -24,7 +26,7 @@ The Me tab.
   format, profiles, what's in it, Export.
 - Their screens: `WhatOthersSeeScreen.tsx` (`Share`), `ProfilesScreen.tsx`, `ProfileEditScreen.tsx`,
   `FriendsScreen.tsx`, `AddFriendSheet.tsx`, `ReviewScreen.tsx`, `PictureScreen.tsx`
-  (emoji and colour, no photos since 1.1), `NameEditScreen.tsx`, `AboutEditScreen.tsx`, `MyCodeSheet.tsx`,
+  (emoji and colour, no photos since 1.1; the emoji grid is `../EmojiPicker.tsx`, shared with `ProfileEditScreen` and onboarding), `NameEditScreen.tsx`, `AboutEditScreen.tsx`, `MyCodeSheet.tsx`,
   `DialScreen.tsx`, `DebugScreen.tsx`
   (dev builds only).
   The first profile is the main one (can't be deleted); `ProfileEditScreen`'s **Make main
