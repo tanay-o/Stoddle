@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  bookStory,
+  busiestHours,
+  depth,
+  rhythmDays,
+  rhythmHours,
+  storyAxis,
+} from '../../src/domain/readingStats';
+import { NO_NOTES } from '../../src/domain/sessionNotes';
+import {
   demoCircles,
   demoLoans,
   demoLibrary,
+  demoStatsBook,
   demoMessaging,
   demoPeople,
 } from '../../src/domain/demo';
@@ -260,5 +270,56 @@ describe('demoLoans', () => {
     expect(
       loans.find(l => l.role === 'borrower' && l.state === 'offered')?.bookId,
     ).toBe('');
+  });
+});
+
+describe('the book with a story (1.1)', () => {
+  const read = demoStatsBook(NOW, ZONE);
+  const sessions = read.sessions.map((s, i) => ({
+    ...s,
+    id: `s${i}`,
+    source: 'timer' as const,
+    notes: s.notes ?? NO_NOTES,
+  }));
+
+  test('its sessions follow on page by page and end in the past', () => {
+    sessions.forEach((s, i) => {
+      expect(s.startPage).toBe(i === 0 ? 0 : sessions[i - 1]!.endPage);
+      expect(s.endPage).toBeGreaterThan(s.startPage);
+      expect(s.endPage).toBeLessThan(read.totalPages);
+      expect(s.endedAt).toBeLessThan(NOW);
+      if (i > 0) expect(s.endedAt).toBeGreaterThan(sessions[i - 1]!.endedAt);
+      const { quotePage } = s.notes;
+      if (quotePage !== null) {
+        expect(quotePage).toBeGreaterThanOrEqual(s.startPage);
+        expect(quotePage).toBeLessThanOrEqual(s.endPage);
+      }
+    });
+  });
+
+  test('it fills every part of Reading stats', () => {
+    const d = depth(sessions, NOW, ZONE);
+    expect(d.usual).not.toBeNull();
+    expect(d.pace.every(p => p.pagesPerHour !== null)).toBe(true);
+    expect(rhythmDays(sessions, NOW, ZONE).busiest).not.toBeNull();
+    const hours = rhythmHours(sessions, NOW, ZONE);
+    expect(busiestHours(hours.minutes)).not.toBeNull();
+    // One runs past midnight.
+    expect(hours.minutes[0]).toBeGreaterThan(0);
+  });
+
+  test('its story has joined sittings, feelings, quotes and days to finish in', () => {
+    const book = {
+      status: 'reading' as const,
+      totalPages: read.totalPages,
+      pageFloor: 0,
+    };
+    const story = bookStory(book, sessions, [], NOW, ZONE)!;
+    expect(story.sittings.length).toBe(sessions.length - 1);
+    expect(story.sittings.some(s => s.feelings.length > 0)).toBe(true);
+    expect(story.sittings.some(s => s.quotes.length > 0)).toBe(true);
+    expect(
+      storyAxis(story.line, 'reading', story.finish, NOW, ZONE).band,
+    ).not.toBeNull();
   });
 });
