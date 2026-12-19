@@ -5,7 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { pairKey } from '../../src/domain/circleBooks';
 import type { LibraryBook } from '../../src/domain/library';
-import { answersLine, DoubledBook } from '../../src/features/log/DoubledBook';
+import { DoubledBook } from '../../src/features/log/DoubledBook';
 import { useCircles } from '../../src/stores/circles';
 import { useDoubles } from '../../src/stores/doubles';
 import { useLibrary } from '../../src/stores/library';
@@ -89,7 +89,7 @@ test('Merge merges; nothing happens before it', async () => {
   expect(screen.getByText('Merge the two copies?')).toBeTruthy();
   expect(merge).not.toHaveBeenCalled();
   await tap('Merge');
-  expect(merge).toHaveBeenCalledWith('a', 'b', undefined);
+  expect(merge).toHaveBeenCalledWith('a', 'b');
 });
 
 test('page counts that differ are shown, with the one kept', async () => {
@@ -129,16 +129,15 @@ test('a circle that gets the merged sessions is named', async () => {
   ).toBeTruthy();
 });
 
-test('ratings that differ are asked about', async () => {
+test('ratings that differ are never chosen between', async () => {
   await show([
     book('a', { status: 'finished', rating: 4 }),
     book('b', { status: 'finished', rating: 2, review: 'Slow' }),
   ]);
   await tap('Merge the two copies');
+  expect(screen.getByText(/everything from both: .*ratings, reviews/)).toBeTruthy();
   await tap('Merge');
-  expect(merge).not.toHaveBeenCalled();
-  await tap('2 stars · “Slow”');
-  expect(merge).toHaveBeenCalledWith('a', 'b', 'b');
+  expect(merge).toHaveBeenCalledWith('a', 'b');
 });
 
 test('a merge that fails says both are still here', async () => {
@@ -148,10 +147,4 @@ test('a merge that fails says both are still here', async () => {
   await tap('Merge the two copies');
   await tap('Merge');
   expect(screen.getByText(/Both are still here/)).toBeTruthy();
-});
-
-test('a long review is cut on its button', () => {
-  expect(answersLine({ rating: 1, review: 'x'.repeat(60) })).toBe(
-    `1 star · “${'x'.repeat(40)}…”`,
-  );
 });

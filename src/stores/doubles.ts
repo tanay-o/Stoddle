@@ -37,11 +37,8 @@ interface DoublesState {
   kept: ReadonlySet<string> | null;
   load(): Promise<void>;
   keepBoth(a: string, b: string): Promise<void>;
-  /**
-   * Merges two copies; `answersFrom` is the one whose rating and review the reader kept. Returns
-   * the id of the copy that stays.
-   */
-  merge(a: string, b: string, answersFrom?: string): Promise<string>;
+  /** Merges two copies. Returns the id of the copy that stays. */
+  merge(a: string, b: string): Promise<string>;
 }
 
 export const onLoanIds = (loans: Loan[]): Set<string> =>
@@ -78,7 +75,7 @@ export const useDoubles = create<DoublesState>()(set => ({
     set({ kept });
   },
 
-  async merge(a, b, answersFrom) {
+  async merge(a, b) {
     // In Bloom's write queue, and planned there from what is stored now: an earning can't land in
     // the middle, and nothing logged since the sheet opened is missed.
     const { keepId, dropId } = await useBloom.getState().spend(async db => {
@@ -102,7 +99,6 @@ export const useDoubles = create<DoublesState>()(set => ({
         { sessions, reads, onLoan, ledger },
         now,
         deviceTimeZone(),
-        answersFrom,
       );
       await mergeBooks(db, plan, now);
       return plan;

@@ -193,7 +193,7 @@ test('a copy with nothing of its own takes everything the other had', async () =
   expect(await listCovers(db)).toEqual({ a: 'data:worn-b' });
 });
 
-test('the same word and the same cover in both stay once, and a doubled session goes', async () => {
+test('every word stays, the same cover once, and a doubled session goes', async () => {
   const word = { meaning: null, page: 3, createdAt: 1 };
   await saveWord(db, { ...word, id: 'w1', bookId: 'a', word: 'Melange' });
   await saveWord(db, { ...word, id: 'w2', bookId: 'b', word: 'melange' });
@@ -211,7 +211,11 @@ test('the same word and the same cover in both stay once, and a doubled session 
     });
   }
   await mergeBooks(db, plan({ reads: [], dropSessions: ['s-b'] }), 100);
-  expect((await listWords(db)).map(w => w.id).sort()).toEqual(['w1', 'w3']);
+  expect((await listWords(db)).map(w => w.id).sort()).toEqual([
+    'w1',
+    'w2',
+    'w3',
+  ]);
   expect(await listUnlocks(db)).toHaveLength(1);
   expect((await listSessions(db)).map(s => s.id)).toEqual(['s-a']);
 });

@@ -360,15 +360,6 @@ export async function mergeBooks(
     await db.execute('DELETE FROM book_reads WHERE book_id IN (?, ?)', ids);
     for (const read of reads) await insertRead(db, keepId, read);
 
-    // The same word on the same page, saved in both, stays once.
-    await db.execute(
-      `DELETE FROM book_words WHERE book_id = ? AND EXISTS (
-         SELECT 1 FROM book_words k
-         WHERE k.book_id = ? AND lower(k.word) = lower(book_words.word)
-           AND k.page IS book_words.page
-           AND (book_words.meaning IS NULL OR k.meaning IS book_words.meaning))`,
-      [dropId, keepId],
-    );
     // A cover of the reader's own, kept in both, stays once.
     await db.execute(
       `DELETE FROM cover_unlocks WHERE book_id = ? AND cover_id IS NULL AND image IN (

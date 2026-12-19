@@ -2,8 +2,8 @@
 /**
  * Two copies of one book made into one (1.1). `planMerge` works out everything first: the copy
  * that stays and what it gains, every read, the sessions logged twice, and the Bloom rewards the
- * merged book must never be paid for again. Nothing is written here, and nothing is dropped
- * without the reader: what can't be kept side by side is asked (`mergeConflict`).
+ * merged book must never be paid for again. Nothing is written here, and nothing is chosen
+ * between: only the book becomes one. Both copies' ratings, reviews, quotes and words stay.
  */
 import { demoRow, reasonKey } from './bloom';
 import type { BloomAction, BloomRow } from './bloom';
@@ -66,14 +66,6 @@ export function mergeOrder(
 const differ = <T>(a: T | null, b: T | null): boolean =>
   a !== null && b !== null && a !== b;
 
-/** The two copies have ratings or reviews that differ, so the reader says which to keep. */
-export function mergeConflict(
-  a: Pick<LibraryBook, 'rating' | 'review'>,
-  b: Pick<LibraryBook, 'rating' | 'review'>,
-): boolean {
-  return differ(a.rating, b.rating) || differ(a.review, b.review);
-}
-
 /** The page count the merged book has: the scanned copy's first, never below a page logged. */
 export function mergedPages(
   keep: LibraryBook,
@@ -128,8 +120,15 @@ function sameRead(a: BookRead, b: BookRead, timeZone: string): boolean {
   );
 }
 
-/** Every read once, each with what either copy knew of it. `finished_at` names a read, so no two share it. */
-function mergeReads(reads: BookRead[], timeZone: string): BookRead[] {
+/**
+ * Every read once, each with what either copy knew of it. `finished_at` names a read, so no two
+ * share one, nor the latest finish's (`latest`).
+ */
+function mergeReads(
+  reads: BookRead[],
+  latest: number | null,
+  timeZone: string,
+): BookRead[] {
   const out: BookRead[] = [];
   for (const read of reads) {
     const at = out.findIndex(r => sameRead(r, read, timeZone));
@@ -146,7 +145,8 @@ function mergeReads(reads: BookRead[], timeZone: string): BookRead[] {
       continue;
     }
     let finishedAt = read.finishedAt;
-    while (out.some(r => r.finishedAt === finishedAt)) finishedAt++;
+    while (finishedAt === latest || out.some(r => r.finishedAt === finishedAt))
+      finishedAt--;
     out.push({ ...read, finishedAt });
   }
   return out.sort((a, b) => a.finishedAt - b.finishedAt);
@@ -244,16 +244,37 @@ function settle(
 }
 
 /**
- * Merges two copies of one book. `answersFrom` is the copy whose rating and review the reader
- * kept, asked when `mergeConflict`; what that copy lacks comes from the other.
+ * The rating and review the merged book shows, and nothing of the other's lost. The latest read's
+ * come first. The other copy's fill what is missing, unless they stay with a read of their own
+ * (`held`). With no read to hold them, what differs is added to the review, named by its stars.
  */
+function mergeAnswers(
+  current: LibraryBook,
+  past: LibraryBook,
+  held: boolean,
+): Pick<LibraryBook, 'rating' | 'review'> {
+  const { rating, review } = current;
+  // A finished read keeps to what was said of it; a book being read shows its last rating.
+  if (held && isDone(current.status)) return { rating, review };
+  const mine = { rating: rating ?? past.rating, review: review ?? past.review };
+  if (held) return mine;
+  const stars = differ(mine.rating, past.rating)
+    ? `${past.rating} ${past.rating === 1 ? 'star' : 'stars'}`
+    : null;
+  const words = differ(mine.review, past.review) ? past.review : null;
+  const extra = [stars, words].filter(Boolean).join(': ');
+  if (extra !== '')
+    mine.review = [mine.review, extra].filter(Boolean).join('\n\n');
+  return mine;
+}
+
+/** Merges two copies of one book. */
 export function planMerge(
   a: LibraryBook,
   b: LibraryBook,
   context: MergeContext & { ledger: BloomRow[] },
   now: number,
   timeZone: string,
-  answersFrom?: string,
 ): MergePlan {
   const [keep, drop] = mergeOrder(a, b, context);
   const sessionsFor = (id: string) =>
@@ -278,13 +299,13 @@ export function planMerge(
 
   const latest = readOf(current);
   const pastRead = readOf(past);
-  // Both finished that day: one finish, whose rating the reader has settled.
+  // Both finished that day and nothing said of it differs: one finish. Else the other is a read
+  // of its own, with its own rating and review.
   const oneFinish =
     latest !== null &&
     pastRead !== null &&
     current.status === past.status &&
-    localDate(latest.finishedAt, timeZone) ===
-      localDate(pastRead.finishedAt, timeZone);
+    sameRead(latest, pastRead, timeZone);
   // An earlier read that is the current finish seen twice is that finish.
   const reads = mergeReads(
     [
@@ -293,10 +314,15 @@ export function planMerge(
         .map(({ bookId: _, ...read }) => read),
       ...(pastRead && !oneFinish ? [pastRead] : []),
     ].filter(read => !latest || !sameRead(read, latest, timeZone)),
+    latest?.finishedAt ?? null,
     timeZone,
   );
 
-  const answers = answersFrom === drop.id ? [drop, keep] : [keep, drop];
+  // The other's rating is safe in a read: its own finish, or an earlier one it was carried from.
+  const held =
+    !oneFinish &&
+    (pastRead !== null ||
+      reads.some(r => r.rating === past.rating && r.review === past.review));
   const shareStart = oneFinish || !isDone(past.status);
   const totalPages = mergedPages(keep, drop, context.sessions);
   const book: LibraryBook = {
@@ -315,8 +341,7 @@ export function planMerge(
     stoppedPage:
       current.stoppedPage ?? (oneFinish ? past.stoppedPage : null),
     dnfReason: current.dnfReason ?? (oneFinish ? past.dnfReason : null),
-    rating: answers[0]!.rating ?? answers[1]!.rating,
-    review: answers[0]!.review ?? answers[1]!.review,
+    ...mergeAnswers(current, past, held),
     pageFloor: Math.max(keep.pageFloor, drop.pageFloor),
     importKey: keep.importKey ?? drop.importKey,
     owned: Boolean(keep.owned || drop.owned),

@@ -3,7 +3,6 @@ import type { BloomRow } from '../../src/domain/bloom';
 import { bookPage } from '../../src/domain/library';
 import type { LibraryBook, StoredRead } from '../../src/domain/library';
 import {
-  mergeConflict,
   mergedPages,
   mergeOrder,
   planMerge,
@@ -82,13 +81,11 @@ function merge(
     reads = [],
     ledger = [],
     onLoan = [],
-    from,
   }: {
     sessions?: MergeSession[];
     reads?: StoredRead[];
     ledger?: BloomRow[];
     onLoan?: string[];
-    from?: string;
   } = {},
 ) {
   return planMerge(
@@ -97,7 +94,6 @@ function merge(
     { sessions, reads, ledger, onLoan: new Set(onLoan) },
     NOW,
     TZ,
-    from,
   );
 }
 
@@ -245,11 +241,17 @@ test('two finishes: the later is the latest read, the other an earlier one', () 
   const plan = merge(
     book('a', { status: 'finished', finishedAt: NOW - 90 * DAY, rating: 3 }),
     book('b', { status: 'finished', finishedAt: NOW - 9 * DAY, rating: 5 }),
-    { from: 'b' },
   );
   expect(plan.keepId).toBe('a');
   expect(plan.book).toMatchObject({ finishedAt: NOW - 9 * DAY, rating: 5 });
   expect(plan.reads).toMatchObject([{ finishedAt: NOW - 90 * DAY, rating: 3 }]);
+  // A latest read that wasn't rated isn't given the earlier one's rating.
+  const unrated = merge(
+    book('a', { status: 'finished', finishedAt: NOW - 90 * DAY, rating: 3 }),
+    book('b', { status: 'finished', finishedAt: NOW - 9 * DAY }),
+  );
+  expect(unrated.book.rating).toBeNull();
+  expect(unrated.reads).toMatchObject([{ rating: 3 }]);
 });
 
 test('one finish recorded twice on the same day stays one', () => {
@@ -276,19 +278,37 @@ test('earlier reads of both are kept, one known to both once, none under the sam
     ],
   });
   expect(plan.reads).toMatchObject([
+    { finishedAt: at - 1, rating: 2 },
     { finishedAt: at, rating: 4, review: 'Good' },
-    { finishedAt: at + 1, rating: 2 },
   ]);
 });
 
-test('ratings or reviews that differ are asked about, and the chosen copy’s are kept', () => {
-  const a = book('a', { status: 'finished', rating: 4, review: null });
-  const b = book('b', { status: 'finished', rating: 2, review: 'Slow' });
-  expect(mergeConflict(a, b)).toBe(true);
-  expect(mergeConflict(a, { rating: null, review: 'Slow' })).toBe(false);
-  expect(merge(a, b, { from: 'b' }).book).toMatchObject({ rating: 2, review: 'Slow' });
-  // What the chosen copy lacks still comes from the other.
-  expect(merge(a, b, { from: 'a' }).book).toMatchObject({ rating: 4, review: 'Slow' });
+test('ratings and reviews that differ are both kept', () => {
+  const done = { status: 'finished', finishedAt: NOW - DAY } as const;
+  // One day, two opinions: the other is a read of its own.
+  const dated = merge(
+    book('a', { ...done, rating: 4, review: 'Gorgeous' }),
+    book('b', { ...done, rating: 2, review: 'Slow' }),
+  );
+  expect(dated.book).toMatchObject({ rating: 4, review: 'Gorgeous' });
+  expect(dated.reads).toMatchObject([
+    { finishedAt: NOW - DAY - 1, rating: 2, review: 'Slow' },
+  ]);
+
+  // No date to keep a read under: the review says both.
+  const undated = { status: 'finished', finishedAt: null } as const;
+  const both = (a: Partial<LibraryBook>, b: Partial<LibraryBook>) => {
+    const plan = merge(book('a', { ...undated, ...a }), book('b', { ...undated, ...b }));
+    expect(plan.reads).toEqual([]);
+    return [plan.book.rating, plan.book.review];
+  };
+  expect(both({ rating: 4, review: 'Gorgeous' }, { rating: 2, review: 'Slow' })).toEqual([
+    4,
+    'Gorgeous\n\n2 stars: Slow',
+  ]);
+  expect(both({ rating: 4 }, { rating: 1 })).toEqual([4, '1 star']);
+  expect(both({ rating: 4 }, { rating: 4, review: 'Slow' })).toEqual([4, 'Slow']);
+  expect(both({ review: 'Good' }, { review: 'Good' })).toEqual([null, 'Good']);
 });
 
 test('Bloom: what either copy was paid for is settled at 0, the rest is left to earn', () => {

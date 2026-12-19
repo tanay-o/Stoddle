@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 
 import { doubledBooks } from '../../domain/circleBooks';
 import type { LibraryBook } from '../../domain/library';
-import { mergeConflict, mergedPages } from '../../domain/mergeBooks';
+import { mergedPages } from '../../domain/mergeBooks';
 import { useCircles } from '../../stores/circles';
 import { onLoanIds, useDoubles } from '../../stores/doubles';
 import { useLibrary } from '../../stores/library';
@@ -15,29 +15,11 @@ import { useLoans } from '../../stores/loans';
 import { Group, Row } from '../../ui/Group';
 import { useConfirm } from '../../ui/useConfirm';
 import { circlesOfBook } from './bookCircles';
-import { ratingText } from './piles';
 
 const FAILED = "The two copies couldn't be merged. Both are still here.";
 
-/** How long a review may be on a button. */
-const REVIEW_SHORT = 40;
-
 const pagesOf = (book: LibraryBook) =>
   book.totalPages > 0 ? `${book.totalPages} pages` : 'no page count';
-
-/** "4 stars · “Sand everywhere”": a copy's own rating and review, on the button that keeps them. */
-export function answersLine({
-  rating,
-  review,
-}: Pick<LibraryBook, 'rating' | 'review'>): string {
-  const short =
-    review !== null && review.length > REVIEW_SHORT
-      ? `${review.slice(0, REVIEW_SHORT).trimEnd()}…`
-      : review;
-  return [ratingText(rating), short === null ? null : `“${short}”`]
-    .filter(Boolean)
-    .join(' · ');
-}
 
 export function DoubledBook() {
   const books = useLibrary(state => state.books);
@@ -66,42 +48,17 @@ export function DoubledBook() {
   if (!pair) return null;
   const [a, b] = pair;
 
-  async function merge(answersFrom?: string) {
+  async function merge() {
     setBusy(true);
     setFailed(false);
     try {
-      await useDoubles.getState().merge(a.id, b.id, answersFrom);
+      await useDoubles.getState().merge(a.id, b.id);
     } catch (error) {
       console.warn('[doubles]', error);
       setFailed(true);
     } finally {
       setBusy(false);
     }
-  }
-
-  function askAnswers() {
-    if (!mergeConflict(a, b)) {
-      merge().catch(() => {});
-      return;
-    }
-    ask({
-      title: 'Which rating and review do you want to keep?',
-      message: 'Your two copies say different things.',
-      action: {
-        title: answersLine(a),
-        onPress: () => {
-          merge(a.id).catch(() => {});
-        },
-      },
-      more: [
-        {
-          title: answersLine(b),
-          onPress: () => {
-            merge(b.id).catch(() => {});
-          },
-        },
-      ],
-    });
   }
 
   function open() {
@@ -122,7 +79,7 @@ export function DoubledBook() {
           : `“${a.title}” by ${a.author}: one copy has ${pagesOf(
               a,
             )}, the other ${pagesOf(b)}. Merged, it has ${pages}.`,
-        'Merging keeps the sessions, dates, words, quotes and covers of both in one book. It can’t be undone.',
+        'One book stays, with everything from both: sessions, dates, ratings, reviews, quotes, words and covers. It can’t be undone.',
         names.length > 0
           ? `The sessions from both go to ${names.join(
               ' and ',
@@ -131,7 +88,12 @@ export function DoubledBook() {
       ]
         .filter(Boolean)
         .join('\n\n'),
-      action: { title: 'Merge', onPress: askAnswers },
+      action: {
+        title: 'Merge',
+        onPress: () => {
+          merge().catch(() => {});
+        },
+      },
       more: [
         {
           title: 'Keep Both',
@@ -143,8 +105,6 @@ export function DoubledBook() {
           },
         },
       ],
-      // The rating's sheet opens after this one has closed.
-      afterClose: true,
     });
   }
 
