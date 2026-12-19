@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { TextInput } from 'react-native';
@@ -9,12 +9,16 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BINDING_NAMES, bindingForTitle } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
 import { readingWindow } from '../../domain/readingWindow';
-import type { CircleInputError } from '../../domain/validate';
+import { validateCircleInput } from '../../domain/validate';
+import type { CircleInput, CircleInputError } from '../../domain/validate';
 import { useCircles } from '../../stores/circles';
+import { useLibrary } from '../../stores/library';
 import { backgroundById } from '../../domain/circleBackground';
 import { BookCover } from '../../ui/BookCover';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { BackgroundPicker } from '../circle/BackgroundPicker';
+import { ShelfBookGroup, useShelfMatch } from '../circle/shelfBook';
+import { printedIsbn } from '../log/AddBookScreen';
 import { PaintingPlacer } from '../circle/PaintingPlacer';
 import { DEFAULT_PLACE } from '../../domain/paintingPlace';
 import type { PaintingPlace } from '../../domain/paintingPlace';
@@ -35,6 +39,9 @@ const ERROR_TEXT: Record<CircleInputError, string> = {
   TITLE_REQUIRED: 'Enter the book title.',
   AUTHOR_REQUIRED: 'Enter the author.',
   PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
+  ISBN_INVALID: "That ISBN isn't right. Check it, or leave it empty.",
+  PAGES_BELOW_LOGGED:
+    "You've already read further than that in your copy. Total pages can't be lower.",
   DATE_INVALID: 'Choose a start date and a target finish.',
   FINISH_BEFORE_START: 'The target finish must be on or after the start date.',
 };
@@ -44,13 +51,15 @@ const SECTION: Record<CircleInputError, 'circle' | 'book' | 'schedule'> = {
   TITLE_REQUIRED: 'book',
   AUTHOR_REQUIRED: 'book',
   PAGES_NOT_POSITIVE: 'book',
+  ISBN_INVALID: 'book',
+  PAGES_BELOW_LOGGED: 'book',
   DATE_INVALID: 'schedule',
   FINISH_BEFORE_START: 'schedule',
 };
 
 type OpenPicker = 'start' | 'finish' | null;
 
-export function CreateCircleScreen({ navigation }: Props) {
+export function CreateCircleScreen({ navigation, route }: Props) {
   const styles = useStyles();
   // The dial floats over the screen: the content ends above it.
   const dialPad = useDialInset();
@@ -61,7 +70,11 @@ export function CreateCircleScreen({ navigation }: Props) {
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
+  const [isbn, setIsbn] = useState('');
   const [pages, setPages] = useState('');
+  /** The library book picked from your shelf (1.1). */
+  const [shelfBookId, setShelfBookId] = useState<string | null>(null);
+  const { match, sheet } = useShelfMatch();
   const [startDate, setStartDate] = useState(today);
   const [targetFinish, setTargetFinish] = useState('');
   // Until the admin picks, the title's own binding is selected and follows the title.
@@ -78,7 +91,37 @@ export function CreateCircleScreen({ navigation }: Props) {
   const [busy, setBusy] = useState(false);
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const authorRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const isbnRef = useRef<ComponentRef<typeof TextInput>>(null);
   const pagesRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  // A book picked from your shelf fills the form (1.1).
+  const askedShelfBook = route.params?.shelfBookId;
+  useEffect(() => {
+    if (!askedShelfBook) return;
+    navigation.setParams({ shelfBookId: undefined });
+    const book = useLibrary.getState().books.find(b => b.id === askedShelfBook);
+    if (!book) return;
+    setShelfBookId(book.id);
+    setTitle(book.title);
+    setAuthor(book.author);
+    setIsbn(book.isbn ? printedIsbn(book.isbn) : '');
+    setPages(book.totalPages > 0 ? String(book.totalPages) : '');
+    setErrors([]);
+  }, [askedShelfBook, navigation]);
+
+  /** Another title, author or ISBN is another book, so it is no longer the one picked. */
+  const retype = (set: (text: string) => void) => (text: string) => {
+    setShelfBookId(null);
+    set(text);
+  };
+
+  function clearShelfBook() {
+    setShelfBookId(null);
+    setTitle('');
+    setAuthor('');
+    setIsbn('');
+    setPages('');
+  }
 
   const footerFor = (section: 'circle' | 'book' | 'schedule') =>
     errors
@@ -100,24 +143,44 @@ export function CreateCircleScreen({ navigation }: Props) {
     if (targetFinish && targetFinish < value) setTargetFinish(value);
   }
 
-  async function submit() {
+  function submit() {
+    const input: CircleInput = {
+      name,
+      title,
+      author,
+      ...(isbn.trim() ? { isbn: isbn.trim() } : {}),
+      totalPages: Number(pages),
+      startDate,
+      targetFinish,
+      binding: picked ?? undefined,
+      noBook: kind === 'chat' ? true : undefined,
+      background: background ?? undefined,
+      backgroundPlace: background === null ? undefined : backgroundPlace,
+    };
+    // Nothing is asked about a form that isn't ready: creating it says what is missing.
+    if (input.noBook || validateCircleInput(input).length > 0) {
+      create(input);
+      return;
+    }
+    setPicker(null);
+    match(
+      {
+        circleId: null,
+        book: input,
+        picked: shelfBookId,
+        askReread: true,
+      },
+      choice => create({ ...input, ...choice }),
+    );
+  }
+
+  async function create(input: CircleInput) {
     setBusy(true);
     setErrors([]);
     setFailure(null);
     setPicker(null);
     try {
-      const result = await createCircle({
-        name,
-        title,
-        author,
-        totalPages: Number(pages),
-        startDate,
-        targetFinish,
-        binding: picked ?? undefined,
-        noBook: kind === 'chat' ? true : undefined,
-        background: background ?? undefined,
-        backgroundPlace: background === null ? undefined : backgroundPlace,
-      });
+      const result = await createCircle(input);
       if (result.ok) {
         // Straight into the new circle, leaving Home behind it.
         openCircle(result.id);
@@ -177,13 +240,20 @@ export function CreateCircleScreen({ navigation }: Props) {
 
       {kind === 'book' ? (
         <>
+          <ShelfBookGroup
+            bookId={shelfBookId}
+            onChoose={() =>
+              navigation.navigate('PickShelfBook', { returnTo: 'CreateCircle' })
+            }
+            onClear={clearShelfBook}
+          />
           <Group header="Book" footer={footerFor('book')} footerTone="danger">
             <TextRow
               ref={titleRef}
               label="Title"
               placeholder="Title"
               value={title}
-              onChangeText={setTitle}
+              onChangeText={retype(setTitle)}
               returnKeyType="next"
               onSubmitEditing={() => authorRef.current?.focus()}
               submitBehavior="submit"
@@ -193,8 +263,22 @@ export function CreateCircleScreen({ navigation }: Props) {
               label="Author"
               placeholder="Author"
               value={author}
-              onChangeText={setAuthor}
+              onChangeText={retype(setAuthor)}
               autoCapitalize="words"
+              returnKeyType="next"
+              onSubmitEditing={() => isbnRef.current?.focus()}
+              submitBehavior="submit"
+            />
+            <TextRow
+              ref={isbnRef}
+              label="ISBN"
+              placeholder="Optional"
+              value={isbn}
+              onChangeText={text =>
+                retype(setIsbn)(text.replace(/[^0-9Xx-]/g, ''))
+              }
+              autoCapitalize="characters"
+              autoCorrect={false}
               returnKeyType="next"
               onSubmitEditing={() => pagesRef.current?.focus()}
               submitBehavior="submit"
@@ -292,6 +376,7 @@ export function CreateCircleScreen({ navigation }: Props) {
       <View style={styles.submit}>
         <Button title="Create circle" busy={busy} onPress={submit} />
       </View>
+      {sheet}
     </KeyboardAwareScrollView>
   );
 }

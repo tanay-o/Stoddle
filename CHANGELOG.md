@@ -8,15 +8,20 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Change Page…** (tester's report): a book's Edit menu now sets the page you're on, forward or back. Your logged sessions stay as they are.
 - **Log reading from any book** (user's request): the **Log reading** gem now shows in every book's view, not only for books on Reading now. Saving moves the book to Reading now, and the page says so first. A finished book asks whether you're reading it again: **Read Again** starts at page 0 and keeps your earlier dates and rating, and **Keep on Finished** saves only the session.
 - **History in the book view**: every session you logged for the book, at the foot of its page. Tap one to change or delete it.
+- **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
 ### Changed
 - **The book scanner tells you what it sees**: a box under the camera says whether it is looking, can't read the barcode yet, has the ISBN, is finding your book, or what went wrong and what to do. The mist behind the dial takes the same colour. Tap to focus, turn on the light, and tap Type it in whenever you like. If Open Library can't be reached you can try again without scanning twice.
+- **New fonts** (1.1, user's request): all text is set in Vollkorn, a warm book serif, a little larger than before. The onboarding titles and the name under Log's logo are in Young Serif instead of blackletter.
+- The logo appears above "You're in." at the end of onboarding.
 
 ### Fixed
 - **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.
 - **Read It Again starts at page 0**, instead of the last page, where nothing more could be logged. The first read's sessions, dates and rating stay.
 - **Scanning a book with more than one barcode**: the scanner looks for the ISBN among every barcode in view and ignores the price and shop ones. It used to look only at the first.
 - **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
+- **A circle's book no longer appears on your shelf twice.** A book you type in, or start with "I'm reading this", uses your own copy when the ISBN, or the title and author, and the page count match. When only the page count differs, Stoddle asks if it's the book on your shelf. Copies already doubled are left as they are.
+- A book on Finished isn't moved without asking: making a circle with it asks if you're reading it again, and your earlier dates and rating are kept.
 
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)
 

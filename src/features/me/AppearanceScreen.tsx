@@ -60,7 +60,7 @@ export function AppearanceScreen({
   );
 }
 
-/** A small sample of the look: the dial in the accent, and a title and a line in Literata. */
+/** A small sample of the look: the dial in the accent, and a title and a line in Vollkorn. */
 function Preview() {
   const styles = useStyles();
   const colors = useColors();

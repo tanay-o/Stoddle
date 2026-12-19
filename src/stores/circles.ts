@@ -55,13 +55,18 @@ import type { PaintingPlace } from '../domain/paintingPlace';
 import { validateCircleInput } from '../domain/validate';
 import type { CircleInput, CircleInputError } from '../domain/validate';
 import { MeshError, toMeshError } from '../mesh/MeshError';
-import { MAIN_BOOK, circleBooksFromDoc } from '../domain/circleBooks';
+import {
+  MAIN_BOOK,
+  circleBooksFromDoc,
+  matchLibraryBook,
+} from '../domain/circleBooks';
+import { toIsbn13 } from '../domain/isbn';
 import { deleteCircleCoversFor, listCircleCovers } from '../data/circleCovers';
 import type { CircleCover } from '../data/circleCovers';
 import { earnBloom, useBloom } from './bloom';
 import { meshReady, useIdentity } from './identity';
 import { useProfiles } from './profiles';
-import { markCircleImported, useLibrary } from './library';
+import { markCircleImported, pagesNeeded, useLibrary } from './library';
 import { services } from './services';
 import { celebrate } from './celebrate';
 
@@ -302,7 +307,16 @@ export const useCircles = create<CirclesState>()((set, get) => ({
   },
 
   async createCircle(input) {
-    const errors = validateCircleInput(input);
+    const { links, books: library } = useLibrary.getState();
+    // Which shelf book this is (1.1): the one picked, or with nothing said, one that surely is it.
+    const match =
+      input.libraryBookId === undefined && !input.noBook
+        ? matchLibraryBook(library, links, null, input)
+        : null;
+    const libraryBookId =
+      input.libraryBookId ??
+      (match?.kind === 'same' ? match.book.id : undefined);
+    const errors = validateCircleInput(input, pagesNeeded(libraryBookId));
     if (errors.length > 0) return { ok: false, errors };
     await meshReady();
     const { mesh, db } = services();
@@ -338,9 +352,11 @@ export const useCircles = create<CirclesState>()((set, get) => ({
       mesh.flush(id, CIRCLE_DOC, true);
       await writeOwnProfile(id);
     } else {
+      const isbn = input.isbn ? toIsbn13(input.isbn) : null;
       const book: BookMeta = {
         title: input.title.trim(),
         author: input.author.trim(),
+        ...(isbn ? { isbn } : {}),
         totalPages: input.totalPages,
         wordsPerPage: DEFAULT_WORDS_PER_PAGE,
         startDate: input.startDate,
@@ -357,12 +373,17 @@ export const useCircles = create<CirclesState>()((set, get) => ({
       await writeOwnProfile(id);
       // You made the circle to read its book, so the book joins your library, linked.
       await markCircleImported(id);
-      await useLibrary.getState().readCircleBook(id, {
-        id: MAIN_BOOK,
-        book,
-        binding: resolveBinding(input.binding, book.title),
-        addedAt: 0,
-      });
+      await useLibrary.getState().readCircleBook(
+        id,
+        {
+          id: MAIN_BOOK,
+          book,
+          binding: resolveBinding(input.binding, book.title),
+          addedAt: 0,
+        },
+        libraryBookId,
+        { move: !input.keepPile },
+      );
     }
     await get().refresh();
     celebrate('circle');

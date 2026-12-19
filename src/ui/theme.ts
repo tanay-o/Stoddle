@@ -14,8 +14,8 @@ import type { ThemeName } from '../domain/look';
  * Screens read the palette with `useColors()` and build their styles with `makeStyles`, so they
  * redraw when the phone (or the setting on Me) switches between light and dark, and when the
  * reader picks another theme in Settings. The tokens below are Old book's; the other themes
- * lay their own over them (see `themes`). Every word is set in Literata, apart from the few ceremonial
- * titles in `type.blackletter`.
+ * lay their own over them (see `themes`). Every word is set in Vollkorn, apart from the few ceremonial
+ * titles in `type.ceremony`.
  */
 const light = {
   /** Screen background and the launch screen. */
@@ -552,28 +552,32 @@ export interface FontFaces {
 }
 
 /**
- * The app's book font, Literata, bundled as three static files named for their PostScript names, so
- * the same name works on both platforms. It sets all text but the ceremonial titles.
+ * The app's book font, Vollkorn, bundled as three static files named for their PostScript names, so
+ * the same name works on both platforms. It sets all text but the ceremonial titles. The files come
+ * from `scripts/make-fonts.py`, which makes level figures the default.
  */
 export const fonts: FontFaces = {
-  regular: 'Literata-Regular',
-  italic: 'Literata-Italic',
-  semiBold: 'Literata-SemiBold',
+  regular: 'Vollkorn-Regular',
+  italic: 'Vollkorn-Italic',
+  semiBold: 'Vollkorn-SemiBold',
 };
 
 /**
- * UnifrakturMaguntia, a blackletter, for a few ceremonial titles only: the onboarding titles and
- * the name under Log's logo. Never for body text or controls: it is hard to read small. One face,
- * so no bold or italic. Named for its PostScript name, like Literata.
+ * Young Serif, a heavy old-style serif, for a few ceremonial titles only: the onboarding titles and
+ * the name under Log's logo. Never for body text or controls. One face, so no bold or italic.
+ * Named for its PostScript name, like Vollkorn.
  */
-export const BLACKLETTER = 'UnifrakturMaguntia';
+export const CEREMONY = 'YoungSerif-Regular';
 
 /** Lining tabular figures, for numbers that change while you look. */
 export const tabular: TextStyle = {
   fontVariant: ['tabular-nums', 'lining-nums'],
 };
 
-/** Apple's sizes, set in Literata, and the two blackletter titles. */
+/**
+ * Apple's line heights, set in Vollkorn, and the two ceremonial titles. The sizes are 1 to 4 pt over
+ * Apple's, because Vollkorn's small letters are about a tenth shorter than most fonts'.
+ */
 function buildType(f: FontFaces) {
   const book = (
     fontFamily: string,
@@ -585,35 +589,35 @@ function buildType(f: FontFaces) {
     lineHeight,
   });
   return {
-    display: book(f.semiBold, 34, 41),
-    title1: book(f.semiBold, 28, 34),
-    title2: book(f.semiBold, 22, 29),
-    title3: book(f.regular, 20, 26),
+    display: book(f.semiBold, 36, 41),
+    title1: book(f.semiBold, 30, 34),
+    title2: book(f.semiBold, 24, 29),
+    title3: book(f.regular, 21, 26),
     /** The header title of a screen. */
-    navTitle: book(f.semiBold, 17, 22),
+    navTitle: book(f.semiBold, 18, 22),
     /** The running timer. */
-    clock: { ...book(f.semiBold, 48, 56), ...tabular },
-    headline: book(f.semiBold, 17, 22),
-    body: book(f.regular, 17, 22),
+    clock: { ...book(f.semiBold, 52, 56), ...tabular },
+    headline: book(f.semiBold, 18, 22),
+    body: book(f.regular, 18, 22),
     /** Longer reading text, with more leading. */
-    bodySerif: book(f.regular, 17, 25),
+    bodySerif: book(f.regular, 18, 25),
     /** A quoted message in chat. */
-    quote: book(f.italic, 15, 22),
+    quote: book(f.italic, 16, 22),
     /** A chapter tag over a chat bubble. */
-    chapter: book(f.italic, 13, 18),
-    subhead: book(f.regular, 15, 20),
-    footnote: book(f.regular, 13, 18),
-    caption: book(f.regular, 12, 16),
+    chapter: book(f.italic, 14, 18),
+    subhead: book(f.regular, 16, 20),
+    footnote: book(f.regular, 14, 18),
+    caption: book(f.regular, 13, 16),
     /** The title set on a book cover. */
-    coverTitle: book(f.semiBold, 12, 15),
+    coverTitle: book(f.semiBold, 13, 15),
     /** The day number on a date tile. */
-    tileDay: { ...book(f.semiBold, 22, 24), ...tabular },
+    tileDay: { ...book(f.semiBold, 24, 24), ...tabular },
     /** A sheet action, as in an iOS action sheet. */
-    action: book(f.regular, 20, 25),
+    action: book(f.regular, 21, 25),
     /** An onboarding title. */
-    blackletter: book(BLACKLETTER, 38, 48),
+    ceremony: book(CEREMONY, 34, 48),
     /** The name that shows under Log's logo after three taps. */
-    blackletterSmall: book(BLACKLETTER, 24, 30),
+    ceremonySmall: book(CEREMONY, 21, 30),
   } satisfies Record<string, TextStyle>;
 }
 

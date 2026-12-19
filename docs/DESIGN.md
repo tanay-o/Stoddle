@@ -130,32 +130,30 @@ Rules for using a binding:
 
 ### Type
 
-**Every word is set in Literata**, controls included, bundled as Regular, Italic and SemiBold static TTFs under the SIL Open Font Licence on both platforms. Literata is drawn for long reading on screens. (0.8.0 offered EB Garamond and Atkinson Hyperlegible as well; the user dropped the choice in 0.9.2, and a font saved before then is ignored.)
+**Every word is set in Vollkorn** (1.1, user's decision 2026-12-18), controls included, bundled as Regular, Italic and SemiBold static TTFs under the SIL Open Font Licence on both platforms. Vollkorn is a warm, sturdy book serif. `scripts/make-fonts.py` makes the files: level figures by default, and a line box that centres text in buttons and rows. (Literata came before it, from 0.6.0 to 1.0.0. 0.8.0 offered a choice of fonts; the user dropped it in 0.9.2, and a font saved before then is ignored.)
 
-**The one exception (0.15.0, user's decision 2026-11-28):** UnifrakturMaguntia, a blackletter (one static face, OFL), sets the onboarding titles (`blackletter`, 38 / 48: Welcome's "Stoddle", the step titles, "You're in.") and the name under Log's logo (`blackletterSmall`, 24 / 30). Never body text, controls, numbers or anything else read small.
+**The one exception:** Young Serif (one static face, OFL; 1.1, in place of 0.15.0's blackletter) sets the onboarding titles (`ceremony`, 34 / 48: Welcome's "Stoddle", the step titles, "You're in.") and the name under Log's logo (`ceremonySmall`, 21 / 30). Never body text, controls, numbers or anything else read small.
 
 Bold text takes the font's SemiBold file, never `fontWeight`, which Android ignores for bundled fonts. Only the phone's own alerts, pickers and keyboard keep the system font.
 
-Before 0.8.0, Literata carried "the book" and the system sans carried controls, list rows, form fields, captions and chat.
+Before 0.8.0, the book font carried "the book" and the system sans carried controls, list rows, form fields, captions and chat.
 
-The scale keeps Apple's sizes, which are already in `theme.ts`:
+The scale keeps Apple's line heights. The sizes are 1 to 4 pt over Apple's, because Vollkorn's small letters are about a tenth shorter than Literata's were:
 
 | Style | Size / line | Face | Use |
 | --- | --- | --- | --- |
-| `display` | 34 / 41 | SemiBold | Welcome title, the timer clock |
-| `title1` | 28 / 34 | SemiBold | Screen titles inside content |
-| `title2` | 22 / 29 | SemiBold | Book title on Room, empty-state headings |
-| `title3` | 20 / 26 | Regular | Card titles |
-| `headline` | 17 / 22 | SemiBold | Row titles, buttons |
-| `body` | 17 / 22 | Regular | Body text |
-| `bodySerif` | 17 / 25 | Regular | Longer reading text: quotes in chat, the Welcome line |
-| `subhead` | 15 / 20 | Regular | Secondary row text |
-| `footnote` | 13 / 18 | Regular | Group footers, notes |
-| `caption` | 12 / 16 | Regular | Times, chart labels |
+| `display` | 36 / 41 | SemiBold | Welcome title, the timer clock |
+| `title1` | 30 / 34 | SemiBold | Screen titles inside content |
+| `title2` | 24 / 29 | SemiBold | Book title on Room, empty-state headings |
+| `title3` | 21 / 26 | Regular | Card titles |
+| `headline` | 18 / 22 | SemiBold | Row titles, buttons |
+| `body` | 18 / 22 | Regular | Body text |
+| `bodySerif` | 18 / 25 | Regular | Longer reading text: quotes in chat, the Welcome line |
+| `subhead` | 16 / 20 | Regular | Secondary row text |
+| `footnote` | 14 / 18 | Regular | Group footers, notes |
+| `caption` | 13 / 16 | Regular | Times, chart labels |
 
-Sizes are Literata's; EB Garamond's are 1.12 times larger, rounded.
-
-Serif lines get more leading than sans, as above. Numbers use Literata's lining tabular figures (`fontVariant: ['tabular-nums', 'lining-nums']`) wherever they change while you look, such as the timer and counts.
+Serif lines get more leading than sans, as above. Numbers use Vollkorn's lining tabular figures (`fontVariant: ['tabular-nums', 'lining-nums']`) wherever they change while you look, such as the timer and counts.
 
 Typographic rules:
 
@@ -175,7 +173,7 @@ The logo (new art in 0.12.0, at the user's request) is three brush-drawn readers
 
 - **Home-screen icon** (0.12.0). The whole logo: the `paper` disc with its brushed border, the black readers, and the black round it, in light and dark mode alike (it carries its own black). iOS 18's tinted icon is the same in grey; Android's adaptive icon is the disc on a black background layer, with the readers alone as the monochrome layer for themed icons. (0.6.1 to 0.11.1 showed the readers alone on paper.)
 - **In the app.** The three readers alone, centred, with no disc or brushed ring, in black on paper (white on the dark paper in dark mode): the launch screen, the launch animation, the top of Log and Welcome. A paper disc would vanish on the paper launch screen, so `make-icons.sh` cuts the readers out of the new art. Apart from the white of dark mode, never recolour them, put them on a binding, or draw them smaller than 48 pt.
-- **Icons.** Keep the 24-box stroke set in `src/ui/icons.tsx`, drawn in `ink` (or `buckram` when selected). Stroke 1.8 matches the weight of Literata's text cuts. New icons for M4: calendar check, location pin, clock and repeat.
+- **Icons.** Keep the 24-box stroke set in `src/ui/icons.tsx`, drawn in `ink` (or `buckram` when selected). Stroke 1.8 matches the weight of Vollkorn's text cuts. New icons for M4: calendar check, location pin, clock and repeat.
 
 ### Motion
 
@@ -224,7 +222,7 @@ Since 0.9 the tabs are Circles, Log, Events and Me, and the app opens on Log; si
 **The dial** (0.7.1, at the user's request, in place of the 0.6.1 tab bar). Gems only; there is no Nearby tab.
 - **At rest.** A 64 pt `leaf` disc with a `rule` hairline ring and no shadow, like a page set into the paper. Its face shows the open tab's icon in `buckram`. A short `buckram` **ribbon**, a bookmark with its swallowtail pointing out and its inner end rounded, sits on the rim and points toward the open tab's place on the fan. A `gilt` dot on the rim, at the lower right where the ribbon never goes, means another tab has a badge.
 - **Hold, turn, release.** Hold the dial for about 0.2 s and the fan opens: a `leaf` half-page with a `rule` hairline grows out of the dial, the screen behind dims to `scrim`, and the five tabs leave the dial one after another for their places on an arc above it, left to right. Turn your thumb around the dial: the ribbon follows it, and the tab it points at lights up. Lift to go there. Lift within about 28 pt of the centre to cancel. A thumb below the dial counts as the nearer end, Home or Me.
-- **The fan.** A `rule` hairline arc is the ribbon's track. Each tab is a 52 pt `leaf` disc with a `rule` ring and a `faded` icon. The lit tab fills `buckram` with a `leaf` icon, grows to 115% and plays its icon move; it is the only accent while the fan is open, as the dial's own icon turns `faded`. The lit tab's name sits in the middle of the arc in Literata `title3`, `ink`, or the open tab's name in `faded` while nothing is lit.
+- **The fan.** A `rule` hairline arc is the ribbon's track. Each tab is a 52 pt `leaf` disc with a `rule` ring and a `faded` icon. The lit tab fills `buckram` with a `leaf` icon, grows to 115% and plays its icon move; it is the only accent while the fan is open, as the dial's own icon turns `faded`. The lit tab's name sits in the middle of the arc in Vollkorn `title3`, `ink`, or the open tab's name in `faded` while nothing is lit.
 - **Intro (0.8.0, made quick in 0.9 at the user's request).** Once the launch layer has gone, the dial and its ribbon stay exactly where they are; the fan's `leaf` half-page fades in at full size over 150 ms with the `scrim`, while your gems fan straight out of the dial as when you hold it, with the open tab's name in the middle. They rest for about 0.6 s, then fold straight back into the dial over 200 ms as the half-page fades. About 1.15 s in all. Nothing grows, zooms or orbits. A gem earned since the last launch comes out last and its ring turns `gilt` once it lands, and the half-page reads "New on your dial: Events" in place of the open tab's name. Nothing lights and there are no haptics, since nobody touched anything, and the screen stays usable: touching the dial, or moving to another tab, ends it at once. Since 1.0.0 (at the user's request) it plays only once, straight after onboarding; other launches leave the dial still. With Reduce Motion the gems fade in place. "Intro animations" in Settings (called "Show the dial on launch" until 0.9.3) turns it off.
 - **Tap.** A quick tap opens the fan and leaves it open. Tap a tab, turn the dial, or tap outside (or Android's back) to close it.
 - **Flick (0.9.2).** With the fan closed, a short quick flick sideways on the dial goes to the next gem on that side, with a selection tick: right for the next, left for the one before. It must travel about 24 pt, mostly sideways, and still be moving at the lift. The dial leans with your thumb, at most 6°, and springs upright. At either end it stays put. A hold still wins once you have held still for 0.2 s.
@@ -266,7 +264,7 @@ Every screen handles the same five states in the same way:
 | State | Pattern |
 | --- | --- |
 | Loading | Section 3 |
-| Empty | Centred: a 64 pt line icon in `faded`, a Literata `title2` heading, one `faded` body line, and its buttons, stacked `spacing.sm` apart and at least 200 pt wide. Most screens have one; Log's empty library has three and a quiet text link. Same sizes on every screen |
+| Empty | Centred: a 64 pt line icon in `faded`, a Vollkorn `title2` heading, one `faded` body line, and its buttons, stacked `spacing.sm` apart and at least 200 pt wide. Most screens have one; Log's empty library has three and a quiet text link. Same sizes on every screen |
 | Error (inline) | A `footnote` in `danger` in the footer of the group the error belongs to. Never an empty group just to hold an error |
 | Error (blocking) | Its own screen, like Bluetooth denied |
 | Disabled | 40% opacity, and a footer that says why |
@@ -274,7 +272,7 @@ Every screen handles the same five states in the same way:
 ### Onboarding (0.10.0)
 
 **Welcome** (built)
-- The logo at 120 pt, "Stoddle" in `display`, the tagline "Read near the people you read with." in Literata italic `title3`, and "No account, no email. Your phone is your identity." in `bodySerif`.
+- The logo at 120 pt, "Stoddle" in `ceremony`, the tagline "Read near the people you read with." in Vollkorn italic `title3`, and "No account, no email. Your phone is your identity." in `bodySerif`.
 - On a first launch the logo doesn't zoom away (section 3): it glides from the middle of the screen into its place and shrinks to 120 pt, then the title, tagline, line and button fade up one after another.
 - One button, "Get started".
 - In 0.5.0 the logo replaces the old blue book icon.
@@ -296,7 +294,8 @@ Every screen handles the same five states in the same way:
 - "Continue" starts the mesh with "Starting sync…" and a spinner, then navigates to Done. If the mesh fails: "Sync couldn't start. Check Bluetooth is on, then try again." in the footer.
 
 **Done** (0.10.0)
-- Centred `ShareCardView` holds for 400 ms, then scales to 0.2 and slides down toward the dial over `duration.emphasized`, followed by `celebrate('goal')` confetti and haptic and "You're in." in `display` for 900 ms before entering the app. Under Reduce Motion it only fades.
+- The logo at 120 pt sits above "You're in." and fades in with it (1.1).
+- Centred `ShareCardView` holds for 400 ms, then scales to 0.2 and slides down toward the dial over `duration.emphasized`, followed by `celebrate('goal')` confetti and haptic and "You're in." in `ceremony` for 900 ms before entering the app. Under Reduce Motion it only fades.
 
 **Bluetooth denied** (built)
 - Replaces the whole app whenever Bluetooth access is off.
@@ -308,7 +307,7 @@ Every screen handles the same five states in the same way:
 **Circles** (0.9: Home's screen at the root of the Circles tab, with the circle's own screens on the same stack)
 - Purpose: your shelf. Every room you are in, and anything waiting for you.
 - **Connection requests** first, as a leaf card each: "Ada wants to add you to Thursday book club", with Decline and Accept.
-- **"Your rooms"**: each room shows its book cover in the room's binding (34 × 48), the room name in Literata, the book title, an unread count, and a "Log" pill.
+- **"Your rooms"**: each room shows its book cover in the room's binding (34 × 48), the room name in Vollkorn, the book title, an unread count, and a "Log" pill.
   - Tapping the row opens the circle's page on the same stack.
   - "Log" opens Log with the sheet up for the library book you read in that circle, or opens the circle if you aren't reading one of its books yet.
 - A last row, "Create a room".
@@ -325,6 +324,8 @@ Every screen handles the same five states in the same way:
 - From the restyle: a fourth group, "Binding", a row of the 8 bindings as small covers, with the title-hash default selected. It writes `meta.palette` in the room doc.
 - "Create room" shows a spinner while it works. Afterwards the app opens the new room; today it only goes back to Home.
 - Errors appear in the footer of the group they belong to (the six messages from `validateRoomInput`).
+- **From your shelf (1.1).** Above Book, here and in Add a book (not in Edit book): an accent row with a chevron, footer "Or type the book in below."; hidden when the library is empty. It opens **From your shelf**, every library book by title with the search field from Lend (`log/ShelfList`), without books that circle already reads. A picked book shows as a row with its cover and fills the form; **Type a book in instead** clears it, and changing the title, author or ISBN drops it. The footer says the circle sees your pages and reading times in it, and that a missing page count is saved to your copy too.
+- **Before saving (1.1)**, a sheet asks only when it must. "Is this the book on your shelf?": **Use My Copy** / **Add as a New Book**, when only the page counts differ (also on "I'm reading this"). "Reading it again?": **Read Again** / **Keep on Finished**, when the book is on Finished and would move to Reading now. Cancel goes back to the form.
 
 ### Room
 
@@ -339,12 +340,12 @@ Every screen handles the same five states in the same way:
   1. **Admin alarm** (admins only): "{name} changed membership without admin rights." in `warning` on a warning tint.
   2. **Book shelf (0.9).** When the circle reads more than one book, or for admins, a row of its covers (34 × 48), the chosen one over a short `gilt` rule; admins end the row with a dashed "+" cover, "Add a book". Choosing a cover moves the title page, schedule, leaderboard and summary to that book. Since 0.9.2 a book with a fetched cover shows it instead of the cloth, and a book whose chat has unread messages carries a 9 pt `buckram` dot on its top corner.
   3. **Title page.**
-     - A full-width header in the room's binding, with the cover (the book's real cover since 0.9.2, when this phone has fetched it), then the title in gilt Literata, the author in leaf and the page count.
+     - A full-width header in the room's binding, with the cover (the book's real cover since 0.9.2, when this phone has fetched it), then the title in gilt Vollkorn, the author in leaf and the page count.
      - A gilt rule.
      - The schedule bar: "Day 12 of 30" and "Finish by 14 Dec". Before the start it shows "Starts 2 Dec", and after the end "Schedule finished".
      - Before the book doc syncs, the cover shows its skeleton, with "Waiting for the book details to sync…".
      - **Readers (Profiles and Bloom).** Under the schedule, the members reading the chosen book: up to 5 small avatars (28 pt, each ringed in `paper`, tucked a third under the one before), then "+3", and "4 reading" in `footnote` `faded`. A member reads a book once their log of it has a session or a page. Nobody reading yet: no row.
-  4. **Actions:** "I'm reading this" in the accent until the chosen book is in your library (it adds it, linked, or links a library book with the same title and pages), then "Log reading"; **Book chat**, the chosen book's own chat, and **Circle chat**, for everything else (0.9.2; each with its own unread count); Members ({n}), Show circle code, Invite (admins only).
+  4. **Actions:** "I'm reading this" in the accent until the chosen book is in your library (it adds it, linked, or links your own copy, 1.1: see From your shelf under Create room), then "Log reading"; **Book chat**, the chosen book's own chat, and **Circle chat**, for everything else (0.9.2; each with its own unread count); Members ({n}), Show circle code, Invite (admins only).
      - One badge style across the app: a `buckram` pill with leaf text. Today the badge is red here and blue on Home.
   4. **Next meetup** (proposed, not in the spec, parked in `docs/IDEAS.md`): the room's next meetup, as one row with its date tile and your RSVP. Tapping it opens the meetup. Hidden when there is none.
   5. **The circle:** % read, members on schedule, minutes this week.
@@ -382,7 +383,7 @@ Every screen handles the same five states in the same way:
 - The dial is hidden. The background becomes `leaf` like a page, unlike the paper used elsewhere.
 - **Messages:**
   - Your own messages sit on `buckram` with leaf text. Others' sit on `paper`.
-  - Chapter tags appear as a small italic Literata line over the bubble.
+  - Chapter tags appear as a small italic Vollkorn line over the bubble.
   - A quote shows as a gilt bar with the quoted text in `bodySerif` italic.
   - **The sender line (Profiles and Bloom).** Over the first bubble of each run from one person: a 22 pt avatar (symbol on colour, or initials), the name in `caption` `faded`, then, in the circle chat, small covers (16 × 22, `radius.xs`) of the circle's books they read, in book order, at most 3 and then "+2"; a book without a fetched cover shows its binding with the title's first letter. In a book chat, a page chip instead: "p. 120" in `caption`, with a `rule` hairline, or a faint "Not reading". Screen readers hear "Anna Petrova, reading War and Peace and Middlemarch". Tapping the line opens the profile sheet. Your own messages have no sender line, so your photo never shows in Chat.
 - **Status** under your messages: Sending, Sent, Delivered, or Failed in `danger`.
@@ -397,7 +398,7 @@ Every screen handles the same five states in the same way:
 **Log** (0.9: your library)
 - **The bell (0.12.0, at the user's request: "a notification center in the home screen, a bell icon").** Log's gems are **Notifications** (a bell, carrying the count of what's waiting in the tabs' `buckram` badge), **Scan a book** (a barcode) and **Add a book** (+). Notifications is its own screen, titled "Notifications", with every notice under **Needs you** (requests, which stay until answered), **Today** and **Earlier**, each the same `leaf` card as People's "Waiting for you", newest first. Beyond People's notices it lists unread conversations ("3 new messages", or "Spoiler") and Bloom ("+15 Bloom", "Cover unlocked"). A tap opens what it is about: the person, the meetup's occurrence, the conversation, the circle, Bloom, or Review. Leaving the screen marks what needed nothing as seen, so it doesn't come back; friendships and Bloom from before 0.12.0 are never news. Empty: the bell, "Nothing waiting", "Friend requests, circle invites, meetups, messages and Bloom show here. Everything stays on this phone."
 - **0.9.6 (user's review, 2026-11-23):** no bar at the top; Log scrolls the full height under the status bar, with the safe-area inset as its top padding. The bento's four tiles moved inside View more, first in it; View more fades its content in (`duration.standard`) and out (`duration.quick`) while the content below glides (`LinearTransition`), and the arrow turns over in step. A circle's glow is no longer a band over the top of the screen: it is a soft radial glow of the circle's cloth behind the middle cover only (`CoverGlow`), fading with the shelf; the book view puts the same glow behind its cover. Shelves no longer clip, so covers' shadows are whole. A fifth pile, **Reading next**, sits between Reading now and Want to read. The launch waits until the shelf's first covers and the intro's large cover have drawn, and the intro's cover layer stays up from waiting to playing, so the reading cover is never blank at the reveal.
-- **1.0.0 (user's request, 2026-11-24):** the logo sits centred at the top of Log in place of a bar, `sizes.headerLogo` (40 pt) in `colors.logo`, under the safe-area inset plus `spacing.sm`, with Log's usual `spacing.lg` gap before Reading now. It scrolls with the page. **0.15.0 (user's request), an Easter egg:** three taps on it, each within 600 ms of the last, give a soft tap and fade in "Stoddle" in `blackletterSmall`, `ink`, centred under the logo for 2 s. It floats over the heading's row, so nothing moves; with Reduce Motion it appears and goes without a fade. The logo's tap area is 44 pt; screen readers hear only the logo. **0.11.0 (user's request): Log is more compact**: the logo is 30 pt (`sizes.headerLogoCompact`), sections are `spacing.md` apart instead of `spacing.lg`, History sits `spacing.sm` under the tiles, and the details tiles are padded `spacing.row` (12) instead of 16.
+- **1.0.0 (user's request, 2026-11-24):** the logo sits centred at the top of Log in place of a bar, `sizes.headerLogo` (40 pt) in `colors.logo`, under the safe-area inset plus `spacing.sm`, with Log's usual `spacing.lg` gap before Reading now. It scrolls with the page. **0.15.0 (user's request), an Easter egg:** three taps on it, each within 600 ms of the last, give a soft tap and fade in "Stoddle" in `ceremonySmall`, `ink`, centred under the logo for 2 s. It floats over the heading's row, so nothing moves; with Reduce Motion it appears and goes without a fade. The logo's tap area is 44 pt; screen readers hear only the logo. **0.11.0 (user's request): Log is more compact**: the logo is 30 pt (`sizes.headerLogoCompact`), sections are `spacing.md` apart instead of `spacing.lg`, History sits `spacing.sm` under the tiles, and the details tiles are padded `spacing.row` (12) instead of 16.
 - **Empty** (the first screen after onboarding; user's request 2026-11-28): "Your library is empty", "Scan the book you're reading now, bring your library from another app, or start with books we love.", then **Scan your first book** (filled), **Import a library** and **Add Stoddle picks** (tinted), `spacing.sm` apart, and a quiet "Or type a book in" in `body` `faded` under them. Add Stoddle picks asks first ("Add Stoddle picks?", "6 books we love go on Want to read. You can remove any of them.", Cancel / Add), then adds the picks that aren't there yet with the book-added haptic; Log then shows the library.
 - From top to bottom (0.9.3):
   1. **Reading now:** a shelf of the books you're reading as 88 × 128 covers (0.9.2, wider than the other piles' 72 × 104) with their titles in gilt (or the book's real cover, cropped to fill, with the spine hairline and no gilt title), on a gentle curve, the middle one over a `gilt` rule, ending in a dashed "+" cover, "Add a book". It snaps a cover into the middle with a firmer tap than the other shelves (`impactHeavy`, 0.9.2). Under the middle cover, a 3 pt progress bar in the book's binding, as wide as the cover; it fades out with the title while the shelf moves and returns once the next book lands (0.15.0). Tapping a side cover springs it to the middle with a small pop (1.08×); tapping the middle cover opens the book view. Holding any cover for 350 ms opens its **Edit menu** (below). **Swipes** (0.9.2): drag the middle cover down to log (Log reading; with no page count it opens Edit book instead), up to open View more, and up again to close it (2026-11-24; screen readers hear View less when it is open). The cover follows the thumb a little and springs back; a mostly-sideways drag still turns the shelf. Until the first swipe, a ↓ arrow with "Log" and a ↑ arrow with "More" (14 pt icons and `caption` `faded`, 2026-11-21) sit under the bar. Screen readers get both as actions.
@@ -476,12 +477,12 @@ Every screen handles the same five states in the same way:
 - A "+" in the header for anyone who is an admin of at least one room.
 - **Event-mode banner:** from 30 minutes before an event until it ends: "Keep the app open during the meetup" over the event name. When the host has opened check-in, the title becomes "Check-in is open: {event}" and the line under it still says to keep the app open. Tapping the banner opens the event.
 - **Happening now**, then **Upcoming**, grouped by day ("Today", "Tomorrow", "Sat 22 Nov").
-  - Each row: a date tile in the room's binding (day number in Literata, month below), the event title, "{room}, {time}", the place, and your RSVP as a small label (Going, Maybe, Not going, or nothing).
+  - Each row: a date tile in the room's binding (day number in Vollkorn, month below), the event title, "{room}, {time}", the place, and your RSVP as a small label (Going, Maybe, Not going, or nothing).
 - A cancelled meetup shows only its next occurrence, with "Cancelled", until that occurrence would have ended. At most the next 3 occurrences of a repeating meetup are listed.
 - **Empty:** "No meetups planned", "When an admin plans one, it shows up here.", and for admins, "Plan a meetup".
 
 **Event** (M4)
-- **Header:** the title in Literata, the room, the date and time ("Thu 20 Nov, 19:00–21:00"), the place, "Hosted by {name}", "Up to {n} people" when there is a cap, and "Repeats every 7 days until 18 Dec" when it repeats.
+- **Header:** the title in Vollkorn, the room, the date and time ("Thu 20 Nov, 19:00–21:00"), the place, "Hosted by {name}", "Up to {n} people" when there is a cap, and "Repeats every 7 days until 18 Dec" when it repeats.
 - **Your answer:** a segmented control for Going, Maybe and No, with counts under it ("6 going, 2 maybe, 1 not going").
   - When the occurrence is full and you are not already going, Going is disabled and the footer reads "This meetup is full."
 - **Check in** (shown from 30 minutes before until the end):

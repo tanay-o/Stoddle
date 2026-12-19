@@ -97,6 +97,7 @@ Before Google Play:
 After launch:
 
 - The iOS team in a gitignored `ios/Signing.local.xcconfig` (today it goes on the `xcodebuild` command line).
-- R8 for Android release builds, and removing `console` calls from release bundles.
+- R8 for Android release builds: Play wants it by February 2027, see step 8b of `docs/PLAN-1.1.md`.
+- Removing `console` calls from release bundles.
 - CI on every PR, and a script for the TestFlight upload like `scripts/play.mjs`.
 - A migration test from every past database version, and refusing a database newer than the app.

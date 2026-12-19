@@ -179,7 +179,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   logoBox: { marginBottom: spacing.sm, zIndex: 1 },
   logo: { width: sizes.logo, height: sizes.logo, tintColor: colors.logo },
   appear: { alignSelf: 'stretch' },
-  title: { ...type.blackletter, color: colors.ink, textAlign: 'center' },
+  title: { ...type.ceremony, color: colors.ink, textAlign: 'center' },
   tagline: {
     ...type.title3,
     fontFamily: fonts.italic,

@@ -21,3 +21,10 @@ All eight images come from The Metropolitan Museum of Art's Open Access collecti
 
 - [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), Apache License 2.0, reads QR codes and book barcodes.
 - The camera part of `modules/barcode` is adapted from [Vision Camera](https://github.com/margelo/react-native-vision-camera)'s barcode scanner, MIT Licence (`modules/barcode/LICENSE-vision-camera.txt`).
+
+## Fonts
+
+Both are under the SIL Open Font Licence 1.1; the licences sit beside the files in `assets/fonts/`.
+
+- **Vollkorn**, by The Vollkorn Project Authors (https://github.com/FAlthausen/Vollkorn-Typeface), changed for the app by `scripts/make-fonts.py`.
+- **Young Serif**, by The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif), unmodified.

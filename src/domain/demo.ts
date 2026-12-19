@@ -191,6 +191,20 @@ export function demoCircles(now: number, timeZone: string): DemoCircle[] {
   ];
 }
 
+/** The demo circle made from a book already on the shelf (1.1): `demoLibrary`'s own copy. */
+export function demoShelfCircle(now: number, timeZone: string): CircleInput {
+  const today = localDate(now, timeZone);
+  return {
+    name: 'Hail Mary Crew',
+    title: 'Project Hail Mary',
+    author: 'Andy Weir',
+    isbn: '9780593135204',
+    totalPages: 476,
+    startDate: addDays(today, -4),
+    targetFinish: addDays(today, 24),
+  };
+}
+
 const notes = (over: Partial<SessionNotes>): SessionNotes => ({
   chapter: null,
   feeling: null,

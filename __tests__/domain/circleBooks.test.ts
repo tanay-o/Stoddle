@@ -192,25 +192,67 @@ describe('nextAddedAt', () => {
 });
 
 describe('matchLibraryBook and readsCircleBook', () => {
+  const shelf = (
+    id: string,
+    title: string,
+    author: string,
+    totalPages: number,
+    isbn: string | null = null,
+  ) => ({ id, title, author, totalPages, isbn });
   const books = [
-    { id: 'a', title: ' Dune', totalPages: 600 },
-    { id: 'b', title: 'Dune', totalPages: 412 },
+    shelf('a', ' Dune', 'Frank Herbert', 600),
+    shelf('b', 'Dune', 'Frank Herbert', 412, '9780441172719'),
   ];
-  test('matches the same title and pages, ignoring case and spaces at the ends', () => {
-    expect(
-      matchLibraryBook(books, [], 'c1', { title: 'dune ', totalPages: 600 })
-        ?.id,
-    ).toBe('a');
+  const dune = { title: 'dune ', author: 'frank herbert', totalPages: 600 };
+  test('the same title, author and pages is the same book, whatever the case and spaces', () => {
+    expect(matchLibraryBook(books, [], 'c1', dune)).toEqual({
+      kind: 'same',
+      book: books[0],
+    });
   });
-  test('skips a book already linked to that circle, and a different page count', () => {
+  test('the same ISBN and pages is the same book, whatever it is called', () => {
     expect(
-      matchLibraryBook(books, [{ bookId: 'a', circleId: 'c1' }], 'c1', {
-        title: 'Dune',
-        totalPages: 600,
+      matchLibraryBook(books, [], 'c1', {
+        title: 'Dune (Penguin)',
+        author: 'F. Herbert',
+        isbn: '0441172717',
+        totalPages: 412,
       }),
-    ).toBeNull();
+    ).toEqual({ kind: 'same', book: books[1] });
+  });
+  test('a different or missing page count asks, with the ISBN copy first', () => {
     expect(
-      matchLibraryBook(books, [], 'c1', { title: 'Dune', totalPages: 1 }),
+      matchLibraryBook(books, [], 'c1', {
+        ...dune,
+        isbn: '9780441172719',
+        totalPages: 500,
+      }),
+    ).toEqual({ kind: 'ask', book: books[1] });
+    const noPages = shelf('c', 'Emma', 'Jane Austen', 0);
+    expect(
+      matchLibraryBook([noPages], [], 'c1', {
+        title: 'Emma',
+        author: 'Jane Austen',
+        totalPages: 400,
+      }),
+    ).toEqual({ kind: 'ask', book: noPages });
+  });
+  test('another author, or a book already linked to that circle, is no match', () => {
+    expect(
+      matchLibraryBook(books, [], 'c1', { ...dune, author: 'Someone Else' }),
+    ).toBeNull();
+    const links = books.map(b => ({ bookId: b.id, circleId: 'c1' }));
+    expect(matchLibraryBook(books, links, 'c1', dune)).toBeNull();
+    expect(matchLibraryBook(books, links, 'c2', dune)?.book.id).toBe('a');
+  });
+  test('titles in other scripts are told apart', () => {
+    const hindi = shelf('h', 'गोदान', 'प्रेमचंद', 300);
+    expect(
+      matchLibraryBook([hindi], [], 'c1', {
+        title: 'गबन',
+        author: 'प्रेमचंद',
+        totalPages: 300,
+      }),
     ).toBeNull();
   });
   test('you read a circle book once you have logged or have a page in it', () => {

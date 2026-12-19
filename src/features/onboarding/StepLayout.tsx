@@ -87,7 +87,7 @@ export function StepLayout({
 const useStyles = makeStyles((colors, type) => ({
   flex: { flex: 1 },
   body: { gap: spacing.md },
-  title: { ...type.blackletter, color: colors.ink, marginTop: spacing.md },
+  title: { ...type.ceremony, color: colors.ink, marginTop: spacing.md },
   hint: { ...type.body, color: colors.faded, marginTop: -spacing.sm },
   skip: { alignSelf: 'center', paddingVertical: spacing.xs },
   skipText: { ...type.body, color: colors.faded },

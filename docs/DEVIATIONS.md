@@ -590,6 +590,22 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **Locked covers are on the phone before they're opened.** The cover pull offers only editions whose cover is downloaded (`edition_images`, migration 029, by cover id; not exported), three posters (was five), and an unlock takes the stored image: no `online()` check, no fetch, no Internet question, so it works offline and under Never. A book with none downloaded shows the dotted **Find more covers** card in the pull card's place; a tap downloads its next three locked editions (`editionsToFetch`: in `pickEditions` order, skipping any Open Library has no picture for, one at a time through the 30-second cover download) with a bar in the card, and the details gem shows downloading. Nothing downloads on its own, for any book (user's decision: only on that tap), and nothing tops up after an unlock: when the downloaded ones are all opened, the card comes back. A downloaded cover the book already wears isn't offered; a book on its binding wears the first one. The editions list must already be on the phone for the carousel to show; without one, the box's tap gets it with the details.
 - **Get details keeps what it got.** When the details request fails, the editions list it fetched alongside is still kept, and a bare book tries the work's cover then each edition's until one downloads.
 
+## No metrics to Google (user's decision 2026-12-18)
+
+- **What was found.** ML Kit, Android's barcode reader, sends "metrics about the performance and utilization of the APIs" to Google (its terms), through `com.google.android.datatransport`. Builds up to 36 have the sender and internet access in their finished manifest, against "What may leave the phone". ML Kit's terms say images and results are not sent. Nobody has watched the traffic, so what those builds sent is not known. iOS uses Apple's detector and has no Google code.
+- **The fix.** `AndroidManifest.xml` removes `TransportBackendDiscovery`, the only place the sender is registered. Read from the library's code (transport-runtime 2.2.6): with no sender, a new metric is refused before it is stored, and the uploader deletes any already stored. `JobInfoSchedulerService` and `AlarmManagerSchedulerBroadcastReceiver` stay on purpose: they run that uploader, and without them the old metrics would stay on the phone and scheduling would fail at every launch.
+- **The guard.** `android/app/build.gradle` stops any build whose finished manifest has the sender.
+- **ML Kit is gone (2026-12-19).** ZXing (`io.github.zxing-cpp:android`, Apache-2.0) reads codes on Android, as a Vision Camera output of our own (`modules/barcode`). The manifest entry went with ML Kit; the build's check stays, and `no-metrics.test.ts` fails if any package brings ML Kit back. The part that deleted metrics already waiting went too: on a phone updated from build 36 or earlier they may stay in the app's private storage, with nothing left that could send them. ZXing stays at 3.0.2, the last release built for Kotlin 2.2, which React Native 0.88 uses.
+
+## Book scanner (1.1, 2026-12-19)
+
+- **Every code in view is checked** and the first valid ISBN wins; price and shop barcodes are ignored. An ISBN counts once two reads agree. A barcode that isn't a book's is named only after 1.5 s alone in view.
+- **Blur and darkness come from the reader's own frames on Android** (`modules/barcode`, the middle of the grey picture), not from snapshots as planned: no extra pictures are taken. The limits (`BLURRED_BELOW`, `DARK_BELOW` in `domain/scanState.ts`) are first guesses until phones have been tried.
+- **iPhone has no blur hint.** Vision Camera can't take preview snapshots on iOS and Apple's detector says nothing of blur, so the 4-second "Can't read it yet" stands in, as the plan allowed.
+- **Close focus on iPhone:** where there is an ultra-wide lens, the scanner uses it and the normal lens as one camera, so iOS can switch to the one that focuses close up. Android chooses its lens itself.
+- **A lookup that fails no longer drops you into the form.** The scanner says what happened, with Try again and Type it in. Trying again after you allowed the lookup doesn't ask twice. Never still goes straight to the form.
+- **QR scanning is unchanged**: no light, no tap to focus, the same lens. It shares the camera code (`ScanCamera.tsx`).
+
 ## Moving your page back (user's decisions 2026-12-18)
 
 A tester logged a book to its last page by mistake and couldn't go back: the spec made the current page the furthest one ever logged.
@@ -609,18 +625,20 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The move comes before the session**, since a re-read's page counts only the sessions logged after it went back to 0.
 - The answer is kept in the waiting log's draft (`finished`), which older drafts don't have.
 
-## No metrics to Google (user's decision 2026-12-18)
+## Circle books from your shelf (1.1, user's decisions 2026-12-18)
 
-- **What was found.** ML Kit, Android's barcode reader, sends "metrics about the performance and utilization of the APIs" to Google (its terms), through `com.google.android.datatransport`. Builds up to 36 have the sender and internet access in their finished manifest, against "What may leave the phone". ML Kit's terms say images and results are not sent. Nobody has watched the traffic, so what those builds sent is not known. iOS uses Apple's detector and has no Google code.
-- **The fix.** `AndroidManifest.xml` removes `TransportBackendDiscovery`, the only place the sender is registered. Read from the library's code (transport-runtime 2.2.6): with no sender, a new metric is refused before it is stored, and the uploader deletes any already stored. `JobInfoSchedulerService` and `AlarmManagerSchedulerBroadcastReceiver` stay on purpose: they run that uploader, and without them the old metrics would stay on the phone and scheduling would fail at every launch.
-- **The guard.** `android/app/build.gradle` stops any build whose finished manifest has the sender.
-- **ML Kit is gone (2026-12-19).** ZXing (`io.github.zxing-cpp:android`, Apache-2.0) reads codes on Android, as a Vision Camera output of our own (`modules/barcode`). The manifest entry went with ML Kit; the build's check stays, and `no-metrics.test.ts` fails if any package brings ML Kit back. The part that deleted metrics already waiting went too: on a phone updated from build 36 or earlier they may stay in the app's private storage, with nothing left that could send them. ZXing stays at 3.0.2, the last release built for Kotlin 2.2, which React Native 0.88 uses.
+- **The bug:** `createCircle` always made a new library book, so a book already on the shelf was there twice. It now links the book picked, or one that surely matches (`matchLibraryBook`).
+- **What counts as the same book:** the same ISBN, or the same title and author (case, accents and punctuation aside), with the same page count. Before, title and page count alone decided, so another author's book could match. When the page counts differ or one is missing, the reader is asked. The launch catch-up (`adoptCircleReading`) can't ask, so it uses only sure matches.
+- **Finished books:** linking used to move any book to Reading now. Making a circle with a finished book, or adding one the circle has already started, asks whether it is a re-read; Keep on Finished only links it. "I'm reading this" doesn't ask: the tap says so.
+- **Adding a book to a circle** links a book picked from the shelf at once, but moves it to Reading now only when its start date is today or earlier. A typed book still touches nothing until "I'm reading this".
+- **What travels:** a new circle's book now carries its ISBN in `meta.book`, as Edit book already wrote it, so 1.0.0 phones read it. Which library book it is (`libraryBookId`) never leaves the phone. As with any linked book, the sessions the circle still keeps are sent to it, without notes; the form says so.
+- **The demo** always makes its own books, so its made-up reading can't land on a reader's own copy.
+- Copies already doubled on testers' shelves are left alone.
 
-## Book scanner (1.1, 2026-12-19)
+## New fonts (1.1, user's decisions 2026-12-18)
 
-- **Every code in view is checked** and the first valid ISBN wins; price and shop barcodes are ignored. An ISBN counts once two reads agree. A barcode that isn't a book's is named only after 1.5 s alone in view.
-- **Blur and darkness come from the reader's own frames on Android** (`modules/barcode`, the middle of the grey picture), not from snapshots as planned: no extra pictures are taken. The limits (`BLURRED_BELOW`, `DARK_BELOW` in `domain/scanState.ts`) are first guesses until phones have been tried.
-- **iPhone has no blur hint.** Vision Camera can't take preview snapshots on iOS and Apple's detector says nothing of blur, so the 4-second "Can't read it yet" stands in, as the plan allowed.
-- **Close focus on iPhone:** where there is an ultra-wide lens, the scanner uses it and the normal lens as one camera, so iOS can switch to the one that focuses close up. Android chooses its lens itself.
-- **A lookup that fails no longer drops you into the form.** The scanner says what happened, with Try again and Type it in. Trying again after you allowed the lookup doesn't ask twice. Never still goes straight to the form.
-- **QR scanning is unchanged**: no light, no tap to focus, the same lens. It shares the camera code (`ScanCamera.tsx`).
+- **Vollkorn for all text, Young Serif for the ceremonial titles.** They replace Literata and UnifrakturMaguntia, picked by the user from samples. The plan's three pairs were dropped: the user asked for another bookish font. The `blackletter` styles are now `ceremony`.
+- **Vollkorn's files are changed** by `scripts/make-fonts.py`; its licence allows it and reserves no name. Small caps and other unused alternates are cut, so all four fonts are 905 KB, under the design's 1 MB. Level figures are the default, because its own drop below the line; a style setting would have missed the numbers drawn in the Log disc. Its line box is moved, because text sat about 3 pt high in buttons and rows. Young Serif is unmodified.
+- **Larger sizes, same line heights.** Vollkorn's small letters are about a tenth shorter than Literata's, so each style is 1 to 4 pt larger. The ceremonial titles went from 38 to 34 pt, as Young Serif is wider and taller than the blackletter.
+- **Ancient Greek falls back.** Vollkorn has modern Greek, Cyrillic and Vietnamese, but not ancient Greek's accented letters, which Literata had. Those show in the phone's own font.
+- **Done shows the logo** above "You're in.", fading in with it.
