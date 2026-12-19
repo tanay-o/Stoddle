@@ -819,7 +819,9 @@ describe('a reading session waiting (1.0.0)', () => {
   test('the dial says a session is paused, and a tap goes back to it', async () => {
     const { view } = setup();
     await view;
-    expect(screen.getByLabelText('Tabs. Reading session, paused')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Tabs. Reading session, waiting'),
+    ).toBeTruthy();
     await tapDial();
     expect(useLogPage.getState().minimized).toBe(false);
     expect(screen.queryByRole('button', { name: 'Events' })).toBeNull();
@@ -828,11 +830,13 @@ describe('a reading session waiting (1.0.0)', () => {
   test('a saved timer with no page open also waits on the dial', async () => {
     useLogPage.setState({ open: null, minimized: false, holds: null });
     useLog.setState({
-      timer: { bookId: 'b1', runningSince: null, accumulatedMs: 60_000 },
+      timer: { bookId: 'b1', runningSince: 1, accumulatedMs: 60_000 },
     });
     const { view } = setup();
     await view;
-    expect(screen.getByLabelText('Tabs. Reading session, paused')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Tabs. Reading session, timer running'),
+    ).toBeTruthy();
   });
 
   test('holding still opens the tabs', async () => {

@@ -278,17 +278,19 @@ test('going to a tab with nothing typed closes the page', async () => {
   await waitFor(() => expect(useLogPage.getState().open).toBeNull());
 });
 
-test('the timer waits while the page is away, runs when it is back, and Cancel ends it', async () => {
+test('the timer keeps running while the page is away, and Cancel ends it', async () => {
   await renderPage();
   await act(() => openLogFor('b1'));
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Start reading' })),
   );
-  expect(useLog.getState().timer?.runningSince).not.toBeNull();
+  const started = useLog.getState().timer;
+  expect(started?.runningSince).not.toBeNull();
   await goToTab();
-  expect(useLog.getState().timer?.runningSince).toBeNull();
+  expect(useLogPage.getState().minimized).toBe(true);
+  expect(useLog.getState().timer).toEqual(started);
   await act(() => openLogFor('b1'));
-  expect(useLog.getState().timer?.runningSince).not.toBeNull();
+  expect(useLog.getState().timer).toEqual(started);
   await act(() => fireEvent.press(screen.getByText('Cancel')));
   await act(() => fireEvent.press(screen.getByText('Discard Log')));
   expect(useLog.getState().timer).toBeNull();
@@ -568,7 +570,9 @@ test('a page restored minimized (a waiting draft, the demo) shows no walkthrough
   useWalkthroughs.setState({ ...NEW_MEMORY, seen: ['basics'], loaded: true });
   await renderPage();
   await act(async () => {
-    useLogPage.getState().show({ bookId: 'b1', as: { mode: 'new' }, from: null });
+    useLogPage
+      .getState()
+      .show({ bookId: 'b1', as: { mode: 'new' }, from: null });
     useLogPage.getState().minimize();
   });
   expect(useWalkthroughs.getState().active).toBeNull();

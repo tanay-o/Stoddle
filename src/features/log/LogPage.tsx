@@ -8,8 +8,8 @@
  * to stay open while you read: the nav dial stays in reach with the page's own gems, Look up,
  * Timer, Note and Quote. A word looked up is kept in the book's words, on the page you are on.
  * Swipe the top down, go back or pick a tab, and a page holding something typed or a timer waits
- * out of view, as you left it, behind the session gem by the dial; the timer pauses until you are
- * back. Cancel discards it, asking first. With Reduce Motion, it fades in and out instead.
+ * out of view, as you left it, behind the dial's ⏸; the timer keeps running. Cancel discards it, asking
+ * first. With Reduce Motion, it fades in and out instead.
  */
 import React, {
   useCallback,
@@ -169,8 +169,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   /** What you said about a book on Finished before the page opened (1.1). */
   const finished = request.as.mode === 'new' ? request.as.finished : undefined;
   // A finished book is at its end, where nothing more could be logged: its log starts at 0.
-  const onFinished =
-    book?.status === 'finished' && request.as.mode !== 'edit';
+  const onFinished = book?.status === 'finished' && request.as.mode !== 'edit';
   const page = book && !onFinished ? bookPage(book, sessions) : 0;
 
   // Where the cover lands: on the left under the bar.
@@ -374,14 +373,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   // The page's own gems on the dial, over the screen's, while it is open.
   const timer = useLog(state => state.timer);
   const timerHere = timer?.bookId === request.bookId ? timer : null;
-  const now = useNow(timerHere?.runningSince != null);
-  // The timer counts while this page shows; out of view or closed, it waits.
-  const hasTimer = timerHere != null;
-  useEffect(() => {
-    if (minimized || editingSession || !hasTimer) return;
-    useLog.getState().shown();
-    return () => useLog.getState().hidden();
-  }, [minimized, editingSession, hasTimer]);
+  const now = useNow(timerHere?.runningSince != null && !minimized);
 
   const hub = editingSession
     ? null

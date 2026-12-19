@@ -3,7 +3,6 @@
  * Logging reading: the timer and sessions, always for one book in the library. A book linked to a
  * circle's book also writes each session to that circle (see `stores/library.ts`).
  */
-import { AppState } from 'react-native';
 import { ulid } from 'ulid';
 import { create } from 'zustand';
 
@@ -12,25 +11,17 @@ import { putPageSet } from '../data/library';
 import { MAIN_BOOK } from '../domain/circleBooks';
 import {
   elapsedMs as timerElapsedMs,
-  hideTimer,
-  leaveApp,
-  restoreAfterKill,
-  returnToApp,
-  showTimer,
+  savedTimer,
 } from '../domain/readingTimer';
 import type { ReadingTimer } from '../domain/readingTimer';
 import type { SessionNotes } from '../domain/sessionNotes';
 import type { Session } from '../domain/types';
 import { validateSession } from '../domain/validate';
 import type { SessionError } from '../domain/validate';
-import { takeLaunchedAway } from '../native/dictionary';
-import { lockedSinceLeaving } from '../native/phoneLock';
 import { deleteSession, saveSession, useLibrary } from './library';
 import { services } from './services';
 
 export const KV_TIMER = 'reading_timer';
-/** How often a running timer on screen notes that it is still there. */
-const SEEN_MS = 15_000;
 
 export { timerElapsedMs };
 export type { ReadingTimer };
@@ -77,9 +68,6 @@ interface LogState {
   startTimer(bookId: string): void;
   pauseTimer(): void;
   resumeTimer(): void;
-  /** The Log reading screen went out of view, or came back. */
-  hidden(): void;
-  shown(): void;
   /** Ends the timer and gives the minutes read, at least 1. */
   stopTimer(): number;
   /** `endedAt` defaults to now; only the demo circles back-date a session. Gives the saved session. */
@@ -135,46 +123,6 @@ function adoptLegacyTimer(): void {
   persistTimer(timer);
 }
 
-/** Applies a rule to the timer, keeping it when it changed. */
-function update(rule: (timer: ReadingTimer) => ReadingTimer): void {
-  const { timer } = useLog.getState();
-  if (!timer) return;
-  const next = rule(timer);
-  if (next === timer) return;
-  useLog.setState({ timer: next });
-  persistTimer(next);
-}
-
-/** Background and back: the gap counts if the phone locked or the app opened the other app. */
-export function watchAway(): () => void {
-  const subscription = AppState.addEventListener('change', state => {
-    if (state === 'background') {
-      const launched = takeLaunchedAway();
-      update(timer => leaveApp(timer, Date.now(), launched));
-    } else if (state === 'active') {
-      takeLaunchedAway();
-      if (useLog.getState().timer?.awaySince === undefined) return;
-      lockedSinceLeaving()
-        .then(locked =>
-          update(timer => returnToApp(timer, Date.now(), locked)),
-        )
-        .catch(error => console.warn('[log]', error));
-    }
-  });
-  const seen = setInterval(() => {
-    if (AppState.currentState !== 'active') return;
-    update(timer =>
-      timer.runningSince === null || timer.awaySince !== undefined
-        ? timer
-        : { ...timer, seenAt: Date.now() },
-    );
-  }, SEEN_MS);
-  return () => {
-    subscription.remove();
-    clearInterval(seen);
-  };
-}
-
 export const useLog = create<LogState>()((set, get) => ({
   timer: null,
 
@@ -184,12 +132,7 @@ export const useLog = create<LogState>()((set, get) => ({
       ? (JSON.parse(raw) as Partial<ReadingTimer & LegacyTimer> | null)
       : null;
     if (saved && typeof saved.bookId === 'string') {
-      const found = saved as ReadingTimer;
-      const locked =
-        found.awaySince !== undefined && (await lockedSinceLeaving());
-      const timer = restoreAfterKill(found, Date.now(), locked);
-      set({ timer });
-      if (timer !== found) persistTimer(timer);
+      set({ timer: savedTimer(saved as ReadingTimer) });
     } else if (saved && typeof saved.circleId === 'string') {
       legacy = saved as LegacyTimer;
       adoptLegacyTimer();
@@ -226,14 +169,6 @@ export const useLog = create<LogState>()((set, get) => ({
     };
     set({ timer: running });
     persistTimer(running);
-  },
-
-  hidden() {
-    update(timer => hideTimer(timer, Date.now()));
-  },
-
-  shown() {
-    update(timer => showTimer(timer, Date.now()));
   },
 
   stopTimer() {

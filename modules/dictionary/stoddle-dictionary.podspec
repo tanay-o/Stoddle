@@ -12,6 +12,6 @@ Pod::Spec.new do |s|
   s.platforms    = { :ios => '15.1' }
   s.source       = { :path => '.' }
   s.source_files = 'ios/**/*.{h,m}'
-  s.frameworks   = 'UIKit', 'SafariServices', 'LocalAuthentication'
+  s.frameworks   = 'UIKit', 'SafariServices'
   install_modules_dependencies(s)
 end

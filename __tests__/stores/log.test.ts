@@ -301,7 +301,7 @@ describe('logging', () => {
 });
 
 describe('timer', () => {
-  test('counts running time only, survives in kv and stops with whole minutes', async () => {
+  test('runs until paused, through the app being closed, and stops with whole minutes', async () => {
     const clock = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
     log().startTimer(bookId);
     clock.mockReturnValue(1_000_000 + 10 * 60_000);
@@ -317,15 +317,14 @@ describe('timer', () => {
 
     useLog.setState({ timer: null });
     await log().restoreTimer();
-    // Closed time doesn't count: it comes back paused, and runs again on the Log screen.
-    expect(log().timer).toMatchObject({
+    // It never stopped: the time the app was closed counts too.
+    expect(log().timer).toEqual({
       bookId,
       accumulatedMs: 10 * 60_000,
-      runningSince: null,
+      runningSince: 1_000_000 + 30 * 60_000,
     });
-    log().shown();
-    clock.mockReturnValue(1_000_000 + 40 * 60_000 + 20_000);
-    expect(log().stopTimer()).toBe(15);
+    clock.mockReturnValue(1_000_000 + 90 * 60_000 + 20_000);
+    expect(log().stopTimer()).toBe(70);
     expect(log().timer).toBeNull();
     clock.mockRestore();
   });
@@ -1508,7 +1507,10 @@ describe('several books in a circle', () => {
       if (book.title === 'Dune') throw new LookupError('timeout', 'Aborted');
       return 'data:image/jpeg;base64,/9j/EMMA';
     });
-    setBookLookup({ online: async () => true, coverFor } as unknown as BookLookup);
+    setBookLookup({
+      online: async () => true,
+      coverFor,
+    } as unknown as BookLookup);
     expect(await useCircle.getState().fetchCovers()).toBe(false);
     expect(coverFor).toHaveBeenCalledTimes(2);
     expect(useCircle.getState().covers[added.id]).toBe(
