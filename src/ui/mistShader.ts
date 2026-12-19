@@ -34,6 +34,8 @@ uniform half3 recovered;
 uniform half3 seeking;
 uniform half4 tone;
 uniform float seek;
+// 1 while it stands behind the open dial's name: thin below the name, so the foot is never solid.
+uniform float lifted;
 
 const float TAU = 6.2831853;
 const float LOOP = ${MIST_LOOP_S.toFixed(1)};
@@ -97,6 +99,7 @@ float ribbon(float y, float at, float width) {
 half4 main(float2 pos) {
   float x = pos.x;
   float y = pos.y - drop;
+  if (y < 0.0) return half4(0.0);
   float h = size.y;
   float side = clamp(abs(x - size.x / 2.0) / (size.x / 2.0), 0.0, 1.0);
   float top = h * SIDES + h * (1.0 - SIDES) * pow(cos(side * TAU / 4.0), 1.4);
@@ -130,6 +133,12 @@ half4 main(float2 pos) {
     + seeking * seek) / sum;
   float strength = (USUAL * tone.x + SIGNAL * (tone.y + tone.z + tone.w + seek)) / sum;
   half3 rgb = mix(paper, hue, colour * strength);
+  if (lifted > 0.0) {
+    float wisps = puff(float2(x + 6.5 * t, y), 41.0);
+    float body = smoothstep(0.1, 0.48, (h - y) / h);
+    float thin = mix(0.2 + 0.5 * wisps, 0.9 + 0.08 * wisps, body);
+    alpha *= mix(1.0, thin, min(lifted, 1.0));
+  }
   return half4(rgb * alpha, alpha);
 }
 `;

@@ -18,9 +18,18 @@
  * The book scanner (1.1) raises it to just under its box (`top`) and gives it its own colours, with
  * the accent while it finds the book.
  *
+ * While the dial is held or open (1.1, user-approved mock-up 2026-12-19) it drifts up slowly until it
+ * is thickest behind the tab's name (`lift`), and thins below it.
+ *
  * The mist itself never takes touches.
  */
-import React, { useCallback, useContext, useEffect, useState } from 'react';
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
@@ -33,6 +42,7 @@ import Animated, {
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
@@ -41,6 +51,7 @@ import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import {
   MIST_GATHER_MS,
+  MIST_LIFT_SPRING,
   MIST_RISE_MS,
   MIST_TONE_MS,
 } from '../domain/motionValues';
@@ -60,6 +71,8 @@ const GATHER_MIN_MS = 600;
 const CAPSULE_FROM = 0.35;
 const CAPSULE_FULL = 0.85;
 const CAPSULE_TOUCH = 0.5;
+
+const LIFT = { ...MIST_LIFT_SPRING, reduceMotion: ReduceMotion.Never };
 
 const effect = Skia.RuntimeEffect.Make(MIST_SHADER);
 
@@ -91,24 +104,49 @@ const ease = (t: number) => {
 export function DialMist({
   tone = 'normal',
   top = null,
+  lift = null,
+  reach = 0,
   capsule,
 }: {
   tone?: MistTone;
   /** Where its top goes, in points from the window's top. Never lower than usual. */
   top?: number | null;
+  /** How tall it stands behind the open dial's name; null while the dial is closed. */
+  lift?: number | null;
+  /**
+   * The tallest `lift` gets. The canvas is always this tall, since resizing it as the dial opens
+   * could flash.
+   */
+  reach?: number;
   capsule?: ReactNode;
 }) {
   const colors = useColors();
   const usual = useMistHeight();
   const { width, height: windowHeight } = useWindowDimensions();
-  const wanted = top === null ? usual : Math.max(usual, windowHeight - top);
+  const wanted = Math.max(
+    usual,
+    top === null ? 0 : windowHeight - top,
+    lift ?? 0,
+  );
+  const up = lift !== null;
   const bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const still = useReducedMotion();
-  /** How high it stands; the canvas keeps the taller size until it has sunk back. */
+  /** How high it stands; a canvas raised for the scanner keeps that size until it has sunk back. */
   const risen = useSharedValue(wanted);
   const [height, setHeight] = useState(wanted);
+  /** 1 while it stands behind the dial's name, for the shader. */
+  const lifted = useSharedValue(up ? 1 : 0);
+  const wasUp = useRef(up);
   useEffect(() => {
     setHeight(now => Math.max(now, wanted));
+    const slow = up || wasUp.current;
+    wasUp.current = up;
+    lifted.value = still ? (up ? 1 : 0) : withSpring(up ? 1 : 0, LIFT);
+    if (slow) {
+      // A spring keeps its speed when its height changes on the way, so it never starts again.
+      risen.value = still ? wanted : withSpring(wanted, LIFT);
+      return;
+    }
     risen.value = withTiming(
       wanted,
       {
@@ -121,7 +159,8 @@ export function DialMist({
         if (done) scheduleOnRN(setHeight, wanted);
       },
     );
-  }, [risen, wanted, still]);
+  }, [risen, lifted, wanted, up, still]);
+  const canvas = Math.max(height, reach);
   /** How much mist there is: 0 is clear, 1 is settled. */
   const amount = useSharedValue(0);
   /** Where scrolling is taking it. */
@@ -168,6 +207,11 @@ export function DialMist({
     [amount, target],
   );
 
+  // The name needs the mist there, however far the page was scrolled just before.
+  useEffect(() => {
+    if (up) gather();
+  }, [up, gather]);
+
   const normal = useToneFade(tone === 'normal', still);
   const alarm = useToneFade(tone === 'alarm', still);
   const struggle = useToneFade(tone === 'struggle', still);
@@ -193,7 +237,8 @@ export function DialMist({
   const accent = shaderColour(colors.buckram);
   const uniforms = useDerivedValue(() => ({
     size: [width, risen.value],
-    drop: height - risen.value,
+    drop: canvas - risen.value,
+    lifted: lifted.value,
     time: time.value,
     amount: amount.value,
     paper,
@@ -224,7 +269,7 @@ export function DialMist({
     <View
       testID="dial-mist"
       pointerEvents="box-none"
-      style={[styles.mist, { height }]}
+      style={[styles.mist, { height: canvas }]}
     >
       <View
         pointerEvents="none"

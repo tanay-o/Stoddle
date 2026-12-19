@@ -24,6 +24,16 @@ export const MIST_TONE_MS = 400;
 /** How long the mist takes to rise to the book scanner's box, and to sink back (1.1). */
 export const MIST_RISE_MS = 600;
 
+/**
+ * The mist rising behind the name on the open dial, and sinking back (1.1, user's choice: slow). A
+ * spring that never overshoots: it starts from still, takes about four seconds, and bends towards a
+ * new height on the way without starting again.
+ */
+export const MIST_LIFT_SPRING = { mass: 1, stiffness: 2.25, damping: 3 } as const;
+/** The name fading in on the open dial, and moving when a tab's own gems come out. */
+export const READOUT_IN_MS = 600;
+export const READOUT_MOVE_MS = 900;
+
 /** Exits are about 20% shorter than the matching entrance. */
 export function exitMs(entranceMs: number): number {
   return Math.round(entranceMs * 0.8);
