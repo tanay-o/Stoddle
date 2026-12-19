@@ -21,6 +21,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - The logo appears above "You're in." at the end of onboarding.
 
 ### Fixed
+- **Reset this phone clears everything**: loans, and circle invites and join requests still waiting, used to stay after a reset.
 - **Locking the phone no longer stops the reading timer** (user's report): on the Log reading page, the timer keeps running when the phone locks, by itself or by you, however long it is. Stoddle used to ask the phone whether it had locked, and lost the time when the phone couldn't say. Leaving the page still pauses it until you're back.
 - **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.
 - **Read It Again starts at page 0**, instead of the last page, where nothing more could be logged. The first read's sessions, dates and rating stay.
