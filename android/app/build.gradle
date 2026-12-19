@@ -154,14 +154,19 @@ dependencies {
 
 /**
  * Nothing may leave the phone. Google's ML Kit and Firebase bring a metrics sender with them, as the
- * barcode reader did up to 1.0.0. This stops any build whose finished manifest has it.
+ * barcode reader did up to 1.0.0, and newer versions of Microsoft's ONNX Runtime, which reads pages,
+ * bring theirs. This stops any build whose finished manifest has one.
  */
-def metricsSender = 'com.google.android.datatransport.cct.CctBackendFactory'
+def metricsSenders = [
+    'com.google.android.datatransport.cct.CctBackendFactory',
+    'ai.onnxruntime.TelemetryInitializer',
+]
 tasks.matching { it.name ==~ /process\w+MainManifest/ }.configureEach { task ->
     task.doLast {
         task.outputs.files.asFileTree.matching { include '**/AndroidManifest.xml' }.each { manifest ->
-            if (manifest.text.contains(metricsSender)) {
-                throw new GradleException("Google's metrics sender is in ${manifest}. See \"No metrics to Google\" in docs/DEVIATIONS.md.")
+            def found = metricsSenders.find { manifest.text.contains(it) }
+            if (found) {
+                throw new GradleException("The metrics sender ${found} is in ${manifest}. See \"No metrics to Google\" and \"Page scanner\" in docs/DEVIATIONS.md.")
             }
         }
     }

@@ -606,6 +606,25 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **A lookup that fails no longer drops you into the form.** The scanner says what happened, with Try again and Type it in. Trying again after you allowed the lookup doesn't ask twice. Never still goes straight to the form.
 - **QR scanning is unchanged**: no light, no tap to focus, the same lens. It shares the camera code (`ScanCamera.tsx`).
 
+## Page scanner (1.1, in progress)
+
+Built so far: where quotes are kept, the rules for what a page says (`domain/pageText.ts`), and the reader (`modules/page-text`). The screen waits for the user's choice of reader on real pages.
+
+- **One text model on Android, not two.** PaddleOCR's Devanagari model reads Latin letters too, and read a blurred English test page far better than the Latin and English ones (0.3 to 2% of letters wrong, against 26 to 74%). With the smallest line finder that is 10 MB of models; with ONNX Runtime the app's download grows by about 16 MB. It can't read œ.
+- **ONNX Runtime stays at 1.23.2.** Version 1.32.0 has a telemetry sender for Microsoft and asks for internet access in its manifest (found 2026-12-19). 1.23.2 has neither. The build stops if the sender is in the finished manifest, and `no-metrics.test.ts` holds the version.
+- **Tried on made-up pages only**, on a Mac: an English and a Hindi page, each clean, then dim, blurred and curved. Real pages and phones are still to be tried. Letters wrong:
+
+| | English, clean | English, dim | Hindi, clean | Hindi, dim |
+| --- | --- | --- | --- | --- |
+| Apple's Vision | 0.1% | 0.2% | 0% | 0.2% |
+| PaddleOCR | 0% | 0.4% | 1.1% | 4.8% |
+| Tesseract | 0% | 83% | 0.2% | 74% |
+
+- **Page numbers on Android:** 190 of 192 printed alone in eight fonts were right; the two misses were a lone 1 read as I. On the clean English page it read 47 as "4>", so the reader always confirms the number.
+- **Vision is asked for Hindi before English, and not left to detect the language.** The other ways misread the page number १२३, once as "PP3".
+- **Vision's first read can be slow.** On a Mac a newly built program took 32 s for its first page and 0.1 to 0.3 s after. Time the first scan after installing on an iPhone before building the screen.
+- **The photo** is saved straight into the module's own cache folder, never the system's shared one, and only files in that folder are read and deleted.
+
 ## Moving your page back (user's decisions 2026-12-18)
 
 A tester logged a book to its last page by mistake and couldn't go back: the spec made the current page the furthest one ever logged.

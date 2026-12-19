@@ -26,7 +26,9 @@ const gradleFiles = (): string[] =>
 test('no package brings ML Kit to Android', () => {
   expect(gradleFiles().length).toBeGreaterThan(5);
   expect(
-    gradleFiles().filter(path => /com\.google\.mlkit:|play-services-mlkit/.test(read(path))),
+    gradleFiles().filter(path =>
+      /com\.google\.mlkit:|play-services-mlkit/.test(read(path)),
+    ),
   ).toEqual([]);
 });
 
@@ -39,5 +41,16 @@ test('codes are read on Android by ZXing', () => {
 test("the build stops if Google's metrics sender comes back", () => {
   expect(read('android/app/build.gradle')).toContain(
     'com.google.android.datatransport.cct.CctBackendFactory',
+  );
+});
+
+/** ONNX Runtime reads pages on Android (1.1). Later versions send telemetry to Microsoft. */
+test('the page reader stays on the version without telemetry', () => {
+  const gradle = read('modules/page-text/android/build.gradle');
+  expect(
+    gradle.match(/com\.microsoft\.onnxruntime:onnxruntime-android:[\w.]+/g),
+  ).toEqual(['com.microsoft.onnxruntime:onnxruntime-android:1.23.2']);
+  expect(read('android/app/build.gradle')).toContain(
+    'ai.onnxruntime.TelemetryInitializer',
   );
 });
