@@ -209,7 +209,7 @@ Prompts and errors follow iOS and Apple's Human Interface Guidelines (2026-11-30
 | What it is | Where it shows |
 | --- | --- |
 | Permission to go online, an unexpected problem or warning, access that is off | The phone's own alert, centred. With three buttons they stack, the way back last on iPhone; Android puts the main one in its positive place (`ui/alerts.ts`) |
-| Confirming something just tapped, and menus | The sheet from the bottom (`ActionSheet`, `useConfirm`), the same on both phones: a short message, a red button naming the action, **Cancel** on its own below. A tap outside or Android back cancels. From a menu, it opens once the menu has faded |
+| Confirming something just tapped, and menus | The sheet from the bottom (`ActionSheet`, `useConfirm`), the same on both phones: a short message, a red button naming the action, **Cancel** on its own below. The title is `headline` in `ink`, the message `sheetMessage` (16 / 23) in `faded`, or `ink` with no title; 24 pt round them, 20 pt under, 8 pt between (1.1, user's request, 2026-12-19). A tap outside or Android back cancels. From a menu, it opens once the menu has faded |
 | A problem with a field or a section | A `danger` footer under it |
 | Access the app can't work without | Its own screen |
 
@@ -298,7 +298,7 @@ Every screen handles the same five states in the same way:
 - "Continue" starts the mesh with "Starting sync…" and a spinner, then navigates to Done. If the mesh fails: "Sync couldn't start. Check Bluetooth is on, then try again." in the footer.
 
 **Done** (0.10.0)
-- The logo at 120 pt sits above "You're in." and fades in with it (1.1).
+- The logo at 120 pt sits in the exact centre of the page, with "You're in." under it. They fade in together once the card has gone (1.1, user's request, 2026-12-19).
 - Centred `ShareCardView` holds for 400 ms, then scales to 0.2 and slides down toward the dial over `duration.emphasized`, followed by `celebrate('goal')` confetti and haptic and "You're in." in `ceremony` for 900 ms before entering the app. Under Reduce Motion it only fades.
 
 **Bluetooth denied** (built)
@@ -629,8 +629,10 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 
 **General** (`GeneralScreen`)
 - **About** and **Storage**; **Opening tab** with its value; **Reset**.
-- **About** (`AboutAppScreen`): **Version** "0.16.0 (31)"; **What leaves your phone**, a card of six sentences matching the project's privacy rule; **Licence** "AGPL-3.0-or-later" with the reserved names in the footer; **Credits**: Open Library, the two fonts and the eight paintings. No links.
+- **About** (`AboutAppScreen`): **Version** "0.16.0 (31)"; **What leaves your phone**, a card of seven sentences matching the project's privacy rule; **Licence** "AGPL-3.0-or-later" with the reserved names in the footer; **Credits**: Open Library, the two fonts and the eight paintings. No links.
 - **Storage** (`StorageScreen`): **Used by your data** with the database's size, then **Reading** (Books, Reading sessions, Words, Covers) and **Circles and people** (Circles, Messages, People) as counts, "…" while they load. Nothing here deletes.
+- **Send feedback** (`SendFeedbackScreen`, 1.1, user-approved mock-up 2026-12-19): its own group on General. "Something broken, or something you'd like? Tell us." over a group of rows with an icon in the accent, a line under the title and a chevron: **Google Play** (Android; "Private during the test", or "Reviews there are public"), **Email** (the address) and **GitHub** ("Public, and needs a GitHub account"). With no mail app: "No Mail App Found", with **Copy Address** and **OK**.
+- **After a crash** (`CrashAsk`, 1.1): the sheet from the bottom, "Stoddle closed unexpectedly", "Send a report? You'll see exactly what's in it first.", **See Report** and **Not Now**. It waits for a second with nothing else showing. **Crash report** (`CrashReportScreen`) shows the whole text in a card in the phone's fixed-width font, then **Email Report** and **Don't Send**. Leaving the page counts as Don't Send.
 - **Opening tab** (`OpeningTabScreen`): Log and the other tabs on your dial, a `buckram` check on the chosen one (radio buttons; a choice haptic).
 - **Reset** (`ResetScreen`): **Reset settings** and **Reset this phone** in `danger`, centred, each in its own group with a footer, each confirmed from the bottom sheet (**Reset Settings**, **Reset Phone**).
 

@@ -56,6 +56,7 @@ import { attachLists } from './stores/lists';
 import { attachPeople } from './stores/people';
 import { attachCircle, attachCircleCovers } from './stores/circle';
 import { attachCircles } from './stores/circles';
+import { useCrashReport } from './stores/crashReport';
 import { configureServices } from './stores/services';
 import { attachStats } from './stores/stats';
 import { deviceTimeZone } from './stores/device';
@@ -133,6 +134,11 @@ useWalkthroughs
   .getState()
   .load(Date.now(), deviceTimeZone())
   .catch(error => console.warn('[walkthroughs]', error));
+// A report saved when the app last crashed waits for MainTabs to ask about it (spec F17).
+useCrashReport
+  .getState()
+  .load()
+  .catch(error => console.warn('[crash]', error));
 useNotificationPrefs
   .getState()
   .load()

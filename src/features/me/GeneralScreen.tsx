@@ -28,6 +28,13 @@ export function GeneralScreen({
       </Group>
       <Group>
         <Row
+          title="Send feedback"
+          chevron
+          onPress={() => navigation.navigate('SendFeedback')}
+        />
+      </Group>
+      <Group>
+        <Row
           title="Opening tab"
           value={opening}
           chevron

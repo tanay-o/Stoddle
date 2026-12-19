@@ -100,6 +100,8 @@ The app itself sends nothing. Each of these happens only when the reader taps it
 - Words: Look up uses the phone's own dictionary. **Search the web** hands a search for the word to Safari (iOS) or the browser (Android).
 - Settings → About → Source code hands `SOURCE_URL` (`src/config.ts`) to the browser.
 - Report blocks the person and, when `REPORT_EMAIL` is set, opens a draft in the reader's mail app. The draft names the person only as this phone calls them, never by their address, and goes only if the reader sends it.
+- Settings → General → Send feedback opens Stoddle's Google Play page (Android), an email draft to `FEEDBACK_EMAIL`, or the repository's issues page. The draft holds the app version, phone model and system version.
+- After a crash, the next launch asks once about a report kept on the phone. The reader sees all of it first, and **Email Report** opens it as a draft. It holds the cleaned error, places in the app's bundle, the time, and the app, phone and system versions: no addresses, file paths or quoted words (`src/domain/feedback.ts`). Either answer deletes it. Exports never hold it.
 - Export your data saves a file of the reader's own reading where they pick in the system's Save dialog. It holds no circle data and no addresses; loans are kept without addresses.
 
 ### Notifications

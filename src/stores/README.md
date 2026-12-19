@@ -46,6 +46,8 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 - Sync: `syncHealth.ts` (the sync check: reads Bluetooth access, the radio and the connection while
   the app is in front, starts sync once allowed, retries a failed start, restarts a mesh that
   stopped; `fix()`, `restart()`, `useSyncProblem`). It never acts on an idle mesh or in the background.
+- `crashReport.ts` (1.1): `catchCrashes`, set in `index.js` in release builds, keeps one report as the app
+  goes down and lets it crash as usual; `useCrashReport` holds it for `features/CrashAsk.tsx`.
 - Phone and app: `identity.ts` (name, picture, About, phase), `profiles.ts` (up to five profiles
   and circle mapping), `profileSync.ts`, `onboardingDraft.ts`, `appearance.ts`, `gems.ts`,
   `device.ts` (time zone, locale), `celebrate.ts`, `walkthroughs.ts` (spec F10: walkthroughs

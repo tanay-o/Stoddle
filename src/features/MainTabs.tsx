@@ -9,6 +9,7 @@ import { EventsNavigator } from './events/EventsNavigator';
 import { LogNavigator } from './log/LogNavigator';
 import { MeNavigator } from './me/MeNavigator';
 import { MessagesNavigator } from './messages/MessagesNavigator';
+import { CrashAsk } from './CrashAsk';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
 import { LogPage } from './log/LogPage';
@@ -160,6 +161,7 @@ export function MainTabs() {
         </WalkthroughWait.Provider>
       </WalkthroughTargetsProvider>
       <ProfileSheet />
+      <CrashAsk wait={walkthroughWait} />
     </DialPageGemsProvider>
   );
 }

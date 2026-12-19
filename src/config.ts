@@ -10,3 +10,10 @@ export const SOURCE_URL = 'https://github.com/tanay-o/Stoddle';
  * only block. Never a personal address: this one is forwarded by Cloudflare Email Routing.
  */
 export const REPORT_EMAIL: string | null = 'report@getdankat.com';
+/** Where Send feedback and a crash report are addressed, apart from reports about people. */
+export const FEEDBACK_EMAIL = 'feedback@getdankat.com';
+/**
+ * Whether what someone writes on Stoddle's Google Play page is public. False during the closed
+ * test. Turn it on for the build meant for everyone (docs/RELEASING.md): it can't change later.
+ */
+export const PLAY_REVIEWS_PUBLIC: boolean = false;

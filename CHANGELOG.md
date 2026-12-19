@@ -5,6 +5,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Send feedback** (Settings → General): write to us by email, on Google Play (Android) or on GitHub. Each opens another app, and nothing goes until you send it there.
+- **Crash reports you choose to send.** If Stoddle closes unexpectedly, it asks once at the next launch. You see the whole report first, without addresses, file paths or quoted words, and it is deleted whatever you answer.
 - **A calendar of the days you read** (user's request): on your profile, with your streak beside the month. Tap a day to see what you read, and swipe for earlier months. Your current reads are under it, with how far you are in each.
 - **Any emoji as your picture** (user's request): tap + beside the ten in Picture and choose one from your keyboard. The ten are now drawn at one size. Friends on an older version see your initials.
 - **Remove the demo** (user's request): Settings has one button that adds the whole demo, with a bar showing how far it is, and then removes it. Demo books you've used stay, without the made-up reading. Under it, one button adds and removes Stoddle picks.
@@ -19,13 +21,14 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
 ### Changed
+- **Dialogs at the bottom are easier to read** (user's request): a larger title and message, set apart from each other, with more room round them.
 - **Your profile has a new layout** (user's request): a smaller picture beside your name, and an edit button on it for your default profile, What others see and Friends.
 - **No profile photos** (user's decision): your picture is an emoji or your initials. If you had a photo, your profile goes back to one of those and the photo is deleted from the phone. You can still photograph a book's cover.
 - **Shelf is tidier** (user's request): each shelf's heading has a small coloured icon of its own, Reading now stands out as the main shelf with the others a little smaller under it, and it takes less room.
 - **The dial's label is clear of your thumb** (user's request): while you hold the dial, the name of what you're pointing at shows above all the gems. On a tab's own gem, such as Scan a book, it shows the tab's name too.
 - **The book scanner tells you what it sees**: a box under the camera says whether it is looking, can't read the barcode yet, has the ISBN, is finding your book, or what went wrong and what to do. The mist behind the dial takes the same colour. Tap to focus, turn on the light, and tap Type it in whenever you like. If Open Library can't be reached you can try again without scanning twice.
 - **New fonts** (1.1, user's request): all text is set in Vollkorn, a warm book serif, a little larger than before. The onboarding titles and the name under Log's logo are in Young Serif instead of blackletter.
-- The logo appears above "You're in." at the end of onboarding.
+- The logo appears in the centre of the page, above "You're in.", at the end of onboarding.
 
 ### Fixed
 - **The demo keeps your yearly goal**: adding it used to change the goal to 24.

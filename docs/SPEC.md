@@ -448,7 +448,7 @@ All are local: raised or scheduled by the phone itself. No push service and no i
 
 ### 1.1 (user's decisions 2026-12-18)
 
-F11 to F16 are 1.1. How they are built, in what order, and what is still open is in `docs/PLAN-1.1.md`.
+F11 to F17 are 1.1. How they are built, in what order, and what is still open is in `docs/PLAN-1.1.md`.
 
 ### F11. Circle books from your shelf (1.1)
 
@@ -484,6 +484,12 @@ F11 to F16 are 1.1. How they are built, in what order, and what is still open is
 - [x] The streak counts days in a row with reading: 1 the first day, 2 if you read the next.
 - [x] Your picture can be any one emoji, not only the ten.
 - [x] No profile photos: a picture is your initials or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
+
+### F17. Send feedback and crash reports (1.1)
+
+- [x] Settings → General → Send feedback, also found by Settings search: Google Play (Android only, saying whether what you write there is public), Email (a draft with the app, phone and system versions at the foot) and GitHub (the public issues page). Each opens another app; the app sends nothing. With no mail app, an alert shows the address and can copy it.
+- [x] After a crash in the app's JavaScript (release builds), one report is kept on the phone and the app then crashes as usual. The next launch asks once, with See Report and Not Now, never during onboarding and only after the launch animation and any walkthrough.
+- [x] See Report shows the whole report before anything else: Email Report opens it as a draft, Don't Send closes it. It holds no addresses, emails, file paths or quoted words, at most 1,500 characters, and is deleted whatever the answer. Reset this phone deletes it and exports never hold it.
 
 ## Stats engine
 

@@ -620,6 +620,8 @@ function buildType(f: FontFaces) {
     coverTitle: book(f.semiBold, 13, 15),
     /** The day number on a date tile. */
     tileDay: { ...book(f.semiBold, 24, 24), ...tabular },
+    /** What a sheet from the bottom asks or explains, over its actions. */
+    sheetMessage: book(f.regular, 16, 23),
     /** A sheet action, as in an iOS action sheet. */
     action: book(f.regular, 21, 25),
     /** An onboarding title. */
