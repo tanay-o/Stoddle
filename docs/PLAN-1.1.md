@@ -179,7 +179,7 @@ Rebuild `MeScreen.tsx` in this order:
 
 **What the reader sees:** a **Send feedback** page under Settings → General, also found by Settings search ("feedback", "bug", "problem", "crash", "contact").
 1. **Google Play** (Android only): "Your feedback goes to Stoddle's maker." Opens Stoddle's page in the Play Store. During the closed test, what testers write there is private. Once the app is public, reviews are public and the line under the row says so.
-2. **Email**: opens a draft in the reader's mail app with the app version and build, phone model and system version at the foot. With no mail app, an alert shows the address, with **Copy**.
+2. **Email**: opens a draft to `feedback@getdankat.com` (`FEEDBACK_EMAIL` in `src/config.ts`) in the reader's mail app with the app version and build, phone model and system version at the foot. With no mail app, an alert shows the address, with **Copy**.
 3. **GitHub**: opens the repository's issues page. "Public, needs a GitHub account."
 
 iPhone shows Email and GitHub. TestFlight already has its own feedback for testers, with screenshots.
@@ -203,7 +203,7 @@ iPhone shows Email and GitHub. TestFlight already has its own feedback for teste
 **Rules to change with it:** `CLAUDE.md` ("Handed to another app"), `PRIVACY.md`, About's "What leaves your phone", `SUPPORT.md`, and a new F17 in `docs/SPEC.md`. In each: the app sends nothing itself, and a crash report stays on the phone unless the reader emails it.
 
 **Only the user can do these**
-- Make `feedback@getdankat.com` in Cloudflare Email Routing, so feedback stays apart from reports about people.
+- Done 2026-12-19: `feedback@getdankat.com` exists, so feedback stays apart from reports about people. Still to check: a test email sent to it arrives.
 - In Play Console, put that address in the closed test's feedback field. Testers see it on the opt-in page. This works now, without a new build.
 
 **Tests:** the draft's text and encoding; cleaning addresses, emails, paths and quoted titles; the length limit; the earlier handler is called even when saving fails; asked once only, and never during onboarding.
