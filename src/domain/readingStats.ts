@@ -356,6 +356,16 @@ export function bookStory(
   };
 }
 
+/** The place in `list` of the sitting that ended closest to a moment. */
+export function nearestSitting(list: Sitting[], at: number): number {
+  let best = 0;
+  list.forEach((sitting, i) => {
+    if (Math.abs(sitting.endedAt - at) < Math.abs(list[best]!.endedAt - at))
+      best = i;
+  });
+  return best;
+}
+
 export interface StoryAxis {
   from: number;
   to: number;

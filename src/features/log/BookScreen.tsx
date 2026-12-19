@@ -119,6 +119,7 @@ import { CoverTiles } from './CoverTiles';
 import { EditionCarousel } from './EditionCarousel';
 import { CARD } from './LockedCard';
 import { SessionHistory } from './SessionHistory';
+import { BookStoryCard } from './BookStory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
@@ -194,6 +195,7 @@ export function BookScreen({ route, navigation }: Props) {
   const lookupsNever = useAppearance(state => state.internet === 'never');
   const details = useLibrary(state => state.details[id]);
   const sessions = useLibrary(state => state.sessions);
+  const reads = useLibrary(state => state.reads);
   const links = useLibrary(state => state.links);
   const circles = useCircles(state => state.circles);
   const hasEditions = useUnlocks(state => !!state.editions[id]);
@@ -541,6 +543,16 @@ export function BookScreen({ route, navigation }: Props) {
     [book, sessions, timeZone],
   );
 
+  /** This book's sessions with their notes, which `sessionsOf` leaves out. */
+  const ownSessions = useMemo(
+    () => sessions.filter(session => session.bookId === id),
+    [sessions, id],
+  );
+  const ownReads = useMemo(
+    () => reads.filter(read => read.bookId === id),
+    [reads, id],
+  );
+
   // The book's gems rest round the dial: + to log, Edit and Move. Their rims take
   // the main colours of the cover in the middle; cloth gives its binding. They go as it closes.
   const bookBinding = book ? book.binding ?? bindingForTitle(book.title) : null;
@@ -713,9 +725,6 @@ export function BookScreen({ route, navigation }: Props) {
     Date.now(),
     timeZone,
   );
-
-  /** This book's sessions with their notes, which `sessionsOf` leaves out. */
-  const ownSessions = sessions.filter(session => session.bookId === book.id);
 
   const coverEl = (
     <BookCover
@@ -919,6 +928,12 @@ export function BookScreen({ route, navigation }: Props) {
               always
             />
           </BookDetails>
+          <BookStoryCard
+            book={book}
+            sessions={ownSessions}
+            reads={ownReads}
+            timeZone={timeZone}
+          />
           {book.status === 'reading' || ownSessions.length > 0 ? (
             <BookStatsGrid stats={stats} />
           ) : null}

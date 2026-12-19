@@ -7,6 +7,7 @@ import {
   busiestHours,
   depth,
   finishRange,
+  nearestSitting,
   rhythmDays,
   rhythmHours,
   sittings,
@@ -496,5 +497,20 @@ describe('storyAxis', () => {
     const one = [{ at: NOW, page: 1 }];
     const axis = storyAxis(one, 'finished', null, NOW, TZ);
     expect(axis.to - axis.from).toBeGreaterThanOrEqual(MIN);
+  });
+});
+
+describe('nearestSitting', () => {
+  const list = sittings([10, 12, 15].map(d => timed(0, 9, 30, at(d))));
+
+  it('finds the sitting that ended closest to a moment', () => {
+    expect(nearestSitting(list, at(10, 20))).toBe(0);
+    expect(nearestSitting(list, at(13))).toBe(1);
+    expect(nearestSitting(list, at(14))).toBe(2);
+  });
+
+  it('gives the first or last one past either end', () => {
+    expect(nearestSitting(list, at(1))).toBe(0);
+    expect(nearestSitting(list, at(30))).toBe(2);
   });
 });
