@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, AppState, Text } from 'react-native';
 import {
   act,
   fireEvent,
@@ -279,19 +279,45 @@ test('going to a tab with nothing typed closes the page', async () => {
   await waitFor(() => expect(useLogPage.getState().open).toBeNull());
 });
 
-test('the timer keeps running while the page is away, and Cancel ends it', async () => {
+test('locked on the logging page for 40 minutes, the timer has counted them all', async () => {
+  const start = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
   await renderPage();
   await act(() => openLogFor('b1'));
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Start reading' })),
   );
   const started = useLog.getState().timer;
-  expect(started?.runningSince).not.toBeNull();
-  await goToTab();
-  expect(useLogPage.getState().minimized).toBe(true);
+  // The phone locks: the app goes to the background and nothing ticks until it is back.
+  const listeners = jest
+    .mocked(AppState.addEventListener)
+    .mock.calls.map(([, listener]) => listener);
+  await act(() => listeners.forEach(tell => tell('background')));
+  clock.mockReturnValue(start + 40 * 60_000);
+  await act(() => listeners.forEach(tell => tell('active')));
   expect(useLog.getState().timer).toEqual(started);
+  await waitFor(
+    () =>
+      expect(
+        screen.getByLabelText(/^Minutes, /).props.accessibilityValue.now,
+      ).toBe(40),
+    { timeout: 3000 },
+  );
+  expect(useLog.getState().stopTimer()).toBe(40);
+  clock.mockRestore();
+});
+
+test('the timer waits while you are on another screen, runs when you are back, and Cancel ends it', async () => {
+  await renderPage();
   await act(() => openLogFor('b1'));
-  expect(useLog.getState().timer).toEqual(started);
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Start reading' })),
+  );
+  expect(useLog.getState().timer?.runningSince).not.toBeNull();
+  await goToTab();
+  expect(useLog.getState().timer?.runningSince).toBeNull();
+  await act(() => openLogFor('b1'));
+  expect(useLog.getState().timer?.runningSince).not.toBeNull();
   await act(() => fireEvent.press(screen.getByText('Cancel')));
   await act(() => fireEvent.press(screen.getByText('Discard Log')));
   expect(useLog.getState().timer).toBeNull();

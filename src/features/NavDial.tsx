@@ -327,7 +327,6 @@ export function NavDial({
   const logMinimized = useLogPage(s => s.minimized);
   const logHolds = useLogPage(s => s.holds);
   const timerBook = useLog(s => s.timer?.bookId ?? null);
-  const timerRunning = useLog(s => s.timer?.runningSince != null);
   const waitingBook = logOpen
     ? logMinimized && logHolds?.()
       ? logOpen.bookId
@@ -475,13 +474,11 @@ export function NavDial({
     const base = TAB_GEMS[names[index]] ?? [];
     return {
       page: base.length
-        ? {
-            gems: base.map(gem => ({
+        ? { gems: base.map(gem => ({
               ...gem,
               onPress: () => {},
               badge: badges[names[index]]?.gems?.[gem.key],
-            })),
-          }
+            })) }
         : null,
       base: true,
     };
@@ -1282,11 +1279,7 @@ export function NavDial({
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={
-              waitingBook
-                ? `Tabs. Reading session, ${
-                    timerRunning ? 'timer running' : 'waiting'
-                  }`
-                : 'Tabs'
+              waitingBook ? 'Tabs. Reading session, paused' : 'Tabs'
             }
             accessibilityValue={{ text: value }}
             accessibilityHint={

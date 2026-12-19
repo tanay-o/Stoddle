@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { elapsedMs, savedTimer } from '../../src/domain/readingTimer';
+import {
+  elapsedMs,
+  hideTimer,
+  restoreTimer,
+  showTimer,
+} from '../../src/domain/readingTimer';
 import type { ReadingTimer } from '../../src/domain/readingTimer';
 
 const MIN = 60_000;
+const running: ReadingTimer = {
+  bookId: 'b1',
+  runningSince: 0,
+  accumulatedMs: 0,
+};
 
 test('a started timer counts all the time since, however long it was out of sight', () => {
   expect(elapsedMs({ runningSince: 0, accumulatedMs: 0 }, 95 * MIN)).toBe(
@@ -31,23 +41,30 @@ test('a clock set back takes nothing away', () => {
   ).toBe(5 * MIN);
 });
 
-test('a timer saved by an older build loses what it knew about being away, not its time', () => {
-  expect(
-    savedTimer({
-      bookId: 'b1',
-      runningSince: 2 * MIN,
-      accumulatedMs: 3 * MIN,
-      awaySince: 4 * MIN,
-      awayLaunched: false,
-      seenAt: 4 * MIN,
-    } as ReadingTimer),
-  ).toEqual({ bookId: 'b1', runningSince: 2 * MIN, accumulatedMs: 3 * MIN });
-  expect(
-    savedTimer({
-      bookId: 'b1',
-      runningSince: null,
-      accumulatedMs: 3 * MIN,
-      pausedBy: 'away',
-    } as ReadingTimer),
-  ).toEqual({ bookId: 'b1', runningSince: null, accumulatedMs: 3 * MIN });
+test('leaving the page pauses, and coming back resumes', () => {
+  const hidden = hideTimer(running, 5 * MIN);
+  expect(elapsedMs(hidden, 60 * MIN)).toBe(5 * MIN);
+  const shown = showTimer(hidden, 60 * MIN);
+  expect(elapsedMs(shown, 62 * MIN)).toBe(7 * MIN);
+});
+
+test('a pause you made stays paused', () => {
+  const paused: ReadingTimer = {
+    bookId: 'b1',
+    runningSince: null,
+    accumulatedMs: MIN,
+  };
+  expect(showTimer(hideTimer(paused, 2 * MIN), 3 * MIN)).toEqual(paused);
+  expect(restoreTimer(paused, 3 * MIN)).toEqual(paused);
+});
+
+test('closed by the phone while locked, the time until launch counts, then it waits', () => {
+  const back = restoreTimer(running, 50 * MIN);
+  expect(back).toEqual({
+    bookId: 'b1',
+    runningSince: null,
+    accumulatedMs: 50 * MIN,
+    pausedBy: 'away',
+  });
+  expect(elapsedMs(showTimer(back, 60 * MIN), 61 * MIN)).toBe(51 * MIN);
 });

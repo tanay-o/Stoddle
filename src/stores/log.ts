@@ -11,7 +11,9 @@ import { putPageSet } from '../data/library';
 import { MAIN_BOOK } from '../domain/circleBooks';
 import {
   elapsedMs as timerElapsedMs,
-  savedTimer,
+  hideTimer,
+  restoreTimer,
+  showTimer,
 } from '../domain/readingTimer';
 import type { ReadingTimer } from '../domain/readingTimer';
 import type { SessionNotes } from '../domain/sessionNotes';
@@ -68,6 +70,9 @@ interface LogState {
   startTimer(bookId: string): void;
   pauseTimer(): void;
   resumeTimer(): void;
+  /** You left the Log reading page for another screen, or came back. */
+  hidden(): void;
+  shown(): void;
   /** Ends the timer and gives the minutes read, at least 1. */
   stopTimer(): number;
   /** `endedAt` defaults to now; only the demo circles back-date a session. Gives the saved session. */
@@ -123,6 +128,16 @@ function adoptLegacyTimer(): void {
   persistTimer(timer);
 }
 
+/** Applies a rule to the timer, keeping it when it changed. */
+function update(rule: (timer: ReadingTimer) => ReadingTimer): void {
+  const { timer } = useLog.getState();
+  if (!timer) return;
+  const next = rule(timer);
+  if (next === timer) return;
+  useLog.setState({ timer: next });
+  persistTimer(next);
+}
+
 export const useLog = create<LogState>()((set, get) => ({
   timer: null,
 
@@ -132,7 +147,10 @@ export const useLog = create<LogState>()((set, get) => ({
       ? (JSON.parse(raw) as Partial<ReadingTimer & LegacyTimer> | null)
       : null;
     if (saved && typeof saved.bookId === 'string') {
-      set({ timer: savedTimer(saved as ReadingTimer) });
+      const found = saved as ReadingTimer;
+      const timer = restoreTimer(found, Date.now());
+      set({ timer });
+      if (timer !== found) persistTimer(timer);
     } else if (saved && typeof saved.circleId === 'string') {
       legacy = saved as LegacyTimer;
       adoptLegacyTimer();
@@ -169,6 +187,14 @@ export const useLog = create<LogState>()((set, get) => ({
     };
     set({ timer: running });
     persistTimer(running);
+  },
+
+  hidden() {
+    update(timer => hideTimer(timer, Date.now()));
+  },
+
+  shown() {
+    update(timer => showTimer(timer, Date.now()));
   },
 
   stopTimer() {

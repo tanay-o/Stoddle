@@ -15,7 +15,8 @@ The personal library (the Shelf tab; its route is still `Log`).
   `SavedLines.tsx` quotes and notes, and `useCapped.tsx` shows three with an arrow. A page
   holding something waits minimized while the nav dial shows ⏸ (a tap returns); its fields are kept
   in `stores/logDraft.ts` so it survives the app closing. `TimerPanel.tsx` is the line about a timer
-  on another book. A started timer runs until paused, saved or discarded, page showing or not. Enter or
+  on another book. Leaving the page pauses the timer;
+  the phone locking on it doesn't. Enter or
   Add quote in Quotes keeps each quote with the book at once (`stores/quotes.ts`). After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
   `stores/howWasIt.ts`) asks how it felt and where you stopped, then any cover unlock opens.
 - **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's stats and

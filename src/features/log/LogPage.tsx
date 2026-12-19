@@ -8,7 +8,7 @@
  * to stay open while you read: the nav dial stays in reach with the page's own gems, Look up,
  * Timer, Note and Quote. A word looked up is kept in the book's words, on the page you are on.
  * Swipe the top down, go back or pick a tab, and a page holding something typed or a timer waits
- * out of view, as you left it, behind the dial's ⏸; the timer keeps running. Cancel discards it, asking
+ * out of view, as you left it, behind the dial's ⏸; the timer pauses until you are back. Cancel discards it, asking
  * first. With Reduce Motion, it fades in and out instead.
  */
 import React, {
@@ -370,7 +370,15 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   // The page's own gems on the dial, over the screen's, while it is open.
   const timer = useLog(state => state.timer);
   const timerHere = timer?.bookId === request.bookId ? timer : null;
-  const now = useNow(timerHere?.runningSince != null && !minimized);
+  const now = useNow(timerHere?.runningSince != null);
+  // Leaving the page pauses the timer, and coming back resumes it. The phone locking is not
+  // leaving: the page still shows underneath, so the timer runs on (1.1).
+  const hasTimer = timerHere != null;
+  useEffect(() => {
+    if (minimized || editingSession || !hasTimer) return;
+    useLog.getState().shown();
+    return () => useLog.getState().hidden();
+  }, [minimized, editingSession, hasTimer]);
 
   const hub = editingSession
     ? null

@@ -317,14 +317,17 @@ describe('timer', () => {
 
     useLog.setState({ timer: null });
     await log().restoreTimer();
-    // It never stopped: the time the app was closed counts too.
+    // Closed by the phone while it ran, such as when locked: that time counts, then it waits.
     expect(log().timer).toEqual({
       bookId,
-      accumulatedMs: 10 * 60_000,
-      runningSince: 1_000_000 + 30 * 60_000,
+      accumulatedMs: 15 * 60_000 + 20_000,
+      runningSince: null,
+      pausedBy: 'away',
     });
-    clock.mockReturnValue(1_000_000 + 90 * 60_000 + 20_000);
-    expect(log().stopTimer()).toBe(70);
+    clock.mockReturnValue(1_000_000 + 80 * 60_000);
+    log().shown();
+    clock.mockReturnValue(1_000_000 + 85 * 60_000);
+    expect(log().stopTimer()).toBe(20);
     expect(log().timer).toBeNull();
     clock.mockRestore();
   });
