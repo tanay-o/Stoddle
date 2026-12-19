@@ -6,7 +6,7 @@
  */
 import React, { useMemo } from 'react';
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, useWindowDimensions } from 'react-native';
 
 import {
   STATS_WEEKS,
@@ -40,12 +40,16 @@ const LENGTHS: Record<SittingLength, { name: string; range: string }> = {
   long: { name: 'Long', range: 'over 45 min' },
 };
 
+/** From this text size the two sitting tiles stack, so their words don't break. */
+const STACK_FROM = 1.6;
+
 /** Whether `hour` lies from `from` up to `to`, over midnight too. */
 const within = (hour: number, { from, to }: { from: number; to: number }) =>
   from < to ? hour >= from && hour < to : hour >= from || hour < to;
 
 export function ReadingStatsScreen() {
   const styles = useStyles();
+  const stacked = useWindowDimensions().fontScale >= STACK_FROM;
   const sessions = useLibrary(state => state.sessions);
   const { days, hours, sitting } = useMemo(() => {
     const now = Date.now();
@@ -76,6 +80,7 @@ export function ReadingStatsScreen() {
           hint="Shows after you read on three days."
         >
           <BarChart
+            firm
             summary={`Minutes read by day: ${days.minutes
               .map((minutes, day) => `${WEEKDAYS[day]} ${minutes}`)
               .join(', ')}`}
@@ -103,11 +108,15 @@ export function ReadingStatsScreen() {
         >
           <BarChart
             slim
+            firm
             summary={`Minutes read by hour: ${hours.minutes
               .map((minutes, hour) => ({ minutes, hour }))
               .filter(({ minutes }) => minutes > 0)
               .map(
-                ({ minutes, hour }) => `${formatHour(hour)} ${minutes} minutes`,
+                ({ minutes, hour }) =>
+                  `${formatHour(hour)} ${
+                    minutes === 1 ? '1 minute' : `${minutes} minutes`
+                  }`,
               )
               .join(', ')}`}
             bars={hours.minutes.map((minutes, hour) => ({
@@ -121,9 +130,17 @@ export function ReadingStatsScreen() {
       </Section>
 
       <Section title="Depth" note={TIMED}>
-        <View style={styles.row}>
-          <Figure label="Usual sitting" minutes={sitting.usual} />
-          <Figure label="Longest sitting" minutes={sitting.longest} />
+        <View style={stacked ? styles.stack : styles.row}>
+          <Figure
+            label="Usual sitting"
+            minutes={sitting.usual}
+            wide={stacked}
+          />
+          <Figure
+            label="Longest sitting"
+            minutes={sitting.longest}
+            wide={stacked}
+          />
         </View>
         <View style={styles.card}>
           <Text style={styles.label}>Pages an hour</Text>
@@ -220,14 +237,23 @@ function Card({
   );
 }
 
-function Figure({ label, minutes }: { label: string; minutes: number | null }) {
+function Figure({
+  label,
+  minutes,
+  wide,
+}: {
+  label: string;
+  minutes: number | null;
+  /** On a row of its own. */
+  wide: boolean;
+}) {
   const styles = useStyles();
   const value = minutes === null ? NOT_YET : formatMinutes(Math.round(minutes));
   return (
     <View
       accessible
       accessibilityLabel={`${label}: ${value}`}
-      style={[styles.card, styles.figure]}
+      style={[styles.card, styles.figure, !wide && styles.half]}
     >
       <Text style={styles.label}>{label}</Text>
       <Text style={minutes === null ? styles.quiet : styles.value}>
@@ -242,13 +268,15 @@ const useStyles = makeStyles((colors, type) => ({
   section: { gap: spacing.sm },
   heading: { ...type.title3, color: colors.ink },
   row: { flexDirection: 'row', gap: spacing.sm },
+  stack: { gap: spacing.sm },
   card: {
     backgroundColor: colors.leaf,
     borderRadius: radius.md,
     padding: spacing.md,
     gap: spacing.row,
   },
-  figure: { flex: 1, gap: spacing.xs },
+  figure: { gap: spacing.xs },
+  half: { flex: 1 },
   label: { ...type.caption, color: colors.faded },
   says: { ...type.headline, color: colors.ink },
   note: { ...type.footnote, color: colors.faded },

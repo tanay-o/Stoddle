@@ -47,6 +47,6 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 - Phone and app: `identity.ts` (name, picture, About, phase), `profiles.ts` (up to five profiles
   and circle mapping), `profileSync.ts`, `onboardingDraft.ts`, `appearance.ts`, `gems.ts`,
   `device.ts` (time zone, locale), `celebrate.ts`, `walkthroughs.ts` (spec F10: walkthroughs
-  seen, milestones reached, Show tips, the one showing; per phone, cleared by Reset this phone), `demo.ts` (the demo; since 1.0.0 also `addDemoMessages`, once per phone), `debug.ts`.
+  seen, milestones reached, Show tips, the one showing; per phone, cleared by Reset this phone), `demo.ts` (the demo; since 1.0.0 also `addDemoMessages`, once per phone, and since 1.1 a book with timed reading for Reading stats), `debug.ts`.
 
 Tests are in `__tests__/stores/`.

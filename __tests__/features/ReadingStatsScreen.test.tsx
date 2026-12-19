@@ -84,3 +84,15 @@ test('typed sessions fill the days but not the hours or Depth', async () => {
   expect(screen.queryByLabelText(/^Minutes read by hour/)).toBeNull();
   expect(screen.getByLabelText('Usual sitting: Not enough yet')).toBeTruthy();
 });
+
+test('one minute is spoken as one', async () => {
+  // One of the three starts at 21:59.
+  await show([
+    session(9, 11, ended(7, 22) + 10 * 60_000),
+    session(9, 10, ended(14, 22) + 10 * 60_000),
+    session(9, 10, ended(21, 22) + 10 * 60_000),
+  ]);
+  expect(
+    screen.getAllByLabelText(/^Minutes read by hour: .* 1 minute, /).length,
+  ).toBeGreaterThan(0);
+});

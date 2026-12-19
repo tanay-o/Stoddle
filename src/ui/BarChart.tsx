@@ -22,11 +22,14 @@ export function BarChart({
   bars,
   summary,
   slim = false,
+  firm = false,
 }: {
   bars: Bar[];
   summary: string;
   /** Many bars, such as the 24 hours: closer together, with no number on top. */
   slim?: boolean;
+  /** Quieter bars in a tone that stands clear of the card, for a chart whose shape matters. */
+  firm?: boolean;
 }) {
   const styles = useStyles();
   const max = Math.max(...bars.map(b => b.minutes), 1);
@@ -56,7 +59,11 @@ export function BarChart({
                   styles.bar,
                   slim && styles.slimBar,
                   { height },
-                  bar.strong ? styles.strongBar : styles.quietBar,
+                  bar.strong
+                    ? styles.strongBar
+                    : firm && bar.minutes > 0
+                      ? styles.firmBar
+                      : styles.quietBar,
                 ]}
               />
             </View>
@@ -94,6 +101,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   bar: { borderRadius: spacing.xs, alignSelf: 'stretch' },
   slimBar: { borderRadius: 2 },
   quietBar: { backgroundColor: colors.rule },
+  firmBar: { backgroundColor: colors.faint },
   strongBar: { backgroundColor: colors.buckram },
   value: {
     ...type.caption,

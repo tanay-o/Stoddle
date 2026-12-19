@@ -3,7 +3,7 @@
  * The book view: one library book on its own. It opens over Log by growing the cover you tapped
  * out of its place on the shelf into a large cover, while the page fades in behind it, and goes
  * back the same way. The large cover tilts under a finger; a tap shows it on its own, full size
- * (`CoverDisplay`). Under it: the title, a closed Book details row, the book's stats and the Words,
+ * (`CoverDisplay`). Under it: the title, a closed Book details row, the book's story and stats, and the Words,
  * Quotes, Notes and Cover tabs, with nothing below them. The book's gems (+, Edit, Move) rest round the nav dial. A book without its details or editions list
  * fetches both the first time it opens this launch, as the Internet setting allows.
  */

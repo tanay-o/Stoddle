@@ -107,7 +107,8 @@ test('says when you may finish', async () => {
   // 70 pages in the last week, 35 the one before: 295 left is 30 to 59 days.
   expect(
     screen.getByText(
-      `You may finish between ${formatDate('2027-01-15')} and ${formatDate(
+      // One year, said once.
+      `You may finish between ${formatDate('2027-01-15', false)} and ${formatDate(
         '2027-02-13',
       )}.`,
     ),

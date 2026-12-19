@@ -62,7 +62,10 @@ function sittingLine(sitting: Sitting, timeZone: string): string {
 function finishLine({ from, to, openEnded }: FinishRange): string {
   if (openEnded) return `You may finish on ${formatDate(from)} or later.`;
   if (from === to) return `You may finish around ${formatDate(from)}.`;
-  return `You may finish between ${formatDate(from)} and ${formatDate(to)}.`;
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  return `You may finish between ${formatDate(from, !sameYear)} and ${formatDate(
+    to,
+  )}.`;
 }
 
 export function BookStoryCard({
@@ -379,7 +382,7 @@ const useStyles = makeStyles((colors, type) => ({
   days: { flexDirection: 'row', justifyContent: 'space-between' },
   today: { position: 'absolute', width: TODAY_WIDTH },
   centred: { textAlign: 'center' },
-  told: { gap: spacing.xs },
+  told: { gap: spacing.xs, marginTop: spacing.xs },
   sitting: { ...type.subhead, color: colors.ink },
   quote: { ...type.bodySerif, color: colors.ink },
   quiet: { ...type.subhead, color: colors.faded },

@@ -17,7 +17,7 @@ The personal library (the Shelf tab; its route is still `Log`).
   in `stores/logDraft.ts` so it survives the app closing. `TimerPanel.tsx` is the line about a timer
   on another book. After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
   `stores/howWasIt.ts`) asks how it felt and where you stopped, then any cover unlock opens.
-- **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's stats and
+- **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's story (`BookStory.tsx`, 1.1), its stats and
   `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the editions carousel
   (`EditionCarousel.tsx`) shows covers you own on the left, the worn one in the middle and one
   sealed pull card (`PullCard.tsx`) while locked editions' covers are on the phone, else the dotted
