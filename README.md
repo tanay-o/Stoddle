@@ -73,7 +73,7 @@ Almost everything stays on your phone. Here is everything that doesn't:
 | A word you're looking up | Your browser | Only when you tap **Search the web** |
 | Your own reading, as a file | Wherever you save it | Only when you tap **Export your data** |
 
-Profile photos never leave your phone. There are no analytics, no ads, no crash reports and no push service, and Stoddle's data is kept out of iCloud and Google backups. The full policy is in [PRIVACY.md](PRIVACY.md).
+There are no analytics, no ads, no crash reports and no push service, and Stoddle's data is kept out of iCloud and Google backups. The full policy is in [PRIVACY.md](PRIVACY.md).
 
 ## Build it yourself
 

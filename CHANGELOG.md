@@ -17,6 +17,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
 ### Changed
+- **No profile photos** (user's decision): your picture is an emoji or your initials. If you had a photo, your profile goes back to one of those and the photo is deleted from the phone. You can still photograph a book's cover.
 - **Shelf is tidier** (user's request): each shelf's heading has a small coloured icon of its own, Reading now stands out as the main shelf with the others a little smaller under it, and it takes less room.
 - **The dial's label is clear of your thumb** (user's request): while you hold the dial, the name of what you're pointing at shows above all the gems. On a tab's own gem, such as Scan a book, it shows the tab's name too.
 - **The book scanner tells you what it sees**: a box under the camera says whether it is looking, can't read the barcode yet, has the ISBN, is finding your book, or what went wrong and what to do. The mist behind the dial takes the same colour. Tap to focus, turn on the light, and tap Type it in whenever you like. If Open Library can't be reached you can try again without scanning twice.

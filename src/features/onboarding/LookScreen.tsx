@@ -14,7 +14,6 @@ import { Avatar } from '../../ui/Avatar';
 import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
 import { bindings, makeStyles, sizes, spacing, useColors } from '../../ui/theme';
-import { choosePhoto } from '../photoPicker';
 import type { OnboardingParams } from './OnboardingNavigator';
 import { StepLayout } from './StepLayout';
 
@@ -36,23 +35,17 @@ export function LookScreen({ navigation }: Props) {
     patch({
       symbol,
       colour,
-      picture: draft.picture === 'photo' ? 'photo' : symbol ? 'symbol' : 'initials',
+      picture: symbol ? 'symbol' : 'initials',
     });
   }
 
-  async function addPhoto() {
-    const photo = await choosePhoto('library').catch(() => null);
-    if (photo) patch({ photo, picture: 'photo' });
-  }
-
   const look = { symbol: draft.symbol, colour: draft.colour };
-  const showingPhoto = draft.picture === 'photo' && draft.photo !== null;
 
   return (
     <StepLayout step={2} title="Pick a look." onNext={next} onSkip={next}>
       <View style={styles.preview}>
         <Animated.View
-          key={`${draft.symbol}|${draft.colour}|${showingPhoto}`}
+          key={`${draft.symbol}|${draft.colour}`}
           entering={reduced ? undefined : ZoomIn.springify()}
         >
           <Avatar
@@ -60,7 +53,6 @@ export function LookScreen({ navigation }: Props) {
             seed={draft.handle}
             size={sizes.avatarHero}
             look={look}
-            photo={showingPhoto ? draft.photo : null}
           />
         </Animated.View>
       </View>
@@ -125,11 +117,6 @@ export function LookScreen({ navigation }: Props) {
           </Pressable>
         ))}
       </View>
-
-      <Pressable accessibilityRole="button" onPress={() => addPhoto()} hitSlop={spacing.sm}>
-        <Text style={styles.link}>{showingPhoto ? 'Change photo' : 'Use a photo'}</Text>
-      </Pressable>
-      <Text style={styles.note}>Your photo stays on this phone.</Text>
     </StepLayout>
   );
 }
@@ -158,5 +145,4 @@ const useStyles = makeStyles((colors, type) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  note: { ...type.footnote, color: colors.faded, marginTop: -spacing.sm },
 }));

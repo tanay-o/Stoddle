@@ -80,7 +80,6 @@ beforeEach(() => {
   useProfiles.setState({
     profiles: [myProfile()],
     activeId: 'p1',
-    photos: {},
     versions: {},
     loaded: true,
     dismissed: [],
@@ -156,7 +155,9 @@ test('Message opens a conversation with them and closes', async () => {
   await render(<ProfileSheet />);
   await act(async () => openProfile('off1anna', 'c1'));
   await fireEvent.press(screen.getByRole('button', { name: 'Message' }));
-  expect(goTo).toHaveBeenCalledWith('Messages', 'Direct', { address: 'off1anna' });
+  expect(goTo).toHaveBeenCalledWith('Messages', 'Direct', {
+    address: 'off1anna',
+  });
 });
 
 test('shows @handle, In common, Reads, Also known as with until date, and hides empty sections', async () => {
@@ -185,7 +186,14 @@ test('shows @handle, In common, Reads, Also known as with until date, and hides 
       members: [
         {
           ...state.members[0],
-          card: annaCard({ genres: [], formats: [], pace: null, languages: [], interests: [], favourites: [] }),
+          card: annaCard({
+            genres: [],
+            formats: [],
+            pace: null,
+            languages: [],
+            interests: [],
+            favourites: [],
+          }),
         },
       ],
     }));

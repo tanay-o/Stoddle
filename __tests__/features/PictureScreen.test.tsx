@@ -3,15 +3,11 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { PictureScreen } from '../../src/features/me/PictureScreen';
-import { choosePhoto } from '../../src/features/photoPicker';
 import { changeMyProfile } from '../../src/stores/circles';
 import { useIdentity } from '../../src/stores/identity';
 
 jest.mock('../../src/stores/circles', () => ({
   changeMyProfile: jest.fn(async () => {}),
-}));
-jest.mock('../../src/features/photoPicker', () => ({
-  choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,AAAA'),
 }));
 jest.mock('react-native-vision-camera', () => ({
   useCameraPermission: () => ({
@@ -26,7 +22,6 @@ jest.mock(
 );
 
 const save = changeMyProfile as jest.Mock;
-const pick = choosePhoto as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -36,7 +31,6 @@ beforeEach(() => {
     picture: 'initials',
     symbol: null,
     colour: null,
-    photo: null,
   } as never);
 });
 
@@ -47,10 +41,9 @@ async function renderPicture() {
 test('the screen says who sees what', async () => {
   await renderPicture();
   expect(
-    screen.getByText(
-      'Your circles see your emoji. Your photo stays on this phone.',
-    ),
+    screen.getByText('Your circles see your emoji, or your initials.'),
   ).toBeTruthy();
+  expect(screen.queryByText(/photo/i)).toBeNull();
 });
 
 test('a symbol and a colour are saved through changeMyProfile', async () => {
@@ -75,22 +68,6 @@ test('Initials clears the symbol and keeps the colour', async () => {
   });
 });
 
-test('a photo from the library becomes the picture on this phone', async () => {
-  await renderPicture();
-  await act(() => fireEvent.press(screen.getByText('Choose a photo')));
-  expect(pick).toHaveBeenCalledWith('library');
-  expect(save).toHaveBeenLastCalledWith({
-    photo: 'data:image/jpeg;base64,AAAA',
-    picture: 'photo',
-  });
-});
-
-test('taking a photo uses the camera', async () => {
-  await renderPicture();
-  await act(() => fireEvent.press(screen.getByText('Take a photo')));
-  expect(pick).toHaveBeenCalledWith('camera');
-});
-
 test('a failed save says so on the screen, without the raw error', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   save.mockRejectedValueOnce(new Error('Disk full'));
@@ -111,7 +88,6 @@ const placed = () => {
   return {
     failure: at('Unable to save your picture. Try again.'),
     colour: at('"Colour"'.slice(1, -1)),
-    lastPhotoRow: at('Take a photo'),
   };
 };
 
@@ -120,40 +96,13 @@ test('a failure shows in the section that was tapped, not off screen', async () 
   save.mockRejectedValueOnce(new Error('Disk full'));
   await renderPicture();
   await act(async () => {
-    fireEvent.press(screen.getByText('Choose a photo'));
+    fireEvent.press(screen.getByLabelText('Moon'));
   });
-  expect(placed().failure).toBeGreaterThan(placed().lastPhotoRow);
+  expect(placed().failure).toBeLessThan(placed().colour);
 
   save.mockRejectedValueOnce(new Error('Disk full'));
   await act(async () => {
     fireEvent.press(screen.getByLabelText('Moss'));
   });
   expect(placed().failure).toBeGreaterThan(placed().colour);
-  expect(placed().failure).toBeLessThan(placed().lastPhotoRow);
-});
-
-test('a cancelled pick saves nothing', async () => {
-  pick.mockResolvedValueOnce(null);
-  await renderPicture();
-  await act(() => fireEvent.press(screen.getByText('Choose a photo')));
-  expect(save).not.toHaveBeenCalled();
-});
-
-test('with a photo, it can be hidden or removed', async () => {
-  useIdentity.setState({
-    photo: 'data:image/jpeg;base64,AAAA',
-    picture: 'photo',
-    symbol: 'moon',
-  });
-  await renderPicture();
-  await act(() =>
-    fireEvent(screen.getByLabelText('Show my photo'), 'valueChange', false),
-  );
-  expect(save).toHaveBeenLastCalledWith({ picture: 'symbol' });
-  await act(() => fireEvent.press(screen.getByText('Remove photo')));
-  expect(save).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    fireEvent.press(screen.getByText('Remove Photo'));
-  });
-  expect(save).toHaveBeenLastCalledWith({ photo: null, picture: 'symbol' });
 });

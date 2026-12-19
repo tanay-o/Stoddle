@@ -233,11 +233,10 @@ export async function changeMyProfile(patch: {
   about?: string;
   look?: ProfileLook;
   picture?: PictureKind;
-  photo?: string | null;
 }): Promise<void> {
   const identity = useIdentity.getState();
   // Choosing a symbol with the picture still on initials switches it to the symbol, and clearing
-  // the symbol while it is the picture goes back to initials. A photo stays the picture either way.
+  // the symbol while it is the picture goes back to initials.
   const picture =
     patch.picture ??
     (patch.look?.symbol && identity.picture === 'initials'

@@ -38,12 +38,14 @@ const TEXT_MAX = 120;
 const TAG_MAX = 30;
 const TAGS_MAX = 20;
 
-export function shareCard(p: ReaderProfile, versions: PastVersion[]): ShareCard {
+export function shareCard(
+  p: ReaderProfile,
+  versions: PastVersion[],
+): ShareCard {
   const on = p.shares;
   return {
     name: p.name,
     handle: p.handle,
-    // As before 0.10.0: the photo stays here, so others see the symbol (or initials).
     symbol: p.symbol,
     colour: p.colour,
     about: on.about && p.about !== '' ? p.about : null,

@@ -2,7 +2,7 @@
 /**
  * Me (0.10.0, at the user's request, after StoryGraph's profile): your page as a reader. The gear
  * at the top right opens Settings (`SettingsScreen`). Your picture sits large in the middle in a
- * circle (initials, a symbol or a photo kept on this phone; a tap changes it, the QR badge shows
+ * circle (initials or your emoji; a tap changes it, the QR badge shows
  * your code). Under it your name, which you edit right there, your About line and your Bloom. Then
  * three numbers (books, finished this year, reading now), which open Reading stats (1.1), the shelf wheel of your piles and lists
  * (`ListWheel`), your reading in your circle when you have one, and what your reading says: pages
@@ -80,10 +80,8 @@ export function MeScreen({ navigation }: Props) {
   const name = useIdentity(state => state.name);
   const address = useIdentity(state => state.address);
   const about = useIdentity(state => state.about);
-  const picture = useIdentity(state => state.picture);
   const symbol = useIdentity(state => state.symbol);
   const colour = useIdentity(state => state.colour);
-  const photo = useIdentity(state => state.photo);
   const bloom = useBloom(state => state.balance);
   const books = useLibrary(state => state.books);
   const reads = useLibrary(state => state.reads);
@@ -251,7 +249,6 @@ export function MeScreen({ navigation }: Props) {
             seed={address ?? name ?? ''}
             size={ME_AVATAR}
             look={{ symbol, colour }}
-            photo={picture === 'photo' ? photo : null}
           />
         </Pressable>
         <Pressable

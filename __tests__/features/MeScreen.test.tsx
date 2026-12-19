@@ -38,7 +38,6 @@ beforeEach(() => {
     picture: 'initials',
     symbol: null,
     colour: null,
-    photo: null,
   } as never);
   useBloom.setState({ balance: 145, loaded: true });
   useAppearance.setState({ internet: 'ask' });
@@ -231,23 +230,11 @@ test('with no About, the line invites you to add one', async () => {
   expect(screen.getByText('Add a line about you')).toBeTruthy();
 });
 
-test('the card shows my symbol, or my photo on this phone', async () => {
+test('the card shows my emoji', async () => {
   useIdentity.setState({ symbol: 'moon', colour: 'moss', picture: 'symbol' });
   await renderMe();
   expect(
     screen.getByTestId('avatar-symbol-moon', { includeHiddenElements: true }),
-  ).toBeTruthy();
-});
-
-test('with a photo as the picture, the card shows the photo', async () => {
-  useIdentity.setState({
-    symbol: 'moon',
-    picture: 'photo',
-    photo: 'data:image/jpeg;base64,AAAA',
-  });
-  await renderMe();
-  expect(
-    screen.getByTestId('avatar-photo', { includeHiddenElements: true }),
   ).toBeTruthy();
 });
 

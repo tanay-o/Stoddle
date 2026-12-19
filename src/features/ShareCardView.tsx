@@ -17,8 +17,6 @@ interface Props {
   card: ShareCard;
   /** For the avatar's colour when the card has none. */
   seed: string;
-  /** Your own photo, shown only on your own phone. */
-  photo?: string | null;
   /** Highlighted as "In common". */
   common?: string[];
   aboutTestID?: string;
@@ -32,7 +30,7 @@ function untilDate(at: number): string {
   });
 }
 
-export function ShareCardView({ card, seed, photo, common = [], aboutTestID }: Props) {
+export function ShareCardView({ card, seed, common = [], aboutTestID }: Props) {
   const styles = useStyles();
   const reduced = useReducedMotion();
   const layout = reduced ? undefined : LinearTransition.duration(duration.standard);
@@ -50,7 +48,6 @@ export function ShareCardView({ card, seed, photo, common = [], aboutTestID }: P
           seed={seed}
           size={sizes.avatarLarge}
           look={{ symbol: card.symbol, colour: card.colour }}
-          photo={photo}
         />
         <View style={styles.names}>
           <Text style={styles.name}>{card.name}</Text>

@@ -24,7 +24,6 @@ import {
   setVersionShown,
   updateProfile,
 } from '../data/profiles';
-import type { StoredProfile } from '../data/profiles';
 import { kvGet, kvSet } from '../data/kv';
 import type { BindingName } from '../domain/bindings';
 import {
@@ -40,14 +39,11 @@ import { services } from './services';
 
 export const KV_SUGGEST_DISMISSED = 'profile_suggest_dismissed';
 
-export type ProfilePatch = Partial<Omit<ReaderProfile, 'id' | 'createdAt'>> & {
-  photo?: string | null;
-};
+export type ProfilePatch = Partial<Omit<ReaderProfile, 'id' | 'createdAt'>>;
 
 interface ProfilesState {
   profiles: ReaderProfile[];
   activeId: string | null;
-  photos: Record<string, string | null>;
   versions: Record<string, PastVersion[]>;
   loaded: boolean;
   /** Interests whose suggested profile was dismissed on Me. */
@@ -57,7 +53,7 @@ interface ProfilesState {
   active(): ReaderProfile | null;
   setActive(id: string): Promise<void>;
   /** Inserts a whole profile (onboarding); it becomes active when it's the first. */
-  create(profile: ReaderProfile, photo: string | null): Promise<void>;
+  create(profile: ReaderProfile): Promise<void>;
   /** A new profile copying the active one's name, with a free colour and handle; null at five. */
   add(label: string): Promise<string | null>;
   /** A new name or colour keeps the old one as a past version. */
@@ -77,17 +73,10 @@ interface ProfilesState {
 const EMPTY = {
   profiles: [] as ReaderProfile[],
   activeId: null as string | null,
-  photos: {} as Record<string, string | null>,
   versions: {} as Record<string, PastVersion[]>,
   loaded: false,
   dismissed: [] as string[],
 };
-
-function strip(stored: StoredProfile): ReaderProfile {
-  const profile: ReaderProfile & { photo?: string | null } = { ...stored };
-  delete profile.photo;
-  return profile;
-}
 
 export const useProfiles = create<ProfilesState>()((set, get) => ({
   ...EMPTY,
@@ -95,12 +84,8 @@ export const useProfiles = create<ProfilesState>()((set, get) => ({
   async load() {
     const db = await services().db;
     const stored = await listProfiles(db);
-    const photos: Record<string, string | null> = {};
     const versions: Record<string, PastVersion[]> = {};
-    for (const p of stored) {
-      photos[p.id] = p.photo;
-      versions[p.id] = await listVersions(db, p.id);
-    }
+    for (const p of stored) versions[p.id] = await listVersions(db, p.id);
     const saved = await activeProfileId(db);
     const activeId = stored.some(p => p.id === saved)
       ? saved
@@ -115,8 +100,7 @@ export const useProfiles = create<ProfilesState>()((set, get) => ({
       dismissed = [];
     }
     set({
-      profiles: stored.map(strip),
-      photos,
+      profiles: stored,
       versions,
       activeId,
       dismissed,
@@ -145,9 +129,9 @@ export const useProfiles = create<ProfilesState>()((set, get) => ({
     set({ activeId: id });
   },
 
-  async create(profile, photo) {
+  async create(profile) {
     const db = await services().db;
-    await insertProfile(db, profile, photo);
+    await insertProfile(db, profile);
     if (get().profiles.length === 0) await setActiveProfileId(db, profile.id);
     await get().load();
   },
@@ -171,7 +155,7 @@ export const useProfiles = create<ProfilesState>()((set, get) => ({
       shares: { ...DEFAULT_SHARES },
       createdAt: Date.now(),
     };
-    await insertProfile(await services().db, profile, null);
+    await insertProfile(await services().db, profile);
     await get().load();
     return profile.id;
   },
@@ -180,8 +164,7 @@ export const useProfiles = create<ProfilesState>()((set, get) => ({
     const current = get().profiles.find(p => p.id === id);
     if (!current) return;
     const db = await services().db;
-    const { photo, ...fields } = patch;
-    const next: ReaderProfile = { ...current, ...fields, id };
+    const next: ReaderProfile = { ...current, ...patch, id };
     if (next.colour !== current.colour) {
       const taken = get()
         .profiles.filter(p => p.id !== id)
@@ -195,12 +178,10 @@ export const useProfiles = create<ProfilesState>()((set, get) => ({
         until: Date.now(),
         shown: false,
       });
-    await updateProfile(db, next, photo);
+    await updateProfile(db, next);
     const versions = await listVersions(db, id);
     set(state => ({
       profiles: state.profiles.map(p => (p.id === id ? next : p)),
-      photos:
-        photo !== undefined ? { ...state.photos, [id]: photo } : state.photos,
       versions: { ...state.versions, [id]: versions },
     }));
   },

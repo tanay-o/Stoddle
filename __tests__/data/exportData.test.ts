@@ -133,7 +133,7 @@ async function filledPhone() {
     },
   ]);
   await kvSet(db, 'reading.goal', '12');
-  await insertProfile(db, profile, null);
+  await insertProfile(db, profile);
   return db;
 }
 
@@ -206,7 +206,7 @@ async function resetPhone() {
   );
   if (!read.ok) throw new Error(read.error);
   const to = await migratedMemoryDb();
-  await insertProfile(to, { ...profile, id: 'new', createdAt: 90 }, null);
+  await insertProfile(to, { ...profile, id: 'new', createdAt: 90 });
   return { to, data: read.data };
 }
 

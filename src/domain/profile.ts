@@ -71,7 +71,7 @@ export function toSymbolName(value: unknown): SymbolName | null {
   return typeof value === 'string' ? OLD_SYMBOLS[value] ?? null : null;
 }
 
-export type PictureKind = 'initials' | 'symbol' | 'photo';
+export type PictureKind = 'initials' | 'symbol';
 
 export interface ProfileLook {
   symbol: SymbolName | null;
@@ -87,7 +87,7 @@ export function isSymbolName(value: unknown): value is SymbolName {
 }
 
 export function isPictureKind(value: unknown): value is PictureKind {
-  return value === 'initials' || value === 'symbol' || value === 'photo';
+  return value === 'initials' || value === 'symbol';
 }
 
 /** Names this phone does not know (from a newer app, say) become none: the reader falls back to initials. */

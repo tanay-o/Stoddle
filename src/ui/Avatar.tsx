@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { bindingForSeed } from '../domain/bindings';
 import { EMOJI } from '../domain/profile';
@@ -13,22 +13,19 @@ const EMOJI_SCALE = 0.5;
 
 /**
  * Someone's picture, the same on every phone: their emoji on their colour, or else their
- * initials on it. The colour is theirs when they chose one, else hashed from the seed. A photo,
- * passed only for this phone's own user, wins over both.
+ * initials on it. The colour is theirs when they chose one, else hashed from the seed.
  */
 export function Avatar({
   name,
   seed,
   size = sizes.avatar,
   look,
-  photo,
   shape = 'round',
 }: {
   name: string;
   seed: string;
   size?: number;
   look?: ProfileLook;
-  photo?: string | null;
   /** 'rounded' is a rounded square: a circle's picture in Messages. */
   shape?: 'round' | 'rounded';
 }) {
@@ -39,16 +36,6 @@ export function Avatar({
     borderRadius: shape === 'rounded' ? radius.md : size / 2,
     backgroundColor: bindings[look?.colour ?? bindingForSeed(seed)].light,
   };
-  if (photo)
-    return (
-      <Image
-        testID="avatar-photo"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        source={{ uri: photo }}
-        style={round}
-      />
-    );
   return (
     <View
       testID="avatar"

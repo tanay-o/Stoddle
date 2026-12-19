@@ -233,12 +233,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
                 const next = profile.symbol === symbol ? null : symbol;
                 save({
                   symbol: next,
-                  picture:
-                    profile.picture === 'photo'
-                      ? 'photo'
-                      : next
-                      ? 'symbol'
-                      : 'initials',
+                  picture: next ? 'symbol' : 'initials',
                 });
               }}
               style={profile.symbol === symbol && styles.ringed}

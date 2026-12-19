@@ -16,7 +16,6 @@ import { SettingsPage } from './SettingsPage';
 const PICTURE_LABELS: Record<PictureKind, string> = {
   initials: 'Initials',
   symbol: 'Emoji',
-  photo: 'Photo',
 };
 
 export function ProfileSettingsScreen({

@@ -46,7 +46,7 @@ export function ProfileSheet() {
   );
   const inCircle = fromCircle !== null && fromCircle === circleId;
   const { card, common } = usePersonCard(address, inCircle ? circleId : null);
-  const { look, photo } = useLookOf(address ?? '');
+  const look = useLookOf(address ?? '');
   const [pendingFriend, setPendingFriend] = useState<{
     address: string;
     renewing: boolean;
@@ -110,7 +110,6 @@ export function ProfileSheet() {
             <ShareCardView
               card={shownCard}
               seed={address}
-              photo={photo}
               common={common}
             />
 

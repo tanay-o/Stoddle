@@ -257,7 +257,7 @@ Since 0.9 the tabs are Circles, Log, Events and Me, and the app opens on Log; si
   - Room: the reader behind steps in and the one in front looks up.
   - Log: the book opens from its spine.
   - Events: the calendar tips like a turned page and its rings hop.
-  - Me: a small nod. **Since 0.11.1 Me is drawn as the profile you're on** (`MeProfileIcon`): a disc 10% larger than the line icons in the profile's binding colour, ringed 1.5 pt in the slot's icon colour, with its emoji at 55% (or your photo, or its initials). It shows the plain Me icon until profiles load.
+  - Me: a small nod. **Since 0.11.1 Me is drawn as the profile you're on** (`MeProfileIcon`): a disc 10% larger than the line icons in the profile's binding colour, ringed 1.5 pt in the slot's icon colour, with its emoji at 55% (or its initials). It shows the plain Me icon until profiles load.
   - The icons don't move when the app opens, only in answer to a touch or a jump from another screen (Home's "Log" pill).
 - **Badges.** On the fan, each tab carries its own. Circles: connection and join requests plus the open circle's unread chat, in the one `buckram` badge with leaf text ("1 request, 3 unread" to a screen reader). Log: a `gilt` dot while the timer runs. Events: a `gilt` dot while a meetup is in event mode. Me: none. At rest the dial shows one `gilt` dot if any other tab has one.
 - **Screen readers.** The dial is one adjustable control called "Tabs", whose value is the open tab and any other tab's badge ("Log. Room, 3 unread"). Swipe up or down to move to the next or previous tab, or use the actions menu: "Go to Events", or "Show all tabs" to open the fan, where each tab is a button.
@@ -285,7 +285,7 @@ Every screen handles the same five states in the same way:
 - Every step has a 2 pt `ProgressLine` under the safe area that fills with `spring.glide` (instant under Reduce Motion), a `display` title, optional `body` `faded` hint, `Continue`, and (after Name) a plain `Skip` button underneath. Content enters with `FadeInRight` over `duration.emphasized` (none under Reduce Motion). Steps push with `slide_from_right` (`fade` under Reduce Motion) over `duration.standard`.
 - `ChipGrid`: 44 pt tall wrapping capsules (`radius.chip`, `leaf` on `rule`, filled `buckram` with `onAccent` text and a `ZoomIn` checkmark when selected), staggered in by 40 ms (`FadeInDown`), with `haptics.choose()` on toggle and 40% dim + `haptics.cancel()` past a limit.
 1. **Name (`1/6`):** "What's your name?", hint "Readers nearby see this.", one large `title1` field. As you type, a grey `@handle` tracks `suggestHandle(name)` below it until tapped; tapping opens an editable Handle field (`cleanHandle`) with "Your @handle. Letters, numbers and _." or a red problem line. No Skip.
-2. **Look (`2/6`):** "Pick a look.", a 120 pt `Avatar` preview that pops on change (`ZoomIn.springify()`), three suggested looks built from your name and interests (`suggestLooks`) with "Shuffle" (`haptics.tick()`), "Symbol" (12 line symbols as 44 pt discs), "Colour" (8 bindings), and "Use a photo" / "Change photo" with "Your photo stays on this phone." Skip keeps initials.
+2. **Look (`2/6`):** "Pick a look.", a 120 pt `Avatar` preview that pops on change (`ZoomIn.springify()`), three suggested looks built from your name and interests (`suggestLooks`) with "Shuffle" (`haptics.tick()`), "Symbol" (12 line symbols as 44 pt discs), "Colour" (8 bindings). Skip keeps initials.
 3. **Genres (`3/6`):** "What do you read?", hint "Pick a few.", `ChipGrid` of 20 genres. Skip.
 4. **Read style (`4/6`):** "How do you read?", "Format" (three `leaf` tiles for Print, E-book and Audio, filled `buckram` when chosen), "Pace" (three `leaf` radio rows: "A few a year", "About one a month", "Several a month"), and "Languages" (`LanguagePicker` with the device language preselected). Skip.
    - **`LanguagePicker` (2026-11-30, user's request):** language names in their own scripts as `ChipGrid` chips, 15 ms apart. English, Hindi, Bengali, Marathi, Tamil, Telugu, Malayalam, Gujarati, Kannada, Urdu, Punjabi, Odia, Assamese and Maithili show first. A centred `buckram` chevron under them, with no text or box (as View more on the book view), turns over and shows Sanskrit, Nepali, Konkani, Dogri, Bodo, Spanish, French, German, Italian, Portuguese, Dutch, Chinese, Japanese, Korean and Arabic in the same grid, with `haptics.choose()`; screen readers hear "More languages" or "Fewer languages". A chosen language from behind the arrow always shows, and one unchosen while closed stays until the arrow is used, so no chip moves under a finger.
@@ -567,7 +567,7 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 **Me** (0.10.0, at the user's request: a reader's profile page after StoryGraph's; the groups of rows moved to **Settings**)
 - **Top bar:** no title; a gear (`GearIcon`, `buckram`) at the top right opens **Settings**.
 - **Profile switcher (0.10.0):** a horizontal row of pills above your picture, one per profile (up to 5), each with its 10 pt colour dot and label (active pill on `leaf` with a `buckram` border), and a **+** pill (`New profile`) while under five. Tapping a pill makes it active (`haptics.choose()`); the avatar, name, About and rows below switch to that profile.
-- **Your picture**, 120 pt, centred, in its circle (a photo kept on this phone, your symbol on your colour, or initials). A tap opens **Picture**. A 34 pt `leaf` badge with the QR code sits on its lower right and opens **Your code**.
+- **Your picture**, 120 pt, centred, in its circle (your emoji on your colour, or initials). A tap opens **Picture**. A 34 pt `leaf` badge with the QR code sits on its lower right and opens **Your code**.
 - **Your name** under it in `title1`, centred, edited right there: tap, type, and it saves through `changeMyName` (rewriting circles that see the active profile) when you leave the field or press Done (1 to 40 characters; a refusal shows in `danger` under it). Then your About line in `subhead` `faded`, or "Add a line about you" in `faint`; a tap opens **About**. Then the Bloom chip, centred.
 - **What others see** (with the active profile label) and **Friends** (active count, plus a `buckram` badge when `reviewDue > 0`), in one group under the chip.
 - **Profile suggestion:** a quiet `leaf` card "Add a profile for {interest}?" with **Add** (creates the profile and opens Profile edit) and **✕** (dismissed in `kv`), when an interest isn't already a profile label.
@@ -610,7 +610,7 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 - Every page below scrolls in the same frame (`SettingsPage`): 16 pt sides, 24 pt between groups, ending above the dial. A row has a chevron only when it opens a page; its current value sits on the right.
 
 **Profile** (`ProfileSettingsScreen`)
-- **Picture** (Initials, Emoji or Photo), **Name**, **About** ("None" until you write one), **My code** (a sheet); then **Profiles** (with the count) and **What others see**; then **Bloom** with the balance.
+- **Picture** (Initials or Emoji), **Name**, **About** ("None" until you write one), **My code** (a sheet); then **Profiles** (with the count) and **What others see**; then **Bloom** with the balance.
 
 **Notifications** (`NotificationSettingsScreen`)
 - Only when the phone refuses them, first: a group with "Notifications are off for Stoddle" and **Open Settings** (`buckram`, centred).
@@ -669,11 +669,10 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 - Saving keeps the name on this phone and writes it to your profile in every circle. A circle that can't be written just then keeps the old name until the next rename.
 
 **Picture** (Profiles and Bloom)
-- A large preview of your picture. While your photo shows, a small avatar beside "Your circles see this" shows what everyone else gets.
-- **Symbol:** Initials and the 12 line symbols (book, moon, star, leaf, cup, wave, mountain, sun, feather, candle, key, flower) as 44 pt discs on your colour, the chosen one ringed in `ink`. Footer: "Your circles see your symbol. Your photo stays on this phone."
+- A large preview of your picture.
+- **Emoji:** Initials and the ten emojis as 44 pt discs on your colour, the chosen one ringed in `ink`. Footer: "Your circles see your emoji, or your initials."
 - **Colour:** the eight bindings as discs, the chosen one with a check; the footer names it. Until you choose, your colour is the one hashed from your address.
-- **Photo:** Choose a photo, Take a photo, and once you have one, "Show my photo" and Remove photo (it asks first). The photo is cropped to a circle at 256 × 256 and kept on this phone only. Footer: "Only this phone shows your photo: on Me, and on your own rows, such as in Members."
-- Every choice saves at once. Refused camera or photo access asks to Open Settings.
+- No photos since 1.1. Every choice saves at once.
 
 **About** (Profiles and Bloom)
 - One field, "About", focused, placeholder "Slow reader, loves Russian novels", up to 80 characters. The footer explains it, and shows "{n} left" in the last 10 characters. **Save** is enabled once the text has changed. Circles get it when they next sync with you.

@@ -91,7 +91,6 @@ beforeEach(async () => {
     picture: 'initials',
     symbol: null,
     colour: null,
-    photo: null,
   });
   await me.start();
   await peer.start();
@@ -754,26 +753,6 @@ test('About and a picture each pay Bloom once', async () => {
   expect(await paid('about')).toHaveLength(1);
 });
 
-test('the photo never reaches the mesh: no key holds it, and the member doc has no picture or photo', async () => {
-  const id = await createdCircle();
-  const photo = 'data:image/jpeg;base64,AAAA';
-  const writes = jest.spyOn(me, 'mapSet');
-  await changeMyProfile({ photo, picture: 'photo' });
-  expect(useIdentity.getState()).toMatchObject({ photo, picture: 'photo' });
-  expect(writes).toHaveBeenCalled();
-  for (const [, , , key, value] of writes.mock.calls) {
-    expect(['picture', 'photo']).not.toContain(key);
-    expect(JSON.stringify(value)).not.toContain('AAAA');
-  }
-  const doc = await me.docJson(id, memberDocName('off1me'));
-  expect(JSON.stringify(doc)).not.toContain('AAAA');
-  for (const key of ['picture', 'photo'])
-    expect(
-      await me.mapGet(id, memberDocName('off1me'), 'profile', key),
-    ).toBeNull();
-  writes.mockRestore();
-});
-
 test('clearing the symbol while the picture is the symbol goes back to initials', async () => {
   await changeMyProfile({ look: { symbol: 'moon', colour: 'plum' } });
   expect(useIdentity.getState().picture).toBe('symbol');
@@ -783,16 +762,6 @@ test('clearing the symbol while the picture is the symbol goes back to initials'
     symbol: null,
     colour: 'plum',
   });
-});
-
-test('clearing the symbol keeps a photo as the picture', async () => {
-  await changeMyProfile({ look: { symbol: 'moon', colour: null } });
-  await changeMyProfile({
-    photo: 'data:image/jpeg;base64,AAAA',
-    picture: 'photo',
-  });
-  await changeMyProfile({ look: { symbol: null, colour: null } });
-  expect(useIdentity.getState().picture).toBe('photo');
 });
 
 describe('sharing with the circle (0.11.0)', () => {

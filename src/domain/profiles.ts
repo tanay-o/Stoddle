@@ -46,9 +46,14 @@ export const GENRES = [
 export const MIN_GENRES = 2;
 
 /** Toggles a genre, but never takes one away from a profile at `MIN_GENRES` or fewer. */
-export function toggleGenre(genres: readonly string[], genre: string): string[] {
+export function toggleGenre(
+  genres: readonly string[],
+  genre: string,
+): string[] {
   if (!genres.includes(genre)) return [...genres, genre];
-  return genres.length <= MIN_GENRES ? [...genres] : genres.filter(g => g !== genre);
+  return genres.length <= MIN_GENRES
+    ? [...genres]
+    : genres.filter(g => g !== genre);
 }
 
 export const FORMATS = ['print', 'ebook', 'audio'] as const;
@@ -320,15 +325,16 @@ export function suggestLooks(
   interests: string[],
   seed: number,
 ): LookSuggestion[] {
-  const start =
-    BINDING_NAMES.indexOf(bindingForSeed(name || 'reader')) + seed;
-  const colour = (i: number) =>
-    BINDING_NAMES[(((start + i * 3) % 8) + 8) % 8];
+  const start = BINDING_NAMES.indexOf(bindingForSeed(name || 'reader')) + seed;
+  const colour = (i: number) => BINDING_NAMES[(((start + i * 3) % 8) + 8) % 8];
   const fromInterests = interests
     .map(interest => INTEREST_SYMBOLS[interest])
     .filter((s): s is SymbolName => s !== undefined);
   const rotated = SYMBOLS.map(
-    (_, i) => SYMBOLS[(((i + seed * 2) % SYMBOLS.length) + SYMBOLS.length) % SYMBOLS.length],
+    (_, i) =>
+      SYMBOLS[
+        (((i + seed * 2) % SYMBOLS.length) + SYMBOLS.length) % SYMBOLS.length
+      ],
   );
   const symbols = [...new Set([...fromInterests, ...rotated])];
   return [
@@ -353,7 +359,7 @@ export function profileSuggestions(
 export type OnboardingDraft = Omit<
   ReaderProfile,
   'id' | 'label' | 'about' | 'createdAt'
-> & { about: string; photo: string | null };
+> & { about: string };
 
 export function emptyDraft(name: string): OnboardingDraft {
   return {
@@ -363,7 +369,6 @@ export function emptyDraft(name: string): OnboardingDraft {
     picture: 'initials',
     symbol: null,
     colour: bindingForSeed(name || 'reader'),
-    photo: null,
     genres: [],
     formats: [],
     pace: null,

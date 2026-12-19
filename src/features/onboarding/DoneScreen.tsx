@@ -75,7 +75,6 @@ export function DoneScreen(_props: Props) {
           <ShareCardView
             card={shareCard(profile, [])}
             seed={draft.handle}
-            photo={draft.picture === 'photo' ? draft.photo : null}
           />
         </Animated.View>
         <Animated.View

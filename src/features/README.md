@@ -51,4 +51,4 @@ needs phones nearby: the one dialog for Bluetooth off, access off and sync down)
   Test dial navigation over real navigators (`NavDialTabs.test.tsx`), not a hand-made state.
 - Screen tests live in `__tests__/features/`; they render with mocked navigation props.
 
-0.11.1: `MeProfileIcon.tsx` (Me on the dial as the profile you're on: emoji on its colour, photo or initials).
+0.11.1: `MeProfileIcon.tsx` (Me on the dial as the profile you're on: emoji on its colour, or initials).

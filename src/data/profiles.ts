@@ -20,8 +20,6 @@ import type { Db, Row } from './schema';
 
 export const KV_PROFILE_ACTIVE = 'profile_active';
 
-export type StoredProfile = ReaderProfile & { photo: string | null };
-
 function parseObject(text: unknown): Record<string, unknown> {
   if (typeof text !== 'string') return {};
   try {
@@ -34,7 +32,7 @@ function parseObject(text: unknown): Record<string, unknown> {
   }
 }
 
-function toProfile(row: Row): StoredProfile {
+function toProfile(row: Row): ReaderProfile {
   const look = parseLook(row.symbol, row.colour);
   const details = parseObject(row.details);
   // The details are read like a card, so bad or unknown values become empty.
@@ -68,7 +66,6 @@ function toProfile(row: Row): StoredProfile {
     favourites: card.favourites,
     shares,
     createdAt: Number(row.created_at),
-    photo: row.photo ? String(row.photo) : null,
   };
 }
 
@@ -83,7 +80,7 @@ function detailsOf(p: ReaderProfile): string {
   });
 }
 
-export async function listProfiles(db: Db): Promise<StoredProfile[]> {
+export async function listProfiles(db: Db): Promise<ReaderProfile[]> {
   const { rows } = await db.execute(
     'SELECT * FROM profiles ORDER BY position, created_at',
   );
@@ -93,14 +90,13 @@ export async function listProfiles(db: Db): Promise<StoredProfile[]> {
 export async function insertProfile(
   db: Db,
   p: ReaderProfile,
-  photo: string | null,
 ): Promise<void> {
   const { rows } = await db.execute(
     'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM profiles',
   );
   await db.execute(
-    `INSERT INTO profiles (id, label, name, handle, about, picture, symbol, colour, photo, details,
-       shares, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO profiles (id, label, name, handle, about, picture, symbol, colour, details,
+       shares, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       p.id,
       p.label,
@@ -110,7 +106,6 @@ export async function insertProfile(
       p.picture,
       p.symbol,
       p.colour,
-      photo,
       detailsOf(p),
       JSON.stringify(p.shares),
       Number(rows[0]?.next ?? 0),
@@ -119,11 +114,10 @@ export async function insertProfile(
   );
 }
 
-/** Saves every field; the photo only when given (null removes it). */
+/** Saves every field. */
 export async function updateProfile(
   db: Db,
   p: ReaderProfile,
-  photo?: string | null,
 ): Promise<void> {
   await db.execute(
     `UPDATE profiles SET label = ?, name = ?, handle = ?, about = ?, picture = ?, symbol = ?,
@@ -141,8 +135,6 @@ export async function updateProfile(
       p.id,
     ],
   );
-  if (photo !== undefined)
-    await db.execute('UPDATE profiles SET photo = ? WHERE id = ?', [photo, p.id]);
 }
 
 export async function deleteProfile(db: Db, id: string): Promise<void> {
@@ -280,12 +272,11 @@ export async function migrateKvProfile(db: Db, now: number): Promise<boolean> {
   if (Number(rows[0]?.n ?? 0) > 0) return false;
   const name = await kvGet(db, KV_DISPLAY_NAME);
   if (name === null) return false;
-  const [about, picture, symbol, colour, photo] = await Promise.all([
+  const [about, picture, symbol, colour] = await Promise.all([
     kvGet(db, 'profile_about'),
     kvGet(db, 'profile_picture'),
     kvGet(db, 'profile_symbol'),
     kvGet(db, 'profile_colour'),
-    kvGet(db, 'profile_photo'),
   ]);
   const look = parseLook(symbol, colour);
   const id = ulid(Date.now(), Math.random);
@@ -309,7 +300,6 @@ export async function migrateKvProfile(db: Db, now: number): Promise<boolean> {
       shares: { ...DEFAULT_SHARES },
       createdAt: now,
     },
-    photo || null,
   );
   await db.execute('UPDATE rooms SET profile_id = ? WHERE profile_id IS NULL', [id]);
   await setActiveProfileId(db, id);
