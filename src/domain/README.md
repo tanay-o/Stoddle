@@ -37,6 +37,8 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   `coverFlight.ts`, `coverSwipe.ts`, `shelf.ts`, `dial.ts`, `gems.ts`, `marquee.ts`, `monogram.ts`,
   `launchGate.ts`, `countUp.ts`, `celebrations.ts`.
 - **Time:** `week.ts` (local dates, ISO weeks, time-zone maths). Use it; never `new Date().getDay()`.
+- **Feedback:** `feedback.ts` (1.1: the drafts, and what a crash report may hold; `cleanWords` takes out
+  anything of the reader's), `report.ts` (reporting a person), `mailto.ts`.
 - **Demo:** `demo.ts`.
 
 ## Rules

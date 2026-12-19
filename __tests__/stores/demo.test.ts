@@ -22,6 +22,8 @@ import { demoLibrary } from '../../src/domain/demo';
 import { doubledBooks } from '../../src/domain/circleBooks';
 import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
+import { DEMO_CRASH } from '../../src/domain/feedback';
+import { KV_CRASH_REPORT } from '../../src/stores/crashReport';
 import { parseDraft } from '../../src/domain/logDraft';
 import { KV_LOG_DRAFT } from '../../src/stores/logDraft';
 import { useLogPage } from '../../src/stores/logPage';
@@ -746,4 +748,18 @@ describe('the one button (1.1)', () => {
       expect(names()).toHaveLength(5);
     });
   });
+});
+
+test('a sample crash report waits for the next launch, and goes with the demo', async () => {
+  await addDemo();
+  expect(await kvGet(db, KV_CRASH_REPORT)).toBe(DEMO_CRASH);
+  await removeDemo();
+  expect(await kvGet(db, KV_CRASH_REPORT)).toBeNull();
+});
+
+test('a real crash report waiting is neither replaced nor removed by the demo', async () => {
+  await kvSet(db, KV_CRASH_REPORT, 'a real one');
+  await addDemo();
+  await removeDemo();
+  expect(await kvGet(db, KV_CRASH_REPORT)).toBe('a real one');
 });

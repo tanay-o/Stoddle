@@ -693,3 +693,12 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Reading now is the main shelf, and looks it.** The user tried larger headings (21 pt) and a larger book title (26 pt) on a simulator and found both too big. Reading now's heading is now 16 pt semibold (it was 14 pt grey) and its book title 20 pt (was 24). The other shelves are a few sizes smaller: headings 13 pt semibold, book titles 17 pt (were 21). Each heading has a very small icon in its own colour.
 - **Reading now is shorter**, by about 64 pt from the logo to the bend. Covers keep their size. `BookShelf` is shared, so Circles' shelves have less room under their covers too; their titles keep their size.
 - **The dial's label moved above the gems.** In the middle of the arc it was under the thumb. On a tab's own gem it now names the tab as well.
+
+## Send feedback and crash reports (1.1, user-approved mock-up 2026-12-19)
+
+- **Nothing is sent by the app.** Each row, and Email Report, hands over to another app. Crash services such as Sentry or Crashlytics were left out, as they send data on their own.
+- **Asked only once.** The saved report is deleted as soon as the question shows, not when it is answered, so closing the app on the question doesn't bring it back.
+- **Only places in the bundle** are kept from the stack: no function names or folders. When the cleaning can't tell what is the reader's, it takes out more.
+- **What isn't caught:** crashes in native code, freezes, and errors in animations (they run outside the main JavaScript). Nor is a crash before the database opens, or one while a longer save is under way, whose undoing can take the report with it. Android vitals and TestFlight still count them.
+- **Google Play's line** can't tell a test from the public store, so it follows `PLAY_REVIEWS_PUBLIC` in `src/config.ts`.
+- **The demo** leaves a sample report, marked as one, for the next launch to ask about. It never replaces a real one.

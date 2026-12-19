@@ -18,6 +18,7 @@ export type SettingsRoute =
   | 'General'
   | 'AboutApp'
   | 'Storage'
+  | 'SendFeedback'
   | 'OpeningTab'
   | 'Reset'
   | 'ReadingSettings'
@@ -104,6 +105,12 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
     'version build licence license credits',
   ),
   entry('Storage', 'General', 'Storage', 'space size data'),
+  entry(
+    'Send feedback',
+    'General',
+    'SendFeedback',
+    'bug problem crash contact email github google play review idea support',
+  ),
   entry('Opening tab', 'General', 'OpeningTab', 'start launch home screen'),
   entry('Reset settings', 'Reset', 'Reset', 'defaults restore'),
   entry('Reset this phone', 'Reset', 'Reset', 'erase delete all wipe'),

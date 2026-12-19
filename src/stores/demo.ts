@@ -50,6 +50,7 @@ import {
   demoShelfCircle,
   demoStatsBook,
 } from '../domain/demo';
+import { DEMO_CRASH, isDemoCrash } from '../domain/feedback';
 import { UNLOCK_COST } from '../domain/bloom';
 import { readNumberOf } from '../domain/unlocks';
 import { shareWithCircle, useCircle } from './circle';
@@ -78,6 +79,7 @@ import {
   usePeople,
 } from './people';
 import { services } from './services';
+import { KV_CRASH_REPORT } from './crashReport';
 import { deviceTimeZone } from './stats';
 import { KV_LOG_DRAFT, useLogDraft } from './logDraft';
 import { useLogPage } from './logPage';
@@ -319,6 +321,11 @@ async function makeDemo(now: number, lookups: boolean): Promise<void> {
 
   await addDemoPeople(now);
   step();
+
+  // Asked about at the next launch, as after a crash (spec F17). A real report waiting stays.
+  const db = await services().db;
+  if ((await kvGet(db, KV_CRASH_REPORT)) === null)
+    await kvSet(db, KV_CRASH_REPORT, DEMO_CRASH);
 
   // A goal of your own stays.
   if (useLibrary.getState().goal === null) {
@@ -879,6 +886,9 @@ export async function removeDemo(): Promise<void> {
     if (made.goal && useLibrary.getState().goal === DEMO_GOAL)
       await useLibrary.getState().setGoal(null);
     const db = await services().db;
+    const report = await kvGet(db, KV_CRASH_REPORT);
+    if (report !== null && isDemoCrash(report))
+      await kvDelete(db, KV_CRASH_REPORT);
     for (const mark of OLD_DEMO_MARKS) await kvDelete(db, mark);
     await kvDelete(db, KV_DEMO_MADE);
     await refreshAll();

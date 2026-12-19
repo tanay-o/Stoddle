@@ -22,6 +22,7 @@ import { BloomScreen } from './BloomScreen';
 import { BloomListScreen } from './bloom/BloomListScreen';
 import { BLOOM_OPTIONS, bloomListOptions } from './bloom/bloomOptions';
 import type { BloomParams } from './bloom/bloomOptions';
+import { CrashReportScreen } from './CrashReportScreen';
 import { DebugScreen } from './DebugScreen';
 import { DialScreen } from './DialScreen';
 import { FriendsScreen } from './FriendsScreen';
@@ -33,6 +34,7 @@ import { HelpScreen } from './HelpScreen';
 import { ProfileEditScreen } from './ProfileEditScreen';
 import { ProfilesScreen } from './ProfilesScreen';
 import { ReviewScreen } from './ReviewScreen';
+import { SendFeedbackScreen } from './SendFeedbackScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { WhatOthersSeeScreen } from './WhatOthersSeeScreen';
 import { ImportScreen } from '../log/ImportScreen';
@@ -48,6 +50,8 @@ export type MeParams = BloomParams & {
   General: undefined;
   AboutApp: undefined;
   Storage: undefined;
+  SendFeedback: undefined;
+  CrashReport: undefined;
   OpeningTab: undefined;
   Reset: undefined;
   ReadingSettings: undefined;
@@ -145,6 +149,16 @@ export function MeNavigator() {
         name="Storage"
         component={StorageScreen}
         options={{ title: 'Storage' }}
+      />
+      <Stack.Screen
+        name="SendFeedback"
+        component={SendFeedbackScreen}
+        options={{ title: 'Send feedback' }}
+      />
+      <Stack.Screen
+        name="CrashReport"
+        component={CrashReportScreen}
+        options={{ title: 'Crash report' }}
       />
       <Stack.Screen
         name="OpeningTab"

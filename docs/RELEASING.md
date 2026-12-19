@@ -29,9 +29,20 @@ The people in a circle update at different times, so a newer app must read whate
 1. Run `scripts/bump-version.sh --build`. At the start of a new release, run `scripts/bump-version.sh X.Y.Z` instead.
 2. Move the changes under `[Unreleased]` in `CHANGELOG.md` into a section for this version and build.
 3. Run `npm run typecheck`, `npm run lint` and `npm test`, and the two-phone checks listed in the pull requests since the last release, on both phones.
-4. Commit, push and tag `vX.Y.Z-beta.N`, then push the tag.
-5. Upload the iOS build to TestFlight and the Android build to Play closed testing, both from the tagged commit.
-6. Paste the changelog section into TestFlight's "What to test" and Play's release notes.
+4. For the build meant for everyone, turn on `PLAY_REVIEWS_PUBLIC` in `src/config.ts` before building it. The approved build is promoted without a rebuild, and its Send feedback page would otherwise say that what people write on Google Play is private.
+5. Commit, push and tag `vX.Y.Z-beta.N`, then push the tag.
+6. Upload the iOS build to TestFlight and the Android build to Play closed testing, both from the tagged commit.
+7. Keep both source maps (below).
+8. Paste the changelog section into TestFlight's "What to test" and Play's release notes.
+
+## Source maps, to read crash reports
+
+A crash report holds only places in the bundle, such as `index.android.bundle:1:482913`. Only the source map made with that same build turns them into lines of code, so keep both for every build, in a folder outside the repo named by version and build number. Never commit them.
+
+- **Android:** after `bundleRelease`, copy `android/app/build/generated/sourcemaps/react/release/index.android.bundle.map`.
+- **iOS:** add `SOURCEMAP_FILE=/path/outside/the/repo/main.jsbundle.map` to the `xcodebuild archive` command, or as a build setting. Without it no map is written.
+
+To read a report, save its text to a file and run `npx metro-symbolicate /path/to/the.map < report.txt`. Delete the report once the bug is fixed.
 
 ## Android upload key
 

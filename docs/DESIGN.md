@@ -629,8 +629,10 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 
 **General** (`GeneralScreen`)
 - **About** and **Storage**; **Opening tab** with its value; **Reset**.
-- **About** (`AboutAppScreen`): **Version** "0.16.0 (31)"; **What leaves your phone**, a card of six sentences matching the project's privacy rule; **Licence** "AGPL-3.0-or-later" with the reserved names in the footer; **Credits**: Open Library, the two fonts and the eight paintings. No links.
+- **About** (`AboutAppScreen`): **Version** "0.16.0 (31)"; **What leaves your phone**, a card of seven sentences matching the project's privacy rule; **Licence** "AGPL-3.0-or-later" with the reserved names in the footer; **Credits**: Open Library, the two fonts and the eight paintings. No links.
 - **Storage** (`StorageScreen`): **Used by your data** with the database's size, then **Reading** (Books, Reading sessions, Words, Covers) and **Circles and people** (Circles, Messages, People) as counts, "…" while they load. Nothing here deletes.
+- **Send feedback** (`SendFeedbackScreen`, 1.1, user-approved mock-up 2026-12-19): its own group on General. "Something broken, or something you'd like? Tell us." over a group of rows with an icon in the accent, a line under the title and a chevron: **Google Play** (Android; "Private during the test", or "Reviews there are public"), **Email** (the address) and **GitHub** ("Public, and needs a GitHub account"). With no mail app: "No Mail App Found", with **Copy Address** and **OK**.
+- **After a crash** (`CrashAsk`, 1.1): the sheet from the bottom, "Stoddle closed unexpectedly", "Send a report? You'll see exactly what's in it first.", **See Report** and **Not Now**. It waits for a second with nothing else showing. **Crash report** (`CrashReportScreen`) shows the whole text in a card in the phone's fixed-width font, then **Email Report** and **Don't Send**. Leaving the page counts as Don't Send.
 - **Opening tab** (`OpeningTabScreen`): Log and the other tabs on your dial, a `buckram` check on the chosen one (radio buttons; a choice haptic).
 - **Reset** (`ResetScreen`): **Reset settings** and **Reset this phone** in `danger`, centred, each in its own group with a footer, each confirmed from the bottom sheet (**Reset Settings**, **Reset Phone**).
 

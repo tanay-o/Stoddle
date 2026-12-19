@@ -411,6 +411,27 @@ export function PlayIcon(props: IconProps) {
   );
 }
 
+/** Email, on Send feedback (1.1). */
+export function MailIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5.5 5.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" />
+      <Path d="m4 7 8 6 8-6" />
+    </Icon>
+  );
+}
+
+/** The project's page for developers, on Send feedback (1.1). */
+export function CodeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="m8.5 7.5-5 4.5 5 4.5" />
+      <Path d="m15.5 7.5 5 4.5-5 4.5" />
+      <Path d="m13.5 5-3 14" />
+    </Icon>
+  );
+}
+
 /** The disc's hub while the timer runs, and the nav dial while a session waits (1.0.0). */
 export function PauseIcon(props: IconProps) {
   return (

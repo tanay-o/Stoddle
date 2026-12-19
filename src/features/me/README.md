@@ -14,14 +14,16 @@ The Me tab.
   (`domain/settingsSearch.ts`: add every new setting there), the profile card, six categories, the
   demo and Debug. Each category is its own page in a `SettingsPage` frame: `ProfileSettingsScreen`,
   `NotificationSettingsScreen` (saved choices; nothing sends yet), `AppearanceScreen` (with `Dial`),
-  `FeedbackScreen`, `GeneralScreen` (`AboutAppScreen`, `StorageScreen`, `OpeningTabScreen`,
-  `ResetScreen`), `ReadingSettingsScreen` (goal via `../GoalPrompt.tsx`, `Import`, `Export`, `CoversScreen` as route
+  `FeedbackScreen` (haptics), `GeneralScreen` (`AboutAppScreen`, `StorageScreen`, `SendFeedbackScreen`,
+  `OpeningTabScreen`, `ResetScreen`), `ReadingSettingsScreen` (goal via `../GoalPrompt.tsx`, `Import`, `Export`, `CoversScreen` as route
   `Covers`: counts, Find missing covers, 2026-12-05 (Bring back removed covers went 2026-12-16); since 2026-12-15
   every book counts, picks too, and each binding is listed with why, opening the book on tap) and
   `PrivacyScreen` (`BlockedScreen`), and `PermissionsScreen` (route `Permissions`, "Permissions & Sync":
   sync, Bluetooth, every access with its fix, the connection, Restart Sync; Privacy links to it too). A
   red row tops Settings while sync has a problem. A new setting that Reset settings should
   restore goes in `stores/resetSettings.ts`.
+- `SendFeedbackScreen.tsx` and `CrashReportScreen.tsx` (1.1, spec F17): both open a draft through
+  `openMail.ts`, and send nothing. The crash report opens only from `../CrashAsk.tsx`.
 - `ExportScreen.tsx` (route `Export`, 0.16.0):
   format, profiles, what's in it, Export.
 - Their screens: `WhatOthersSeeScreen.tsx` (`Share`), `ProfilesScreen.tsx`, `ProfileEditScreen.tsx`,

@@ -47,6 +47,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 7 Stats | `feat/reading-stats` | 3 (quotes on the book's story) | `BookScreen.tsx`, `library.ts` |
 | 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 032 |
 | 8b Smaller Android code (R8) | `chore/android-r8` | 0 | `android/app/build.gradle`, `proguard-rules.pro` |
+| 8c Send feedback | `feat/send-feedback` | built 2026-12-19 | `index.js`, `MeNavigator.tsx`, `settingsSearch.ts`, `CLAUDE.md`, `PRIVACY.md` |
 | 8d Dial label | `fix/dial-label` | 0 | `NavDial.tsx` |
 | 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
 
@@ -68,7 +69,7 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 - Duplicates already on testers' shelves are left alone; nothing is merged silently.
 
 ### 1b. Members suggest a book
-A member suggests a book for the circle, and it joins once an admin confirms. Add it to the spec as F17, with its collections, when it is built. It is a mesh feature: read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
+A member suggests a book for the circle, and it joins once an admin confirms. Add it to the spec as F18 (F17 is Send feedback), with its collections, when it is built. It is a mesh feature: read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
 - **Data** (`src/domain/bookSuggestions.ts`, tested): the member writes `{ book, at }` to the `suggested` collection of their own `p.<address>` doc, under a ULID, as `shareWithCircle` does. `book` holds the title, author, ISBN, pages and dates. Bad or oversized entries are ignored. No migration.
 - **Confirming** adds the circle book under the suggestion's own id, so two admins confirming apart add it once. **Declining** writes the id to a `declined` collection in the `room` doc, which only admins write. An added book beats a decline.
 - **Suggesting:** members who aren't admins get **Suggest a book** where admins have Add a book: the same form, with From your shelf, the dates and a **Suggest** button. They can withdraw it while it waits.
@@ -175,6 +176,42 @@ Rebuild `MeScreen.tsx` in this order:
 - **Crash reports:** check that the release bundle carries R8's `mapping.txt`, so Play can show readable stack traces.
 - **Checks:** R8 can break code that only release builds run, and Jest can't see it. Install a release build on an Android phone and go through launch, the database, scanning, notifications, Look up, import and export, then a two-phone mesh check. Steps that add native code later (3) repeat this for their part.
 - **Done when** Play Console shows every category at 25% or more for the uploaded bundle. Only the user can check this.
+
+### 8c. Send feedback
+**Built 2026-12-19 on `feat/send-feedback`**, after the user approved the mock-up. Testers have no way to write to us from the app. Settings → Feedback is about haptics, and Report is for reporting a person.
+
+**What the reader sees:** a **Send feedback** page under Settings → General, also found by Settings search ("feedback", "bug", "problem", "crash", "contact").
+1. **Google Play** (Android only): "Private during the test". Opens Stoddle's page in the Play Store. During the closed test, what testers write there is private. Once the app is public, reviews are public and the line under the row says so.
+2. **Email**: opens a draft to `feedback@getdankat.com` (`FEEDBACK_EMAIL` in `src/config.ts`) in the reader's mail app with the app version and build, phone model and system version at the foot. With no mail app, an alert shows the address, with **Copy**.
+3. **GitHub**: opens the repository's issues page. "Public, needs a GitHub account."
+
+iPhone shows Email and GitHub. TestFlight already has its own feedback for testers, with screenshots.
+
+**After a crash:** the next launch asks once, "Stoddle closed unexpectedly. Send a report?", with **See Report** and **Not Now**. It waits until onboarding, the launch animation and any walkthrough are over. See Report shows the exact text; **Email** there opens it as a draft. Either answer deletes the saved report.
+
+**How**
+- `src/domain/feedback.ts`: pure functions for the draft, the crash text and its cleaning. Share the `mailto:` building with `src/domain/report.ts`.
+- `src/stores/crashReport.ts`: a handler set in `index.js` with `ErrorUtils.setGlobalHandler`, release builds only. For a fatal error it saves one report on the phone, then always calls the handler that was there before, so the app still crashes as usual and Android vitals still counts it. The save must finish before the app closes: use op-sqlite's `executeSync` on `kv`. A failed save is ignored.
+- The report holds the error's type, message and stack, the time, and the app and system versions. Cleaning removes `off1…` addresses, email addresses, file paths and quoted text, since a message can hold a book's title or a name. Limit the stack to about 1,500 characters: long `mailto:` links fail in some mail apps.
+- Release stacks are only positions in the bundle. Add a step to `docs/RELEASING.md` to keep each build's Hermes source map, outside git, so they can be read.
+- Reset this phone deletes the saved report. Exports never hold it.
+
+**Limits:** this catches errors in our JavaScript. Crashes in native code, such as the mesh SDK or Skia, and freezes aren't caught; Android vitals and TestFlight cover those.
+
+**Not used**
+- *Google's in-app review card:* Google says not to open it from a button, limits how often it shows, and it adds a Google library. Opening the Play Store page needs neither.
+- *Google Forms:* easy for testers, but it hands their answers to Google and is one more inbox.
+- *Crashlytics, Sentry and the like:* they send data on their own, against "What may leave the phone".
+
+**Rules to change with it:** `CLAUDE.md` ("Handed to another app"), `PRIVACY.md`, About's "What leaves your phone", `SUPPORT.md`, and a new F17 in `docs/SPEC.md`. In each: the app sends nothing itself, and a crash report stays on the phone unless the reader emails it.
+
+**Only the user can do these**
+- Done 2026-12-19: `feedback@getdankat.com` exists, so feedback stays apart from reports about people. Still to check: a test email sent to it arrives.
+- In Play Console, put that address in the closed test's feedback field. Testers see it on the opt-in page. This works now, without a new build.
+
+**Tests:** the draft's text and encoding; cleaning addresses, emails, paths and quoted titles; the length limit; the earlier handler is called even when saving fails; asked once only, and never during onboarding.
+**Demo:** a sample crash report, so the question and its page can be seen without a crash.
+**Phone checks, both platforms, release build:** each row opens the right place; a closed tester can leave private feedback from the Play Store page; no mail app set up; a forced crash (test build only) is offered on the next launch and not again.
 
 ### 8d. The tab's name on the open dial
 Asked for by the user on 2026-12-19. While the dial is held or turned, the name of the tab you're on sits too near the middle of the screen, straight on top of the page, so it is hard to read over a cover or text.

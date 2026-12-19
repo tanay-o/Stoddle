@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { KV_DISPLAY_NAME, kvGet, kvSet } from '../../src/data/kv';
+import { KV_CRASH_REPORT, useCrashReport } from '../../src/stores/crashReport';
 import type { Db } from '../../src/data/schema';
 import { MeshError } from '../../src/mesh/MeshError';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
@@ -80,7 +81,11 @@ test('a failed start still finishes onboarding', async () => {
 test('reset wipes the mesh and storage and returns to onboarding', async () => {
   await state().bootstrap();
   await state().completeOnboarding('Ada');
+  await kvSet(db, KV_CRASH_REPORT, 'a report');
+  await useCrashReport.getState().load();
   await state().reset();
+  expect(await kvGet(db, KV_CRASH_REPORT)).toBeNull();
+  expect(useCrashReport.getState().report).toBeNull();
   expect(state()).toMatchObject({ phase: 'onboarding', name: null, address: null, meshStatus: 'idle' });
   expect(await kvGet(db, KV_DISPLAY_NAME)).toBeNull();
   expect(mesh.address()).toBeNull();

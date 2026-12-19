@@ -5,6 +5,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Send feedback** (Settings → General): write to us by email, on Google Play (Android) or on GitHub. Each opens another app, and nothing goes until you send it there.
+- **Crash reports you choose to send.** If Stoddle closes unexpectedly, it asks once at the next launch. You see the whole report first, without addresses, file paths or quoted words, and it is deleted whatever you answer.
 - **A calendar of the days you read** (user's request): on your profile, with your streak beside the month. Tap a day to see what you read, and swipe for earlier months. Your current reads are under it, with how far you are in each.
 - **Any emoji as your picture** (user's request): tap + beside the ten in Picture and choose one from your keyboard. The ten are now drawn at one size. Friends on an older version see your initials.
 - **Remove the demo** (user's request): Settings has one button that adds the whole demo, with a bar showing how far it is, and then removes it. Demo books you've used stay, without the made-up reading. Under it, one button adds and removes Stoddle picks.

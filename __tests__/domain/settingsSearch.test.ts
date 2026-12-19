@@ -26,6 +26,11 @@ test('or by another word for it', () => {
   expect(titles('version')).toContain('About Stoddle');
 });
 
+test('Send feedback is found by what people look for when something is wrong', () => {
+  for (const word of ['feedback', 'bug', 'problem', 'crash', 'contact'])
+    expect(titles(word)).toContain('Send feedback');
+});
+
 test('every word typed has to match', () => {
   expect(titles('reset phone')).toEqual(['Reset this phone']);
 });

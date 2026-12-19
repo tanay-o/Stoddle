@@ -1,10 +1,10 @@
 # Stoddle support
 
-Stoddle has no account and no server, so all help happens here, in the open.
+Stoddle has no account and no server. In the app, Settings → General → **Send feedback** has every way to reach us.
 
 ## Something isn't working
 
-Open an issue at <https://github.com/tanay-o/Stoddle/issues> and include:
+Email feedback@getdankat.com, or open an issue at <https://github.com/tanay-o/Stoddle/issues> (public, and needs a GitHub account). Include:
 
 - Stoddle's version and build (Settings → General → About).
 - Your phone model and its system version.
@@ -12,6 +12,8 @@ Open an issue at <https://github.com/tanay-o/Stoddle/issues> and include:
 - For anything with circles, messages or lending: how many phones were nearby, and whether Bluetooth was on (Settings → Permissions & Sync shows how sync is doing).
 
 Please leave out personal details, such as other readers' names, your messages or your device addresses. Nobody needs your library to help you; if a book matters, give its title.
+
+If Stoddle crashed, it may ask about a report the next time you open it. **See Report** shows everything in it, and **Email Report** opens it as a draft in your mail app. The app sends nothing itself.
 
 ## Reporting someone
 
