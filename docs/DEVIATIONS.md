@@ -702,3 +702,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **What isn't caught:** crashes in native code, freezes, and errors in animations (they run outside the main JavaScript). Nor is a crash before the database opens, or one while a longer save is under way, whose undoing can take the report with it. Android vitals and TestFlight still count them.
 - **Google Play's line** can't tell a test from the public store, so it follows `PLAY_REVIEWS_PUBLIC` in `src/config.ts`.
 - **The demo** leaves a sample report, marked as one, for the next launch to ask about. It never replaces a real one.
+
+## The dial's label on the mist (1.1, user-approved mock-up 2026-12-19)
+
+- **The plan asked for a background** behind the name. The user turned down a solid one (too bright) and a blur (like glass), and chose the mist already there, lifted a little and rising slowly.
+- **The name can move again**, up over a tab's own gems and back. The lower place is clear of the page's middle, which is what the user asked for.
+- **The mist's canvas is always as tall as it can rise**, about 500 pt. Resizing it as the dial opens could flash. The empty part is skipped early in the shader.

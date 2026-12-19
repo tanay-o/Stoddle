@@ -48,7 +48,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 032 |
 | 8b Smaller Android code (R8) | `chore/android-r8` | 0 | `android/app/build.gradle`, `proguard-rules.pro` |
 | 8c Send feedback | `feat/send-feedback` | built 2026-12-19 | `index.js`, `MeNavigator.tsx`, `settingsSearch.ts`, `CLAUDE.md`, `PRIVACY.md` |
-| 8d Dial label | `fix/dial-label` | 0 | `NavDial.tsx` |
+| 8d Dial label | `feat/dial-label` | built 2026-12-19 | `NavDial.tsx`, `DialMist.tsx`, `mistShader.ts` |
 | 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
 
 - Steps 1, 2, 4 and the samples in step 6 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
@@ -214,6 +214,8 @@ iPhone shows Email and GitHub. TestFlight already has its own feedback for teste
 **Phone checks, both platforms, release build:** each row opens the right place; a closed tester can leave private feedback from the Play Store page; no mail app set up; a forced crash (test build only) is offered on the next launch and not again.
 
 ### 8d. The tab's name on the open dial
+**Built 2026-12-19 on `feat/dial-label`**, to the mock-up the user approved: the mist rises behind the name instead of a panel (`docs/DEVIATIONS.md`).
+
 Asked for by the user on 2026-12-19. While the dial is held or turned, the name of the tab you're on sits too near the middle of the screen, straight on top of the page, so it is hard to read over a cover or text.
 - Move the name down, so it sits just above the dial's fan, and above a screen's own gems (the secondary nav) when they show.
 - Give it a background that covers the page behind it, so it reads over anything, in light and dark.

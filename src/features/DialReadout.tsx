@@ -5,11 +5,26 @@
  * gem's name, with the tab's smaller over it. Screen readers hear the dial and its gems instead.
  */
 import React from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { duration } from '../ui/motion';
-import { makeStyles } from '../ui/theme';
+import { makeStyles, type } from '../ui/theme';
+
+/** The name grows this far with the phone's text size: further, and long ones are cut short. */
+export const READOUT_MAX_SCALE = 1.5;
+
+const NAME = Number(type.title2.lineHeight);
+const TAB = Number(type.subhead.lineHeight);
+
+/** How much the name and the tab's over it are scaled, and how tall they stand together. */
+export function readoutSize(fontScale: number): {
+  scale: number;
+  height: number;
+} {
+  const scale = Math.min(fontScale, READOUT_MAX_SCALE);
+  return { scale, height: (NAME + TAB) * scale };
+}
 
 export function DialReadout({
   tab,
@@ -19,11 +34,12 @@ export function DialReadout({
   gem?: string | null;
 }) {
   const styles = useStyles();
+  const { scale, height } = readoutSize(useWindowDimensions().fontScale);
   const name = gem ?? tab;
   // Each line is keyed by its words, so one name cross-fades into the next in the same spot, and
   // the tab's stays put while the thumb moves between its gems.
   return (
-    <View style={styles.box}>
+    <View style={{ height }}>
       {gem === null ? null : (
         <Animated.Text
           key={`tab ${tab}`}
@@ -31,8 +47,9 @@ export function DialReadout({
           exiting={FadeOut.duration(duration.quick)}
           accessible={false}
           numberOfLines={1}
+          maxFontSizeMultiplier={READOUT_MAX_SCALE}
           testID="dial-readout-tab"
-          style={styles.tab}
+          style={[styles.tab, { bottom: NAME * scale }]}
         >
           {tab}
         </Animated.Text>
@@ -43,6 +60,7 @@ export function DialReadout({
         exiting={FadeOut.duration(duration.quick)}
         accessible={false}
         numberOfLines={1}
+        maxFontSizeMultiplier={READOUT_MAX_SCALE}
         testID="dial-readout-name"
         style={styles.name}
       >
@@ -52,7 +70,7 @@ export function DialReadout({
   );
 }
 
-const useStyles = makeStyles((colors, type) => {
+const useStyles = makeStyles(colors => {
   const line = {
     position: 'absolute',
     left: 0,
@@ -61,10 +79,7 @@ const useStyles = makeStyles((colors, type) => {
     color: colors.onDim,
   } as const;
   return {
-    box: {
-      height: Number(type.title2.lineHeight) + Number(type.subhead.lineHeight),
-    },
-    tab: { ...type.subhead, ...line, bottom: type.title2.lineHeight },
+    tab: { ...type.subhead, ...line },
     name: { ...type.title2, ...line, bottom: 0 },
   };
 });

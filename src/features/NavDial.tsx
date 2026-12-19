@@ -93,10 +93,11 @@ import {
 } from '../domain/dial';
 import { Badge } from '../ui/Badge';
 import { DialMist } from '../ui/DialMist';
-import { dialBottom, dialSpace } from '../ui/dialInset';
+import { READOUT_IN_MS, READOUT_MOVE_MS } from '../domain/motionValues';
+import { dialBottom, dialSpace, liftedMist } from '../ui/dialInset';
 import { PauseIcon } from '../ui/icons';
 import { useLog } from '../stores/log';
-import { duration, motionTiming, spring } from '../ui/motion';
+import { duration, ease, motionTiming, spring } from '../ui/motion';
 import { haptics } from '../ui/haptics';
 import {
   CircleTabIcon,
@@ -122,7 +123,7 @@ import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
 import { DialBloomFace } from './DialBloomFace';
-import { DialReadout } from './DialReadout';
+import { DialReadout, readoutSize } from './DialReadout';
 import { useBloomSignal } from './useBloomSignal';
 import { useSubGemDwell } from './useSubGemDwell';
 import { MistCapsule } from './MistCapsule';
@@ -172,6 +173,13 @@ const SNAP_SPRING = spring.glide;
 const CLOSE = motionTiming('standard', 'in', false);
 /** With Reduce Motion the fan only cross-fades, so these ignore the system setting on purpose. */
 const FADE = motionTiming('quick', 'out', true);
+/** The name on the open dial: its fade in, and its move over a tab's own gems (1.1). */
+const READOUT_IN = {
+  duration: READOUT_IN_MS,
+  easing: ease.inOut,
+  reduceMotion: ReduceMotion.Never,
+};
+const READOUT_MOVE = { ...READOUT_IN, duration: READOUT_MOVE_MS };
 const LIT = { duration: duration.quick, reduceMotion: ReduceMotion.Never };
 /** The glow round the dial: faint at rest, brighter while the gems are out. */
 const GLOW = DIAL * 1.9;
@@ -297,7 +305,7 @@ export function NavDial({
   const colors = useColors();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
   const keyboardUp = useKeyboardState(keyboard => keyboard.isVisible);
 
@@ -365,9 +373,14 @@ export function NavDial({
   const newGem = names.find(name => fresh.includes(name)) ?? null;
   const bottom = dialBottom(insets.bottom);
   const centreFromBottom = bottom + DIAL / 2;
-  // Over the outer ring whether or not it is out, so the name never jumps or goes under the hand.
-  const readoutBottom =
-    centreFromBottom + outerRadius + (OPTION * LIT_SCALE) / 2 + spacing.sm;
+  // The name sits over the tabs, and over the outer ring while that is out, so it is never under
+  // the hand. The mist rises to stand behind it.
+  const overGems = centreFromBottom + (OPTION * LIT_SCALE) / 2 + spacing.sm;
+  const readoutBottom = overGems + radius;
+  const readoutLift = outerRadius - radius;
+  const readoutHeight = readoutSize(fontScale).height;
+  const mistOver = liftedMist(readoutBottom + readoutHeight);
+  const mistOverRing = liftedMist(readoutBottom + readoutLift + readoutHeight);
 
   // A screen's own gems (the book view's + / Edit / Move) rest round the dial; holding it or
   // opening it swaps them for the tabs. They travel out of the centre when a screen sets them and
@@ -476,11 +489,13 @@ export function NavDial({
     const base = TAB_GEMS[names[index]] ?? [];
     return {
       page: base.length
-        ? { gems: base.map(gem => ({
+        ? {
+            gems: base.map(gem => ({
               ...gem,
               onPress: () => {},
               badge: badges[names[index]]?.gems?.[gem.key],
-            })) }
+            })),
+          }
         : null,
       base: true,
     };
@@ -587,6 +602,28 @@ export function NavDial({
     },
     [angles, rotation, reduceMotion],
   );
+
+  // The name fades in by itself and moves up slowly for a tab's own gems. When the ring is out from
+  // the start it is simply there, and closing leaves it where it is while it fades.
+  const ringOut = outerCount > 0;
+  const readoutIn = useSharedValue(0);
+  const readoutUp = useSharedValue(0);
+  const readoutMode = useRef<Mode>('closed');
+  useEffect(() => {
+    const opening = readoutMode.current === 'closed' && mode !== 'closed';
+    readoutMode.current = mode;
+    if (mode === 'closed') {
+      readoutIn.value = withTiming(0, reduceMotion ? FADE : CLOSE);
+      return;
+    }
+    if (opening)
+      // At launch it keeps up with the quick intro.
+      readoutIn.value =
+        mode === 'intro' ? 1 : withTiming(1, reduceMotion ? FADE : READOUT_IN);
+    const to = ringOut ? 1 : 0;
+    readoutUp.value =
+      opening || reduceMotion ? to : withTiming(to, READOUT_MOVE);
+  }, [mode, ringOut, reduceMotion, readoutIn, readoutUp]);
 
   // The ribbon points at the open tab, including after a jump from another screen.
   useEffect(() => {
@@ -1051,6 +1088,10 @@ export function NavDial({
   }));
   const faceOn = useAnimatedStyle(() => ({ opacity: 1 - progress.value }));
   const faceOff = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const readoutStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(progress.value, readoutIn.value),
+    transform: [{ translateY: -readoutLift * readoutUp.value }],
+  }));
 
   // Bloom earned shows here once the dial can be seen at rest, and after the launch intro.
   const bloom = useBloomSignal(
@@ -1103,6 +1144,15 @@ export function NavDial({
       <DialMist
         tone={scanMist?.tone ?? mistTone}
         top={scanMist?.top ?? null}
+        // Not for the launch intro, which is over before the mist could rise.
+        lift={
+          mode === 'held' || mode === 'sticky'
+            ? ringOut
+              ? mistOverRing
+              : mistOver
+            : null
+        }
+        reach={mistOverRing}
         capsule={scanMist ? null : <MistCapsule tone={mistTone} />}
       />
       <Animated.View
@@ -1178,11 +1228,7 @@ export function NavDial({
 
       <Animated.View
         pointerEvents="none"
-        style={[
-          styles.readoutPlace,
-          { bottom: readoutBottom },
-          faceOff,
-        ]}
+        style={[styles.readoutPlace, { bottom: readoutBottom }, readoutStyle]}
         testID="nav-dial-readout"
       >
         <DialReadout tab={readoutTab} gem={litGem} />

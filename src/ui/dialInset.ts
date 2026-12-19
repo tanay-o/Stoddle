@@ -29,6 +29,14 @@ export function mistHeight(bottomInset: number): number {
   return dialSpace(bottomInset) + MIST_OVER;
 }
 
+/** Where in the lifted mist the dial's name has its top: in the thick of it, as a share of its height. */
+const NAME_AT = 0.65;
+
+/** How tall the mist stands behind the open dial, for a name whose top is this far up the screen. */
+export function liftedMist(nameTop: number): number {
+  return Math.round(nameTop / NAME_AT);
+}
+
 /** The bottom padding a screen's content takes, so its last row ends clear of the dial's mist. */
 export function dialInset(bottomInset: number): number {
   return mistHeight(bottomInset) - MIST_FAINT;
