@@ -15,7 +15,6 @@ import { OpeningTabScreen } from './OpeningTabScreen';
 import { PermissionsScreen } from './PermissionsScreen';
 import { ProfileSettingsScreen } from './ProfileSettingsScreen';
 import { CoversScreen } from './CoversScreen';
-import { ReadingStatsScreen } from './ReadingStatsScreen';
 import { ReadingSettingsScreen } from './ReadingSettingsScreen';
 import { ResetScreen } from './ResetScreen';
 import { StorageScreen } from './StorageScreen';
@@ -41,7 +40,6 @@ import { ExportScreen } from './ExportScreen';
 
 export type MeParams = BloomParams & {
   MeHome: undefined;
-  ReadingStats: undefined;
   Settings: undefined;
   ProfileSettings: undefined;
   NotificationSettings: undefined;
@@ -82,11 +80,6 @@ export function MeNavigator() {
         name="MeHome"
         component={MeScreen}
         options={{ title: '' }}
-      />
-      <Stack.Screen
-        name="ReadingStats"
-        component={ReadingStatsScreen}
-        options={{ title: 'Reading stats' }}
       />
       <Stack.Screen
         name="Share"
