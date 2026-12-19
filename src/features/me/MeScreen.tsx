@@ -4,7 +4,7 @@
  * at the top right opens Settings (`SettingsScreen`). Your picture sits large in the middle in a
  * circle (initials, a symbol or a photo kept on this phone; a tap changes it, the QR badge shows
  * your code). Under it your name, which you edit right there, your About line and your Bloom. Then
- * three numbers (books, finished this year, reading now), the shelf wheel of your piles and lists
+ * three numbers (books, finished this year, reading now), which open Reading stats (1.1), the shelf wheel of your piles and lists
  * (`ListWheel`), your reading in your circle when you have one, and what your reading says: pages
  * this year, average rating, reviews, top rated and your busiest month.
  */
@@ -359,13 +359,26 @@ export function MeScreen({ navigation }: Props) {
         </View>
       )}
 
-      <View style={styles.numbers} testID="me-numbers">
-        <Figure value={stats.total} label="Books" />
-        <View style={styles.divider} />
-        <Figure value={stats.finishedThisYear} label="Finished this year" />
-        <View style={styles.divider} />
-        <Figure value={stats.reading} label="Reading now" />
-      </View>
+      <Pressable
+        testID="me-numbers"
+        accessibilityRole="button"
+        accessibilityLabel={`${stats.total} Books, ${stats.finishedThisYear} Finished this year, ${stats.reading} Reading now. Reading stats`}
+        accessibilityHint="Shows when you read, how long you sit and how fast you go."
+        onPress={() => navigation.navigate('ReadingStats')}
+        style={({ pressed }) => [styles.numbers, pressed && styles.pressed]}
+      >
+        <View style={styles.figures}>
+          <Figure value={stats.total} label="Books" />
+          <View style={styles.divider} />
+          <Figure value={stats.finishedThisYear} label="Finished this year" />
+          <View style={styles.divider} />
+          <Figure value={stats.reading} label="Reading now" />
+        </View>
+        <View style={styles.more}>
+          <Text style={styles.moreText}>Reading stats</Text>
+          <ChevronRightIcon color={colors.buckram} size={CHIP_ICON} />
+        </View>
+      </Pressable>
 
       <View style={styles.section}>
         <Text style={styles.heading} accessibilityRole="header">
@@ -495,11 +508,7 @@ export function MeScreen({ navigation }: Props) {
 function Figure({ value, label }: { value: number; label: string }) {
   const styles = useStyles();
   return (
-    <View
-      style={styles.number}
-      accessible
-      accessibilityLabel={`${value} ${label}`}
-    >
+    <View style={styles.number}>
       <Text style={styles.numberValue}>{value}</Text>
       <Text style={styles.numberLabel}>{label}</Text>
     </View>
@@ -592,13 +601,21 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   },
   pressed: { backgroundColor: colors.pressed },
   numbers: {
-    flexDirection: 'row',
+    gap: spacing.row,
     marginHorizontal: spacing.md,
     marginTop: spacing.md,
     paddingVertical: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.leaf,
   },
+  figures: { flexDirection: 'row' },
+  more: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  moreText: { ...type.subhead, color: colors.buckram },
   number: { flex: 1, alignItems: 'center', gap: 2 },
   numberValue: { ...type.title2, color: colors.ink },
   numberLabel: { ...type.caption, color: colors.faded, textAlign: 'center' },
