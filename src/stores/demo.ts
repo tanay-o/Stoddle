@@ -156,10 +156,7 @@ async function saveMade(made: DemoMade): Promise<void> {
 }
 
 /** Schedules a sample of every kind of notification, a few seconds apart, if the phone allows. */
-async function addDemoNotifications(
-  now: number,
-  made: DemoMade,
-): Promise<void> {
+async function addDemoNotifications(made: DemoMade): Promise<void> {
   const { notifier } = services();
   await askToNotify();
   if (!notifier || (await notifier.permission()) !== 'allowed') return;
@@ -174,7 +171,8 @@ async function addDemoNotifications(
   await notifier.replaceScheduled(
     'demo:',
     demoNotifications(
-      now,
+      // From now, not from when the run began: a phone refuses a time already past.
+      Date.now(),
       circle ? { id: circle.id, name: circle.name } : null,
       circle && event
         ? {
@@ -374,7 +372,10 @@ async function makeDemo(now: number, lookups: boolean): Promise<void> {
     await part(now, made);
     step();
   }
-  await addDemoNotifications(now, made);
+  // Only samples: the demo is whole without them.
+  await addDemoNotifications(made).catch(error =>
+    console.warn('[demo]', error),
+  );
 }
 
 /** The demo's own copy of a book, never one of the reader's with the same title. */

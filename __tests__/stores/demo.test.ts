@@ -350,14 +350,12 @@ describe('the one button (1.1)', () => {
       status: 'reading',
     });
     if (!mine.ok) throw new Error('add failed');
-    await useLog
-      .getState()
-      .log(mine.id, {
-        startPage: 0,
-        endPage: 20,
-        minutes: 30,
-        source: 'manual',
-      });
+    await useLog.getState().log(mine.id, {
+      startPage: 0,
+      endPage: 20,
+      minutes: 30,
+      source: 'manual',
+    });
     const list = await useLists.getState().create('Summer reads');
     await useLists.getState().add(list!, mine.id);
     const circle = await useCircles.getState().createCircle({
@@ -600,6 +598,40 @@ describe('the one button (1.1)', () => {
       expect(
         [...notifier.scheduled.keys()].filter(id => id.startsWith('demo:')),
       ).toEqual([]);
+    });
+
+    test('timed from the end of a slow run, since a phone refuses a past time', async () => {
+      const real = Date.now;
+      const create = me.createCircle.bind(me);
+      let late = 0;
+      jest.spyOn(Date, 'now').mockImplementation(() => real() + late);
+      // The covers took two minutes.
+      jest.spyOn(me, 'createCircle').mockImplementation(async name => {
+        late = 120_000;
+        return create(name);
+      });
+      const schedule = notifier.replaceScheduled.bind(notifier);
+      jest
+        .spyOn(notifier, 'replaceScheduled')
+        .mockImplementation(async (prefix, next) => {
+          if (next.some(n => n.at <= Date.now()))
+            throw new Error('in the past');
+          return schedule(prefix, next);
+        });
+      await addDemo();
+      expect(
+        [...notifier.scheduled.keys()].filter(id => id.startsWith('demo:')),
+      ).toHaveLength(7);
+      jest.restoreAllMocks();
+    });
+
+    test('a phone that can’t schedule them still gets the rest', async () => {
+      jest
+        .spyOn(notifier, 'replaceScheduled')
+        .mockRejectedValue(new Error('refused'));
+      await addDemo();
+      expect(useDemo.getState().phase).toBe('added');
+      jest.restoreAllMocks();
     });
 
     test('refused, the rest of the demo is still added', async () => {
