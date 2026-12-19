@@ -275,7 +275,7 @@ export interface ChatEnvelope { v: 1; text: string; page: number; chapter?: stri
 
 - Logging a session: `listPush` the session, update `weeks[isoWeek(endedAt)]` and `days[localDate(endedAt)]`, raise `now.pageFloor` to the highest `endPage` among sessions older than 8 weeks, drop those sessions, set `now.page`, then `flush`.
 - Editing or deleting a past session: rewrite the `sessions` list entry, recompute that week's rollup and that day's minutes from the remaining sessions, set `now.page`, then `flush`. Only retained sessions appear in the editable history.
-- Setting `now.page`, on every log, edit and delete: `now.page = max(pageFloor, max(endPage of retained sessions))`, or `pageFloor` if none remain. Progress, the log sheet prefill, the chat envelope and the spoiler guard all read `now.page`.
+- Setting `now.page`, on every log, edit and delete: `now.page = max(pageFloor, max(endPage of retained sessions))`, or `pageFloor` if none remain. Once the reader has set their page (1.1), `now.page` is the library book's page instead (see Current page), which can be lower; `pageFloor` and the sessions stay. Progress, the log sheet prefill, the chat envelope and the spoiler guard all read `now.page`.
 - `days` drops keys older than 2 years when a session is logged.
 - Changing a recurring event's start or interval creates a new event id, so existing occurrence indexes stay valid. Title and place can be edited in place.
 - Never write another member's `p.<address>` doc, or another member's `rsvp` keys. Enforce in `docs.ts` helpers that take the local address.
@@ -493,7 +493,7 @@ All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days
 | Pages in a session | `endPage - startPage` |
 | Speed (pages per hour) | Median of `pages / (minutes / 60)` over sessions in the last 7 days with `minutes >= 5`; `null` if none |
 | Estimated words per minute | `speed * wordsPerPage / 60`, rounded |
-| Current page | `max(pageFloor, max(endPage of retained sessions))`, or `pageFloor` if none remain; stored as `now.page` |
+| Current page | `max(pageFloor, max(endPage of retained sessions))`, or `pageFloor` if none remain; stored as `now.page`. Once the reader sets their page (1.1): `max(page set, max(endPage of sessions logged after that))` |
 | Progress | `currentPage / totalPages`, clamped to 0..1 |
 | Minutes this week | Sum of minutes in the current ISO week (Monday start, device time zone) |
 | Streak | Consecutive local dates with an entry in `days` above 0 minutes, counting back from today, or from yesterday if today has none yet |

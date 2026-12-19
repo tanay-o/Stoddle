@@ -30,7 +30,7 @@ import {
 import { meshErrorText } from '../meshErrorText';
 import { SyncLine } from '../SyncLine';
 import { sessionsOf, useLibrary } from '../../stores/library';
-import { currentPage } from '../../domain/stats';
+import { bookPage } from '../../domain/library';
 import { bindings } from '../../ui/theme';
 import { Badge } from '../../ui/Badge';
 import type { CircleSummary } from '../../stores/circles';
@@ -214,7 +214,7 @@ export function HomeScreen({ navigation }: Props) {
     );
     const mine = link && libraryBooks.find(b => b.id === link.bookId);
     if (!mine) return null;
-    return currentPage(sessionsOf(sessions, mine.id), mine.pageFloor);
+    return bookPage(mine, sessionsOf(sessions, mine.id));
   };
   const [error, setError] = useState<{ key: string; text: string } | null>(
     null,

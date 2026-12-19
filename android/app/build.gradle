@@ -151,3 +151,18 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+/**
+ * Nothing may leave the phone. Google's ML Kit and Firebase bring a metrics sender with them, as the
+ * barcode reader did up to 1.0.0. This stops any build whose finished manifest has it.
+ */
+def metricsSender = 'com.google.android.datatransport.cct.CctBackendFactory'
+tasks.matching { it.name ==~ /process\w+MainManifest/ }.configureEach { task ->
+    task.doLast {
+        task.outputs.files.asFileTree.matching { include '**/AndroidManifest.xml' }.each { manifest ->
+            if (manifest.text.contains(metricsSender)) {
+                throw new GradleException("Google's metrics sender is in ${manifest}. See \"No metrics to Google\" in docs/DEVIATIONS.md.")
+            }
+        }
+    }
+}

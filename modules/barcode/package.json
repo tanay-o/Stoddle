@@ -1,0 +1,7 @@
+{
+  "name": "stoddle-barcode",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stoddle: a Vision Camera output for Android that reads QR codes and book barcodes with ZXing, on the phone.",
+  "license": "AGPL-3.0-or-later"
+}

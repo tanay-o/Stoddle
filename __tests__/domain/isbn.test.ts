@@ -4,6 +4,7 @@ import {
   isValidIsbn10,
   isValidIsbn13,
   toIsbn13,
+  pickIsbn,
 } from '../../src/domain/isbn';
 
 describe('isbn', () => {
@@ -37,5 +38,19 @@ describe('isbn', () => {
     expect(isbnFromBarcode('9780441172710')).toBeNull();
     expect(isbnFromBarcode('stoddle:off1abc')).toBeNull();
     expect(isbnFromBarcode('')).toBeNull();
+  });
+});
+
+describe('pickIsbn', () => {
+  const DUNE = '9780441172719';
+
+  test('finds the ISBN among other barcodes, wherever it is', () => {
+    expect(pickIsbn(['4006381333931', DUNE, '5012345678900'])).toBe(DUNE);
+  });
+
+  test('a bad check digit or no book at all is nothing', () => {
+    expect(pickIsbn(['9780441172718'])).toBeNull();
+    expect(pickIsbn(['4006381333931'])).toBeNull();
+    expect(pickIsbn([])).toBeNull();
   });
 });

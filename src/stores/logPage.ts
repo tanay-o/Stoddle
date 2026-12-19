@@ -7,11 +7,12 @@
 import { create } from 'zustand';
 
 import type { Rect } from '../domain/coverFlight';
-import type { LogDraft } from '../domain/logDraft';
+import type { FinishedAnswer, LogDraft } from '../domain/logDraft';
 import type { LibrarySession } from './library';
 
 export type LogPageMode =
-  | { mode: 'new' }
+  /** `finished`: what you said about a book on Finished, asked before the page opens (1.1). */
+  | { mode: 'new'; finished?: FinishedAnswer }
   /** Minutes the timer just gave. */
   | { mode: 'timer'; minutes: number }
   | { mode: 'edit'; session: LibrarySession };

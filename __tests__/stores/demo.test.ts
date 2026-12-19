@@ -19,9 +19,11 @@ import {
   KV_DEMO_NOTES,
   KV_DEMO_OL_WORKS,
   KV_DEMO_SHELF_CIRCLE,
+  KV_DEMO_PAGE_BACK,
 } from '../../src/stores/demo';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
 import { demoLibrary } from '../../src/domain/demo';
+import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
 import { parseDraft } from '../../src/domain/logDraft';
 import { KV_LOG_DRAFT } from '../../src/stores/logDraft';
@@ -413,4 +415,20 @@ test('demo reading never lands on your own copy of a demo book (1.1)', async () 
   expect(
     useLibrary.getState().sessions.filter(s => s.bookId === mine.id),
   ).toEqual([]);
+});
+
+test('the demo has a book whose page was moved back, with its sessions kept, once (1.1)', async () => {
+  await addDemoCircles();
+  const state = () => {
+    const { books, sessions } = useLibrary.getState();
+    const book = books.find(b => b.title === 'Pride and Prejudice')!;
+    const own = sessions.filter(s => s.bookId === book.id);
+    return { page: bookPage(book, own), ends: own.map(s => s.endPage).sort() };
+  };
+  expect(state()).toEqual({ page: 42, ends: [30, 42, 55] });
+  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_PAGE_BACK]);
+  expect(await demoMessagesAdded()).toBe(false);
+  await addDemoMessages();
+  expect(state()).toEqual({ page: 42, ends: [30, 42, 55] });
+  expect(await demoMessagesAdded()).toBe(true);
 });

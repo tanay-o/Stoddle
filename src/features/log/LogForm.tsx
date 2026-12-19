@@ -54,8 +54,10 @@ import type {
   SavedLine,
   SessionNotes,
 } from '../../domain/sessionNotes';
+import { wholeIn } from '../../domain/typedValue';
 import { validateSession } from '../../domain/validate';
 import type { SessionError } from '../../domain/validate';
+import { stackedButtons } from '../../ui/alerts';
 import { Chips } from '../../ui/Chips';
 import { TextRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
@@ -81,6 +83,8 @@ export interface SessionInput {
   notes: SessionNotes;
   /** Minutes the timer measured, when it was used: what timed Bloom is paid on. */
   timedMinutes?: number;
+  /** It ends before your page, and you said to go on from where it ends (1.1). */
+  movePage?: boolean;
 }
 
 /** What the page holds, for the draft kept while it waits (`stores/logDraft`). */
@@ -127,14 +131,6 @@ export const DEFAULT_MINUTES = 15;
 
 const digits = (value: string) => value.replace(/[^0-9]/g, '');
 
-/** A whole number from `low` to `high`, or null. */
-function wholeIn(value: string, low: number, high: number): number | null {
-  const n = Number(value);
-  return value.trim() === '' || !Number.isInteger(n) || n < low || n > high
-    ? null
-    : n;
-}
-
 const text = (value: number | null | undefined) =>
   value === null || value === undefined ? '' : String(value);
 
@@ -161,6 +157,8 @@ export interface LogFormProps {
   };
   /** An old session being edited: Stopped at and the feeling stay in Notes. */
   editing?: boolean;
+  /** The page you are on: a session ending before it asks whether to go back there (1.1). */
+  currentPage?: number;
   /** Shown above the disc when nothing is wrong, such as where the minutes came from. */
   note?: string;
   /** Above the disc, such as the timer running for another book. */
@@ -224,6 +222,7 @@ export function LogForm({
   totalPages: savedTotal,
   initial,
   editing = false,
+  currentPage,
   note,
   notice,
   edition,
@@ -451,6 +450,29 @@ export function LogForm({
     }
   }
 
+  /** A session ending before the page you are on: go back to its end, or stay. Never silent. */
+  async function place(input: SessionInput, timed: boolean) {
+    if (currentPage === undefined || input.endPage >= currentPage) {
+      await commit(input, timed);
+      return;
+    }
+    Alert.alert(
+      `Move Your Page Back to ${input.endPage}?`,
+      `You're on page ${currentPage}. The session is saved either way.`,
+      stackedButtons(
+        {
+          text: `Move to ${input.endPage}`,
+          onPress: () => commit({ ...input, movePage: true }, timed),
+        },
+        {
+          text: `Stay on ${currentPage}`,
+          onPress: () => commit(input, timed),
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ),
+    );
+  }
+
   async function save() {
     if (busy) return;
     if (!(Number(total) > 0)) {
@@ -519,12 +541,12 @@ export function LogForm({
         } minutes is very fast.`,
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Save', onPress: () => commit(input, timed) },
+          { text: 'Save', onPress: () => place(input, timed) },
         ],
       );
       return;
     }
-    await commit(input, timed);
+    await place(input, timed);
   }
 
   function confirmDelete() {
@@ -907,7 +929,8 @@ export function LogForm({
         onSave={async value => {
           setErrors([]);
           setStart(value);
-          if (end < value) setEnd(value);
+          // A disc you haven't turned follows the start, back as well as forward (1.1).
+          if (end === start || end < value) setEnd(value);
           setPrompt(null);
         }}
       />

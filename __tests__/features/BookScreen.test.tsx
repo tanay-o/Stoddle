@@ -276,14 +276,15 @@ test('tapping the full-size cover again puts it back', async () => {
   expect(screen.queryByTestId('cover-display')).toBeNull();
 });
 
-test('a finished book offers a re-read and its rating, not logging', async () => {
+test('the menu of a finished book offers a re-read and its rating, not logging', async () => {
   await renderBook('f1');
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Edit Book f1' })),
   );
   expect(screen.getByRole('button', { name: 'Read It Again' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Your Rating' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Log reading' })).toBeNull();
+  // The menu's choice; the gem round the dial is there on every pile (1.1).
+  expect(screen.queryByRole('button', { name: 'Log Reading' })).toBeNull();
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' })),
   );
@@ -550,15 +551,63 @@ describe("the book's gems", () => {
     expect(screen.queryByText('Edit')).toBeNull();
   });
 
-  test('a finished book has no Log reading gem', async () => {
+  test.each(['reading', 'next', 'want', 'finished', 'dnf'] as const)(
+    'Log reading rests round the dial for a book on %s (1.1)',
+    async status => {
+      useLibrary.setState({ books: [book('r1', { status })] });
+      await renderBook('r1');
+      expect(
+        screen
+          .getAllByTestId('page-gem')
+          .map(g => g.props.accessibilityLabel)[0],
+      ).toBe('Log reading');
+    },
+  );
+
+  test.each([
+    ['Read Again', 'reread'],
+    ['Keep on Finished', 'keep'],
+  ])('a finished book asks first: %s (1.1)', async (choice, finished) => {
+    useLogPage.setState({ open: null });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderBook('f1');
-    const gems = screen
-      .getAllByTestId('page-gem')
-      .map(g => g.props.accessibilityLabel);
-    expect(gems).toEqual(
-      expect.arrayContaining(['Edit Book f1', 'Move Book f1 to…']),
+    await act(() => fireEvent.press(screen.getByLabelText('Log reading')));
+    expect(alert.mock.calls[0][0]).toBe('Reading it again?');
+    expect(useLogPage.getState().open).toBeNull();
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons.map(b => b.text).sort()).toEqual([
+      'Cancel',
+      'Keep on Finished',
+      'Read Again',
+    ]);
+    await act(() => buttons.find(b => b.text === choice)!.onPress!());
+    await waitFor(() =>
+      expect(useLogPage.getState().open).toMatchObject({
+        bookId: 'f1',
+        as: { mode: 'new', finished },
+      }),
     );
-    expect(gems).not.toContain('Log reading');
+    useLogPage.setState({ open: null });
+    alert.mockRestore();
+  });
+
+  test('a finished book with a log waiting goes back to it, without asking again (1.1)', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alert.mockClear();
+    const waiting = {
+      bookId: 'f1',
+      as: { mode: 'new' as const, finished: 'keep' as const },
+      from: null,
+      at: 1,
+    };
+    useLogPage.setState({ open: waiting, minimized: true, holds: () => true });
+    await renderBook('f1');
+    await act(() => fireEvent.press(screen.getByLabelText('Log reading')));
+    await waitFor(() => expect(useLogPage.getState().minimized).toBe(false));
+    expect(useLogPage.getState().open).toBe(waiting);
+    expect(alert).not.toHaveBeenCalled();
+    useLogPage.setState({ open: null, minimized: false, holds: null });
+    alert.mockRestore();
   });
 
   test('the details wait under their arrow, with no Details gem', async () => {
@@ -1007,7 +1056,8 @@ test('tabs under the stats: words first, then saved quotes and notes that open t
   expect(screen.getByText('Slow middle')).toBeTruthy();
   await openTab('Quotes');
   await act(() =>
-    fireEvent.press(screen.getByText('“Fear is the mind-killer.”')),
+    // The tab's own line comes first; History, under it, names the quote too.
+    fireEvent.press(screen.getAllByText('“Fear is the mind-killer.”')[0]!),
   );
   expect(useLogPage.getState().open).toMatchObject({
     bookId: 'r1',
@@ -1076,4 +1126,45 @@ test('a book on its binding says why, under its title (2026-12-16)', async () =>
 test('a book with a cover says nothing about it', async () => {
   await renderBook('r1');
   expect(screen.queryByTestId('binding-why')).toBeNull();
+});
+
+test('Change Page… sets the page you are on, and History opens a session (1.1)', async () => {
+  const setPage = jest.fn(async () => {});
+  useLogPage.setState({ open: null });
+  useLibrary.setState({
+    setPage,
+    sessions: [
+      {
+        id: 's1',
+        bookId: 'r1',
+        startPage: 0,
+        endPage: 290,
+        minutes: 20,
+        endedAt: 1,
+        source: 'manual' as const,
+        notes: {
+          chapter: null,
+          feeling: null,
+          note: null,
+          quote: null,
+          quotePage: null,
+        },
+      },
+    ],
+  });
+  await renderBook('r1');
+  await choose('Change Page…');
+  await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '301'));
+  await act(() => fireEvent.press(screen.getByText('Save')));
+  expect(screen.getByText('Type a page from 0 to 300.')).toBeTruthy();
+  expect(setPage).not.toHaveBeenCalled();
+  await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '40'));
+  await act(() => fireEvent.press(screen.getByText('Save')));
+  expect(setPage).toHaveBeenCalledWith('r1', 40);
+
+  await act(() => fireEvent.press(screen.getByText('Pages 0–290')));
+  expect(useLogPage.getState().open).toMatchObject({
+    as: { mode: 'edit', session: { id: 's1' } },
+  });
+  await act(() => useLogPage.setState({ open: null }));
 });

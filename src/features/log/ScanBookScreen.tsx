@@ -1,17 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Scanning a book's barcode. The ISBN fills the add-book form. When the phone is online, the app
- * sends the ISBN to Open Library, then fetches the cover too, as Settings says: after asking (the
- * default, where Always Allow stops the asking), always, or never. Offline, with lookups off, or
- * if you say no, you fill the book in yourself.
+ * Scanning a book's barcode (1.1). A small camera card, and under it a box that always says what is
+ * happening: looking, what stands in the way, the ISBN, finding the book, or what went wrong. The
+ * mist behind the dial takes the same state's colour (`domain/scanState`).
+ *
+ * The ISBN fills the add-book form. When the phone is online, the app sends the ISBN to Open
+ * Library, then fetches the cover too, as Settings says: after asking (the default, where Always
+ * Allow stops the asking), always, or never. With lookups off, or if you say no, you fill the book
+ * in yourself. Type it in is always there.
  */
-import React, { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { bookLookup } from '../../data/bookLookup';
-import { isbnFromBarcode } from '../../domain/isbn';
+import {
+  lookingHint,
+  mistFor,
+  see,
+  startLooking,
+} from '../../domain/scanState';
+import type { LookingHint, ScanStage } from '../../domain/scanState';
+import { useScanMist } from '../../stores/scanMist';
 import { Button } from '../../ui/Button';
+import { Skeleton } from '../../ui/Skeleton';
+import { useDialInset } from '../../ui/dialInset';
+import { haptics } from '../../ui/haptics';
+import { measureInWindow } from '../../ui/measure';
 import {
   allowTitle,
   LOOKUPS_OFF,
@@ -19,19 +36,38 @@ import {
   offlineText,
   useLookupConsent,
 } from '../lookupConsent';
-import { makeStyles, spacing } from '../../ui/theme';
-import { QrScanner, ScanMessage } from '../scan/QrScanner';
+import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
+import { CameraAccess, ScanCamera, useScreenCamera } from '../scan/ScanCamera';
+import { useQrOutput } from '../scan/qrOutput';
+import type { ScanFrame } from '../scan/qrOutput';
 import { printedIsbn } from './AddBookScreen';
 import type { BookDraft, LogParams } from './LogNavigator';
 
 type Props = NativeStackScreenProps<LogParams, 'ScanBook'>;
 
 type Step =
-  | { kind: 'scanning' }
-  | { kind: 'error'; text: string }
-  | { kind: 'checking'; isbn: string }
+  | { kind: 'looking'; hint: LookingHint }
+  /** Read; checking whether the phone is online. */
+  | { kind: 'read'; isbn: string }
   | { kind: 'ask'; isbn: string }
-  | { kind: 'looking'; isbn: string };
+  | { kind: 'finding'; isbn: string }
+  /** `allowed`: the reader already said yes, so trying again doesn't ask. */
+  | { kind: 'failed'; isbn: string; text: string; allowed: boolean }
+  | { kind: 'cameraError'; text: string };
+
+const HINTS: Record<LookingHint, string> = {
+  looking: 'Point at the barcode on the back',
+  blurry: 'Blurry. Hold steady.',
+  dark: 'Too dark. Turn on the light.',
+  stuck: "Can't read it yet. Move back a little.",
+  notBook: "That barcode isn't a book's ISBN.",
+};
+
+/** How often the hint is looked at again while nothing new is read. */
+const HINT_EVERY_MS = 500;
+const FRAME_BORDER = 3;
+/** A book's shape, as wide as two thirds of its height. */
+const SHAPE = { width: (sizes.scanCard * 2) / 3, height: sizes.scanCard };
 
 export const LOOKUP_CONSENT = {
   title: allowTitle('look up this book online'),
@@ -40,55 +76,111 @@ export const LOOKUP_CONSENT = {
 };
 
 export function ScanBookScreen({ navigation }: Props) {
-  return <ScanBook onDraft={draft => navigation.replace('AddBook', draft)} />;
+  const fill = (draft: BookDraft) => navigation.replace('AddBook', draft);
+  return <ScanBook onDraft={fill} onNoIsbn={() => fill({})} />;
 }
 
 /** The scanner and its lookup, handing on a draft: to the add form, or to lending. */
-export function ScanBook({ onDraft }: { onDraft: (draft: BookDraft) => void }) {
+export function ScanBook({
+  onDraft,
+  onNoIsbn,
+}: {
+  onDraft: (draft: BookDraft) => void;
+  /** Type it in before any ISBN was read; without it, the button waits for one. */
+  onNoIsbn?: () => void;
+}) {
   const styles = useStyles();
-  const [step, setStep] = useState<Step>({ kind: 'scanning' });
-  const holding = useRef(false);
+  const dialPad = useDialInset();
   const consent = useLookupConsent();
+  const { focused, running } = useScreenCamera();
+  const [step, setStep] = useState<Step>({ kind: 'looking', hint: 'looking' });
+  const sight = useRef(startLooking(Date.now()));
+  /** Only the newest lookup may answer: typing it in or leaving makes the others late. */
+  const turn = useRef(0);
+  /** An ISBN has been read: later frames say nothing. */
+  const holding = useRef(false);
 
-  const fill = onDraft;
+  const looking = step.kind === 'looking' || step.kind === 'cameraError';
 
-  async function handle(text: string | undefined) {
-    if (holding.current || !text) return;
-    const isbn = isbnFromBarcode(text);
+  useEffect(
+    () => () => {
+      turn.current++;
+    },
+    [],
+  );
+
+  const hint = useCallback(() => {
+    const next = lookingHint(sight.current, Date.now());
+    setStep(now =>
+      now.kind === 'looking' && now.hint !== next
+        ? { kind: 'looking', hint: next }
+        : now,
+    );
+  }, []);
+
+  // With nothing read, time alone changes the hint.
+  useEffect(() => {
+    if (!looking || !running) return;
+    sight.current = startLooking(Date.now());
+    const timer = setInterval(hint, HINT_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [looking, running, hint]);
+
+  const onFrame = (frame: ScanFrame) => {
+    if (holding.current) return;
+    sight.current = see(sight.current, frame, Date.now());
+    const { isbn } = sight.current;
     if (!isbn) {
-      setStep({ kind: 'error', text: "That barcode isn't a book's ISBN." });
+      hint();
       return;
     }
     holding.current = true;
+    haptics.choose();
+    handle(isbn).catch(error => console.warn('[scan]', error));
+  };
+  const scanner = useQrOutput(
+    onFrame,
+    text => setStep({ kind: 'cameraError', text }),
+    'isbn',
+  );
+
+  function leaveWith(draft: BookDraft) {
+    turn.current++;
+    onDraft(draft);
+  }
+
+  async function handle(isbn: string, allowed = false) {
     if (consent.choice === 'never') {
-      fill({ isbn, note: LOOKUPS_OFF });
+      leaveWith({ isbn, note: LOOKUPS_OFF });
       return;
     }
-    setStep({ kind: 'checking', isbn });
+    const mine = ++turn.current;
+    setStep({ kind: 'read', isbn });
     const online = await bookLookup()
       .online()
       .catch(() => false);
-    if (online && consent.choice === 'always') await lookUp(isbn);
-    else if (online) setStep({ kind: 'ask', isbn });
-    else
-      fill({
-        isbn,
-        note: offlineText('fill'),
-      });
+    if (mine !== turn.current) return;
+    if (!online)
+      setStep({ kind: 'failed', isbn, text: offlineText('fill'), allowed });
+    else if (allowed || consent.choice === 'always') await lookUp(isbn);
+    else setStep({ kind: 'ask', isbn });
   }
 
   async function lookUp(isbn: string) {
-    setStep({ kind: 'looking', isbn });
+    const mine = ++turn.current;
+    const failed = (text: string) =>
+      setStep({ kind: 'failed', isbn, text, allowed: true });
+    setStep({ kind: 'finding', isbn });
     try {
       const found = await bookLookup().find(isbn);
+      if (mine !== turn.current) return;
       if (!found) {
-        fill({
-          isbn,
-          note: "Open Library doesn't know this ISBN. Fill in the details yourself.",
-        });
+        failed(
+          "Open Library doesn't know this ISBN. Fill in the details yourself.",
+        );
         return;
       }
-      fill({
+      leaveWith({
         isbn,
         title: found.title,
         ...(found.author ? { author: found.author } : {}),
@@ -99,74 +191,234 @@ export function ScanBook({ onDraft }: { onDraft: (draft: BookDraft) => void }) {
         note: 'Filled in from Open Library. Check the details before you add it.',
       });
     } catch (error) {
-      fill({ isbn, note: lookupFailureText(error, 'fill') });
+      if (mine === turn.current) failed(lookupFailureText(error, 'fill'));
     }
   }
 
-  function panel() {
+  const stage: ScanStage =
+    step.kind === 'looking'
+      ? step.hint
+      : step.kind === 'ask'
+      ? 'read'
+      : step.kind === 'cameraError'
+      ? 'failed'
+      : step.kind;
+
+  // The mist rises to just under the box, in the state's colour.
+  const boxRef = useRef<ComponentRef<typeof View>>(null);
+  const [boxEnd, setBoxEnd] = useState<number | null>(null);
+  const tone = mistFor(stage);
+  useEffect(() => {
+    if (focused) useScanMist.getState().show({ tone, top: boxEnd });
+    else useScanMist.getState().clear();
+  }, [focused, tone, boxEnd]);
+  useEffect(() => () => useScanMist.getState().clear(), []);
+  const placeMist = () => {
+    measureInWindow(boxRef.current)
+      .then(place => place && setBoxEnd(place.y + place.height))
+      .catch(() => {});
+  };
+
+  function buttons() {
     switch (step.kind) {
+      case 'looking':
+      case 'cameraError':
+        return onNoIsbn ? (
+          <Button title="Type it in" variant="plain" onPress={onNoIsbn} />
+        ) : null;
       case 'ask':
         return (
           <>
-            <Text style={styles.question}>ISBN {printedIsbn(step.isbn)}</Text>
-            <Text style={styles.question}>{LOOKUP_CONSENT.title}</Text>
-            <Text style={styles.line}>{LOOKUP_CONSENT.message}</Text>
-            <View style={styles.actions}>
-              <Button title="Allow Once" onPress={() => lookUp(step.isbn)} />
-              <Button
-                title="Always Allow"
-                variant="plain"
-                onPress={() => {
-                  consent.allowAlways();
-                  lookUp(step.isbn);
-                }}
-              />
-              <Button
-                title="Don't Allow"
-                variant="plain"
-                onPress={() =>
-                  fill({
-                    isbn: step.isbn,
-                    note: 'Fill in the details yourself.',
-                  })
-                }
-              />
-            </View>
+            <Button
+              title="Allow Once"
+              onPress={() => {
+                lookUp(step.isbn);
+              }}
+            />
+            <Button
+              title="Always Allow"
+              variant="plain"
+              onPress={() => {
+                consent.allowAlways();
+                lookUp(step.isbn);
+              }}
+            />
+            <Button
+              title="Don't Allow"
+              variant="plain"
+              onPress={() =>
+                leaveWith({
+                  isbn: step.isbn,
+                  note: 'Fill in the details yourself.',
+                })
+              }
+            />
           </>
         );
-      case 'checking':
-        return <ScanMessage text={`ISBN ${printedIsbn(step.isbn)}`} />;
-      case 'looking':
-        return <ScanMessage text="Asking Open Library…" />;
-      case 'error':
-        return <ScanMessage tone="danger" text={step.text} />;
-      default:
+      case 'read':
+      case 'finding':
         return (
-          <ScanMessage text="Point the camera at the barcode on the back of the book." />
+          <Button
+            title="Type it in"
+            variant="plain"
+            onPress={() =>
+              leaveWith({
+                isbn: step.isbn,
+                note: 'Fill in the details yourself.',
+              })
+            }
+          />
         );
+      case 'failed':
+        return (
+          <>
+            <Button
+              title="Try again"
+              onPress={() => {
+                handle(step.isbn, step.allowed).catch(() => {});
+              }}
+            />
+            <Button
+              title="Type it in"
+              variant="plain"
+              onPress={() => leaveWith({ isbn: step.isbn, note: step.text })}
+            />
+          </>
+        );
+    }
+  }
+
+  function words() {
+    switch (step.kind) {
+      case 'looking':
+        return <Text style={styles.words}>{HINTS[step.hint]}</Text>;
+      case 'read':
+        return <Text style={styles.words}>ISBN {printedIsbn(step.isbn)}</Text>;
+      case 'ask':
+        return (
+          <View style={styles.question}>
+            <Text style={styles.words}>ISBN {printedIsbn(step.isbn)}</Text>
+            <Text style={styles.words}>{LOOKUP_CONSENT.title}</Text>
+            <Text style={styles.line}>{LOOKUP_CONSENT.message}</Text>
+          </View>
+        );
+      case 'finding':
+        return <Text style={styles.words}>Finding your book…</Text>;
+      case 'failed':
+      case 'cameraError':
+        return <Text style={styles.words}>{step.text}</Text>;
     }
   }
 
   return (
-    <QrScanner
-      codes="isbn"
-      card
-      found={step.kind !== 'scanning' && step.kind !== 'error'}
-      onCode={handle}
-      onError={text => setStep({ kind: 'error', text })}
-      active={step.kind === 'scanning' || step.kind === 'error'}
-      busy={step.kind === 'checking' || step.kind === 'looking'}
-      permissionText="Stoddle uses the camera to read a book's barcode. Nothing from the camera leaves your phone."
+    <CameraAccess
+      why="Stoddle uses the camera to read a book's barcode. Nothing from the camera leaves your phone."
+      closeUp
     >
-      {panel()}
-    </QrScanner>
+      {device => (
+        <View style={styles.page}>
+          {looking ? (
+            <View style={styles.card} testID="scan-card">
+              <ScanCamera
+                device={device}
+                outputs={[scanner]}
+                running={running}
+                leaving={!focused}
+                closeUp
+              />
+              <View style={styles.overlay} pointerEvents="none">
+                <View style={styles.frame} />
+              </View>
+            </View>
+          ) : (
+            <Animated.View
+              entering={FadeIn}
+              style={styles.place}
+              testID="scan-book-shape"
+            >
+              <Skeleton
+                width={SHAPE.width}
+                height={SHAPE.height}
+                style={styles.shape}
+              />
+              <Text style={styles.shapeIsbn}>{printedIsbn(step.isbn)}</Text>
+            </Animated.View>
+          )}
+          <View
+            ref={boxRef}
+            onLayout={placeMist}
+            collapsable={false}
+            style={[styles.box, { marginBottom: dialPad }]}
+          >
+            <View style={styles.said} accessibilityLiveRegion="polite">
+              <View style={[styles.mark, styles[`${tone}Mark`]]} />
+              <View style={styles.saidWords}>{words()}</View>
+            </View>
+            {buttons()}
+          </View>
+        </View>
+      )}
+    </CameraAccess>
   );
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  question: { ...type.headline, color: colors.ink, textAlign: 'center' },
-  line: { ...type.subhead, color: colors.faded, textAlign: 'center' },
-  actions: {
-    gap: spacing.sm,
+  page: {
+    flex: 1,
+    backgroundColor: colors.paper,
+    padding: spacing.md,
+    gap: spacing.md,
   },
+  card: {
+    flexGrow: 1,
+    flexShrink: 1,
+    maxHeight: sizes.scanCard,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: colors.cameraBackdrop,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // A book's barcode is wide and short.
+  frame: {
+    width: sizes.scanFrame,
+    height: sizes.scanFrame / 2,
+    borderRadius: radius.md,
+    borderWidth: FRAME_BORDER,
+    borderColor: colors.onCamera,
+  },
+  place: {
+    flexShrink: 1,
+    maxHeight: sizes.scanCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  shape: { borderRadius: radius.sm },
+  shapeIsbn: { ...type.footnote, color: colors.ink, position: 'absolute' },
+  box: {
+    backgroundColor: colors.leaf,
+    borderRadius: radius.md,
+    padding: spacing.card,
+    gap: spacing.row,
+  },
+  said: { flexDirection: 'row', gap: spacing.sm },
+  saidWords: { flex: 1 },
+  question: { gap: spacing.sm },
+  words: { ...type.headline, color: colors.ink },
+  line: { ...type.subhead, color: colors.faded },
+  mark: {
+    width: spacing.sm,
+    height: spacing.sm,
+    borderRadius: radius.capsule,
+    marginTop: spacing.sm,
+  },
+  normalMark: { backgroundColor: colors.faded },
+  struggleMark: { backgroundColor: colors.warning },
+  recoveredMark: { backgroundColor: colors.success },
+  seekingMark: { backgroundColor: colors.buckram },
+  alarmMark: { backgroundColor: colors.danger },
 }));

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "cxxNamespace": ["stoddle", "barcode"],
+  "ios": { "iosModuleName": "StoddleBarcode" },
+  "android": {
+    "androidNamespace": ["stoddle", "barcode"],
+    "androidCxxLibName": "StoddleBarcode"
+  },
+  "autolinking": {
+    "CodeReaderFactory": {
+      "android": {
+        "language": "kotlin",
+        "implementationClassName": "HybridCodeReaderFactory"
+      }
+    }
+  },
+  "ignorePaths": ["**/node_modules"]
+}

@@ -7,9 +7,9 @@ import { QrScanner } from '../../src/features/scan/QrScanner';
 let mockEnd: ((e: { data: { closing: boolean } }) => void) | null = null;
 
 jest.mock('react-native-vision-camera', () => ({
-  Camera: ({ isActive }: { isActive: boolean }) =>
-    require('react').createElement('View', { testID: 'camera', isActive }),
-  useCameraDevice: () => ({ id: 'back' }),
+  Camera: (props: object) =>
+    require('react').createElement('View', { testID: 'camera', ...props }),
+  useCameraDevice: () => ({ id: 'back', hasTorch: true }),
   useCameraPermission: () => ({
     hasPermission: true,
     canRequestPermission: true,
@@ -34,7 +34,7 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
-const renderScanner = (card: boolean) =>
+const renderScanner = () =>
   render(
     <QrScanner
       onCode={() => {}}
@@ -42,7 +42,6 @@ const renderScanner = (card: boolean) =>
       active
       busy={false}
       permissionText="Why"
-      card={card}
     >
       {null}
     </QrScanner>,
@@ -54,24 +53,29 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-test.each([true, false])(
-  'the camera waits for the screen to finish sliding in (card %s)',
-  async card => {
-    await renderScanner(card);
-    expect(screen.getByTestId('camera').props.isActive).toBe(false);
-    await act(() => mockEnd?.({ data: { closing: false } }));
-    expect(screen.getByTestId('camera').props.isActive).toBe(true);
-  },
-);
+test('the camera waits for the screen to finish sliding in', async () => {
+  await renderScanner();
+  expect(screen.getByTestId('camera').props.isActive).toBe(false);
+  await act(() => mockEnd?.({ data: { closing: false } }));
+  expect(screen.getByTestId('camera').props.isActive).toBe(true);
+});
 
 test('the screen sliding away does not start the camera', async () => {
-  await renderScanner(true);
+  await renderScanner();
   await act(() => mockEnd?.({ data: { closing: true } }));
   expect(screen.getByTestId('camera').props.isActive).toBe(false);
 });
 
 test('without a transition, the camera still starts after a moment', async () => {
-  await renderScanner(true);
+  await renderScanner();
   await act(() => jest.advanceTimersByTime(600));
   expect(screen.getByTestId('camera').props.isActive).toBe(true);
+});
+
+test('scanning a circle code has no light button or tap to focus, as before', async () => {
+  await renderScanner();
+  expect(screen.queryByLabelText('Turn on the light')).toBeNull();
+  expect(screen.getByTestId('camera').props.enableNativeTapToFocusGesture).toBe(
+    false,
+  );
 });
