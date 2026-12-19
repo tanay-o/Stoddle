@@ -4,9 +4,11 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -51,6 +53,7 @@ export function ActionSheet({
 }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const latest = useRef(onDismissed);
   latest.current = onDismissed;
   const waiting = useRef(false);
@@ -102,10 +105,14 @@ export function ActionSheet({
       <View
         style={[
           styles.sheet,
-          { paddingBottom: Math.max(insets.bottom, spacing.sm) },
+          {
+            paddingBottom: Math.max(insets.bottom, spacing.sm),
+            maxHeight: height - insets.top - spacing.sm,
+          },
         ]}
       >
-        <View style={styles.block}>
+        {/* Scrolls once it would pass the top of the screen, at large text sizes say. */}
+        <ScrollView style={styles.block} alwaysBounceVertical={false}>
           {(title || message) && (
             <View style={styles.heading}>
               {title && <Text style={styles.title}>{title}</Text>}
@@ -137,7 +144,7 @@ export function ActionSheet({
               </Text>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
         <Pressable
           accessibilityRole="button"
           onPress={close}
@@ -173,6 +180,8 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     backgroundColor: colors.leaf,
     borderRadius: radius.lg,
     overflow: 'hidden',
+    flexGrow: 0,
+    flexShrink: 1,
   },
   heading: {
     paddingVertical: 14,
@@ -189,6 +198,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   message: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   action: {
     minHeight: 57,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,

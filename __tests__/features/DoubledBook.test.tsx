@@ -135,7 +135,7 @@ test('ratings that differ are never chosen between', async () => {
     book('b', { status: 'finished', rating: 2, review: 'Slow' }),
   ]);
   await tap('Merge the two copies');
-  expect(screen.getByText(/everything from both: .*ratings, reviews/)).toBeTruthy();
+  expect(screen.getByText(/everything from both, ratings and reviews too/)).toBeTruthy();
   await tap('Merge');
   expect(merge).toHaveBeenCalledWith('a', 'b');
 });

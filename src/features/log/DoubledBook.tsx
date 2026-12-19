@@ -79,7 +79,7 @@ export function DoubledBook() {
           : `“${a.title}” by ${a.author}: one copy has ${pagesOf(
               a,
             )}, the other ${pagesOf(b)}. Merged, it has ${pages}.`,
-        'One book stays, with everything from both: sessions, dates, ratings, reviews, quotes, words and covers. It can’t be undone.',
+        'One book stays, with everything from both, ratings and reviews too. It can’t be undone.',
         names.length > 0
           ? `The sessions from both go to ${names.join(
               ' and ',

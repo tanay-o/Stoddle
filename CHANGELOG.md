@@ -23,6 +23,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.
 - **Read It Again starts at page 0**, instead of the last page, where nothing more could be logged. The first read's sessions, dates and rating stay.
 - **A circle's book no longer appears on your shelf twice.** A book you type in, or start with "I'm reading this", uses your own copy when the ISBN, or the title and author, and the page count match. When only the page count differs, Stoddle asks if it's the book on your shelf. Copies already on your shelf twice can be merged: see Added.
+- **Sheets with a lot of text scroll** instead of running off the top of the screen at large text sizes.
 - A book on Finished isn't moved without asking: making a circle with it asks if you're reading it again, and your earlier dates and rating are kept.
 
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)
