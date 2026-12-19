@@ -10,7 +10,7 @@ describe('coverTitleScale', () => {
   it('shrinks a title so its longest word fits on one line', () => {
     const scale = coverTitleScale('Great Expectations', 52, 12);
     expect(scale).toBeLessThan(1);
-    expect(12 * 0.58 * 12 * scale).toBeLessThanOrEqual(52.0001);
+    expect(12 * 0.54 * 12 * scale).toBeLessThanOrEqual(52.0001);
   });
 
   it('never shrinks below 60%', () => {

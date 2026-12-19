@@ -3,7 +3,13 @@
  * Admins add another book for the circle to read, with its own schedule and binding, or edit one
  * of its books (`bookId`). An edit keeps everyone's logs of the book.
  */
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ComponentRef } from 'react';
 import { View } from 'react-native';
 import type { TextInput } from 'react-native';
@@ -13,8 +19,10 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { bindingForTitle } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
 import { readingWindow } from '../../domain/readingWindow';
-import type { CircleBookError } from '../../domain/validate';
+import { validateCircleBook } from '../../domain/validate';
+import type { CircleBookError, CircleBookInput } from '../../domain/validate';
 import { useCircle } from '../../stores/circle';
+import { useLibrary } from '../../stores/library';
 import { Button } from '../../ui/Button';
 import { DateRow, TextRow } from '../../ui/FormRows';
 import { printedIsbn } from '../log/AddBookScreen';
@@ -23,6 +31,7 @@ import { Group } from '../../ui/Group';
 import { BindingPicker } from '../../ui/BindingPicker';
 import { bindings, makeStyles, spacing } from '../../ui/theme';
 import type { CirclesParams } from '../circles/CirclesNavigator';
+import { ShelfBookGroup, useShelfMatch } from './shelfBook';
 import { meshErrorText } from '../meshErrorText';
 import { useDialInset } from '../../ui/dialInset';
 import { useMistScroll } from '../../ui/mistScroll';
@@ -51,6 +60,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
   const mistScroll = useMistScroll();
   const addBook = useCircle(state => state.addBook);
   const editBook = useCircle(state => state.editBook);
+  const circleId = useCircle(state => state.circleId);
   const circleName = useCircle(state => state.name);
   const editing = useCircle(state =>
     state.books.find(b => b.id === route.params?.bookId),
@@ -64,6 +74,9 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
   const [pages, setPages] = useState(
     editing ? String(editing.book.totalPages) : '',
   );
+  /** The library book picked from your shelf (1.1). */
+  const [shelfBookId, setShelfBookId] = useState<string | null>(null);
+  const { match, sheet } = useShelfMatch();
   const [startDate, setStartDate] = useState(editing?.book.startDate ?? today);
   const [targetFinish, setTargetFinish] = useState(
     editing?.book.targetFinish ?? '',
@@ -83,6 +96,35 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
   useLayoutEffect(() => {
     if (editing) navigation.setOptions({ title: 'Edit book' });
   }, [navigation, editing]);
+
+  // A book picked from your shelf fills the form (1.1).
+  const askedShelfBook = route.params?.shelfBookId;
+  useEffect(() => {
+    if (!askedShelfBook) return;
+    navigation.setParams({ shelfBookId: undefined });
+    const book = useLibrary.getState().books.find(b => b.id === askedShelfBook);
+    if (!book) return;
+    setShelfBookId(book.id);
+    setTitle(book.title);
+    setAuthor(book.author);
+    setIsbn(book.isbn ? printedIsbn(book.isbn) : '');
+    setPages(book.totalPages > 0 ? String(book.totalPages) : '');
+    setErrors([]);
+  }, [askedShelfBook, navigation]);
+
+  /** Another title, author or ISBN is another book, so it is no longer the one picked. */
+  const retype = (set: (text: string) => void) => (text: string) => {
+    setShelfBookId(null);
+    set(text);
+  };
+
+  function clearShelfBook() {
+    setShelfBookId(null);
+    setTitle('');
+    setAuthor('');
+    setIsbn('');
+    setPages('');
+  }
 
   const bookErrors =
     errors
@@ -108,21 +150,39 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
     if (targetFinish && targetFinish < value) setTargetFinish(value);
   }
 
-  async function submit() {
+  function submit() {
+    const input: CircleBookInput = {
+      title,
+      author,
+      ...(isbn.trim() ? { isbn: isbn.trim() } : {}),
+      totalPages: Number(pages),
+      startDate,
+      targetFinish,
+      binding: picked ?? undefined,
+    };
+    // Only a book picked from your shelf is linked to it here; others wait for "I'm reading this".
+    if (editing || !shelfBookId || validateCircleBook(input).length > 0) {
+      save(input);
+      return;
+    }
+    setPicker(null);
+    match(
+      {
+        circleId,
+        book: input,
+        picked: shelfBookId,
+        askReread: startDate <= today,
+      },
+      choice => save({ ...input, ...choice }),
+    );
+  }
+
+  async function save(input: CircleBookInput) {
     setBusy(true);
     setErrors([]);
     setFailure(null);
     setPicker(null);
     try {
-      const input = {
-        title,
-        author,
-        ...(isbn.trim() ? { isbn: isbn.trim() } : {}),
-        totalPages: Number(pages),
-        startDate,
-        targetFinish,
-        binding: picked ?? undefined,
-      };
       const result = editing
         ? await editBook(editing.id, input)
         : await addBook(input);
@@ -143,6 +203,18 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
       keyboardShouldPersistTaps="handled"
       bottomOffset={spacing.lg}
     >
+      {editing ? null : (
+        <ShelfBookGroup
+          bookId={shelfBookId}
+          onChoose={() =>
+            navigation.navigate('PickShelfBook', {
+              returnTo: 'AddCircleBook',
+              circleId: circleId ?? undefined,
+            })
+          }
+          onClear={clearShelfBook}
+        />
+      )}
       <Group
         header="Book"
         footer={
@@ -157,7 +229,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
           label="Title"
           placeholder="Title"
           value={title}
-          onChangeText={setTitle}
+          onChangeText={retype(setTitle)}
           autoFocus={!editing}
           returnKeyType="next"
           onSubmitEditing={() => authorRef.current?.focus()}
@@ -168,7 +240,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
           label="Author"
           placeholder="Author"
           value={author}
-          onChangeText={setAuthor}
+          onChangeText={retype(setAuthor)}
           autoCapitalize="words"
           returnKeyType="next"
           onSubmitEditing={() => isbnRef.current?.focus()}
@@ -179,7 +251,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
           label="ISBN"
           placeholder="Optional"
           value={isbn}
-          onChangeText={text => setIsbn(text.replace(/[^0-9Xx-]/g, ''))}
+          onChangeText={text => retype(setIsbn)(text.replace(/[^0-9Xx-]/g, ''))}
           autoCapitalize="characters"
           autoCorrect={false}
           returnKeyType="next"
@@ -236,6 +308,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
           onPress={submit}
         />
       </View>
+      {sheet}
     </KeyboardAwareScrollView>
   );
 }

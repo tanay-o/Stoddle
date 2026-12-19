@@ -86,15 +86,27 @@ export type CircleInputError =
   | 'AUTHOR_REQUIRED'
   | 'PAGES_NOT_POSITIVE'
   | 'DATE_INVALID'
-  | 'FINISH_BEFORE_START';
+  | 'FINISH_BEFORE_START'
+  | 'ISBN_INVALID'
+  | 'PAGES_BELOW_LOGGED';
 
 export interface CircleInput {
   name: string;
   title: string;
   author: string;
+  /** ISBN-10 or 13, optional. */
+  isbn?: string;
   totalPages: number;
   startDate: string;
   targetFinish: string;
+  /**
+   * Your own library book this is (1.1): its id links it, null always makes a new one. It stays
+   * on the phone. Left out, a new circle uses a shelf copy that surely matches, and a book added
+   * to a circle links nothing.
+   */
+  libraryBookId?: string | null;
+  /** The library book is only linked, and stays on its pile (1.1). */
+  keepPile?: true;
   /** The binding the admin picked. Left out, the circle wears its title's own. */
   binding?: BindingName;
   /**
@@ -119,7 +131,14 @@ function isLocalDate(value: string): boolean {
   );
 }
 
-export function validateCircleInput(input: CircleInput): CircleInputError[] {
+/**
+ * A circle and its book. An ISBN, when given, must be a real ISBN-10 or 13, and the book can't be
+ * shorter than the furthest page already logged in it (`highestPage`).
+ */
+export function validateCircleInput(
+  input: CircleInput,
+  highestPage = 0,
+): CircleInputError[] {
   const errors: CircleInputError[] = [];
   if (input.name.trim() === '') errors.push('NAME_REQUIRED');
   if (input.noBook) return errors;
@@ -131,16 +150,20 @@ export function validateCircleInput(input: CircleInput): CircleInputError[] {
     errors.push('DATE_INVALID');
   else if (input.targetFinish < input.startDate)
     errors.push('FINISH_BEFORE_START');
+  if (input.isbn !== undefined && toIsbn13(input.isbn) === null)
+    errors.push('ISBN_INVALID');
+  if (
+    !errors.includes('PAGES_NOT_POSITIVE') &&
+    input.totalPages < highestPage
+  )
+    errors.push('PAGES_BELOW_LOGGED');
   return errors;
 }
 
 /** A book an admin adds to a circle: the book and its schedule, without the circle's name. */
-export type CircleBookInput = Omit<CircleInput, 'name'> & { isbn?: string };
+export type CircleBookInput = Omit<CircleInput, 'name'>;
 
-export type CircleBookError =
-  | CircleInputError
-  | 'ISBN_INVALID'
-  | 'PAGES_BELOW_LOGGED';
+export type CircleBookError = CircleInputError;
 
 /**
  * A circle book an admin adds or edits. Its ISBN, when given, must be a real ISBN-10 or 13, and
@@ -150,18 +173,7 @@ export function validateCircleBook(
   input: CircleBookInput,
   highestPage = 0,
 ): CircleBookError[] {
-  const errors: CircleBookError[] = validateCircleInput({
-    ...input,
-    name: 'circle',
-  });
-  if (input.isbn !== undefined && toIsbn13(input.isbn) === null)
-    errors.push('ISBN_INVALID');
-  if (
-    !errors.includes('PAGES_NOT_POSITIVE') &&
-    input.totalPages < highestPage
-  )
-    errors.push('PAGES_BELOW_LOGGED');
-  return errors;
+  return validateCircleInput({ ...input, name: 'circle' }, highestPage);
 }
 
 export function validateDisplayName(name: string): boolean {

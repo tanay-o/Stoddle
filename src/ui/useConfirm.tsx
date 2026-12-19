@@ -14,7 +14,7 @@ export interface Confirmation {
   /** The way back, where "Cancel" would be unclear. */
   cancelTitle?: string;
   /**
-   * Run the action only once the sheet has fully closed, for one that leaves the screen or opens
+   * Run the chosen action only once the sheet has fully closed, for one that leaves the screen or opens
    * another: on iOS a screen change while the sheet is still closing is dropped.
    */
   afterClose?: boolean;
@@ -30,14 +30,7 @@ export function useConfirm(): {
 } {
   const [asked, setAsked] = useState<Confirmation | null>(null);
   const later = useRef<(() => void) | null>(null);
-  const action = asked?.afterClose
-    ? {
-        ...asked.action,
-        onPress: () => {
-          later.current = asked.action.onPress;
-        },
-      }
-    : asked?.action;
+  const actions = asked ? [asked.action, ...(asked.more ?? [])] : [];
   return {
     ask: setAsked,
     sheet: (
@@ -45,7 +38,16 @@ export function useConfirm(): {
         visible={asked !== null}
         title={asked?.title}
         message={asked?.message}
-        actions={action ? [action, ...(asked?.more ?? [])] : []}
+        actions={
+          asked?.afterClose
+            ? actions.map(action => ({
+                ...action,
+                onPress: () => {
+                  later.current = action.onPress;
+                },
+              }))
+            : actions
+        }
         cancelTitle={asked?.cancelTitle}
         onClose={() => setAsked(null)}
         onDismissed={() => {

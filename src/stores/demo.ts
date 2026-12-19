@@ -26,6 +26,7 @@ import {
   demoWords,
   DEMO_BORROWED,
   demoLoans,
+  demoShelfCircle,
 } from '../domain/demo';
 import { hasNotes } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
@@ -83,6 +84,9 @@ export const KV_DEMO_LOG_DRAFT = 'demo_log_draft_added';
  */
 export const KV_DEMO_OL_WORKS = 'demo_ol_works_added';
 
+/** A circle made from a book on the shelf (1.1). Added to every phone once. */
+export const KV_DEMO_SHELF_CIRCLE = 'demo_shelf_circle_added';
+
 /** Pride and Prejudice's page moved back, with a session after it (1.1), on every phone once. */
 export const KV_DEMO_PAGE_BACK = 'demo_page_back_added';
 
@@ -94,6 +98,7 @@ export async function demoMessagesAdded(): Promise<boolean> {
     (await marked(KV_DEMO_LOANS)) &&
     (await marked(KV_DEMO_LOG_DRAFT)) &&
     (await marked(KV_DEMO_OL_WORKS)) &&
+    (await marked(KV_DEMO_SHELF_CIRCLE)) &&
     (await marked(KV_DEMO_PAGE_BACK))
   );
 }
@@ -170,7 +175,11 @@ async function makeDemo(
   await meshReady();
   const me = services().mesh.address() ?? '';
   for (const demo of demoCircles(now, deviceTimeZone())) {
-    const created = await useCircles.getState().createCircle(demo.input);
+    const created = await useCircles.getState().createCircle({
+      ...demo.input,
+      // A book of its own: made-up reading never lands on a book of yours (1.1).
+      libraryBookId: null,
+    });
     if (!created.ok) throw new Error(created.errors.join(', '));
     // A chat-only circle has no book to read or log (0.11.0).
     if (demo.input.noBook) continue;
@@ -278,7 +287,27 @@ async function makeAllMessages(now: number): Promise<void> {
   await makeDemoLoans(now);
   await makeDemoLogDraft(now);
   await makeDemoOlWorks(now);
+  await makeDemoShelfCircle(now);
   await makeDemoPageBack(now);
+}
+
+/** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */
+async function makeDemoShelfCircle(now: number): Promise<void> {
+  if (await marked(KV_DEMO_SHELF_CIRCLE)) return;
+  await useLibrary.getState().refresh();
+  const input = demoShelfCircle(now, deviceTimeZone());
+  const book = useLibrary
+    .getState()
+    .books.find(b => b.isbn === input.isbn && b.status === 'reading');
+  if (book) {
+    const made = await useCircles.getState().createCircle({
+      ...input,
+      totalPages: book.totalPages || input.totalPages,
+      libraryBookId: book.id,
+    });
+    if (!made.ok) throw new Error(made.errors.join(', '));
+  }
+  await kvSet(await services().db, KV_DEMO_SHELF_CIRCLE, String(now));
 }
 
 /**

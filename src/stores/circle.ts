@@ -91,9 +91,17 @@ import { forgetCircleHere, useCircles } from './circles';
 import type { ProfileLook } from '../domain/profile';
 import { docToCard } from '../domain/shareCard';
 import type { ShareCard } from '../domain/shareCard';
+import { localDate } from '../domain/week';
 import { services } from './services';
+import { deviceTimeZone } from './stats';
 import { timesAway, untilActive } from './backgroundWork';
-import { coversIdle, dressBindings, onCoverSweep } from './library';
+import {
+  coversIdle,
+  dressBindings,
+  onCoverSweep,
+  pagesNeeded,
+  useLibrary,
+} from './library';
 import { coverPaused } from '../domain/coverStatus';
 import type { LookupFailure } from '../domain/lookupErrorText';
 
@@ -373,7 +381,7 @@ export const useCircle = create<CircleState>()((set, get) => ({
   },
 
   async addBook(input) {
-    const errors = validateCircleBook(input);
+    const errors = validateCircleBook(input, pagesNeeded(input.libraryBookId));
     if (errors.length > 0) return { ok: false, errors };
     await meshReady();
     const circle = get().circleId;
@@ -405,6 +413,19 @@ export const useCircle = create<CircleState>()((set, get) => ({
     mesh.flush(circle, CIRCLE_DOC, true);
     await get().load(circle);
     get().selectBook(id);
+    const added = get().books.find(b => b.id === id);
+    // A book from your shelf is linked at once (1.1). It joins Reading now only once the circle has
+    // started it. The circle has the book by now, so a failed link is no reason to add it twice.
+    if (input.libraryBookId && added) {
+      const started =
+        input.startDate <= localDate(Date.now(), deviceTimeZone());
+      await useLibrary
+        .getState()
+        .readCircleBook(circle, added, input.libraryBookId, {
+          move: started && !input.keepPile,
+        })
+        .catch(error => console.warn('[circle] shelf book', error));
+    }
     return { ok: true, id };
   },
 

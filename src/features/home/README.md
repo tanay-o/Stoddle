@@ -5,3 +5,5 @@ requests), `CreateCircleScreen.tsx`, `JoinCircleScreen.tsx` (scan a circle's QR 
 
 0.11.0: Create circle has Read a book / Chat only and a background picker; a card wears its circle's
 painting in place of the cloth band, and a chat-only card has no Log pill.
+
+1.1: Create circle can take its book from your shelf (`circle/shelfBook.tsx`).
