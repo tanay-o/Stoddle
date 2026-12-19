@@ -388,10 +388,7 @@ export function MeScreen({ navigation }: Props) {
             haptics.choose();
             setShowStats(!showStats);
           }}
-          style={({ pressed }) => [
-            styles.more,
-            pressed && styles.pressed,
-          ]}
+          style={({ pressed }) => [styles.more, pressed && styles.pressed]}
         >
           <Text style={styles.moreText}>
             {showStats ? 'Show fewer stats' : 'View more stats'}
@@ -570,7 +567,9 @@ function Figure({
   return (
     <View style={inLine ? styles.numberInLine : styles.number}>
       <Text style={styles.numberValue}>{value}</Text>
-      <Text style={styles.numberLabel}>{label}</Text>
+      <Text style={[styles.numberLabel, inLine && styles.numberLabelInLine]}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -679,6 +678,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   },
   moreText: {
     ...type.subhead,
+    flexShrink: 1,
     color: colors.buckram,
     fontFamily: fonts.semiBold,
   },
@@ -691,6 +691,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   },
   numberValue: { ...type.title2, color: colors.ink },
   numberLabel: { ...type.caption, color: colors.faded, textAlign: 'center' },
+  numberLabelInLine: { flexShrink: 1, textAlign: 'left' },
   divider: { width: 1, backgroundColor: colors.rule },
   section: { gap: spacing.sm },
   below: { gap: spacing.lg },

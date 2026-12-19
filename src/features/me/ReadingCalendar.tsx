@@ -43,6 +43,8 @@ const DISC = 34;
 const RING = 2;
 /** Days grow with the text only this far, so seven still fit across. */
 const DAY_GROWTH = 1.25;
+/** And the month only this far, so its name isn't broken between the arrows. */
+const MONTH_GROWTH = 1.8;
 /** From this text size the streak goes under the month. */
 const STACK_FROM = 1.6;
 const SWIPE = 40;
@@ -128,6 +130,7 @@ export function ReadingCalendar({
           />
           <Text
             style={styles.monthName}
+            maxFontSizeMultiplier={MONTH_GROWTH}
             accessibilityRole="header"
             accessibilityLiveRegion="polite"
           >
@@ -263,12 +266,18 @@ export function ReadingCalendar({
                   image={covers[bookId]}
                 />
                 <View style={styles.bookText}>
-                  <Text style={styles.bookTitle} numberOfLines={2}>
+                  <Text
+                    style={styles.bookTitle}
+                    numberOfLines={stacked ? undefined : 2}
+                  >
                     {book.title}
                   </Text>
                   <Text style={styles.note}>{line}</Text>
                 </View>
-                <ChevronRightIcon color={colors.faint} size={18} />
+                {/* Large titles need its room. */}
+                {!stacked && (
+                  <ChevronRightIcon color={colors.faint} size={18} />
+                )}
               </Pressable>
             );
           })}

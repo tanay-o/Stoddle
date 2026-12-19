@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { NEW_MEMORY } from '../../src/domain/walkthroughs';
@@ -303,6 +309,10 @@ describe('the edit button (1.1)', () => {
     expect(screen.getByText('Friends')).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByText('Gym')));
     expect(setMain).toHaveBeenCalledWith('p2');
+    await press('Done');
+    await waitFor(() =>
+      expect(screen.queryByText('Default profile')).toBeNull(),
+    );
   });
 
   test('the default, while another is shown, is switched to', async () => {

@@ -56,6 +56,7 @@ export function ProfilesSheet({
       visible={visible}
       from={from}
       title="Your profiles"
+      done
       onClose={onClose}
       onClosed={() => {
         const place = next.current;

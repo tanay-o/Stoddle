@@ -139,6 +139,14 @@ describe('your own emoji (1.1)', () => {
     expect(await kvGet(db, 'profile_own_emoji')).toBe('["🌻"]');
   });
 
+  test('with the keyboard up, one tap on Add is enough', async () => {
+    await renderPicture();
+    const [scroll] = screen.container.queryAll(
+      node => node.props.keyboardShouldPersistTaps !== undefined,
+    );
+    expect(scroll?.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
   test('anything else is refused, in words', async () => {
     await renderPicture();
     await type('hi');

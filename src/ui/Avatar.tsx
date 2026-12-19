@@ -48,7 +48,11 @@ export function Avatar({
           <EmojiFace symbol={look.symbol} size={size * EMOJI_SCALE} />
         </View>
       ) : (
-        <Text style={[styles.text, { fontSize: size * 0.39 }]}>
+        // Sized to the circle, like the emoji: larger text would be cut off by it.
+        <Text
+          allowFontScaling={false}
+          style={[styles.text, { fontSize: size * 0.39 }]}
+        >
           {initials(name)}
         </Text>
       )}

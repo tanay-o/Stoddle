@@ -67,6 +67,8 @@ export function PictureScreen(_props: Props) {
 
   return (
     <PageScroll
+      // The first tap on Add, with the keyboard up, is the tap itself.
+      keyboardShouldPersistTaps="handled"
       style={styles.scroll}
       contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
     >

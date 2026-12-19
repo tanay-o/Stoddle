@@ -64,7 +64,7 @@ export function CurrentReads({
           image={covers[book.id]}
         />
         <View style={[styles.text, stacked && styles.textStacked]}>
-          <Text style={styles.title} numberOfLines={stacked ? 2 : 1}>
+          <Text style={styles.title} numberOfLines={stacked ? undefined : 1}>
             {book.title}
           </Text>
           {book.totalPages > 0 && (
@@ -87,6 +87,7 @@ export function CurrentReads({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.row}
         >
           {items}
