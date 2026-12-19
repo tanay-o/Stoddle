@@ -44,7 +44,7 @@ test('the crash draft holds the report as it was shown, & and all', () => {
 
 test('a phone is named once, with its maker when the model leaves it out', () => {
   expect(phoneName('google', 'Pixel 8')).toBe('Google Pixel 8');
-  expect(phoneName('OnePlus', 'OnePlus 13')).toBe('OnePlus 13');
+  expect(phoneName('Acme', 'Acme One')).toBe('Acme One');
   expect(phoneName('Apple', 'iPhone 15')).toBe('iPhone 15');
 });
 
