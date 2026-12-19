@@ -51,6 +51,52 @@ export function parseDigits(text: string): number | null {
   return Number(latin) || null;
 }
 
+/** Parts of one printed line are closer together than this many line heights. */
+const GAP = 2;
+
+/**
+ * The lines from the top of the page down. A printed line the reader split into parts is put back
+ * together, so a tap takes all of it; a page number far from its running head stays apart.
+ */
+export function inReadingOrder(lines: PageLine[]): PageLine[] {
+  const middle = (l: PageLine) => l.y + l.height / 2;
+  const rows: PageLine[][] = [];
+  const read = lines.filter(l => l.text.trim() !== '');
+  for (const line of read.sort((a, b) => middle(a) - middle(b))) {
+    const row = rows[rows.length - 1];
+    const last = row?.[row.length - 1];
+    if (
+      row &&
+      last &&
+      Math.abs(middle(line) - middle(last)) <
+        Math.min(line.height, last.height) / 2
+    )
+      row.push(line);
+    else rows.push([line]);
+  }
+  return rows.flatMap(row => {
+    const whole: PageLine[] = [];
+    for (const part of row.sort((a, b) => a.x - b.x)) {
+      const before = whole[whole.length - 1];
+      if (!before || part.x - (before.x + before.width) > GAP * part.height) {
+        whole.push({ ...part, text: part.text.trim() });
+        continue;
+      }
+      const y = Math.min(before.y, part.y);
+      whole[whole.length - 1] = {
+        text: `${before.text} ${part.text.trim()}`,
+        x: before.x,
+        y,
+        width:
+          Math.max(before.x + before.width, part.x + part.width) - before.x,
+        height: Math.max(before.y + before.height, part.y + part.height) - y,
+        confidence: Math.min(before.confidence, part.confidence),
+      };
+    }
+    return whole;
+  });
+}
+
 /** The lines where a page number is printed: near the photo's edges, or the page's own. */
 function edgeLines(lines: PageLine[]): PageLine[] {
   const middle = (l: PageLine) => l.y + l.height / 2;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   canScanPages,
+  inReadingOrder,
   joinLines,
   pageNumberOf,
   parseDigits,
@@ -160,5 +161,67 @@ describe('who can scan pages', () => {
     expect(canScanPages({ owned: false }, loan('lender', 'active'))).toBe(
       false,
     );
+  });
+});
+
+describe('lines in reading order', () => {
+  const at = (
+    text: string,
+    x: number,
+    y: number,
+    width: number,
+    confidence = 0.9,
+  ): PageLine => ({
+    text,
+    x,
+    y,
+    width,
+    height: 0.02,
+    confidence,
+  });
+  test('from the top down, whatever order they were read in', () => {
+    const lines = [
+      at('third', 0.1, 0.3, 0.8),
+      at('first', 0.1, 0.1, 0.8),
+      at('second', 0.1, 0.2, 0.8),
+    ];
+    expect(inReadingOrder(lines).map(l => l.text)).toEqual([
+      'first',
+      'second',
+      'third',
+    ]);
+  });
+  test('one printed line read in two parts is one line, also when the page leans', () => {
+    const whole = inReadingOrder([
+      at('a good fortune', 0.5, 0.206, 0.4, 0.6),
+      at('man in possession of', 0.1, 0.2, 0.38),
+    ]);
+    expect(whole).toHaveLength(1);
+    expect(whole[0]).toMatchObject({
+      text: 'man in possession of a good fortune',
+      x: 0.1,
+      y: 0.2,
+      confidence: 0.6,
+    });
+    expect(whole[0]?.width).toBeCloseTo(0.8);
+    expect(whole[0]?.height).toBeCloseTo(0.026);
+  });
+  test('a page number far from the running head stays its own line', () => {
+    const lines = [
+      at('47', 0.85, 0.05, 0.04),
+      at('Pride and Prejudice', 0.1, 0.05, 0.3),
+    ];
+    expect(inReadingOrder(lines).map(l => l.text)).toEqual([
+      'Pride and Prejudice',
+      '47',
+    ]);
+  });
+  test('lines close under each other are not joined, and empty ones go', () => {
+    const lines = [
+      at('one', 0.1, 0.1, 0.4),
+      at('two', 0.1, 0.118, 0.4),
+      at(' ', 0.1, 0.5, 0.4),
+    ];
+    expect(inReadingOrder(lines).map(l => l.text)).toEqual(['one', 'two']);
   });
 });
