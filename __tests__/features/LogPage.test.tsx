@@ -203,7 +203,7 @@ test('a new page count goes through the book edit, which keeps your pages', asyn
   );
   expect(
     screen.getByText(
-      "The book can't be shorter than page 50, which you've reached.",
+      "The book can't be shorter than page 50, the furthest you've logged.",
     ),
   ).toBeTruthy();
   expect(log).not.toHaveBeenCalled();
@@ -594,5 +594,160 @@ test('the first Log reading shows its walkthrough on that first open', async () 
   await act(async () => {
     useWalkthroughs.getState().forget();
     useWalkthroughs.setState({ loaded: false });
+  });
+});
+
+describe('logging from an earlier page (1.1)', () => {
+  /** Starts at page 10 of a book you are on page 50 of, and reads to 15. */
+  async function logEarlier() {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alert.mockClear();
+    await renderPage();
+    await act(() => openLogFor('b1'));
+    await act(() =>
+      fireEvent.press(screen.getByLabelText('Started on page 50')),
+    );
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Started on page'), '10'),
+    );
+    await act(() => fireEvent.press(screen.getByText('Save')));
+    // The disc you hadn't turned goes back with the start.
+    expect(pageOnDisc()).toBe(10);
+    await turnTo(15);
+    await done();
+    const [title, , buttons] = alert.mock.calls.at(-1)!;
+    expect(title).toBe('Move Your Page Back to 15?');
+    expect(log).not.toHaveBeenCalled();
+    return (text: string) =>
+      act(async () => buttons!.find(b => b.text === text)!.onPress?.());
+  }
+
+  test('Move takes your page back with the session', async () => {
+    const press = await logEarlier();
+    await press('Move to 15');
+    expect(log).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ startPage: 10, endPage: 15, movePage: true }),
+    );
+  });
+
+  test('Stay saves the session and leaves your page', async () => {
+    const press = await logEarlier();
+    await press('Stay on 50');
+    expect(log).toHaveBeenCalledWith(
+      'b1',
+      expect.not.objectContaining({ movePage: true }),
+    );
+  });
+});
+
+test('a page moved back is where Log reading starts (1.1)', async () => {
+  useLibrary.setState({ books: [{ ...book, pageSet: 20, pageSetAt: NOW }] });
+  await renderPage();
+  await act(() => openLogFor('b1'));
+  expect(pageOnDisc()).toBe(20);
+});
+
+describe('a book that is not on Reading now (1.1)', () => {
+  const MOVES = 'Saving moves this book to Reading now.';
+  let calls: string[];
+  let move: jest.Mock;
+
+  function shelve(over: Partial<LibraryBook>) {
+    calls = [];
+    move = jest.fn(async () => {
+      calls.push('move');
+      return { ok: true };
+    });
+    log.mockImplementation(async () => {
+      calls.push('log');
+      return {};
+    });
+    useLibrary.setState({ books: [{ ...book, ...over }], move } as any);
+  }
+
+  test.each(['next', 'want', 'dnf'] as const)(
+    'on %s it says so, and saving moves it before logging',
+    async status => {
+      shelve({ status });
+      await renderPage();
+      await act(() => openLogFor('b1'));
+      expect(screen.getByText(MOVES)).toBeTruthy();
+      await turnTo(60);
+      await done();
+      await waitFor(() => expect(calls).toEqual(['move', 'log']));
+      expect(move).toHaveBeenCalledWith('b1', 'reading');
+    },
+  );
+
+  test('a book on Reading now says nothing and is not moved', async () => {
+    shelve({});
+    await renderPage();
+    await act(() => openLogFor('b1'));
+    expect(screen.queryByText(MOVES)).toBeNull();
+    await turnTo(60);
+    await done();
+    await waitFor(() => expect(calls).toEqual(['log']));
+  });
+
+  test('reading a finished book again starts at page 0 and moves it', async () => {
+    shelve({ status: 'finished', finishedAt: NOW });
+    await renderPage();
+    await act(() =>
+      openLogFor('b1', { as: { mode: 'new', finished: 'reread' } }),
+    );
+    expect(screen.getByText(/From page 0/)).toBeTruthy();
+    expect(screen.getByText(MOVES)).toBeTruthy();
+    await turnTo(10);
+    await done();
+    await waitFor(() => expect(calls).toEqual(['move', 'log']));
+  });
+
+  test('a finished book kept on Finished is logged and stays there', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    alert.mockClear();
+    shelve({ status: 'finished', finishedAt: NOW });
+    await renderPage();
+    await act(() =>
+      openLogFor('b1', { as: { mode: 'new', finished: 'keep' } }),
+    );
+    expect(screen.queryByText(MOVES)).toBeNull();
+    await turnTo(10);
+    await done();
+    await waitFor(() => expect(calls).toEqual(['log']));
+    // It has no page to move back.
+    expect(alert).not.toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  test('a session that breaks the rules moves nothing', async () => {
+    shelve({ status: 'want' });
+    await renderPage();
+    await act(() => openLogFor('b1'));
+    await done();
+    expect(calls).toEqual([]);
+  });
+
+  test('a move that fails logs nothing', async () => {
+    shelve({ status: 'want' });
+    move.mockResolvedValueOnce({ ok: false, error: 'PAGES_NEEDED' });
+    await renderPage();
+    await act(() => openLogFor('b1'));
+    await turnTo(60);
+    await done();
+    expect(calls).toEqual([]);
+    expect(useLogPage.getState().open).not.toBeNull();
+  });
+
+  test('the draft of a re-read keeps the answer', async () => {
+    shelve({ status: 'finished', finishedAt: NOW });
+    await renderPage();
+    await act(() =>
+      openLogFor('b1', { as: { mode: 'new', finished: 'reread' } }),
+    );
+    await turnTo(3);
+    expect(saveDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bookId: 'b1', finished: 'reread' }),
+    );
   });
 });

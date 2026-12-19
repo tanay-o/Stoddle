@@ -17,6 +17,11 @@ The paintings in `assets/circles/` are public-domain works from The Met, resized
 
 All eight images come from The Metropolitan Museum of Art's Open Access collection, which releases images of public-domain works under Creative Commons Zero (CC0).
 
+## Code reading on Android
+
+- [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), Apache License 2.0, reads QR codes and book barcodes.
+- The camera part of `modules/barcode` is adapted from [Vision Camera](https://github.com/margelo/react-native-vision-camera)'s barcode scanner, MIT Licence (`modules/barcode/LICENSE-vision-camera.txt`).
+
 ## Fonts
 
 Both are under the SIL Open Font Licence 1.1; the licences sit beside the files in `assets/fonts/`.

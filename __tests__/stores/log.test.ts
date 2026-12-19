@@ -21,6 +21,7 @@ import { useIdentity } from '../../src/stores/identity';
 import {
   adoptCircleReading,
   importCircleBooks,
+  pageOf,
   saveSession,
   useLibrary,
 } from '../../src/stores/library';
@@ -210,6 +211,42 @@ describe('logging', () => {
     expect(Object.values(stored.days)).toEqual([40]);
     expect(stored.page).toBe(25);
     expect(useStats.getState().myLog?.sessions).toHaveLength(1);
+  });
+
+  test('the page goes back when you say so: sessions stay, the circle follows, no Bloom (1.1)', async () => {
+    await log().log(bookId, manual(0, 80, 30));
+    const bloom = (await listBloom(db)).length;
+    await useLibrary.getState().setPage(bookId, 40);
+    const library = useLibrary.getState();
+    expect(library.books.find(b => b.id === bookId)?.pageSet).toBe(40);
+    expect(library.sessions.filter(s => s.bookId === bookId)).toHaveLength(1);
+    expect(await own(me, 'off1me')).toMatchObject({
+      page: 40,
+      sessions: [{ endPage: 80 }],
+    });
+    expect(await listBloom(db)).toHaveLength(bloom);
+
+    await settle();
+    await log().log(bookId, manual(40, 55, 20), Date.now() + 5);
+    expect((await own(me, 'off1me')).page).toBe(55);
+  });
+
+  test('a page outside the book is refused (1.1)', async () => {
+    await useLibrary.getState().setPage(bookId, 100_000);
+    await useLibrary.getState().setPage(bookId, -1);
+    expect(
+      useLibrary.getState().books.find(b => b.id === bookId)?.pageSet,
+    ).toBeUndefined();
+  });
+
+  test('a session from an earlier page moves your page only when you say so (1.1)', async () => {
+    await log().log(bookId, manual(0, 80, 30));
+    await log().log(bookId, manual(20, 30, 20));
+    expect((await own(me, 'off1me')).page).toBe(80);
+    await log().log(bookId, { ...manual(20, 35, 20), movePage: true });
+    const mine = await own(me, 'off1me');
+    expect(mine.page).toBe(35);
+    expect(mine.sessions).toHaveLength(3);
   });
 
   test('a session that breaks the rules is refused before anything is written', async () => {
@@ -541,6 +578,40 @@ describe('the library', () => {
     );
     after = library().sessions.find(s => s.id === stored.id);
     expect(after?.notes.note).toBe('Changed my mind');
+  });
+
+  test('Read It Again starts at page 0, here and in the circle, with the first read kept (1.1)', async () => {
+    await log().log(bookId, manual(0, 80, 30));
+    await library().finish(bookId, { rating: 4, review: null });
+    await library().move(bookId, 'reading');
+    const book = library().books.find(b => b.id === bookId);
+    expect(book).toMatchObject({ status: 'reading', pageSet: 0 });
+    expect(library().reads.filter(r => r.bookId === bookId)).toHaveLength(1);
+    expect(await own(me, 'off1me')).toMatchObject({
+      page: 0,
+      sessions: [{ endPage: 80 }],
+    });
+  });
+
+  test('a session logged as a re-read begins counts from page 0 (1.1)', async () => {
+    await log().log(bookId, manual(0, 80, 30));
+    await library().finish(bookId, { rating: 4, review: null });
+    const finishedAt = library().books.find(b => b.id === bookId)?.finishedAt;
+    // What Log reading does on Done: the move, then the session.
+    await library().move(bookId, 'reading');
+    await new Promise<void>(next => setTimeout(next, 2));
+    await log().log(bookId, manual(0, 12, 10));
+    expect(pageOf(library().books.find(b => b.id === bookId)!)).toBe(12);
+    expect(library().reads.filter(r => r.bookId === bookId)).toEqual([
+      expect.objectContaining({ finishedAt, rating: 4 }),
+    ]);
+  });
+
+  test('a session logged on a finished book leaves it finished (1.1)', async () => {
+    await library().finish(bookId, { rating: 4, review: null });
+    const before = library().books.find(b => b.id === bookId);
+    await log().log(bookId, manual(0, 12, 10));
+    expect(library().books.find(b => b.id === bookId)).toEqual(before);
   });
 
   test('finishing a re-read keeps the first read and its rating', async () => {

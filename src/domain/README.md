@@ -7,7 +7,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
 
 ## Files by area
 
-- **Library and reading:** `library.ts` (books, piles, sessions, reads, finishes), `stats.ts` and
+- **Library and reading:** `library.ts` (books, piles, sessions, reads, finishes, and `bookPage`, the page you are on), `stats.ts` and
   `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `lists.ts` (your own lists),
   `lastRead.ts`, `sessionNotes.ts`, `minuteOptions.ts`, `importCsv.ts` (Goodreads and StoryGraph;
   `planImport` matches books already here and fills only what they lack, 2026-12-16),

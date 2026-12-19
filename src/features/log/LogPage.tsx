@@ -51,12 +51,18 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { bindingForTitle } from '../../domain/bindings';
 import { flightPose } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
+import { bookPage, furthestLogged } from '../../domain/library';
 import { minutesLabel } from '../../domain/minuteOptions';
-import { currentPage, minutesLeft, speed } from '../../domain/stats';
+import { minutesLeft, speed } from '../../domain/stats';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import type { Session } from '../../domain/types';
+import { validateSession } from '../../domain/validate';
 import { sessionsOf, useLibrary } from '../../stores/library';
-import { timerElapsedMs, useLog } from '../../stores/log';
+import {
+  SessionInvalidError,
+  timerElapsedMs,
+  useLog,
+} from '../../stores/log';
 import { useWords } from '../../stores/words';
 import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
@@ -158,7 +164,12 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     () => sessionsOf(allSessions, request.bookId),
     [allSessions, request.bookId],
   );
-  const page = book ? currentPage(sessions, book.pageFloor) : 0;
+  /** What you said about a book on Finished before the page opened (1.1). */
+  const finished = request.as.mode === 'new' ? request.as.finished : undefined;
+  // A finished book is at its end, where nothing more could be logged: its log starts at 0.
+  const onFinished =
+    book?.status === 'finished' && request.as.mode !== 'edit';
+  const page = book && !onFinished ? bookPage(book, sessions) : 0;
 
   // Where the cover lands: on the left under the bar.
   const coverWidth = Math.round(
@@ -413,9 +424,14 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   const onDraft = useCallback(
     (draft: LogFormDraft) => {
       if (request.as.mode === 'edit' || !holdsRef.current()) return;
-      useLogDraft.getState().save({ v: 1, bookId: request.bookId, ...draft });
+      useLogDraft.getState().save({
+        v: 1,
+        bookId: request.bookId,
+        ...draft,
+        ...(finished ? { finished } : {}),
+      });
     },
-    [request.as.mode, request.bookId],
+    [request.as.mode, request.bookId, finished],
   );
 
   const flying = !landed;
@@ -431,6 +447,13 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     quotes: savedQuotes(earlier),
     notes: savedThoughts(earlier),
   };
+
+  // Logging a book you aren't reading puts it on Reading now (1.1). One on Finished only does if
+  // you said you are reading it again.
+  const movesOnSave =
+    !editing &&
+    book.status !== 'reading' &&
+    (!onFinished || finished === 'reread');
 
   const initial = editing
     ? {
@@ -470,6 +493,17 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
       haptics.logged();
       animateClose();
       return;
+    }
+    if (movesOnSave) {
+      // Checked first, so a session that can't be saved never moves the book. The move comes
+      // before the session: a re-read goes back to page 0, and only sessions after that count.
+      const pages =
+        useLibrary.getState().books.find(b => b.id === book.id)?.totalPages ??
+        book.totalPages;
+      const checked = validateSession(input, pages);
+      if (!checked.ok) throw new SessionInvalidError(checked.errors);
+      const moved = await useLibrary.getState().move(book.id, 'reading');
+      if (!moved.ok) throw new Error('The book needs its page count first');
     }
     const saved = await log(book.id, {
       ...input,
@@ -523,7 +557,10 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     });
     if (result.ok) return null;
     return result.errors.includes('PAGES_BELOW_REACHED')
-      ? `The book can't be shorter than page ${page}, which you've reached.`
+      ? `The book can't be shorter than page ${furthestLogged(
+          book,
+          sessions,
+        )}, the furthest you've logged.`
       : 'Total pages must be a whole number above 0.';
   }
 
@@ -587,6 +624,10 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
             />
           }
           editing={editing !== null}
+          currentPage={editing || onFinished ? undefined : page}
+          note={
+            movesOnSave ? 'Saving moves this book to Reading now.' : undefined
+          }
           hub={hub}
           onHub={pressHub}
           dropTimer={() => discardTimer(book.id)}

@@ -88,7 +88,15 @@ export const useLogDraft = create<LogDraftState>()(() => ({
       return;
     }
     const page = useLogPage.getState();
-    page.show({ bookId: draft.bookId, as: { mode: 'new' }, from: null, draft });
+    page.show({
+      bookId: draft.bookId,
+      as: {
+        mode: 'new',
+        ...(draft.finished ? { finished: draft.finished } : {}),
+      },
+      from: null,
+      draft,
+    });
     page.minimize();
   },
 }));

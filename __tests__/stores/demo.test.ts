@@ -18,9 +18,12 @@ import {
   KV_DEMO_LOG_DRAFT,
   KV_DEMO_NOTES,
   KV_DEMO_OL_WORKS,
+  KV_DEMO_SHELF_CIRCLE,
+  KV_DEMO_PAGE_BACK,
 } from '../../src/stores/demo';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
 import { demoLibrary } from '../../src/domain/demo';
+import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
 import { parseDraft } from '../../src/domain/logDraft';
 import { KV_LOG_DRAFT } from '../../src/stores/logDraft';
@@ -65,13 +68,14 @@ beforeEach(async () => {
   await me.start();
 });
 
-test('adds four circles (one for chat only), Dune with a week of logs and a meetup, once', async () => {
+test('adds five circles (one for chat only), Dune with a week of logs and a meetup, once', async () => {
   expect(await demoAdded()).toBe(false);
   await addDemoCircles();
 
   const circles = useCircles.getState().circles;
   expect(circles.map(c => c.name).sort()).toEqual([
     'Arrakis Readers',
+    'Hail Mary Crew',
     'Night Owls',
     'Sunday Classics',
     'Thursday Chats',
@@ -123,7 +127,7 @@ test('adds four circles (one for chat only), Dune with a week of logs and a meet
 
   expect(await demoAdded()).toBe(true);
   await addDemoCircles();
-  expect(useCircles.getState().circles).toHaveLength(4);
+  expect(useCircles.getState().circles).toHaveLength(5);
 });
 
 test('fills People for every filter, even when phones nearby are not remembered', async () => {
@@ -374,5 +378,57 @@ test('the demo’s books show their Open Library ID in Edit book, once (2026-12-
   expect(await demoMessagesAdded()).toBe(false);
   await addDemoMessages();
   expect(useLibrary.getState().books.find(b => b.id === own.id)!.olWork).toBe('OL1W');
+  expect(await demoMessagesAdded()).toBe(true);
+});
+
+test('a demo circle reads a book already on the shelf, which stays there once (1.1)', async () => {
+  await addDemoCircles();
+  const copies = () =>
+    useLibrary.getState().books.filter(b => b.title === 'Project Hail Mary');
+  const crews = () =>
+    useCircles.getState().circles.filter(c => c.name === 'Hail Mary Crew');
+  expect(copies()).toHaveLength(1);
+  expect(useLibrary.getState().links).toContainEqual({
+    bookId: copies()[0]!.id,
+    circleId: crews()[0]!.id,
+    circleBookId: 'main',
+  });
+  // A phone that ran the demo before gets it once.
+  await useCircles.getState().refresh();
+  await addDemoMessages();
+  expect(crews()).toHaveLength(1);
+  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_SHELF_CIRCLE]);
+  expect(await demoMessagesAdded()).toBe(false);
+  await addDemoMessages();
+  expect(await demoMessagesAdded()).toBe(true);
+  expect(copies()).toHaveLength(1);
+});
+
+test('demo reading never lands on your own copy of a demo book (1.1)', async () => {
+  const mine = await useLibrary.getState().addBook({
+    title: 'Dune',
+    author: 'Frank Herbert',
+    totalPages: 896,
+  });
+  if (!mine.ok) throw new Error('add failed');
+  await addDemoCircles();
+  expect(
+    useLibrary.getState().sessions.filter(s => s.bookId === mine.id),
+  ).toEqual([]);
+});
+
+test('the demo has a book whose page was moved back, with its sessions kept, once (1.1)', async () => {
+  await addDemoCircles();
+  const state = () => {
+    const { books, sessions } = useLibrary.getState();
+    const book = books.find(b => b.title === 'Pride and Prejudice')!;
+    const own = sessions.filter(s => s.bookId === book.id);
+    return { page: bookPage(book, own), ends: own.map(s => s.endPage).sort() };
+  };
+  expect(state()).toEqual({ page: 42, ends: [30, 42, 55] });
+  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_PAGE_BACK]);
+  expect(await demoMessagesAdded()).toBe(false);
+  await addDemoMessages();
+  expect(state()).toEqual({ page: 42, ends: [30, 42, 55] });
   expect(await demoMessagesAdded()).toBe(true);
 });

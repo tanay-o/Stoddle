@@ -37,3 +37,12 @@ export function isbnFromBarcode(code: string): string | null {
   if (!/^97[89]\d{10}$/.test(value)) return null;
   return isValidIsbn13(value) ? value : null;
 }
+
+/** The book's ISBN among every barcode in view, or null. Price and shop barcodes are ignored. */
+export function pickIsbn(codes: string[]): string | null {
+  for (const code of codes) {
+    const isbn = isbnFromBarcode(code);
+    if (isbn) return isbn;
+  }
+  return null;
+}

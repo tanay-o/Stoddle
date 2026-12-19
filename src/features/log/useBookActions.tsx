@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 
 import { bookStats, finishSummary } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
+import { wholeIn } from '../../domain/typedValue';
 import type {
   BookStatus,
   FinishAnswers,
@@ -45,6 +46,7 @@ import { StopSheet } from './StopSheet';
 export interface BookAction {
   key:
     | 'log'
+    | 'page'
     | 'finish'
     | 'rate'
     | 'reason'
@@ -84,6 +86,8 @@ export function useBookActions({
   const consent = useLookupConsent();
   const [error, setError] = useState<string | null>(null);
   const [moving, setMoving] = useState<LibraryBook | null>(null);
+  /** The book whose page is being changed (1.1). */
+  const [paging, setPaging] = useState<LibraryBook | null>(null);
   const [needsPages, setNeedsPages] = useState<LibraryBook | null>(null);
   const [finishing, setFinishing] = useState<Finishing>(null);
   const [stopping, setStopping] = useState<LibraryBook | null>(null);
@@ -192,7 +196,7 @@ export function useBookActions({
       sessionsOf(sessions, target.id),
       Date.now(),
       deviceTimeZone(),
-      target.pageFloor,
+      target,
     ).page;
   }
 
@@ -204,6 +208,15 @@ export function useBookActions({
           key: 'log',
           title: 'Log Reading',
           onPress: () => onLog(target),
+        });
+      if (target.totalPages > 0)
+        actions.push({
+          key: 'page',
+          title: 'Change Page…',
+          onPress: () => {
+            setError(null);
+            setPaging(target);
+          },
         });
       actions.push({
         key: 'finish',
@@ -382,6 +395,29 @@ export function useBookActions({
           const id = await useLists.getState().create(name);
           if (id) await useLists.getState().add(id, naming.id);
           setNaming(null);
+        }}
+      />
+
+      <TextPrompt
+        visible={paging !== null}
+        heading="Page You're On"
+        message="Your logged sessions stay as they are."
+        label="Page"
+        action="Save"
+        invalid={`Type a page from 0 to ${paging?.totalPages ?? 0}.`}
+        initial={paging ? String(pageOf(paging)) : undefined}
+        parse={text => wholeIn(text, 0, paging?.totalPages ?? 0)}
+        keyboardType="number-pad"
+        onCancel={() => setPaging(null)}
+        onSave={async page => {
+          if (!paging) return;
+          const target = paging;
+          setPaging(null);
+          try {
+            await useLibrary.getState().setPage(target.id, page);
+          } catch (e) {
+            setError(meshErrorText(e));
+          }
         }}
       />
 

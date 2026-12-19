@@ -66,6 +66,8 @@ const DUNE = book({
   review: 'Loved it.\nSaid "again", twice.',
   owned: true,
   olWork: 'OL893415W',
+  pageSet: 12,
+  pageSetAt: 3,
 });
 const HOBBIT = book({
   id: 'b2',

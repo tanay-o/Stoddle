@@ -10,7 +10,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { mistCapsule } from '../domain/syncHealth';
-import type { MistTone } from '../domain/syncHealth';
+import type { SyncMistTone } from '../domain/syncHealth';
 import { useSyncProblem } from '../stores/syncHealth';
 import {
   coverShadow,
@@ -24,7 +24,7 @@ import { showSyncProblem } from './nearbyGate';
 
 const warn = (error: unknown) => console.warn('[MistCapsule]', error);
 
-export function MistCapsule({ tone }: { tone: MistTone }) {
+export function MistCapsule({ tone }: { tone: SyncMistTone }) {
   const colors = useColors();
   const styles = useStyles();
   const problem = useSyncProblem();

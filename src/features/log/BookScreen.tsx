@@ -84,9 +84,11 @@ import { bindings } from '../../ui/theme';
 import { coverColoursLater, knownCoverColours } from '../../data/coverColours';
 import { MEASURE_GIVE_UP_MS, measureInWindow } from '../../ui/measure';
 import { openLogFor } from './openLog';
+import { useLogPage } from '../../stores/logPage';
 import { WordsSection } from './WordsSection';
 import { BookDetails } from './BookDetails';
 import { BookTabs } from './BookTabs';
+import type { FinishedAnswer } from '../../domain/logDraft';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import { duration, ease, motionTiming } from '../../ui/motion';
 import { meshErrorText } from '../meshErrorText';
@@ -116,6 +118,7 @@ import { DETAILS_DONE_MS, DETAILS_ICONS, DETAILS_LABELS } from './DetailsGem';
 import { CoverTiles } from './CoverTiles';
 import { EditionCarousel } from './EditionCarousel';
 import { CARD } from './LockedCard';
+import { SessionHistory } from './SessionHistory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
@@ -532,13 +535,13 @@ export function BookScreen({ route, navigation }: Props) {
             sessionsOf(sessions, book.id),
             Date.now(),
             timeZone,
-            book.pageFloor,
+            book,
           )
         : null,
     [book, sessions, timeZone],
   );
 
-  // The book's gems rest round the dial: + to log (while reading), Edit and Move. Their rims take
+  // The book's gems rest round the dial: + to log, Edit and Move. Their rims take
   // the main colours of the cover in the middle; cloth gives its binding. They go as it closes.
   const bookBinding = book ? book.binding ?? bindingForTitle(book.title) : null;
   const rimItem = items.find(i => i.key === centreKey);
@@ -570,26 +573,47 @@ export function BookScreen({ route, navigation }: Props) {
       : [];
   const loan = useLoans(state => (book ? state.byBook(book.id) : null));
   const openLoan = loan !== null && isOpen(loan);
+  /** Opens Log reading in place: the cover zooms out of the large cover. */
+  function openLog(finished?: FinishedAnswer) {
+    if (!book) return;
+    measureInWindow(coverRef.current).then(from =>
+      openLogFor(book.id, {
+        from,
+        ...(finished ? { as: { mode: 'new', finished } } : {}),
+      }),
+    );
+  }
+  /** Log reading works on every pile (1.1); a finished book asks first if this is a re-read. */
+  function logReading() {
+    if (!book) return;
+    const { open, holds } = useLogPage.getState();
+    // A log already waiting for it was asked about when it was opened.
+    const waiting = open?.bookId === book.id && holds?.();
+    if (book.status !== 'finished' || waiting) {
+      openLog();
+      return;
+    }
+    Alert.alert(
+      'Reading it again?',
+      `“${book.title}” is on Finished. Reading it again moves it to Reading now and keeps your earlier dates and rating.`,
+      stackedButtons(
+        { text: 'Read Again', onPress: () => openLog('reread') },
+        { text: 'Keep on Finished', onPress: () => openLog('keep') },
+        { text: 'Cancel', style: 'cancel' },
+      ),
+    );
+  }
   // The full-size cover stands alone: the gems go while it shows.
   const gems: PageGem[] =
     !book || leaving || display
       ? []
       : [
-          ...(book.status === 'reading'
-            ? [
-                {
-                  key: 'log',
-                  label: 'Log reading',
-                  Icon: PlusIcon,
-                  // Opens in place: the cover zooms out of the large cover.
-                  onPress: () => {
-                    measureInWindow(coverRef.current).then(from =>
-                      openLogFor(book.id, { from }),
-                    );
-                  },
-                },
-              ]
-            : []),
+          {
+            key: 'log',
+            label: 'Log reading',
+            Icon: PlusIcon,
+            onPress: logReading,
+          },
           {
             key: 'edit',
             label: `Edit ${book.title}`,
@@ -934,6 +958,14 @@ export function BookScreen({ route, navigation }: Props) {
                 openLogFor(book.id, { as: { mode: 'edit', session } });
             }}
           />
+          {ownSessions.length > 0 ? (
+            <SessionHistory
+              sessions={[...ownSessions].reverse()}
+              onOpen={session =>
+                openLogFor(book.id, { as: { mode: 'edit', session } })
+              }
+            />
+          ) : null}
         </Animated.View>
       </ScrollView>
       {/* The way back floats over the page, which runs the full screen under it. */}

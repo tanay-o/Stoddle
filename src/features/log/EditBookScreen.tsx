@@ -50,7 +50,7 @@ const ERROR_TEXT: Record<BookEditError, string> = {
   TITLE_REQUIRED: 'Enter the book title.',
   AUTHOR_REQUIRED: 'Enter the author.',
   PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
-  PAGES_BELOW_REACHED: "Total pages can't be below the page you've reached.",
+  PAGES_BELOW_REACHED: "Total pages can't be below the furthest page you've logged.",
   ISBN_INVALID: 'Enter a 10- or 13-digit ISBN, or leave it empty.',
   OL_WORK_INVALID: 'Enter an Open Library work ID like OL45804W, or leave it empty.',
 };

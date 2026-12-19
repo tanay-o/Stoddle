@@ -62,7 +62,8 @@ import { PaintingPlacer } from './PaintingPlacer';
 import { CircleSummary, Leaderboard } from './Leaderboard';
 import { ReadersRow } from './ReadersRow';
 import { useDialInset } from '../../ui/dialInset';
-import { matchLibraryBook } from '../../domain/circleBooks';
+import type { CircleBook } from '../../domain/circleBooks';
+import { useShelfMatch } from './shelfBook';
 import { useConfirm } from '../../ui/useConfirm';
 
 type Props = NativeStackScreenProps<CirclesParams, 'CircleInfo'>;
@@ -105,6 +106,7 @@ export function CircleScreen({ navigation }: Props) {
   const [clothHeight, setClothHeight] = useState(0);
   const styles = useStyles();
   const { ask, sheet } = useConfirm();
+  const { match, sheet: shelfSheet } = useShelfMatch();
   // The dial floats over the screen: the content ends above it.
   const dialPad = useDialInset();
   const activeCircleId = useCircles(state => state.activeCircleId);
@@ -135,7 +137,6 @@ export function CircleScreen({ navigation }: Props) {
   const covers = useCircle(state => state.covers);
   const chatUnread = useChat(state => state.unread);
   const links = useLibrary(state => state.links);
-  const libraryBooks = useLibrary(state => state.books);
   const readCircleBook = useLibrary(state => state.readCircleBook);
   const [joining, setJoining] = useState(false);
   const members = useCircle(state => state.members);
@@ -241,19 +242,23 @@ export function CircleScreen({ navigation }: Props) {
     link => link.circleId === activeCircleId && link.circleBookId === bookId,
   )?.bookId;
 
-  /** "I'm reading this": a library book with the same title and pages, or a new one. */
-  async function startReading() {
+  /** "I'm reading this": your own copy of it, asking when that isn't sure, or a new book. */
+  function startReading() {
     if (!chosen || !activeCircleId) return;
+    match({ circleId: activeCircleId, book: chosen.book }, choice =>
+      join(activeCircleId, chosen, choice.libraryBookId),
+    );
+  }
+
+  async function join(
+    circleId: string,
+    circleBook: CircleBook,
+    libraryBookId: string | null,
+  ) {
     setJoining(true);
     setError(null);
     try {
-      const match = matchLibraryBook(
-        libraryBooks,
-        links,
-        activeCircleId,
-        chosen.book,
-      );
-      await readCircleBook(activeCircleId, chosen, match?.id);
+      await readCircleBook(circleId, circleBook, libraryBookId ?? undefined);
     } catch (e) {
       setError(meshErrorText(e));
     } finally {
@@ -565,6 +570,7 @@ export function CircleScreen({ navigation }: Props) {
         </Group>
       </PageScroll>
       {sheet}
+      {shelfSheet}
 
       <GrowSheet
         visible={pickingProfile}

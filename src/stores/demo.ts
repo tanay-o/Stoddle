@@ -9,7 +9,7 @@ import {
   setBlocked,
 } from '../data/direct';
 import { upsertFriend } from '../data/friends';
-import { setOlWork } from '../data/library';
+import { putPageSet, setOlWork } from '../data/library';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
@@ -26,6 +26,7 @@ import {
   demoWords,
   DEMO_BORROWED,
   demoLoans,
+  demoShelfCircle,
 } from '../domain/demo';
 import { hasNotes } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
@@ -58,10 +59,10 @@ import { services } from './services';
 import { deviceTimeZone } from './stats';
 import { KV_LOG_DRAFT, useLogDraft } from './logDraft';
 import { useLogPage } from './logPage';
+import { bookPage } from '../domain/library';
 import { parseDraft } from '../domain/logDraft';
 import type { LogDraft } from '../domain/logDraft';
 import type { ReadingTimer } from '../domain/readingTimer';
-import { currentPage } from '../domain/stats';
 
 export const KV_DEMO_ADDED = 'demo_added';
 export const KV_DEMO_MESSAGES = 'demo_messages_added';
@@ -83,6 +84,12 @@ export const KV_DEMO_LOG_DRAFT = 'demo_log_draft_added';
  */
 export const KV_DEMO_OL_WORKS = 'demo_ol_works_added';
 
+/** A circle made from a book on the shelf (1.1). Added to every phone once. */
+export const KV_DEMO_SHELF_CIRCLE = 'demo_shelf_circle_added';
+
+/** Pride and Prejudice's page moved back, with a session after it (1.1), on every phone once. */
+export const KV_DEMO_PAGE_BACK = 'demo_page_back_added';
+
 export async function demoMessagesAdded(): Promise<boolean> {
   return (
     (await marked(KV_DEMO_MESSAGES)) &&
@@ -90,7 +97,9 @@ export async function demoMessagesAdded(): Promise<boolean> {
     (await marked(KV_DEMO_NOTES)) &&
     (await marked(KV_DEMO_LOANS)) &&
     (await marked(KV_DEMO_LOG_DRAFT)) &&
-    (await marked(KV_DEMO_OL_WORKS))
+    (await marked(KV_DEMO_OL_WORKS)) &&
+    (await marked(KV_DEMO_SHELF_CIRCLE)) &&
+    (await marked(KV_DEMO_PAGE_BACK))
   );
 }
 
@@ -166,7 +175,11 @@ async function makeDemo(
   await meshReady();
   const me = services().mesh.address() ?? '';
   for (const demo of demoCircles(now, deviceTimeZone())) {
-    const created = await useCircles.getState().createCircle(demo.input);
+    const created = await useCircles.getState().createCircle({
+      ...demo.input,
+      // A book of its own: made-up reading never lands on a book of yours (1.1).
+      libraryBookId: null,
+    });
     if (!created.ok) throw new Error(created.errors.join(', '));
     // A chat-only circle has no book to read or log (0.11.0).
     if (demo.input.noBook) continue;
@@ -274,6 +287,57 @@ async function makeAllMessages(now: number): Promise<void> {
   await makeDemoLoans(now);
   await makeDemoLogDraft(now);
   await makeDemoOlWorks(now);
+  await makeDemoShelfCircle(now);
+  await makeDemoPageBack(now);
+}
+
+/** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */
+async function makeDemoShelfCircle(now: number): Promise<void> {
+  if (await marked(KV_DEMO_SHELF_CIRCLE)) return;
+  await useLibrary.getState().refresh();
+  const input = demoShelfCircle(now, deviceTimeZone());
+  const book = useLibrary
+    .getState()
+    .books.find(b => b.isbn === input.isbn && b.status === 'reading');
+  if (book) {
+    const made = await useCircles.getState().createCircle({
+      ...input,
+      totalPages: book.totalPages || input.totalPages,
+      libraryBookId: book.id,
+    });
+    if (!made.ok) throw new Error(made.errors.join(', '));
+  }
+  await kvSet(await services().db, KV_DEMO_SHELF_CIRCLE, String(now));
+}
+
+/**
+ * Pride and Prejudice was logged to page 55, then its page was moved back to 30 and read on to 42
+ * (1.1): History keeps all three sessions. Only while the book holds just the demo's own reading.
+ */
+async function makeDemoPageBack(now: number): Promise<void> {
+  if (await marked(KV_DEMO_PAGE_BACK)) return;
+  const db = await services().db;
+  await useLibrary.getState().refresh();
+  const { books, sessions } = useLibrary.getState();
+  const book = books.find(
+    b =>
+      b.title === 'Pride and Prejudice' &&
+      b.status === 'reading' &&
+      b.pageSet === undefined,
+  );
+  const own = sessions.filter(s => s.bookId === book?.id);
+  if (book && own.length === 2 && bookPage(book, own) === 55) {
+    const last = Math.max(...own.map(s => s.endedAt));
+    await putPageSet(db, book.id, 30, last + 1);
+    await useLog
+      .getState()
+      .log(
+        book.id,
+        { startPage: 30, endPage: 42, minutes: 18, source: 'manual' },
+        Math.max(last + 2, now - 2 * 3_600_000),
+      );
+  }
+  await kvSet(db, KV_DEMO_PAGE_BACK, String(now));
 }
 
 /** Each demo book the picks catalog has gets its ID, unless it has one. */
@@ -316,9 +380,9 @@ async function makeDemoLogDraft(now: number): Promise<void> {
     await mark();
     return;
   }
-  const from = currentPage(
+  const from = bookPage(
+    book,
     sessions.filter(s => s.bookId === book.id),
-    book.pageFloor,
   );
   const timer: ReadingTimer = {
     bookId: book.id,

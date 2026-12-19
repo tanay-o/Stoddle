@@ -9,6 +9,7 @@ import { CircleCodeScreen } from '../circle/CircleCodeScreen';
 import { CircleChatScreen } from '../circle/CircleChatScreen';
 import { CircleScreen } from '../circle/CircleScreen';
 import { InviteScreen } from '../circle/InviteScreen';
+import { PickShelfBookScreen } from '../circle/PickShelfBookScreen';
 import { MembersScreen } from '../circle/MembersScreen';
 import { CreateCircleScreen } from '../home/CreateCircleScreen';
 import { HomeScreen } from '../home/HomeScreen';
@@ -16,14 +17,20 @@ import { JoinCircleScreen } from '../home/JoinCircleScreen';
 
 export type CirclesParams = {
   CirclesList: undefined;
-  CreateCircle: undefined;
+  /** `shelfBookId`: the book just picked from your shelf (1.1); the form takes it and clears it. */
+  CreateCircle: { shelfBookId?: string } | undefined;
   JoinCircle: undefined;
   /** A circle as a group chat. With a `bookId`, it opens on that book and its chat. */
   CircleHome: { bookId?: string } | undefined;
   /** Circle info, as a group's info in Messages: members, code, leaderboard, details, Leave. */
   CircleInfo: undefined;
   /** With a `bookId`, edits that book instead. */
-  AddCircleBook: { bookId?: string } | undefined;
+  AddCircleBook: { bookId?: string; shelfBookId?: string } | undefined;
+  /** Your library, to pick a circle's book from (1.1), without those `circleId` already reads. */
+  PickShelfBook: {
+    returnTo: 'CreateCircle' | 'AddCircleBook';
+    circleId?: string;
+  };
   Members: undefined;
   Invite: undefined;
   CircleCode: undefined;
@@ -64,6 +71,11 @@ export function CirclesNavigator() {
         name="AddCircleBook"
         component={AddCircleBookScreen}
         options={{ ...solidHeader, title: 'Add a book' }}
+      />
+      <Stack.Screen
+        name="PickShelfBook"
+        component={PickShelfBookScreen}
+        options={{ ...solidHeader, title: 'From your shelf' }}
       />
       <Stack.Screen
         name="Members"

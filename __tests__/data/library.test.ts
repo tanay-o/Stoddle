@@ -32,11 +32,11 @@ import {
   putEditions,
 } from '../../src/data/unlocks';
 import { addToList } from '../../src/data/lists';
-import { wipeDb } from '../../src/data/schema';
+import { migrate, wipeDb } from '../../src/data/schema';
 import { saveWord } from '../../src/data/words';
 import type { LibraryBook } from '../../src/domain/library';
 import { NO_NOTES } from '../../src/domain/sessionNotes';
-import { migratedMemoryDb } from '../../test-support/memoryDb';
+import { memoryDb, migratedMemoryDb } from '../../test-support/memoryDb';
 
 const book = (id: string, addedAt: number): LibraryBook => ({
   id,
@@ -498,4 +498,23 @@ test('anything of the reader’s own on a pick makes it their book', async () =>
   await addToList(db, 'l', 'list', 5);
   expect((await listBooks(db)).filter(b => b.pick)).toEqual([]);
   expect(await removePicks(db)).toBe(0);
+});
+
+test('the page you set is kept, and a book from before migration 030 has none (1.1)', async () => {
+  const db = memoryDb();
+  await migrate(db, 29);
+  await db.execute(
+    "INSERT INTO books (id, title, author, total_pages, status, added_at, page_floor) VALUES ('old', 'Old', 'A', 300, 'reading', 1, 12)",
+  );
+  await migrate(db);
+  const [old] = await listBooks(db);
+  expect(old).toMatchObject({ id: 'old', pageFloor: 12 });
+  expect(old!.pageSet).toBeUndefined();
+  await updateBook(db, { ...old!, pageSet: 0, pageSetAt: 5 });
+  expect((await listBooks(db))[0]).toMatchObject({ pageSet: 0, pageSetAt: 5 });
+  await insertBook(db, { ...book('new', 2), pageSet: 40, pageSetAt: 6 });
+  expect((await listBooks(db)).find(b => b.id === 'new')).toMatchObject({
+    pageSet: 40,
+    pageSetAt: 6,
+  });
 });

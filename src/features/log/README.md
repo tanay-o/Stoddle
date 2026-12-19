@@ -28,7 +28,7 @@ The personal library (the Shelf tab; its route is still `Log`).
   posters (`PosterPicker.tsx`: up to three sealed editions whose covers are on the phone, with year,
   pages and rarity, and a team
   poster coming soon), opens with `UnlockReveal.tsx` (foil face that charges, then opens), then `CoverAdmire.tsx` (tilt sheen).
-- **Edit menu** (`useBookActions.tsx`): Log Reading, finish, rate, Edit Book, Move To…, Add to List…,
+- **Edit menu** (`useBookActions.tsx`): Log Reading, Change Page…, finish, rate, Edit Book, Move To…, Add to List…,
   Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):
   iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
   Change Cover, Title, Author, Pages, ISBN (typed since 2026-12-16, asked about on Save); Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (any file or several since 2026-12-15:
@@ -47,3 +47,5 @@ book is read in, via `stores/circle.shareWithCircle`), `useCoverLean.ts` (phone 
 in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem's `off` and
 `noCover` states (photograph a cover via `features/photoPicker.ts`), the Owned tag and Edit menu
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
+
+1.1: `ShelfList.tsx` is a searchable list of library books to choose one from, shared by Lend and the circle forms.
