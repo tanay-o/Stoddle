@@ -17,19 +17,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { searchSettings } from '../../domain/settingsSearch';
 import { syncProblemText } from '../../domain/syncHealth';
-import {
-  addDemoCircles,
-  addDemoMessages,
-  addDemoNotifications,
-  demoAdded,
-  demoMessagesAdded,
-  demoNotificationsAdded,
-} from '../../stores/demo';
-import { askToNotify } from '../../stores/notifyPermission';
+import { addDemo, removeDemo, useDemo } from '../../stores/demo';
 import { useIdentity } from '../../stores/identity';
 import { useSyncProblem } from '../../stores/syncHealth';
 import { Avatar } from '../../ui/Avatar';
 import { Group, Row } from '../../ui/Group';
+import { ProgressBar } from '../../ui/ProgressBar';
+import { useConfirm } from '../../ui/useConfirm';
 import {
   BellIcon,
   BluetoothIcon,
@@ -49,9 +43,11 @@ import {
   radius,
   sizes,
   spacing,
+  tabular,
   useColors,
 } from '../../ui/theme';
 import { allowTitle, confirmLookup, useLookupConsent } from '../lookupConsent';
+import { usePicks } from '../usePicks';
 import type { MeParams } from './MeNavigator';
 import { SettingsPage } from './SettingsPage';
 
@@ -122,33 +118,10 @@ const CATEGORIES: Category[][] = [
   [{ title: 'Help', route: 'Help', Icon: HelpIcon }],
 ];
 
-/** What the Demo row offers next: each part is added once. */
-type DemoStep =
-  | 'hidden'
-  | 'ready'
-  | 'adding'
-  | 'messages'
-  | 'addingMessages'
-  | 'notifications'
-  | 'addingNotifications';
-
-const DEMO_FOOTERS: Partial<Record<DemoStep, string>> = {
-  messages:
-    'Adds conversations, circle chats and friends so you can try every part of Messages, and words, quotes and notes on Project Hail Mary. Reset this phone to remove them.',
-  notifications:
-    'Sends one of each kind of notification, a few seconds apart. Lock your phone to see them arrive.',
-};
-const ADDS_EVERYTHING =
-  'Adds demo circles and books with their reading, so you can try every part of the app. Reset this phone to remove them.';
-
-const demoFooter = (step: DemoStep): string =>
-  DEMO_FOOTERS[
-    step === 'addingMessages'
-      ? 'messages'
-      : step === 'addingNotifications'
-      ? 'notifications'
-      : step
-  ] ?? ADDS_EVERYTHING;
+const DEMO_ADDS =
+  'The demo adds circles, books with their reading, messages, people and sample notifications, so you can try every part of the app. Stoddle picks are books we love, as examples on your shelves.';
+const DEMO_REMOVES =
+  'Removing the demo takes away everything it added. Demo books you’ve used stay. So do Stoddle picks, which have their own button.';
 
 export function SettingsScreen({ navigation }: Props) {
   const colors = useColors();
@@ -160,7 +133,10 @@ export function SettingsScreen({ navigation }: Props) {
   const colour = useIdentity(state => state.colour);
   const photo = useIdentity(state => state.photo);
   const [query, setQuery] = useState('');
-  const [demo, setDemo] = useState<DemoStep>('hidden');
+  const demo = useDemo(state => state.phase);
+  const progress = useDemo(state => state.progress);
+  const { ask, sheet } = useConfirm();
+  const picks = usePicks(ask);
   const consent = useLookupConsent();
   const problem = useSyncProblem();
   const attention =
@@ -169,63 +145,47 @@ export function SettingsScreen({ navigation }: Props) {
       : null;
 
   useEffect(() => {
-    (async () => {
-      if (!(await demoAdded())) return 'ready' as const;
-      if (!(await demoMessagesAdded())) return 'messages' as const;
-      return (await demoNotificationsAdded())
-        ? ('hidden' as const)
-        : ('notifications' as const);
-    })()
-      .then(setDemo)
-      .catch(() => setDemo('hidden'));
+    useDemo
+      .getState()
+      .load()
+      .catch(error => console.warn('[demo]', error));
   }, [address]);
 
-  async function addDemo() {
+  async function add() {
     const lookups = await confirmLookup(consent, DEMO_CONSENT);
-    setDemo('adding');
-    addDemoCircles(Date.now(), { lookups })
-      .then(() => setDemo('notifications'))
-      .catch(error => {
-        setDemo('ready');
-        console.warn('[demo]', error);
-        Alert.alert('Unable to Add Demo Circles', 'Try again.', [
-          { text: 'OK' },
-        ]);
-      });
+    await addDemo({ lookups }).catch(error => {
+      console.warn('[demo]', error);
+      Alert.alert(
+        'Unable to Add the Demo',
+        useDemo.getState().phase === 'added'
+          ? 'Only part of it was added. Remove it, then try again.'
+          : 'Try again.',
+        [{ text: 'OK' }],
+      );
+    });
   }
 
-  function addMessages() {
-    setDemo('addingMessages');
-    addDemoMessages()
-      .then(() => setDemo('notifications'))
-      .catch(error => {
-        setDemo('messages');
-        console.warn('[demo]', error);
-        Alert.alert('Unable to Add Demo Messages', 'Try again.', [
-          { text: 'OK' },
-        ]);
-      });
-  }
+  const askToRemove = () =>
+    ask({
+      message:
+        'The demo’s circles, books, messages and people will be removed, with anything you wrote in its circles and conversations. Demo books you’ve used stay, without the made-up reading.',
+      action: {
+        title: 'Remove Demo',
+        destructive: true,
+        onPress: () => {
+          removeDemo().catch(error => {
+            console.warn('[demo]', error);
+            Alert.alert('Unable to Remove the Demo', 'Try again.', [
+              { text: 'OK' },
+            ]);
+          });
+        },
+      },
+    });
 
-  function addNotifications() {
-    setDemo('addingNotifications');
-    askToNotify()
-      .then(() => addDemoNotifications())
-      .then(sent => {
-        setDemo(sent ? 'hidden' : 'notifications');
-        if (!sent)
-          Alert.alert(
-            'Notifications Are Off',
-            'Turn them on for Stoddle in your phone’s Settings.',
-            [{ text: 'OK' }],
-          );
-      })
-      .catch(error => {
-        setDemo('notifications');
-        console.warn('[demo]', error);
-      });
-  }
-
+  const working = demo === 'adding' || demo === 'removing';
+  const doing = demo === 'removing' ? 'Removing the demo…' : 'Adding the demo…';
+  const percent = Math.round(progress * 100);
   const searching = query.trim() !== '';
   const found = searchSettings(query);
 
@@ -322,43 +282,59 @@ export function SettingsScreen({ navigation }: Props) {
             </Group>
           ))}
 
-          {demo !== 'hidden' && address && (
-            <Group header="Demo" footer={demoFooter(demo)}>
-              {demo === 'notifications' || demo === 'addingNotifications' ? (
+          {demo !== 'unknown' && address && (
+            <Group
+              header="Demo"
+              footer={
+                demo === 'none' || demo === 'adding' ? DEMO_ADDS : DEMO_REMOVES
+              }
+            >
+              {working ? (
+                <View
+                  style={styles.working}
+                  accessible
+                  accessibilityRole="progressbar"
+                  accessibilityLabel={doing}
+                  accessibilityValue={{ min: 0, max: 100, now: percent }}
+                >
+                  <Text style={styles.workingTitle}>{doing}</Text>
+                  <View style={styles.bar}>
+                    <View style={styles.track}>
+                      <ProgressBar large value={progress} />
+                    </View>
+                    <Text style={styles.percent}>{percent}%</Text>
+                  </View>
+                </View>
+              ) : demo === 'added' ? (
                 <Row
-                  title={
-                    demo === 'addingNotifications'
-                      ? 'Adding demo notifications…'
-                      : 'Add demo notifications'
-                  }
+                  title="Remove all demo things"
+                  tone="danger"
                   centered
-                  onPress={
-                    demo === 'notifications' ? addNotifications : undefined
-                  }
-                />
-              ) : demo === 'messages' || demo === 'addingMessages' ? (
-                <Row
-                  title={
-                    demo === 'addingMessages'
-                      ? 'Adding demo messages…'
-                      : 'Add demo messages'
-                  }
-                  centered
-                  onPress={demo === 'messages' ? addMessages : undefined}
+                  onPress={askToRemove}
                 />
               ) : (
                 <Row
-                  title={
-                    demo === 'adding'
-                      ? 'Adding the demo…'
-                      : 'Add demo circles and books'
-                  }
+                  title="Add the demo"
                   centered
-                  onPress={
-                    demo === 'ready'
-                      ? () => addDemo().catch(() => {})
-                      : undefined
-                  }
+                  onPress={() => {
+                    add().catch(() => {});
+                  }}
+                />
+              )}
+              {picks.left > 0 ? (
+                <Row
+                  title="Remove Stoddle picks"
+                  tone="danger"
+                  centered
+                  disabled={working}
+                  onPress={picks.remove}
+                />
+              ) : (
+                <Row
+                  title="Add Stoddle picks"
+                  centered
+                  disabled={working}
+                  onPress={picks.add}
                 />
               )}
             </Group>
@@ -376,6 +352,7 @@ export function SettingsScreen({ navigation }: Props) {
           )}
         </>
       )}
+      {sheet}
     </SettingsPage>
   );
 }
@@ -393,4 +370,9 @@ const useStyles = makeStyles((colors, type) => ({
   searchInput: { ...type.body, flex: 1, color: colors.ink, padding: 0 },
   clear: { ...type.title3, color: colors.faded },
   none: { ...type.body, color: colors.faded, textAlign: 'center' },
+  working: { padding: spacing.md, gap: spacing.sm },
+  workingTitle: { ...type.body, color: colors.ink, textAlign: 'center' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.row },
+  track: { flex: 1 },
+  percent: { ...type.footnote, ...tabular, color: colors.faded },
 }));

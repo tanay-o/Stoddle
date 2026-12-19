@@ -11,3 +11,7 @@ export async function kvGet(db: Db, key: string): Promise<string | null> {
 export async function kvSet(db: Db, key: string, value: string): Promise<void> {
   await db.execute('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [key, value]);
 }
+
+export async function kvDelete(db: Db, key: string): Promise<void> {
+  await db.execute('DELETE FROM kv WHERE k = ?', [key]);
+}

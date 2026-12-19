@@ -139,6 +139,14 @@ export async function putPageSet(
   );
 }
 
+/** Forgets the page set by hand: the book's sessions say where you are again. */
+export async function clearPageSet(db: Db, id: string): Promise<void> {
+  await db.execute(
+    'UPDATE books SET page_set = NULL, page_set_at = NULL WHERE id = ?',
+    [id],
+  );
+}
+
 /**
  * Keeps a book's Open Library work ID (2026-12-16). `onlyIfNone` is a lookup's: it never
  * replaces one the book has, from a pick or typed by the reader.

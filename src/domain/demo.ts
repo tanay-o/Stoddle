@@ -5,7 +5,8 @@ import { messagePost } from './notify';
 import type { NotifyTarget, Post } from './notify';
 import type { Scheduled } from './reminders';
 import type { FriendState } from './friends';
-import type { BookStatus, FinishAnswers } from './library';
+import type { BookStatus, FinishAnswers, LibraryBook } from './library';
+import { NO_NOTES } from './sessionNotes';
 import type { SessionNotes } from './sessionNotes';
 import type { CircleInput } from './validate';
 import { addDays, localDate, localTime } from './week';
@@ -938,4 +939,163 @@ export function demoLoans(now: number, ids: Record<string, string>): Loan[] {
     },
   ];
   return loans;
+}
+
+// Removing the demo (1.1, 2026-12-19)
+
+/** Where the demo moves Pride and Prejudice's page back to, and the session it logs after. */
+export const DEMO_PAGE_BACK = {
+  title: 'Pride and Prejudice',
+  from: 55,
+  page: 30,
+  session: { startPage: 30, endPage: 42, minutes: 18 },
+};
+
+/** The thought typed in the demo's session waiting on the dial. */
+export const DEMO_DRAFT_THOUGHT = 'Rocky is the best part so far.';
+export const DEMO_DRAFT_MINUTES = 18;
+
+/** The demo circles' names, the one made from a book on the shelf included. */
+export function demoCircleNames(): string[] {
+  return [
+    ...demoCircles(0, 'UTC').map(c => c.input.name),
+    demoShelfCircle(0, 'UTC').name,
+  ];
+}
+
+type SessionPart = Pick<DemoSession, 'startPage' | 'endPage' | 'minutes'> & {
+  notes?: SessionNotes;
+};
+
+/** A demo book as the demo leaves it: anything else about it is the reader's. */
+export interface DemoOriginal {
+  title: string;
+  author: string;
+  totalPages: number;
+  status: BookStatus;
+  rating: number | null;
+  review: string | null;
+  reason: string | null;
+  /** The page the demo set by hand, if it did. */
+  pageSet?: number;
+  sessions: SessionPart[];
+}
+
+/** Every library book the demo makes, as it leaves it. */
+export function demoOriginals(): DemoOriginal[] {
+  const plain = { rating: null, review: null, reason: null };
+  return [
+    ...demoCircles(0, 'UTC')
+      .filter(c => !c.input.noBook)
+      .map(({ input, sessions }): DemoOriginal => {
+        const moved = input.title === DEMO_PAGE_BACK.title;
+        return {
+          ...plain,
+          title: input.title,
+          author: input.author,
+          totalPages: input.totalPages,
+          status: 'reading',
+          ...(moved && { pageSet: DEMO_PAGE_BACK.page }),
+          sessions: moved ? [...sessions, DEMO_PAGE_BACK.session] : sessions,
+        };
+      }),
+    ...demoLibrary(0).map(
+      (book): DemoOriginal => ({
+        title: book.title,
+        author: book.author,
+        totalPages: book.totalPages,
+        status: book.status,
+        rating: book.finish?.rating ?? null,
+        review: book.finish?.review ?? null,
+        reason: book.stopped ?? null,
+        sessions: book.sessions,
+      }),
+    ),
+    { ...plain, ...demoStatsBook(0, 'UTC'), status: 'reading' },
+    {
+      ...plain,
+      title: DEMO_BORROWED.title,
+      author: DEMO_BORROWED.author,
+      totalPages: DEMO_BORROWED.totalPages,
+      status: 'reading',
+      sessions: [],
+    },
+  ];
+}
+
+export const demoOriginal = (
+  book: Pick<LibraryBook, 'title' | 'author'>,
+): DemoOriginal | undefined =>
+  demoOriginals().find(o => o.title === book.title && o.author === book.author);
+
+const sameNotes = (a: SessionNotes, b: SessionNotes) =>
+  (Object.keys(NO_NOTES) as (keyof SessionNotes)[]).every(k => a[k] === b[k]);
+
+/** Whether a session is one the demo logged, unchanged. An older demo logged some without notes. */
+export function isDemoSession(
+  original: DemoOriginal,
+  session: SessionPart,
+): boolean {
+  const given = session.notes ?? NO_NOTES;
+  return original.sessions.some(
+    s =>
+      s.startPage === session.startPage &&
+      s.endPage === session.endPage &&
+      s.minutes === session.minutes &&
+      (sameNotes(given, NO_NOTES) || sameNotes(given, s.notes ?? NO_NOTES)),
+  );
+}
+
+export const isDemoWord = (word: {
+  word: string;
+  meaning: string | null;
+}): boolean =>
+  demoWords().some(w => w.word === word.word && w.meaning === word.meaning);
+
+/** What the reader may have done with a demo book, gathered by the store. */
+export interface DemoBookUse {
+  book: LibraryBook;
+  sessions: SessionPart[];
+  words: { word: string; meaning: string | null }[];
+  /** Earlier reads kept: the demo makes none. */
+  reads: number;
+  /**
+   * In a circle or on a list that isn't the demo's, lent to a real person, a cover bought with
+   * Bloom, or a reading session of the reader's own under way.
+   */
+  elsewhere: boolean;
+}
+
+/** Whether the reader made a demo book theirs, so it stays. Anything in doubt counts as theirs. */
+export function demoBookUsed(use: DemoBookUse): boolean {
+  const { book, sessions, words, reads, elsewhere } = use;
+  const original = demoOriginal(book);
+  if (!original || elsewhere || reads > 0) return true;
+  return (
+    book.totalPages !== original.totalPages ||
+    book.status !== original.status ||
+    book.rating !== original.rating ||
+    book.review !== original.review ||
+    book.dnfReason !== original.reason ||
+    (book.pageSet !== undefined && book.pageSet !== original.pageSet) ||
+    sessions.some(s => !isDemoSession(original, s)) ||
+    words.some(w => !isDemoWord(w))
+  );
+}
+
+/** A used demo book without the demo's own rating, review, reason and stopping page. */
+export function withoutDemoAnswers(book: LibraryBook): LibraryBook {
+  const original = demoOriginal(book);
+  if (!original) return book;
+  const stoppedAt = Math.max(0, ...original.sessions.map(s => s.endPage));
+  return {
+    ...book,
+    rating: book.rating === original.rating ? null : book.rating,
+    review: book.review === original.review ? null : book.review,
+    dnfReason: book.dnfReason === original.reason ? null : book.dnfReason,
+    stoppedPage:
+      original.status === 'dnf' && book.stoppedPage === stoppedAt
+        ? null
+        : book.stoppedPage,
+  };
 }
