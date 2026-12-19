@@ -250,7 +250,7 @@ export function BookTiles({
             onPress={() => setOpen(!open)}
             accessibilityLabel={open ? 'View less' : 'View more'}
             style={({ pressed }) => [styles.more, pressed && styles.pressed]}
-            hitSlop={8}
+            hitSlop={(sizes.minTap - sizes.rowIcon) / 2}
           >
             <Animated.View style={chevronStyle}>
               <ChevronDownIcon color={colors.buckram} size={sizes.rowIcon} />
@@ -360,10 +360,9 @@ const useStyles = makeStyles((colors, type) => ({
   heading: {
     alignItems: 'center',
     gap: 2,
-    marginBottom: spacing.sm,
     paddingHorizontal: spacing.md,
   },
-  title: { ...type.title2, color: colors.ink },
+  title: { ...type.bookTitle, color: colors.ink },
   author: { ...type.subhead, color: colors.faded },
   pageLine: {
     flexDirection: 'row',
@@ -387,6 +386,6 @@ const useStyles = makeStyles((colors, type) => ({
   quiet: { ...type.subhead, color: colors.faded },
   body: { ...type.bodySerif, color: colors.ink },
   link: { ...type.subhead, color: colors.buckram },
-  more: { alignSelf: 'center', paddingVertical: spacing.xs },
+  more: { alignSelf: 'center' },
   pressed: { opacity: 0.6 },
 }));

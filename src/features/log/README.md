@@ -2,7 +2,7 @@
 
 The personal library (the Shelf tab; its route is still `Log`).
 
-- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
+- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`, under its `ShelfHeading.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
   lower piles and View more. `LogoEgg.tsx` is the logo and its three-tap Easter egg. `FinishSheet.tsx`, `StopSheet.tsx`, `FinishCard.tsx`.
 - **Log reading** (`LogPage.tsx`, 0.13.0): opens in place over any screen through `openLog.ts`'s
   `openLogFor` (the one way in: Log's swipe and history, the dial's ⏸, the book view, Home, Circle, Chat);
