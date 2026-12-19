@@ -642,3 +642,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Larger sizes, same line heights.** Vollkorn's small letters are about a tenth shorter than Literata's, so each style is 1 to 4 pt larger. The ceremonial titles went from 38 to 34 pt, as Young Serif is wider and taller than the blackletter.
 - **Ancient Greek falls back.** Vollkorn has modern Greek, Cyrillic and Vietnamese, but not ancient Greek's accented letters, which Literata had. Those show in the phone's own font.
 - **Done shows the logo** above "You're in.", fading in with it.
+
+## Shelf's headings and the dial's label (1.1, user's decisions 2026-12-19)
+
+- **Reading now is the main shelf, and looks it.** The user tried larger headings (21 pt) and a larger book title (26 pt) on a simulator and found both too big. Reading now's heading is now 16 pt semibold (it was 14 pt grey) and its book title 20 pt (was 24). The other shelves are a few sizes smaller: headings 13 pt semibold, book titles 17 pt (were 21). Each heading has a very small icon in its own colour.
+- **Reading now is shorter**, by about 64 pt from the logo to the bend. Covers keep their size. `BookShelf` is shared, so Circles' shelves have less room under their covers too; their titles keep their size.
+- **The dial's label moved above the gems.** In the middle of the arc it was under the thumb. On a tab's own gem it now names the tab as well.
