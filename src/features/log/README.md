@@ -2,7 +2,7 @@
 
 The personal library (the Shelf tab; its route is still `Log`).
 
-- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
+- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`, under its `ShelfHeading.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
   lower piles and View more. `LogoEgg.tsx` is the logo and its three-tap Easter egg. `FinishSheet.tsx`, `StopSheet.tsx`, `FinishCard.tsx`.
 - **Log reading** (`LogPage.tsx`, 0.13.0): opens in place over any screen through `openLog.ts`'s
   `openLogFor` (the one way in: Log's swipe and history, the dial's ⏸, the book view, Home, Circle, Chat);
@@ -15,9 +15,11 @@ The personal library (the Shelf tab; its route is still `Log`).
   `SavedLines.tsx` quotes and notes, and `useCapped.tsx` shows three with an arrow. A page
   holding something waits minimized while the nav dial shows ⏸ (a tap returns); its fields are kept
   in `stores/logDraft.ts` so it survives the app closing. `TimerPanel.tsx` is the line about a timer
-  on another book. After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
+  on another book. Leaving the page pauses the timer;
+  the phone locking on it doesn't. Enter or
+  Add quote in Quotes keeps each quote with the book at once (`stores/quotes.ts`). After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
   `stores/howWasIt.ts`) asks how it felt and where you stopped, then any cover unlock opens.
-- **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's stats and
+- **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's story (`BookStory.tsx`, 1.1), its stats and
   `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the editions carousel
   (`EditionCarousel.tsx`) shows covers you own on the left, the worn one in the middle and one
   sealed pull card (`PullCard.tsx`) while locked editions' covers are on the phone, else the dotted

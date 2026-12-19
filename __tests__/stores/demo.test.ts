@@ -20,6 +20,7 @@ import {
   KV_DEMO_OL_WORKS,
   KV_DEMO_SHELF_CIRCLE,
   KV_DEMO_PAGE_BACK,
+  KV_DEMO_STATS,
 } from '../../src/stores/demo';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
 import { demoLibrary } from '../../src/domain/demo';
@@ -278,7 +279,7 @@ const hailMary = () => {
 test('Project Hail Mary has more words, quotes and notes than a list first shows', async () => {
   await addDemoCircles();
   const { book, sessions } = hailMary();
-  expect(savedQuotes(sessions).length).toBeGreaterThan(3);
+  expect(savedQuotes(sessions, []).length).toBeGreaterThan(3);
   expect(savedThoughts(sessions).length).toBeGreaterThan(3);
   const words = (await listWords(db)).filter(w => w.bookId === book.id);
   expect(words.length).toBeGreaterThan(3);
@@ -431,4 +432,37 @@ test('the demo has a book whose page was moved back, with its sessions kept, onc
   await addDemoMessages();
   expect(state()).toEqual({ page: 42, ends: [30, 42, 55] });
   expect(await demoMessagesAdded()).toBe(true);
+});
+
+test('the demo has a book with weeks of timed reading, once, also on a phone that ran it before (1.1)', async () => {
+  await addDemoCircles();
+  const janes = () =>
+    useLibrary.getState().books.filter(b => b.title === 'Jane Eyre');
+  expect(janes()).toHaveLength(1);
+  const own = () =>
+    useLibrary.getState().sessions.filter(s => s.bookId === janes()[0]!.id);
+  expect(own()).toHaveLength(16);
+  expect(own().every(s => s.source === 'timer')).toBe(true);
+
+  await useLibrary.getState().remove(janes()[0]!.id);
+  await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_STATS]);
+  expect(await demoMessagesAdded()).toBe(false);
+  await addDemoMessages();
+  expect(own()).toHaveLength(16);
+  expect(await demoMessagesAdded()).toBe(true);
+  await addDemoMessages();
+  expect(janes()).toHaveLength(1);
+});
+
+test('your own Jane Eyre gets no made-up reading (1.1)', async () => {
+  const mine = await useLibrary.getState().addBook({
+    title: 'Jane Eyre',
+    author: 'Charlotte Brontë',
+    totalPages: 500,
+  });
+  if (!mine.ok) throw new Error('add failed');
+  await addDemoCircles();
+  const { books, sessions } = useLibrary.getState();
+  expect(books.filter(b => b.title === 'Jane Eyre')).toHaveLength(1);
+  expect(sessions.filter(s => s.bookId === mine.id)).toEqual([]);
 });

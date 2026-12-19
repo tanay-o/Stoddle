@@ -69,7 +69,7 @@ describe('saved quotes and thoughts', () => {
   ];
 
   test('quotes come newest first, with their page, and only from sessions with one', () => {
-    expect(savedQuotes(sessions)).toEqual([
+    expect(savedQuotes(sessions, [])).toEqual([
       { sessionId: 'c', endedAt: 2, title: '“New”', detail: null },
       { sessionId: 'a', endedAt: 1, title: '“Old”', detail: 'p. 7' },
     ]);

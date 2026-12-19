@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The foot of the book view: Words, Quotes, Notes and Cover, one at a time. Quotes and notes are
- * the ones saved with your sessions; a tap opens that session to change it.
+ * The foot of the book view: Words, Quotes, Notes and Cover, one at a time. Notes are the
+ * ones saved with your sessions; a tap opens that session to change it.
  */
 import React, { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -32,7 +32,7 @@ export function BookTabs({
   onOpenSession,
 }: {
   words: ReactNode;
-  quotes: SavedLine[];
+  quotes: ReactNode;
   notes: SavedLine[];
   /** About the cover in the middle, or null when there is nothing to tell. */
   cover: ReactNode | null;
@@ -62,15 +62,7 @@ export function BookTabs({
       </View>
       {/* Words stays mounted while hidden, so a half-typed word and its Undo survive a tab switch. */}
       <View style={tab === 'words' ? null : styles.offTab}>{words}</View>
-      {tab === 'quotes' ? (
-        <SavedLines
-          key="quotes"
-          lines={quotes}
-          noun="quotes"
-          empty="Quotes you save while logging appear here."
-          onOpen={onOpenSession}
-        />
-      ) : null}
+      {tab === 'quotes' ? quotes : null}
       {tab === 'notes' ? (
         <SavedLines
           key="notes"

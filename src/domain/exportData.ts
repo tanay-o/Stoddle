@@ -4,7 +4,7 @@
  * about your reading as a Stoddle export, a JSON file that the Import screen restores.
  *
  * A Stoddle export holds the library (books, reads, sessions with their notes and quotes,
- * lists, words, covers, details, editions and unlocked covers), the Bloom ledger, the reading
+ * lists, words, quotes kept on their own, covers, details, editions and unlocked covers), the Bloom ledger, the reading
  * goal and the profiles you pick. It never holds circles, chats, messages, friends, people seen
  * nearby or any address: Bloom rows that name a circle, a message or a person are kept under a
  * one-way hash of their key, with no reference.
@@ -12,7 +12,7 @@
  * A restore never overwrites or deletes. A book new to the phone comes in whole. A book the phone
  * already has (the same id, import key, ISBN, or title and author) keeps its own fields, gets
  * what it lacks (a cover, details, a rating, a review, a page count) and gets the file's sessions,
- * earlier reads, words, list places and unlocked covers that the phone doesn't have yet.
+ * earlier reads, words, quotes, list places and unlocked covers that the phone doesn't have yet.
  *
  * The one thing a restore may change is which profile is the main one, as the reader chooses, and
  * the private label, @handle and colour that would then be the same on two profiles.
@@ -28,6 +28,7 @@ import type { LibraryBook, StoredRead } from './library';
 import type { BookList } from './lists';
 import { freeColour, freeLabel } from './profiles';
 import type { ReaderProfile } from './profiles';
+import type { BookQuote } from './quotes';
 import { isFeeling } from './sessionNotes';
 import type { SessionNotes } from './sessionNotes';
 import type { Session } from './types';
@@ -73,6 +74,8 @@ export interface ExportInput {
   lists: BookList[];
   listPlaces: ListPlace[];
   words: BookWord[];
+  /** Quotes kept on their own (1.1); files from before have none. */
+  quotes: BookQuote[];
   covers: Record<string, string>;
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
@@ -578,6 +581,17 @@ function readWord(v: unknown): BookWord {
   };
 }
 
+function readQuote(v: unknown): BookQuote {
+  const o = obj(v);
+  return {
+    id: str(o.id),
+    bookId: str(o.bookId),
+    text: str(o.text, MAX_LONG),
+    page: numOrNull(o.page),
+    createdAt: num(o.createdAt),
+  };
+}
+
 function readDetails(v: unknown): BookDetails {
   const o = obj(v);
   return {
@@ -755,6 +769,7 @@ export function readAppExport(
           lists: arr(lib.lists ?? []).map(readList),
           listPlaces: arr(lib.listPlaces ?? []).map(readPlace),
           words: arr(lib.words ?? []).map(readWord),
+          quotes: arr(lib.quotes ?? []).map(readQuote),
           covers: recordOf(lib.covers, image),
           details: recordOf(lib.details, readDetails),
           editions: recordOf(lib.editions, e => arr(e).map(readEdition)),
@@ -795,6 +810,7 @@ export interface PhoneState {
   lists: BookList[];
   listPlaces: { listId: string; bookId: string }[];
   words: { id: string }[];
+  quotes: { id: string }[];
   covers: Record<string, string>;
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
@@ -840,6 +856,7 @@ export interface RestorePlan {
   reads: StoredRead[];
   sessions: ExportedSession[];
   words: BookWord[];
+  quotes: BookQuote[];
   covers: Record<string, string>;
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
@@ -863,6 +880,8 @@ export interface RestorePlan {
     sessions: number;
     reads: number;
     words: number;
+    /** Quotes kept on their own; a session's come with the session. */
+    quotes: number;
     lists: number;
     profiles: number;
     /** Profiles left out: five is the most. */
@@ -1008,7 +1027,9 @@ export function planRestore(
         totalPages: here.totalPages > 0 ? here.totalPages : book.totalPages,
         isbn: here.isbn ?? book.isbn,
         owned: here.owned || book.owned,
-        ...((here.olWork ?? book.olWork) && { olWork: here.olWork ?? book.olWork }),
+        ...((here.olWork ?? book.olWork) && {
+          olWork: here.olWork ?? book.olWork,
+        }),
       };
       if (JSON.stringify(filled) !== JSON.stringify(here))
         filledBooks.push(filled);
@@ -1067,6 +1088,15 @@ export function planRestore(
     if (bookId === null || wordIds.has(w.id)) continue;
     wordIds.add(w.id);
     words.push({ ...w, bookId });
+  }
+
+  const quoteIds = new Set(phone.quotes.map(q => q.id));
+  const quotes: BookQuote[] = [];
+  for (const q of lib.quotes) {
+    const bookId = mapped(q.bookId);
+    if (bookId === null || quoteIds.has(q.id)) continue;
+    quoteIds.add(q.id);
+    quotes.push({ ...q, bookId });
   }
 
   const loanIds = new Set(phone.loans.map(l => l.id));
@@ -1168,6 +1198,7 @@ export function planRestore(
     reads,
     sessions,
     words,
+    quotes,
     covers,
     details,
     editions,
@@ -1184,6 +1215,7 @@ export function planRestore(
       sessions: sessions.length,
       reads: reads.length,
       words: words.length,
+      quotes: quotes.length,
       lists: newLists.length,
       profiles: profiles.length,
       profilesSkipped,
@@ -1199,6 +1231,7 @@ export function restoreIsEmpty(plan: RestorePlan): boolean {
     plan.reads.length === 0 &&
     plan.sessions.length === 0 &&
     plan.words.length === 0 &&
+    plan.quotes.length === 0 &&
     Object.keys(plan.covers).length === 0 &&
     Object.keys(plan.details).length === 0 &&
     Object.keys(plan.editions).length === 0 &&

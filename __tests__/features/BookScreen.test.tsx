@@ -1071,7 +1071,7 @@ test('with nothing saved, each tab says so', async () => {
   await renderBook('r1');
   await openTab('Quotes');
   expect(
-    screen.getByText('Quotes you save while logging appear here.'),
+    screen.getByText('Quotes you save from this book appear here.'),
   ).toBeTruthy();
   await openTab('Notes');
   expect(
@@ -1167,4 +1167,36 @@ test('Change Page… sets the page you are on, and History opens a session (1.1)
     as: { mode: 'edit', session: { id: 's1' } },
   });
   await act(() => useLogPage.setState({ open: null }));
+});
+
+test('the story of the book sits above its numbers (1.1)', async () => {
+  const at = Date.now() - 3 * 86_400_000;
+  const session = (id: string, startPage: number, endedAt: number) => ({
+    id,
+    bookId: 'r1',
+    startPage,
+    endPage: startPage + 20,
+    minutes: 30,
+    endedAt,
+    source: 'timer' as const,
+    notes: {
+      chapter: null,
+      feeling: null,
+      note: null,
+      quote: null,
+      quotePage: null,
+    },
+  });
+  useLibrary.setState({
+    sessions: [session('s1', 0, at), session('s2', 20, at + 86_400_000)],
+  });
+  await renderBook('r1');
+  const headers = screen
+    .getAllByRole('header')
+    .map(node => node.props.children)
+    .filter(text => typeof text === 'string');
+  expect(headers.indexOf("This book's story")).toBeGreaterThanOrEqual(0);
+  expect(headers.indexOf("This book's story")).toBeLessThan(
+    headers.indexOf('This book'),
+  );
 });

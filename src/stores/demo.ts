@@ -27,6 +27,7 @@ import {
   DEMO_BORROWED,
   demoLoans,
   demoShelfCircle,
+  demoStatsBook,
 } from '../domain/demo';
 import { hasNotes } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
@@ -90,6 +91,9 @@ export const KV_DEMO_SHELF_CIRCLE = 'demo_shelf_circle_added';
 /** Pride and Prejudice's page moved back, with a session after it (1.1), on every phone once. */
 export const KV_DEMO_PAGE_BACK = 'demo_page_back_added';
 
+/** Jane Eyre with weeks of timed reading, for Reading stats (1.1), on every phone once. */
+export const KV_DEMO_STATS = 'demo_stats_added';
+
 export async function demoMessagesAdded(): Promise<boolean> {
   return (
     (await marked(KV_DEMO_MESSAGES)) &&
@@ -99,7 +103,8 @@ export async function demoMessagesAdded(): Promise<boolean> {
     (await marked(KV_DEMO_LOG_DRAFT)) &&
     (await marked(KV_DEMO_OL_WORKS)) &&
     (await marked(KV_DEMO_SHELF_CIRCLE)) &&
-    (await marked(KV_DEMO_PAGE_BACK))
+    (await marked(KV_DEMO_PAGE_BACK)) &&
+    (await marked(KV_DEMO_STATS))
   );
 }
 
@@ -289,6 +294,31 @@ async function makeAllMessages(now: number): Promise<void> {
   await makeDemoOlWorks(now);
   await makeDemoShelfCircle(now);
   await makeDemoPageBack(now);
+  await makeDemoStats(now);
+}
+
+/**
+ * The book whose timed sessions fill Reading stats and its own story (1.1). A copy you already
+ * have is left alone, so made-up reading never lands on it.
+ */
+async function makeDemoStats(now: number): Promise<void> {
+  if (await marked(KV_DEMO_STATS)) return;
+  await useLibrary.getState().refresh();
+  const { sessions, ...book } = demoStatsBook(now, deviceTimeZone());
+  const here = useLibrary
+    .getState()
+    .books.some(b => b.isbn === book.isbn || b.title === book.title);
+  if (!here) {
+    const made = await useLibrary
+      .getState()
+      .addBook({ ...book, status: 'reading' });
+    if (!made.ok) throw new Error(made.errors.join(', '));
+    for (const { endedAt, notes, ...pages } of sessions)
+      await useLog
+        .getState()
+        .log(made.id, { ...pages, source: 'timer', notes }, endedAt);
+  }
+  await kvSet(await services().db, KV_DEMO_STATS, String(now));
 }
 
 /** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */

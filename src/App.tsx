@@ -49,7 +49,7 @@ import { attachListening } from './stores/listening';
 import { attachSyncHealth } from './stores/syncHealth';
 import { useAppearance } from './stores/appearance';
 import { useIdentity } from './stores/identity';
-import { attachLog, useLog, watchAway } from './stores/log';
+import { attachLog, useLog } from './stores/log';
 import { attachLogDraft, useLogDraft } from './stores/logDraft';
 import { attachNearby } from './stores/nearby';
 import { attachLists } from './stores/lists';
@@ -113,7 +113,6 @@ attachLibrary();
 attachMissingCovers();
 attachCircleCovers();
 attachLog();
-watchAway();
 attachGems();
 attachBloom();
 attachNotify({

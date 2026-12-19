@@ -338,8 +338,8 @@ Built from the user's onboarding, profiles and friends design of 2026-11-25.
 ## 0.15.0: the Log reading screen reworked (2026-11-28)
 
 - **Sideways wheels (user's decision).** `WheelPicker` is horizontal: five slots, drawn no further. The old drum formula brought far rows back into the middle. Tapping the middle number types it, so the keyboard is back for pages and minutes when wanted. This replaces 0.14.0's upright drums.
-- **What the reading timer counts (user's decision).** The Log screen showing, the phone locked from it, and apps opened from it. Minimized, or in an app you switched to, it doesn't. The rules are in `domain/readingTimer.ts`; a gap away is judged on return. The screen is not kept awake.
-- **Telling a lock apart** needs native code (`RCPhoneLock` in `modules/dictionary`). iOS only offers data protection (`UIApplicationProtectedDataWillBecomeUnavailable`, about 10 s after locking, heard inside a short background task), so it needs a passcode required at once; without one, locked time doesn't count and the page says so. Public APIs only. Known edge: lock, unlock straight into another app, then return, and the whole gap may count. On Android, a screen off at pause or within 2 s of it is a lock.
+- **What the reading timer counts (user's decision).** The Log screen showing, the phone locked from it, and apps opened from it. Minimized, or in an app you switched to, it doesn't. The rules are in `domain/readingTimer.ts`; a gap away is judged on return. The screen is not kept awake. **Changed in 1.1 (user, 2026-12-19):** see "Locking never stops the timer".
+- **Telling a lock apart** (removed in 1.1, see "Locking never stops the timer") needs native code (`RCPhoneLock` in `modules/dictionary`). iOS only offers data protection (`UIApplicationProtectedDataWillBecomeUnavailable`, about 10 s after locking, heard inside a short background task), so it needs a passcode required at once; without one, locked time doesn't count and the page says so. Public APIs only. Known edge: lock, unlock straight into another app, then return, and the whole gap may count. On Android, a screen off at pause or within 2 s of it is a lock.
 - **The session stays (user's decision).** A page with typing or a timer is minimized, still mounted, by a tab, a swipe down or Android back; Cancel discards. Typed fields don't survive the app being closed; the timer does. The way back is a gem **beside** the dial (`SessionGem.tsx`) with a gilt ring and a minutes badge, not a gem in the tabs' fan or a ring round the dial, which keeps it one tap away and apart from the secondary rings. **Since 1.0.0 (user, 2026-12-02)** the gem is gone: the dial itself shows ⏸ and a tap returns, a hold opens the tabs; the typed fields now survive the app being closed (`stores/logDraft.ts`).
 - **Timed Bloom (user's decision):** 1 per 10 timed minutes (never more than the minutes saved), 10 a day, inside the everyday 40, new sessions only.
 - **A second font (user's decision, 2026-11-28).** UnifrakturMaguntia sets the onboarding titles and Log's logo Easter egg; Literata still sets everything else. This changes 0.9.2's "one font". The file is Google Fonts' `UnifrakturMaguntia-Book.ttf`, unmodified, renamed to its PostScript name; its name is reserved under the OFL, so it must not be subset or edited.
@@ -635,6 +635,14 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The demo** always makes its own books, so its made-up reading can't land on a reader's own copy.
 - Copies already doubled on testers' shelves are left alone.
 
+## Locking never stops the timer, and many quotes a session (1.1, 2026-12-19)
+
+- **The phone locking on Log reading leaves the timer running (user's decision)**, whether it locks itself or you lock it. Leaving the page for another screen of the app pauses it until you are back, as before.
+- **Other apps count too, when you go straight from Log reading.** An iPhone can't reliably tell an app whether it was locked or left for another app; guessing wrong is what lost long reads. So all time away from the page in the background counts, the same on Android. One session still counts at most 24 hours.
+- **If the phone closes Stoddle while it is locked**, the time until the next launch counts. The timer then waits on the dial, paused, until the page is opened.
+- **`RCPhoneLock` is gone**, on both platforms, with nothing left to ask it.
+- **Several quotes in one session (user's request).** On Log reading, Enter or **Add quote** keeps the quote with the book at once (`book_quotes`) and clears the field for the next. Quotes added stay if the log is discarded, and can be changed or deleted in the list under the field. One still in the field at Done is saved with the session, as before. Editing an old session keeps its one quote field.
+
 ## New fonts (1.1, user's decisions 2026-12-18)
 
 - **Vollkorn for all text, Young Serif for the ceremonial titles.** They replace Literata and UnifrakturMaguntia, picked by the user from samples. The plan's three pairs were dropped: the user asked for another bookish font. The `blackletter` styles are now `ceremony`.
@@ -642,3 +650,20 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Larger sizes, same line heights.** Vollkorn's small letters are about a tenth shorter than Literata's, so each style is 1 to 4 pt larger. The ceremonial titles went from 38 to 34 pt, as Young Serif is wider and taller than the blackletter.
 - **Ancient Greek falls back.** Vollkorn has modern Greek, Cyrillic and Vietnamese, but not ancient Greek's accented letters, which Literata had. Those show in the phone's own font.
 - **Done shows the logo** above "You're in.", fading in with it.
+
+## Reading stats (1.1, user's decisions 2026-12-19)
+
+- **Depth counts timed sessions only** (user's decision). A typed session is stamped when it is saved, so two typed in a row would look like one long sitting. Typed ones still count in Rhythm's days and as points in a book's story.
+- **Twelve weeks for all of Reading stats**, Depth too. The plan gave no period for Depth.
+- **Hours can run late:** a timed session is stamped when it is saved, not when the timer stops.
+- **A day is the day a session ended**, as in the streak. Only the hours are split at midnight.
+- **The finish range passes over weeks without reading**, so a holiday doesn't push it out for ever. It is widened to hold the 14-day pace, so it normally holds the Projected finish tile's date. The two can differ for up to two weeks after a log that went too far, or after you finish a book and start it again: the tile counts that reading, the range doesn't.
+- **Tapping a sitting** isn't in the plan. Without it the marks would show that you felt something, but not what.
+- **Quotes** marked are those saved with a session, and those kept on their own (`book_quotes`) on the day of a sitting, before it ended. One kept at another time has no mark.
+- **The demo** has Jane Eyre, 16 timed sessions over six weeks. The approved plan said Middlemarch, but at 896 pages its finish is too far off to show the band.
+
+## Shelf's headings and the dial's label (1.1, user's decisions 2026-12-19)
+
+- **Reading now is the main shelf, and looks it.** The user tried larger headings (21 pt) and a larger book title (26 pt) on a simulator and found both too big. Reading now's heading is now 16 pt semibold (it was 14 pt grey) and its book title 20 pt (was 24). The other shelves are a few sizes smaller: headings 13 pt semibold, book titles 17 pt (were 21). Each heading has a very small icon in its own colour.
+- **Reading now is shorter**, by about 64 pt from the logo to the bend. Covers keep their size. `BookShelf` is shared, so Circles' shelves have less room under their covers too; their titles keep their size.
+- **The dial's label moved above the gems.** In the middle of the arc it was under the thumb. On a tab's own gem it now names the tab as well.

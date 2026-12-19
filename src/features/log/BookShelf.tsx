@@ -64,6 +64,7 @@ import {
   radius,
   shelfCurve,
   shelfFocus as focusLook,
+  shelfFoot,
   sizes,
   spacing,
   tabular,
@@ -109,6 +110,7 @@ export function BookShelf<B extends ShelfBook>({
   onHold,
   end,
   caption,
+  smallCaption = false,
   label,
   onCoversReady,
   size = 'pile',
@@ -132,6 +134,8 @@ export function BookShelf<B extends ShelfBook>({
   end?: ShelfEnd;
   /** Lines under the shelf about the book in the middle: its title first. */
   caption?: (book: B) => (string | null)[];
+  /** A smaller title in the caption: Log's shelves under Reading now. */
+  smallCaption?: boolean;
   /** What a screen reader calls a cover; its title unless given. */
   coverLabel?: (book: B) => string;
   /** What a screen reader calls the shelf. */
@@ -448,9 +452,9 @@ export function BookShelf<B extends ShelfBook>({
           style={[
             styles.shelf,
             { paddingHorizontal: side },
-            growRoom > 0 && {
+            {
               paddingTop: spacing.xs + growRoom,
-              paddingBottom: styles.shelf.paddingBottom + growRoom,
+              paddingBottom: shelfFoot[size] + growRoom,
             },
             rowStyle,
           ]}
@@ -581,7 +585,13 @@ export function BookShelf<B extends ShelfBook>({
       )}
       {lines.length > 0 && (
         <Animated.View style={[styles.caption, captionStyle]}>
-          <Marquee style={styles.captionTitle}>{lines[0] ?? ''}</Marquee>
+          <Marquee
+            style={
+              smallCaption ? styles.captionTitleSmall : styles.captionTitle
+            }
+          >
+            {lines[0] ?? ''}
+          </Marquee>
           {lines.slice(1).some(Boolean) && (
             <Text style={styles.captionLine} numberOfLines={1}>
               {lines
@@ -647,9 +657,6 @@ const useStyles = makeStyles((colors, type) => ({
     flexDirection: 'row',
     alignSelf: 'flex-start',
     gap: GAP,
-    paddingTop: spacing.xs,
-    // Room for the covers at the ends, which drop as the shelf bends.
-    paddingBottom: shelfCurve.lift * SHELF_REACH * SHELF_REACH,
   },
   book: { alignItems: 'center', gap: 6 },
   mark: { width: 40, height: 2, borderRadius: 1 },
@@ -669,10 +676,10 @@ const useStyles = makeStyles((colors, type) => ({
   caption: {
     alignItems: 'center',
     gap: 2,
-    marginTop: spacing.xs,
     paddingHorizontal: spacing.lg,
   },
   /** Big enough to read, on one line: a long title scrolls. */
   captionTitle: { ...type.title3, color: colors.ink },
+  captionTitleSmall: { ...type.bookTitleSmall, color: colors.ink },
   captionLine: { ...type.footnote, color: colors.faded },
 }));

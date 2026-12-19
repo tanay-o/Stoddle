@@ -2,7 +2,12 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { AccessibilityInfo, ScrollView, StyleSheet } from 'react-native';
+import {
+  AccessibilityInfo,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import {
   fireGestureHandler,
@@ -942,3 +947,38 @@ describe('a number follows the path down the dial', () => {
     jest.useRealTimers();
   });
 });
+
+test.each([320, 430])(
+  'on a %i pt wide phone the name sits above the outer ring',
+  async width => {
+    const { window, screen: device } = {
+      window: Dimensions.get('window'),
+      screen: Dimensions.get('screen'),
+    };
+    Dimensions.set({
+      window: { ...window, width, height: 900 },
+      screen: device,
+    });
+    try {
+      const { view } = setup({ index: 1 });
+      await view;
+      await act$('activate');
+      await longPress('Circles');
+      const hidden = { includeHiddenElements: true };
+      const track = StyleSheet.flatten(
+        screen.getByTestId('nav-dial-outer-track', hidden).props.style,
+      );
+      const place = StyleSheet.flatten(
+        screen.getByTestId('nav-dial-readout', hidden).props.style,
+      );
+      // The track's box ends a gem's half and 16 pt past the ring; a lit gem reaches 4 pt out.
+      const ring = Number(track.bottom) + Number(track.height) - 16 - 26;
+      expect(Number(place.bottom)).toBeGreaterThanOrEqual(ring + 30);
+      expect(screen.getByTestId('dial-readout-name', hidden)).toHaveTextContent(
+        'Circles',
+      );
+    } finally {
+      Dimensions.set({ window, screen: device });
+    }
+  },
+);

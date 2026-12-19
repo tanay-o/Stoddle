@@ -20,6 +20,7 @@ import { useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
 import type { GiveBackPick } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
+import { useBookQuotes } from '../../stores/quotes';
 import { useBookWords } from '../../stores/words';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
@@ -39,11 +40,12 @@ function useHas(bookId: string): GiveBackPick {
   const book = useLibrary(s => s.books.find(b => b.id === bookId));
   const sessions = useLibrary(s => s.sessions);
   const words = useBookWords(bookId);
+  const quotes = useBookQuotes(bookId);
   const notes = sessions.filter(s => s.bookId === bookId).map(s => s.notes);
   return {
     rating: book?.rating != null,
     review: Boolean(book?.review),
-    quotes: notes.some(n => n.quote),
+    quotes: quotes.length > 0 || notes.some(n => n.quote),
     notes: notes.some(n => n.note),
     words: words.length > 0,
   };

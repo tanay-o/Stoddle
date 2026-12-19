@@ -3,6 +3,7 @@ import { deleteFriend, upsertFriend } from '../../src/data/friends';
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { listCovers, putCover } from '../../src/data/library';
+import { saveQuote } from '../../src/data/quotes';
 import { getLoan, listLoans } from '../../src/data/loans';
 import { useAppearance } from '../../src/stores/appearance';
 import type { Db } from '../../src/data/schema';
@@ -382,6 +383,30 @@ describe('borrower', () => {
       extras: { rating: 5 },
     });
     expect((await getLoan(db, 'L1'))?.state).toBe('giving_back');
+  });
+
+  test('give back sends my quotes, those of their own too, only when ticked', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    const bookId = (await getLoan(db, 'L1'))!.bookId;
+    await saveQuote(db, {
+      id: 'q1',
+      bookId,
+      text: 'The sleeper must awaken.',
+      page: 14,
+      createdAt: 5,
+    });
+    await loans().giveBack('L1', {
+      rating: false,
+      review: false,
+      quotes: true,
+      notes: false,
+      words: false,
+    });
+    expect(last()).toMatchObject({
+      extras: { quotes: [{ text: 'The sleeper must awaken.', page: 14 }] },
+    });
   });
 
   test('returned: my logs stay, and I choose what happens to the book', async () => {

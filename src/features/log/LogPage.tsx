@@ -8,8 +8,8 @@
  * to stay open while you read: the nav dial stays in reach with the page's own gems, Look up,
  * Timer, Note and Quote. A word looked up is kept in the book's words, on the page you are on.
  * Swipe the top down, go back or pick a tab, and a page holding something typed or a timer waits
- * out of view, as you left it, behind the session gem by the dial; the timer pauses until you are
- * back. Cancel discards it, asking first. With Reduce Motion, it fades in and out instead.
+ * out of view, as you left it, behind the dial's ⏸; the timer pauses until you are back. Cancel discards it, asking
+ * first. With Reduce Motion, it fades in and out instead.
  */
 import React, {
   useCallback,
@@ -58,11 +58,8 @@ import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import type { Session } from '../../domain/types';
 import { validateSession } from '../../domain/validate';
 import { sessionsOf, useLibrary } from '../../stores/library';
-import {
-  SessionInvalidError,
-  timerElapsedMs,
-  useLog,
-} from '../../stores/log';
+import { SessionInvalidError, timerElapsedMs, useLog } from '../../stores/log';
+import { useBookQuotes, useQuotes } from '../../stores/quotes';
 import { useWords } from '../../stores/words';
 import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
@@ -82,6 +79,7 @@ import {
 import { LogForm } from './LogForm';
 import type { LogFormDraft, LogTab, SessionInput } from './LogForm';
 import { discardTimer, openLogFor } from './openLog';
+import { quoteErrorText } from './QuotesSection';
 import { OtherTimerLine, useNow } from './TimerPanel';
 import { shouldOpenUnlock } from './unlockAfterSave';
 import { WordsSection, lookUp } from './WordsSection';
@@ -139,6 +137,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     state.books.find(b => b.id === request.bookId),
   );
   const allSessions = useLibrary(state => state.sessions);
+  const ownQuotes = useBookQuotes(request.bookId);
   const cover = useLibrary(state => state.covers[request.bookId]);
   const details = useLibrary(state => state.details[request.bookId]);
   const { log, edit, remove, stopTimer } = useLog.getState();
@@ -167,8 +166,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   /** What you said about a book on Finished before the page opened (1.1). */
   const finished = request.as.mode === 'new' ? request.as.finished : undefined;
   // A finished book is at its end, where nothing more could be logged: its log starts at 0.
-  const onFinished =
-    book?.status === 'finished' && request.as.mode !== 'edit';
+  const onFinished = book?.status === 'finished' && request.as.mode !== 'edit';
   const page = book && !onFinished ? bookPage(book, sessions) : 0;
 
   // Where the cover lands: on the left under the bar.
@@ -373,7 +371,8 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   const timer = useLog(state => state.timer);
   const timerHere = timer?.bookId === request.bookId ? timer : null;
   const now = useNow(timerHere?.runningSince != null);
-  // The timer counts while this page shows; out of view or closed, it waits.
+  // Leaving the page pauses the timer, and coming back resumes it. The phone locking is not
+  // leaving: the page still shows underneath, so the timer runs on (1.1).
   const hasTimer = timerHere != null;
   useEffect(() => {
     if (minimized || editingSession || !hasTimer) return;
@@ -421,9 +420,21 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   }
 
   // While it holds something, what it holds is kept, so it survives the app being closed.
+  const draftSaved = useRef(false);
   const onDraft = useCallback(
     (draft: LogFormDraft) => {
-      if (request.as.mode === 'edit' || !holdsRef.current()) return;
+      if (request.as.mode === 'edit') return;
+      if (!holdsRef.current()) {
+        // Nothing left to keep, such as once a quote is added: the last draft would bring it back.
+        if (!draftSaved.current) return;
+        draftSaved.current = false;
+        useLogDraft
+          .getState()
+          .clear()
+          .catch(error => console.warn('[logDraft]', error));
+        return;
+      }
+      draftSaved.current = true;
       useLogDraft.getState().save({
         v: 1,
         bookId: request.bookId,
@@ -444,7 +455,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     s => s.bookId === book.id && s.id !== editing?.id,
   );
   const past = {
-    quotes: savedQuotes(earlier),
+    quotes: savedQuotes(earlier, ownQuotes),
     notes: savedThoughts(earlier),
   };
 
@@ -633,6 +644,18 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
           dropTimer={() => discardTimer(book.id)}
           onLookUp={() => setLookingUp(true)}
           onDraft={onDraft}
+          onAddQuote={
+            editing
+              ? undefined
+              : async (quote, pages) => {
+                  const problem = await useQuotes
+                    .getState()
+                    .add(book.id, quote, pages);
+                  if (problem) return quoteErrorText(problem, pages);
+                  haptics.tick();
+                  return null;
+                }
+          }
           discIn={!minimized}
           panelShift={panelShift}
           notice={

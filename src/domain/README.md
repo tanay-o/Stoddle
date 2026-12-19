@@ -8,7 +8,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
 ## Files by area
 
 - **Library and reading:** `library.ts` (books, piles, sessions, reads, finishes, and `bookPage`, the page you are on), `stats.ts` and
-  `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `lists.ts` (your own lists),
+  `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `readingStats.ts` (1.1: Rhythm, Depth, a book's story and when you may finish), `lists.ts` (your own lists),
   `lastRead.ts`, `sessionNotes.ts`, `minuteOptions.ts`, `importCsv.ts` (Goodreads and StoryGraph;
   `planImport` matches books already here and fills only what they lack, 2026-12-16),
   `importAny.ts` (2026-12-15: books from any file, and merging several), `xlsxRows.ts` and
@@ -52,4 +52,4 @@ share with a circle), `favourites.ts`, `tilt.ts` (how a cover leans), `matchesBo
 
 0.11.1: `shelfFan.ts` (the pose of each cover in a wheel stop's fan, shared by the wheel and the open shelf).
 
-0.15.0: `readingTimer.ts` (which time the reading timer counts), `typedValue.ts` (a number typed into a wheel).
+0.15.0: `readingTimer.ts` (the time the reading timer has counted), `typedValue.ts` (a number typed into a wheel).

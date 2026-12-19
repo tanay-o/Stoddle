@@ -8,7 +8,7 @@ import type { FriendState } from './friends';
 import type { BookStatus, FinishAnswers } from './library';
 import type { SessionNotes } from './sessionNotes';
 import type { CircleInput } from './validate';
-import { addDays, localDate } from './week';
+import { addDays, localDate, localTime } from './week';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -358,6 +358,91 @@ export function demoLibrary(now: number): DemoBook[] {
 }
 
 /** Someone the demo has crossed paths with: a circle mate, someone who messaged, or a phone nearby. */
+/**
+ * Weeks of timed reading (1.1), so Reading stats and a book's story have every part to show: short,
+ * medium and long sittings, mornings and late evenings, two sessions minutes apart, one that ran
+ * past midnight, a quiet week, feelings, quotes, and a finish near enough to draw.
+ */
+export function demoStatsBook(
+  now: number,
+  timeZone: string,
+): Omit<DemoBook, 'status' | 'finish' | 'stopped'> {
+  const today = localDate(now, timeZone);
+  type Sat = [
+    daysAgo: number,
+    endedAt: string,
+    pages: number,
+    minutes: number,
+    notes?: SessionNotes,
+  ];
+  const sat: Sat[] = [
+    [
+      40,
+      '21:30',
+      22,
+      35,
+      notes({
+        feeling: 'enjoying',
+        quote: 'There was no possibility of taking a walk that day.',
+        quotePage: 9,
+      }),
+    ],
+    [38, '22:10', 18, 30],
+    [36, '08:20', 12, 15],
+    [33, '22:00', 30, 52, notes({ feeling: 'calm' })],
+    [31, '00:20', 26, 45, notes({ feeling: 'gripped' })],
+    [20, '21:40', 20, 34],
+    [19, '08:15', 13, 16, notes({ feeling: 'slow' })],
+    [17, '22:05', 34, 60],
+    [15, '21:20', 14, 18],
+    [15, '21:50', 16, 25, notes({ feeling: 'enjoying' })],
+    [12, '21:30', 18, 30],
+    [10, '08:25', 11, 14],
+    [
+      8,
+      '22:30',
+      40,
+      75,
+      notes({ feeling: 'gripped', note: 'Couldn’t put it down.' }),
+    ],
+    [
+      5,
+      '21:45',
+      21,
+      36,
+      notes({
+        quote: 'I am no bird; and no net ensnares me.',
+        quotePage: 293,
+      }),
+    ],
+    [3, '20:50', 36, 62],
+    [1, '22:15', 23, 38, notes({ feeling: 'enjoying' })],
+  ];
+  let page = 0;
+  return {
+    title: 'Jane Eyre',
+    author: 'Charlotte Brontë',
+    isbn: '9780141441146',
+    totalPages: 578,
+    sessions: sat.map(([daysAgo, endedAt, pages, minutes, given]) => {
+      const [hour = 0, minute = 0] = endedAt.split(':').map(Number);
+      const startPage = page;
+      page += pages;
+      return {
+        startPage,
+        endPage: page,
+        minutes,
+        endedAt: localTime(
+          addDays(today, -daysAgo),
+          hour * 60 + minute,
+          timeZone,
+        ),
+        ...(given && { notes: given }),
+      };
+    }),
+  };
+}
+
 export interface DemoPerson {
   /** Made up, and never shaped like a real `off1…` address. */
   address: string;
