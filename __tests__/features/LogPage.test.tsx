@@ -20,6 +20,7 @@ import { useLog } from '../../src/stores/log';
 import { useHowWasIt } from '../../src/stores/howWasIt';
 import { useLogDraft } from '../../src/stores/logDraft';
 import { useLogPage } from '../../src/stores/logPage';
+import { useQuotes } from '../../src/stores/quotes';
 import { useWords } from '../../src/stores/words';
 import { useWalkthroughs } from '../../src/stores/walkthroughs';
 import { NEW_MEMORY } from '../../src/domain/walkthroughs';
@@ -294,6 +295,29 @@ test('the timer keeps running while the page is away, and Cancel ends it', async
   await act(() => fireEvent.press(screen.getByText('Cancel')));
   await act(() => fireEvent.press(screen.getByText('Discard Log')));
   expect(useLog.getState().timer).toBeNull();
+});
+
+test('each quote added is kept with the book, and leaves no draft to bring it back', async () => {
+  const add = jest.fn(async () => null);
+  useQuotes.setState({ quotes: [], loaded: true, add });
+  await renderPage();
+  await act(() => openLogFor('b1'));
+  await act(() => fireEvent.press(screen.getByRole('tab', { name: 'Quotes' })));
+  for (const text of ['Fear is the mind-killer.', 'The spice must flow.']) {
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('A quote'), text),
+    );
+    await act(() =>
+      fireEvent(screen.getByLabelText('A quote'), 'submitEditing'),
+    );
+    expect(add).toHaveBeenLastCalledWith('b1', { text, page: null }, 300);
+    expect(screen.getByLabelText('A quote').props.value).toBe('');
+  }
+  expect(add).toHaveBeenCalledTimes(2);
+  expect(clearDraft).toHaveBeenCalled();
+  expect(clearDraft.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(
+    saveDraft.mock.invocationCallOrder.at(-1)!,
+  );
 });
 
 test('opening another book while a log waits asks first', async () => {

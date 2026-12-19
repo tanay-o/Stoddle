@@ -58,12 +58,8 @@ import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import type { Session } from '../../domain/types';
 import { validateSession } from '../../domain/validate';
 import { sessionsOf, useLibrary } from '../../stores/library';
-import {
-  SessionInvalidError,
-  timerElapsedMs,
-  useLog,
-} from '../../stores/log';
-import { useBookQuotes } from '../../stores/quotes';
+import { SessionInvalidError, timerElapsedMs, useLog } from '../../stores/log';
+import { useBookQuotes, useQuotes } from '../../stores/quotes';
 import { useWords } from '../../stores/words';
 import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
@@ -83,6 +79,7 @@ import {
 import { LogForm } from './LogForm';
 import type { LogFormDraft, LogTab, SessionInput } from './LogForm';
 import { discardTimer, openLogFor } from './openLog';
+import { quoteErrorText } from './QuotesSection';
 import { OtherTimerLine, useNow } from './TimerPanel';
 import { shouldOpenUnlock } from './unlockAfterSave';
 import { WordsSection, lookUp } from './WordsSection';
@@ -415,9 +412,21 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   }
 
   // While it holds something, what it holds is kept, so it survives the app being closed.
+  const draftSaved = useRef(false);
   const onDraft = useCallback(
     (draft: LogFormDraft) => {
-      if (request.as.mode === 'edit' || !holdsRef.current()) return;
+      if (request.as.mode === 'edit') return;
+      if (!holdsRef.current()) {
+        // Nothing left to keep, such as once a quote is added: the last draft would bring it back.
+        if (!draftSaved.current) return;
+        draftSaved.current = false;
+        useLogDraft
+          .getState()
+          .clear()
+          .catch(error => console.warn('[logDraft]', error));
+        return;
+      }
+      draftSaved.current = true;
       useLogDraft.getState().save({
         v: 1,
         bookId: request.bookId,
@@ -627,6 +636,18 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
           dropTimer={() => discardTimer(book.id)}
           onLookUp={() => setLookingUp(true)}
           onDraft={onDraft}
+          onAddQuote={
+            editing
+              ? undefined
+              : async (quote, pages) => {
+                  const problem = await useQuotes
+                    .getState()
+                    .add(book.id, quote, pages);
+                  if (problem) return quoteErrorText(problem, pages);
+                  haptics.tick();
+                  return null;
+                }
+          }
           discIn={!minimized}
           panelShift={panelShift}
           notice={
