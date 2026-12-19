@@ -84,6 +84,7 @@ export async function migrate(
   }
 }
 
+/** Empties every table, for Reset this phone. A new table goes in this list; a test checks. */
 export async function wipeDb(db: Db): Promise<void> {
   for (const table of [
     'messages',
@@ -118,6 +119,8 @@ export async function wipeDb(db: Db): Promise<void> {
     'edition_images',
     'covers_removed',
     'circle_mirror',
+    'circle_requests',
+    'loans',
   ]) {
     await db.execute(`DELETE FROM ${table}`);
   }

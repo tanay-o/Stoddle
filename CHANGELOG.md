@@ -16,6 +16,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - The logo appears above "You're in." at the end of onboarding.
 
 ### Fixed
+- **Reset this phone clears everything**: loans, and circle invites and join requests still waiting, used to stay after a reset.
 - **Scanning a book with more than one barcode**: the scanner looks for the ISBN among every barcode in view and ignores the price and shop ones. It used to look only at the first.
 - **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
 - **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.
