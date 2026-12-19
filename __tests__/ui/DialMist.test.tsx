@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { MistTone } from '../../src/domain/syncHealth';
@@ -10,11 +10,23 @@ import { MIST_STILL_MS, useMistScroll } from '../../src/ui/mistScroll';
 import { MIST_SHADER } from '../../src/ui/mistShader';
 import { palettes } from '../../src/ui/theme';
 
-function Page({ tone, capsule }: { tone?: MistTone; capsule?: string }) {
+function Page({
+  tone,
+  top,
+  capsule,
+}: {
+  tone?: MistTone;
+  top?: number;
+  capsule?: string;
+}) {
   return (
     <>
       <ScrollView testID="page" {...useMistScroll()} />
-      <DialMist tone={tone} capsule={capsule && <Text>{capsule}</Text>} />
+      <DialMist
+        tone={tone}
+        top={top}
+        capsule={capsule && <Text>{capsule}</Text>}
+      />
     </>
   );
 }
@@ -30,6 +42,9 @@ interface Uniforms {
   usual: number[];
   alarm: number[];
   tone: number[];
+  seeking: number[];
+  seek: number;
+  drop: number;
 }
 /** What the shader is given this render. */
 const uniforms = () =>
@@ -129,4 +144,24 @@ test('the capsule sits above the dial and fades with the mist', async () => {
   await pass(20);
   await rerender(<Page tone="struggle" capsule="Why" />);
   expect(StyleSheet.flatten(capsule().props.style).opacity).toBe(0);
+});
+
+test('the book scanner raises it to its box, never below the usual height', async () => {
+  const { height } = Dimensions.get('window');
+  const { rerender } = await render(<Page top={height - 400} />);
+  expect(StyleSheet.flatten(mist().props.style).height).toBe(400);
+  expect(uniforms().size[1]).toBe(400);
+  expect(uniforms().drop).toBe(0);
+  await rerender(<Page top={height - 10} />);
+  await pass(20);
+  await rerender(<Page top={height - 10} />);
+  expect(uniforms().size[1]).toBe(mistHeight(0));
+});
+
+test('finding a book shows the accent', async () => {
+  const { rerender } = await render(<Page tone="seeking" />);
+  await rerender(<Page tone="seeking" />);
+  expect(uniforms().seek).toBe(1);
+  expect(uniforms().tone).toEqual([0, 0, 0, 0]);
+  expect(uniforms().seeking).toEqual(shaderColour(palettes.light.buckram));
 });

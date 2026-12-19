@@ -755,8 +755,6 @@ export const insets = {
 export const opacity = {
   disabled: 0.4,
   struck: 0.6,
-  /** How dark the camera goes once the book scanner has a barcode. */
-  scanFound: 0.6,
 };
 
 /**

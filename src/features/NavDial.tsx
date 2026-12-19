@@ -111,6 +111,7 @@ import { makeStyles, sizes, spacing, useColors } from '../ui/theme';
 import { spokenBadge, tabLabel, withoutGemCounts } from './tabBadges';
 import type { TabBadge, TabName } from './tabBadges';
 import { useLogPage } from '../stores/logPage';
+import { useScanMist } from '../stores/scanMist';
 import {
   useCurrentPageGems,
   useCurrentPageOwner,
@@ -317,6 +318,8 @@ export function NavDial({
   const mistTone = useMistTone(
     isNearbyScreen(currentName, openScreen(state.routes[state.index])),
   );
+  // The book scanner's colour comes first: its box says why (1.1).
+  const scanMist = useScanMist(s => s.mist);
   // Log reading's disc stands in for the dial while it shows (1.0.0).
   const discShown = useLogPage(s => s.discShown);
   // A reading session waiting: a page put away holding something, or a saved timer.
@@ -1096,8 +1099,9 @@ export function NavDial({
       testID="nav-dial-layer"
     >
       <DialMist
-        tone={mistTone}
-        capsule={<MistCapsule tone={mistTone} />}
+        tone={scanMist?.tone ?? mistTone}
+        top={scanMist?.top ?? null}
+        capsule={scanMist ? null : <MistCapsule tone={mistTone} />}
       />
       <Animated.View
         style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}
