@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Remove the demo** (user's request): Settings has one button that adds the whole demo, with a bar showing how far it is, and then removes it. Demo books you've used stay, without the made-up reading. Under it, one button adds and removes Stoddle picks.
 - **Reading stats** (user's request): tap the three numbers on your profile to see which days and hours you read, your usual and longest sitting, and how fast you go in short, medium and long ones. It looks at the last 12 weeks. Hours and sittings come from sessions you timed.
 - **This book's story** (user's request): the book view draws the page you were on over time, with each sitting, how it felt and the quotes you kept. Tap or slide along it to see one. For a book you're reading, it says between which dates you may finish.
 - **Change Page…** (tester's report): a book's Edit menu now sets the page you're on, forward or back. Your logged sessions stay as they are.
@@ -23,6 +24,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - The logo appears above "You're in." at the end of onboarding.
 
 ### Fixed
+- **The demo keeps your yearly goal**: adding it used to change the goal to 24.
 - **Reset this phone clears everything**: loans, and circle invites and join requests still waiting, used to stay after a reset.
 - **Locking the phone no longer stops the reading timer** (user's report): on the Log reading page, the timer keeps running when the phone locks, by itself or by you, however long it is. Stoddle used to ask the phone whether it had locked, and lost the time when the phone couldn't say. Leaving the page still pauses it until you're back.
 - **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.

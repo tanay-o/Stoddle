@@ -4,7 +4,7 @@
  * spread over the shelves to show what Stoddle looks like full.
  *
  * Picks are examples, not the reader's reading: they don't count in stats (`countedBooks`) and
- * Settings → Reading removes them. Reading now shows progress through `pageFloor`, so there are
+ * Settings removes them. Reading now shows progress through `pageFloor`, so there are
  * no made-up sessions. Once the reader logs, rates, moves or edits a pick it becomes their own
  * book. Covers aren't bundled (Open Library's licence doesn't allow it): each pick names its Open
  * Library cover id, and the cover is downloaded when the picks are added. The catalog
@@ -137,7 +137,7 @@ function genreWords(genres: readonly string[]): string {
 export function picksMessage(genres: readonly string[], count: number): string {
   return `Curated for you from ${genreWords(genres)}: ${count} ${
     count === 1 ? 'book' : 'books'
-  } go on your shelves as examples. They don't count in your stats; remove them any time in Settings → Reading.`;
+  } go on your shelves as examples. They don't count in your stats; remove them any time in Settings.`;
 }
 
 /** The import key a pick is known by, so it is added once and its cover found again. */

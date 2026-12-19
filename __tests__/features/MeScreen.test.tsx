@@ -14,8 +14,7 @@ import type { LibraryBook } from '../../src/domain/library';
 import { WithGems } from '../../test-support/pageGems';
 
 jest.mock('../../src/stores/demo', () => ({
-  demoAdded: jest.fn(async () => false),
-  addDemoCircles: jest.fn(async () => {}),
+  useDemo: { getState: () => ({}) },
 }));
 
 jest.mock('../../src/features/me/MyCodeSheet', () => ({

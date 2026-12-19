@@ -14,6 +14,7 @@ import {
   setCircleCoverHash,
 } from '../data/circleCovers';
 import { listShared } from '../data/circleShared';
+import { removedCircles } from '../data/circles';
 import { circleBooksFromDoc } from '../domain/circleBooks';
 import {
   circleBookKey,
@@ -348,9 +349,10 @@ export function attachMeshCovers(onCovers: (circle: string) => void): void {
   });
   mesh.on('neighbor_seen', e => {
     nearby.add(e.address);
-    mesh
-      .listCircles()
-      .then(circles => circles.forEach(again))
+    Promise.all([mesh.listCircles(), services().db.then(removedCircles)])
+      .then(([circles, removed]) =>
+        circles.filter(c => !removed.includes(c)).forEach(again),
+      )
       .catch(() => {});
   });
   mesh.on('neighbor_lost', e => nearby.delete(e.address));
