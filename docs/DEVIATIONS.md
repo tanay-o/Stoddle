@@ -634,3 +634,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **What travels:** a new circle's book now carries its ISBN in `meta.book`, as Edit book already wrote it, so 1.0.0 phones read it. Which library book it is (`libraryBookId`) never leaves the phone. As with any linked book, the sessions the circle still keeps are sent to it, without notes; the form says so.
 - **The demo** always makes its own books, so its made-up reading can't land on a reader's own copy.
 - Copies already doubled on testers' shelves are left alone.
+
+## New fonts (1.1, user's decisions 2026-12-18)
+
+- **Vollkorn for all text, Young Serif for the ceremonial titles.** They replace Literata and UnifrakturMaguntia, picked by the user from samples. The plan's three pairs were dropped: the user asked for another bookish font. The `blackletter` styles are now `ceremony`.
+- **Vollkorn's files are changed** by `scripts/make-fonts.py`; its licence allows it and reserves no name. Small caps and other unused alternates are cut, so all four fonts are 905 KB, under the design's 1 MB. Level figures are the default, because its own drop below the line; a style setting would have missed the numbers drawn in the Log disc. Its line box is moved, because text sat about 3 pt high in buttons and rows. Young Serif is unmodified.
+- **Larger sizes, same line heights.** Vollkorn's small letters are about a tenth shorter than Literata's, so each style is 1 to 4 pt larger. The ceremonial titles went from 38 to 34 pt, as Young Serif is wider and taller than the blackletter.
+- **Ancient Greek falls back.** Vollkorn has modern Greek, Cyrillic and Vietnamese, but not ancient Greek's accented letters, which Literata had. Those show in the phone's own font.
+- **Done shows the logo** above "You're in.", fading in with it.

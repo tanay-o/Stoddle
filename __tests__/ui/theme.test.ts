@@ -2,7 +2,7 @@
 import { BINDING_NAMES } from '../../src/domain/bindings';
 import { THEMES } from '../../src/domain/look';
 import {
-  BLACKLETTER,
+  CEREMONY,
   accents,
   discRings,
   fonts,
@@ -91,13 +91,13 @@ test('palettes are the same objects each time, so sheets cache on them', () => {
   expect(paletteFor('dark', 'plum')).toBe(paletteFor('dark', 'plum'));
 });
 
-test('Literata sets every text style, bold ones in its semibold face', () => {
-  const { blackletter, blackletterSmall, ...literata } = type;
-  for (const style of [blackletter, blackletterSmall]) {
-    expect(style.fontFamily).toBe(BLACKLETTER);
+test('Vollkorn sets every text style, bold ones in its semibold face', () => {
+  const { ceremony, ceremonySmall, ...vollkorn } = type;
+  for (const style of [ceremony, ceremonySmall]) {
+    expect(style.fontFamily).toBe(CEREMONY);
     expect(style).not.toHaveProperty('fontWeight');
   }
-  for (const style of Object.values(literata)) {
+  for (const style of Object.values(vollkorn)) {
     expect([fonts.regular, fonts.italic, fonts.semiBold]).toContain(
       style.fontFamily,
     );
@@ -107,10 +107,14 @@ test('Literata sets every text style, bold ones in its semibold face', () => {
   expect(type.headline.fontFamily).toBe(fonts.semiBold);
   expect(type.body.fontFamily).toBe(fonts.regular);
   expect(type.quote.fontFamily).toBe(fonts.italic);
-  expect(type.title2).toMatchObject({ fontSize: 22, lineHeight: 29 });
+  expect(fonts.regular).toBe('Vollkorn-Regular');
+  expect(CEREMONY).toBe('YoungSerif-Regular');
+  // Vollkorn's small letters are shorter than Literata's were, so it is set larger on the same lines.
+  expect(type.title2).toMatchObject({ fontSize: 24, lineHeight: 29 });
+  expect(type.caption).toMatchObject({ fontSize: 13, lineHeight: 16 });
 });
 
-test('Literata and the blackletter are bundled on both platforms, and no other font is', () => {
+test('Vollkorn and Young Serif are bundled on both platforms, and no other font is', () => {
   const fs = require('fs');
   const plist: string = fs.readFileSync('ios/Stoddle/Info.plist', 'utf8');
   const pbxproj: string = fs.readFileSync(
@@ -121,17 +125,27 @@ test('Literata and the blackletter are bundled on both platforms, and no other f
     fonts.regular,
     fonts.italic,
     fonts.semiBold,
-    BLACKLETTER,
+    CEREMONY,
   ]) {
     const file = `${face}.ttf`;
     expect(fs.existsSync(`assets/fonts/${file}`)).toBe(true);
     expect(fs.existsSync(`android/app/src/main/assets/fonts/${file}`)).toBe(
       true,
     );
+    expect(
+      fs
+        .readFileSync(`android/app/src/main/assets/fonts/${file}`)
+        .equals(fs.readFileSync(`assets/fonts/${file}`)),
+    ).toBe(true);
     expect(plist).toContain(`<string>${file}</string>`);
     expect(pbxproj).toContain(`/* ${file} in Resources */,`);
   }
-  for (const gone of ['EBGaramond', 'AtkinsonHyperlegible']) {
+  for (const gone of [
+    'EBGaramond',
+    'AtkinsonHyperlegible',
+    'Literata',
+    'Unifraktur',
+  ]) {
     expect(plist).not.toContain(gone);
     expect(pbxproj).not.toContain(gone);
     expect(fs.readdirSync('assets/fonts').join()).not.toContain(gone);

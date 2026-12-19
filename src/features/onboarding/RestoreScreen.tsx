@@ -135,7 +135,7 @@ export function RestoreScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  title: { ...type.blackletter, color: colors.ink, marginTop: spacing.md },
+  title: { ...type.ceremony, color: colors.ink, marginTop: spacing.md },
   hint: { ...type.body, color: colors.faded },
   error: { ...type.subhead, color: colors.danger, marginTop: spacing.sm },
 }));

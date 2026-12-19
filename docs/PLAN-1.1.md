@@ -135,8 +135,8 @@ In `BookScreen.tsx` the Log reading gem shows only for books on Reading now. Sho
 - Never recommend unofficial browser extensions that use someone's login.
 
 ### 6. Fonts and the onboarding logo
-- **Samples first:** a private page with Young Serif + Source Sans, Fraunces + Literata and Young Serif + Literata, on Welcome, Shelf, book view and chat, light and dark, with small text and numbers. **Stop for the user's pick.**
-- Then swap the files in `assets/fonts`, `android/app/src/main/assets/fonts` and `Info.plist`, change `fonts` and `BLACKLETTER` in `src/ui/theme.ts`, rename the `blackletter` styles to `ceremony`, and update licences, `docs/CREDITS.md` and About. Check clipping on small screens and at large text sizes.
+- **Picked (2026-12-18), from samples:** Vollkorn for all text and Young Serif for the onboarding titles, in place of Literata and the blackletter.
+- `scripts/make-fonts.py` makes the files for both platforms. `type.blackletter` is now `type.ceremony`. Check clipping on small screens and at large text sizes.
 - `DoneScreen`: the Stoddle logo above "You're in.", fading in with it, using the tinted `logo.png` from Welcome.
 
 ### 7. Stats

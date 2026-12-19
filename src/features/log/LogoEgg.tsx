@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The logo at the top of Log, with an Easter egg: three quick taps show the app's name in
- * blackletter under it for a moment. The name floats over the page, so nothing moves.
+ * Young Serif under it for a moment. The name floats over the page, so nothing moves.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -95,5 +95,5 @@ const useStyles = makeStyles((colors, type) => ({
     right: 0,
     alignItems: 'center',
   },
-  name: { ...type.blackletterSmall, color: colors.ink },
+  name: { ...type.ceremonySmall, color: colors.ink },
 }));

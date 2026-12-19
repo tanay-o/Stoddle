@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /** About how wide one letter of the cover title is, as a share of its font size. */
-const LETTER = 0.58;
+const LETTER = 0.54;
 /** The title never shrinks below this share of its size. */
 const SMALLEST = 0.6;
 
