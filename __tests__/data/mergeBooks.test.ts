@@ -17,6 +17,7 @@ import { addBloom, listBloom } from '../../src/data/bloom';
 import { addToList, createList } from '../../src/data/lists';
 import type { Db } from '../../src/data/schema';
 import { keepCover, listUnlocks, putEditions } from '../../src/data/unlocks';
+import { saveQuote } from '../../src/data/quotes';
 import { listWords, saveWord } from '../../src/data/words';
 import { balance, demoRow } from '../../src/domain/bloom';
 import type { LibraryBook } from '../../src/domain/library';
@@ -116,6 +117,13 @@ async function fill(db: Db, id: string, n: number): Promise<void> {
     page: 3,
     createdAt: n,
   });
+  await saveQuote(db, {
+    id: `q-${id}`,
+    bookId: id,
+    text: `quote ${id}`,
+    page: 3,
+    createdAt: n,
+  });
   await db.execute('INSERT INTO covers_removed (book_id) VALUES (?)', [id]);
   await db.execute(
     `INSERT INTO loans (id, book_id, role, peer, profile_id, edition, state, created_at)
@@ -167,6 +175,7 @@ test('every table that points at a book moves to the copy that stays', async () 
     book_links: 2,
     book_reads: 2,
     book_words: 2,
+    book_quotes: 2,
     loans: 2,
     // Both kept covers, and the one the other copy wore.
     cover_unlocks: 3,

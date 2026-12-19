@@ -21,6 +21,7 @@ import { pageOf, useLibrary } from '../../src/stores/library';
 import { attachLog, KV_TIMER, useLog } from '../../src/stores/log';
 import { KV_LOG_DRAFT, useLogDraft } from '../../src/stores/logDraft';
 import { useLogPage } from '../../src/stores/logPage';
+import { useQuotes } from '../../src/stores/quotes';
 import { configureServices } from '../../src/stores/services';
 import { deviceTimeZone } from '../../src/stores/stats';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
@@ -195,4 +196,21 @@ test('two books that aren’t one are never merged', async () => {
   const b = await add({ title: 'Emma', author: 'Jane Austen' });
   await expect(doubles().merge(a, b)).rejects.toThrow();
   expect(library().books).toHaveLength(2);
+});
+
+test('a quote kept on its own is on the copy that stays at once, without a relaunch', async () => {
+  const stays = await add();
+  await log(stays, 10, DAY);
+  const goes = await add({ isbn: ISBN });
+  await useQuotes.getState().load();
+  await useQuotes
+    .getState()
+    .add(goes, { text: 'Fear is the mind-killer.', page: 8 }, 412);
+  expect(useQuotes.getState().quotes).toMatchObject([{ bookId: goes }]);
+
+  expect(await doubles().merge(stays, goes)).toBe(stays);
+
+  expect(useQuotes.getState().quotes).toMatchObject([
+    { bookId: stays, text: 'Fear is the mind-killer.' },
+  ]);
 });

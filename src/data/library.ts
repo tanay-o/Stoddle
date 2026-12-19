@@ -389,6 +389,7 @@ export async function mergeBooks(
       'unlock_tokens',
       'list_books',
       'book_words',
+      'book_quotes',
       'covers_removed',
       'loans',
     ])

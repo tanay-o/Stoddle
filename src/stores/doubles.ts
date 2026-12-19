@@ -26,6 +26,7 @@ import { useLists } from './lists';
 import { useLoans } from './loans';
 import { moveTimer } from './log';
 import { moveDraft } from './logDraft';
+import { useQuotes } from './quotes';
 import { services } from './services';
 import { useWords } from './words';
 
@@ -113,6 +114,7 @@ export const useDoubles = create<DoublesState>()(set => ({
       useLists.getState().refresh(),
       useLoans.getState().load(),
       useWords.getState().load(),
+      useQuotes.getState().load(),
     ]);
     await syncBook(keepId).catch(error =>
       console.warn('[library] circle not synced', error),

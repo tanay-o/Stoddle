@@ -647,7 +647,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **All or nothing:** one transaction, in Bloom's write queue. It can't be undone, and the sheet says so.
 - **Circles** linked to either copy get the merged sessions, without notes; the sheet names them. Nothing new is sent, and phones on 1.0.0 read it.
 - **The Lent shelf** still shows a lent book a second time, by the user's choice.
-- `book_quotes` (migration 031, on the page scanner's branch) must be added to `mergeBooks` when the two meet. The "every table" test in `__tests__/data/mergeBooks.test.ts` fails until it is.
+- Quotes kept on their own (`book_quotes`, migration 031) move with the rest. The "every table" test in `__tests__/data/mergeBooks.test.ts` fails when a new table that points at a book is left out.
 
 ## Locking never stops the timer, and many quotes a session (1.1, 2026-12-19)
 
