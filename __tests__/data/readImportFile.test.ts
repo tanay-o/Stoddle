@@ -95,3 +95,14 @@ test('the XML reader: entities, CDATA, stray tags, scripts skipped', () => {
   expect(a.children.map(c => c.name)).toEqual(['b', 'c', 'script']);
   expect(textOf(a.children[2])).toBe('');
 });
+
+test('a CSV from an older Windows program keeps its accents (1.1)', () => {
+  // `true`: one byte a letter, as those programs save it.
+  const csv = strToU8('Title,Author\nVillette,Charlotte Bront\xeb\n', true);
+  const read = readImportFiles(
+    importFileFromBytes('old.csv', csv),
+    'Europe/London',
+    0,
+  );
+  expect(read.ok && read.books.map(b => b.author)).toEqual(['Charlotte Brontë']);
+});
