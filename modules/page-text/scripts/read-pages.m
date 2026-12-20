@@ -13,7 +13,8 @@ int main(int count, const char *paths[])
       printf("== %s: %lu lines, %.0f ms %s\n", paths[i], (unsigned long)lines.count,
              -start.timeIntervalSinceNow * 1000, error.localizedDescription.UTF8String ?: "");
       for (NSDictionary *line in lines)
-        printf("%.2f %.2f %.2f %s\n", [line[@"x"] doubleValue], [line[@"y"] doubleValue],
+        printf("%.3f %.3f %.3f %.3f %.2f %s\n", [line[@"x"] doubleValue], [line[@"y"] doubleValue],
+               [line[@"width"] doubleValue], [line[@"height"] doubleValue],
                [line[@"confidence"] doubleValue], [line[@"text"] UTF8String]);
     }
   }

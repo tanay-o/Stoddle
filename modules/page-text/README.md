@@ -30,7 +30,7 @@ The tests read made-up pages with the real models, on a computer. They need Java
 To compare photos of real pages (JPEG), from the repo root:
 
     (cd android && STODDLE_PAGES=<folder> ./gradlew :stoddle-page-text:testDebugUnitTest --rerun-tasks)
-    clang -fobjc-arc -framework Foundation -framework Vision -framework ImageIO \
+    clang -fobjc-arc -framework Foundation -framework Vision -framework ImageIO -framework CoreGraphics \
       modules/page-text/scripts/read-pages.m modules/page-text/ios/RCPageReader.m -o <file>
     <file> <photos>
 

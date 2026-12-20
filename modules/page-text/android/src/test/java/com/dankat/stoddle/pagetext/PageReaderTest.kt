@@ -44,7 +44,10 @@ class PageReaderTest {
         val took = (System.nanoTime() - start) / 1_000_000
         File("$photo.android.txt").writeText(
           "$took ms on this computer\n" +
-            lines.joinToString("\n") { "%.2f %.2f %.2f %s".format(it.x, it.y, it.confidence, it.text) }
+            lines.joinToString("\n") {
+              "%.3f %.3f %.3f %.3f %.2f %s"
+                .format(it.x, it.y, it.width, it.height, it.confidence, it.text)
+            }
         )
       }
     }
