@@ -12,7 +12,9 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   `mergeBooks.ts` (1.1: two copies of a book made one; what counts as two is in `circleBooks.ts`),
   `lastRead.ts`, `sessionNotes.ts`, `minuteOptions.ts`, `importCsv.ts` (Goodreads and StoryGraph;
   `planImport` matches books already here and fills only what they lack, 2026-12-16),
-  `importAny.ts` (2026-12-15: books from any file, and merging several), `xlsxRows.ts` and
+  `importAny.ts` (2026-12-15: books from any file, and merging several; 1.1: a pasted list),
+  `pastedList.ts` (1.1: each pasted book's match and shelf), `textEncoding.ts` (1.1: UTF-8 or
+  Windows-1252), `timeLeft.ts` and `coverStream.ts` (1.1: the Importing page's time and rows), `xlsxRows.ts` and
   `xmlTree.ts` (Excel sheets and a forgiving XML/HTML reader for it), `isbn.ts`,
   `coverStatus.ts` (2026-12-15: which books are still a binding, and why),
   `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a

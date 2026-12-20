@@ -689,6 +689,8 @@ export const coverSizes = {
   title: { width: 72, height: 104 },
   /** On the Reading now shelf, a little wider than the other piles' covers (0.9.2). */
   shelf: { width: 88, height: 128 },
+  /** In a pasted list, beside its shelf (1.1). */
+  list: { width: 56, height: 84 },
   /** On its own in the book view. */
   large: { width: 180, height: 264 },
 };
@@ -776,6 +778,8 @@ export const insets = {
 };
 
 export const opacity = {
+  /** The warm dim over the covers drifting across the Importing page (1.1). */
+  coverDim: 0.52,
   disabled: 0.4,
   struck: 0.6,
 };

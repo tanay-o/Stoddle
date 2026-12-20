@@ -58,6 +58,7 @@ import { BookShelf } from './BookShelf';
 import { BookTiles } from './BookTiles';
 import { DoubledBook } from './DoubledBook';
 import { LogoEgg } from './LogoEgg';
+import { MoreCoversLine } from './MoreCoversLine';
 import { BookStatsGrid, ReadingStatsGrid } from './StatGrids';
 import { SessionHistory } from './SessionHistory';
 import { ShelfBend } from './ShelfBend';
@@ -69,7 +70,6 @@ import { MIST_THROTTLE, useMistScrollAt } from '../../ui/mistScroll';
 import { useConfirm } from '../../ui/useConfirm';
 import { useWalkthroughTarget } from '../walkthrough/targets';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
-
 
 /** How long the circle's painting behind Reading now takes to fade in or out. */
 const PAINTING_FADE_MS = 400;
@@ -357,6 +357,7 @@ export function LogScreen({ route, navigation }: Props) {
             </Animated.View>
           ) : null}
           <LogoEgg />
+          <MoreCoversLine />
           <View
             ref={coverTarget.ref}
             onLayout={coverTarget.onLayout}

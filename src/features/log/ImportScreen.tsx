@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Importing a library: links to Goodreads' and StoryGraph's export pages, the file picker, a
- * preview of what would be added (by pile, what the files held, and what is already here), then
- * the import. Any file works since 2026-12-15 (user's decision), one or several: a CSV with any
- * columns, an Excel sheet, JSON, XML or a plain list; Stoddle finds each book's title and ISBN.
- * Afterwards, Get covers and page counts looks the imported books up by ISBN, as Settings
- * allows, and fills in the title of a book a file gave only the ISBN for. The same picker
- * restores a Stoddle export (0.16.0): a preview of what it adds, then Restore, which never
- * overwrites. The files are read on this phone.
+ * Import a library (a list since 1.1, user's design 2026-12-20): where your books are, each with an
+ * (i) that opens its steps (`importSources.ts`), Paste a list, and Choose files. Then a preview of
+ * what would be added (by pile, what the files held, and what is already here), and the import.
+ * Any file works since 2026-12-15 (user's decision), one or several: a CSV with any columns, an
+ * Excel sheet, JSON, XML or a plain list; Stoddle finds each book's title and ISBN. Covers, titles
+ * and page counts then come by themselves, as Settings allows, with the Importing page
+ * (`useImportCovers`). The same picker restores a Stoddle export (0.16.0): a preview of what it
+ * adds, then Restore, which never overwrites. The files are read on this phone.
  */
 import React, { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { bookLookup, watchLookupWait } from '../../data/bookLookup';
 import { pickImportFiles } from '../../data/pickCsv';
 import { looksLikeAppExport } from '../../domain/exportData';
 import type { RestorePlan } from '../../domain/exportData';
@@ -38,76 +37,19 @@ import { PageScroll } from '../../ui/PageScroll';
 import { Button } from '../../ui/Button';
 import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
-import { makeStyles, spacing } from '../../ui/theme';
-import {
-  confirmLookup,
-  detailsConsent,
-  explainLookupsOff,
-  lookupFailureText,
-  offlineText,
-  useLookupConsent,
-} from '../lookupConsent';
+import { InfoIcon } from '../../ui/icons';
+import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
+import { useLookupConsent } from '../lookupConsent';
+import { ImportSourceSheet } from './ImportSourceSheet';
+import { IMPORT_SOURCES } from './importSources';
+import type { ImportSourceGuide } from './importSources';
+import { useImportCovers } from './useImportCovers';
 import { PILE_TITLES } from './piles';
 import { useDialInset } from '../../ui/dialInset';
 
-/** Where each site lets you download your library as a CSV file. */
-export const EXPORT_PAGES: Record<ImportSource, { name: string; url: string }> =
-  {
-    goodreads: {
-      name: 'Goodreads',
-      url: 'https://www.goodreads.com/review/import',
-    },
-    storygraph: {
-      name: 'StoryGraph',
-      url: 'https://app.thestorygraph.com/user-export',
-    },
-  };
-
-/**
- * What each site's file is, how to get it, and what Stoddle takes from it (2026-12-16, user's
- * request). Keep in step with `mapGoodreads` and `mapStoryGraph` in `src/domain/importCsv.ts`.
- */
-export const IMPORT_GUIDE: Record<ImportSource | 'other', string> = {
-  goodreads: [
-    '1. Tap Goodreads export page above, and sign in if it asks.',
-    '2. Tap Export Library at the top of the page.',
-    '3. Wait a minute, then refresh the page. Tap the "Your export from…" link to download the CSV file.',
-    '4. Come back to Stoddle and tap Choose files.',
-    '5. Pick the file from Downloads in the Files app.',
-    '6. Check how many books go to each pile, then tap Import.',
-    '7. If Stoddle offers Get covers and page counts, tap it.',
-    '',
-    "What comes across: each book's title, author, ISBN and page count, your rating and review, when you added it and when you last finished it. Read goes to Finished, Currently Reading to Reading now, Want to Read to Want to read, and a shelf named DNF to Didn't finish.",
-    '',
-    'What stays on Goodreads: your other shelves, earlier reads and private notes. The data download in Goodreads account settings has no authors or ISBNs, so use the export page instead.',
-  ].join('\n'),
-  storygraph: [
-    '1. Tap StoryGraph export page above, and sign in if it asks.',
-    '2. Tap Generate export.',
-    '3. Wait a few minutes, then refresh the page and tap the link to download the CSV file.',
-    '4. Come back to Stoddle and tap Choose files.',
-    '5. Pick the file from Downloads in the Files app.',
-    '6. Check how many books go to each pile, then tap Import.',
-    '7. If Stoddle offers Get covers and page counts, tap it.',
-    '',
-    "What comes across: each book's title, authors and ISBN, your star rating (to the nearest half star) and review, when you added it, and every read with its start and finish dates. Read goes to Finished, Currently Reading to Reading now, To Read to Want to read, and Did Not Finish to Didn't finish.",
-    '',
-    "What stays on StoryGraph: moods, tags, formats and owned copies. StoryGraph's file has no page counts, so step 7 looks them up on Open Library for books with an ISBN.",
-  ].join('\n'),
-  other: [
-    'Any other file:',
-    '1. Save it to your phone: a spreadsheet, a JSON file, or a list of titles or ISBNs, one per line.',
-    '2. Tap Choose files and pick it. You can pick several files at once.',
-    '3. Check how many books go to each pile, then tap Import.',
-    "Stoddle takes each book's title, author, ISBN, pile, dates, rating, review and pages when the file has them.",
-    '',
-    'From another phone:',
-    '1. On the other phone, open Settings → Reading → Export your data and save a Stoddle file.',
-    '2. Send it to this phone, with AirDrop or the Files app.',
-    '3. Tap Choose files, pick it, then tap Restore.',
-    '',
-    'Files are read on this phone. Nothing is sent.',
-  ].join('\n'),
+const SITE_NAMES: Record<ImportSource, string> = {
+  goodreads: 'Goodreads',
+  storygraph: 'StoryGraph',
 };
 
 type Step =
@@ -226,14 +168,18 @@ export function foundLine(found: Found, books: number): string {
 const UNREADABLE =
   "Stoddle can't read this kind of file. Save it as a CSV or text file, then choose it here.";
 
-export function ImportScreen() {
+export function ImportScreen({ onPaste }: { onPaste: () => void }) {
   const styles = useStyles();
+  const colors = useColors();
   // The dial floats over the screen: the content ends above it.
   const dialPad = useDialInset();
   const consent = useLookupConsent();
   const [step, setStep] = useState<Step>({ kind: 'start', error: null });
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<string | null>(null);
+  /** Why covers and page counts didn't start, if they didn't. */
+  const [note, setNote] = useState<string | null>(null);
+  const [source, setSource] = useState<ImportSourceGuide | null>(null);
+  const startCovers = useImportCovers();
   const missing = useLibrary(state =>
     step.kind === 'done' ? state.missingDetails().length : 0,
   );
@@ -309,6 +255,7 @@ export function ImportScreen() {
     try {
       const result = await useLibrary.getState().importBooks(books);
       setStep({ kind: 'done', ...result });
+      await getCovers();
     } catch {
       setStep({
         kind: 'start',
@@ -342,6 +289,7 @@ export function ImportScreen() {
         already: plan.counts.alreadyHere,
         restored: true,
       });
+      await getCovers();
     } catch {
       setStep({
         kind: 'start',
@@ -352,45 +300,14 @@ export function ImportScreen() {
     }
   }
 
-  async function fillDetails() {
-    const online = await bookLookup()
-      .online()
-      .catch(() => false);
-    if (!online) {
-      setProgress(offlineText('later'));
-      return;
-    }
-    if (consent.choice === 'never') {
-      explainLookupsOff();
-      return;
-    }
-    if (!(await confirmLookup(consent, detailsConsent(missing)))) return;
+  async function getCovers() {
     setBusy(true);
-    // While Open Library asks for a pause, say so: the count would look stuck.
-    const stopWatching = watchLookupWait(waiting => {
-      if (waiting) setProgress('Waiting for Open Library…');
-    });
     try {
-      const { filled, failed, left, stoppedBy, stoppedBusy } = await useLibrary
-        .getState()
-        .fillDetails((done, total) => setProgress(`${done} of ${total}`));
-      const done = `Filled in ${plural(filled, 'book', 'books')}`;
-      setProgress(
-        stoppedBy
-          ? `${done}, ${left} left. ${lookupFailureText(
-              { kind: stoppedBy, busy: stoppedBusy },
-              'later',
-            )}`
-          : failed > 0
-          ? `${done}. ${plural(
-              failed,
-              'lookup',
-              'lookups',
-            )} couldn't reach Open Library. Try again later.`
-          : `${done}.`,
-      );
+      setNote(await startCovers({ details: true }));
+    } catch (error) {
+      // The books are saved by now: never say they weren't.
+      console.warn('[import]', error);
     } finally {
-      stopWatching();
       setBusy(false);
     }
   }
@@ -402,25 +319,38 @@ export function ImportScreen() {
     >
       {step.kind === 'start' && (
         <>
-          {(Object.keys(EXPORT_PAGES) as ImportSource[]).map(source => (
-            <Group
-              key={source}
-              header={EXPORT_PAGES[source].name}
-              footer={IMPORT_GUIDE[source]}
-            >
+          <Group
+            header="Where are your books?"
+            footer="Tap one to see how to get your file and what comes across."
+          >
+            {IMPORT_SOURCES.map(guide => (
               <Row
-                title={`${EXPORT_PAGES[source].name} export page`}
-                tone="accent"
-                chevron
-                onPress={() => {
-                  Linking.openURL(EXPORT_PAGES[source].url).catch(() => {});
-                }}
+                key={guide.id}
+                title={guide.name}
+                subtitle={guide.subtitle}
+                right={<InfoIcon color={colors.buckram} size={sizes.rowIcon} />}
+                accessibilityLabel={guide.label}
+                onPress={() => setSource(guide)}
               />
-            </Group>
-          ))}
-          <Group header="Other files" footer={IMPORT_GUIDE.other} />
-          {step.error && <Text style={styles.error}>{step.error}</Text>}
-          <Button title="Choose files" busy={busy} onPress={choose} />
+            ))}
+          </Group>
+          <Group header="No file?">
+            <Row
+              title="Paste a list"
+              subtitle="Titles or ISBNs, one per line"
+              chevron
+              onPress={onPaste}
+            />
+          </Group>
+          <View style={styles.choose}>
+            {step.error && <Text style={styles.error}>{step.error}</Text>}
+            <Button title="Choose files" busy={busy} onPress={choose} />
+            <Text style={styles.hint}>
+              Already have your file? Pick one or several. They are read on this
+              phone, and nothing is sent.
+            </Text>
+          </View>
+          <ImportSourceSheet source={source} onClose={() => setSource(null)} />
         </>
       )}
 
@@ -429,7 +359,7 @@ export function ImportScreen() {
           <Group
             header={
               step.source !== 'files'
-                ? `From ${EXPORT_PAGES[step.source].name}`
+                ? `From ${SITE_NAMES[step.source]}`
                 : step.files > 1
                 ? 'From your files'
                 : 'From your file'
@@ -522,7 +452,7 @@ export function ImportScreen() {
           {missing > 0 && consent.choice !== 'never' && (
             <Group
               footer={
-                progress ??
+                note ||
                 `${plural(missing, 'book has', 'books have')} an ISBN but no ${
                   untitled > 0 ? 'title, ' : ''
                 }cover or page count yet.`
@@ -536,12 +466,9 @@ export function ImportScreen() {
                 }
                 tone="accent"
                 centered
-                onPress={busy ? undefined : fillDetails}
+                onPress={busy ? undefined : getCovers}
               />
             </Group>
-          )}
-          {missing === 0 && progress && (
-            <Text style={styles.note}>{progress}</Text>
           )}
         </>
       )}
@@ -549,10 +476,16 @@ export function ImportScreen() {
   );
 }
 
-/** What restoring a Stoddle export adds, before it is written. */
 const useStyles = makeStyles((colors, type) => ({
   scroll: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl },
+  choose: { gap: spacing.row },
+  hint: {
+    ...type.footnote,
+    color: colors.faded,
+    textAlign: 'center',
+    paddingHorizontal: spacing.md,
+  },
   done: { gap: spacing.sm, paddingHorizontal: spacing.md },
   title: { ...type.title2, color: colors.ink },
   note: {

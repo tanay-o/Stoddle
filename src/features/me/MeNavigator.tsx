@@ -38,6 +38,8 @@ import { SendFeedbackScreen } from './SendFeedbackScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { WhatOthersSeeScreen } from './WhatOthersSeeScreen';
 import { ImportScreen } from '../log/ImportScreen';
+import { PastedBooksScreen } from '../log/PastedBooksScreen';
+import { PasteListScreen } from '../log/PasteListScreen';
 import { ExportScreen } from './ExportScreen';
 
 export type MeParams = BloomParams & {
@@ -64,6 +66,9 @@ export type MeParams = BloomParams & {
   Privacy: undefined;
   Help: undefined;
   Import: undefined;
+  /** Import a library's Paste a list (1.1), and the books found for it. */
+  PasteList: undefined;
+  PastedBooks: undefined;
   Export: undefined;
   Dial: undefined;
   Debug: undefined;
@@ -215,10 +220,20 @@ export function MeNavigator() {
         component={HelpScreen}
         options={{ title: 'Help' }}
       />
+      <Stack.Screen name="Import" options={{ title: 'Import a library' }}>
+        {({ navigation }) => (
+          <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="PasteList" options={{ title: 'Paste a list' }}>
+        {({ navigation }) => (
+          <PasteListScreen onFound={() => navigation.navigate('PastedBooks')} />
+        )}
+      </Stack.Screen>
       <Stack.Screen
-        name="Import"
-        component={ImportScreen}
-        options={{ title: 'Import a library' }}
+        name="PastedBooks"
+        component={PastedBooksScreen}
+        options={{ title: 'Your list' }}
       />
       <Stack.Screen
         name="Export"

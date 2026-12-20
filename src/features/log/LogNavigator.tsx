@@ -10,6 +10,8 @@ import { CoverPullScreen } from './CoverPullScreen';
 import { BOOK_VIEW_OPTIONS, EDIT_BOOK_OPTIONS } from './bookViewOptions';
 import { EditBookScreen } from './EditBookScreen';
 import { ImportScreen } from './ImportScreen';
+import { PastedBooksScreen } from './PastedBooksScreen';
+import { PasteListScreen } from './PasteListScreen';
 import { LogScreen } from './LogScreen';
 import { PileScreen } from './PileScreen';
 import { PILE_TITLES } from './piles';
@@ -54,6 +56,9 @@ export type LogParams = BloomParams & {
    */
   EditBook: { id: string; cover?: boolean; focus?: 'pages' };
   Import: undefined;
+  /** Import a library's Paste a list (1.1), and the books found for it. */
+  PasteList: undefined;
+  PastedBooks: undefined;
   ScanBook: undefined;
   /** Lend a book to a friend (2026-12-02): scan the copy, pick the friend, Return by. */
   Lend: LendParams;
@@ -106,10 +111,20 @@ export function LogNavigator() {
         component={EditBookScreen}
         options={EDIT_BOOK_OPTIONS}
       />
+      <Stack.Screen name="Import" options={{ title: 'Import a library' }}>
+        {({ navigation }) => (
+          <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="PasteList" options={{ title: 'Paste a list' }}>
+        {({ navigation }) => (
+          <PasteListScreen onFound={() => navigation.navigate('PastedBooks')} />
+        )}
+      </Stack.Screen>
       <Stack.Screen
-        name="Import"
-        component={ImportScreen}
-        options={{ title: 'Import a library' }}
+        name="PastedBooks"
+        component={PastedBooksScreen}
+        options={{ title: 'Your list' }}
       />
       <Stack.Screen
         name="Lend"

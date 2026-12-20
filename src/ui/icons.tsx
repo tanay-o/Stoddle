@@ -475,6 +475,17 @@ export function VibrateIcon(props: IconProps) {
 }
 
 /** Help: a question mark in a circle. */
+/** An i in a ring: what this is and how it works. */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 11v5.5" />
+      <Path d="M12 7.6v.1" />
+    </Icon>
+  );
+}
+
 export function HelpIcon(props: IconProps) {
   return (
     <Icon {...props}>
