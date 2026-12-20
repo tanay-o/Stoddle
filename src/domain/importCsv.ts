@@ -456,22 +456,13 @@ function fillFrom(
   return fields.length > 0 ? { bookId: here.id, book, reads, fields } : null;
 }
 
-/**
- * What an import would do (2026-12-16). Each book in the file is matched to one already here: by
- * ISBN (scanned or imported) first, then its import key, then its title and author, then its
- * title alone when one side has no author and only one book here has that title. A match fills
- * only what that book lacks (`fillFrom`); a title two books here share, with no author to tell
- * them apart, is left alone. Anything else is added, once, however often the file repeats it.
- */
-export function planImport(
-  library: LibraryBook[],
-  imported: ImportedBook[],
-  context: ImportContext = {},
-): { add: ImportedBook[]; already: number; fills: BookFill[] } {
-  const usable = (key: string | null): key is string =>
-    key !== null && !emptyTitleKey(key);
-  const byTitleOf = (title: string, author: string) =>
-    isPlaceholderTitle(title) ? null : importKeyOf(title, author, null);
+const usableKey = (key: string | null): key is string =>
+  key !== null && !emptyTitleKey(key);
+const titleKeyOf = (title: string, author: string) =>
+  isPlaceholderTitle(title) ? null : importKeyOf(title, author, null);
+
+/** Finds an imported book among the library's (`planImport` says how). */
+function libraryIndex(library: readonly LibraryBook[]) {
   const titleOnly = (title: string) =>
     isPlaceholderTitle(title) ? '' : normalise(title);
 
@@ -481,8 +472,8 @@ export function planImport(
   const index = (book: LibraryBook) => {
     for (const isbn of [book.isbn, isbnOfImport(book)])
       if (isbn && !byIsbn.has(isbn)) byIsbn.set(isbn, book);
-    for (const key of [book.importKey, byTitleOf(book.title, book.author)])
-      if (usable(key) && !byKey.has(key)) byKey.set(key, book);
+    for (const key of [book.importKey, titleKeyOf(book.title, book.author)])
+      if (usableKey(key) && !byKey.has(key)) byKey.set(key, book);
     const title = titleOnly(book.title);
     if (title === '') return;
     // A filled book is indexed again under what it gained: once per title, by its id.
@@ -495,8 +486,8 @@ export function planImport(
   const matchOf = (book: ImportedBook): LibraryBook | 'unsure' | null => {
     const byTheIsbn = book.isbn ? byIsbn.get(book.isbn) : undefined;
     if (byTheIsbn) return byTheIsbn;
-    for (const key of [book.importKey, byTitleOf(book.title, book.author)])
-      if (usable(key) && byKey.has(key)) return byKey.get(key)!;
+    for (const key of [book.importKey, titleKeyOf(book.title, book.author)])
+      if (usableKey(key) && byKey.has(key)) return byKey.get(key)!;
     const title = titleOnly(book.title);
     if (title === '') return null;
     const same = (byTitle.get(title) ?? []).filter(
@@ -506,9 +497,41 @@ export function planImport(
     return same.length > 1 ? 'unsure' : null;
   };
 
+  return { index, matchOf, hasIsbn: (isbn: string) => byIsbn.has(isbn) };
+}
+
+const indexes = new WeakMap<
+  readonly LibraryBook[],
+  ReturnType<typeof libraryIndex>
+>();
+
+/** The library book an imported one is, or null when there is none or two could be it (1.1). */
+export function bookHere(
+  library: readonly LibraryBook[],
+  book: ImportedBook,
+): LibraryBook | null {
+  // One index for a whole pasted list: the library's array is new whenever it changes.
+  let index = indexes.get(library);
+  if (!index) indexes.set(library, (index = libraryIndex(library)));
+  const here = index.matchOf(book);
+  return here === 'unsure' ? null : here;
+}
+
+/**
+ * What an import would do (2026-12-16). Each book in the file is matched to one already here: by
+ * ISBN (scanned or imported) first, then its import key, then its title and author, then its
+ * title alone when one side has no author and only one book here has that title. A match fills
+ * only what that book lacks (`fillFrom`); a title two books here share, with no author to tell
+ * them apart, is left alone. Anything else is added, once, however often the file repeats it.
+ */
+export function planImport(
+  library: LibraryBook[],
+  imported: ImportedBook[],
+  context: ImportContext = {},
+): { add: ImportedBook[]; already: number; fills: BookFill[] } {
+  const { index, matchOf, hasIsbn } = libraryIndex(library);
   const added = new Set<string>();
   const filled = new Map<string, BookFill>();
-  const isbnTaken = (isbn: string) => byIsbn.has(isbn);
   const add: ImportedBook[] = [];
   let already = 0;
   for (const book of imported) {
@@ -516,7 +539,7 @@ export function planImport(
     if (here !== null) {
       already++;
       if (here === 'unsure' || here.pick || filled.has(here.id)) continue;
-      const fill = fillFrom(here, book, context, isbnTaken);
+      const fill = fillFrom(here, book, context, hasIsbn);
       if (!fill) continue;
       filled.set(here.id, fill);
       // What it gained finds it from now on, for the rest of the file.
@@ -526,13 +549,13 @@ export function planImport(
     const keys = [
       book.importKey,
       book.isbn,
-      byTitleOf(book.title, book.author),
+      titleKeyOf(book.title, book.author),
     ];
-    if (keys.some(key => usable(key) && added.has(key))) {
+    if (keys.some(key => usableKey(key) && added.has(key))) {
       already++;
       continue;
     }
-    for (const key of keys) if (usable(key)) added.add(key);
+    for (const key of keys) if (usableKey(key)) added.add(key);
     add.push(book);
   }
   return { add, already, fills: [...filled.values()] };
