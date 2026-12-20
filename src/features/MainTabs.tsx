@@ -14,6 +14,7 @@ import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
 import { LogPage } from './log/LogPage';
 import { ImportingPage } from './log/ImportingPage';
+import { ScanPageHost } from './scan/ScanPage';
 import { ProfileSheet } from './people/ProfileSheet';
 import { NavDial, dialSceneStyle } from './NavDial';
 import { DialPageGemsProvider, dialTabLayout } from './dialPageGems';
@@ -97,6 +98,8 @@ export function MainTabs() {
         />
         {/* Over the dial too: while Shelf's covers come, there is nowhere else to go yet (1.1). */}
         <ImportingPage />
+        {/* Over the dial and Log reading: the scanner has a dial of its own (1.1). */}
+        <ScanPageHost />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>

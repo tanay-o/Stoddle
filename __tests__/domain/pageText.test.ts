@@ -7,7 +7,11 @@ import {
   pageNumberOf,
   pagesOf,
   parseDigits,
+  printedWords,
+  quoteOf,
   readable,
+  runAt,
+  withWord,
   wordsOf,
 } from '../../src/domain/pageText';
 import type { PageLine } from '../../src/domain/pageText';
@@ -365,5 +369,48 @@ describe('what stands beside a page number', () => {
     expect(pageNumberOf([...main, note, under], 0)).toBe(106);
     // Not at the middle: the end of a sentence.
     expect(pageNumberOf([...main, { ...note, x: 0.3 }], 0)).toBeNull();
+  });
+});
+
+describe('words and lines to tap', () => {
+  const lines = [
+    'He was first to enter a neigh-',
+    'bourhood so small.',
+    'It rained.',
+  ];
+
+  test('a word split over two lines is one word', () => {
+    const words = printedWords(lines);
+    expect(words.map(w => w.text)).toEqual(
+      'He was first to enter a neighbourhood so small. It rained.'.split(' '),
+    );
+    expect(words[6]).toMatchObject({ line: 0, at: 6, lines: 2 });
+  });
+
+  test('a corrected word changes only itself', () => {
+    const words = printedWords(lines);
+    expect(withWord(lines, words[9], ' It ')).toEqual(lines);
+    expect(withWord(lines, words[8], 'tall.')[1]).toBe('bourhood so tall.');
+    expect(withWord(lines, words[6], 'village')).toEqual([
+      'He was first to enter a village',
+      'so small.',
+      'It rained.',
+    ]);
+    expect(withWord(lines, words[6], '  ')).toEqual(lines);
+  });
+
+  test('a quote from lines apart has a mark between them', () => {
+    expect(quoteOf(lines, new Set([1, 0]))).toBe(
+      'He was first to enter a neighbourhood so small.',
+    );
+    const apart = quoteOf(['One line.', 'Two.', 'Three.'], new Set([2, 0]));
+    expect(apart).toMatch(/^One line\..*(…|\.\.\.).*Three\.$/s);
+  });
+
+  test('Edit is for the chosen lines next to each other', () => {
+    const chosen = new Set([1, 2, 3, 6]);
+    expect(runAt(chosen, 2)).toEqual([1, 3]);
+    expect(runAt(chosen, 6)).toEqual([6, 6]);
+    expect(runAt(chosen, 4)).toBeNull();
   });
 });

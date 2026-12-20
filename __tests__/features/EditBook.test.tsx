@@ -9,6 +9,7 @@ import type { LibraryBook } from '../../src/domain/library';
 import { EditBookScreen } from '../../src/features/log/EditBookScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { useLibrary } from '../../src/stores/library';
+import { usePageScan } from '../../src/stores/pageScan';
 import { useUnlocks } from '../../src/stores/unlocks';
 import { choosePhoto } from '../../src/features/photoPicker';
 
@@ -122,7 +123,7 @@ test("a scanned book's ISBN shows, and can be changed (2026-12-16)", async () =>
   expect(screen.getByLabelText('ISBN').props.value).toBe('9780441172719');
 });
 
-test("an imported book shows the ISBN its file gave", async () => {
+test('an imported book shows the ISBN its file gave', async () => {
   useLibrary.setState({ books: [{ ...dune, importKey: '9780441013593' }] });
   await renderEdit();
   expect(screen.getByLabelText('ISBN').props.value).toBe('9780441013593');
@@ -186,7 +187,7 @@ describe('changing the ISBN asks first (2026-12-16)', () => {
     );
   });
 
-  test("an ISBN another book has is allowed, and said", async () => {
+  test('an ISBN another book has is allowed, and said', async () => {
     useLibrary.setState({
       books: [
         { ...dune, isbn: '9780441172719' },
@@ -231,7 +232,9 @@ test('a refused edit says why and stays', async () => {
   await act(() => fireEvent.changeText(screen.getByLabelText('Pages'), '10'));
   await save();
   expect(
-    screen.getByText("Total pages can't be below the furthest page you've logged."),
+    screen.getByText(
+      "Total pages can't be below the furthest page you've logged.",
+    ),
   ).toBeTruthy();
   expect(goBack).not.toHaveBeenCalled();
 });
@@ -316,7 +319,9 @@ test('Find Online offers only results with a cover; the pick wears on save', asy
 test('Remove Cover takes it off on save; the next cover goes on, never the binding (2026-12-16)', async () => {
   await renderEdit();
   await changeCover('Remove Cover');
-  expect(screen.getByText('Another cover goes on. Save to keep it.')).toBeTruthy();
+  expect(
+    screen.getByText('Another cover goes on. Save to keep it.'),
+  ).toBeTruthy();
   await save();
   expect(keepWorn).toHaveBeenCalledWith('b1', OLD);
   expect(editBook).toHaveBeenLastCalledWith('b1', expect.anything(), null);
@@ -329,7 +334,9 @@ test('with no other cover anywhere, Remove Cover keeps it on and says so', async
   await changeCover('Remove Cover');
   await save();
   expect(goBack).not.toHaveBeenCalled();
-  expect(screen.getByText('No other cover found, so this one stays.')).toBeTruthy();
+  expect(
+    screen.getByText('No other cover found, so this one stays.'),
+  ).toBeTruthy();
 });
 
 test('Choose Binding shows the bindings; a pick saves it', async () => {
@@ -377,9 +384,14 @@ describe('the Open Library ID (2026-12-16)', () => {
 
   test('shows the ID, and a new one asks first, then finds the cover by the work', async () => {
     await renderEdit();
-    expect(screen.getByLabelText('Open Library ID').props.value).toBe('OL893415W');
+    expect(screen.getByLabelText('Open Library ID').props.value).toBe(
+      'OL893415W',
+    );
     await act(() =>
-      fireEvent.changeText(screen.getByLabelText('Open Library ID'), 'OL45804W'),
+      fireEvent.changeText(
+        screen.getByLabelText('Open Library ID'),
+        'OL45804W',
+      ),
     );
     await save();
     expect(editBook).not.toHaveBeenCalled();
@@ -410,7 +422,26 @@ describe('the Open Library ID (2026-12-16)', () => {
     await save();
     await act(() => fireEvent.press(screen.getByText('Change ID')));
     expect(
-      screen.getByText('Enter an Open Library work ID like OL45804W, or leave it empty.'),
+      screen.getByText(
+        'Enter an Open Library work ID like OL45804W, or leave it empty.',
+      ),
     ).toBeTruthy();
   });
+});
+
+test('the camera beside Pages fills the count in, and nothing is saved until Save', async () => {
+  useLibrary.setState({ books: [{ ...dune, owned: true }] });
+  await renderEdit();
+  await act(() => fireEvent.press(screen.getByLabelText('Scan the last page')));
+  const { open } = usePageScan.getState();
+  expect(open?.what).toBe('total');
+  await act(async () => open?.onNumber?.(612));
+  expect(screen.getByLabelText('Pages').props.value).toBe('612');
+  expect(editBook).not.toHaveBeenCalled();
+  await save();
+  expect(editBook).toHaveBeenCalledWith(
+    'b1',
+    expect.objectContaining({ totalPages: 612 }),
+    undefined,
+  );
 });

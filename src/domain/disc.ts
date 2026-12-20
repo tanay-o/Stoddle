@@ -24,13 +24,31 @@ export const DISC = {
   edgeGutter: 24,
   /** The rows of the slice, top down, before the safe area: two rings apart, then the buttons. */
   rows: { pages: 40, gap: 6, minutes: 34, lift: 8, gems: 66 },
-  /** How far past each screen edge a ring's marks are drawn, so a turn never shows a bare end. */
-  markSpill: 72,
+  /**
+   * How far past each screen edge a ring's marks are drawn, so a turn never shows a bare end: as
+   * far as `ROLL.degrees` turns a ring on the widest phone.
+   */
+  markSpill: 130,
   /** The button row's middle slot, for the hub and its caption. */
   hubSlot: 96,
   /** The button row's room at each screen edge. */
   gemsPad: 8,
 } as const;
+
+/** A dial rolling in from the bottom of the screen: how far it turns, and the ticks felt. */
+export const ROLL = { degrees: 12, ticks: 5 } as const;
+
+/**
+ * When each tick of a dial's roll is felt, in ms: each one the same turn apart, so they follow its
+ * easing. Coming in it slows down (a cubic), going out it speeds up (a square), as `ui/motion`.
+ */
+export function rollTicks(ms: number, coming: boolean): number[] {
+  return Array.from({ length: ROLL.ticks }, (_, i) => {
+    const turned = (i + 1) / (ROLL.ticks + 1);
+    const at = coming ? 1 - Math.cbrt(1 - turned) : Math.sqrt(turned);
+    return Math.round(at * ms);
+  });
+}
 
 /** Above this rate, single page ticks are dropped. */
 const FAST_RATE = 12;
@@ -90,6 +108,23 @@ export function discBand(screenHeight: number, bottomInset: number): number {
     pages + gap + minutes + lift + gems + Math.max(bottomInset, 8),
   );
 }
+
+/** The scanner's dial: the page ring with one row of buttons under its curve, then the safe area. */
+export function pageDialHeight(
+  screenWidth: number,
+  bottomInset: number,
+): { ring: number; whole: number } {
+  const { pages } = DISC.rows;
+  const ring = Math.ceil(
+    pages + arcDrop(screenWidth / 2, discRadius(screenWidth) - pages),
+  );
+  return {
+    ring,
+    whole: ring + PAGE_DIAL.gap + PAGE_DIAL.button + Math.max(bottomInset, 16),
+  };
+}
+/** The room over the scanner dial's buttons, and their height. */
+export const PAGE_DIAL = { gap: 8, button: 50 } as const;
 
 /** The disc's radius: much wider than the screen, so only a gentle arc shows. */
 export function discRadius(screenWidth: number): number {
