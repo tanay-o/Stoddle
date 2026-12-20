@@ -97,6 +97,9 @@ export function trackProgress(kind: WorkKind): WorkProgress {
         if (AppState.currentState !== 'active') return;
         mine = true;
       }
+      const now = shown.get(kind);
+      if (lastShown === kind && now?.done === done && now.total === total)
+        return;
       shown.set(kind, { done, total });
       show(kind);
     },

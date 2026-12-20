@@ -33,7 +33,7 @@ const INTERNET_OPTIONS: { value: InternetChoice; label: string }[] = [
 
 /** Exactly what an internet lookup sends, for the footer. */
 export const INTERNET_FOOTER =
-  "A lookup sends a book's ISBN to Open Library, or its title and author when it has no ISBN, then fetches its cover, or its details when you ask. Nothing else leaves your phone. Never keeps the app off the internet.";
+  "A lookup sends a book's ISBN to Open Library, or its title and author when it has no ISBN, including for a list you paste, then fetches its cover, or its details when you ask. Nothing else leaves your phone. Never keeps the app off the internet.";
 
 /** Exactly what Visible nearby sends, for the footer. */
 export const VISIBLE_NEARBY_FOOTER =

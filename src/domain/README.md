@@ -8,10 +8,13 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
 ## Files by area
 
 - **Library and reading:** `library.ts` (books, piles, sessions, reads, finishes, and `bookPage`, the page you are on), `stats.ts` and
-  `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `lists.ts` (your own lists),
+  `circleStats.ts` (speed, streaks, pace), `meStats.ts` (Me's numbers), `readingStats.ts` (1.1: Rhythm, Depth, a book's story and when you may finish), `lists.ts` (your own lists),
+  `mergeBooks.ts` (1.1: two copies of a book made one; what counts as two is in `circleBooks.ts`),
   `lastRead.ts`, `sessionNotes.ts`, `minuteOptions.ts`, `importCsv.ts` (Goodreads and StoryGraph;
   `planImport` matches books already here and fills only what they lack, 2026-12-16),
-  `importAny.ts` (2026-12-15: books from any file, and merging several), `xlsxRows.ts` and
+  `importAny.ts` (2026-12-15: books from any file, and merging several; 1.1: a pasted list),
+  `pastedList.ts` (1.1: each pasted book's match and shelf), `textEncoding.ts` (1.1: UTF-8 or
+  Windows-1252), `timeLeft.ts` and `coverStream.ts` (1.1: the Importing page's time and rows), `xlsxRows.ts` and
   `xmlTree.ts` (Excel sheets and a forgiving XML/HTML reader for it), `isbn.ts`,
   `coverStatus.ts` (2026-12-15: which books are still a binding, and why),
   `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a
@@ -36,6 +39,8 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   `coverFlight.ts`, `coverSwipe.ts`, `shelf.ts`, `dial.ts`, `gems.ts`, `marquee.ts`, `monogram.ts`,
   `launchGate.ts`, `countUp.ts`, `celebrations.ts`.
 - **Time:** `week.ts` (local dates, ISO weeks, time-zone maths). Use it; never `new Date().getDay()`.
+- **Feedback:** `feedback.ts` (1.1: the drafts, and what a crash report may hold; `cleanWords` takes out
+  anything of the reader's), `report.ts` (reporting a person), `mailto.ts`.
 - **Demo:** `demo.ts`.
 
 ## Rules
@@ -52,4 +57,4 @@ share with a circle), `favourites.ts`, `tilt.ts` (how a cover leans), `matchesBo
 
 0.11.1: `shelfFan.ts` (the pose of each cover in a wheel stop's fan, shared by the wheel and the open shelf).
 
-0.15.0: `readingTimer.ts` (which time the reading timer counts), `typedValue.ts` (a number typed into a wheel).
+0.15.0: `readingTimer.ts` (the time the reading timer has counted), `typedValue.ts` (a number typed into a wheel).

@@ -68,7 +68,20 @@ export function detailsConsent(count: number): ConsentPrompt {
     message:
       count === 1
         ? 'Its ISBN is sent to Open Library to fill in its cover and page count. Nothing else is sent.'
-        : 'Their ISBNs are sent to Open Library, one at a time, to fill in covers and page counts. Nothing else is sent.',
+        : 'Their ISBNs are sent to Open Library to fill in covers and page counts. Nothing else is sent.',
+  };
+}
+
+/** What finding a pasted list sends (1.1), said once for the whole list before it is sent. */
+export function pastedConsent(count: number): ConsentPrompt {
+  return {
+    title: allowTitle(
+      `look up ${count} ${count === 1 ? 'book' : 'books'} online`,
+    ),
+    message:
+      count === 1
+        ? 'Its title and author, or its ISBN, are sent to Open Library to find the book and its cover. Nothing else is sent.'
+        : 'Their titles and authors, or ISBNs, are sent to Open Library to find the books and their covers. Nothing else is sent.',
   };
 }
 

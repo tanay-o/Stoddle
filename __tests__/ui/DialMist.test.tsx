@@ -45,6 +45,7 @@ interface Uniforms {
   seeking: number[];
   seek: number;
   drop: number;
+  lifted: number;
 }
 /** What the shader is given this render. */
 const uniforms = () =>
@@ -156,6 +157,57 @@ test('the book scanner raises it to its box, never below the usual height', asyn
   await pass(20);
   await rerender(<Page top={height - 10} />);
   expect(uniforms().size[1]).toBe(mistHeight(0));
+});
+
+test('the open dial lifts it inside a canvas that never changes size, and thins its foot', async () => {
+  const shown = async (lift: number | null) => {
+    await view.rerender(<DialMist lift={lift} reach={500} />);
+    await pass(20);
+    await view.rerender(<DialMist lift={lift} reach={500} />);
+    expect(StyleSheet.flatten(mist().props.style).height).toBe(500);
+    return uniforms();
+  };
+  const view = await render(<DialMist lift={null} reach={500} />);
+  expect(await shown(null)).toMatchObject({
+    size: [expect.any(Number), mistHeight(0)],
+    drop: 500 - mistHeight(0),
+    lifted: 0,
+  });
+  expect(await shown(415)).toMatchObject({
+    size: [expect.any(Number), 415],
+    drop: 85,
+    lifted: 1,
+  });
+  expect((await shown(500)).drop).toBe(0);
+  expect(await shown(null)).toMatchObject({
+    drop: 500 - mistHeight(0),
+    lifted: 0,
+  });
+});
+
+test('the open dial brings back mist that scrolling had cleared', async () => {
+  const at = (lift: number | null) => (
+    <>
+      <Page />
+      <DialMist lift={lift} reach={500} />
+    </>
+  );
+  const last = () =>
+    screen.getAllByTestId('skia-shader', hidden).pop()!.props.uniforms.value
+      .amount;
+  const view = await render(at(null));
+  await pass(20);
+  for (const y of [0, 120])
+    await fireEvent.scroll(screen.getByTestId('page'), {
+      nativeEvent: { contentOffset: { x: 0, y } },
+    });
+  await pass(20);
+  await view.rerender(at(null));
+  expect(last()).toBe(0);
+  await view.rerender(at(415));
+  await pass(20);
+  await view.rerender(at(415));
+  expect(last()).toBe(1);
 });
 
 test('finding a book shows the accent', async () => {

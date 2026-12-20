@@ -32,6 +32,11 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
   from covers the phone holds, such as a circle's (2026-12-16).
   `backgroundWork.ts` pauses long work off screen on iOS and shows Android's progress
   notification, which keeps it going; the import fill uses it too.
+- `importing.ts` (1.1): watches the cover run for the Importing page and Shelf's line. The run itself
+  does the books Shelf shows first, then the rest (`startImport` in `library.ts`).
+  `pastedList.ts` (1.1): looks a pasted list up and adds it, each book on its own shelf.
+- `doubles.ts` (1.1): books on the shelf twice, merged or kept, with the timer, the waiting log and
+  circles following the copy that stays.
 - Circles: `circles.ts` (the list, requests), `circle.ts` (the open circle), `circleLog.ts`,
   `chat.ts` (the open circle chat), `events.ts`, `stats.ts`, `admin.ts`.
 - Messages and people: `direct.ts` (the inbox, the open direct conversation, block, delete),
@@ -44,9 +49,11 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 - Sync: `syncHealth.ts` (the sync check: reads Bluetooth access, the radio and the connection while
   the app is in front, starts sync once allowed, retries a failed start, restarts a mesh that
   stopped; `fix()`, `restart()`, `useSyncProblem`). It never acts on an idle mesh or in the background.
+- `crashReport.ts` (1.1): `catchCrashes`, set in `index.js` in release builds, keeps one report as the app
+  goes down and lets it crash as usual; `useCrashReport` holds it for `features/CrashAsk.tsx`.
 - Phone and app: `identity.ts` (name, picture, About, phase), `profiles.ts` (up to five profiles
   and circle mapping), `profileSync.ts`, `onboardingDraft.ts`, `appearance.ts`, `gems.ts`,
   `device.ts` (time zone, locale), `celebrate.ts`, `walkthroughs.ts` (spec F10: walkthroughs
-  seen, milestones reached, Show tips, the one showing; per phone, cleared by Reset this phone), `demo.ts` (the demo; since 1.0.0 also `addDemoMessages`, once per phone), `debug.ts`.
+  seen, milestones reached, Show tips, the one showing; per phone, cleared by Reset this phone), `demo.ts` (`addDemo`, `removeDemo`, and `useDemo` for the phase and progress; what it makes is recorded in `demo_made`, so removing takes nothing of the reader's), `debug.ts`.
 
 Tests are in `__tests__/stores/`.

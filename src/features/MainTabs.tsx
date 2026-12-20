@@ -9,9 +9,11 @@ import { EventsNavigator } from './events/EventsNavigator';
 import { LogNavigator } from './log/LogNavigator';
 import { MeNavigator } from './me/MeNavigator';
 import { MessagesNavigator } from './messages/MessagesNavigator';
+import { CrashAsk } from './CrashAsk';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
 import { LogPage } from './log/LogPage';
+import { ImportingPage } from './log/ImportingPage';
 import { ProfileSheet } from './people/ProfileSheet';
 import { NavDial, dialSceneStyle } from './NavDial';
 import { DialPageGemsProvider, dialTabLayout } from './dialPageGems';
@@ -93,6 +95,8 @@ export function MainTabs() {
           fresh={fresh}
           onIntroShown={onIntroShown}
         />
+        {/* Over the dial too: while Shelf's covers come, there is nowhere else to go yet (1.1). */}
+        <ImportingPage />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>
@@ -160,6 +164,7 @@ export function MainTabs() {
         </WalkthroughWait.Provider>
       </WalkthroughTargetsProvider>
       <ProfileSheet />
+      <CrashAsk wait={walkthroughWait} />
     </DialPageGemsProvider>
   );
 }

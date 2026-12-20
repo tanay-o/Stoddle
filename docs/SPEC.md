@@ -39,7 +39,7 @@ The app calls a room a **circle** (user's request, 2026-11-17). Screens and code
 
 In scope: onboarding, reader profiles and timed friends (0.10.0), rooms and roles, QR invites, manual logging, personal and room stats, room leaderboard, chat with spoiler guard, events with RSVP and proximity check-in.
 
-Out of scope for v1: internet sync and any relay server, cross-room rankings, in-app reading, multiple devices per account, identity backup, sending profile photos and other attachments (a profile photo is kept on the phone only and never synced; the user's decision of 2026-11-21; the exceptions are a lent book's cover, see Lending in `docs/DEVIATIONS.md`, and since 2026-12-05 the covers of a circle's books, sent to its members as SDK data attachments, see "Covers everywhere" in `docs/DEVIATIONS.md`), push notifications (notifications are local, raised on the phone: F9), web or desktop clients.
+Out of scope for v1: internet sync and any relay server, cross-room rankings, in-app reading, multiple devices per account, identity backup, profile photos (none since 1.1) and sending attachments (the exceptions are a lent book's cover, see Lending in `docs/DEVIATIONS.md`, and since 2026-12-05 the covers of a circle's books, sent to its members as SDK data attachments, see "Covers everywhere" in `docs/DEVIATIONS.md`), push notifications (notifications are local, raised on the phone: F9), web or desktop clients.
 
 ## Architecture
 
@@ -83,8 +83,8 @@ If a package version conflicts with the installed React Native, pick the newest 
 **iOS (`ios/Stoddle/Info.plist`):**
 
 - `NSBluetoothAlwaysUsageDescription`: "Stoddle uses Bluetooth to sync with your reading circle nearby, even without internet."
-- `NSCameraUsageDescription`: "Scan a friend's code to invite them to a circle, or a circle's code to join it. You can also take a photo for your profile, which stays on this phone."
-- `NSPhotoLibraryUsageDescription` (Profiles and Bloom): "Choose a photo for your profile. It stays on this phone."
+- `NSCameraUsageDescription`: "Scan a friend's code to invite them to a circle, or a circle's code to join it." Since 1.1 also: photos of book covers.
+- `NSPhotoLibraryUsageDescription`: "A photo you choose becomes a book's cover."
 - `NSLocalNetworkUsageDescription` and `NSBonjourServices` with `_offlineprotocol._tcp`, for the LAN carrier. Confirm the exact entries in the SDK's [iOS integration guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/ios-integration.md).
 
 **Android:**
@@ -229,7 +229,7 @@ Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Value
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>` | text: `going`, `maybe`, `no` |
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>.in` | int: check-in time, epoch ms |
 | `p.<address>` | That member | `profile` | `name` | text |
-| `p.<address>` | That member | `profile` | `symbol`, `colour`, `about` (Profiles and Bloom, 2026-11-21); `handle`, `genres`, `formats`, `pace`, `languages`, `interests`, `favourites`, `past` (0.10.0) | text: symbol, binding colour, About up to 80 chars, handle (`3–20` `[a-z0-9_]`), pace, and JSON lists for reading details and shown past names; hidden fields go empty, and readers fall back cleanly when keys are missing or unknown |
+| `p.<address>` | That member | `profile` | `symbol`, `colour`, `about` (Profiles and Bloom, 2026-11-21); `handle`, `genres`, `formats`, `pace`, `languages`, `interests`, `favourites`, `past` (0.10.0) | text: symbol (one of ten names, or since 1.1 any single emoji as itself), binding colour, About up to 80 chars, handle (`3–20` `[a-z0-9_]`), pace, and JSON lists for reading details and shown past names; hidden fields go empty, and readers fall back cleanly when keys are missing or unknown |
 | `p.<address>` | That member | `now` | `page`, `pageFloor`, `updatedAt` | int |
 | `p.<address>` | That member | `sessions` | list | `Session` JSON, newest last, last 8 weeks only |
 | `p.<address>` | That member | `weeks` | `<isoWeek>` e.g. `2026-W46` | `WeekRollup` JSON |
@@ -336,7 +336,7 @@ CREATE TABLE friends (address TEXT PRIMARY KEY, profile_id TEXT NOT NULL, days I
 ALTER TABLE rooms ADD COLUMN profile_id TEXT;
 ```
 
-The profile photo is a small JPEG `data:` URI in `kv`, on the phone only, out of backups with the rest of SQLite.
+There are no profile photos since 1.1: migration 032 deleted them, and `profiles.photo` is always empty.
 
 Outbound messages get a local ulid as `messages.id`, because the SDK returns one message id per recipient. Chat is ordered by `lamport`; the SDK does not document that field for group messages, so when `lamport` is null, order by `ts`, then `id`.
 
@@ -448,7 +448,7 @@ All are local: raised or scheduled by the phone itself. No push service and no i
 
 ### 1.1 (user's decisions 2026-12-18)
 
-F11 to F16 are 1.1. How they are built, in what order, and what is still open is in `docs/PLAN-1.1.md`.
+F11 to F17 are 1.1. How they are built, in what order, and what is still open is in `docs/PLAN-1.1.md`.
 
 ### F11. Circle books from your shelf (1.1)
 
@@ -469,20 +469,28 @@ F11 to F16 are 1.1. How they are built, in what order, and what is still open is
 ### F14. Import sources (1.1)
 
 - [ ] Import a library lists its sources, each with an (i) that opens the steps and says what comes across. One Choose files button reads any of them.
-- [ ] Besides Goodreads, StoryGraph and a Stoddle export: Readwise (its highlights, kept as quotes), LibraryThing, Libby and Kindle clippings, each once checked against a real file. Fable and Apple Books say that no export was found, and what to do instead.
-- [ ] Paste a list reads titles or ISBNs, one per line. Importing anything twice adds nothing.
+- [ ] Besides Goodreads, StoryGraph and a Stoddle export: Readwise (its highlights, kept as quotes), LibraryThing, Libby and Kindle clippings, each once checked against a real file. A service with no export, such as Fable or Apple Books, isn't listed.
+- [ ] Paste a list reads titles or ISBNs, one per line, finds each on Open Library, and gives each book a shelf of its own. Importing anything twice adds nothing.
+- [ ] After an import, the covers Shelf shows come first, with the time left. Once they have been tried the reader can open the app, and the rest download in the background.
 
 ### F15. Reading stats (1.1)
 
-- [ ] Reading stats, opened from the profile: Rhythm (minutes by weekday, and by time of day from timed sessions) and Depth (your usual and longest sitting, and pages an hour in short, medium and long ones).
+- [ ] Reading stats, opened in place on the profile: Rhythm (minutes by weekday, and by time of day from timed sessions) and Depth (your usual and longest sitting, and pages an hour in short, medium and long ones).
 - [ ] The book view shows the book's story: the page you were on over time, with its sittings, feelings and quotes, and the range of dates you may finish in.
 - [ ] Everything is worked out on the phone, from sessions already there, and none of it goes to circles. Too little reading says "Not enough yet".
 
 ### F16. Profile (1.1)
 
-- [ ] Me, from the top: a smaller picture with your name, About and Bloom; your stats; current reads; a calendar of the days you read, with your streak; your shelves; then friends, What others see and favourites.
-- [ ] The streak counts days in a row with reading: 1 the first day, 2 if you read the next.
-- [ ] No profile photos: a picture is your initials or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
+- [x] Me, from the top: a smaller picture with your name, About and Bloom, and an edit button for your default profile, What others see and Friends; your three numbers; a calendar of the days you read, with your streak; View more stats, which opens Reading stats in place; current reads; your shelves; then favourites.
+- [x] The streak counts days in a row with reading: 1 the first day, 2 if you read the next.
+- [x] Your picture can be any one emoji, not only the ten.
+- [x] No profile photos: a picture is your initials or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
+
+### F17. Send feedback and crash reports (1.1)
+
+- [x] Settings → General → Send feedback, also found by Settings search: Google Play (Android only, saying whether what you write there is public), Email (a draft with the app, phone and system versions at the foot) and GitHub (the public issues page). Each opens another app; the app sends nothing. With no mail app, an alert shows the address and can copy it.
+- [x] After a crash in the app's JavaScript (release builds), one report is kept on the phone and the app then crashes as usual. The next launch asks once, with See Report and Not Now, never during onboarding and only after the launch animation and any walkthrough.
+- [x] See Report shows the whole report before anything else: Email Report opens it as a draft, Don't Send closes it. It holds no addresses, emails, file paths or quoted words, at most 1,500 characters, and is deleted whatever the answer. Reset this phone deletes it and exports never hold it.
 
 ## Stats engine
 
@@ -505,6 +513,19 @@ All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days
 | Members on schedule | Count of visible members on schedule |
 | Most improved | Largest `minutesThisWeek - minutesLastWeek` among visible members |
 | Events attended | Count of `.in` keys for the member in `rsvp` |
+
+Reading stats (1.1, F15) live in `src/domain/readingStats.ts`, as pure functions too. They cover the last 12 weeks, except a book's story, which covers the read you are on.
+
+| Metric | Formula |
+| --- | --- |
+| Sitting | Timed sessions less than 10 minutes apart, joined; a typed session is a sitting of its own |
+| Minutes by weekday | Every session, on the day it ended; the busiest day needs 3 days read |
+| Minutes by hour | Timed sessions, spread back from when they ended; needs 3 |
+| When you read most | The fewest hours in a row, at most 4, that hold half the timed minutes |
+| Usual and longest sitting | Median (needs 3) and maximum of timed sittings |
+| Pages an hour by length | Median over timed sittings of 5 minutes or more: short under 20, medium 20 to 45, long over 45; each needs 3 |
+| This read | Sessions after the last finish. A stopped and resumed book is one read |
+| Finish range | What is left at the pace of the fastest and slowest of the last four 7-day blocks with reading, at least 2, widened to hold the 14-day pace. Pages past the current page don't count |
 
 Leaderboard (`ranking.ts`): input is a list of `{ address, name, value }`; sort by `value` descending, then `address` ascending; equal values share a rank number (1, 2, 2, 4).
 
@@ -570,4 +591,4 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 
 ## Out of scope
 
-Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, sending profile photos and other attachments (a photo stays on the phone; a lent book's cover is the one exception), server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.
+Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.

@@ -1,15 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  bookStory,
+  busiestHours,
+  depth,
+  rhythmDays,
+  rhythmHours,
+  storyAxis,
+} from '../../src/domain/readingStats';
+import { NO_NOTES } from '../../src/domain/sessionNotes';
+import {
+  demoBookUsed,
+  demoOriginal,
+  demoOriginals,
+  isDemoSession,
+  withoutDemoAnswers,
   demoCircles,
   demoLoans,
   demoLibrary,
+  demoStatsBook,
   demoMessaging,
   demoPeople,
 } from '../../src/domain/demo';
 import { filterPeople } from '../../src/domain/people';
 import type { Person } from '../../src/domain/people';
 import { toIsbn13 } from '../../src/domain/isbn';
-import { isValidRating } from '../../src/domain/library';
+import { isValidRating, readingTotals } from '../../src/domain/library';
+import { readingDays } from '../../src/domain/readingCalendar';
+import type { LibraryBook } from '../../src/domain/library';
 import { isFeeling } from '../../src/domain/sessionNotes';
 import {
   validateCircleBook,
@@ -260,5 +277,141 @@ describe('demoLoans', () => {
     expect(
       loans.find(l => l.role === 'borrower' && l.state === 'offered')?.bookId,
     ).toBe('');
+  });
+});
+
+test('Me’s calendar has a running streak, broken ones, and days with two books (1.1)', () => {
+  const all = [
+    ...demoCircles(NOW, ZONE).map(c => ({ id: c.input.title, of: c.sessions })),
+    ...demoLibrary(NOW).map(b => ({ id: b.title, of: b.sessions })),
+    { id: 'Jane Eyre', of: demoStatsBook(NOW, ZONE).sessions },
+  ].flatMap(({ id, of }) =>
+    of.map((s, i) => ({
+      ...s,
+      id: `${id}${i}`,
+      bookId: id,
+      source: 'timer' as const,
+      endedAt: s.endedAt ?? NOW,
+    })),
+  );
+  const { streak } = readingTotals(all, NOW, ZONE);
+  expect(streak).toBeGreaterThanOrEqual(5);
+  const days = [...readingDays(all, ZONE)];
+  expect(days.length).toBeGreaterThan(streak);
+  expect(days.some(([, day]) => day.books.length >= 2)).toBe(true);
+});
+
+describe('the book with a story (1.1)', () => {
+  const read = demoStatsBook(NOW, ZONE);
+  const sessions = read.sessions.map((s, i) => ({
+    ...s,
+    id: `s${i}`,
+    source: 'timer' as const,
+    notes: s.notes ?? NO_NOTES,
+  }));
+
+  test('its sessions follow on page by page and end in the past', () => {
+    sessions.forEach((s, i) => {
+      expect(s.startPage).toBe(i === 0 ? 0 : sessions[i - 1]!.endPage);
+      expect(s.endPage).toBeGreaterThan(s.startPage);
+      expect(s.endPage).toBeLessThan(read.totalPages);
+      expect(s.endedAt).toBeLessThan(NOW);
+      if (i > 0) expect(s.endedAt).toBeGreaterThan(sessions[i - 1]!.endedAt);
+      const { quotePage } = s.notes;
+      if (quotePage !== null) {
+        expect(quotePage).toBeGreaterThanOrEqual(s.startPage);
+        expect(quotePage).toBeLessThanOrEqual(s.endPage);
+      }
+    });
+  });
+
+  test('it fills every part of Reading stats', () => {
+    const d = depth(sessions, NOW, ZONE);
+    expect(d.usual).not.toBeNull();
+    expect(d.pace.every(p => p.pagesPerHour !== null)).toBe(true);
+    expect(rhythmDays(sessions, NOW, ZONE).busiest).not.toBeNull();
+    const hours = rhythmHours(sessions, NOW, ZONE);
+    expect(busiestHours(hours.minutes)).not.toBeNull();
+    // One runs past midnight.
+    expect(hours.minutes[0]).toBeGreaterThan(0);
+  });
+
+  test('its story has joined sittings, feelings, quotes and days to finish in', () => {
+    const book = {
+      status: 'reading' as const,
+      totalPages: read.totalPages,
+      pageFloor: 0,
+    };
+    const story = bookStory(book, sessions, [], NOW, ZONE)!;
+    expect(story.sittings.length).toBe(sessions.length - 1);
+    expect(story.sittings.some(s => s.feelings.length > 0)).toBe(true);
+    expect(story.sittings.some(s => s.quotes.length > 0)).toBe(true);
+    expect(
+      storyAxis(story.line, 'reading', story.finish, NOW, ZONE).band,
+    ).not.toBeNull();
+  });
+});
+
+describe('telling the demo’s books from the reader’s (1.1)', () => {
+  const hobbit = demoOriginal({
+    title: 'The Hobbit',
+    author: 'J. R. R. Tolkien',
+  })!;
+  const book = {
+    title: hobbit.title,
+    author: hobbit.author,
+    totalPages: hobbit.totalPages,
+    status: hobbit.status,
+    rating: hobbit.rating,
+    review: hobbit.review,
+    dnfReason: null,
+    stoppedPage: null,
+  } as LibraryBook;
+  const use = (change: object) =>
+    demoBookUsed({
+      book,
+      sessions: hobbit.sessions,
+      words: [],
+      reads: 0,
+      elsewhere: false,
+      ...change,
+    });
+
+  test('titles are known once each, and an untouched book is the demo’s', () => {
+    const titles = demoOriginals().map(o => o.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    expect(use({})).toBe(false);
+  });
+
+  test.each([
+    ['a rating', { book: { ...book, rating: 3 } }],
+    ['a review', { book: { ...book, review: 'Mine' } }],
+    ['a move', { book: { ...book, status: 'want' } }],
+    ['a page set', { book: { ...book, pageSet: 10 } }],
+    ['a new title', { book: { ...book, title: 'Hobbit' } }],
+    ['a session', { sessions: [{ startPage: 0, endPage: 5, minutes: 5 }] }],
+    ['a word', { words: [{ word: 'burglar', meaning: null }] }],
+    ['a second read', { reads: 1 }],
+    ['a place elsewhere', { elsewhere: true }],
+  ])('%s makes it the reader’s', (_what, change) => {
+    expect(use(change)).toBe(true);
+  });
+
+  test('a note written on a demo session makes the session the reader’s', () => {
+    const [session] = hobbit.sessions;
+    expect(isDemoSession(hobbit, session!)).toBe(true);
+    expect(
+      isDemoSession(hobbit, {
+        ...session!,
+        notes: { ...NO_NOTES, note: 'Mine' },
+      }),
+    ).toBe(false);
+  });
+
+  test('only the demo’s own answers are taken off', () => {
+    expect(withoutDemoAnswers({ ...book, rating: 3 })).toMatchObject({
+      rating: 3,
+      review: null,
+    });
   });
 });

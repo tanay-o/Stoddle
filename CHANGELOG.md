@@ -5,22 +5,47 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Paste a list** (Import a library): paste titles or ISBNs, one per line. Stoddle finds each book, and you choose a shelf for each one before adding them.
+- **Your shelf gets ready while you watch** (user's request): after an import, your own covers drift by with the time left. Once the covers on Shelf are in, you can open the app and the rest keep downloading, even after Stoddle was closed.
+- **Send feedback** (Settings → General): write to us by email, on Google Play (Android) or on GitHub. Each opens another app, and nothing goes until you send it there.
+- **Crash reports you choose to send.** If Stoddle closes unexpectedly, it asks once at the next launch. You see the whole report first, without addresses, file paths or quoted words, and it is deleted whatever you answer.
+- **A calendar of the days you read** (user's request): on your profile, with your streak beside the month. Tap a day to see what you read, and swipe for earlier months. Your current reads are under it, with how far you are in each.
+- **Any emoji as your picture** (user's request): tap + beside the ten in Picture and choose one from your keyboard. The ten are now drawn at one size. Friends on an older version see your initials.
+- **Remove the demo** (user's request): Settings has one button that adds the whole demo, with a bar showing how far it is, and then removes it. Demo books you've used stay, without the made-up reading. Under it, one button adds and removes Stoddle picks.
+- **Reading stats** (user's request): tap View more stats under the calendar on your profile to see which days and hours you read, your usual and longest sitting, and how fast you go in short, medium and long ones. It looks at the last 12 weeks. Hours and sittings come from sessions you timed.
+- **This book's story** (user's request): the book view draws the page you were on over time, with each sitting, how it felt and the quotes you kept. Tap or slide along it to see one. For a book you're reading, it says between which dates you may finish.
 - **Change Page…** (tester's report): a book's Edit menu now sets the page you're on, forward or back. Your logged sessions stay as they are.
 - **Log reading from any book** (user's request): the **Log reading** gem now shows in every book's view, not only for books on Reading now. Saving moves the book to Reading now, and the page says so first. A finished book asks whether you're reading it again: **Read Again** starts at page 0 and keeps your earlier dates and rating, and **Keep on Finished** saves only the session.
 - **History in the book view**: every session you logged for the book, at the foot of its page. Tap one to change or delete it.
+- **Merge a book that's on your shelf twice** (tester feedback): Shelf says so under Reading now. One book stays, with everything from both: sessions, dates, ratings, reviews, quotes, words and covers. Keep Both if they really are two books.
+- **Adding a book you already have** now opens your own copy instead of making a second one. If the page count differs, or it's another edition, Stoddle asks.
+- **Many quotes in one session** (user's request): on Log reading, type a quote and tap Enter or **Add quote**. It is kept with the book and the field is ready for the next one.
 - **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
 ### Changed
+- **Import a library is a short list** (user's request): tap Goodreads, StoryGraph, Another phone or Any other file for step-by-step help with getting your file and what comes across.
+- **Covers and page counts come by themselves after an import**, as Internet lookups allows. The covers on Shelf come first.
+- **The name on the open dial is easier to read** (user's request): it sits lower, just over the gems, and the mist slowly rises behind it.
+- **Dialogs at the bottom are easier to read** (user's request): a larger title and message, set apart from each other, with more room round them.
+- **Your profile has a new layout** (user's request): a smaller picture beside your name, and an edit button on it for your default profile, What others see and Friends.
+- **No profile photos** (user's decision): your picture is an emoji or your initials. If you had a photo, your profile goes back to one of those and the photo is deleted from the phone. You can still photograph a book's cover.
+- **Shelf is tidier** (user's request): each shelf's heading has a small coloured icon of its own, Reading now stands out as the main shelf with the others a little smaller under it, and it takes less room.
+- **The dial's label is clear of your thumb** (user's request): while you hold the dial, the name of what you're pointing at shows above all the gems. On a tab's own gem, such as Scan a book, it shows the tab's name too.
 - **The book scanner tells you what it sees**: a box under the camera says whether it is looking, can't read the barcode yet, has the ISBN, is finding your book, or what went wrong and what to do. The mist behind the dial takes the same colour. Tap to focus, turn on the light, and tap Type it in whenever you like. If Open Library can't be reached you can try again without scanning twice.
 - **New fonts** (1.1, user's request): all text is set in Vollkorn, a warm book serif, a little larger than before. The onboarding titles and the name under Log's logo are in Young Serif instead of blackletter.
-- The logo appears above "You're in." at the end of onboarding.
+- The logo appears in the centre of the page, above "You're in.", at the end of onboarding.
 
 ### Fixed
+- **Accents in files from older Windows programs** are read correctly when importing.
+- **The demo keeps your yearly goal**: adding it used to change the goal to 24.
+- **Reset this phone clears everything**: loans, and circle invites and join requests still waiting, used to stay after a reset.
+- **Locking the phone no longer stops the reading timer** (user's report): on the Log reading page, the timer keeps running when the phone locks, by itself or by you, however long it is. Stoddle used to ask the phone whether it had locked, and lost the time when the phone couldn't say. Leaving the page still pauses it until you're back.
 - **You can go back a page** (tester's report): one log that went too far used to hold the book at that page for good. When you log from an earlier page, Stoddle now asks whether to move your page back or leave it.
 - **Read It Again starts at page 0**, instead of the last page, where nothing more could be logged. The first read's sessions, dates and rating stay.
 - **Scanning a book with more than one barcode**: the scanner looks for the ISBN among every barcode in view and ignores the price and shop ones. It used to look only at the first.
 - **No usage metrics to Google on Android**: up to 1.0.0 the Android app read barcodes with Google's ML Kit, which comes with a part that sends Google metrics about how it is used. Stoddle now reads them with ZXing, which is open source and sends nothing, and ML Kit is gone. Scans and camera pictures were never part of the metrics, by Google's terms. iPhones never had it.
-- **A circle's book no longer appears on your shelf twice.** A book you type in, or start with "I'm reading this", uses your own copy when the ISBN, or the title and author, and the page count match. When only the page count differs, Stoddle asks if it's the book on your shelf. Copies already doubled are left as they are.
+- **A circle's book no longer appears on your shelf twice.** A book you type in, or start with "I'm reading this", uses your own copy when the ISBN, or the title and author, and the page count match. When only the page count differs, Stoddle asks if it's the book on your shelf. Copies already on your shelf twice can be merged: see Added.
+- **Sheets with a lot of text scroll** instead of running off the top of the screen at large text sizes.
 - A book on Finished isn't moved without asking: making a circle with it asks if you're reading it again, and your earlier dates and rating are kept.
 
 ## [1.0.0]: 2026-12-16 (build 36, beta 1)

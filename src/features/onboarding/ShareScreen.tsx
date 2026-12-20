@@ -46,7 +46,6 @@ export function ShareScreen({ navigation }: Props) {
       <ShareCardView
         card={shareCard(profile, [])}
         seed={draft.handle}
-        photo={draft.picture === 'photo' ? draft.photo : null}
       />
       {fields.length > 0 && (
         <Group footer="Your name, @handle and look are always shown.">

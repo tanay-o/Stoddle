@@ -4,20 +4,23 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { SETTINGS_INDEX } from '../../src/domain/settingsSearch';
 import { SettingsScreen } from '../../src/features/me/SettingsScreen';
+import { useAppearance } from '../../src/stores/appearance';
+import { useLibrary } from '../../src/stores/library';
 import { useIdentity } from '../../src/stores/identity';
 import { useSyncHealth } from '../../src/stores/syncHealth';
 
-jest.mock('../../src/stores/demo', () => ({
-  demoAdded: jest.fn(async () => false),
-  addDemoCircles: jest.fn(async () => {}),
-  demoMessagesAdded: jest.fn(async () => false),
-  addDemoMessages: jest.fn(async () => {}),
-  demoNotificationsAdded: jest.fn(async () => false),
-  addDemoNotifications: jest.fn(async () => true),
-}));
-jest.mock('../../src/stores/notifyPermission', () => ({
-  askToNotify: jest.fn(async () => {}),
-}));
+jest.mock('../../src/stores/demo', () => {
+  const { create } = require('zustand');
+  return {
+    useDemo: create(() => ({
+      phase: 'none',
+      progress: 0,
+      load: async () => {},
+    })),
+    addDemo: jest.fn(async () => {}),
+    removeDemo: jest.fn(async () => {}),
+  };
+});
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
@@ -35,7 +38,6 @@ beforeEach(() => {
     picture: 'initials',
     symbol: null,
     colour: null,
-    photo: null,
   } as never);
 });
 
@@ -105,30 +107,61 @@ test('every search result leads to a page the Me stack has', () => {
     expect(navigator).toContain(`name="${route}"`);
 });
 
-test('the demo can be added from any build', async () => {
+const { addDemo, removeDemo, useDemo } = jest.requireMock(
+  '../../src/stores/demo',
+);
+const phase = (next: string, progress = 0) =>
+  act(() => useDemo.setState({ phase: next, progress }));
+
+test('one button adds the demo, shows how far it is, then removes it, asking first', async () => {
+  useAppearance.setState({ internet: 'never' });
   await renderSettings();
-  expect(screen.getByText('Add demo circles and books')).toBeTruthy();
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  await press('Add the demo');
+  expect(addDemo).toHaveBeenCalledWith({ lookups: false });
+
+  await phase('adding', 0.45);
+  expect(screen.queryByText('Add the demo')).toBeNull();
+  expect(screen.getByText('45%')).toBeTruthy();
+  expect(
+    screen.getByRole('progressbar').props.accessibilityValue,
+  ).toMatchObject({ now: 45 });
+  // The picks wait their turn, below the bar.
+  expect(
+    screen.getByRole('button', { name: 'Add Stoddle picks' }),
+  ).toBeDisabled();
+
+  await phase('added');
+  expect(screen.queryByRole('progressbar')).toBeNull();
+  await press('Remove all demo things');
+  expect(removeDemo).not.toHaveBeenCalled();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Remove Demo' })),
+  );
+  expect(removeDemo).toHaveBeenCalled();
+  await phase('none');
 });
 
-test('shows Add demo messages when the demo is in but messages are not', async () => {
-  const demo = require('../../src/stores/demo');
-  demo.demoAdded.mockResolvedValueOnce(true);
+test('the picks button under it adds them, then removes the ones left', async () => {
+  const addPicks = jest.fn(async () => ({
+    added: 1,
+    already: 0,
+    missingCovers: 0,
+  }));
+  useLibrary.setState({ books: [], addPicks });
   await renderSettings();
-  expect(screen.queryByText('Add demo circles and books')).toBeNull();
-  await press('Add demo messages');
-  expect(demo.addDemoMessages).toHaveBeenCalled();
-});
-
-test('then Add demo notifications, which asks permission first', async () => {
-  const demo = require('../../src/stores/demo');
-  const { askToNotify } = require('../../src/stores/notifyPermission');
-  demo.demoAdded.mockResolvedValueOnce(true);
-  demo.demoMessagesAdded.mockResolvedValueOnce(true);
-  await renderSettings();
-  await press('Add demo notifications');
-  expect(askToNotify).toHaveBeenCalled();
-  expect(demo.addDemoNotifications).toHaveBeenCalled();
-  expect(screen.queryByText('Add demo notifications')).toBeNull();
+  await press('Add Stoddle picks');
+  expect(addPicks).not.toHaveBeenCalled();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Add Books' })),
+  );
+  expect(addPicks).toHaveBeenCalled();
+  await act(() =>
+    useLibrary.setState({ books: [{ id: 'p', pick: true } as never] }),
+  );
+  expect(screen.queryByText('Add Stoddle picks')).toBeNull();
+  expect(screen.getByText('Remove Stoddle picks')).toBeTruthy();
+  await act(() => useLibrary.setState({ books: [] }));
 });
 
 test("a row on top says what stands in sync's way, only while something does", async () => {

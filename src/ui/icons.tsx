@@ -179,6 +179,15 @@ export function CopyIcon(props: IconProps) {
   );
 }
 
+/** A ribbon bookmark: the books you want to read. */
+export function BookmarkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M6.5 4h11v16.5L12 16l-5.5 4.5z" />
+    </Icon>
+  );
+}
+
 export function CheckIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -402,6 +411,27 @@ export function PlayIcon(props: IconProps) {
   );
 }
 
+/** Email, on Send feedback (1.1). */
+export function MailIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5.5 5.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" />
+      <Path d="m4 7 8 6 8-6" />
+    </Icon>
+  );
+}
+
+/** The project's page for developers, on Send feedback (1.1). */
+export function CodeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="m8.5 7.5-5 4.5 5 4.5" />
+      <Path d="m15.5 7.5 5 4.5-5 4.5" />
+      <Path d="m13.5 5-3 14" />
+    </Icon>
+  );
+}
+
 /** The disc's hub while the timer runs, and the nav dial while a session waits (1.0.0). */
 export function PauseIcon(props: IconProps) {
   return (
@@ -445,6 +475,17 @@ export function VibrateIcon(props: IconProps) {
 }
 
 /** Help: a question mark in a circle. */
+/** An i in a ring: what this is and how it works. */
+export function InfoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M12 11v5.5" />
+      <Path d="M12 7.6v.1" />
+    </Icon>
+  );
+}
+
 export function HelpIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -20,6 +20,7 @@ export const WHAT_LEAVES = [
   "With Visible nearby on: phones in range that don't know you get one profile's name, emoji and colour.",
   "To Open Library, only if you allow lookups: a book's ISBN, or its title and author, and Open Library's numbers for it, to get its details and covers.",
   "Search the web and Source code hand a word or this app's page to your browser only when you tap them. Export saves a file where you choose.",
+  'Send feedback and a crash report open another app, such as your mail, only when you tap them. Nothing goes until you send it there.',
   'The app sends no analytics, and keeps its data out of cloud backups and device transfers.',
 ];
 

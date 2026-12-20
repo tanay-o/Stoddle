@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A photo picked from the photo library or taken with the camera, cropped and saved as a small
- * JPEG data URI: the profile photo (a circle, kept on this phone), a book's own cover (0.11.0,
- * portrait, for a book whose ISBN found none) or a circle's background (0.11.0, landscape).
+ * JPEG data URI: a book's own cover (0.11.0, portrait, for a book whose ISBN found none) or a circle's
+ * background (0.11.0, landscape). Never a profile picture (1.1).
  */
 import ImagePicker from 'react-native-image-crop-picker';
 
 export type PhotoSource = 'library' | 'camera';
 
-/** About 256 × 256: sharp on Me's large avatar, a few tens of kilobytes. */
-export const PHOTO_SIZE = 256;
-
 /** What the photo is for: the shape it is cropped to and how large it is kept. */
-export type PhotoShape = 'avatar' | 'cover' | 'background';
+export type PhotoShape = 'cover' | 'background';
 
 /**
  * Width and height kept for each shape. A cover matches Open Library's large covers; a background
@@ -22,7 +19,6 @@ export const PHOTO_SHAPES: Record<
   PhotoShape,
   { width: number; height: number }
 > = {
-  avatar: { width: PHOTO_SIZE, height: PHOTO_SIZE },
   cover: { width: 600, height: 900 },
   background: { width: 1000, height: 640 },
 };
@@ -45,7 +41,6 @@ function optionsFor(shape: PhotoShape) {
     ...BASE,
     width,
     height,
-    cropperCircleOverlay: shape === 'avatar',
     compressImageMaxWidth: width,
     compressImageMaxHeight: height,
   };
@@ -66,13 +61,13 @@ export function photoErrorCode(
 }
 
 /**
- * Opens the library or the camera, then the crop for `shape` (a circle for the profile photo).
+ * Opens the library or the camera, then the crop for `shape`.
  * Resolves to the photo as a JPEG data URI, or null when the person cancels. Other failures (a
  * permission refused) reject.
  */
 export async function choosePhoto(
   source: PhotoSource,
-  shape: PhotoShape = 'avatar',
+  shape: PhotoShape,
 ): Promise<string | null> {
   const options = optionsFor(shape);
   try {

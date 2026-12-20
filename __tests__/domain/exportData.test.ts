@@ -541,7 +541,6 @@ describe('restoring', () => {
       favourites: [],
       shares: {} as never,
       createdAt: 1,
-      photo: null,
     });
     const data = exported({
       profiles: [
@@ -567,6 +566,31 @@ describe('restoring', () => {
   });
 });
 
+test('a file from before 1.1 with a profile photo restores without it (1.1)', () => {
+  const file = JSON.parse(
+    JSON.stringify(toAppExport(input({}), NOW, '1.0.0')),
+  );
+  const old = (id: string, symbol: string | null) => ({
+    id,
+    label: id,
+    name: 'Reader',
+    handle: id,
+    picture: 'photo',
+    symbol,
+    colour: 'oxblood',
+    createdAt: 1,
+    photo: 'data:image/jpeg;base64,AAAA',
+  });
+  file.profiles = [old('p1', 'moon'), old('p2', null)];
+  const read = readAppExport(JSON.stringify(file));
+  if (!read.ok) throw new Error(read.error);
+  expect(read.data.profiles.map(p => p.picture)).toEqual([
+    'symbol',
+    'initials',
+  ]);
+  expect(JSON.stringify(read.data.profiles)).not.toContain('AAAA');
+});
+
 describe('which profile is main after a restore', () => {
   const old = (id: string, over: object = {}) => ({
     id,
@@ -585,7 +609,6 @@ describe('which profile is main after a restore', () => {
     favourites: [],
     shares: {} as never,
     createdAt: 1,
-    photo: null,
     ...over,
   });
   /** The profile setup made after a reset: the same words as the old one, nothing using it. */

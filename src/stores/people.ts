@@ -117,7 +117,7 @@ export async function noteNear(
 
 /**
  * A demo phone seen nearby: written down even when phones nearby are not remembered or one was
- * just written, since the demo is asked for and Reset this phone takes it away again.
+ * just written, since the demo is asked for and `removeDemo` takes it away again.
  */
 export async function noteDemoNear(address: string, at: number): Promise<void> {
   if (isMe(address)) return;

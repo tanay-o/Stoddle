@@ -66,7 +66,7 @@ import {
 import type { ImportContext, ImportedBook } from '../domain/importCsv';
 import { choosePicks, pickKey, planPicks, spreadPicks } from '../domain/picks';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
-import { coverOrder, coverPaused } from '../domain/coverStatus';
+import { coverOrder, coverPaused, shownOnShelf } from '../domain/coverStatus';
 import type { CoverOutcome } from '../domain/coverStatus';
 import { reachedGoal } from '../domain/celebrations';
 import { listCircleCovers } from '../data/circleCovers';
@@ -177,7 +177,11 @@ interface LibraryState {
    * front of the cover run. The same after its Open Library ID changed (2026-12-16); `byWork`
    * then finds the new cover by the work, not by an ISBN that didn't change.
    */
-  isbnChanged(id: string, replaceCover: boolean, byWork?: boolean): Promise<void>;
+  isbnChanged(
+    id: string,
+    replaceCover: boolean,
+    byWork?: boolean,
+  ): Promise<void>;
   /** Sets a book's page count, for one that came without it. */
   setPages(id: string, totalPages: number): Promise<void>;
   /**
@@ -266,14 +270,20 @@ interface LibraryState {
    */
   missingDetails(): LibraryBook[];
   /**
-   * Looks each of `missingDetails` up by its ISBN, one at a time, and fills only a page count of
-   * 0, a missing cover, an `ISBN 978…` placeholder title and an empty author. Call only once the user has agreed. It waits while the app is in the
-   * background, and stops at the first lookup that shows Open Library can't be reached or is
-   * busy: `left` books weren't tried, and calling it again goes on with them (2026-12-14).
+   * Looks each of `missingDetails` up by its ISBN, in the order covers are looked for, and fills
+   * only a page count of 0, a missing cover, an `ISBN 978…` placeholder title and an empty author.
+   * Call only once the user has agreed. It waits while the app is in the background, and stops at
+   * the first lookup that shows Open Library can't be reached or is busy: `left` books weren't
+   * tried, and calling it again goes on with them (2026-12-14). `only` leaves other books out.
    */
-  fillDetails(
-    onProgress?: (done: number, total: number) => void,
-  ): Promise<FillResult>;
+  fillDetails(only?: (book: LibraryBook) => boolean): Promise<FillResult>;
+  /**
+   * Starts getting what an import lacks (1.1): covers for every book, Shelf's first and `first`
+   * before those, and with `details` (the reader agreed) the titles and page counts of books with
+   * an ISBN. Off screen, offline and busy are the cover run's (`sweepCovers`); what is left goes
+   * on at the next launch, without asking again.
+   */
+  startImport(first: readonly string[], details: boolean): Promise<void>;
   /**
    * Starts reading a circle's book: links `bookId` from the library to it, or adds the circle's
    * book to the library first. Your sessions of it go to the circle from then on. It moves to
@@ -324,6 +334,65 @@ export const KV_COVER_MISSES = 'covers.notFound';
  * (`coverPaused`), across launches. Read from kv at the first cover run.
  */
 const coverMisses = new Map<string, number>();
+
+/** Where the books an import may still get details for are kept (1.1). */
+export const KV_IMPORT_DETAILS = 'import.details';
+/**
+ * Books the reader agreed to look up when importing, until each has been asked about: the cover
+ * run asks for them, Shelf's first, also after the app was closed.
+ */
+const importDetails = new Set<string>();
+let importDetailsLoaded: Promise<void> | null = null;
+/** Of the books Shelf shows, the ones whose covers drift across an import's page: they go first. */
+let importFirst: ReadonlySet<string> = new Set();
+
+function loadImportDetails(): Promise<void> {
+  importDetailsLoaded ??= (async () => {
+    const raw = await kvGet(await db(), KV_IMPORT_DETAILS);
+    for (const id of raw ? (JSON.parse(raw) as string[]) : [])
+      importDetails.add(id);
+  })().catch(error => {
+    console.warn('[import]', error);
+  });
+  return importDetailsLoaded;
+}
+
+async function saveImportDetails(): Promise<void> {
+  await kvSet(
+    await db(),
+    KV_IMPORT_DETAILS,
+    JSON.stringify([...importDetails]),
+  ).catch(error => console.warn('[import]', error));
+}
+
+/** Forgets what an import still had to get: Reset this phone, and tests. */
+export function forgetImport(): void {
+  importDetails.clear();
+  importDetailsLoaded = null;
+  importFirst = new Set();
+}
+
+/** Asks for the details an import may still get, of `only` these books. */
+async function fillImport(only: (book: LibraryBook) => boolean): Promise<void> {
+  await loadImportDetails();
+  if (importDetails.size === 0) return;
+  const wanted = (book: LibraryBook) =>
+    importDetails.has(book.id) && only(book);
+  await useLibrary
+    .getState()
+    .fillDetails(wanted)
+    .catch(error => console.warn('[import]', error));
+  // Those no longer missing anything, or gone, need no asking.
+  const missing = new Set(
+    useLibrary
+      .getState()
+      .missingDetails()
+      .map(book => book.id),
+  );
+  for (const id of importDetails)
+    if (!missing.has(id)) importDetails.delete(id);
+  await saveImportDetails();
+}
 let missesLoaded: Promise<void> | null = null;
 /** What the import fill did: books filled, lookups that failed, and books left for later. */
 export interface FillResult {
@@ -444,7 +513,7 @@ export async function sweepCovers(): Promise<void> {
   )
     return;
   await useLibrary.getState().fetchMissingCovers();
-  if (unreachableLeft()) scheduleCoverRetry();
+  if (unreachableLeft() || importDetails.size > 0) scheduleCoverRetry();
   else stopCoverRetries();
   for (const fn of afterSweep) fn();
 }
@@ -566,13 +635,18 @@ async function findCover(book: LibraryBook): Promise<string | null> {
  * fetched by its cover id, which has no limit. Returns how many it kept; the rest go the usual
  * way, book by book.
  */
-async function coversByBatch(books: readonly LibraryBook[]): Promise<number> {
+async function coversByBatch(
+  books: readonly LibraryBook[],
+  held: () => boolean,
+): Promise<number> {
   const isbnOf = (book: LibraryBook) => book.isbn ?? isbnOfImport(book);
   const withIsbn = books.filter(
     book => pickCoverId(book) === undefined && isbnOf(book) !== null,
   );
   let fetched = 0;
   for (let i = 0; i < withIsbn.length; i += ISBN_BATCH_SIZE) {
+    if (!lookupsOn()) break;
+    if (!held()) await untilActive();
     const batch = withIsbn.slice(i, i + ISBN_BATCH_SIZE);
     let found;
     try {
@@ -609,11 +683,19 @@ function coverQueue(now: number): LibraryBook[] {
     books.filter(
       book => !covers[book.id] && !coverPaused(coverMisses.get(book.id), now),
     ),
+    importFirst,
   );
   const again = (book: LibraryBook) => TRIED_AGAIN.has(coverOutcomes[book.id]);
   return [...queue.filter(b => !again(b)), ...queue.filter(again)];
 }
 
+/** Whether Settings still allows lookups: Never ends a run under way, too. */
+const lookupsOn = () => coversAllowed(useAppearance.getState().internet);
+
+/**
+ * The run goes in two parts (1.1): the books Shelf shows, then every other. In each, an import's
+ * details come first, since they bring the covers of books with an ISBN along.
+ */
 async function runCovers(): Promise<{ fetched: number; missing: number }> {
   await loadMisses();
   let fetched = 0;
@@ -623,20 +705,36 @@ async function runCovers(): Promise<{ fetched: number; missing: number }> {
   const done = new Set<string>();
   /** Books in a row too slow or out of reach. */
   let failedInRow = 0;
+  /** How many of the two parts have begun. */
+  let part = 0;
   const progress = trackProgress('covers');
   try {
-    // An import's fill gets the same covers: asking twice would only make Open Library busy.
-    if (fillRun) await fillRun.catch(() => undefined);
-    fetched += await coversByBatch(coverQueue(Date.now()));
+    // Up from the start, so Android keeps the app going between the details and the covers.
+    progress.step(0, coverQueue(Date.now()).length);
     for (;;) {
+      if (!lookupsOn()) break;
       // An import's fill gets the same covers: asking twice would only make Open Library busy.
       if (fillRun) await fillRun.catch(() => undefined);
       if (epoch !== coverEpoch) {
         epoch = coverEpoch;
         done.clear();
+        part = 0;
       }
       const queue = coverQueue(Date.now()).filter(b => !done.has(b.id));
       const book = queue[0];
+      const shelf = new Set(
+        shownOnShelf(useLibrary.getState().books).map(b => b.id),
+      );
+      if (part === 0 || (part === 1 && !(book && shelf.has(book.id)))) {
+        const inPart = (b: LibraryBook) => part === 2 || shelf.has(b.id);
+        part++;
+        await fillImport(inPart);
+        fetched += await coversByBatch(
+          coverQueue(Date.now()).filter(b => !done.has(b.id) && inPart(b)),
+          progress.held,
+        );
+        continue;
+      }
       if (!book) break;
       // Its cover waits on the ISBN covers limit, and the search found none: not again yet.
       if (
@@ -694,9 +792,12 @@ async function runCovers(): Promise<{ fetched: number; missing: number }> {
  * shows it and keeps it going off screen (2026-12-16); on iOS it waits while the app is off screen.
  */
 async function fillAll(
-  onProgress?: (done: number, total: number) => void,
+  only: (book: LibraryBook) => boolean = () => true,
 ): Promise<FillResult> {
-  const todo = useLibrary.getState().missingDetails();
+  const todo = coverOrder(
+    useLibrary.getState().missingDetails().filter(only),
+    importFirst,
+  );
   let filled = 0;
   let failed = 0;
   const database = await db();
@@ -709,6 +810,7 @@ async function fillAll(
       // Backgrounded, iOS suspends the app and every lookup would time out: wait instead. On
       // Android the progress notification keeps it going.
       if (!progress.held()) await untilActive();
+      if (!lookupsOn()) return { filled, failed, left: todo.length - start };
       let found;
       try {
         found = await bookLookup().findMany(
@@ -727,7 +829,6 @@ async function fillAll(
           };
         }
         failed += batch.length;
-        onProgress?.(start + batch.length, todo.length);
         continue;
       }
       for (const wanted of batch) {
@@ -763,7 +864,8 @@ async function fillAll(
         }
         if (changed) filled++;
       }
-      onProgress?.(start + batch.length, todo.length);
+      // Asked about: a page count Open Library lacks isn't asked for again by this import.
+      for (const book of batch) importDetails.delete(book.id);
       await useLibrary.getState().refresh();
     }
     await useLibrary.getState().refresh();
@@ -851,7 +953,10 @@ export async function dressBindings(): Promise<number> {
 }
 
 /** Keeps a found cover unless the book is gone or already wears one; true when it was kept. */
-async function keepFoundCover(id: string, image: string): Promise<boolean> {
+export async function keepFoundCover(
+  id: string,
+  image: string,
+): Promise<boolean> {
   const state = useLibrary.getState();
   if (!state.books.some(b => b.id === id) || state.covers[id]) return false;
   await putCover(await db(), id, image);
@@ -973,25 +1078,17 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     await wearKeptCovers(database).catch(error =>
       console.warn('[covers]', error),
     );
-    const [
-      books,
-      sessions,
-      links,
-      reads,
-      covers,
-      details,
-      saved,
-      goal,
-    ] = await Promise.all([
-      listBooks(database),
-      listSessions(database),
-      listLinks(database),
-      listReads(database),
-      listCovers(database),
-      listDetails(database),
-      kvGet(database, KV_LIBRARY_SELECTED),
-      kvGet(database, KV_READING_GOAL),
-    ]);
+    const [books, sessions, links, reads, covers, details, saved, goal] =
+      await Promise.all([
+        listBooks(database),
+        listSessions(database),
+        listLinks(database),
+        listReads(database),
+        listCovers(database),
+        listDetails(database),
+        kvGet(database, KV_LIBRARY_SELECTED),
+        kvGet(database, KV_READING_GOAL),
+      ]);
     set(state => ({
       books,
       sessions,
@@ -1078,7 +1175,9 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     // A new ISBN may be another work: the old ID goes, and the next lookup finds the new one,
     // unless the reader typed an ID too (2026-12-16).
     const edited =
-      result.book.isbn !== book.isbn && changes.olWork === undefined && book.olWork
+      result.book.isbn !== book.isbn &&
+      changes.olWork === undefined &&
+      book.olWork
         ? { ...result.book, olWork: null }
         : result.book;
     const database = await db();
@@ -1286,7 +1385,6 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     return retryCovers();
   },
 
-
   async removePicks() {
     const removed = await removePickRows(await db());
     await get().refresh();
@@ -1305,8 +1403,20 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     );
   },
 
-  fillDetails(onProgress) {
-    const run = fillAll(onProgress);
+  async startImport(first, details) {
+    importFirst = new Set(first);
+    if (details) {
+      await loadImportDetails();
+      for (const book of get().missingDetails()) importDetails.add(book.id);
+      await saveImportDetails();
+    }
+    // A run already going starts over with Shelf's books.
+    coverEpoch++;
+    await sweepCovers();
+  },
+
+  fillDetails(only) {
+    const run = fillAll(only);
     fillRun = run;
     return run.finally(() => {
       if (fillRun === run) fillRun = null;
@@ -1451,6 +1561,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
 
   forget() {
     set(EMPTY);
+    forgetImport();
     useUnlocks.getState().reset();
   },
 }));

@@ -13,6 +13,8 @@ as its first argument; stores pass `services().db`.
 - `kv.ts`: small settings as key/value.
 - `library.ts`: books, sessions, reads, covers, details, links to circle books. `deleteBook` removes
   everything that belongs to a book (add new per-book tables there too).
+  `mergeBooks` (1.1) moves every row of one copy to another: a new table with a library `book_id`
+  must be added to it and to `deleteBook` (a test fails until it is).
 - `lists.ts`: your own lists (`lists`, `list_books`).
 - `messages.ts`: circle chat rows and SDK delivery statuses (`outbound_ids`).
 - `direct.ts`: direct messages (rows of `messages` with `peer` set and an empty `room_id`),
@@ -47,7 +49,8 @@ as its first argument; stores pass `services().db`.
   ISBN, which then rests 5 minutes while the search goes on).
 - `coverColours.ts`, `pickCsv.ts`: reading a cover's colours; picking files to import (any file,
   several at once, since 2026-12-15; `pickImportText` reads one file for onboarding's restore).
-  `readImportFile.ts` turns a file's bytes into text (UTF-8 or UTF-16), Excel sheets (unzipped
+  `readImportFile.ts` turns a file's bytes into text (UTF-8, UTF-16 or, since 1.1,
+  Windows-1252), Excel sheets (unzipped
   with `fflate`), or unreadable.
 - `exportData.ts` (0.16.0): gathers everything an export holds, saves it through the system's Save
   dialog (via `native/exportFile.ts`, a cache file that is removed after), and writes a planned

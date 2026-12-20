@@ -69,6 +69,26 @@ test('wipeDb empties everything but keeps the schema', async () => {
   expect((await db.execute('SELECT address FROM friends')).rows).toHaveLength(0);
 });
 
+test('wipeDb leaves no row in any table there is', async () => {
+  const db = await migratedMemoryDb();
+  const { rows } = await db.execute(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+  );
+  const tables = rows.map(row => String(row.name));
+  for (const table of tables) {
+    const columns = (await db.execute(`PRAGMA table_info(${table})`)).rows;
+    await db.execute(
+      `INSERT INTO ${table} (${columns.map(c => c.name).join(', ')})
+       VALUES (${columns.map(() => '1').join(', ')})`,
+    );
+  }
+  await wipeDb(db);
+  const left: string[] = [];
+  for (const table of tables)
+    if ((await db.execute(`SELECT 1 FROM ${table}`)).rows.length > 0) left.push(table);
+  expect(left).toEqual([]);
+});
+
 test('migration 012 adds the Bloom ledger and the profile fields on people', async () => {
   const db = await migratedMemoryDb();
   const tables = await db.execute("SELECT name FROM sqlite_master WHERE type = 'table'");

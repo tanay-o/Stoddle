@@ -64,7 +64,6 @@ beforeEach(async () => {
     picture: 'initials',
     symbol: null,
     colour: null,
-    photo: null,
   });
   await fake.start();
 });

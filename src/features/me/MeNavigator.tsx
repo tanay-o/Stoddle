@@ -22,6 +22,7 @@ import { BloomScreen } from './BloomScreen';
 import { BloomListScreen } from './bloom/BloomListScreen';
 import { BLOOM_OPTIONS, bloomListOptions } from './bloom/bloomOptions';
 import type { BloomParams } from './bloom/bloomOptions';
+import { CrashReportScreen } from './CrashReportScreen';
 import { DebugScreen } from './DebugScreen';
 import { DialScreen } from './DialScreen';
 import { FriendsScreen } from './FriendsScreen';
@@ -33,9 +34,12 @@ import { HelpScreen } from './HelpScreen';
 import { ProfileEditScreen } from './ProfileEditScreen';
 import { ProfilesScreen } from './ProfilesScreen';
 import { ReviewScreen } from './ReviewScreen';
+import { SendFeedbackScreen } from './SendFeedbackScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { WhatOthersSeeScreen } from './WhatOthersSeeScreen';
 import { ImportScreen } from '../log/ImportScreen';
+import { PastedBooksScreen } from '../log/PastedBooksScreen';
+import { PasteListScreen } from '../log/PasteListScreen';
 import { ExportScreen } from './ExportScreen';
 
 export type MeParams = BloomParams & {
@@ -48,6 +52,8 @@ export type MeParams = BloomParams & {
   General: undefined;
   AboutApp: undefined;
   Storage: undefined;
+  SendFeedback: undefined;
+  CrashReport: undefined;
   OpeningTab: undefined;
   Reset: undefined;
   ReadingSettings: undefined;
@@ -60,6 +66,9 @@ export type MeParams = BloomParams & {
   Privacy: undefined;
   Help: undefined;
   Import: undefined;
+  /** Import a library's Paste a list (1.1), and the books found for it. */
+  PasteList: undefined;
+  PastedBooks: undefined;
   Export: undefined;
   Dial: undefined;
   Debug: undefined;
@@ -147,6 +156,16 @@ export function MeNavigator() {
         options={{ title: 'Storage' }}
       />
       <Stack.Screen
+        name="SendFeedback"
+        component={SendFeedbackScreen}
+        options={{ title: 'Send feedback' }}
+      />
+      <Stack.Screen
+        name="CrashReport"
+        component={CrashReportScreen}
+        options={{ title: 'Crash report' }}
+      />
+      <Stack.Screen
         name="OpeningTab"
         component={OpeningTabScreen}
         options={{ title: 'Opening tab' }}
@@ -201,10 +220,20 @@ export function MeNavigator() {
         component={HelpScreen}
         options={{ title: 'Help' }}
       />
+      <Stack.Screen name="Import" options={{ title: 'Import a library' }}>
+        {({ navigation }) => (
+          <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="PasteList" options={{ title: 'Paste a list' }}>
+        {({ navigation }) => (
+          <PasteListScreen onFound={() => navigation.navigate('PastedBooks')} />
+        )}
+      </Stack.Screen>
       <Stack.Screen
-        name="Import"
-        component={ImportScreen}
-        options={{ title: 'Import a library' }}
+        name="PastedBooks"
+        component={PastedBooksScreen}
+        options={{ title: 'Your list' }}
       />
       <Stack.Screen
         name="Export"

@@ -25,12 +25,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import type { Rect } from '../domain/coverFlight';
 import { motionTiming } from './motion';
-import { makeStyles, radius, spacing } from './theme';
+import { makeStyles, radius, sizes, spacing } from './theme';
 
 export function GrowSheet({
   visible,
   from,
   title,
+  done = false,
   onClose,
   onClosed,
   children,
@@ -39,6 +40,8 @@ export function GrowSheet({
   /** Where it grows from, in the window; null grows from the bottom middle. */
   from: Rect | null;
   title: string;
+  /** A Done button at the right of the title, for a sheet you change things in. */
+  done?: boolean;
   onClose: () => void;
   /** Runs after the closing animation finishes and the Modal unmounts. */
   onClosed?: () => void;
@@ -132,7 +135,19 @@ export function GrowSheet({
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <ScrollView contentContainerStyle={styles.content}>
+        {done && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onClose}
+            style={styles.done}
+          >
+            <Text style={styles.doneText}>Done</Text>
+          </Pressable>
+        )}
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
           {children}
         </ScrollView>
       </Animated.View>
@@ -164,5 +179,15 @@ const useStyles = makeStyles((colors, type) => ({
     textAlign: 'center',
     paddingVertical: spacing.sm,
   },
+  // Over the title's line, clear of the grabber.
+  done: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: 0,
+    minHeight: sizes.minTap,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+  },
+  doneText: { ...type.headline, color: colors.buckram },
   content: { padding: spacing.md, gap: spacing.lg },
 }));

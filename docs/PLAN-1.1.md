@@ -47,6 +47,8 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 7 Stats | `feat/reading-stats` | 3 (quotes on the book's story) | `BookScreen.tsx`, `library.ts` |
 | 8 Profile | `feat/profile-1.1` | 7 | `MeScreen.tsx`, migration 032 |
 | 8b Smaller Android code (R8) | `chore/android-r8` | 0 | `android/app/build.gradle`, `proguard-rules.pro` |
+| 8c Send feedback | `feat/send-feedback` | built 2026-12-19 | `index.js`, `MeNavigator.tsx`, `settingsSearch.ts`, `CLAUDE.md`, `PRIVACY.md` |
+| 8d Dial label | `feat/dial-label` | built 2026-12-19 | `NavDial.tsx`, `DialMist.tsx`, `mistShader.ts` |
 | 9 Demo and release | `chore/demo-1.1` | all | `demo.ts`, `CLAUDE.md` |
 
 - Steps 1, 2, 4 and the samples in step 6 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
@@ -67,7 +69,7 @@ Done with this file: the plan, and F11 to F16 in `docs/SPEC.md`.
 - Duplicates already on testers' shelves are left alone; nothing is merged silently.
 
 ### 1b. Members suggest a book
-A member suggests a book for the circle, and it joins once an admin confirms. Add it to the spec as F17, with its collections, when it is built. It is a mesh feature: read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
+A member suggests a book for the circle, and it joins once an admin confirms. Add it to the spec as F18 (F17 is Send feedback), with its collections, when it is built. It is a mesh feature: read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
 - **Data** (`src/domain/bookSuggestions.ts`, tested): the member writes `{ book, at }` to the `suggested` collection of their own `p.<address>` doc, under a ULID, as `shareWithCircle` does. `book` holds the title, author, ISBN, pages and dates. Bad or oversized entries are ignored. No migration.
 - **Confirming** adds the circle book under the suggestion's own id, so two admins confirming apart add it once. **Declining** writes the id to a `declined` collection in the `room` doc, which only admins write. An added book beats a decline.
 - **Suggesting:** members who aren't admins get **Suggest a book** where admins have Add a book: the same form, with From your shelf, the dates and a **Suggest** button. They can withdraw it while it waits.
@@ -111,7 +113,7 @@ A member suggests a book for the circle, and it joins once an admin confirms. Ad
 - **The photo** goes in the module's own cache folder. Native code deletes it when reading ends, also on failure, and empties the folder each time the scanner opens.
 - **The screen opens over the current one**, as Log reading does, because Log reading isn't a navigation screen.
 - **Page number:** suggested from the top or bottom edge (`src/domain/pageText.ts`, tested); you confirm or correct it.
-- **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (031), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together.
+- **Quotes:** tap the lines to keep, then edit before saving. New table `book_quotes` (031), because a quote can only live on a reading session today. `savedQuotes` shows both kinds together, and `bookStory` (`src/domain/readingStats.ts`, step 7) should mark both.
 - **Words:** tap a word to look it up and save it to `book_words`.
 - **Total pages:** scan the last numbered page to fill in a missing count, after you confirm. Never below a page already logged.
 - **Where:** camera buttons in Log reading (page, Quotes, Words), the book view's Words and Quotes, and Edit book's Pages. Books not marked owned offer **Mark as Owned** first.
@@ -120,6 +122,8 @@ A member suggests a book for the circle, and it joins once an admin confirms. Ad
 In `BookScreen.tsx` the Log reading gem shows only for books on Reading now. Show it on every pile. Saving moves a book that isn't being read to Reading now, after saying so; a finished book asks whether it's a re-read, so its dates and rating are kept.
 
 ### 5. Imports
+**Part 1 is built (2026-12-20)** on `feat/imports-1.1`: the list and its steps, Paste a list with a shelf for each book, Shelf's covers first with the time left, and accents from older Windows files. Fable and Apple Books are hidden (user's decision). **Part 2 waits for real files:** Readwise, LibraryThing, Libby, Kindle, and highlights as quotes. `docs/DEVIATIONS.md` has the details.
+
 - `ImportScreen` becomes a list of sources, each row with an (i) that opens its steps and what comes across in a sheet (move `IMPORT_GUIDE` there). One **Choose files** button stays.
 
 | Source | What's possible |
@@ -141,6 +145,7 @@ In `BookScreen.tsx` the Log reading gem shows only for books on Reading now. Sho
 - `DoneScreen`: the Stoddle logo above "You're in.", fading in with it, using the tinted `logo.png` from Welcome.
 
 ### 7. Stats
+**Built on `feat/reading-stats`** (phone checks pending). What differs from this step is under "Reading stats" in `docs/DEVIATIONS.md`.
 Inspired by Readwise Books (words, pace, depth, immersion, sessions), with our own plain definitions. Pure functions in `src/domain/readingStats.ts`; all from sessions already on the phone; nothing new is shared with circles. Untouched Stoddle picks never count. Too little data says "Not enough yet".
 
 | Stat | Definition |
@@ -155,6 +160,8 @@ Inspired by Readwise Books (words, pace, depth, immersion, sessions), with our o
 - Charts use theme colours and `react-native-svg`, and each has a spoken summary.
 
 ### 8. Profile
+**Built on `feat/profile-1.1`** (phone checks pending), to the design approved on 2026-12-19. What differs from this step is under "Me, laid out again" and "Any emoji can be your picture" in `docs/DEVIATIONS.md`.
+
 Rebuild `MeScreen.tsx` in this order:
 1. Picture at 72 pt (now 120), name, About, Bloom
 2. Stats: books, finished this year, reading now; tap for Reading stats
@@ -173,9 +180,70 @@ Rebuild `MeScreen.tsx` in this order:
 - **Checks:** R8 can break code that only release builds run, and Jest can't see it. Install a release build on an Android phone and go through launch, the database, scanning, notifications, Look up, import and export, then a two-phone mesh check. Steps that add native code later (3) repeat this for their part.
 - **Done when** Play Console shows every category at 25% or more for the uploaded bundle. Only the user can check this.
 
+### 8c. Send feedback
+**Built 2026-12-19 on `feat/send-feedback`**, after the user approved the mock-up. Testers have no way to write to us from the app. Settings → Feedback is about haptics, and Report is for reporting a person.
+
+**What the reader sees:** a **Send feedback** page under Settings → General, also found by Settings search ("feedback", "bug", "problem", "crash", "contact").
+1. **Google Play** (Android only): "Private during the test". Opens Stoddle's page in the Play Store. During the closed test, what testers write there is private. Once the app is public, reviews are public and the line under the row says so.
+2. **Email**: opens a draft to `feedback@getdankat.com` (`FEEDBACK_EMAIL` in `src/config.ts`) in the reader's mail app with the app version and build, phone model and system version at the foot. With no mail app, an alert shows the address, with **Copy**.
+3. **GitHub**: opens the repository's issues page. "Public, needs a GitHub account."
+
+iPhone shows Email and GitHub. TestFlight already has its own feedback for testers, with screenshots.
+
+**After a crash:** the next launch asks once, "Stoddle closed unexpectedly. Send a report?", with **See Report** and **Not Now**. It waits until onboarding, the launch animation and any walkthrough are over. See Report shows the exact text; **Email** there opens it as a draft. Either answer deletes the saved report.
+
+**How**
+- `src/domain/feedback.ts`: pure functions for the draft, the crash text and its cleaning. Share the `mailto:` building with `src/domain/report.ts`.
+- `src/stores/crashReport.ts`: a handler set in `index.js` with `ErrorUtils.setGlobalHandler`, release builds only. For a fatal error it saves one report on the phone, then always calls the handler that was there before, so the app still crashes as usual and Android vitals still counts it. The save must finish before the app closes: use op-sqlite's `executeSync` on `kv`. A failed save is ignored.
+- The report holds the error's type, message and stack, the time, and the app and system versions. Cleaning removes `off1…` addresses, email addresses, file paths and quoted text, since a message can hold a book's title or a name. Limit the stack to about 1,500 characters: long `mailto:` links fail in some mail apps.
+- Release stacks are only positions in the bundle. Add a step to `docs/RELEASING.md` to keep each build's Hermes source map, outside git, so they can be read.
+- Reset this phone deletes the saved report. Exports never hold it.
+
+**Limits:** this catches errors in our JavaScript. Crashes in native code, such as the mesh SDK or Skia, and freezes aren't caught; Android vitals and TestFlight cover those.
+
+**Not used**
+- *Google's in-app review card:* Google says not to open it from a button, limits how often it shows, and it adds a Google library. Opening the Play Store page needs neither.
+- *Google Forms:* easy for testers, but it hands their answers to Google and is one more inbox.
+- *Crashlytics, Sentry and the like:* they send data on their own, against "What may leave the phone".
+
+**Rules to change with it:** `CLAUDE.md` ("Handed to another app"), `PRIVACY.md`, About's "What leaves your phone", `SUPPORT.md`, and a new F17 in `docs/SPEC.md`. In each: the app sends nothing itself, and a crash report stays on the phone unless the reader emails it.
+
+**Only the user can do these**
+- Done 2026-12-19: `feedback@getdankat.com` exists, so feedback stays apart from reports about people. Still to check: a test email sent to it arrives.
+- In Play Console, put that address in the closed test's feedback field. Testers see it on the opt-in page. This works now, without a new build.
+
+**Tests:** the draft's text and encoding; cleaning addresses, emails, paths and quoted titles; the length limit; the earlier handler is called even when saving fails; asked once only, and never during onboarding.
+**Demo:** a sample crash report, so the question and its page can be seen without a crash.
+**Phone checks, both platforms, release build:** each row opens the right place; a closed tester can leave private feedback from the Play Store page; no mail app set up; a forced crash (test build only) is offered on the next launch and not again.
+
+### 8d. The tab's name on the open dial
+**Built 2026-12-19 on `feat/dial-label`**, to the mock-up the user approved: the mist rises behind the name instead of a panel (`docs/DEVIATIONS.md`).
+
+Asked for by the user on 2026-12-19. While the dial is held or turned, the name of the tab you're on sits too near the middle of the screen, straight on top of the page, so it is hard to read over a cover or text.
+- Move the name down, so it sits just above the dial's fan, and above a screen's own gems (the secondary nav) when they show.
+- Give it a background that covers the page behind it, so it reads over anything, in light and dark.
+- Show the user a design before building it.
+- **Check** it over covers and over text, on a screen with its own gems and one without, at the largest text size, and on both platforms.
+
 ### 9. Demo and release
 - Check the steps together: each one added its own demo states, so this fills the gaps. Demo: sessions at varied times and lengths, a broken and a running streak, quotes from pages, an owned book with no page count, a circle made from a shelf book. Use a new `kv` mark so phones that already ran the demo get it.
 - Update `CLAUDE.md`'s "What may leave the phone": page scans are read on the phone and deleted, and no profile photos exist. Export and restore cover `book_quotes`.
+
+## Next: mock-up for 1.2, doodled pages kept with a book
+
+Asked for by the user on 2026-12-20, for another session to do. **Only the mock-up is next. The feature is 1.2, isn't part of the 1.1 release, and is built only after the user's clear yes to the design.** The idea is "Things kept with a book" in `docs/IDEAS.md`.
+
+**Decided by the user:** a book keeps its doodled pages, and the reader can share them when lending it. Only for a book they prove they have, by scanning it. The pages are linked to the book on the shelf, with no label to stick in. It is not a library card: no list of past readers and no signing.
+
+**The mock-up shows**, in light and dark, in a private design artifact:
+1. The book view with its doodled pages: none yet, a few, and many; and one page opened, with Remove.
+2. Adding a page: scan the book if it hasn't been scanned, photograph the page, crop it, keep it.
+3. Lending: choosing which pages go with the loan, none chosen at first.
+4. The borrower's view of the pages, and Give back with pages of their own, saying that they may be passed on.
+
+**To settle with the user from the mock-up:** how many pages a book can hold, whole page or crop, and whether a borrower's pages can be passed on.
+
+**Before building:** agree the exception to "page scans are deleted" and "photos never travel", then change `CLAUDE.md`, `PRIVACY.md` and the spec. It reuses the page scanner's camera (step 3) and needs a two-phone check.
 
 ## Verification
 

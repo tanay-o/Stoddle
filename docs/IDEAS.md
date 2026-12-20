@@ -2,7 +2,7 @@
 
 Not in the v1 spec. Do not build these without asking.
 
-- Profile pictures sent to circles, using SDK attachments. Today the photo stays on your own phone and circles see a symbol and colour; book covers already go to circles.
+- Profile pictures sent to circles, using SDK attachments. There are no profile photos since 1.1: circles see an emoji and colour; book covers already go to circles.
 - Cancelling one occurrence of a recurring event.
 - Typing indicators and read receipts.
 - Encrypted backup of the device identity to a file the user keeps.
@@ -46,6 +46,18 @@ Not in the v1 spec. Do not build these without asking.
 - **Two buttons beside the dial**, at the left and right of the screen. What they do is not decided; the mist already sits high enough to lie behind them.
 
 - **Report a single message**, not only a person (Report on a person shipped in 1.0.0).
+
+## Things kept with a book (a main feature of 1.2, user, 2026-12-20)
+
+A particular copy of a book keeps a few things with it: doodles scanned from its pages, pictures and quotes. The reader can share them when lending it. Not a library card: no list of past readers and no signing (user's decision). The goal is the user's; the rest is proposed and needs a design and a yes before building. The mock-up is the next step: see "Next: mock-up for 1.2" in `docs/PLAN-1.1.md`.
+
+- **First version (user):** share pages that have doodles on them. Pictures and quotes come later.
+- **Which copy (user):** the pages are linked to the book on your shelf, with no label in the first version. Later, perhaps, a QR label inside the cover, or a short code written in by hand, holding a random ID for that copy and no name or address.
+- **Who can add:** someone with the copy in hand, by scanning it. Mark as Owned alone is not enough. A scan shows you held the book, not that you bought it.
+- **Where:** one place in the book view, with everything kept with that copy.
+- **Lending:** the owner picks what goes with the loan, nothing by default. On Give back the borrower can send back things of their own, and is told if they may be passed on to later borrowers.
+- **Privacy:** pictures are kept and sent only when the reader chooses, only over the nearby mesh. This is an exception to page scans being deleted and photos never travelling, so `CLAUDE.md`, `PRIVACY.md` and the spec change with it.
+- **Order:** after the page scanner (1.1, step 3).
 
 ## To watch in TestFlight
 

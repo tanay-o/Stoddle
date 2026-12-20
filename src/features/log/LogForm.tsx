@@ -49,6 +49,7 @@ import {
   NO_NOTES,
   cleanNotes,
 } from '../../domain/sessionNotes';
+import type { QuoteInput } from '../../domain/quotes';
 import type {
   Feeling,
   SavedLine,
@@ -195,6 +196,14 @@ export interface LogFormProps {
   dirtyRef?: React.MutableRefObject<() => boolean>;
   /** Told what the page holds whenever it changes. */
   onDraft?: (draft: LogFormDraft) => void;
+  /**
+   * Keeps a quote with the book at once, so a session can have as many as you like; resolves with
+   * an error to show, or null. Without it, as when editing, the one quote is the session's.
+   */
+  onAddQuote?: (
+    quote: QuoteInput,
+    totalPages: number,
+  ) => Promise<string | null>;
   /** The disc's Look up. */
   onLookUp?: () => void;
   /** The book's title and author, shown beside the cover. */
@@ -243,6 +252,7 @@ export function LogForm({
   onClose,
   dirtyRef,
   onDraft,
+  onAddQuote,
   onLookUp,
   bookTitle,
   author,
@@ -285,6 +295,8 @@ export function LogForm({
   const [thought, setThought] = useState(notes0.note ?? '');
   const [quote, setQuote] = useState(notes0.quote ?? '');
   const [quotePage, setQuotePage] = useState(text(notes0.quotePage));
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const addingQuote = useRef(false);
   const [tab, setTab] = useState<LogTab>(initial.tab ?? 'words');
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -439,6 +451,28 @@ export function LogForm({
     quote !== (notes0.quote ?? '') ||
     quotePage !== text(notes0.quotePage);
   if (dirtyRef) dirtyRef.current = dirty;
+
+  /** Keeps the typed quote and clears the field for the next one, with the keyboard still up. */
+  async function addQuote() {
+    if (!onAddQuote || addingQuote.current || quote.trim() === '') return;
+    addingQuote.current = true;
+    try {
+      const problem = await onAddQuote(
+        { text: quote, page: quotePage === '' ? null : Number(quotePage) },
+        totalPages,
+      );
+      setQuoteError(problem);
+      if (problem) return;
+      setQuote('');
+      setQuotePage('');
+      quoteRef.current?.focus();
+    } catch (e) {
+      console.warn('[quotes]', e);
+      setQuoteError('Unable to save the quote. Try again.');
+    } finally {
+      addingQuote.current = false;
+    }
+  }
 
   async function commit(input: SessionInput, timed: boolean) {
     setBusy(true);
@@ -756,22 +790,51 @@ export function LogForm({
 
         {tab === 'quotes' ? (
           <>
-            <Group footer={PRIVATE}>
+            <Group
+              footer={quoteError ?? PRIVATE}
+              footerTone={quoteError ? 'danger' : 'muted'}
+            >
               <TextRow
                 ref={quoteRef}
                 label="A quote"
                 value={quote}
-                onChangeText={setQuote}
+                onChangeText={value => {
+                  setQuoteError(null);
+                  setQuote(value);
+                }}
                 placeholder="Optional"
                 multiline
+                // Enter adds the quote and stays for the next; a pasted one keeps its lines.
+                {...(onAddQuote
+                  ? {
+                      submitBehavior: 'submit' as const,
+                      returnKeyType: 'done' as const,
+                      onSubmitEditing: () => {
+                        addQuote();
+                      },
+                    }
+                  : {})}
               />
               {quote.trim() !== '' && (
                 <TextRow
                   label="Quote page"
                   value={quotePage}
-                  onChangeText={value => setQuotePage(digits(value))}
+                  onChangeText={value => {
+                    setQuoteError(null);
+                    setQuotePage(digits(value));
+                  }}
                   keyboardType="number-pad"
                   placeholder="Optional"
+                />
+              )}
+              {onAddQuote && quote.trim() !== '' && (
+                <Row
+                  title="Add quote"
+                  tone="accent"
+                  centered
+                  onPress={() => {
+                    addQuote();
+                  }}
                 />
               )}
             </Group>

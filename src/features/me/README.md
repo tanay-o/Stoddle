@@ -2,28 +2,33 @@
 
 The Me tab.
 
-- `MeScreen.tsx`: your profile page (0.10.0). `ProfileSwitcher.tsx` picks among up to five profiles;
-  gear at the top right → Settings; your picture large in the middle; your name edited in place
-  (`changeMyName`); About; the Bloom chip; `What others see` & `Friends` rows; optional profile
-  suggestion (`useProfileSuggestion.ts`); three numbers and the insights from `domain/meStats.ts`;
-  the shelf wheel (`ListWheel.tsx`) of piles and lists, which open in Log's `Pile` screen.
+- `MeScreen.tsx`: your profile page (0.10.0, laid out again in 1.1): your picture with the edit button
+  (`ProfilesSheet.tsx`: your default profile, What others see, Friends) and the QR badge, your name
+  edited in place (`changeMyName`), About, the Bloom chip; three numbers from `domain/meStats.ts`;
+  `ReadingCalendar.tsx` (from `domain/readingCalendar.ts`); **View more stats**, which opens
+  `ReadingStats.tsx` in place (this year and overall, then Rhythm and Depth from
+  `domain/readingStats.ts`); `CurrentReads.tsx`; the shelf wheel (`ListWheel.tsx`) of piles and lists,
+  which open in Log's `Pile` screen; your reading in your circle; an optional profile suggestion
+  (`useProfileSuggestion.ts`); favourites.
 - `SettingsScreen.tsx` (route `Settings`, 2026-12-01, laid out like iPhone Settings): search
   (`domain/settingsSearch.ts`: add every new setting there), the profile card, six categories, the
   demo and Debug. Each category is its own page in a `SettingsPage` frame: `ProfileSettingsScreen`,
   `NotificationSettingsScreen` (saved choices; nothing sends yet), `AppearanceScreen` (with `Dial`),
-  `FeedbackScreen`, `GeneralScreen` (`AboutAppScreen`, `StorageScreen`, `OpeningTabScreen`,
-  `ResetScreen`), `ReadingSettingsScreen` (goal via `../GoalPrompt.tsx`, `Import`, `Export`, `CoversScreen` as route
+  `FeedbackScreen` (haptics), `GeneralScreen` (`AboutAppScreen`, `StorageScreen`, `SendFeedbackScreen`,
+  `OpeningTabScreen`, `ResetScreen`), `ReadingSettingsScreen` (goal via `../GoalPrompt.tsx`, `Import`, `Export`, `CoversScreen` as route
   `Covers`: counts, Find missing covers, 2026-12-05 (Bring back removed covers went 2026-12-16); since 2026-12-15
   every book counts, picks too, and each binding is listed with why, opening the book on tap) and
   `PrivacyScreen` (`BlockedScreen`), and `PermissionsScreen` (route `Permissions`, "Permissions & Sync":
   sync, Bluetooth, every access with its fix, the connection, Restart Sync; Privacy links to it too). A
   red row tops Settings while sync has a problem. A new setting that Reset settings should
   restore goes in `stores/resetSettings.ts`.
+- `SendFeedbackScreen.tsx` and `CrashReportScreen.tsx` (1.1, spec F17): both open a draft through
+  `openMail.ts`, and send nothing. The crash report opens only from `../CrashAsk.tsx`.
 - `ExportScreen.tsx` (route `Export`, 0.16.0):
   format, profiles, what's in it, Export.
 - Their screens: `WhatOthersSeeScreen.tsx` (`Share`), `ProfilesScreen.tsx`, `ProfileEditScreen.tsx`,
-  `FriendsScreen.tsx`, `AddFriendSheet.tsx`, `ReviewScreen.tsx`, `PictureScreen.tsx` (+ `../photoPicker.ts`, shared since 0.11.0;
-  the photo stays on the phone), `NameEditScreen.tsx`, `AboutEditScreen.tsx`, `MyCodeSheet.tsx`,
+  `FriendsScreen.tsx`, `AddFriendSheet.tsx`, `ReviewScreen.tsx`, `PictureScreen.tsx`
+  (emoji and colour, no photos since 1.1; the emoji grid is `../EmojiPicker.tsx`, shared with `ProfileEditScreen` and onboarding), `NameEditScreen.tsx`, `AboutEditScreen.tsx`, `MyCodeSheet.tsx`,
   `DialScreen.tsx`, `DebugScreen.tsx`
   (dev builds only).
   The first profile is the main one (can't be deleted); `ProfileEditScreen`'s **Make main

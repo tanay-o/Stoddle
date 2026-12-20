@@ -15,10 +15,13 @@ import {
 } from '../data/invites';
 import {
   addCircle,
+  deleteCircleMessages,
   hasCircle,
+  keepRemoved,
   listCircleIds,
   listCircles,
   removeCircle,
+  removedCircles,
 } from '../data/circles';
 import {
   META_COLLECTION,
@@ -230,11 +233,10 @@ export async function changeMyProfile(patch: {
   about?: string;
   look?: ProfileLook;
   picture?: PictureKind;
-  photo?: string | null;
 }): Promise<void> {
   const identity = useIdentity.getState();
   // Choosing a symbol with the picture still on initials switches it to the symbol, and clearing
-  // the symbol while it is the picture goes back to initials. A photo stays the picture either way.
+  // the symbol while it is the picture goes back to initials.
   const picture =
     patch.picture ??
     (patch.look?.symbol && identity.picture === 'initials'
@@ -547,6 +549,7 @@ function dropRequest(request: ConnectionRequest): void {
 async function joinCircle(circle: string, circleName?: string): Promise<void> {
   const { mesh, db } = services();
   const database = await db;
+  if ((await removedCircles(database)).includes(circle)) return;
   if (await hasCircle(database, circle)) return;
   const name =
     circleName ?? (await mesh.circleInfo(circle))?.name ?? 'Reading circle';
@@ -595,6 +598,18 @@ export async function forgetCircleHere(circle: string): Promise<void> {
     joinRequests: state.joinRequests.filter(r => r.circleId !== circle),
   }));
   await useCircles.getState().refresh();
+}
+
+/**
+ * Takes a circle with nobody else in it off this phone, its chats too (1.1: the demo's). The SDK
+ * lets no last admin leave and deletes no group, so the group stays in it, unseen and not synced:
+ * its id is kept first, so no launch brings it back.
+ */
+export async function removeCircleForGood(circle: string): Promise<void> {
+  const database = await services().db;
+  await keepRemoved(database, circle);
+  await deleteCircleMessages(database, circle);
+  await forgetCircleHere(circle);
 }
 
 /** Adds circles the SDK knows about that local storage missed. */

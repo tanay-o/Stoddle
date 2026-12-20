@@ -593,6 +593,14 @@ function buildType(f: FontFaces) {
     title1: book(f.semiBold, 30, 34),
     title2: book(f.semiBold, 24, 29),
     title3: book(f.regular, 21, 26),
+    /** Reading now's heading on Log, beside its small coloured icon: the main one. */
+    heading: book(f.semiBold, 16, 20),
+    /** The other shelves' headings, a few sizes under Reading now's. */
+    headingSmall: book(f.semiBold, 13, 16),
+    /** The title of the book in the middle of Reading now. */
+    bookTitle: book(f.semiBold, 20, 25),
+    /** The title of the book in the middle of Log's other shelves. */
+    bookTitleSmall: book(f.regular, 17, 21),
     /** The header title of a screen. */
     navTitle: book(f.semiBold, 18, 22),
     /** The running timer. */
@@ -612,6 +620,8 @@ function buildType(f: FontFaces) {
     coverTitle: book(f.semiBold, 13, 15),
     /** The day number on a date tile. */
     tileDay: { ...book(f.semiBold, 24, 24), ...tabular },
+    /** What a sheet from the bottom asks or explains, over its actions. */
+    sheetMessage: book(f.regular, 16, 23),
     /** A sheet action, as in an iOS action sheet. */
     action: book(f.regular, 21, 25),
     /** An onboarding title. */
@@ -655,6 +665,12 @@ export const coverShadow: ViewStyle = {
 export const shelfCurve = { lift: 7, tilt: 5, shrink: 0.06 };
 
 /**
+ * The room under a shelf's covers for the ones beside the middle, which drop as the shelf bends.
+ * Reading now's are wider, so the second one along is at or past the screen's edge and needs none.
+ */
+export const shelfFoot = { reading: spacing.sm, pile: spacing.md };
+
+/**
  * Reading now's middle cover is a fifth bigger than its neighbours, which stand back to make room
  * (user's request, 2026-12-16). It grows and shrinks with the scroll; the other shelves stay even.
  */
@@ -673,6 +689,8 @@ export const coverSizes = {
   title: { width: 72, height: 104 },
   /** On the Reading now shelf, a little wider than the other piles' covers (0.9.2). */
   shelf: { width: 88, height: 128 },
+  /** In a pasted list, beside its shelf (1.1). */
+  list: { width: 56, height: 84 },
   /** On its own in the book view. */
   large: { width: 180, height: 264 },
 };
@@ -716,6 +734,9 @@ export const sizes = {
   emptyIcon: 64,
   /** An icon at the start of a row. */
   rowIcon: 24,
+  /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */
+  headingIcon: 14,
+  headingIconSmall: 12,
   /** The magnifier in Settings' search field. */
   searchIcon: 20,
   logo: 120,
@@ -757,6 +778,8 @@ export const insets = {
 };
 
 export const opacity = {
+  /** The warm dim over the covers drifting across the Importing page (1.1). */
+  coverDim: 0.52,
   disabled: 0.4,
   struck: 0.6,
 };

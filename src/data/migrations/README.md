@@ -29,3 +29,4 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 029 | `edition_images`: locked edition covers downloaded ahead of an unlock, by cover id, or marked missing (2026-12-16) |
 | 030 | `books.page_set`, `books.page_set_at`: the page the reader says they are on, and since when (1.1) |
 | 031 | `book_quotes`: quotes kept from a book on their own, such as from a scanned page (1.1) |
+| 032 | No profile photos: a profile that showed one goes back to its emoji or initials, and every photo is deleted (1.1) |

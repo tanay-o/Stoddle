@@ -6,6 +6,8 @@
  * their device address.
  */
 
+import { mailto } from './mailto';
+
 /** The sheet's question before reporting `name`. `canEmail`: a report address is set. */
 export function reportMessage(name: string, canEmail: boolean): string {
   return canEmail
@@ -20,7 +22,9 @@ export function reportMailto(
   version: string,
   build: string,
 ): string {
-  const subject = `Report: ${name}`;
-  const body = `What happened (where, when, what was said):\n\n\n\nStoddle ${version} (${build})`;
-  return `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return mailto(
+    email,
+    `Report: ${name}`,
+    `What happened (where, when, what was said):\n\n\n\nStoddle ${version} (${build})`,
+  );
 }

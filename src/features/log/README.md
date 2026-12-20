@@ -2,7 +2,7 @@
 
 The personal library (the Shelf tab; its route is still `Log`).
 
-- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
+- **Log** (`LogScreen.tsx`): the Reading now shelf (`BookShelf.tsx`, under its `ShelfHeading.tsx`; no launch intro since 0.11.1: the covers are simply there once loaded), the
   lower piles and View more. `LogoEgg.tsx` is the logo and its three-tap Easter egg. `FinishSheet.tsx`, `StopSheet.tsx`, `FinishCard.tsx`.
 - **Log reading** (`LogPage.tsx`, 0.13.0): opens in place over any screen through `openLog.ts`'s
   `openLogFor` (the one way in: Log's swipe and history, the dial's ⏸, the book view, Home, Circle, Chat);
@@ -15,9 +15,11 @@ The personal library (the Shelf tab; its route is still `Log`).
   `SavedLines.tsx` quotes and notes, and `useCapped.tsx` shows three with an arrow. A page
   holding something waits minimized while the nav dial shows ⏸ (a tap returns); its fields are kept
   in `stores/logDraft.ts` so it survives the app closing. `TimerPanel.tsx` is the line about a timer
-  on another book. After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
+  on another book. Leaving the page pauses the timer;
+  the phone locking on it doesn't. Enter or
+  Add quote in Quotes keeps each quote with the book at once (`stores/quotes.ts`). After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
   `stores/howWasIt.ts`) asks how it felt and where you stopped, then any cover unlock opens.
-- **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's stats and
+- **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's story (`BookStory.tsx`, 1.1), its stats and
   `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the editions carousel
   (`EditionCarousel.tsx`) shows covers you own on the left, the worn one in the middle and one
   sealed pull card (`PullCard.tsx`) while locked editions' covers are on the phone, else the dotted
@@ -33,6 +35,11 @@ The personal library (the Shelf tab; its route is still `Log`).
   iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
   Change Cover, Title, Author, Pages, ISBN (typed since 2026-12-16, asked about on Save); Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (any file or several since 2026-12-15:
   Goodreads, StoryGraph, other CSVs, Excel, JSON, XML, lists; or restoring a Stoddle export, 0.16.0).
+- **Importing** (1.1): `ImportScreen.tsx` lists the sources in `importSources.ts`, whose steps open in
+  `ImportSourceSheet.tsx`. Check those steps before each release. `PasteListScreen.tsx` takes a pasted
+  list and `PastedBooksScreen.tsx` gives each book its shelf. `useImportCovers.ts` then asks if it must
+  and starts the covers. `ImportingPage.tsx` (mounted in `MainTabs.tsx`, over the dial) shows the time
+  left under two `CoverRow.tsx` rows; `MoreCoversLine.tsx` is Shelf's line for the rest.
 - **See all** (`PileScreen.tsx`, route `Pile`): a pile (`{ status }`) or one of your lists
   (`{ listId }`, with Rename and Delete).
 - Helpers: `piles.tsx` (titles, rows), `shelfSlots.ts`, `bookCircles.ts`, `openLog.ts`,
@@ -49,3 +56,5 @@ in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem'
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
 
 1.1: `ShelfList.tsx` is a searchable list of library books to choose one from, shared by Lend and the circle forms.
+`DoubledBook.tsx` is Shelf's row for a book that is there twice, with its sheets (rules in
+`domain/mergeBooks.ts`, the merge in `stores/doubles.ts`). `AddBookScreen` offers your own copy before adding another.

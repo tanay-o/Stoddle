@@ -8,7 +8,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { BINDING_NAMES } from '../../domain/bindings';
-import { EMOJI_LABELS, SYMBOLS, cleanAbout } from '../../domain/profile';
+import { cleanAbout } from '../../domain/profile';
 import {
   FORMATS,
   FORMAT_LABELS,
@@ -45,6 +45,7 @@ import {
 } from '../../ui/theme';
 import { ChipGrid } from '../onboarding/ChipGrid';
 import { LanguagePicker } from '../onboarding/LanguagePicker';
+import { EmojiPicker } from '../EmojiPicker';
 import type { MeParams } from './MeNavigator';
 import { cleanLabel } from './ProfilesScreen';
 import { DeleteProfilePrompt } from './DeleteProfilePrompt';
@@ -183,6 +184,8 @@ export function ProfileEditScreen({ navigation, route }: Props) {
 
   return (
     <PageScroll
+      // The first tap on Add, with the keyboard up, is the tap itself.
+      keyboardShouldPersistTaps="handled"
       style={styles.scroll}
       contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
     >
@@ -222,36 +225,13 @@ export function ProfileEditScreen({ navigation, route }: Props) {
       </Group>
 
       <Section title="Emoji">
-        <View style={styles.grid}>
-          {SYMBOLS.map(symbol => (
-            <Pressable
-              key={symbol}
-              accessibilityRole="radio"
-              accessibilityLabel={EMOJI_LABELS[symbol]}
-              accessibilityState={{ checked: profile.symbol === symbol }}
-              onPress={() => {
-                const next = profile.symbol === symbol ? null : symbol;
-                save({
-                  symbol: next,
-                  picture:
-                    profile.picture === 'photo'
-                      ? 'photo'
-                      : next
-                      ? 'symbol'
-                      : 'initials',
-                });
-              }}
-              style={profile.symbol === symbol && styles.ringed}
-            >
-              <Avatar
-                name=""
-                seed={profile.handle}
-                size={DISC}
-                look={{ symbol, colour: profile.colour }}
-              />
-            </Pressable>
-          ))}
-        </View>
+        <EmojiPicker
+          symbol={profile.symbol}
+          colour={profile.colour}
+          onPick={symbol =>
+            save({ symbol, picture: symbol ? 'symbol' : 'initials' })
+          }
+        />
       </Section>
 
       <Section

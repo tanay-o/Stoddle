@@ -69,32 +69,36 @@ export function DoneScreen(_props: Props) {
 
   const profile = profileFromDraft(draft, 'draft', 0);
   return (
-    <Screen>
+    // Edge to edge, so the middle is the middle of the whole page, as on the launch screen.
+    <Screen edges={['left', 'right']}>
       <View style={styles.centre}>
         <Animated.View style={[styles.card, cardStyle]}>
           <ShareCardView
             card={shareCard(profile, [])}
             seed={draft.handle}
-            photo={draft.picture === 'photo' ? draft.photo : null}
           />
         </Animated.View>
-        <Animated.View
-          entering={FadeIn.delay(HOLD_MS + duration.standard)}
-          style={styles.welcome}
-        >
-          <Image
-            testID="done-logo"
-            source={require('../../ui/assets/logo.png')}
-            style={styles.logo}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-            accessibilityIgnoresInvertColors
-          />
+      </View>
+      <Animated.View
+        // Once the card has left the same spot.
+        entering={FadeIn.delay(HOLD_MS + duration.emphasized)}
+        style={styles.welcome}
+      >
+        <View style={styles.half} />
+        <Image
+          testID="done-logo"
+          source={require('../../ui/assets/logo.png')}
+          style={styles.logo}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          accessibilityIgnoresInvertColors
+        />
+        <View style={styles.half}>
           <Text style={styles.title} accessibilityRole="header">
             You're in.
           </Text>
-        </Animated.View>
-      </View>
+        </View>
+      </Animated.View>
     </Screen>
   );
 }
@@ -104,10 +108,20 @@ const useStyles = makeStyles((colors, type) => ({
     flex: 1,
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-    gap: spacing.xl,
   },
   card: {},
-  welcome: { alignItems: 'center', gap: spacing.sm },
+  // Over the card's layer, so the card's space doesn't push the logo off the middle.
+  welcome: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  // The same height above and below the logo, with the words in the lower one.
+  half: { flex: 1, paddingTop: spacing.sm },
   logo: { width: sizes.logo, height: sizes.logo, tintColor: colors.logo },
   title: { ...type.ceremony, color: colors.ink, textAlign: 'center' },
 }));

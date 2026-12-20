@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Me (0.10.0, at the user's request, after StoryGraph's profile): your page as a reader. The gear
- * at the top right opens Settings (`SettingsScreen`). Your picture sits large in the middle in a
- * circle (initials, a symbol or a photo kept on this phone; a tap changes it, the QR badge shows
- * your code). Under it your name, which you edit right there, your About line and your Bloom. Then
- * three numbers (books, finished this year, reading now), the shelf wheel of your piles and lists
- * (`ListWheel`), your reading in your circle when you have one, and what your reading says: pages
- * this year, average rating, reviews, top rated and your busiest month.
+ * Me (0.10.0; laid out again in 1.1, F16, to the user's design): your page as a reader. At the top
+ * your picture, with an edit button for your profiles (`ProfilesSheet`) and the QR badge for your
+ * code, beside your name, which you edit right there, and your About line; then your Bloom. Under
+ * them three numbers, the calendar of the days you read with your streak, and View more stats,
+ * which opens Reading stats in place. Then your current reads, the shelf wheel of your piles and
+ * lists (`ListWheel`), your reading in your circle when you have one, and your favourites.
  */
-import React, { useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
+import {
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Animated, {
+  FadeIn,
   LinearTransition,
   useReducedMotion,
 } from 'react-native-reanimated';
@@ -39,25 +46,35 @@ import { deviceTimeZone, useStats } from '../../stores/stats';
 import { PageScroll } from '../../ui/PageScroll';
 import { Avatar } from '../../ui/Avatar';
 import { useDialInset } from '../../ui/dialInset';
+import { haptics } from '../../ui/haptics';
 import { Group, Row } from '../../ui/Group';
-import { BloomIcon, ChevronRightIcon, QrCodeIcon } from '../../ui/icons';
-import { StarRating } from '../../ui/StarRating';
+import {
+  BloomIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  PencilIcon,
+  QrCodeIcon,
+} from '../../ui/icons';
+import { measureInWindow } from '../../ui/measure';
 import { TextPrompt } from '../../ui/TextPrompt';
 import {
   MIN_TAP,
-  insets,
   makeStyles,
   radius,
+  sizes,
   spacing,
   useColors,
 } from '../../ui/theme';
 import { PILE_TITLES } from '../log/piles';
+import { CurrentReads } from './CurrentReads';
 import { FavouritesBox } from './FavouritesBox';
 import type { FavouriteCandidate } from './FavouritesBox';
 import { ListWheel } from './ListWheel';
 import { OpenShelf } from './OpenShelf';
 import type { ShelfBook } from './OpenShelf';
-import { ProfileSwitcher } from './ProfileSwitcher';
+import { ProfilesSheet } from './ProfilesSheet';
+import { ReadingCalendar } from './ReadingCalendar';
+import { ReadingStats } from './ReadingStats';
 import { useProfileSuggestion } from './useProfileSuggestion';
 import type { WheelStop } from './ListWheel';
 import { nested } from '../navigationRef';
@@ -66,9 +83,10 @@ import { MyCodeSheet } from './MyCodeSheet';
 
 type Props = NativeStackScreenProps<MeParams, 'MeHome'>;
 
-/** Your picture on Me: large, in the middle. */
-export const ME_AVATAR = 120;
-const BADGE = 34;
+const BADGE = 28;
+const DOT = 8;
+/** From this text size your name goes under your picture, and the numbers under each other. */
+const STACK_FROM = 1.6;
 const CHIP = 28;
 const CHIP_ICON = 16;
 const warn = (error: unknown) => console.warn('[me]', error);
@@ -80,10 +98,8 @@ export function MeScreen({ navigation }: Props) {
   const name = useIdentity(state => state.name);
   const address = useIdentity(state => state.address);
   const about = useIdentity(state => state.about);
-  const picture = useIdentity(state => state.picture);
   const symbol = useIdentity(state => state.symbol);
   const colour = useIdentity(state => state.colour);
-  const photo = useIdentity(state => state.photo);
   const bloom = useBloom(state => state.balance);
   const books = useLibrary(state => state.books);
   const reads = useLibrary(state => state.reads);
@@ -97,13 +113,14 @@ export function MeScreen({ navigation }: Props) {
   const attended = useStats(state => state.myEventsAttended);
   const profiles = useProfiles(state => state.profiles);
   const activeId = useProfiles(state => state.activeId);
-  const activeLabel = profiles.find(p => p.id === activeId)?.label ?? null;
-  const friendCount = useFriends(
-    state => state.friends.filter(f => f.state === 'active').length,
-  );
   const reviewDue = useFriends(state => state.reviewDue);
   const { suggestion, dismissSuggestion } = useProfileSuggestion();
+  const stacked = useWindowDimensions().fontScale >= STACK_FROM;
   const [showCode, setShowCode] = useState(false);
+  const [showProfiles, setShowProfiles] = useState(false);
+  const [editFrom, setEditFrom] = useState<Rect | null>(null);
+  const editBadge = useRef<ComponentRef<typeof View>>(null);
+  const [showStats, setShowStats] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [naming, setNaming] = useState(false);
@@ -231,72 +248,91 @@ export function MeScreen({ navigation }: Props) {
       style={styles.scroll}
       contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
       keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
     >
-      {profiles.length > 0 && (
-        <ProfileSwitcher
-          profiles={profiles}
-          activeId={activeId}
-          onSelect={id => useProfiles.getState().setActive(id).catch(warn)}
-          onAdd={() => navigation.navigate('Profiles')}
-        />
-      )}
-      <View style={styles.profile}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Change picture"
-          onPress={() => navigation.navigate('Picture')}
-        >
-          <Avatar
-            name={name ?? '?'}
-            seed={address ?? name ?? ''}
-            size={ME_AVATAR}
-            look={{ symbol, colour }}
-            photo={picture === 'photo' ? photo : null}
+      <View style={[styles.header, stacked && styles.headerStacked]}>
+        <View style={styles.picture}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change picture"
+            onPress={() => navigation.navigate('Picture')}
+          >
+            <Avatar
+              name={name ?? '?'}
+              seed={address ?? name ?? ''}
+              size={sizes.avatarLarge}
+              look={{ symbol, colour }}
+            />
+          </Pressable>
+          <Pressable
+            ref={editBadge}
+            accessibilityRole="button"
+            accessibilityLabel={
+              reviewDue > 0
+                ? `Edit profile, ${reviewDue} to review in Friends`
+                : 'Edit profile'
+            }
+            accessibilityHint="Your default profile, What others see and Friends."
+            onPress={() => {
+              measureInWindow(editBadge.current)
+                .then(setEditFrom)
+                .catch(warn)
+                .finally(() => setShowProfiles(true));
+            }}
+            style={[styles.badge, styles.badgeLeft]}
+          >
+            <View style={styles.badgeDisc}>
+              <PencilIcon color={colors.buckram} size={BADGE * 0.55} />
+            </View>
+            {reviewDue > 0 && <View style={styles.badgeDot} />}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show my code"
+            accessibilityHint="Friends scan it to invite you to a circle."
+            onPress={() => setShowCode(true)}
+            style={[styles.badge, styles.badgeRight]}
+          >
+            <View style={styles.badgeDisc}>
+              <QrCodeIcon color={colors.buckram} size={BADGE * 0.55} />
+            </View>
+          </Pressable>
+        </View>
+        <View style={stacked ? styles.wordsStacked : styles.words}>
+          <TextInput
+            testID="me-name"
+            accessibilityLabel="Your name"
+            value={draft ?? name ?? ''}
+            onChangeText={setDraft}
+            onBlur={saveName}
+            onSubmitEditing={saveName}
+            returnKeyType="done"
+            maxLength={40}
+            selectionColor={colors.buckram}
+            style={styles.name}
           />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Show my code"
-          accessibilityHint="Friends scan it to invite you to a circle."
-          onPress={() => setShowCode(true)}
-          hitSlop={spacing.xs}
-          style={styles.badge}
-        >
-          <QrCodeIcon color={colors.buckram} size={BADGE * 0.55} />
-        </Pressable>
+          {nameError ? (
+            <Text style={styles.error} accessibilityLiveRegion="polite">
+              {nameError}
+            </Text>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              about === '' ? 'Add an About line' : `About: ${about}`
+            }
+            onPress={() => navigation.navigate('About')}
+            hitSlop={spacing.sm}
+          >
+            <Text
+              testID="me-about"
+              style={about === '' ? styles.aboutEmpty : styles.about}
+            >
+              {about === '' ? 'Add a line about you' : about}
+            </Text>
+          </Pressable>
+        </View>
       </View>
-
-      <TextInput
-        testID="me-name"
-        accessibilityLabel="Your name"
-        value={draft ?? name ?? ''}
-        onChangeText={setDraft}
-        onBlur={saveName}
-        onSubmitEditing={saveName}
-        returnKeyType="done"
-        maxLength={40}
-        selectionColor={colors.buckram}
-        style={styles.name}
-      />
-      {nameError ? (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
-          {nameError}
-        </Text>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          about === '' ? 'Add an About line' : `About: ${about}`
-        }
-        onPress={() => navigation.navigate('About')}
-      >
-        <Text
-          testID="me-about"
-          style={about === '' ? styles.aboutEmpty : styles.about}
-        >
-          {about === '' ? 'Add a line about you' : about}
-        </Text>
-      </Pressable>
       <Pressable
         ref={bloomTarget.ref}
         onLayout={bloomTarget.onLayout}
@@ -313,59 +349,80 @@ export function MeScreen({ navigation }: Props) {
       </Pressable>
       <MyCodeSheet visible={showCode} onClose={() => setShowCode(false)} />
 
-      <Group inset={insets.plain}>
-        <Row
-          title="What others see"
-          value={activeLabel}
-          chevron
-          onPress={() => navigation.navigate('Share')}
-        />
-        <Row
-          title="Friends"
-          value={String(friendCount)}
-          badge={reviewDue}
-          chevron
-          onPress={() => navigation.navigate('Friends')}
-        />
-      </Group>
-      {suggestion && (
-        <View style={styles.suggest}>
-          <Text
-            style={styles.suggestText}
-          >{`Add a profile for ${suggestion}?`}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              useProfiles
-                .getState()
-                .add(suggestion)
-                .then(id => {
-                  if (id) navigation.navigate('ProfileEdit', { id });
-                })
-                .catch(warn);
-            }}
-            hitSlop={spacing.sm}
-          >
-            <Text style={styles.suggestAdd}>Add</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Not now"
-            onPress={() => dismissSuggestion(suggestion)}
-            hitSlop={spacing.sm}
-          >
-            <Text style={styles.suggestClose}>✕</Text>
-          </Pressable>
-        </View>
-      )}
+      <ProfilesSheet
+        visible={showProfiles}
+        from={editFrom}
+        onClose={() => setShowProfiles(false)}
+        onOpen={place => navigation.navigate(place)}
+      />
 
-      <View style={styles.numbers} testID="me-numbers">
-        <Figure value={stats.total} label="Books" />
-        <View style={styles.divider} />
-        <Figure value={stats.finishedThisYear} label="Finished this year" />
-        <View style={styles.divider} />
-        <Figure value={stats.reading} label="Reading now" />
+      <View
+        testID="me-numbers"
+        accessible
+        accessibilityLabel={`${stats.total} Books, ${stats.finishedThisYear} Finished this year, ${stats.reading} Reading now`}
+        style={[styles.numbers, stacked && styles.numbersStacked]}
+      >
+        <Figure value={stats.total} label="Books" inLine={stacked} />
+        {!stacked && <View style={styles.divider} />}
+        <Figure
+          value={stats.finishedThisYear}
+          label="Finished this year"
+          inLine={stacked}
+        />
+        {!stacked && <View style={styles.divider} />}
+        <Figure value={stats.reading} label="Reading now" inLine={stacked} />
       </View>
+
+      <View>
+        <ReadingCalendar
+          books={books}
+          sessions={sessions}
+          covers={covers}
+          onBook={openBook}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showStats }}
+          accessibilityHint="When you read, how long you sit and how fast you go."
+          onPress={() => {
+            haptics.choose();
+            setShowStats(!showStats);
+          }}
+          style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+        >
+          <Text style={styles.moreText}>
+            {showStats ? 'Show fewer stats' : 'View more stats'}
+          </Text>
+          <View style={showStats && styles.turned}>
+            <ChevronDownIcon color={colors.buckram} size={18} />
+          </View>
+        </Pressable>
+        {showStats && (
+          <Animated.View
+            entering={
+              reduceMotion ? undefined : FadeIn.duration(DURATION.standard)
+            }
+          >
+            <ReadingStats stats={stats} />
+          </Animated.View>
+        )}
+      </View>
+
+      {/* Everything from here slides down as the stats or a shelf open, and back up after. */}
+      <Animated.View
+        layout={
+          reduceMotion
+            ? undefined
+            : LinearTransition.duration(DURATION.standard)
+        }
+      >
+        <CurrentReads
+          books={books}
+          sessions={sessions}
+          covers={covers}
+          onBook={openBook}
+        />
+      </Animated.View>
 
       <View style={styles.section}>
         <Text style={styles.heading} accessibilityRole="header">
@@ -434,44 +491,48 @@ export function MeScreen({ navigation }: Props) {
           </Group>
         )}
 
-        <View style={styles.section}>
-          <Text style={styles.heading} accessibilityRole="header">
-            Your reading
-          </Text>
-          <View style={styles.tiles}>
-            <Tile label="Pages this year" value={String(stats.pagesThisYear)} />
-            <Tile label="Reviews written" value={String(stats.reviews)} />
-            <Tile label="Busiest month" value={stats.busiestMonth ?? '—'} />
-            <View style={styles.tile}>
-              <Text style={styles.tileLabel}>Average rating</Text>
-              {stats.avgRating === null ? (
-                <Text style={styles.tileValue}>—</Text>
-              ) : (
-                <View style={styles.stars}>
-                  <Text style={styles.tileValue}>
-                    {stats.avgRating.toFixed(1)}
-                  </Text>
-                  <StarRating
-                    value={Math.round(stats.avgRating * 2) / 2}
-                    size={14}
-                  />
-                </View>
-              )}
-            </View>
-          </View>
-          <FavouritesBox
-            favourites={activeProfile?.favourites ?? []}
-            books={candidates}
-            suggested={top.map(candidateOf)}
-            onChange={favourites => {
-              if (activeId)
+        {suggestion && (
+          <View style={styles.suggest}>
+            <Text
+              style={styles.suggestText}
+            >{`Add a profile for ${suggestion}?`}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
                 useProfiles
                   .getState()
-                  .update(activeId, { favourites })
+                  .add(suggestion)
+                  .then(id => {
+                    if (id) navigation.navigate('ProfileEdit', { id });
+                  })
                   .catch(warn);
-            }}
-          />
-        </View>
+              }}
+              hitSlop={spacing.sm}
+            >
+              <Text style={styles.suggestAdd}>Add</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Not now"
+              onPress={() => dismissSuggestion(suggestion)}
+              hitSlop={spacing.sm}
+            >
+              <Text style={styles.suggestClose}>✕</Text>
+            </Pressable>
+          </View>
+        )}
+        <FavouritesBox
+          favourites={activeProfile?.favourites ?? []}
+          books={candidates}
+          suggested={top.map(candidateOf)}
+          onChange={favourites => {
+            if (activeId)
+              useProfiles
+                .getState()
+                .update(activeId, { favourites })
+                .catch(warn);
+          }}
+        />
       </Animated.View>
 
       <TextPrompt
@@ -492,30 +553,23 @@ export function MeScreen({ navigation }: Props) {
   );
 }
 
-function Figure({ value, label }: { value: number; label: string }) {
+function Figure({
+  value,
+  label,
+  inLine,
+}: {
+  value: number;
+  label: string;
+  /** Its label beside it, for large text. */
+  inLine: boolean;
+}) {
   const styles = useStyles();
   return (
-    <View
-      style={styles.number}
-      accessible
-      accessibilityLabel={`${value} ${label}`}
-    >
+    <View style={inLine ? styles.numberInLine : styles.number}>
       <Text style={styles.numberValue}>{value}</Text>
-      <Text style={styles.numberLabel}>{label}</Text>
-    </View>
-  );
-}
-
-function Tile({ label, value }: { label: string; value: string }) {
-  const styles = useStyles();
-  return (
-    <View
-      style={styles.tile}
-      accessible
-      accessibilityLabel={`${label}: ${value}`}
-    >
-      <Text style={styles.tileLabel}>{label}</Text>
-      <Text style={styles.tileValue}>{value}</Text>
+      <Text style={[styles.numberLabel, inLine && styles.numberLabelInLine]}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -536,14 +590,31 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   scroll: { flex: 1, backgroundColor: colors.paper },
   content: {
     paddingVertical: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.lg,
     alignItems: 'stretch',
   },
-  profile: { alignSelf: 'center', marginTop: spacing.sm },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+  },
+  headerStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  picture: { alignSelf: 'flex-start' },
+  words: { flex: 1 },
+  wordsStacked: { paddingTop: spacing.sm },
+  // The disc is small beside a 72 pt picture; the tap area round it is not.
   badge: {
     position: 'absolute',
-    right: 0,
-    bottom: 0,
+    bottom: (BADGE - MIN_TAP) / 2 - BADGE / 4,
+    width: MIN_TAP,
+    height: MIN_TAP,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeLeft: { left: -spacing.md },
+  badgeRight: { right: -spacing.md },
+  badgeDisc: {
     width: BADGE,
     height: BADGE,
     borderRadius: BADGE / 2,
@@ -553,27 +624,22 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: {
-    ...type.title1,
-    color: colors.ink,
-    textAlign: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xs,
+  badgeDot: {
+    position: 'absolute',
+    top: (MIN_TAP - BADGE) / 2,
+    right: (MIN_TAP - BADGE) / 2,
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    backgroundColor: colors.buckram,
   },
-  error: { ...type.footnote, color: colors.danger, textAlign: 'center' },
-  about: {
-    ...type.subhead,
-    color: colors.faded,
-    textAlign: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  aboutEmpty: {
-    ...type.subhead,
-    color: colors.faint,
-    textAlign: 'center',
-  },
+  name: { ...type.title1, color: colors.ink, padding: 0 },
+  error: { ...type.footnote, color: colors.danger },
+  about: { ...type.subhead, color: colors.faded },
+  aboutEmpty: { ...type.subhead, color: colors.faint },
   chip: {
-    alignSelf: 'center',
+    alignSelf: 'flex-start',
+    marginLeft: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -583,7 +649,6 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     borderWidth: 1,
     borderColor: colors.rule,
     backgroundColor: colors.leaf,
-    marginTop: spacing.xs,
   },
   chipText: {
     ...type.footnote,
@@ -594,37 +659,45 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   numbers: {
     flexDirection: 'row',
     marginHorizontal: spacing.md,
-    marginTop: spacing.md,
     paddingVertical: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.leaf,
   },
+  numbersStacked: {
+    flexDirection: 'column',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  more: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: MIN_TAP,
+    paddingHorizontal: spacing.md,
+  },
+  moreText: {
+    ...type.subhead,
+    flexShrink: 1,
+    color: colors.buckram,
+    fontFamily: fonts.semiBold,
+  },
+  turned: { transform: [{ rotate: '180deg' }] },
   number: { flex: 1, alignItems: 'center', gap: 2 },
+  numberInLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: spacing.sm,
+  },
   numberValue: { ...type.title2, color: colors.ink },
   numberLabel: { ...type.caption, color: colors.faded, textAlign: 'center' },
+  numberLabelInLine: { flexShrink: 1, textAlign: 'left' },
   divider: { width: 1, backgroundColor: colors.rule },
-  section: { gap: spacing.sm, marginTop: spacing.lg },
-  below: { gap: spacing.sm },
+  section: { gap: spacing.sm },
+  below: { gap: spacing.lg },
   heading: {
     ...type.headline,
     color: colors.ink,
     paddingHorizontal: spacing.md,
   },
-  tiles: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-  },
-  tile: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    padding: spacing.row,
-    borderRadius: radius.md,
-    backgroundColor: colors.leaf,
-    gap: 2,
-  },
-  tileLabel: { ...type.caption, color: colors.faded },
-  tileValue: { ...type.title3, color: colors.ink },
-  stars: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 }));

@@ -5,10 +5,11 @@ import { messagePost } from './notify';
 import type { NotifyTarget, Post } from './notify';
 import type { Scheduled } from './reminders';
 import type { FriendState } from './friends';
-import type { BookStatus, FinishAnswers } from './library';
+import type { BookStatus, FinishAnswers, LibraryBook } from './library';
+import { NO_NOTES } from './sessionNotes';
 import type { SessionNotes } from './sessionNotes';
 import type { CircleInput } from './validate';
-import { addDays, localDate } from './week';
+import { addDays, localDate, localTime } from './week';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -196,6 +197,8 @@ export function demoShelfCircle(now: number, timeZone: string): CircleInput {
   const today = localDate(now, timeZone);
   return {
     name: 'Hail Mary Crew',
+    // Its book has the session waiting on the dial, so a launch opens Shelf on it.
+    background: 2,
     title: 'Project Hail Mary',
     author: 'Andy Weir',
     isbn: '9780593135204',
@@ -358,6 +361,91 @@ export function demoLibrary(now: number): DemoBook[] {
 }
 
 /** Someone the demo has crossed paths with: a circle mate, someone who messaged, or a phone nearby. */
+/**
+ * Weeks of timed reading (1.1), so Reading stats and a book's story have every part to show: short,
+ * medium and long sittings, mornings and late evenings, two sessions minutes apart, one that ran
+ * past midnight, a quiet week, feelings, quotes, and a finish near enough to draw.
+ */
+export function demoStatsBook(
+  now: number,
+  timeZone: string,
+): Omit<DemoBook, 'status' | 'finish' | 'stopped'> {
+  const today = localDate(now, timeZone);
+  type Sat = [
+    daysAgo: number,
+    endedAt: string,
+    pages: number,
+    minutes: number,
+    notes?: SessionNotes,
+  ];
+  const sat: Sat[] = [
+    [
+      40,
+      '21:30',
+      22,
+      35,
+      notes({
+        feeling: 'enjoying',
+        quote: 'There was no possibility of taking a walk that day.',
+        quotePage: 9,
+      }),
+    ],
+    [38, '22:10', 18, 30],
+    [36, '08:20', 12, 15],
+    [33, '22:00', 30, 52, notes({ feeling: 'calm' })],
+    [31, '00:20', 26, 45, notes({ feeling: 'gripped' })],
+    [20, '21:40', 20, 34],
+    [19, '08:15', 13, 16, notes({ feeling: 'slow' })],
+    [17, '22:05', 34, 60],
+    [15, '21:20', 14, 18],
+    [15, '21:50', 16, 25, notes({ feeling: 'enjoying' })],
+    [12, '21:30', 18, 30],
+    [10, '08:25', 11, 14],
+    [
+      8,
+      '22:30',
+      40,
+      75,
+      notes({ feeling: 'gripped', note: 'Couldn’t put it down.' }),
+    ],
+    [
+      5,
+      '21:45',
+      21,
+      36,
+      notes({
+        quote: 'I am no bird; and no net ensnares me.',
+        quotePage: 293,
+      }),
+    ],
+    [3, '20:50', 36, 62],
+    [1, '22:15', 23, 38, notes({ feeling: 'enjoying' })],
+  ];
+  let page = 0;
+  return {
+    title: 'Jane Eyre',
+    author: 'Charlotte Brontë',
+    isbn: '9780141441146',
+    totalPages: 578,
+    sessions: sat.map(([daysAgo, endedAt, pages, minutes, given]) => {
+      const [hour = 0, minute = 0] = endedAt.split(':').map(Number);
+      const startPage = page;
+      page += pages;
+      return {
+        startPage,
+        endPage: page,
+        minutes,
+        endedAt: localTime(
+          addDays(today, -daysAgo),
+          hour * 60 + minute,
+          timeZone,
+        ),
+        ...(given && { notes: given }),
+      };
+    }),
+  };
+}
+
 export interface DemoPerson {
   /** Made up, and never shaped like a real `off1…` address. */
   address: string;
@@ -853,4 +941,184 @@ export function demoLoans(now: number, ids: Record<string, string>): Loan[] {
     },
   ];
   return loans;
+}
+
+// Removing the demo (1.1, 2026-12-19)
+
+/** Where the demo moves Pride and Prejudice's page back to, and the session it logs after. */
+export const DEMO_PAGE_BACK = {
+  title: 'Pride and Prejudice',
+  from: 55,
+  page: 30,
+  session: { startPage: 30, endPage: 42, minutes: 18 },
+};
+
+/** The second copy of The Left Hand of Darkness, typed in with another page count. */
+export const DEMO_DOUBLE = {
+  title: 'The Left Hand of Darkness',
+  totalPages: 320,
+  session: {
+    startPage: 0,
+    endPage: 24,
+    minutes: 35,
+    notes: { ...NO_NOTES, note: 'The ice, and the two of them on it.' },
+  },
+};
+
+/** The thought typed in the demo's session waiting on the dial. */
+export const DEMO_DRAFT_THOUGHT = 'Rocky is the best part so far.';
+export const DEMO_DRAFT_MINUTES = 18;
+
+/** The demo circles' names, the one made from a book on the shelf included. */
+export function demoCircleNames(): string[] {
+  return [
+    ...demoCircles(0, 'UTC').map(c => c.input.name),
+    demoShelfCircle(0, 'UTC').name,
+  ];
+}
+
+type SessionPart = Pick<DemoSession, 'startPage' | 'endPage' | 'minutes'> & {
+  notes?: SessionNotes;
+};
+
+/** A demo book as the demo leaves it: anything else about it is the reader's. */
+export interface DemoOriginal {
+  title: string;
+  author: string;
+  totalPages: number;
+  /** The second copy's page count, where the demo has the book twice: merged, either may stay. */
+  otherPages?: number;
+  status: BookStatus;
+  rating: number | null;
+  review: string | null;
+  reason: string | null;
+  /** The page the demo set by hand, if it did. */
+  pageSet?: number;
+  sessions: SessionPart[];
+}
+
+/** Every library book the demo makes, as it leaves it. */
+export function demoOriginals(): DemoOriginal[] {
+  const plain = { rating: null, review: null, reason: null };
+  return [
+    ...demoCircles(0, 'UTC')
+      .filter(c => !c.input.noBook)
+      .map(({ input, sessions }): DemoOriginal => {
+        const moved = input.title === DEMO_PAGE_BACK.title;
+        const twice = input.title === DEMO_DOUBLE.title;
+        return {
+          ...plain,
+          title: input.title,
+          author: input.author,
+          totalPages: input.totalPages,
+          status: 'reading',
+          ...(moved && { pageSet: DEMO_PAGE_BACK.page }),
+          ...(twice && { otherPages: DEMO_DOUBLE.totalPages }),
+          sessions: [
+            ...sessions,
+            ...(moved ? [DEMO_PAGE_BACK.session] : []),
+            ...(twice ? [DEMO_DOUBLE.session] : []),
+          ],
+        };
+      }),
+    ...demoLibrary(0).map(
+      (book): DemoOriginal => ({
+        title: book.title,
+        author: book.author,
+        totalPages: book.totalPages,
+        status: book.status,
+        rating: book.finish?.rating ?? null,
+        review: book.finish?.review ?? null,
+        reason: book.stopped ?? null,
+        sessions: book.sessions,
+      }),
+    ),
+    { ...plain, ...demoStatsBook(0, 'UTC'), status: 'reading' },
+    {
+      ...plain,
+      title: DEMO_BORROWED.title,
+      author: DEMO_BORROWED.author,
+      totalPages: DEMO_BORROWED.totalPages,
+      status: 'reading',
+      sessions: [],
+    },
+  ];
+}
+
+export const demoOriginal = (
+  book: Pick<LibraryBook, 'title' | 'author'>,
+): DemoOriginal | undefined =>
+  demoOriginals().find(o => o.title === book.title && o.author === book.author);
+
+const sameNotes = (a: SessionNotes, b: SessionNotes) =>
+  (Object.keys(NO_NOTES) as (keyof SessionNotes)[]).every(k => a[k] === b[k]);
+
+/** Whether a session is one the demo logged, unchanged. An older demo logged some without notes. */
+export function isDemoSession(
+  original: DemoOriginal,
+  session: SessionPart,
+): boolean {
+  const given = session.notes ?? NO_NOTES;
+  return original.sessions.some(
+    s =>
+      s.startPage === session.startPage &&
+      s.endPage === session.endPage &&
+      s.minutes === session.minutes &&
+      (sameNotes(given, NO_NOTES) || sameNotes(given, s.notes ?? NO_NOTES)),
+  );
+}
+
+export const isDemoWord = (word: {
+  word: string;
+  meaning: string | null;
+}): boolean =>
+  demoWords().some(w => w.word === word.word && w.meaning === word.meaning);
+
+/** What the reader may have done with a demo book, gathered by the store. */
+export interface DemoBookUse {
+  book: LibraryBook;
+  sessions: SessionPart[];
+  words: { word: string; meaning: string | null }[];
+  /** Earlier reads kept: the demo makes none. */
+  reads: number;
+  /**
+   * In a circle or on a list that isn't the demo's, with a quote kept from it, lent to a real
+   * person, a cover bought with Bloom, or a reading session of the reader's own under way.
+   */
+  elsewhere: boolean;
+}
+
+/** Whether the reader made a demo book theirs, so it stays. Anything in doubt counts as theirs. */
+export function demoBookUsed(use: DemoBookUse): boolean {
+  const { book, sessions, words, reads, elsewhere } = use;
+  const original = demoOriginal(book);
+  if (!original || elsewhere || reads > 0) return true;
+  return (
+    (book.totalPages !== original.totalPages &&
+      book.totalPages !== original.otherPages) ||
+    book.status !== original.status ||
+    book.rating !== original.rating ||
+    book.review !== original.review ||
+    book.dnfReason !== original.reason ||
+    (book.pageSet !== undefined && book.pageSet !== original.pageSet) ||
+    sessions.some(s => !isDemoSession(original, s)) ||
+    words.some(w => !isDemoWord(w))
+  );
+}
+
+/** A used demo book without the demo's own rating, review, reason and stopping page. */
+export function withoutDemoAnswers(book: LibraryBook): LibraryBook {
+  const original = demoOriginal(book);
+  if (!original) return book;
+  const stoppedAt = Math.max(0, ...original.sessions.map(s => s.endPage));
+  return {
+    ...book,
+    rating: book.rating === original.rating ? null : book.rating,
+    review: book.review === original.review ? null : book.review,
+    dnfReason: book.dnfReason === original.reason ? null : book.dnfReason,
+    stoppedPage:
+      original.status === 'dnf' && book.stoppedPage === stoppedAt
+        ? null
+        : book.stoppedPage,
+  };
 }

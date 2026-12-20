@@ -4,7 +4,7 @@
  * dropped. So a choice that opens something waits for `onDismissed`.
  */
 import React, { useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { ActionSheet, DISMISS_FALLBACK_MS } from '../../src/ui/ActionSheet';
@@ -90,4 +90,42 @@ test('on Android it runs straight after the choice', async () => {
   );
   await act(() => fireEvent.press(screen.getByText('Edit Book')));
   expect(order).toEqual(['choose', 'dismissed']);
+});
+
+/** What the words are drawn with, by their text. */
+const drawn = (text: string) =>
+  StyleSheet.flatten(screen.getByText(text).props.style);
+
+test("the title and the message are easy to read, and don't look the same", async () => {
+  await render(
+    <ActionSheet
+      visible
+      title="Stoddle closed unexpectedly"
+      message="Send a report?"
+      actions={[]}
+      onClose={() => {}}
+    />,
+  );
+  const title = drawn('Stoddle closed unexpectedly');
+  const message = drawn('Send a report?');
+  expect(title.fontSize).toBe(18);
+  expect(message.fontSize).toBe(16);
+  expect(message.lineHeight).toBe(23);
+  expect(title.color).not.toBe(message.color);
+});
+
+test('a message on its own is as dark as a title', async () => {
+  await render(
+    <ActionSheet visible title="Title" actions={[]} onClose={() => {}} />,
+  );
+  const ink = drawn('Title').color;
+  await screen.rerender(
+    <ActionSheet
+      visible
+      message="On its own"
+      actions={[]}
+      onClose={() => {}}
+    />,
+  );
+  expect(drawn('On its own').color).toBe(ink);
 });

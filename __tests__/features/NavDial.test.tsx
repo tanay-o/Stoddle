@@ -2,7 +2,12 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { AccessibilityInfo, ScrollView, StyleSheet } from 'react-native';
+import {
+  AccessibilityInfo,
+  Dimensions,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import {
   fireGestureHandler,
@@ -91,24 +96,27 @@ function setup({
     descriptors,
     insets: { top: 0, right: 0, bottom: 34, left: 0 },
   } as unknown as BottomTabBarProps;
+  const tree = () => (
+    <GestureHandlerRootView>
+      <DialPageGemsProvider>
+        {pageGems ? <GemScreen gems={pageGems} /> : null}
+        <NavDial
+          {...props}
+          badges={badges}
+          plays={{}}
+          intro={intro}
+          gems={gems}
+          fresh={fresh}
+        />
+      </DialPageGemsProvider>
+    </GestureHandlerRootView>
+  );
   return {
     emit,
     dispatch,
-    view: render(
-      <GestureHandlerRootView>
-        <DialPageGemsProvider>
-          {pageGems ? <GemScreen gems={pageGems} /> : null}
-          <NavDial
-            {...props}
-            badges={badges}
-            plays={{}}
-            intro={intro}
-            gems={gems}
-            fresh={fresh}
-          />
-        </DialPageGemsProvider>
-      </GestureHandlerRootView>,
-    ),
+    view: render(tree()),
+    /** Draws it again: Jest's Reanimated reads values only on a render. */
+    again: () => screen.rerender(tree()),
   };
 }
 
@@ -941,4 +949,70 @@ describe('a number follows the path down the dial', () => {
     expect(screen.getByTestId('nav-dial-dot', hidden)).toBeTruthy();
     jest.useRealTimers();
   });
+});
+
+test.each([320, 430])(
+  'on a %i pt wide phone the name sits over the tabs, and over the outer ring once it is out',
+  async width => {
+    const { window, screen: device } = {
+      window: Dimensions.get('window'),
+      screen: Dimensions.get('screen'),
+    };
+    Dimensions.set({
+      window: { ...window, width, height: 900 },
+      screen: device,
+    });
+    try {
+      const { view, again } = setup({ index: 1 });
+      await view;
+      const hidden = { includeHiddenElements: true };
+      /** How far up the name's foot is. */
+      const foot = async () => {
+        await again();
+        const style = StyleSheet.flatten(
+          screen.getByTestId('nav-dial-readout', hidden).props.style,
+        );
+        return Number(style.bottom) - Number(style.transform[0].translateY);
+      };
+      await act$('activate');
+      const overTabs = await foot();
+      await longPress('Circles');
+      const track = StyleSheet.flatten(
+        screen.getByTestId('nav-dial-outer-track', hidden).props.style,
+      );
+      // The track's box ends a gem's half and 16 pt past the ring; a lit gem reaches 4 pt out.
+      const ring = Number(track.bottom) + Number(track.height) - 16 - 26;
+      expect(await foot()).toBeGreaterThanOrEqual(ring + 30);
+      // A ring's width lower without it.
+      expect(overTabs).toBe((await foot()) - 60);
+      expect(screen.getByTestId('dial-readout-name', hidden)).toHaveTextContent(
+        'Circles',
+      );
+    } finally {
+      Dimensions.set({ window, screen: device });
+    }
+  },
+);
+
+test('the mist rises behind the name while the dial is open, higher for the outer ring', async () => {
+  const { view, again } = setup({ index: 1 });
+  await view;
+  const hidden = { includeHiddenElements: true };
+  const tall = async () => {
+    await again();
+    return screen.getByTestId('skia-shader', hidden).props.uniforms.value
+      .size[1];
+  };
+  const canvas = () =>
+    StyleSheet.flatten(screen.getByTestId('dial-mist', hidden).props.style)
+      .height;
+  const rest = await tall();
+  const size = canvas();
+  await act$('activate');
+  const open = await tall();
+  expect(open).toBeGreaterThan(rest);
+  await longPress('Circles');
+  expect(await tall()).toBeGreaterThan(open);
+  // Its canvas never changes size, so nothing can flash as the dial opens.
+  expect(canvas()).toBe(size);
 });

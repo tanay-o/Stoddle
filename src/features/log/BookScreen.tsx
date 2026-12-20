@@ -3,7 +3,7 @@
  * The book view: one library book on its own. It opens over Log by growing the cover you tapped
  * out of its place on the shelf into a large cover, while the page fades in behind it, and goes
  * back the same way. The large cover tilts under a finger; a tap shows it on its own, full size
- * (`CoverDisplay`). Under it: the title, a closed Book details row, the book's stats and the Words,
+ * (`CoverDisplay`). Under it: the title, a closed Book details row, the book's story and stats, and the Words,
  * Quotes, Notes and Cover tabs, with nothing below them. The book's gems (+, Edit, Move) rest round the nav dial. A book without its details or editions list
  * fetches both the first time it opens this launch, as the Internet setting allows.
  */
@@ -121,6 +121,7 @@ import { CoverTiles } from './CoverTiles';
 import { EditionCarousel } from './EditionCarousel';
 import { CARD } from './LockedCard';
 import { SessionHistory } from './SessionHistory';
+import { BookStoryCard } from './BookStory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
@@ -196,6 +197,7 @@ export function BookScreen({ route, navigation }: Props) {
   const lookupsNever = useAppearance(state => state.internet === 'never');
   const details = useLibrary(state => state.details[id]);
   const sessions = useLibrary(state => state.sessions);
+  const reads = useLibrary(state => state.reads);
   const links = useLibrary(state => state.links);
   const circles = useCircles(state => state.circles);
   const hasEditions = useUnlocks(state => !!state.editions[id]);
@@ -554,6 +556,16 @@ export function BookScreen({ route, navigation }: Props) {
     [book, sessions, timeZone],
   );
 
+  /** This book's sessions with their notes, which `sessionsOf` leaves out. */
+  const ownSessions = useMemo(
+    () => sessions.filter(session => session.bookId === id),
+    [sessions, id],
+  );
+  const ownReads = useMemo(
+    () => reads.filter(read => read.bookId === id),
+    [reads, id],
+  );
+
   // The book's gems rest round the dial: + to log, Edit and Move. Their rims take
   // the main colours of the cover in the middle; cloth gives its binding. They go as it closes.
   const bookBinding = book ? book.binding ?? bindingForTitle(book.title) : null;
@@ -727,8 +739,6 @@ export function BookScreen({ route, navigation }: Props) {
     timeZone,
   );
 
-  /** This book's sessions with their notes, which `sessionsOf` leaves out. */
-  const ownSessions = sessions.filter(session => session.bookId === book.id);
   const openSession = (sessionId: string) => {
     const session = ownSessions.find(s => s.id === sessionId);
     if (session) openLogFor(book.id, { as: { mode: 'edit', session } });
@@ -936,6 +946,13 @@ export function BookScreen({ route, navigation }: Props) {
               always
             />
           </BookDetails>
+          <BookStoryCard
+            book={book}
+            sessions={ownSessions}
+            quotes={ownQuotes}
+            reads={ownReads}
+            timeZone={timeZone}
+          />
           {book.status === 'reading' || ownSessions.length > 0 ? (
             <BookStatsGrid stats={stats} />
           ) : null}

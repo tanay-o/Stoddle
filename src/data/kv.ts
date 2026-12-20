@@ -8,6 +8,14 @@ export async function kvGet(db: Db, key: string): Promise<string | null> {
   return rows.length > 0 ? String(rows[0].v) : null;
 }
 
+/** Shared with the one save made outside a promise, `saveNow` in `db.ts`. */
+export const KV_SET_SQL =
+  'INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v';
+
 export async function kvSet(db: Db, key: string, value: string): Promise<void> {
-  await db.execute('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', [key, value]);
+  await db.execute(KV_SET_SQL, [key, value]);
+}
+
+export async function kvDelete(db: Db, key: string): Promise<void> {
+  await db.execute('DELETE FROM kv WHERE k = ?', [key]);
 }

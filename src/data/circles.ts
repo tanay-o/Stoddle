@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { mirrorForget } from './circleMirror';
+import { kvGet, kvSet } from './kv';
 import type { Db } from './schema';
 
 export interface CircleRow {
@@ -35,6 +36,25 @@ export async function removeCircle(db: Db, id: string): Promise<void> {
   await db.execute("DELETE FROM circle_requests WHERE kind = 'join' AND circle_id = ?", [id]);
   // Its last copy, kept for while the mesh is off (2026-12-15).
   await mirrorForget(db, id);
+}
+
+/** Circles taken off this phone that the SDK still holds (1.1). */
+const KV_CIRCLES_REMOVED = 'circles_removed';
+
+export async function removedCircles(db: Db): Promise<string[]> {
+  const raw = await kvGet(db, KV_CIRCLES_REMOVED);
+  return raw ? (JSON.parse(raw) as string[]) : [];
+}
+
+/** Remembers that a circle was removed, so nothing brings it back. */
+export async function keepRemoved(db: Db, id: string): Promise<void> {
+  const removed = await removedCircles(db);
+  if (!removed.includes(id)) await kvSet(db, KV_CIRCLES_REMOVED, JSON.stringify([...removed, id]));
+}
+
+/** Deletes a circle's chats on this phone, for a circle that is gone for good. */
+export async function deleteCircleMessages(db: Db, id: string): Promise<void> {
+  await db.execute('DELETE FROM messages WHERE room_id = ?', [id]);
 }
 
 /**

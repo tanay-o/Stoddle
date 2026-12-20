@@ -197,6 +197,7 @@ test('General lists About, Storage, the opening tab and Reset', async () => {
   expect(screen.getByText('Messages')).toBeTruthy();
   await opens('About', 'AboutApp');
   await opens('Storage', 'Storage');
+  await opens('Send feedback', 'SendFeedback');
   await opens('Opening tab', 'OpeningTab');
   await opens('Reset', 'Reset');
 });

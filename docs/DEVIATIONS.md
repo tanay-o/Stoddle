@@ -189,6 +189,15 @@ Not in the spec; the user asked for demo circles and logs on their phone. Me sho
 
 1.0.0 (2026-11-30): the demo also adds messages (`demoMessaging`): direct conversations, circle chats from the demo members, friends in every state, a blocked phone and phones seen lately, written to this phone only and marked with `demo_messages_added`. A phone that ran the demo before gets **Add demo messages**. Sending to a demo person is stored and marked failed, since no phone exists; Nearby now still shows only real phones.
 
+1.1 (2026-12-19, user's request): one button adds the whole demo and then removes it, with a progress bar, and the Stoddle picks button sits under it. Add Stoddle picks on an empty Shelf and Remove Stoddle picks in Settings → Reading stay.
+
+- **What it made is written down** (`demo_made` in `kv`) as it goes, so a run that failed or was stopped can be removed too. The separate marks and the Add demo messages and Add demo notifications rows are gone: a phone with an older demo gets newer parts by removing it and adding it again. An older demo has no record, so its circles are told by name, and its books by title and author, and only those made within an hour after a part of it ran.
+- **A demo book you used stays** with what you added; the made-up reading, words, rating and review go (`demoBookUsed`). A quote kept from one counts, and so does anything in doubt.
+- **One book is there twice**, The Left Hand of Darkness, so Shelf offers to merge it. Removing the demo takes both copies, or the merged one. With a copy of your own on the shelf, no third one is added.
+- **Demo circles are hidden, not left.** The SDK lets no last admin leave a group and has no call to delete one, and at launch the app picks up every group the SDK holds. So the ids are kept in `circles_removed` (`kv`) and skipped. The empty groups stay in the SDK, not synced, until Reset this phone. A circle a real person joined stays, with its book; only the made-up messages go.
+- **It ends with Dune in the middle of Shelf**, so its circle's painting shows behind Reading now (user's request). It used to end on the last book added, which is in no circle. Hail Mary Crew has a painting too: its book has the session waiting on the dial, so the next launch opens Shelf on it.
+- **Your yearly goal stays.** The demo used to replace it with 24. It now sets one only where there is none, and takes back only its own.
+
 ## Look and feel on Me (0.8.0, 2026-11-17)
 
 Not in the spec; the user asked for customizations on Me for 0.8.0.
@@ -255,6 +264,9 @@ Asked for by the user, built before 1.0.0 (the 0.9.3 plan).
 
 The user's decisions of 2026-11-21 (the profile and Bloom design).
 
+- **Me, laid out again (user's design, approved 2026-12-19).** It differs from F16 and step 8 of the 1.1 plan as first written: the calendar comes before current reads; Reading stats open in place under the calendar, from View more stats, and have no screen of their own; and Friends and What others see are behind an edit button on your picture, which sets your default profile. The row of profile pills is gone: choosing a default also switches to it, so the profile you're on and the default no longer drift apart.
+- **Any emoji can be your picture (user's request, 2026-12-19).** The ten still travel by name. Any other travels as itself in the same `symbol` field, to the same people and nobody new. Only a single emoji is taken, typed or from another phone (`domain/emoji.ts`). A phone with an older version doesn't know it and shows initials.
+- **No profile photos since 1.1 (user's decision, 2026-12-18).** A picture is initials or an emoji. Migration 032 puts a profile that showed its photo back to its emoji, or initials without one, and deletes every photo; this can't be undone. An export file from before restores without its photo. Book covers can still be photographed, with the same picker. The points below about the photo describe 0.9.5 to 1.0.
 - **The profile photo uses `react-native-image-crop-picker` 0.52.0** (MIT; released 2026-09-29), builder's call. It is one library for all three things the photo needs: the photo library, the camera and a circular crop (`cropperCircleOverlay`), with the crop saved at 256 × 256 as a JPEG and handed back as base64, so the photo is kept as a `data:` URI in `kv`, out of backups like the covers. Its README requires 0.50.0 or later for the New Architecture; 0.52.0 is a TurboModule (codegen spec `RNCImageCropPickerSpec`) and needs no Expo. Its peers are only `react` and `react-native`. On iOS it uses TOCropViewController (pod 2.8.0); on Android, uCrop and the system photo picker, so Android asks for no photo permission. Other candidates: `react-native-image-picker` has no crop, so it would need a second library for it; `expo-image-picker` needs Expo. On iOS the data comes back in memory (`writeTempFile: false`), and the picker's temporary files are cleaned after each pick, so the data URI is the only copy.
 - **Permissions.** Taking a photo asks for the camera through the same `react-native-vision-camera` permission the ISBN and QR scanners use; when it was refused, an alert offers Open Settings, as the scanners do. iOS reuses `NSCameraUsageDescription`, with one sentence added for the photo, and gains `NSPhotoLibraryUsageDescription`. Android already declares `CAMERA`; the library's manifest adds the `IMAGE_CAPTURE` query and `WRITE_EXTERNAL_STORAGE` up to Android 10 (API 29) only, for the camera's file on those versions.
 - **The data model changes, at the user's request.** Each member's `profile` collection gains `symbol`, `colour` and `about`, written to every circle the way a rename writes `name`. Readers ignore names they don't know, so older and newer phones keep working together. The photo is never synced; the locked "profile pictures" out-of-scope line now reads "sending profile photos".
@@ -338,8 +350,8 @@ Built from the user's onboarding, profiles and friends design of 2026-11-25.
 ## 0.15.0: the Log reading screen reworked (2026-11-28)
 
 - **Sideways wheels (user's decision).** `WheelPicker` is horizontal: five slots, drawn no further. The old drum formula brought far rows back into the middle. Tapping the middle number types it, so the keyboard is back for pages and minutes when wanted. This replaces 0.14.0's upright drums.
-- **What the reading timer counts (user's decision).** The Log screen showing, the phone locked from it, and apps opened from it. Minimized, or in an app you switched to, it doesn't. The rules are in `domain/readingTimer.ts`; a gap away is judged on return. The screen is not kept awake.
-- **Telling a lock apart** needs native code (`RCPhoneLock` in `modules/dictionary`). iOS only offers data protection (`UIApplicationProtectedDataWillBecomeUnavailable`, about 10 s after locking, heard inside a short background task), so it needs a passcode required at once; without one, locked time doesn't count and the page says so. Public APIs only. Known edge: lock, unlock straight into another app, then return, and the whole gap may count. On Android, a screen off at pause or within 2 s of it is a lock.
+- **What the reading timer counts (user's decision).** The Log screen showing, the phone locked from it, and apps opened from it. Minimized, or in an app you switched to, it doesn't. The rules are in `domain/readingTimer.ts`; a gap away is judged on return. The screen is not kept awake. **Changed in 1.1 (user, 2026-12-19):** see "Locking never stops the timer".
+- **Telling a lock apart** (removed in 1.1, see "Locking never stops the timer") needs native code (`RCPhoneLock` in `modules/dictionary`). iOS only offers data protection (`UIApplicationProtectedDataWillBecomeUnavailable`, about 10 s after locking, heard inside a short background task), so it needs a passcode required at once; without one, locked time doesn't count and the page says so. Public APIs only. Known edge: lock, unlock straight into another app, then return, and the whole gap may count. On Android, a screen off at pause or within 2 s of it is a lock.
 - **The session stays (user's decision).** A page with typing or a timer is minimized, still mounted, by a tab, a swipe down or Android back; Cancel discards. Typed fields don't survive the app being closed; the timer does. The way back is a gem **beside** the dial (`SessionGem.tsx`) with a gilt ring and a minutes badge, not a gem in the tabs' fan or a ring round the dial, which keeps it one tap away and apart from the secondary rings. **Since 1.0.0 (user, 2026-12-02)** the gem is gone: the dial itself shows ⏸ and a tap returns, a hold opens the tabs; the typed fields now survive the app being closed (`stores/logDraft.ts`).
 - **Timed Bloom (user's decision):** 1 per 10 timed minutes (never more than the minutes saved), 10 a day, inside the everyday 40, new sessions only.
 - **A second font (user's decision, 2026-11-28).** UnifrakturMaguntia sets the onboarding titles and Log's logo Easter egg; Literata still sets everything else. This changes 0.9.2's "one font". The file is Google Fonts' `UnifrakturMaguntia-Book.ttf`, unmodified, renamed to its PostScript name; its name is reserved under the OFL, so it must not be subset or edited.
@@ -652,7 +664,29 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Adding a book to a circle** links a book picked from the shelf at once, but moves it to Reading now only when its start date is today or earlier. A typed book still touches nothing until "I'm reading this".
 - **What travels:** a new circle's book now carries its ISBN in `meta.book`, as Edit book already wrote it, so 1.0.0 phones read it. Which library book it is (`libraryBookId`) never leaves the phone. As with any linked book, the sessions the circle still keeps are sent to it, without notes; the form says so.
 - **The demo** always makes its own books, so its made-up reading can't land on a reader's own copy.
-- Copies already doubled on testers' shelves are left alone.
+- Copies already doubled can be merged since 2026-12-19: see Doubled books.
+
+## Doubled books (1.1, user's decisions 2026-12-19)
+
+- **Why:** #41 stopped circles from doubling a book, but adding one by hand or by scan never looked for your copy, and the doubles already there stayed.
+- **Adding a book you have** offers your copy (`copyOnShelf`). The same ISBN, or the same title, author and page count, is a sure match: Open My Copy, or Cancel. When the page counts differ, or your copy is another edition, it asks, and Add as a New Book stays. Your copy gains only what it lacked: the scanned ISBN (and it becomes owned), the page count, the cover.
+- **Existing doubles are merged only when the reader says so.** Shelf shows one double at a time. Keep Both is remembered by the two book ids (`kv`, `shelf.doubles_kept`).
+- **What counts as a double** (`sameShelfBook`): the same ISBN, or the same title and author, also when the page counts differ, since a book typed in by hand rarely has the scanned copy's count. Two copies with different ISBNs of their own are two editions and are never offered. An import's ISBN can match a copy but never tells two apart: it needn't be the edition held.
+- **Not offered:** two copies that both have an open loan, or that are both linked to one circle. Neither can become one book without dropping something.
+- **Only the book becomes one** (`planMerge`; the user's decision, in place of asking which rating to keep): nothing is chosen between. Every quote and word stays, and every session, one logged in both once. A second finish becomes an earlier read with its own rating and review, also when both are from the same day but say different things. Where the other copy has no finish date, its rating and review are added to the book's review, so no date is made up. A cover that differs is kept as an unlocked one. When one copy is finished and the other is being read, the page is the new read's.
+- **Bloom is never paid twice.** It is paid by book id, so a merge writes rows of 0 Bloom for what either copy was paid for. The balance doesn't change.
+- **All or nothing:** one transaction, in Bloom's write queue. It can't be undone, and the sheet says so.
+- **Circles** linked to either copy get the merged sessions, without notes; the sheet names them. Nothing new is sent, and phones on 1.0.0 read it.
+- **The Lent shelf** still shows a lent book a second time, by the user's choice.
+- Quotes kept on their own (`book_quotes`, migration 031) move with the rest. The "every table" test in `__tests__/data/mergeBooks.test.ts` fails when a new table that points at a book is left out.
+
+## Locking never stops the timer, and many quotes a session (1.1, 2026-12-19)
+
+- **The phone locking on Log reading leaves the timer running (user's decision)**, whether it locks itself or you lock it. Leaving the page for another screen of the app pauses it until you are back, as before.
+- **Other apps count too, when you go straight from Log reading.** An iPhone can't reliably tell an app whether it was locked or left for another app; guessing wrong is what lost long reads. So all time away from the page in the background counts, the same on Android. One session still counts at most 24 hours.
+- **If the phone closes Stoddle while it is locked**, the time until the next launch counts. The timer then waits on the dial, paused, until the page is opened.
+- **`RCPhoneLock` is gone**, on both platforms, with nothing left to ask it.
+- **Several quotes in one session (user's request).** On Log reading, Enter or **Add quote** keeps the quote with the book at once (`book_quotes`) and clears the field for the next. Quotes added stay if the log is discarded, and can be changed or deleted in the list under the field. One still in the field at Done is saved with the session, as before. Editing an old session keeps its one quote field.
 
 ## New fonts (1.1, user's decisions 2026-12-18)
 
@@ -661,3 +695,47 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Larger sizes, same line heights.** Vollkorn's small letters are about a tenth shorter than Literata's, so each style is 1 to 4 pt larger. The ceremonial titles went from 38 to 34 pt, as Young Serif is wider and taller than the blackletter.
 - **Ancient Greek falls back.** Vollkorn has modern Greek, Cyrillic and Vietnamese, but not ancient Greek's accented letters, which Literata had. Those show in the phone's own font.
 - **Done shows the logo** above "You're in.", fading in with it.
+
+## Reading stats (1.1, user's decisions 2026-12-19)
+
+- **Depth counts timed sessions only** (user's decision). A typed session is stamped when it is saved, so two typed in a row would look like one long sitting. Typed ones still count in Rhythm's days and as points in a book's story.
+- **Twelve weeks for all of Reading stats**, Depth too. The plan gave no period for Depth.
+- **Hours can run late:** a timed session is stamped when it is saved, not when the timer stops.
+- **A day is the day a session ended**, as in the streak. Only the hours are split at midnight.
+- **The finish range passes over weeks without reading**, so a holiday doesn't push it out for ever. It is widened to hold the 14-day pace, so it normally holds the Projected finish tile's date. The two can differ for up to two weeks after a log that went too far, or after you finish a book and start it again: the tile counts that reading, the range doesn't.
+- **Tapping a sitting** isn't in the plan. Without it the marks would show that you felt something, but not what.
+- **Quotes** marked are those saved with a session, and those kept on their own (`book_quotes`) on the day of a sitting, before it ended. One kept at another time has no mark.
+- **The demo** has Jane Eyre, 16 timed sessions over six weeks. The approved plan said Middlemarch, but at 896 pages its finish is too far off to show the band.
+
+## Shelf's headings and the dial's label (1.1, user's decisions 2026-12-19)
+
+- **Reading now is the main shelf, and looks it.** The user tried larger headings (21 pt) and a larger book title (26 pt) on a simulator and found both too big. Reading now's heading is now 16 pt semibold (it was 14 pt grey) and its book title 20 pt (was 24). The other shelves are a few sizes smaller: headings 13 pt semibold, book titles 17 pt (were 21). Each heading has a very small icon in its own colour.
+- **Reading now is shorter**, by about 64 pt from the logo to the bend. Covers keep their size. `BookShelf` is shared, so Circles' shelves have less room under their covers too; their titles keep their size.
+- **The dial's label moved above the gems.** In the middle of the arc it was under the thumb. On a tab's own gem it now names the tab as well.
+
+## Send feedback and crash reports (1.1, user-approved mock-up 2026-12-19)
+
+- **Nothing is sent by the app.** Each row, and Email Report, hands over to another app. Crash services such as Sentry or Crashlytics were left out, as they send data on their own.
+- **Asked only once.** The saved report is deleted as soon as the question shows, not when it is answered, so closing the app on the question doesn't bring it back.
+- **Only places in the bundle** are kept from the stack: no function names or folders. When the cleaning can't tell what is the reader's, it takes out more.
+- **What isn't caught:** crashes in native code, freezes, and errors in animations (they run outside the main JavaScript). Nor is a crash before the database opens, or one while a longer save is under way, whose undoing can take the report with it. Android vitals and TestFlight still count them.
+- **Google Play's line** can't tell a test from the public store, so it follows `PLAY_REVIEWS_PUBLIC` in `src/config.ts`.
+- **The demo** leaves a sample report, marked as one, for the next launch to ask about. It never replaces a real one.
+
+## The dial's label on the mist (1.1, user-approved mock-up 2026-12-19)
+
+- **The plan asked for a background** behind the name. The user turned down a solid one (too bright) and a blur (like glass), and chose the mist already there, lifted a little and rising slowly.
+- **The name can move again**, up over a tab's own gems and back. The lower place is clear of the page's middle, which is what the user asked for.
+- **The mist's canvas is always as tall as it can rise**, about 500 pt. Resizing it as the dial opens could flash. The empty part is skipped early in the shader.
+
+## Import a library, Part 1 (1.1, user-approved design 2026-12-20)
+
+- **Fable and Apple Books aren't listed**, where F14 said to show them with a note. No export was found in either's help pages, and the user chose to leave them out. Their entries are commented out in `src/features/log/importSources.ts`, ready for the day one exists.
+- **Readwise, LibraryThing, Libby and Kindle** wait for real export files (Part 2).
+- **The steps on other services' pages** were checked on 2026-12-20 against Goodreads' help and several guides. Both export pages need a sign-in, so they still need following on a phone, signed in, before a release.
+- **A pasted book has a shelf of its own**, not one for the whole list. Its match is taken only when the title, and the author if typed, agree; otherwise it stays as typed. Open Library's search results carry no work ID here, so a pasted book gets one at its first details lookup, like any other.
+- **A comma in a pasted line belongs to the title** ("Eats, Shoots & Leaves"). Only when that finds nothing is it tried as "Title, Author".
+- **One download run.** Importing uses the same cover run as everything else, in two parts: the books Shelf shows, then the rest. Details the reader agreed to are kept in `kv` (`import.details`) until each has been asked about.
+- **A book with no cover on Open Library counts as tried**, so it never holds the page up. When nothing comes for 20 seconds, or the phone is offline, the reader can open the app anyway.
+- **Saying no to the lookup** skips the page. Covers still follow the app's own rule for missing covers.
+- **Older Windows files** are read as Windows-1252 when they aren't valid UTF-8. Other old encodings can't be told from it, so those files still need saving as UTF-8.

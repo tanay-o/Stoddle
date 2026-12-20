@@ -30,9 +30,6 @@ import {
 import type { Rect } from '../../domain/coverFlight';
 import type { LibraryBook } from '../../domain/library';
 import { lastRead } from '../../domain/lastRead';
-import { choosePicks, picksMessage } from '../../domain/picks';
-import { PICKS_CATALOG } from '../../domain/picksCatalog';
-import { useProfiles } from '../../stores/profiles';
 import { localDate } from '../../domain/week';
 import { useCircles } from '../../stores/circles';
 import { sessionsOf, sweepCovers, useLibrary } from '../../stores/library';
@@ -49,6 +46,7 @@ import { makeStyles, spacing } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
 import { useLookupConsent } from '../lookupConsent';
+import { usePicks } from '../usePicks';
 import { coversAllowed } from '../../domain/look';
 import { useDialPageGems, useDialScrollAt } from '../dialPageGems';
 import { openLogFor as openLogPage } from './openLog';
@@ -58,10 +56,13 @@ import { LentShelf } from '../loans/LentShelf';
 import { useMissingCovers } from './useMissingCovers';
 import { BookShelf } from './BookShelf';
 import { BookTiles } from './BookTiles';
+import { DoubledBook } from './DoubledBook';
 import { LogoEgg } from './LogoEgg';
+import { MoreCoversLine } from './MoreCoversLine';
 import { BookStatsGrid, ReadingStatsGrid } from './StatGrids';
 import { SessionHistory } from './SessionHistory';
 import { ShelfBend } from './ShelfBend';
+import { ShelfHeading } from './ShelfHeading';
 import { useBookActions } from './useBookActions';
 import { LOWER_PILES, PILE_TITLES, ratingText } from './piles';
 import { useDialInset } from '../../ui/dialInset';
@@ -69,8 +70,6 @@ import { MIST_THROTTLE, useMistScrollAt } from '../../ui/mistScroll';
 import { useConfirm } from '../../ui/useConfirm';
 import { useWalkthroughTarget } from '../walkthrough/targets';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
-
-const NO_GENRES: readonly string[] = [];
 
 /** How long the circle's painting behind Reading now takes to fade in or out. */
 const PAINTING_FADE_MS = 400;
@@ -189,29 +188,12 @@ export function LogScreen({ route, navigation }: Props) {
 
   const addBook = () => navigation.navigate('AddBook');
   const scanBook = () => navigation.navigate('ScanBook');
-  // The starter library (Stoddle picks): asks first, since it fills every shelf at once. Their
-  // covers aren't bundled (Open Library's licence): they come on their own unless Internet is
-  // Never (2026-12-05), and once had are kept for good.
+  // The starter library (Stoddle picks).
+  const picks = usePicks(ask);
   const consent = useLookupConsent();
   // The one cover run gets them, in Shelf's order, with every other book (2026-12-16).
   const fetchPickCovers = () =>
     sweepCovers().catch(failure => console.warn('[picks]', failure));
-  // Curated from the active profile's genres (2026-12-16).
-  const genres = useProfiles(state => state.active()?.genres ?? NO_GENRES);
-  const addPicks = () =>
-    ask({
-      message: picksMessage(genres, choosePicks(genres, PICKS_CATALOG).length),
-      action: {
-        title: 'Add Books',
-        onPress: () => {
-          (async () => {
-            const { missingCovers } = await useLibrary.getState().addPicks(genres);
-            if (missingCovers > 0 && coversAllowed(consent.choice))
-              await fetchPickCovers();
-          })().catch(failure => console.warn('[picks]', failure));
-        },
-      },
-    });
   // A pick's cover that didn't come (offline, say) is tried again here, unless Internet is Never.
   const picksWaiting = useLibrary(state =>
     state.books.some(b => b.pick && !state.covers[b.id]),
@@ -273,7 +255,7 @@ export function LogScreen({ route, navigation }: Props) {
           variant="plain"
           onPress={() => navigation.navigate('Import')}
         />
-        <Button title="Add Stoddle picks" variant="plain" onPress={addPicks} />
+        <Button title="Add Stoddle picks" variant="plain" onPress={picks.add} />
         <Pressable
           accessibilityRole="button"
           onPress={addBook}
@@ -375,14 +357,13 @@ export function LogScreen({ route, navigation }: Props) {
             </Animated.View>
           ) : null}
           <LogoEgg />
+          <MoreCoversLine />
           <View
             ref={coverTarget.ref}
             onLayout={coverTarget.onLayout}
             style={styles.shelfBand}
           >
-            <Text style={styles.groupHeader} accessibilityRole="header">
-              {PILE_TITLES.reading}
-            </Text>
+            <ShelfHeading shelf="reading" title={PILE_TITLES.reading} />
             <BookShelf
               label={PILE_TITLES.reading}
               covers={covers}
@@ -510,19 +491,24 @@ export function LogScreen({ route, navigation }: Props) {
           <ShelfBend />
         </View>
 
+        <DoubledBook />
+
         {piles.map(
           pile =>
             pile.count > 0 && (
               <View key={pile.status} style={styles.shelfBand}>
-                <Text style={styles.groupHeader} accessibilityRole="header">
-                  {`${PILE_TITLES[pile.status]} · ${pile.count}`}
-                </Text>
+                <ShelfHeading
+                  shelf={pile.status}
+                  title={PILE_TITLES[pile.status]}
+                  count={pile.count}
+                />
                 <BookShelf
                   label={PILE_TITLES[pile.status]}
                   covers={covers}
                   books={pile.shown}
                   onOpen={openBook}
                   onHold={holdBook}
+                  smallCaption
                   caption={item => [item.title, item.author]}
                   end={
                     pile.more > 0
@@ -563,9 +549,9 @@ const useStyles = makeStyles((colors, type) => ({
   // Compact since 0.11.0 (at the user's request): md between sections, not lg.
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   flex: { flex: 1 },
-  shelfBand: { gap: 6, marginHorizontal: -spacing.md },
+  shelfBand: { gap: spacing.xs, marginHorizontal: -spacing.md },
   /** Reading now, from the logo to the bend: the painting lies behind all of it. */
-  readingNow: { gap: spacing.md },
+  readingNow: { gap: spacing.sm },
   /** To the screen's top and edges; it ends where the bend is with View more closed. */
   painting: {
     position: 'absolute',
@@ -576,9 +562,4 @@ const useStyles = makeStyles((colors, type) => ({
   /** Once that height is known, it holds the painting instead of the foot of Reading now. */
   paintingHeld: { bottom: 'auto' },
   historyBlock: { gap: spacing.md, marginTop: spacing.sm },
-  groupHeader: {
-    ...type.footnote,
-    color: colors.faded,
-    paddingHorizontal: spacing.md,
-  },
 }));

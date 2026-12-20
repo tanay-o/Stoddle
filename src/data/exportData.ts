@@ -265,8 +265,7 @@ export async function applyRestore(db: Db, plan: RestorePlan): Promise<void> {
         'UPDATE profiles SET label = ?, handle = ?, colour = ? WHERE id = ?',
         [p.label, p.handle, p.colour, p.id],
       );
-    for (const { photo, ...profile } of plan.profiles)
-      await insertProfile(db, profile, photo);
+    for (const profile of plan.profiles) await insertProfile(db, profile);
     if (plan.mainChoices.length > 0 && plan.mainId !== null) {
       await setMainProfile(db, plan.mainId);
       await setActiveProfileId(db, plan.mainId);
