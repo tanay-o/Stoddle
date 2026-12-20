@@ -5,6 +5,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Paste a list** (Import a library): paste titles or ISBNs, one per line. Stoddle finds each book, and you choose a shelf for each one before adding them.
+- **Your shelf gets ready while you watch** (user's request): after an import, your own covers drift by with the time left. Once the covers on Shelf are in, you can open the app and the rest keep downloading, even after Stoddle was closed.
 - **Send feedback** (Settings → General): write to us by email, on Google Play (Android) or on GitHub. Each opens another app, and nothing goes until you send it there.
 - **Crash reports you choose to send.** If Stoddle closes unexpectedly, it asks once at the next launch. You see the whole report first, without addresses, file paths or quoted words, and it is deleted whatever you answer.
 - **A calendar of the days you read** (user's request): on your profile, with your streak beside the month. Tap a day to see what you read, and swipe for earlier months. Your current reads are under it, with how far you are in each.
@@ -21,6 +23,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **From your shelf** (1.1, tester feedback): creating a circle, or adding a book to one, can pick the book from your shelf. It fills in the title, author, ISBN and pages, and your copy is linked to the circle. Typing a book in still works, and a new circle's book can have an ISBN.
 
 ### Changed
+- **Import a library is a short list** (user's request): tap Goodreads, StoryGraph, Another phone or Any other file for step-by-step help with getting your file and what comes across.
+- **Covers and page counts come by themselves after an import**, as Internet lookups allows. The covers on Shelf come first.
 - **The name on the open dial is easier to read** (user's request): it sits lower, just over the gems, and the mist slowly rises behind it.
 - **Dialogs at the bottom are easier to read** (user's request): a larger title and message, set apart from each other, with more room round them.
 - **Your profile has a new layout** (user's request): a smaller picture beside your name, and an edit button on it for your default profile, What others see and Friends.
@@ -32,6 +36,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - The logo appears in the centre of the page, above "You're in.", at the end of onboarding.
 
 ### Fixed
+- **Accents in files from older Windows programs** are read correctly when importing.
 - **The demo keeps your yearly goal**: adding it used to change the goal to 24.
 - **Reset this phone clears everything**: loans, and circle invites and join requests still waiting, used to stay after a reset.
 - **Locking the phone no longer stops the reading timer** (user's report): on the Log reading page, the timer keeps running when the phone locks, by itself or by you, however long it is. Stoddle used to ask the phone whether it had locked, and lost the time when the phone couldn't say. Leaving the page still pauses it until you're back.

@@ -49,7 +49,8 @@ as its first argument; stores pass `services().db`.
   ISBN, which then rests 5 minutes while the search goes on).
 - `coverColours.ts`, `pickCsv.ts`: reading a cover's colours; picking files to import (any file,
   several at once, since 2026-12-15; `pickImportText` reads one file for onboarding's restore).
-  `readImportFile.ts` turns a file's bytes into text (UTF-8 or UTF-16), Excel sheets (unzipped
+  `readImportFile.ts` turns a file's bytes into text (UTF-8, UTF-16 or, since 1.1,
+  Windows-1252), Excel sheets (unzipped
   with `fflate`), or unreadable.
 - `exportData.ts` (0.16.0): gathers everything an export holds, saves it through the system's Save
   dialog (via `native/exportFile.ts`, a cache file that is removed after), and writes a planned
