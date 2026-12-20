@@ -29,6 +29,18 @@ class PageReaderTest {
     assertEquals(0.124f, box.alongY / box.alongX, 0.02f)
   }
 
+  @Test
+  fun `a line that curves towards the fold keeps its own thickness`() {
+    val likely = FloatArray(240 * 60)
+    for (x in 20 until 220) {
+      val down = (x - 120) * (x - 120) / 400
+      for (y in 0 until 6) likely[(10 + down + y) * 240 + x] = 0.9f
+    }
+    val box = PageReader.groups(likely, 240, 60).single()
+    // Straight round the whole curve it would be 15 or more.
+    assertTrue("${box.halfThickness}", box.halfThickness < 10)
+  }
+
   /**
    * Compares photos of real pages: `STODDLE_PAGES=<folder of JPEGs>`. Writes what was read beside
    * each, as `<photo>.android.txt`. Does nothing without the folder.

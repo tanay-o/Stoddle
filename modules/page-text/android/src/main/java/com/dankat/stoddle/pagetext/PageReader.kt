@@ -28,7 +28,11 @@ data class ReadLine(
   val confidence: Float,
 )
 
-/** A line's box: its middle, the way it leans, and its half length and half thickness. */
+/**
+ * A line's box: its middle, the way it leans, and its half length and half thickness. `bend` is how
+ * far the line's own middle is below the box's at each place along it, as a cubic of that place
+ * from -1 to 1: near the fold of a book, lines curve.
+ */
 internal class Box(
   val x: Float,
   val y: Float,
@@ -36,7 +40,13 @@ internal class Box(
   val alongY: Float,
   val halfLength: Float,
   val halfThickness: Float,
-)
+  val bend: FloatArray = FloatArray(4),
+) {
+  fun bendAt(along: Float): Float {
+    val t = (along / halfLength).coerceIn(-1f, 1f)
+    return bend[0] + t * (bend[1] + t * (bend[2] + t * bend[3]))
+  }
+}
 
 /**
  * Reads a page with two PaddleOCR models: one finds the lines, the other reads each, in Latin
@@ -119,6 +129,7 @@ class PageReader(finder: ByteArray, reader: ByteArray, characters: ByteArray) : 
         box.alongY,
         box.halfLength * stepX,
         box.halfThickness * stepY,
+        FloatArray(4) { box.bend[it] * stepY },
       )
     }
   }
@@ -138,7 +149,8 @@ class PageReader(finder: ByteArray, reader: ByteArray, characters: ByteArray) : 
       var blue = 0f
       for (down in 0 until samples) for (across in 0 until samples) {
         val along = (x + (across + 0.5f) / samples) * unitAlong - box.halfLength
-        val below = (y + (down + 0.5f) / samples) * unit - box.halfThickness
+        val below =
+          (y + (down + 0.5f) / samples) * unit - box.halfThickness + box.bendAt(along)
         val atX = (box.x + along * box.alongX - below * box.alongY - 0.5f)
           .coerceIn(0f, page.width - 1f)
         val atY = (box.y + along * box.alongY + below * box.alongX - 0.5f)
@@ -223,6 +235,8 @@ class PageReader(finder: ByteArray, reader: ByteArray, characters: ByteArray) : 
     private const val SURE = 0.6f
     private const val GROW = 1.5f
     private const val SMALLEST = 12
+    /** A line this many times as long as it is thick can bend; shorter ones are kept straight. */
+    private const val BENDS_FROM = 5
 
     /** The finder takes sides in steps of 32. */
     private fun sides(length: Float) = max(32, (length / 32).roundToInt() * 32)
@@ -298,18 +312,64 @@ class PageReader(finder: ByteArray, reader: ByteArray, characters: ByteArray) : 
         bottom = max(bottom, below)
       }
       val length = right - left + 1
-      val thickness = bottom - top + 1
-      val grow = length * thickness * GROW / (2 * (length + thickness))
       val along = (left + right) / 2
       val below = (top + bottom) / 2
+      // The line's middle and thickness in each small step along it.
+      val steps = ceil(length).toInt().coerceAtLeast(1)
+      val highest = DoubleArray(steps) { Double.MAX_VALUE }
+      val lowest = DoubleArray(steps) { -Double.MAX_VALUE }
+      for (i in 0 until size) {
+        val x = pixels[i] % width - middleX
+        val y = pixels[i] / width - middleY
+        val at = (x * alongX + y * alongY - left).toInt().coerceIn(0, steps - 1)
+        val down = y * alongX - x * alongY
+        highest[at] = min(highest[at], down)
+        lowest[at] = max(lowest[at], down)
+      }
+      val used = (0 until steps).filter { highest[it] <= lowest[it] }
+      val thickness = used.map { lowest[it] - highest[it] + 1 }.sorted()[used.size / 2]
+      val grow = length * thickness * GROW / (2 * (length + thickness))
+      val half = length / 2 + grow
+      val bend =
+        if (length < BENDS_FROM * thickness) DoubleArray(4)
+        else cubic(
+          used.map { (it + 0.5 - length / 2) / half },
+          used.map { (highest[it] + lowest[it]) / 2 - below },
+        )
+      val tall = if (length < BENDS_FROM * thickness) bottom - top + 1 else thickness
       return Box(
         (middleX + along * alongX - below * alongY + 0.5).toFloat(),
         (middleY + along * alongY + below * alongX + 0.5).toFloat(),
         alongX.toFloat(),
         alongY.toFloat(),
-        (length / 2 + grow).toFloat(),
-        (thickness / 2 + grow).toFloat(),
+        half.toFloat(),
+        (tall / 2 + grow).toFloat(),
+        FloatArray(4) { bend[it].toFloat() },
       )
+    }
+
+    /** The cubic nearest to the points, by least squares. */
+    private fun cubic(x: List<Double>, y: List<Double>): DoubleArray {
+      val m = Array(4) { DoubleArray(5) }
+      for (i in x.indices) {
+        val powers = DoubleArray(4)
+        powers[0] = 1.0
+        for (k in 1 until 4) powers[k] = powers[k - 1] * x[i]
+        for (row in 0 until 4) {
+          for (column in 0 until 4) m[row][column] += powers[row] * powers[column]
+          m[row][4] += powers[row] * y[i]
+        }
+      }
+      for (k in 0 until 4) {
+        val best = (k until 4).maxByOrNull { abs(m[it][k]) }!!
+        val swap = m[k]; m[k] = m[best]; m[best] = swap
+        if (abs(m[k][k]) < 1e-9) return DoubleArray(4)
+        for (row in 0 until 4) if (row != k) {
+          val share = m[row][k] / m[k][k]
+          for (column in k until 5) m[row][column] -= share * m[k][column]
+        }
+      }
+      return DoubleArray(4) { m[it][4] / m[it][it] }
     }
   }
 }
