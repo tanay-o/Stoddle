@@ -37,6 +37,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - The logo appears in the centre of the page, above "You're in.", at the end of onboarding.
 
 ### Fixed
+- **Scan a page** said "Can't read this page" as soon as you took the photo, on Android and on iPhone: the camera closed before the photo was taken. It now stays open until the photo is in.
 - **Accents in files from older Windows programs** are read correctly when importing.
 - **The demo keeps your yearly goal**: adding it used to change the goal to 24.
 - **Reset this phone clears everything**: loans, and circle invites and join requests still waiting, used to stay after a reset.
