@@ -51,6 +51,7 @@ Not in the v1 spec. Do not build these without asking.
 
 A particular copy of a book keeps a few things with it: doodles scanned from its pages, pictures and quotes. The reader can share them when lending it. Not a library card: no list of past readers and no signing (user's decision). The goal is the user's; the rest is proposed and needs a design and a yes before building.
 
+- **First version (user):** share pages that have doodles on them. Pictures and quotes come later.
 - **Which copy:** scanning its barcode says only which edition it is. A QR label inside the cover, or its short code written in by hand, holds a random ID for that copy, and no name or address.
 - **Who can add:** someone with the copy in hand, by scanning it. Mark as Owned alone is not enough. A scan shows you held the book, not that you bought it.
 - **Where:** one place in the book view, with everything kept with that copy.
