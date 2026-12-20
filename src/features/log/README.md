@@ -11,7 +11,7 @@ The personal library (the Shelf tab; its route is still `Log`).
   scroll), the book, pace, edition and "From page N · Change" beside the cover, the Words, Quotes and
   Notes tabs, and at the bottom `LogDisc.tsx` (1.0.0): a slim disc that grows out of the nav dial
   with a page ring and a minutes ring (`domain/disc.ts`: follow, then shuttle while held out), the
-  ▶/⏸ hub that starts the timer, and Look up, Quote, Note and Done on its rim; `WordsSection.tsx` lists the words,
+  ▶/⏸ hub that starts the timer, and Look up, Quote, Note and Done on its rim (its band, ring and roll are in `DiscRing.tsx`, shared with Scan a page); `WordsSection.tsx` lists the words,
   `SavedLines.tsx` quotes and notes, and `useCapped.tsx` shows three with an arrow. A page
   holding something waits minimized while the nav dial shows ⏸ (a tap returns); its fields are kept
   in `stores/logDraft.ts` so it survives the app closing. `TimerPanel.tsx` is the line about a timer

@@ -103,7 +103,7 @@ A member suggests a book for the circle, and it joins once an admin confirms. Ad
 - The box is a readable `leaf` card in `ink` with a coloured mark, not small red text.
 
 ### 3. Page scanner for owned books
-**Status (2026-12-19), on `feat/page-scanner`:** `book_quotes`, `domain/pageText.ts` and the reader `modules/page-text` are built. Next is the stop for the user below, then the screen. What differs is under "Page scanner" in `docs/DEVIATIONS.md`; how to compare photos is in `modules/page-text/README.md`.
+**Built on `feat/page-scanner` (2026-12-20)** (phone checks pending), in `src/features/scan/ScanPage.tsx`. The user chose PaddleOCR for Android and approved the mock-up. What differs is under "Page scanner" in `docs/DEVIATIONS.md`.
 - New screen `src/features/scan/ScanPageScreen.tsx`: take one shot, read it on the phone, choose what to keep, confirm. The image is deleted straight after reading and never saved or sent.
 - **Start from** `feat/book-log-gem` (step 4) with `feat/book-scanner` (step 2) merged in, while they are unmerged.
 - **Text reading:** a small native module, `modules/page-text`, beside `modules/dictionary`. It gives lines with their place and confidence, so the reader can change without touching the screen. No third-party camera plugin. Say plainly when a page can't be read.

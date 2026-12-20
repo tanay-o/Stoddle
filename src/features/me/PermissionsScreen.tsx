@@ -250,7 +250,7 @@ export function PermissionsScreen({ navigation }: Props) {
 
       <Group
         header="Other access"
-        footer="The camera scans codes and barcodes and takes covers and your picture. Notifications tell you of messages and meetups."
+        footer="The camera scans codes, barcodes and pages of your books, and takes covers. Notifications tell you of messages and meetups."
       >
         <Row
           title="Camera"

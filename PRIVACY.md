@@ -36,7 +36,7 @@ Anything you sent to circle members or friends is on their phones too. Deleting 
 
 - **Bluetooth** (and, on Android, Nearby devices), and the **local network**: to sync with phones nearby.
 - **Location**, on Android 12 and older only: Android requires it for Bluetooth scanning. Stoddle never reads or keeps your location.
-- **Camera**: to scan circle codes, friend codes and book barcodes, and to take photos of book covers.
+- **Camera**: to scan circle codes, friend codes and book barcodes, to read the page number, quotes and words on a page of your book, and to take photos of book covers. A page is read on your phone, by software that is part of the app. Its photo is deleted straight after and never sent.
 - **Photos**: to pick a photo for a book cover. Stoddle sees only the photo you pick.
 - **Notifications**: for messages, requests, meetups and your reading reminder.
 

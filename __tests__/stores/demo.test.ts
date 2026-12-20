@@ -508,6 +508,24 @@ describe('the one button (1.1)', () => {
     expect(library().sessions.map(s => s.endPage)).toEqual([60]);
   });
 
+  test('quotes kept from scanned pages, and a book with no page count (1.1)', async () => {
+    await addDemo();
+    const pride = book('Pride and Prejudice')!;
+    expect(pride.owned).toBe(true);
+    await useQuotes.getState().load();
+    const kept = useQuotes.getState().quotes.filter(q => q.bookId === pride.id);
+    expect(kept.map(q => q.page).sort()).toEqual([3, null]);
+    expect(book('Frankenstein')).toMatchObject({
+      totalPages: 0,
+      owned: true,
+      status: 'want',
+    });
+    await removeDemo();
+    expect(library().books).toEqual([]);
+    await useQuotes.getState().load();
+    expect(useQuotes.getState().quotes).toEqual([]);
+  });
+
   test('a demo book you kept a quote from stays, with the quote', async () => {
     await addDemo();
     const pride = book('Pride and Prejudice')!;

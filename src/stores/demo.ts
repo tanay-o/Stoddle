@@ -19,7 +19,7 @@ import {
   setOlWork,
   updateBook,
 } from '../data/library';
-import { listQuotes } from '../data/quotes';
+import { deleteQuote, listQuotes } from '../data/quotes';
 import { deleteWord, listWords } from '../data/words';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
@@ -32,7 +32,10 @@ import {
   DEMO_DRAFT_THOUGHT,
   DEMO_GOAL,
   DEMO_PAGE_BACK,
+  DEMO_NO_PAGES,
   demoBookUsed,
+  demoScannedQuotes,
+  isDemoQuote,
   demoCircleNames,
   demoCircles,
   demoOriginal,
@@ -204,7 +207,7 @@ export async function demoAdded(): Promise<boolean> {
 /** How much of the bar the covers of the demo's own books take. */
 const COVER_STEPS = 10;
 /** The words, loans, messages and so on that `makeDemo` adds after the books. */
-const PART_STEPS = 10;
+const PART_STEPS = 11;
 
 /**
  * Makes the demo through the same store calls the screens use, so everything is real: circles
@@ -380,6 +383,7 @@ async function makeDemo(now: number, lookups: boolean): Promise<void> {
     makeDemoPageBack,
     makeDemoStats,
     makeDemoDouble,
+    makeDemoScans,
   ]) {
     await part(now, made);
     step();
@@ -454,6 +458,29 @@ async function makeDemoDouble(now: number, made: DemoMade): Promise<void> {
       { ...DEMO_DOUBLE.session, source: 'manual' },
       now - 30 * 3_600_000,
     );
+}
+
+/**
+ * What Scan a page leaves behind (1.1): quotes kept from pages of Pride and Prejudice, which is
+ * marked as owned, and a book whose page count isn't known, to scan its last page in Edit book.
+ */
+async function makeDemoScans(_now: number, made: DemoMade): Promise<void> {
+  const library = useLibrary.getState();
+  const read = demoBook(made, DEMO_PAGE_BACK.title);
+  if (read) {
+    if (!read.owned) await library.setOwned(read.id, true);
+    for (const quote of demoScannedQuotes())
+      await useQuotes.getState().add(read.id, quote, read.totalPages);
+  }
+  const unknown = demoBook(made, DEMO_NO_PAGES);
+  if (!unknown) return;
+  const edited = await library.editBook(unknown.id, {
+    title: unknown.title,
+    author: unknown.author,
+    totalPages: 0,
+    binding: unknown.binding,
+  });
+  if (!edited.ok) throw new Error(edited.errors.join(', '));
 }
 
 /** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */
@@ -926,7 +953,6 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
   if (!book) return;
   const sessions = state.sessions.filter(s => s.bookId === id);
   const words = (await listWords(db)).filter(w => w.bookId === id);
-  // The demo keeps no quote on its own, so each one is the reader's.
   const quotes = (await listQuotes(db)).filter(q => q.bookId === id);
   const reads = state.reads.filter(r => r.bookId === id);
   // The session the demo left waiting goes; one of the reader's own means the book is in use.
@@ -958,7 +984,7 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
   const elsewhere =
     state.links.some(l => l.bookId === id) ||
     onOwnList ||
-    quotes.length > 0 ||
+    quotes.some(q => !isDemoQuote(q)) ||
     (waits && !demoWaits) ||
     real.length > 0 ||
     bought.length > 0;
@@ -980,6 +1006,8 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
     if (isDemoSession(original, session))
       await deleteSessionRow(db, session.id);
   for (const word of words) if (isDemoWord(word)) await deleteWord(db, word.id);
+  for (const quote of quotes)
+    if (isDemoQuote(quote)) await deleteQuote(db, quote.id);
   // The made-up finish, when the reader has since started the book again.
   for (const read of reads)
     if (

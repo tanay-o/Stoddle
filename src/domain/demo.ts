@@ -268,6 +268,20 @@ export function demoWords(): {
   ];
 }
 
+/** The demo book whose page count isn't known, so Edit book can scan its last page (1.1). */
+export const DEMO_NO_PAGES = 'Frankenstein';
+
+/** Quotes kept from scanned pages of Pride and Prejudice (1.1), one from a page with no number. */
+export function demoScannedQuotes(): { text: string; page: number | null }[] {
+  return [
+    { text: 'Mr. Bennet replied that he had not.', page: 3 },
+    {
+      text: 'You have no compassion for my poor nerves.',
+      page: null,
+    },
+  ];
+}
+
 /**
  * Demo books of your own, outside any circle, one or more on every pile: one you're reading with
  * notes on its sessions, two finished with a rating and a review, one put down with why, and one
@@ -354,6 +368,15 @@ export function demoLibrary(now: number): DemoBook[] {
       author: 'Susanna Clarke',
       isbn: '9781635575637',
       totalPages: 272,
+      status: 'want',
+      sessions: [],
+    },
+    {
+      title: DEMO_NO_PAGES,
+      author: 'Mary Shelley',
+      isbn: '9780141439471',
+      // Taken off again by the store, once the book has been looked up.
+      totalPages: 273,
       status: 'want',
       sessions: [],
     },
@@ -986,7 +1009,10 @@ export interface DemoOriginal {
   title: string;
   author: string;
   totalPages: number;
-  /** The second copy's page count, where the demo has the book twice: merged, either may stay. */
+  /**
+   * Another page count the demo leaves it with: its second copy's (merged, either may stay), or 0
+   * for `DEMO_NO_PAGES`.
+   */
   otherPages?: number;
   status: BookStatus;
   rating: number | null;
@@ -1026,6 +1052,7 @@ export function demoOriginals(): DemoOriginal[] {
         title: book.title,
         author: book.author,
         totalPages: book.totalPages,
+        ...(book.title === DEMO_NO_PAGES && { otherPages: 0 }),
         status: book.status,
         rating: book.finish?.rating ?? null,
         review: book.finish?.review ?? null,
@@ -1068,6 +1095,12 @@ export function isDemoSession(
   );
 }
 
+export const isDemoQuote = (quote: {
+  text: string;
+  page: number | null;
+}): boolean =>
+  demoScannedQuotes().some(q => q.text === quote.text && q.page === quote.page);
+
 export const isDemoWord = (word: {
   word: string;
   meaning: string | null;
@@ -1082,7 +1115,7 @@ export interface DemoBookUse {
   /** Earlier reads kept: the demo makes none. */
   reads: number;
   /**
-   * In a circle or on a list that isn't the demo's, with a quote kept from it, lent to a real
+   * In a circle or on a list that isn't the demo's, with a quote of the reader's own kept, lent to a real
    * person, a cover bought with Bloom, or a reading session of the reader's own under way.
    */
   elsewhere: boolean;

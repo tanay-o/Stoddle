@@ -618,13 +618,21 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **A lookup that fails no longer drops you into the form.** The scanner says what happened, with Try again and Type it in. Trying again after you allowed the lookup doesn't ask twice. Never still goes straight to the form.
 - **QR scanning is unchanged**: no light, no tap to focus, the same lens. It shares the camera code (`ScanCamera.tsx`).
 
-## Page scanner (1.1, in progress)
+## Page scanner (1.1)
 
-Built so far: where quotes are kept, the rules for what a page says (`domain/pageText.ts`), and the reader (`modules/page-text`). The screen waits for the user's choice of reader on real pages.
+Quotes are kept in `book_quotes`, the rules for what a page says are in `domain/pageText.ts`, the reader is `modules/page-text` and the screen is `features/scan/ScanPage.tsx`.
 
+- **PaddleOCR on Android, chosen by the user on real pages (2026-12-20).** Eight photos of English and Marathi pages, curved, shadowed, sideways, with pen notes and parts of the page beside them, read on a Mac: PaddleOCR got 0 to 3.4% of letters wrong, Apple's Vision 0.2 to 2%. The page number was right in every photo that has one, and none was suggested for a page without one. Hindi, hardbacks and the phones themselves are still to be tried.
+- **PaddleOCR follows a curved line.** It cut straight strips, which lost words near the fold. Each strip now bends with its line.
+- **Vision reads a page twice when it has no Devanagari:** with Hindi first, then in English alone, which is more accurate.
+- **Vision is warmed up as the camera opens**, since its first read after an install can take half a minute on a Mac. Time it on an iPhone.
+- **Lines of two pages are never joined.** The fold is found from where lines start and end, and the gaps between words split a line read across it.
+- **Keeping a quote has no confirm box** (user's design 2026-12-20): the text is corrected in place and Keep Quote saves it.
+- **Edit book only fills the Pages field.** Save checks it as it does a typed one, so it is never below a page already logged.
+- **In the book view there is no Type it in**: words have their own field there, and quotes are typed in Log reading.
 - **One text model on Android, not two.** PaddleOCR's Devanagari model reads Latin letters too, and read a blurred English test page far better than the Latin and English ones (0.3 to 2% of letters wrong, against 26 to 74%). With the smallest line finder that is 10 MB of models; with ONNX Runtime the app's download grows by about 16 MB. It can't read œ.
 - **ONNX Runtime stays at 1.23.2.** Version 1.32.0 has a telemetry sender for Microsoft and asks for internet access in its manifest (found 2026-12-19). 1.23.2 has neither. The build stops if the sender is in the finished manifest, and `no-metrics.test.ts` holds the version.
-- **Tried on made-up pages only**, on a Mac: an English and a Hindi page, each clean, then dim, blurred and curved. Real pages and phones are still to be tried. Letters wrong:
+- **Tried first on made-up pages**, on a Mac: an English and a Hindi page, each clean, then dim, blurred and curved. Letters wrong:
 
 | | English, clean | English, dim | Hindi, clean | Hindi, dim |
 | --- | --- | --- | --- | --- |
@@ -634,7 +642,7 @@ Built so far: where quotes are kept, the rules for what a page says (`domain/pag
 
 - **Page numbers on Android:** 190 of 192 printed alone in eight fonts were right; the two misses were a lone 1 read as I. On the clean English page it read 47 as "4>", so the reader always confirms the number.
 - **Vision is asked for Hindi before English, and not left to detect the language.** The other ways misread the page number १२३, once as "PP3".
-- **Vision's first read can be slow.** On a Mac a newly built program took 32 s for its first page and 0.1 to 0.3 s after. Time the first scan after installing on an iPhone before building the screen.
+- **Vision's first read can be slow.** On a Mac a newly built program took 32 s for its first page and 0.1 to 0.3 s after. Time the first scan after installing on an iPhone.
 - **The photo** is saved straight into the module's own cache folder, never the system's shared one, and only files in that folder are read and deleted.
 
 ## Moving your page back (user's decisions 2026-12-18)
