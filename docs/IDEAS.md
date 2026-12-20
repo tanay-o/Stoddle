@@ -47,6 +47,19 @@ Not in the v1 spec. Do not build these without asking.
 
 - **Report a single message**, not only a person (Report on a person shipped in 1.0.0).
 
+## Library card (a main feature of 1.2, user, 2026-12-20)
+
+Like the card in an old library book: a copy keeps who read it, with their lines, quotes and doodles, as it is lent from person to person. Only a copy you have proved you hold gets one. The goal is the user's; the rest is proposed and needs a design and a yes before building.
+
+- **A label in the book.** A QR code stuck inside the cover, and the same code in short letters that can be written in by hand. It holds a random ID for that copy, so two copies of one edition have separate cards. It never holds a name or address.
+- **Starting a card:** with the camera, scan the book's barcode, then its new label. Mark as Owned and a typed ISBN are not enough. This shows you held the book, not that you bought it.
+- **Lending:** the ID goes with the loan. The borrower can scan the label to confirm it is the same copy, and the owner can scan it when the book comes back.
+- **Scanning it without the loan** shows nothing about the card. The card lives on the owner's and borrower's phones and travels only over the nearby mesh.
+- **Signing:** on Give back, the borrower picks what to add (name, dates, a line, quotes, doodles), all off at first, and is told that later borrowers will see it. The owner keeps the card, can remove anything, and sends it with the next loan.
+- **Doodles** are cropped from a page and kept only when the reader chooses to. This is an exception to page scans being deleted and photos never travelling, so `CLAUDE.md`, `PRIVACY.md` and the spec change with it.
+- **Order:** after the page scanner (1.1, step 3). First the label and a card of words, then doodles. Needs a check with three phones.
+- **Open:** how the label is printed, replacing a lost label, and giving a book away for good with its card.
+
 ## To watch in TestFlight
 
 - **Chat to a member out of range.** After 15 s a circle message reads "Sends when they're nearby", and a group delivery report counts as Delivered. Watch whether `meshSendGroupMessage` resolves at all with nobody in range, using the Debug screen's events, before changing code.
