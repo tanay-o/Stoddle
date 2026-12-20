@@ -40,7 +40,7 @@
 		<string>_offlineprotocol._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera scans circle codes, friend codes and book barcodes, and takes photos of book covers.</string>
+	<string>The camera scans circle codes, friend codes and book barcodes, reads pages of your books, and takes photos of book covers.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Your local network syncs your circles with phones nearby.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -76,6 +76,7 @@ import { PAGE_GEMS_SPACE } from '../NavDial';
 import { useDialInset } from '../../ui/dialInset';
 import { MIST_THROTTLE, useMistScrollAt } from '../../ui/mistScroll';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
+import { usePageScanner } from '../scan/usePageScanner';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { isOpen } from '../../domain/loans';
 import { useLoans } from '../../stores/loans';
@@ -287,6 +288,7 @@ export function BookScreen({ route, navigation }: Props) {
   const [leaving, setLeaving] = useState(false);
   /** What the No Cover Found sheet's choice opens, once the sheet has gone. */
   const afterFix = useRef<(() => void) | null>(null);
+  const { scan, sheet: scanSheet } = usePageScanner();
   const actions = useBookActions({
     onEdit: target => navigation.navigate('EditBook', { id: target.id }),
     onLog: target => openLogFor(target.id),
@@ -739,6 +741,9 @@ export function BookScreen({ route, navigation }: Props) {
     timeZone,
   );
 
+  const scanPage = (mode: 'quote' | 'word') => {
+    if (book) scan({ bookId: book.id, what: 'page', page: stats.page, mode });
+  };
   const openSession = (sessionId: string) => {
     const session = ownSessions.find(s => s.id === sessionId);
     if (session) openLogFor(book.id, { as: { mode: 'edit', session } });
@@ -962,6 +967,7 @@ export function BookScreen({ route, navigation }: Props) {
                 bookId={book.id}
                 totalPages={book.totalPages}
                 page={stats.page > 0 ? stats.page : null}
+                onScan={() => scanPage('word')}
               />
             }
             quotes={
@@ -970,6 +976,7 @@ export function BookScreen({ route, navigation }: Props) {
                 totalPages={book.totalPages}
                 empty="Quotes you save from this book appear here."
                 onOpenSession={openSession}
+                onScan={() => scanPage('quote')}
               />
             }
             notes={savedThoughts(ownSessions)}
@@ -1069,6 +1076,7 @@ export function BookScreen({ route, navigation }: Props) {
       ) : null}
 
       {actions.sheets}
+      {scanSheet}
       <ShareWithCircleSheet
         visible={sharing}
         targets={shareTargets}

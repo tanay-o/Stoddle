@@ -2,6 +2,6 @@
 module.exports = {
   root: true,
   extends: '@react-native',
-  // The private marketing kit holds reference copies of app code, not app code.
-  ignorePatterns: ['marketing/', '.claude/'],
+  // The private marketing kit holds reference copies of app code; builds write their own reports.
+  ignorePatterns: ['marketing/', '.claude/', 'modules/*/android/build/'],
 };

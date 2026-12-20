@@ -71,12 +71,15 @@ const usualZoom = (device: CameraDevice): number | undefined =>
 export function CameraAccess({
   why,
   closeUp = false,
+  extra,
   children,
 }: {
   /** Why the camera is needed, shown before access is given. */
   why: string;
   /** For a barcode or a page held near the phone. */
   closeUp?: boolean;
+  /** Other ways on, under whatever keeps the camera from running. */
+  extra?: ReactNode;
   children: (device: CameraDevice) => ReactNode;
 }) {
   const device = useCameraDevice('back', closeUp ? CLOSE_UP : undefined);
@@ -101,6 +104,7 @@ export function CameraAccess({
             onPress={() => Linking.openSettings()}
           />
         )}
+        {extra}
       </EmptyState>
     );
   }
@@ -110,7 +114,9 @@ export function CameraAccess({
         icon={CameraIcon}
         title="No camera"
         text="This phone has no camera to scan with."
-      />
+      >
+        {extra}
+      </EmptyState>
     );
   }
   return <>{children(device)}</>;

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+android {
+  namespace 'com.dankat.stoddle.pagetext'
+  compileSdkVersion rootProject.ext.compileSdkVersion
+  defaultConfig {
+    minSdkVersion rootProject.ext.minSdkVersion
+    consumerProguardFiles 'proguard-rules.pro'
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  // Runs the models on the phone (MIT). Never update without checking: by 1.32 this package sends
+  // telemetry to Microsoft. 1.23.2 has no such code. See "Page scanner" in docs/DEVIATIONS.md.
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2'
+  testImplementation 'junit:junit:4.13.2'
+  // The same version for computers, so the tests read pages with the real models.
+  testImplementation 'com.microsoft.onnxruntime:onnxruntime:1.23.2'
+}

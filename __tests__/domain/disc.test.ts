@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   DISC,
+  ROLL,
   arcDrop,
   clampStop,
   discBand,
@@ -9,10 +10,12 @@ import {
   discSideSlots,
   followStops,
   hapticAllowed,
-  shuttleRate,
-  stepFeel,
+  pageDialHeight,
   rimMark,
   rimStrip,
+  rollTicks,
+  shuttleRate,
+  stepFeel,
 } from '../../src/domain/disc';
 
 describe('followStops', () => {
@@ -182,4 +185,30 @@ describe('a ring’s drawn marks', () => {
       expect(mark.labelY).toBeLessThanOrEqual(strip.height);
     }
   });
+});
+
+test('a rolling dial ticks closer together where it turns faster', () => {
+  const gaps = (at: number[]) => at.slice(1).map((t, i) => t - at[i]);
+  const coming = rollTicks(450, true);
+  expect(coming).toHaveLength(ROLL.ticks);
+  expect(Math.max(...coming)).toBeLessThan(450);
+  expect(gaps(coming)).toEqual([...gaps(coming)].sort((a, b) => a - b));
+  const going = gaps(rollTicks(360, false));
+  expect(going).toEqual([...going].sort((a, b) => b - a));
+});
+
+test('the drawn marks reach past the screen while a ring is rolled', () => {
+  for (const width of [320, 393, 440]) {
+    const ring = discRadius(width) - DISC.rows.pages / 2;
+    const half =
+      ring *
+      Math.sin(Math.asin(width / 2 / ring) + (ROLL.degrees * Math.PI) / 180);
+    expect(half).toBeLessThan(width / 2 + DISC.markSpill);
+  }
+});
+
+test('the scanner dial has room for its ring, its buttons and the home bar', () => {
+  const { ring, whole } = pageDialHeight(393, 34);
+  expect(ring).toBeGreaterThan(DISC.rows.pages);
+  expect(whole - ring).toBeGreaterThanOrEqual(50 + 34);
 });

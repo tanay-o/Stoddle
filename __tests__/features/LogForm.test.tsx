@@ -411,3 +411,34 @@ test('with Reduce Motion the disc is the whole slice, fading in, so Done can be 
     mockReduced = false;
   }
 });
+
+test('a scanned page turns the disc, and one before your start is refused', async () => {
+  const onSave = jest.fn(async () => {});
+  const form = (scanned: LogFormProps['scanned']) => (
+    <GestureHandlerRootView>
+      <LogForm
+        title="Log reading"
+        totalPages={300}
+        initial={{ startPage: 50 }}
+        onSave={onSave}
+        onClose={jest.fn()}
+        scanned={scanned}
+      />
+    </GestureHandlerRootView>
+  );
+  const view = await render(form(null));
+  await view.rerender(form({ page: 84, at: 1 }));
+  expect(ringValue(pageRing)).toBe(84);
+  await view.rerender(form({ page: 12, at: 2 }));
+  expect(ringValue(pageRing)).toBe(84);
+  expect(screen.getByText(/Page 12 is before page 50/)).toBeTruthy();
+  expect(onSave).not.toHaveBeenCalled();
+});
+
+test('Quotes has Scan a page, which starts on the disc’s page', async () => {
+  const onScan = jest.fn();
+  await show({ onScan, initial: { startPage: 50, tab: 'quotes' } });
+  await typePage('53');
+  await fireEvent.press(screen.getByText('Scan a page'));
+  expect(onScan).toHaveBeenCalledWith(53);
+});

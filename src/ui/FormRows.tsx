@@ -21,11 +21,13 @@ const LABEL_WIDTH = 116;
 
 interface TextRowProps extends Omit<TextInputProps, 'style'> {
   label: string;
+  /** At the end of the row, such as a button that fills the field in. */
+  right?: React.ReactNode;
 }
 
 /** A labelled text field inside a Group, as in iOS forms. */
 export const TextRow = forwardRef<ComponentRef<typeof TextInput>, TextRowProps>(
-  function LabelledTextInput({ label, ...input }, ref) {
+  function LabelledTextInput({ label, right, ...input }, ref) {
     const colors = useColors();
     const styles = useStyles();
     return (
@@ -39,6 +41,7 @@ export const TextRow = forwardRef<ComponentRef<typeof TextInput>, TextRowProps>(
           style={styles.input}
           {...input}
         />
+        {right}
       </View>
     );
   },

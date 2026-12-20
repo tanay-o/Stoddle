@@ -23,6 +23,7 @@ import { Button } from '../../ui/Button';
 import { TextRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
+import { ScanPageRow } from '../scan/usePageScanner';
 import { SavedLines } from './SavedLines';
 import { UNDO_MS } from './WordsSection';
 
@@ -47,6 +48,7 @@ export function QuotesSection({
   header,
   empty,
   onOpenSession,
+  onScan,
 }: {
   /** `savedQuotes`. */
   lines: SavedLine[];
@@ -56,6 +58,8 @@ export function QuotesSection({
   empty: string;
   /** Without it, a session's quote can't be opened, as on Log reading. */
   onOpenSession?: (sessionId: string) => void;
+  /** Opens the page scanner, to keep a quote from a page. */
+  onScan?: () => void;
 }) {
   const styles = useStyles();
   const [open, setOpen] = useState<BookQuote | null>(null);
@@ -83,6 +87,11 @@ export function QuotesSection({
 
   return (
     <View style={styles.section}>
+      {onScan ? (
+        <Group>
+          <ScanPageRow onPress={onScan} />
+        </Group>
+      ) : null}
       <SavedLines
         header={header}
         lines={lines}

@@ -22,6 +22,11 @@ All eight images come from The Metropolitan Museum of Art's Open Access collecti
 - [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp), Apache License 2.0, reads QR codes and book barcodes.
 - The camera part of `modules/barcode` is adapted from [Vision Camera](https://github.com/margelo/react-native-vision-camera)'s barcode scanner, MIT Licence (`modules/barcode/LICENSE-vision-camera.txt`).
 
+## Page reading on Android
+
+- [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR), Apache License 2.0: the models `PP-OCRv6_tiny_det` and `devanagari_PP-OCRv5_mobile_rec`, unmodified, find and read the lines of a page.
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.23.2, MIT Licence, runs them.
+
 ## Fonts
 
 Both are under the SIL Open Font Licence 1.1; the licences sit beside the files in `assets/fonts/`.

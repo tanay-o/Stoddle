@@ -34,7 +34,15 @@ import { BookCover } from '../../ui/BookCover';
 import { TextRow } from '../../ui/FormRows';
 import { Group } from '../../ui/Group';
 import { HeaderButton } from '../../ui/HeaderButton';
-import { bindings, makeStyles, sizes, spacing } from '../../ui/theme';
+import { CameraIcon } from '../../ui/icons';
+import {
+  bindings,
+  makeStyles,
+  sizes,
+  spacing,
+  useColors,
+} from '../../ui/theme';
+import { usePageScanner } from '../scan/usePageScanner';
 import { choosePhoto, photoErrorCode } from '../photoPicker';
 import type { PhotoSource } from '../photoPicker';
 import { meshErrorText } from '../meshErrorText';
@@ -50,9 +58,11 @@ const ERROR_TEXT: Record<BookEditError, string> = {
   TITLE_REQUIRED: 'Enter the book title.',
   AUTHOR_REQUIRED: 'Enter the author.',
   PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
-  PAGES_BELOW_REACHED: "Total pages can't be below the furthest page you've logged.",
+  PAGES_BELOW_REACHED:
+    "Total pages can't be below the furthest page you've logged.",
   ISBN_INVALID: 'Enter a 10- or 13-digit ISBN, or leave it empty.',
-  OL_WORK_INVALID: 'Enter an Open Library work ID like OL45804W, or leave it empty.',
+  OL_WORK_INVALID:
+    'Enter an Open Library work ID like OL45804W, or leave it empty.',
 };
 
 /** The page's own bar: Back, the title in the book font, and Save. */
@@ -95,6 +105,8 @@ function EditBookBar({
 export function EditBookScreen({ navigation, route }: Props) {
   const styles = useStyles();
   const { ask, sheet } = useConfirm();
+  const { scan, sheet: scanSheet } = usePageScanner();
+  const colors = useColors();
   // The dial floats over the screen: the content ends above it.
   const dialPad = useDialInset();
   const mistScroll = useMistScroll();
@@ -332,20 +344,18 @@ export function EditBookScreen({ navigation, route }: Props) {
       // The cover it wore stays in Your covers, as on the book view.
       if (cover !== undefined && savedCover)
         await useUnlocks.getState().keepWorn(book.id, savedCover);
-      const result = await useLibrary
-        .getState()
-        .editBook(
-          book.id,
-          {
-            title,
-            author,
-            totalPages: Number(pages),
-            binding: picked,
-            ...(isbnChanged ? { isbn } : {}),
-            ...(workChanged ? { olWork } : {}),
-          },
-          cover,
-        );
+      const result = await useLibrary.getState().editBook(
+        book.id,
+        {
+          title,
+          author,
+          totalPages: Number(pages),
+          binding: picked,
+          ...(isbnChanged ? { isbn } : {}),
+          ...(workChanged ? { olWork } : {}),
+        },
+        cover,
+      );
       if (!result.ok) {
         setErrors(result.errors);
         return;
@@ -456,6 +466,25 @@ export function EditBookScreen({ navigation, route }: Props) {
             value={pages}
             onChangeText={text => setPages(text.replace(/[^0-9]/g, ''))}
             keyboardType="number-pad"
+            right={
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Scan the last page"
+                hitSlop={10}
+                onPress={() =>
+                  scan({
+                    bookId: book.id,
+                    what: 'total',
+                    page: 0,
+                    // Into the field; Save checks it against the pages already logged.
+                    onNumber: last => setPages(String(last)),
+                    onType: () => pagesRef.current?.focus(),
+                  })
+                }
+              >
+                <CameraIcon color={colors.buckram} size={sizes.rowIcon} />
+              </Pressable>
+            }
           />
           <TextRow
             label="ISBN"
@@ -480,6 +509,7 @@ export function EditBookScreen({ navigation, route }: Props) {
         </Group>
 
         {sheet}
+        {scanSheet}
 
         <ActionSheet
           visible={choosing}

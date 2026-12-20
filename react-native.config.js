@@ -26,5 +26,17 @@ module.exports = {
         },
       },
     },
+    // Local: reads a photographed page on the phone (1.1): Apple's Vision, or PaddleOCR on Android.
+    'stoddle-page-text': {
+      root: `${__dirname}/modules/page-text`,
+      platforms: {
+        android: {
+          sourceDir: `${__dirname}/modules/page-text/android`,
+          packageImportPath:
+            'import com.dankat.stoddle.pagetext.PageTextPackage;',
+          packageInstance: 'new PageTextPackage()',
+        },
+      },
+    },
   },
 };

@@ -16,3 +16,11 @@ how sharp and light the frame is.
 `ScanCodeScreen.tsx` (0.12.0, People route `ScanCode`): one scanner for every code the app makes,
 read by `parseAnyCode` (domain/docs). A person's code offers Add friend, Message and Invite to a
 circle (any circle you run, by `useCircle.invite(peer, circleId)`); a circle's code asks to join.
+
+**Scan a page** (1.1): `ScanPage.tsx`, mounted once in `MainTabs` over Log reading and the dial, and
+opened with `usePageScanner.tsx`, which asks first for a book that is neither owned nor borrowed
+(`stores/pageScan.ts` holds the request). `PageText.tsx` has the lines and words with their Edit
+button, and `PageDial.tsx` the dial, with the ring and the roll from `log/DiscRing.tsx`. The photo
+goes to the path from `native/pageText.ts`, which deletes it once read; a result that comes after
+closing is dropped. Simulators have no camera: development builds offer **Sample page**
+(`domain/samplePage.ts`).

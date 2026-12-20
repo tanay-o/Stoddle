@@ -449,6 +449,14 @@ Every screen handles the same five states in the same way:
 - **Book:** title, author, total pages. "Add to my library".
 - A footnote: "Your library stays on this phone. A book only reaches a circle when you start reading one of that circle's books."
 
+**Scan a page** (1.1, F12; mock-up approved 2026-12-20). Opens over the current screen, Log reading included. The bar has Cancel, the title and, once a page is read, Done.
+
+- **Camera:** a card as tall as fits with a page-shaped frame (`onCamera`), the light button, and a `leaf` box under it with "Fit one page in the frame" and a round shutter. While it reads: skeleton lines, and "On this phone. The photo is deleted straight after."
+- **What it found:** Left page and Right page when there are two, Quote and Words, then the text on a `leaf` sheet. A chosen line is `buckram` on `buckramSoft`; a chosen word is filled `buckram`. Nothing is kept without a tap on the button under the dial.
+- **The dial** (`PageDial`): Log reading's page ring alone, with its buttons under the curve. It comes up from the bottom edge turning onto its page (450 ms, out) and leaves the same way, turning back (360 ms, in), as does Log reading's disc when the scanner opens over it. Light ticks while it turns and a firmer one when it settles (`useDiscRoll`). With Reduce Motion it fades. With no number read it waits, faded, on the last known page and says "No page number".
+- **Edit in place** (`PageText`): an Edit button in `buckram` beside the choice. The fields take the place of the text with the same type, padding and line breaks inside a 2 pt `buckram` ring, and the dial goes down behind the keyboard, so nothing on the page moves. Only text the keyboard would cover is scrolled above it. Typing the page number carries the ring up on the keyboard instead.
+- **Problems:** "Can't read this page" with what to try, Type it in and Try again. Camera off: Open Settings, or Type it in.
+
 **Scan a book** (0.9; redone in 1.1, F12). A camera card at most 300 pt high with a wide, short frame, and under it a `leaf` box with a coloured dot and the words in `headline` `ink`. The mist behind the dial rises to just under the box in the same colour (`domain/scanState`):
 
 | State | Dot and mist | Box |

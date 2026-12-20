@@ -18,6 +18,7 @@ import { Button } from '../../ui/Button';
 import { TextRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
 import { makeStyles, sizes, spacing } from '../../ui/theme';
+import { ScanPageRow } from '../scan/usePageScanner';
 import { useCapped } from './useCapped';
 
 /** How long Undo stays after a word is deleted. */
@@ -58,6 +59,7 @@ export function WordsSection({
   page,
   startOpen = false,
   canAdd = true,
+  onScan,
 }: {
   bookId: string;
   totalPages: number;
@@ -67,6 +69,8 @@ export function WordsSection({
   startOpen?: boolean;
   /** False on the Log reading page, where the dial's Look up gem adds words. */
   canAdd?: boolean;
+  /** Opens the page scanner, to tap words on a page. */
+  onScan?: () => void;
 }) {
   const styles = useStyles();
   const words = useBookWords(bookId);
@@ -137,6 +141,7 @@ export function WordsSection({
         }
         footerTone={error ? 'danger' : 'muted'}
       >
+        {onScan ? <ScanPageRow onPress={onScan} /> : null}
         {!canAdd && words.length === 0 && (
           <Row title="Words you look up land here." />
         )}

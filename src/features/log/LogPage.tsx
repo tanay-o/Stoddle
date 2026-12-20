@@ -60,7 +60,7 @@ import { validateSession } from '../../domain/validate';
 import { sessionsOf, useLibrary } from '../../stores/library';
 import { SessionInvalidError, timerElapsedMs, useLog } from '../../stores/log';
 import { useBookQuotes, useQuotes } from '../../stores/quotes';
-import { useWords } from '../../stores/words';
+import { usePageScan } from '../../stores/pageScan';
 import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
 import { useLogPage } from '../../stores/logPage';
@@ -82,6 +82,8 @@ import { discardTimer, openLogFor } from './openLog';
 import { quoteErrorText } from './QuotesSection';
 import { OtherTimerLine, useNow } from './TimerPanel';
 import { shouldOpenUnlock } from './unlockAfterSave';
+import { usePageScanner } from '../scan/usePageScanner';
+import { keepWord } from './keepWord';
 import { WordsSection, lookUp } from './WordsSection';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { useWalkthroughs } from '../../stores/walkthroughs';
@@ -155,6 +157,18 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   );
   /** The page on the wheel, where a word looked up is kept. */
   const wheelPage = useRef(0);
+  const { scan, sheet: scanSheet } = usePageScanner();
+  const scanning = usePageScan(
+    state =>
+      state.open?.overLog === true && state.open.bookId === request.bookId,
+  );
+  const [scanned, setScanned] = useState<{ page: number; at: number } | null>(
+    null,
+  );
+  const [openNote, setOpenNote] = useState<{
+    field: 'note' | 'quote';
+    at: number;
+  } | null>(null);
   const onPageChange = useCallback((p: number) => {
     wheelPage.current = p;
   }, []);
@@ -310,6 +324,8 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   useEffect(() => {
     if (minimized) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      // The page scanner over it goes first.
+      if (usePageScan.getState().open) return false;
       leavePage();
       return true;
     });
@@ -529,6 +545,23 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
       .ask({ bookId: book.id, session: saved, notes: input.notes, unlock });
   }
 
+  /** The page scanner over this page: its number turns the disc, and the timer goes on. */
+  function scanPage(mode: 'quote' | 'word', at: number) {
+    if (!book) return;
+    scan({
+      bookId: book.id,
+      what: 'page',
+      page: at,
+      mode,
+      overLog: true,
+      onNumber: found => setScanned({ page: found, at: Date.now() }),
+      onType: () =>
+        mode === 'quote'
+          ? setOpenNote({ field: 'quote', at: Date.now() })
+          : setLookingUp(true),
+    });
+  }
+
   /** Keeps the word with the book, on the page on the wheel, then looks it up. */
   async function lookUpWord(raw: string) {
     if (!book) return;
@@ -536,25 +569,14 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     if (word === '') return;
     setLookingUp(false);
     setOpenTab({ tab: 'words', at: Date.now() });
-    const known = useWords
-      .getState()
-      .words.some(
-        w =>
-          w.bookId === book.id && w.word.toLowerCase() === word.toLowerCase(),
-      );
-    if (!known) {
-      const at = wheelPage.current;
-      const problem = await useWords.getState().add(
-        book.id,
-        {
-          word,
-          meaning: null,
-          page: at > 0 && at <= book.totalPages ? at : null,
-        },
-        book.totalPages,
-      );
-      if (!problem) haptics.tick();
-    }
+    const at = wheelPage.current;
+    const problem = await keepWord(
+      book.id,
+      word,
+      at > 0 && at <= book.totalPages ? at : null,
+      book.totalPages,
+    );
+    if (!problem) haptics.tick();
     await lookUp(word).catch(() => {});
   }
 
@@ -643,6 +665,10 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
           onHub={pressHub}
           dropTimer={() => discardTimer(book.id)}
           onLookUp={() => setLookingUp(true)}
+          onScan={editing ? undefined : at => scanPage('quote', at)}
+          scanning={scanning}
+          scanned={scanned}
+          openNote={openNote}
           onDraft={onDraft}
           onAddQuote={
             editing
@@ -697,6 +723,9 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
               totalPages={book.totalPages}
               page={page > 0 ? page : null}
               canAdd={false}
+              onScan={
+                editing ? undefined : () => scanPage('word', wheelPage.current)
+              }
             />
           }
           past={past}
@@ -744,8 +773,9 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
         </Animated.View>
       )}
       {/* Done, and the field before or after: the number pad has no key to leave it. */}
-      {!lookingUp && !minimized && <KeyboardToolbar />}
+      {!lookingUp && !minimized && !scanning && <KeyboardToolbar />}
       {sheet}
+      {scanSheet}
     </View>
   );
 }

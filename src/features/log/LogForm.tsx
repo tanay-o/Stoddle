@@ -15,6 +15,7 @@ import {
   Alert,
   Keyboard,
   Pressable,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -70,6 +71,8 @@ import { motionTiming } from '../../ui/motion';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
 import { useConfirm } from '../../ui/useConfirm';
 import { meshErrorText } from '../meshErrorText';
+import { ScanPageRow } from '../scan/usePageScanner';
+import { useDiscRoll } from './DiscRing';
 import { LogDisc, useDiscBand } from './LogDisc';
 import type { LogDiscProps } from './LogDisc';
 import { QuotesSection } from './QuotesSection';
@@ -204,6 +207,12 @@ export interface LogFormProps {
     quote: QuoteInput,
     totalPages: number,
   ) => Promise<string | null>;
+  /** The page scanner, from Quotes; it starts on the disc's page. */
+  onScan?: (page: number) => void;
+  /** The scanner is open over the page: the disc rolls away, and back once it closes. */
+  scanning?: boolean;
+  /** The page number it read, for the disc to turn to. */
+  scanned?: { page: number; at: number } | null;
   /** The disc's Look up. */
   onLookUp?: () => void;
   /** The book's title and author, shown beside the cover. */
@@ -253,6 +262,9 @@ export function LogForm({
   dirtyRef,
   onDraft,
   onAddQuote,
+  onScan,
+  scanning = false,
+  scanned,
   onLookUp,
   bookTitle,
   author,
@@ -351,6 +363,21 @@ export function LogForm({
   }, [onDraft, start, end, minutes, quote, quotePage, thought, tab]);
 
   const totalPages = Number(total) > 0 ? Number(total) : savedTotal;
+
+  const scannedAt = scanned?.at;
+  useEffect(() => {
+    if (!scanned) return;
+    if (scanned.page < start) {
+      setErrors([
+        `Page ${scanned.page} is before page ${start}, where you started.`,
+      ]);
+      return;
+    }
+    setErrors([]);
+    setEnd(totalPages > 0 ? Math.min(scanned.page, totalPages) : scanned.page);
+    // Only a new scan turns the disc, not a later change of the start or the page count.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scannedAt]);
   const reduceMotion = useReducedMotion();
   const keyboardUp = useKeyboardState(keyboard => keyboard.isVisible);
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
@@ -383,6 +410,8 @@ export function LogForm({
     const to = keyboardUp ? 1 : 0;
     sunk.value = reduceMotion ? to : withTiming(to, { duration: 250 });
   }, [keyboardUp, reduceMotion, sunk]);
+
+  const roll = useDiscRoll(!scanning, band + ABOVE_DISC, { startsIn: true });
 
   const coverStyle = useAnimatedStyle(() => {
     const away = interpolate(
@@ -794,6 +823,7 @@ export function LogForm({
               footer={quoteError ?? PRIVATE}
               footerTone={quoteError ? 'danger' : 'muted'}
             >
+              {onScan ? <ScanPageRow onPress={() => onScan(discPage)} /> : null}
               <TextRow
                 ref={quoteRef}
                 label="A quote"
@@ -907,50 +937,56 @@ export function LogForm({
         style={[styles.discDock, { height: band + ABOVE_DISC }, discStyle]}
         pointerEvents="box-none"
       >
-        <View
-          style={[styles.above, { bottom: band + spacing.xs }]}
-          pointerEvents="box-none"
-        >
-          {notice}
-          {message}
-        </View>
         <Animated.View
-          testID="log-disc-grow"
-          style={[styles.grow, growStyle]}
+          style={[styles.rolls, roll.style]}
           pointerEvents="box-none"
         >
-          <Animated.View
-            style={[styles.held, { width, height: band }, heldStyle]}
+          <View
+            style={[styles.above, { bottom: band + spacing.xs }]}
             pointerEvents="box-none"
           >
-            <LogDisc
-              page={discPage}
-              startPage={start}
-              totalPages={Math.max(totalPages, start)}
-              minutes={minutes}
-              clock={clock ?? null}
-              hub={hub}
-              canDone={canSave}
-              busy={busy}
-              onPage={value => {
-                setErrors([]);
-                setEnd(value);
-              }}
-              onMinutes={onMinutes}
-              onHub={() => onHub?.()}
-              onTotal={() => setPrompt('total')}
-              onTypePage={() => setPrompt('page')}
-              onTypeMinutes={() => {
-                if (clock && clock.elapsedMs > 0) onMinutes(minutes);
-                else setPrompt('minutes');
-              }}
-              onLookUp={() => onLookUp?.()}
-              onQuote={() => focusField('quote')}
-              onNote={() => focusField('note')}
-              onDone={() => {
-                save().catch(e => setErrors([meshErrorText(e)]));
-              }}
-            />
+            {notice}
+            {message}
+          </View>
+          <Animated.View
+            testID="log-disc-grow"
+            style={[styles.grow, growStyle]}
+            pointerEvents="box-none"
+          >
+            <Animated.View
+              style={[styles.held, { width, height: band }, heldStyle]}
+              pointerEvents="box-none"
+            >
+              <LogDisc
+                page={discPage}
+                startPage={start}
+                totalPages={Math.max(totalPages, start)}
+                minutes={minutes}
+                clock={clock ?? null}
+                hub={hub}
+                canDone={canSave}
+                busy={busy}
+                onPage={value => {
+                  setErrors([]);
+                  setEnd(value);
+                }}
+                onMinutes={onMinutes}
+                onHub={() => onHub?.()}
+                onTotal={() => setPrompt('total')}
+                onTypePage={() => setPrompt('page')}
+                onTypeMinutes={() => {
+                  if (clock && clock.elapsedMs > 0) onMinutes(minutes);
+                  else setPrompt('minutes');
+                }}
+                onLookUp={() => onLookUp?.()}
+                onQuote={() => focusField('quote')}
+                onNote={() => focusField('note')}
+                onDone={() => {
+                  save().catch(e => setErrors([meshErrorText(e)]));
+                }}
+                spin={roll.spin}
+              />
+            </Animated.View>
           </Animated.View>
         </Animated.View>
       </Animated.View>
@@ -1087,6 +1123,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     right: 0,
     bottom: 0,
   },
+  rolls: { ...StyleSheet.absoluteFill },
   /** Grows from the dial's circle to the slice; clips the disc while it does. */
   grow: { position: 'absolute', overflow: 'hidden' },
   held: { position: 'absolute' },

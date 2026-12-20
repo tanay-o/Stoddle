@@ -83,7 +83,7 @@ If a package version conflicts with the installed React Native, pick the newest 
 **iOS (`ios/Stoddle/Info.plist`):**
 
 - `NSBluetoothAlwaysUsageDescription`: "Stoddle uses Bluetooth to sync with your reading circle nearby, even without internet."
-- `NSCameraUsageDescription`: "Scan a friend's code to invite them to a circle, or a circle's code to join it." Since 1.1 also: photos of book covers.
+- `NSCameraUsageDescription`: "Scan a friend's code to invite them to a circle, or a circle's code to join it." Since 1.1 also: photos of book covers, and pages of your books.
 - `NSPhotoLibraryUsageDescription`: "A photo you choose becomes a book's cover."
 - `NSLocalNetworkUsageDescription` and `NSBonjourServices` with `_offlineprotocol._tcp`, for the LAN carrier. Confirm the exact entries in the SDK's [iOS integration guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/ios-integration.md).
 
@@ -460,7 +460,11 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] The book scanner finds the ISBN among every code in view, focuses where you tap, and has a light.
 - [ ] The mist and a readable box under the camera say what is happening: looking, can't read it yet, ISBN read, asking Open Library, or what went wrong with what to do next. Colour never carries it alone.
 - [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
-- [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. You confirm before anything is saved. The page is read on the phone, and its image is deleted straight after and never sent.
+- [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent.
+- [ ] The page number is on a dial like Log reading's, which can be turned or typed. It rolls up from the bottom with haptics and rolls away the same way. With two pages in view, you choose the left or the right one.
+- [ ] Chosen text can be edited in its place: the page doesn't move as the keyboard comes.
+- [ ] A book that is neither owned nor borrowed asks first, and offers Mark as Owned.
+- [ ] The reading timer goes on while a page is scanned from Log reading.
 
 ### F13. Log reading from any book view (1.1)
 
