@@ -58,6 +58,7 @@ class PageTextModule(private val context: ReactApplicationContext) :
             putDouble("width", line.width.toDouble())
             putDouble("height", line.height.toDouble())
             putDouble("confidence", line.confidence.toDouble())
+            putDouble("lean", line.lean.toDouble())
           }
         )
       }

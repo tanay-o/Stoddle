@@ -28,9 +28,12 @@ test('a photo goes where the module says, in its own emptied folder', async () =
 
 test('lines come back in reading order', async () => {
   read.mockResolvedValue([line('second', 0.2), line('first', 0.1)]);
-  const lines = await readPage('/caches/page-scan/page.jpg');
+  const read1 = await readPage('/caches/page-scan/page.jpg');
   expect(read).toHaveBeenCalledWith('/caches/page-scan/page.jpg');
-  expect(lines?.map(l => l.text)).toEqual(['first', 'second']);
+  expect(read1?.pages.map(p => p.map(l => l.text))).toEqual([
+    ['first', 'second'],
+  ]);
+  expect(read1?.aimed).toBe(0);
 });
 
 test('a page that could not be read is null, never an empty page', async () => {

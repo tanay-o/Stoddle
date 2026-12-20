@@ -6,7 +6,7 @@
  */
 import { NativeModules } from 'react-native';
 
-import { inReadingOrder } from '../domain/pageText';
+import { aimedAt, inReadingOrder, pagesOf } from '../domain/pageText';
 import type { PageLine } from '../domain/pageText';
 
 interface PageTextModule {
@@ -27,11 +27,20 @@ export async function photoPath(): Promise<string | null> {
   }
 }
 
-/** The page's lines, top to bottom. Null when the photo couldn't be read at all. */
-export async function readPage(path: string): Promise<PageLine[] | null> {
+/** What one photo holds: a page or two, left first, each with its lines from the top down. */
+export interface ReadPages {
+  pages: PageLine[][];
+  /** The page the photo was aimed at. */
+  aimed: number;
+}
+
+/** The page or pages in the photo. Null when it couldn't be read at all. */
+export async function readPage(path: string): Promise<ReadPages | null> {
   try {
     const lines = await native?.read(path);
-    return lines ? inReadingOrder(lines) : null;
+    if (!lines) return null;
+    const pages = pagesOf(lines).map(inReadingOrder);
+    return { pages, aimed: aimedAt(pages) };
   } catch {
     return null;
   }

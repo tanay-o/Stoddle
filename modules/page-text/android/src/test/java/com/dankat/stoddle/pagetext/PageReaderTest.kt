@@ -15,6 +15,19 @@ class PageReaderTest {
   fun `reads a Hindi page and its number`() = reads("hi", "१२३", mistakes = 0.08)
 
   @Test
+  fun `a page photographed sideways or upside down is turned first`() {
+    val page = picture(resource("en.jpg"))
+    reader().use { reader ->
+      val upright = reader.read(page).sortedBy { it.y + it.height / 2 }.map { it.text }
+      for (quarters in 1..3) {
+        val lines = reader.read(page.turned(quarters)).sortedBy { it.y + it.height / 2 }
+        assertEquals("turned $quarters", "47", lines.last().text)
+        assertEquals("turned $quarters", upright.size, lines.size)
+      }
+    }
+  }
+
+  @Test
   fun `an empty page has no lines`() {
     val blank = Picture(IntArray(900 * 1200) { 0xffeeeeee.toInt() }, 900, 1200)
     reader().use { assertEquals(emptyList<ReadLine>(), it.read(blank)) }
@@ -57,8 +70,8 @@ class PageReaderTest {
         File("$photo.android.txt").writeText(
           "$took ms on this computer\n" +
             lines.joinToString("\n") {
-              "%.3f %.3f %.3f %.3f %.2f %s"
-                .format(it.x, it.y, it.width, it.height, it.confidence, it.text)
+              "%.3f %.3f %.3f %.3f %.2f %.3f %s"
+                .format(it.x, it.y, it.width, it.height, it.confidence, it.lean, it.text)
             }
         )
       }

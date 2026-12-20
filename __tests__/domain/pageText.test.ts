@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  aimedAt,
   canScanPages,
   inReadingOrder,
   joinLines,
   pageNumberOf,
+  pagesOf,
   parseDigits,
   readable,
   wordsOf,
@@ -223,5 +225,145 @@ describe('lines in reading order', () => {
       at(' ', 0.1, 0.5, 0.4),
     ];
     expect(inReadingOrder(lines).map(l => l.text)).toEqual(['one', 'two']);
+  });
+});
+
+/** A page of made-up lines, placed as the real photos had them (docs/DEVIATIONS.md). */
+function page(
+  from: number,
+  to: number,
+  name: string,
+  { lines = 20, top = 0.1, step = 0.02, lean = 0 } = {},
+): PageLine[] {
+  const width = to - from;
+  return Array.from({ length: lines }, (_, i) => ({
+    text: `${name} line ${i} of the page`,
+    x: from,
+    y: top + i * step,
+    width,
+    height: 0.016 + Math.abs(lean) * width,
+    confidence: 0.95,
+    lean,
+  }));
+}
+const texts = (lines: PageLine[]) => lines.map(l => l.text);
+
+describe('two pages in view', () => {
+  test('their lines are never mixed, however narrow the fold', () => {
+    const left = page(0.17, 0.488, 'left', { lean: -0.04 });
+    const right = page(0.5, 0.82, 'right', { lean: 0.04, top: 0.105 });
+    const pages = pagesOf([...right, ...left].sort((a, b) => a.y - b.y));
+    expect(pages.map(p => texts(inReadingOrder(p)))).toEqual([
+      texts(left),
+      texts(right),
+    ]);
+  });
+
+  test('each has its own number', () => {
+    const at = (text: string, x: number): PageLine => ({
+      ...line(text, 0.83, x),
+      width: 0.023,
+    });
+    const pages = pagesOf([
+      ...page(0.17, 0.488, 'left'),
+      ...page(0.5, 0.82, 'right'),
+      at('112', 0.33),
+      at('113', 0.64),
+    ]);
+    expect(pages.map(p => pageNumberOf(p, 0))).toEqual([112, 113]);
+  });
+
+  test('a sliver of the next page is left out', () => {
+    const main = page(0.27, 0.74, 'main');
+    expect(pagesOf([...main, ...page(0.76, 1, 'next')])).toEqual([main]);
+    expect(pagesOf([...page(0, 0.2, 'before'), ...main])).toEqual([main]);
+  });
+
+  test('a page with only a title never takes the number beside it', () => {
+    const number = { ...line('214', 0.84, 0.115), width: 0.047 };
+    const title = [line('Book Two', 0.29, 0.43), line("Muad'Dib", 0.32, 0.44)];
+    const pages = pagesOf([...page(0, 0.27, 'before'), number, ...title]);
+    expect(pages).toEqual([title]);
+    expect(pageNumberOf(pages[0]!, 0)).toBeNull();
+  });
+
+  test('a line read across the fold is parted at the gap between its words', () => {
+    const left = page(0, 0.28, 'left', { lines: 12 });
+    const right = page(0.3, 0.79, 'right', { lines: 12 });
+    const as = (i: number): PageLine => ({
+      ...left[i]!,
+      text: `${left[i]!.text} ${right[i]!.text}`,
+      width: 0.79,
+      breaks: [
+        { at: 5, x: 0.06 },
+        { at: left[i]!.text.length + 1, x: 0.29 },
+        { at: left[i]!.text.length + 7, x: 0.4 },
+      ],
+    });
+    const mixed = left.flatMap((l, i) => (i % 2 ? [as(i)] : [l, right[i]!]));
+    const pages = pagesOf(mixed);
+    expect(pages).toHaveLength(1);
+    expect(texts(inReadingOrder(pages[0]!))).toEqual(texts(right));
+  });
+
+  test('one page stays one, with notes in its margin or short lines', () => {
+    const main = page(0.2, 0.8, 'main');
+    const note = { ...line('lovely', 0.4, 0.85), width: 0.1 };
+    expect(pagesOf([...main, note])).toEqual([[...main, note]]);
+    const poem = main.map((l, i) => ({ ...l, width: 0.2 + (i % 3) * 0.1 }));
+    expect(pagesOf(poem)).toEqual([poem]);
+    expect(pagesOf([])).toEqual([[]]);
+  });
+
+  test('the one at the middle of the photo is the one meant', () => {
+    expect(aimedAt([page(0.05, 0.4, 'a'), page(0.45, 0.8, 'b')])).toBe(1);
+    expect(aimedAt([page(0.2, 0.7, 'a'), page(0.72, 1, 'b')])).toBe(0);
+    expect(aimedAt([[]])).toBe(0);
+  });
+});
+
+describe('a page that leans', () => {
+  test('keeps its lines apart, though their boxes overlap', () => {
+    for (const lean of [-0.15, 0.15]) {
+      const lines = page(0.2, 0.75, 'leaning', { lean, step: 0.016 });
+      expect(texts(inReadingOrder([...lines].reverse()))).toEqual(texts(lines));
+    }
+  });
+
+  test('a line read in two parts is joined along the lean', () => {
+    const [l] = page(0.2, 0.8, 'x', { lines: 1, lean: 0.1 });
+    const part = (text: string, x: number, width: number): PageLine => ({
+      ...l!,
+      text,
+      x,
+      width,
+      height: 0.016 + 0.1 * width,
+      y: 0.1 + 0.1 * (x - 0.2),
+    });
+    expect(
+      texts(inReadingOrder([part('halves', 0.51, 0.3), part('two', 0.2, 0.3)])),
+    ).toEqual(['two halves']);
+  });
+});
+
+describe('what stands beside a page number', () => {
+  test('an ornament read as a digit is not the number', () => {
+    const foot = (text: string) =>
+      pageNumberOf([...body, line(text, 0.95)], 300);
+    expect(foot('साता वारांची कहाणी ७ ५७')).toBe(57);
+    expect(foot('५६ ७ हसवणूक')).toBe(56);
+    expect(foot('OLD TALES 7 93')).toBe(93);
+  });
+
+  test('a note in pen running into a number at the middle', () => {
+    const main = page(0.25, 0.75, 'main');
+    const note = {
+      ...line('to bring up / start a new 106', 0.7, 0.2),
+      width: 0.31,
+    };
+    const under = { ...line('subject', 0.74, 0.33), width: 0.09 };
+    expect(pageNumberOf([...main, note, under], 0)).toBe(106);
+    // Not at the middle: the end of a sentence.
+    expect(pageNumberOf([...main, { ...note, x: 0.3 }], 0)).toBeNull();
   });
 });

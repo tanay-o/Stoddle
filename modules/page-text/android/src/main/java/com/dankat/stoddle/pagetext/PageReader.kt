@@ -16,9 +16,28 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** A picture as rows of ARGB pixels. */
-class Picture(val pixels: IntArray, val width: Int, val height: Int)
+class Picture(val pixels: IntArray, val width: Int, val height: Int) {
+  /** Turned a quarter to the right, `quarters` times. */
+  fun turned(quarters: Int): Picture {
+    if (quarters % 4 == 0) return this
+    val turned = IntArray(pixels.size)
+    for (y in 0 until height) for (x in 0 until width) {
+      val at = when (quarters % 4) {
+        1 -> x * height + height - 1 - y
+        2 -> (height - 1 - y) * width + width - 1 - x
+        else -> (width - 1 - x) * height + y
+      }
+      turned[at] = pixels[y * width + x]
+    }
+    return if (quarters % 2 == 0) Picture(turned, width, height)
+    else Picture(turned, height, width)
+  }
+}
 
-/** One line of text, with its place as parts of the picture's width and height. */
+/**
+ * One line of text, with its place as parts of the upright picture's width and height. `lean` is how
+ * far it falls for each width of the picture it crosses, as a part of the height.
+ */
 data class ReadLine(
   val text: String,
   val x: Float,
@@ -26,6 +45,7 @@ data class ReadLine(
   val width: Float,
   val height: Float,
   val confidence: Float,
+  val lean: Float,
 )
 
 /**
@@ -65,8 +85,31 @@ class PageReader(finder: ByteArray, reader: ByteArray, characters: ByteArray) : 
   /** The model's answers by number: nothing, its characters, then a space. */
   private val characters = listOf("") + characters.toString(Charsets.UTF_8).split('\n') + " "
 
-  fun read(page: Picture): List<ReadLine> =
-    boxes(page).mapNotNull { box ->
+  /** The page's lines. A page photographed sideways or upside down is turned first. */
+  fun read(photo: Picture): List<ReadLine> {
+    val asTaken = Found(photo, boxes(photo))
+    val found =
+      if (sideways(asTaken.boxes))
+        listOf(1, 3).map { turn -> photo.turned(turn).let { Found(it, boxes(it)) } }
+          .maxByOrNull(::sure)!!
+      else if (asTaken.boxes.size >= ENOUGH && sure(asTaken) < UNSURE)
+        photo.turned(2).let { Found(it, boxes(it)) }
+          .takeIf { sure(it) > sure(asTaken) } ?: asTaken
+      else asTaken
+    return lines(found.page, found.boxes)
+  }
+
+  private class Found(val page: Picture, val boxes: List<Box>)
+
+  /** How sure the model is of the longest few lines: low when they are upside down. */
+  private fun sure(found: Found): Float {
+    val longest = found.boxes.sortedByDescending { it.halfLength }.take(ENOUGH)
+    if (longest.isEmpty()) return 0f
+    return longest.map { text(strip(found.page, it)).second }.average().toFloat()
+  }
+
+  private fun lines(page: Picture, boxes: List<Box>): List<ReadLine> =
+    boxes.mapNotNull { box ->
       val (text, confidence) = text(strip(page, box))
       if (text.isBlank()) return@mapNotNull null
       val across = abs(box.alongX) * box.halfLength + abs(box.alongY) * box.halfThickness
@@ -80,6 +123,7 @@ class PageReader(finder: ByteArray, reader: ByteArray, characters: ByteArray) : 
         ((box.x + across).coerceAtMost(page.width.toFloat()) - left) / page.width,
         ((box.y + down).coerceAtMost(page.height.toFloat()) - top) / page.height,
         confidence,
+        box.alongY / box.alongX * page.width / page.height,
       )
     }
 
@@ -237,6 +281,17 @@ class PageReader(finder: ByteArray, reader: ByteArray, characters: ByteArray) : 
     private const val SMALLEST = 12
     /** A line this many times as long as it is thick can bend; shorter ones are kept straight. */
     private const val BENDS_FROM = 5
+
+    /** Lines enough to tell which way up a page is. */
+    private const val ENOUGH = 5
+    /** Less sure than this of its longest lines, and the page may be upside down. */
+    private const val UNSURE = 0.9f
+
+    /** Whether most lines run up or down the picture. */
+    fun sideways(boxes: List<Box>): Boolean {
+      val upright = boxes.count { it.halfThickness > 2 * it.halfLength }
+      return upright >= ENOUGH && upright > boxes.size / 2
+    }
 
     /** The finder takes sides in steps of 32. */
     private fun sides(length: Float) = max(32, (length / 32).roundToInt() * 32)
