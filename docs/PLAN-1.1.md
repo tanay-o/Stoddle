@@ -228,6 +228,22 @@ Asked for by the user on 2026-12-19. While the dial is held or turned, the name 
 - Check the steps together: each one added its own demo states, so this fills the gaps. Demo: sessions at varied times and lengths, a broken and a running streak, quotes from pages, an owned book with no page count, a circle made from a shelf book. Use a new `kv` mark so phones that already ran the demo get it.
 - Update `CLAUDE.md`'s "What may leave the phone": page scans are read on the phone and deleted, and no profile photos exist. Export and restore cover `book_quotes`.
 
+## Next: mock-up for 1.2, doodled pages kept with a book
+
+Asked for by the user on 2026-12-20, for another session to do. **Only the mock-up is next. The feature is 1.2, isn't part of the 1.1 release, and is built only after the user's clear yes to the design.** The idea is "Things kept with a book" in `docs/IDEAS.md`.
+
+**Decided by the user:** a book keeps its doodled pages, and the reader can share them when lending it. Only for a book they prove they have, by scanning it. The pages are linked to the book on the shelf, with no label to stick in. It is not a library card: no list of past readers and no signing.
+
+**The mock-up shows**, in light and dark, in a private design artifact:
+1. The book view with its doodled pages: none yet, a few, and many; and one page opened, with Remove.
+2. Adding a page: scan the book if it hasn't been scanned, photograph the page, crop it, keep it.
+3. Lending: choosing which pages go with the loan, none chosen at first.
+4. The borrower's view of the pages, and Give back with pages of their own, saying that they may be passed on.
+
+**To settle with the user from the mock-up:** how many pages a book can hold, whole page or crop, and whether a borrower's pages can be passed on.
+
+**Before building:** agree the exception to "page scans are deleted" and "photos never travel", then change `CLAUDE.md`, `PRIVACY.md` and the spec. It reuses the page scanner's camera (step 3) and needs a two-phone check.
+
 ## Verification
 
 - `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: one shelf entry after creating a circle from a shelf book; ISBN choice among several barcodes; every scan state; page number finding; each import from a real, anonymised file, imported twice; stats across midnight and time zones; migrations 031 and 032; restoring an old export.
