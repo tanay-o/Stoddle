@@ -53,6 +53,7 @@ function lookup(answer: (title: string) => Promise<string | null>) {
 const library = () => useLibrary.getState();
 
 beforeEach(async () => {
+  useAppearance.setState({ internet: 'ask' });
   clearCoverTries();
   db = await migratedMemoryDb();
   await insertBook(db, base);
@@ -294,7 +295,12 @@ test('picks are in the one cover run with every other book (2026-12-16)', async 
 });
 
 describe('a book never goes back to its binding (2026-12-16)', () => {
-  const emma = { title: 'Emma', author: 'Jane Austen', totalPages: 880, binding: null };
+  const emma = {
+    title: 'Emma',
+    author: 'Jane Austen',
+    totalPages: 880,
+    binding: null,
+  };
 
   test('taking a cover off puts the next one the phone holds on', async () => {
     await db.execute(
@@ -310,7 +316,9 @@ describe('a book never goes back to its binding (2026-12-16)', () => {
     useAppearance.setState({ internet: 'always' });
     setBookLookup({
       online: async () => true,
-      editions: async () => [{ editionKey: '/books/OL1M', coverId: 1, year: null }],
+      editions: async () => [
+        { editionKey: '/books/OL1M', coverId: 1, year: null },
+      ],
       cover: async () => 'data:image/jpeg;base64,MINE',
       coverFor: async () => 'data:image/jpeg;base64,OTHER',
     } as unknown as BookLookup);
@@ -364,7 +372,11 @@ describe('a slow Open Library never holds up the rest (2026-12-16)', () => {
     expect(library().coverOutcomes).toEqual({ b1: 'unreachable' });
     expect(library().covers.b2).toBe('data:image/jpeg;base64,Persuasion');
     // Not paused: looked for again, after books not tried yet.
-    expect(library().booksWithoutCover().map(b => b.id)).toEqual(['b1']);
+    expect(
+      library()
+        .booksWithoutCover()
+        .map(b => b.id),
+    ).toEqual(['b1']);
   });
 
   test('books Open Library was slow for go after those not tried yet', async () => {
@@ -373,13 +385,27 @@ describe('a slow Open Library never holds up the rest (2026-12-16)', () => {
     });
     await library().fetchMissingCovers();
     expect(asked).toHaveLength(2);
-    await insertBook(db, { ...base, id: 'b4', isbn: null, title: 'Lady Susan', addedAt: 0 });
+    await insertBook(db, {
+      ...base,
+      id: 'b4',
+      isbn: null,
+      title: 'Lady Susan',
+      addedAt: 0,
+    });
     await library().refresh();
-    expect(library().booksWithoutCover().map(b => b.id)[0]).toBe('b4');
+    expect(
+      library()
+        .booksWithoutCover()
+        .map(b => b.id)[0],
+    ).toBe('b4');
   });
 
   test('three books in a row too slow end the run', async () => {
-    for (const [id, title] of [['b4', 'A'], ['b5', 'B'], ['b6', 'C']] as const)
+    for (const [id, title] of [
+      ['b4', 'A'],
+      ['b5', 'B'],
+      ['b6', 'C'],
+    ] as const)
       await insertBook(db, { ...base, id, isbn: null, title });
     await library().refresh();
     lookup(async () => {
