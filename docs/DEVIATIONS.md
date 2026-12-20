@@ -708,3 +708,15 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The plan asked for a background** behind the name. The user turned down a solid one (too bright) and a blur (like glass), and chose the mist already there, lifted a little and rising slowly.
 - **The name can move again**, up over a tab's own gems and back. The lower place is clear of the page's middle, which is what the user asked for.
 - **The mist's canvas is always as tall as it can rise**, about 500 pt. Resizing it as the dial opens could flash. The empty part is skipped early in the shader.
+
+## Import a library, Part 1 (1.1, user-approved design 2026-12-20)
+
+- **Fable and Apple Books aren't listed**, where F14 said to show them with a note. No export was found in either's help pages, and the user chose to leave them out. Their entries are commented out in `src/features/log/importSources.ts`, ready for the day one exists.
+- **Readwise, LibraryThing, Libby and Kindle** wait for real export files (Part 2).
+- **The steps on other services' pages** were checked on 2026-12-20 against Goodreads' help and several guides. Both export pages need a sign-in, so they still need following on a phone, signed in, before a release.
+- **A pasted book has a shelf of its own**, not one for the whole list. Its match is taken only when the title, and the author if typed, agree; otherwise it stays as typed. Open Library's search results carry no work ID here, so a pasted book gets one at its first details lookup, like any other.
+- **A comma in a pasted line belongs to the title** ("Eats, Shoots & Leaves"). Only when that finds nothing is it tried as "Title, Author".
+- **One download run.** Importing uses the same cover run as everything else, in two parts: the books Shelf shows, then the rest. Details the reader agreed to are kept in `kv` (`import.details`) until each has been asked about.
+- **A book with no cover on Open Library counts as tried**, so it never holds the page up. When nothing comes for 20 seconds, or the phone is offline, the reader can open the app anyway.
+- **Saying no to the lookup** skips the page. Covers still follow the app's own rule for missing covers.
+- **Older Windows files** are read as Windows-1252 when they aren't valid UTF-8. Other old encodings can't be told from it, so those files still need saving as UTF-8.

@@ -32,6 +32,9 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
   from covers the phone holds, such as a circle's (2026-12-16).
   `backgroundWork.ts` pauses long work off screen on iOS and shows Android's progress
   notification, which keeps it going; the import fill uses it too.
+- `importing.ts` (1.1): watches the cover run for the Importing page and Shelf's line. The run itself
+  does the books Shelf shows first, then the rest (`startImport` in `library.ts`).
+  `pastedList.ts` (1.1): looks a pasted list up and adds it, each book on its own shelf.
 - `doubles.ts` (1.1): books on the shelf twice, merged or kept, with the timer, the waiting log and
   circles following the copy that stays.
 - Circles: `circles.ts` (the list, requests), `circle.ts` (the open circle), `circleLog.ts`,

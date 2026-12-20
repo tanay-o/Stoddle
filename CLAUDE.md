@@ -81,6 +81,8 @@ It may receive:
 When it is called:
 
 - Missing covers, for library and circle books, run on their own under Always Allow and Ask Each Time, with no question: at launch, when Shelf opens, when the phone comes back online, when the app comes to the front, and again while the app is open after Open Library couldn't be reached. A book view lookup fills a missing cover the same way. Imports use the same calls.
+- Paste a list: **Find books** looks each pasted line up by its ISBN, or its title and author, and downloads the matches' covers. Ask Each Time asks once for the whole list. Nothing is sent while typing.
+- After an import or a restore, covers start by themselves, Shelf's first; titles and page counts ask first under Ask Each Time, then go on at the next launch without asking again.
 - Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Unlocking sends nothing, and nothing downloads on its own.
 - A cover a circle member shared by its id is downloaded by that id.
 - A lent cover that didn't arrive over the mesh is downloaded by its id only under Always Allow.

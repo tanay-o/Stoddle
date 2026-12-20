@@ -29,3 +29,12 @@ export function goTo(tab: string, screen: string, params?: object): void {
     nested(screen, params),
   );
 }
+
+/** Shelf itself, whatever was open over it. */
+export function openShelf(): void {
+  if (!navigationRef.isReady()) return;
+  (navigationRef.navigate as (...args: unknown[]) => void)('Log', {
+    screen: 'LogHome',
+    pop: true,
+  });
+}

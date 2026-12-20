@@ -2,6 +2,7 @@
 import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
+import { ChevronRightIcon } from './icons';
 import { makeStyles, sizes, spacing, useColors } from './theme';
 
 interface Props {
@@ -13,6 +14,8 @@ interface Props {
   hint?: string;
   /** Without the rule under it, for use away from a header. */
   bare?: boolean;
+  /** It opens a page. */
+  chevron?: boolean;
 }
 
 /** A thin line under a header for something the whole screen depends on, such as sync starting. */
@@ -23,6 +26,7 @@ export function StatusLine({
   onPress,
   hint,
   bare,
+  chevron,
 }: Props) {
   const colors = useColors();
   const styles = useStyles();
@@ -40,6 +44,7 @@ export function StatusLine({
       <Text style={[styles.text, tone === 'danger' && styles.danger]}>
         {text}
       </Text>
+      {chevron && <ChevronRightIcon color={colors.faint} size={18} />}
     </Pressable>
   );
 }
@@ -59,6 +64,6 @@ const useStyles = makeStyles((colors, type) => ({
     borderBottomColor: colors.rule,
   },
   tappable: { minHeight: sizes.minTap },
-  text: { ...type.footnote, color: colors.faded },
+  text: { ...type.footnote, color: colors.faded, flexShrink: 1 },
   danger: { color: colors.danger },
 }));

@@ -837,3 +837,28 @@ export function readImportFiles(
     },
   };
 }
+
+/**
+ * The books in a pasted list (1.1), one per line: a title, "Title by Author" or an ISBN. A comma
+ * belongs to the title ("Eats, Shoots & Leaves"), so only text copied from a spreadsheet, or with
+ * a line naming its columns, is read as a table. The same book twice is one.
+ */
+export function readPastedList(
+  text: string,
+  timeZone: string,
+  now: number,
+): ImportedBook[] {
+  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const rows = sniffTable(body);
+  const structured =
+    /^\s*[{[<]/.test(body) ||
+    body.includes('\t') ||
+    (rows !== null && rows[0].some(isHeaderCell));
+  let read = structured
+    ? readText(body, timeZone, now)
+    : booksOf([recordsOfLines(body)], timeZone, now, true);
+  // A line such as "[ ] Dune" only looks like JSON.
+  if (read.length === 0)
+    read = booksOf([recordsOfLines(body)], timeZone, now, true);
+  return mergeBooks(read).map(b => b.book);
+}

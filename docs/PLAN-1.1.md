@@ -121,6 +121,8 @@ A member suggests a book for the circle, and it joins once an admin confirms. Ad
 In `BookScreen.tsx` the Log reading gem shows only for books on Reading now. Show it on every pile. Saving moves a book that isn't being read to Reading now, after saying so; a finished book asks whether it's a re-read, so its dates and rating are kept.
 
 ### 5. Imports
+**Part 1 is built (2026-12-20)** on `feat/imports-1.1`: the list and its steps, Paste a list with a shelf for each book, Shelf's covers first with the time left, and accents from older Windows files. Fable and Apple Books are hidden (user's decision). **Part 2 waits for real files:** Readwise, LibraryThing, Libby, Kindle, and highlights as quotes. `docs/DEVIATIONS.md` has the details.
+
 - `ImportScreen` becomes a list of sources, each row with an (i) that opens its steps and what comes across in a sheet (move `IMPORT_GUIDE` there). One **Choose files** button stays.
 
 | Source | What's possible |

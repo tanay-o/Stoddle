@@ -35,6 +35,11 @@ The personal library (the Shelf tab; its route is still `Log`).
   iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
   Change Cover, Title, Author, Pages, ISBN (typed since 2026-12-16, asked about on Save); Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (any file or several since 2026-12-15:
   Goodreads, StoryGraph, other CSVs, Excel, JSON, XML, lists; or restoring a Stoddle export, 0.16.0).
+- **Importing** (1.1): `ImportScreen.tsx` lists the sources in `importSources.ts`, whose steps open in
+  `ImportSourceSheet.tsx`. Check those steps before each release. `PasteListScreen.tsx` takes a pasted
+  list and `PastedBooksScreen.tsx` gives each book its shelf. `useImportCovers.ts` then asks if it must
+  and starts the covers. `ImportingPage.tsx` (mounted in `MainTabs.tsx`, over the dial) shows the time
+  left under two `CoverRow.tsx` rows; `MoreCoversLine.tsx` is Shelf's line for the rest.
 - **See all** (`PileScreen.tsx`, route `Pile`): a pile (`{ status }`) or one of your lists
   (`{ listId }`, with Rename and Delete).
 - Helpers: `piles.tsx` (titles, rows), `shelfSlots.ts`, `bookCircles.ts`, `openLog.ts`,

@@ -7,18 +7,20 @@ import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { pickImportFiles } from '../../src/data/pickCsv';
 import type { LibraryBook } from '../../src/domain/library';
-import {
-  EXPORT_PAGES,
-  IMPORT_GUIDE,
-  ImportScreen,
-} from '../../src/features/log/ImportScreen';
+import { ImportScreen } from '../../src/features/log/ImportScreen';
+import { IMPORT_SOURCES } from '../../src/features/log/importSources';
 import { RESTORE_ERRORS } from '../../src/features/log/RestorePreview';
 import { detailsConsent } from '../../src/features/lookupConsent';
 import type { RestorePlan } from '../../src/domain/exportData';
 import { useAppearance } from '../../src/stores/appearance';
+import { useImporting } from '../../src/stores/importing';
 import { planRestoreFrom, restore } from '../../src/stores/exportData';
 import { useLibrary } from '../../src/stores/library';
 
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
 jest.mock('../../src/data/pickCsv', () => ({ pickImportFiles: jest.fn() }));
 jest.mock('../../src/stores/exportData', () => ({
   planRestoreFrom: jest.fn(),
@@ -41,7 +43,8 @@ const dune = {
 } as LibraryBook;
 
 let importBooks: jest.Mock;
-let fillDetails: jest.Mock;
+let begin: jest.Mock;
+const onPaste = jest.fn();
 let alert: jest.SpyInstance;
 const picked = pickImportFiles as jest.Mock;
 /** The picker's answer for one text file. */
@@ -55,13 +58,13 @@ beforeEach(() => {
     already: 0,
     filled: 0,
   }));
-  fillDetails = jest.fn(async () => ({ filled: 1, failed: 0, left: 0 }));
+  begin = jest.fn(() => true);
+  useImporting.setState({ begin });
   useAppearance.setState({ internet: 'ask' });
   useLibrary.setState({
     books: [dune],
     covers: {},
     importBooks,
-    fillDetails,
     missingDetails: () => [dune],
   });
   setBookLookup({ online: async () => true } as unknown as BookLookup);
@@ -73,30 +76,49 @@ async function press(text: string) {
   });
 }
 
-test('links to each site’s export page', async () => {
-  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-  await render(<ImportScreen />);
-  await press('StoryGraph export page');
-  expect(open).toHaveBeenCalledWith(EXPORT_PAGES.storygraph.url);
+test('lists where books can come from, without the apps that have no export', async () => {
+  await render(<ImportScreen onPaste={onPaste} />);
+  for (const name of [
+    'Goodreads',
+    'StoryGraph',
+    'Another phone',
+    'Any other file',
+  ])
+    expect(screen.getByText(name)).toBeTruthy();
+  expect(screen.queryByText(/Fable|Apple Books/)).toBeNull();
+  // The steps stay behind the (i).
+  expect(screen.queryByText('Get your file')).toBeNull();
+  await press('Paste a list');
+  expect(onPaste).toHaveBeenCalled();
 });
 
-test('says, for each site, which file to download and what comes across', async () => {
-  await render(<ImportScreen />);
-  expect(screen.getByText('Goodreads')).toBeTruthy();
-  expect(screen.getByText('StoryGraph')).toBeTruthy();
-  expect(screen.getByText(IMPORT_GUIDE.goodreads)).toBeTruthy();
-  expect(screen.getByText(IMPORT_GUIDE.storygraph)).toBeTruthy();
-  expect(screen.getByText(IMPORT_GUIDE.other)).toBeTruthy();
-  expect(IMPORT_GUIDE.goodreads).toMatch(/Export Library/);
-  expect(IMPORT_GUIDE.goodreads).toMatch(/no authors or ISBNs/);
-  expect(IMPORT_GUIDE.storygraph).toMatch(/Generate export/);
-  expect(IMPORT_GUIDE.storygraph).toMatch(/no page counts/);
-});
+test.each(IMPORT_SOURCES.map(source => [source.name, source] as const))(
+  '%s: its (i) says how to get the file, how to bring it in, and what comes across',
+  async (_name, source) => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await render(<ImportScreen onPaste={onPaste} />);
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(source.label));
+    });
+    expect(screen.getByText('Get your file')).toBeTruthy();
+    expect(screen.getByText('Bring it into Stoddle')).toBeTruthy();
+    expect(screen.getByText('What comes across')).toBeTruthy();
+    // The numbers run on from one group to the next, and no asterisk is left in the text.
+    const steps = source.get.length + source.bring.length;
+    for (let i = 1; i <= steps; i++)
+      expect(screen.getByText(String(i))).toBeTruthy();
+    expect(screen.queryByText(/\*/)).toBeNull();
+    if (source.page) {
+      await press(source.page.title);
+      expect(open).toHaveBeenCalledWith(source.page.url);
+    }
+  },
+);
 
 test('previews by pile, leaves what is already here, then imports the rest', async () => {
   importBooks.mockResolvedValueOnce({ added: 2, already: 1, filled: 0 });
   picked.mockResolvedValue(file(CSV));
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText('From StoryGraph')).toBeTruthy();
   expect(
@@ -129,7 +151,7 @@ test('books already here that the file knows more about are filled in, and the p
   useLibrary.setState({ books: [dune, bare], reads: [], sessions: [] });
   importBooks.mockResolvedValueOnce({ added: 1, already: 2, filled: 1 });
   picked.mockResolvedValue(file(CSV));
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(
     screen.getByText(
@@ -168,7 +190,7 @@ test('a file with nothing new but more to say about books here offers Fill in', 
       'Title,Authors,ISBN/UID,Read Status,Date Added,Last Date Read,Dates Read,Star Rating,Review\nDune,Frank Herbert,9780441172719,to-read,2025/01/01,,,,',
     ),
   );
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   await press('Fill in 1 book');
   expect(importBooks).toHaveBeenCalledTimes(1);
@@ -177,7 +199,7 @@ test('a file with nothing new but more to say about books here offers Fill in', 
 
 test('a file with no books, or one Stoddle can’t read, says so; a cancelled pick changes nothing', async () => {
   picked.mockResolvedValueOnce(file('Name,Email\nA,b'));
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText('No books found in that file.')).toBeTruthy();
   picked.mockResolvedValueOnce([{ name: 'a.pdf', unreadable: true }]);
@@ -188,45 +210,64 @@ test('a file with no books, or one Stoddle can’t read, says so; a cancelled pi
   expect(importBooks).not.toHaveBeenCalled();
 });
 
-test('Get covers and page counts asks first, then looks the books up', async () => {
+async function importThem() {
   picked.mockResolvedValue(file(CSV));
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   await press('Import 2 books');
-  await press('Get covers and page counts');
-  expect(alert.mock.calls[0][1]).toBe(detailsConsent(1).message);
-  expect(fillDetails).not.toHaveBeenCalled();
+}
+
+async function answer(text: string) {
   const buttons = alert.mock.calls[0][2] as {
     text: string;
     onPress?: () => void;
   }[];
-  await act(async () =>
-    buttons.find(b => b.text === 'Allow Once')?.onPress?.(),
-  );
-  expect(fillDetails).toHaveBeenCalled();
-  expect(screen.getByText('Filled in 1 book.')).toBeTruthy();
+  await act(async () => buttons.find(b => b.text === text)?.onPress?.());
+}
+
+test('after an import, covers and page counts start by themselves, once asked', async () => {
+  await importThem();
+  expect(alert.mock.calls[0][1]).toBe(detailsConsent(1).message);
+  expect(begin).not.toHaveBeenCalled();
+  await answer('Allow Once');
+  expect(begin).toHaveBeenCalledWith(true);
 });
 
-test('Get covers and page counts says how many are left when Open Library is busy', async () => {
-  fillDetails.mockResolvedValue({
-    filled: 120,
-    failed: 0,
-    left: 180,
-    stoppedBy: 'busy',
-  });
+test('Always Allow starts without a question; Never asks and starts nothing', async () => {
   useAppearance.setState({ internet: 'always' });
-  picked.mockResolvedValue(file(CSV));
-  await render(<ImportScreen />);
-  await press('Choose files');
-  await press('Import 2 books');
+  await importThem();
+  expect(alert).not.toHaveBeenCalled();
+  expect(begin).toHaveBeenCalledWith(true);
+
+  begin.mockClear();
+  useAppearance.setState({ internet: 'never' });
+  await importThem();
+  expect(alert).not.toHaveBeenCalled();
+  expect(begin).not.toHaveBeenCalled();
+});
+
+test('offline, the books are in and it says why covers wait; the row tries again', async () => {
+  useAppearance.setState({ internet: 'always' });
+  setBookLookup({ online: async () => false } as unknown as BookLookup);
+  await importThem();
+  expect(screen.getByText('Added 3 books')).toBeTruthy();
+  expect(screen.getByText(/offline/i)).toBeTruthy();
+  expect(begin).not.toHaveBeenCalled();
+  setBookLookup({ online: async () => true } as unknown as BookLookup);
   await press('Get covers and page counts');
-  expect(
-    screen.getByText(
-      'Filled in 120 books, 180 left. Open Library is busy. Try again in a few minutes.',
-    ),
-  ).toBeTruthy();
-  // The row stays, so a later tap goes on with the rest.
-  expect(screen.getByText('Get covers and page counts')).toBeTruthy();
+  expect(begin).toHaveBeenCalledWith(true);
+});
+
+test('a failure after the books are saved never says nothing was added', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  useAppearance.setState({ internet: 'always' });
+  begin.mockImplementation(() => {
+    throw new Error('broken');
+  });
+  await importThem();
+  expect(screen.getByText('Added 3 books')).toBeTruthy();
+  expect(screen.queryByText(/Nothing was added/)).toBeNull();
+  warn.mockRestore();
 });
 
 const restorePlan = (counts: Partial<RestorePlan['counts']>, books = 1) =>
@@ -269,7 +310,7 @@ test('a Stoddle export shows what it adds, then restores', async () => {
     ok: true,
     plan: restorePlan({ alreadyHere: 2, words: 4, profilesSkipped: 1 }, 3),
   });
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText('From a Stoddle export')).toBeTruthy();
   expect(screen.getByText('New books')).toBeTruthy();
@@ -297,7 +338,7 @@ test('a damaged or newer Stoddle export is refused', async () => {
     ok: false,
     error: 'NEWER_VERSION',
   });
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText(RESTORE_ERRORS.NEWER_VERSION)).toBeTruthy();
   expect(restore).not.toHaveBeenCalled();
@@ -320,7 +361,7 @@ test('with a profile to restore, asks which is main and plans again on a change'
   jest
     .mocked(planRestoreFrom)
     .mockImplementation(async (_text, mainId) => planned(mainId ?? 'old'));
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText('Main profile')).toBeTruthy();
   expect(screen.getByLabelText('Personal · Ana, On this phone')).toBeTruthy();
@@ -342,7 +383,7 @@ test('any file: a list of titles and ISBNs, previewed with what it held', async 
     ),
   );
   useLibrary.setState({ books: [] });
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText('From your file')).toBeTruthy();
   expect(
@@ -365,7 +406,7 @@ test('several files are merged; a Stoddle export must come on its own', async ()
       text: 'Book Title;ISBN\nPiranesi;9781635575637\nKindred;',
     },
   ]);
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText('From your files')).toBeTruthy();
   expect(screen.getByText('Import 2 books')).toBeTruthy();
@@ -374,7 +415,7 @@ test('several files are merged; a Stoddle export must come on its own', async ()
     { name: 'a.json', text: '{"format":"stoddle-export"}' },
     { name: 'b.csv', text: CSV },
   ]);
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   expect(screen.getByText('Choose a Stoddle export on its own.')).toBeTruthy();
 });
@@ -388,7 +429,7 @@ test('books with only an ISBN: the button also gets their titles', async () => {
   } as LibraryBook;
   useLibrary.setState({ missingDetails: () => [untitled] });
   picked.mockResolvedValue(file(CSV));
-  await render(<ImportScreen />);
+  await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
   await press('Import 2 books');
   expect(screen.getByText('Get titles, covers and page counts')).toBeTruthy();

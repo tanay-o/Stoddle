@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * A picked file's bytes as something import can read (2026-12-15): its text (UTF-8, or UTF-16
- * with a byte-order mark, as Excel's "Unicode text" saves), each sheet of an Excel `.xlsx`
+ * A picked file's bytes as something import can read (2026-12-15): its text (UTF-8, Windows-1252,
+ * or UTF-16 with a byte-order mark, as Excel's "Unicode text" saves), each sheet of an Excel `.xlsx`
  * workbook as rows, or unreadable (a PDF, a Numbers file, a picture). Everything happens on the
  * phone; nothing is sent.
  */
 import { strFromU8, unzipSync } from 'fflate';
 
 import type { ImportFile } from '../domain/importAny';
+import { isUtf8, windows1252 } from '../domain/textEncoding';
 import { sharedStrings, sheetRows } from '../domain/xlsxRows';
 
 const SHEET = /^xl\/worksheets\/sheet(\d+)\.xml$/;
@@ -64,5 +65,6 @@ export function importFileFromBytes(
   const head = bytes.subarray(0, 4096);
   if (head.includes(0) || strFromU8(head.subarray(0, 5), true) === '%PDF-')
     return unreadable;
-  return [{ name, text: strFromU8(bytes) }];
+  // Accents from an older Windows program (1.1).
+  return [{ name, text: isUtf8(bytes) ? strFromU8(bytes) : windows1252(bytes) }];
 }

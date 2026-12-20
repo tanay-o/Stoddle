@@ -104,21 +104,37 @@ export const COVER_PILES: readonly BookStatus[] = [
   'dnf',
 ];
 
+/** The books Shelf shows without See all: all of Reading now, then the top of each pile below. */
+export function shownOnShelf<B extends LibraryBook>(books: readonly B[]): B[] {
+  return COVER_PILES.flatMap((status, i) => {
+    const pile = pileOf([...books], status) as B[];
+    return i === 0 ? pile : pile.slice(0, PILE_PREVIEW);
+  });
+}
+
 /**
  * Books in the order their covers are looked for (user's decision 2026-12-16): the books Shelf
  * shows first (all of Reading now, then the first `PILE_PREVIEW` of each pile below it, pile by
- * pile), then the rest of each pile in the same order. Each pile keeps Shelf's own order.
+ * pile), then the rest of each pile in the same order. Each pile keeps Shelf's own order. Of the
+ * books Shelf shows, `first` go before the others, in their own order: the covers that drift
+ * across an import's page (1.1).
  */
-export function coverOrder<B extends LibraryBook>(books: readonly B[]): B[] {
-  const piles = COVER_PILES.map(status => pileOf([...books], status) as B[]);
-  const shown = piles.flatMap((pile, i) =>
-    i === 0 ? pile : pile.slice(0, PILE_PREVIEW),
+export function coverOrder<B extends LibraryBook>(
+  books: readonly B[],
+  first: ReadonlySet<string> = new Set(),
+): B[] {
+  const shown = shownOnShelf(books);
+  const placed = new Set(shown.map(b => b.id));
+  const rest = COVER_PILES.flatMap(status =>
+    (pileOf([...books], status) as B[]).filter(b => !placed.has(b.id)),
   );
-  const rest = piles.flatMap((pile, i) =>
-    i === 0 ? [] : pile.slice(PILE_PREVIEW),
-  );
-  const placed = new Set([...shown, ...rest].map(b => b.id));
-  return [...shown, ...rest, ...books.filter(b => !placed.has(b.id))];
+  for (const b of rest) placed.add(b.id);
+  return [
+    ...[...first].flatMap(id => shown.find(b => b.id === id) ?? []),
+    ...shown.filter(b => !first.has(b.id)),
+    ...rest,
+    ...books.filter(b => !placed.has(b.id)),
+  ];
 }
 
 /**
