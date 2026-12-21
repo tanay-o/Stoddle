@@ -14,6 +14,6 @@ export const REPORT_EMAIL: string | null = 'report@getdankat.com';
 export const FEEDBACK_EMAIL = 'feedback@getdankat.com';
 /**
  * Whether what someone writes on Stoddle's Google Play page is public. False during the closed
- * test. Turn it on for the build meant for everyone (docs/RELEASING.md): it can't change later.
+ * test. On from 1.1.0 (build 37), the build meant for everyone (docs/RELEASING.md).
  */
-export const PLAY_REVIEWS_PUBLIC: boolean = false;
+export const PLAY_REVIEWS_PUBLIC: boolean = true;
