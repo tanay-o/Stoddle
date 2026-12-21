@@ -4,6 +4,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+## [1.1.0]: 2026-12-21 (build 37)
+
 ### Added
 - **Scan a page**: for a book you own or are borrowing, photograph a page and Stoddle reads its number, its lines and its words. Tap lines to keep a quote, or a word to save it or look it up. The page number is on a dial you can turn or type, and text can be corrected in its place. With two pages in view you choose one. It opens from Words and Quotes in Log reading and in a book's view, where the timer goes on and Done turns the disc to the page. In Edit book, the camera beside Pages reads a missing page count off the last page. English, Hindi and Marathi are read on your phone, and the photo is deleted straight after.
 - **Paste a list** (Import a library): paste titles or ISBNs, one per line. Stoddle finds each book, and you choose a shelf for each one before adding them.
