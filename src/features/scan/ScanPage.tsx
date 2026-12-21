@@ -73,6 +73,8 @@ interface FoundPage {
 }
 type Step =
   | { kind: 'looking' }
+  /** The camera stays until the photo is in hand: Android's drops it once the camera goes. */
+  | { kind: 'taking' }
   | { kind: 'reading' }
   | { kind: 'failed'; text: string }
   | { kind: 'found'; pages: FoundPage[] };
@@ -121,7 +123,11 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     const state = AppState.addEventListener('change', next => {
       if (next !== 'background') return;
       turn.current++;
-      setStep(now => (now.kind === 'reading' ? { kind: 'looking' } : now));
+      setStep(now =>
+        now.kind === 'reading' || now.kind === 'taking'
+          ? { kind: 'looking' }
+          : now,
+      );
     });
     return () => {
       // The newest photo at that moment is the one to drop.
@@ -187,10 +193,11 @@ function ScanPage({ request }: { request: PageScanRequest }) {
   }
 
   async function take(output: CameraPhotoOutput) {
+    if (step.kind === 'taking') return;
     const mine = ++turn.current;
     const late = () => mine !== turn.current;
     haptics.choose();
-    setStep({ kind: 'reading' });
+    setStep({ kind: 'taking' });
     try {
       const path = await photoPath();
       if (late()) return;
@@ -202,6 +209,8 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       } finally {
         photo.dispose();
       }
+      if (late()) return;
+      setStep({ kind: 'reading' });
       // Reading it deletes it, so it is read even when no one waits for it any more.
       const read = await readPage(path);
       if (!late()) show(read);
@@ -379,9 +388,12 @@ function ScanPage({ request }: { request: PageScanRequest }) {
         )}
       </View>
 
-      {step.kind === 'looking' || step.kind === 'failed' ? (
+      {step.kind === 'looking' ||
+      step.kind === 'taking' ||
+      step.kind === 'failed' ? (
         <Aim
           running={running}
+          taking={step.kind === 'taking'}
           total={total}
           failed={step.kind === 'failed' ? step.text : null}
           onTake={take}
@@ -653,6 +665,7 @@ function BarButton({
 /** The camera, with a frame a page's shape, and the box that says what to do or what went wrong. */
 function Aim({
   running,
+  taking,
   total,
   failed,
   onTake,
@@ -661,6 +674,8 @@ function Aim({
   onSample,
 }: {
   running: boolean;
+  /** A photo is being taken: the camera stays, and the shutter waits. */
+  taking: boolean;
   total: boolean;
   failed: string | null;
   onTake: (output: CameraPhotoOutput) => Promise<void>;
@@ -755,8 +770,8 @@ function Aim({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Take the photo"
-                accessibilityState={{ disabled: !running }}
-                disabled={!running}
+                accessibilityState={{ disabled: !running || taking }}
+                disabled={!running || taking}
                 onPress={() => {
                   onTake(output).catch(() => {});
                 }}

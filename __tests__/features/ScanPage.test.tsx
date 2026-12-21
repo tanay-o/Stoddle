@@ -212,6 +212,21 @@ test('two pages: each has its own number and lines', async () => {
   expect(screen.queryByText(/^The rain/)).toBeNull();
 });
 
+test('the camera stays until the photo is taken, and a second tap takes no second photo', async () => {
+  // Android's camera drops a photo it is taking once the camera leaves the screen.
+  let taken: (photo: typeof mockPhoto) => void = () => {};
+  mockCapture.mockReturnValue(new Promise(r => (taken = r)));
+  await open();
+  await take();
+  expect(screen.getByTestId('camera')).toBeTruthy();
+  expect(screen.queryByText('Reading the page…')).toBeNull();
+  await take();
+  expect(mockCapture).toHaveBeenCalledTimes(1);
+  await act(async () => taken(mockPhoto));
+  expect(screen.queryByTestId('camera')).toBeNull();
+  expect(screen.getByLabelText('Type the page, 57')).toBeTruthy();
+});
+
 test('an unreadable page says what to try, and can be typed instead', async () => {
   jest.mocked(readPage).mockResolvedValue(null);
   const onType = jest.fn();
