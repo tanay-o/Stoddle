@@ -65,7 +65,6 @@ describe('Send feedback', () => {
   test("on Android: Stoddle's page in the Play Store, or on the web without it", async () => {
     Platform.OS = 'android';
     await render(<SendFeedbackScreen />);
-    expect(screen.getByText('Private during the test')).toBeTruthy();
     await press('Google Play');
     expect(openURL.mock.calls).toEqual([
       [`market://details?id=${config.APP_ID}`],
@@ -83,6 +82,13 @@ describe('Send feedback', () => {
     jest.replaceProperty(config, 'PLAY_REVIEWS_PUBLIC', true);
     await render(<SendFeedbackScreen />);
     expect(screen.getByText('Reviews there are public')).toBeTruthy();
+  });
+
+  test('during the closed test, the row says reviews are private', async () => {
+    Platform.OS = 'android';
+    jest.replaceProperty(config, 'PLAY_REVIEWS_PUBLIC', false);
+    await render(<SendFeedbackScreen />);
+    expect(screen.getByText('Private during the test')).toBeTruthy();
   });
 
   test('with no mail app, the address is shown and can be copied', async () => {
