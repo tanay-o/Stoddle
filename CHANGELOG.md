@@ -4,6 +4,10 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+## [1.1.0]: 2026-12-21 (build 38, beta 2)
+
+The same code as build 37, under a new build number. Build 37 was expired in TestFlight before external testers got it, and Apple doesn't reuse a build number. Its notes are below.
+
 ## [1.1.0]: 2026-12-21 (build 37)
 
 ### Added
