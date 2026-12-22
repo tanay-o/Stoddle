@@ -496,6 +496,23 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [x] After a crash in the app's JavaScript (release builds), one report is kept on the phone and the app then crashes as usual. The next launch asks once, with See Report and Not Now, never during onboarding and only after the launch animation and any walkthrough.
 - [x] See Report shows the whole report before anything else: Email Report opens it as a draft, Don't Send closes it. It holds no addresses, emails, file paths or quoted words, at most 1,500 characters, and is deleted whatever the answer. Reset this phone deletes it and exports never hold it.
 
+F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
+
+### F19. Back and swipes (1.2)
+
+- [ ] Every page you opened shows the same Back arrow at the top left, goes back with a swipe in from the left edge, and with Android's back. Screen readers' escape does the same.
+- [ ] On a tab's first page, a swipe in from the right edge goes to the next tab and from the left edge to the one before, in the dial's order. At the first and last tab it bounces back.
+
+### F20. Shelf shadows (1.2)
+
+- [ ] A soft shadow under Reading now's curved line, following the curve.
+- [ ] A little more shadow behind every book cover, the same on both platforms and in dark mode.
+
+### F21. Reading sounds (1.2)
+
+- [ ] Log reading has a sound button, off until tapped. The first sound is a ticking timer, with a few others to choose from. The pick is kept for next time.
+- [ ] A sound plays only while the timer runs, follows the silent switch and plays along with the reader's own music. Sounds are bundled in the app and never downloaded.
+
 ## Stats engine
 
 All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days, pageFloor, book, schedule, now, timeZone)`; `now` and `timeZone` are parameters so tests are deterministic.
