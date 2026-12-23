@@ -774,3 +774,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The shadow under the bend is 12 faint layers that all hang from the line**, not a gradient: an SVG gradient can't follow a curve. Hairlines side by side showed as stripes on the simulator.
 - **The painting behind Reading now has no fades** (user's request; not in F20). It runs crisp to both sides of the screen and is cut along the bend, where the shadow starts. The paper wash over it stays, so the text reads. The preview for placing it shows the same cut.
 - **Android before 9** can't draw a `boxShadow`, so books there keep the older shadow.
+
+## Search for a book (1.2, F25, user-approved mock-up 2026-12-23)
+
+- **New things that go to Open Library:** the words typed, only on tapping Search; the cover ids of the books found; and the work id of a book whose preview is opened. Ask Each Time asks once a search, covering all three. Never sends nothing.
+- **The phone's language is not sent** (user's decision). Open Library then gives a book's most common cover, which is sometimes a foreign edition's.
+- **Covers come by cover id, not by ISBN.** Open Library limits covers by ISBN, and scrolling would soon reach it. Only a typed ISBN with no cover id uses the ISBN.
+- **A typed ISBN isn't kept on the book**, because an ISBN stands for a scan and earns Bloom. The book keeps its Open Library ID.
+- **A book you have is matched by Open Library ID, then by title and author, whatever its page count.** Open Library gives the middle page count of all editions, so it seldom equals yours. To add another edition, use Add a book, which still asks.
+- **Words too vague to search**, such as "the", are refused by Open Library (422) and show as No books found.
+- **A book added to a shelf other than Reading now leaves the middle book of Reading now where it is.** Before, every added book was chosen, because all went on Reading now.

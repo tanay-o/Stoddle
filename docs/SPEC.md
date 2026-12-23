@@ -514,6 +514,15 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] Log reading has a sound button, off until tapped. The first sound is a ticking timer, with a few others to choose from. The pick is kept for next time.
 - [ ] A sound plays only while the timer runs, follows the silent switch and plays along with the reader's own music. Sounds are bundled in the app and never downloaded.
 
+### F25. Search for a book (1.2)
+
+- [ ] A Search gem on Shelf, and Find online in Add a book, open Search.
+- [ ] Your own shelf is searched as you type, by title, author or ISBN, and nothing is sent.
+- [ ] Tapping Search asks Open Library, as the Internet setting allows. Books come five at a time with their covers, and the next five load near the end of the list.
+- [ ] Typing an ISBN finds that book with that edition's cover.
+- [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description, where you choose a shelf and add it.
+- [ ] A failed page keeps the books already listed and offers Try again.
+
 ## Stats engine
 
 All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days, pageFloor, book, schedule, now, timeZone)`; `now` and `timeZone` are parameters so tests are deterministic.

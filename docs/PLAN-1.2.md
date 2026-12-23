@@ -53,6 +53,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 8 Goals | `feat/goals` | 0b | `stores/library.ts`, `StatGrids.tsx`, `OnboardingNavigator.tsx`, `MainTabs.tsx` |
 | 9 Scanned text as plain text | `feat/scan-plain-text` | 0b, 1 | `ScanPage.tsx`, `PageText.tsx`, `domain/pageText.ts` |
 | 10 Demo and release | `chore/demo-1.2` | all | `demo.ts`, `CLAUDE.md` |
+| 11 Search for a book | `feat/shelf-shadows` (user's choice) | its own mock-up | `LogScreen.tsx`, `AddBookScreen.tsx`, `bookLookup.ts` |
 
 - Steps 1, 3, 4 and 5 can run side by side. Steps 7 to 9 are built in the order 9, 8, 7a, 7b, 7c. A step that needs an unmerged one branches from that branch and says so in its PR.
 - Only the user can do these: phone checks, the mock-up's yes, and the real export files for step 6.
@@ -178,6 +179,13 @@ Proposed, not the user's words: a page passed on to another friend says "From an
 ### 10. Demo and release
 - Check the steps together and fill the demo's gaps.
 - 1.2.0 (features take a minor version), only when the user says so, through `scripts/bump-version.sh`.
+
+### 11. Search for a book (F25)
+Added by the user on 2026-12-23, with its own mock-up. Built on step 3's branch at the user's request, before step 10.
+- A magnifier among Shelf's gems, and Add a book's Find online, open `SearchScreen.tsx`.
+- Your shelf shows as you type and sends nothing. Open Library is asked only on Search, five books a page with their covers, and the next five near the end of the list, up to 100 (`stores/bookSearch.ts`, rules in `domain/bookSearch.ts`).
+- A result opens `BookPreviewScreen.tsx`: cover, description, the shelf to put it on (Want to read first) and Add to my library.
+- The phone's language is not sent, so some covers are of foreign editions (user's decision).
 
 ## Inbox
 The user's next 1.2 items go here first, with the date. Each becomes a step once its decisions are agreed.
