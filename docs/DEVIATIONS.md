@@ -286,6 +286,18 @@ Read against the 0.33.0 and 0.34.0 type definitions, README and native sources i
 - Internet and Nostr stay off and `enableTelemetry` is still never called.
 - Nearby sync on 0.34.0 between an iPhone and an Android phone is covered by the 1.0.0 TestFlight betas.
 
+## SDK 0.34.0 to 0.35.1 (2026-12-23)
+
+Read against the 0.35.1 type definitions, README, release notes and native sources in the package.
+
+- **`appId` is now `appLabel`.** The value is the same (`com.dankat.stoddle`) and must never change: the stored identity and the phones already using the app depend on it. Where the spec says `appId` in the SDK's config, read `appLabel`.
+- **The SDK can word its Android notification** (`androidNotification`). Our words moved from the patch to `src/mesh/OfflineMeshService.ts`, unchanged. The patch now only makes a tap open the app, which the SDK has no setting for.
+- **WebRTC Direct is not used.** `openWebrtcDirect` lets a browser connect to the phone from a code it shows. It opens only when called; the app never calls it, and `__tests__/mesh/webrtcDirect.test.ts` checks that.
+- **Ephemeral sends are not used** (`ephemeral` on a message or a group message).
+- **Fixes that reach the app:** a removed member's queued group messages are retired, a failed resend waits the right time for the message's age, and frames for a neighbour go ahead of frames carried for others.
+- Internet and Nostr stay off and `enableTelemetry` is still never called.
+- Not yet checked on phones, including a phone on 0.35.1 beside one on 0.34.0.
+
 ## 0.10.0: the cover pull, the Me page, direct messages (2026-11-25)
 
 The user's requests of 2026-11-25 (the 0.10.0 plan for the cover pull, Me and Messages).
@@ -418,7 +430,7 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 
 ## Notifications: listening in the background
 
-- **The SDK's Android notification is patched** (`patches/`, applied by `postinstall`). Its words are fixed in `MeshForegroundService.kt`; the patch changes the channel's name and description, the title, the text and the Stop button's label, and makes a tap open the app. Behaviour is unchanged. patch-package warns when the SDK version moves: check the patch at every upgrade.
+- **The SDK's Android notification is worded by the app and patched for the tap.** Since SDK 0.35 the words are set in `src/mesh/OfflineMeshService.ts` (`androidNotification`). The patch (`patches/`, applied by `postinstall`) only makes a tap open the app. patch-package warns when the SDK version moves: check the patch at every upgrade.
 - **Its words (user's decision 2026-12-16):** "Stoddle · Keeping your circles in sync nearby", the button **Stop**, the channel **Nearby sync**. It no longer says "listening". The channel id is unchanged.
 - **Importance stays Low,** not Minimum: Android raises a foreground service's channel. It is silent and shows a small status bar icon.
 - **Stop** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before.
@@ -747,3 +759,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A book with no cover on Open Library counts as tried**, so it never holds the page up. When nothing comes for 20 seconds, or the phone is offline, the reader can open the app anyway.
 - **Saying no to the lookup** skips the page. Covers still follow the app's own rule for missing covers.
 - **Older Windows files** are read as Windows-1252 when they aren't valid UTF-8. Other old encodings can't be told from it, so those files still need saving as UTF-8.
+
+## Back on every page (1.2, user's decisions 2026-12-23)
+
+- **Log reading's Cancel is now two buttons.** Cancel threw the session away, while Android's back and the swipe down kept it waiting. The Back arrow keeps it, like them. **Discard** throws it away, asks first, and shows only when something is typed or turned, a timer is on the book, or a session was brought back.
+- **The full-size cover has no arrow**, though F19 says every opened page: it is meant to show the cover alone. A tap, a swipe down, Android's back and a screen reader's escape close it.
+- **Setup has the arrow too**, on every page after Welcome except Done.
+- **The arrow has no pill or bubble behind it** in the book view and on Bloom, so it looks the same everywhere.
+- **Lend a book opened from the book view** is still a sheet on iPhone, with the stack header's arrow.

@@ -5,7 +5,7 @@ profile builder (`NameScreen.tsx`, `LookScreen.tsx`, `GenresScreen.tsx`, `ReadSt
 `InterestsScreen.tsx`, `ShareScreen.tsx`; the favourites step went in 0.11.1), with `ThemeScreen.tsx` after the look
 (the same `../../ui/ThemePicker.tsx` as Settings → Appearance, so seven steps), `PermissionsScreen.tsx`, and
 `DoneScreen.tsx`, built on `StepLayout.tsx`, `OnboardingLayout.tsx`, `ProgressLine.tsx`, and
-`ChipGrid.tsx`. `LanguagePicker.tsx` (languages with the rest behind an arrow) is shared with
+`ChipGrid.tsx`. `OnboardingLayout` draws Back when given `onBack`: every page but Welcome and Done. `LanguagePicker.tsx` (languages with the rest behind an arrow) is shared with
 `../me/ProfileEditScreen.tsx`. Refused Bluetooth no longer blocks the app: `PermissionsScreen.tsx` says so once and goes on (sync comes up later, see `stores/syncHealth.ts`), and `OnboardingNavigator.tsx`
 wires the stack. Reset this phone returns here (identity phase `onboarding`), and stores reset
 themselves on it.

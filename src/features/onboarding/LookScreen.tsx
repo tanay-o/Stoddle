@@ -48,7 +48,13 @@ export function LookScreen({ navigation }: Props) {
   const look = { symbol: draft.symbol, colour: draft.colour };
 
   return (
-    <StepLayout step={2} title="Pick a look." onNext={next} onSkip={next}>
+    <StepLayout
+      step={2}
+      title="Pick a look."
+      onBack={() => navigation.goBack()}
+      onNext={next}
+      onSkip={next}
+    >
       <View style={styles.preview}>
         <Animated.View
           key={`${draft.symbol}|${draft.colour}`}

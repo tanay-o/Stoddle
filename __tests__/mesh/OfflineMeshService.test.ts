@@ -213,11 +213,24 @@ describe('startup', () => {
     const { service } = build();
     await service.start();
     expect(latest().config).toMatchObject({
-      appId: 'com.dankat.stoddle',
+      appLabel: 'com.dankat.stoddle',
       profile: 'default',
       transports: { ble: { enabled: true }, internet: { enabled: false }, nostr: { enabled: false } },
       dors: { preferOnline: false },
       data: { enabled: true },
+    });
+    expect(latest().config).not.toHaveProperty('appId');
+  });
+
+  test("words Android's nearby notification", async () => {
+    const { service } = build();
+    await service.start();
+    expect(latest().config.androidNotification).toEqual({
+      title: 'Stoddle',
+      text: 'Keeping your circles in sync nearby',
+      channelName: 'Nearby sync',
+      channelDescription: 'Shows while Stoddle keeps your circles in sync nearby',
+      stopActionLabel: 'Stop',
     });
   });
 

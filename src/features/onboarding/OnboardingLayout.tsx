@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import type { ReactNode } from 'react';
 
+import { BackBar } from '../../ui/BackButton';
 import { Screen } from '../../ui/Screen';
 import { spacing } from '../../ui/theme';
 
@@ -15,13 +16,25 @@ interface Props {
   centered?: boolean;
   /** Pinned above the scrolling content, such as the progress line. */
   top?: ReactNode;
+  /** The Back arrow above everything; left out where there is nothing to go back to. */
+  onBack?: () => void;
+  /** Back waits, such as while a restore runs. */
+  backDisabled?: boolean;
 }
 
 /** A full-screen step with its buttons at the bottom, inside the safe area on both platforms. */
-export function OnboardingLayout({ children, footer, centered, top }: Props) {
+export function OnboardingLayout({
+  children,
+  footer,
+  centered,
+  top,
+  onBack,
+  backDisabled,
+}: Props) {
   return (
     <Screen>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+        {onBack && <BackBar onPress={onBack} disabled={backDisabled} />}
         {top}
         {/* Clipped, so a scrolled step slides under the progress line instead of over it. */}
         <View style={styles.clip}>

@@ -83,7 +83,8 @@ export interface OfflineMeshDeps {
 
 function protocolConfig(): ProtocolConfig {
   return {
-    appId: APP_ID,
+    // Never change this value: the stored identity and the phones already using the app depend on it.
+    appLabel: APP_ID,
     profile: PROFILE,
     transports: {
       ble: { enabled: true },
@@ -93,6 +94,13 @@ function protocolConfig(): ProtocolConfig {
     },
     dors: { preferOnline: false },
     data: { enabled: true },
+    androidNotification: {
+      title: 'Stoddle',
+      text: 'Keeping your circles in sync nearby',
+      channelName: 'Nearby sync',
+      channelDescription: 'Shows while Stoddle keeps your circles in sync nearby',
+      stopActionLabel: 'Stop',
+    },
   };
 }
 

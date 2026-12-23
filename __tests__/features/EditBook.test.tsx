@@ -445,3 +445,15 @@ test('the camera beside Pages fills the count in, and nothing is saved until Sav
     undefined,
   );
 });
+
+test('Back and a screen reader’s escape both go back', async () => {
+  await renderEdit();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Back' })),
+  );
+  expect(goBack).toHaveBeenCalledTimes(1);
+  await act(() =>
+    fireEvent(screen.getByTestId('edit-book'), 'accessibilityEscape'),
+  );
+  expect(goBack).toHaveBeenCalledTimes(2);
+});

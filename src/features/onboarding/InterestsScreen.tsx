@@ -20,6 +20,7 @@ export function InterestsScreen({ navigation }: Props) {
       step={6}
       title="Beyond books?"
       hint="Helps readers find you."
+      onBack={() => navigation.goBack()}
       onNext={next}
       onSkip={next}
     >

@@ -45,6 +45,7 @@ import { useLibrary } from '../../stores/library';
 import { usePageScan } from '../../stores/pageScan';
 import type { PageScanRequest } from '../../stores/pageScan';
 import { useQuotes } from '../../stores/quotes';
+import { BackButton } from '../../ui/BackButton';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
 import { duration } from '../../ui/motion';
@@ -372,7 +373,9 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       testID="scan-page"
     >
       <View style={styles.bar}>
-        <BarButton label="Cancel" onPress={() => leave()} />
+        <View style={styles.barButton}>
+          <BackButton onPress={() => leave()} />
+        </View>
         <Text
           style={styles.title}
           accessibilityRole="header"

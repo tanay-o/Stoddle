@@ -192,7 +192,11 @@ export function EditBookScreen({ navigation, route }: Props) {
   // A book removed meanwhile still leaves the way back.
   if (!book) {
     return (
-      <View style={styles.page} testID="edit-book">
+      <View
+        style={styles.page}
+        testID="edit-book"
+        onAccessibilityEscape={() => navigation.goBack()}
+      >
         <EditBookBar onBack={() => navigation.goBack()} />
       </View>
     );
@@ -396,7 +400,11 @@ export function EditBookScreen({ navigation, route }: Props) {
       .join('\n') || null;
 
   return (
-    <View style={styles.page} testID="edit-book">
+    <View
+      style={styles.page}
+      testID="edit-book"
+      onAccessibilityEscape={() => navigation.goBack()}
+    >
       <EditBookBar
         onBack={leave}
         save={{ disabled: !changed || busy, onPress: trySave }}

@@ -93,6 +93,10 @@ test.each([
     fireEvent.press(screen.getByRole('button', { name: 'Back' })),
   );
   expect(goBack).toHaveBeenCalledTimes(1);
+  await act(async () =>
+    fireEvent(screen.getByTestId('bloom-page'), 'accessibilityEscape'),
+  );
+  expect(goBack).toHaveBeenCalledTimes(2);
 });
 
 test('the balance, what it opens and the footer sit over the moving sky', async () => {
