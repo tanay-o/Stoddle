@@ -1,0 +1,16 @@
+diff --git a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt
+index f7d45b5..715c772 100644
+--- a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt
++++ b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/MeshForegroundService.kt
+@@ -690,6 +690,11 @@ class MeshForegroundService : Service() {
+             .setOngoing(true)
+             .setPriority(NotificationCompat.PRIORITY_LOW)
+             .setCategory(NotificationCompat.CATEGORY_SERVICE)
++            .setContentIntent(
++                packageManager.getLaunchIntentForPackage(packageName)?.let {
++                    PendingIntent.getActivity(this, 1, it, pendingIntentFlags)
++                }
++            )
+             .addAction(
+                 android.R.drawable.ic_media_pause,
+                 notification.resolvedStopActionLabel,
