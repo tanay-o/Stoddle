@@ -387,7 +387,7 @@ function ShelfSheet({
 const useStyles = makeStyles((colors, type, fonts) => ({
   page: { flex: 1, backgroundColor: colors.paper },
   done: { padding: spacing.md, gap: spacing.lg, justifyContent: 'center' },
-  title: { ...type.title2, color: colors.ink, textAlign: 'center' },
+  title: { ...type.headline2, color: colors.ink, textAlign: 'center' },
   content: { padding: spacing.md },
   head: {
     gap: spacing.sm,

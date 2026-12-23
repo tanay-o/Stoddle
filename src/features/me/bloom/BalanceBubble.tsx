@@ -64,6 +64,6 @@ const useStyles = makeStyles((colors, type) => ({
     gap: spacing.xs,
     backgroundColor: colors.bubble,
   },
-  number: { ...type.display, ...tabular, color: colors.bloom },
+  number: { ...type.title1, ...tabular, color: colors.bloom },
   label: { ...type.subhead, color: colors.faded },
 }));

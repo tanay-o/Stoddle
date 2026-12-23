@@ -53,7 +53,7 @@ export function PermissionsScreen({ navigation }: Props) {
       }
     >
       <Text style={styles.title} accessibilityRole="header">
-        Your phone will ask you two things
+        Your phone will ask for access
       </Text>
       <Group
         inset={insets.icon}
@@ -75,5 +75,5 @@ export function PermissionsScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  title: { ...type.title1, color: colors.ink, marginTop: spacing.lg },
+  title: { ...type.headline1, color: colors.ink, marginTop: spacing.lg },
 }));

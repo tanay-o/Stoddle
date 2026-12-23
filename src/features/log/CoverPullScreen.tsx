@@ -332,7 +332,7 @@ const useStyles = makeStyles((colors, type) => ({
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  title: { ...type.title1, color: colors.ink },
+  title: { ...type.headline1, color: colors.ink },
   subtitle: {
     ...type.subhead,
     color: colors.faded,

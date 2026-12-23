@@ -196,7 +196,7 @@ const useStyles = makeStyles((colors, type) => ({
     paddingTop: spacing.lg,
   },
   words: { gap: spacing.xs },
-  title: { ...type.title1, color: colors.ink },
+  title: { ...type.headline1, color: colors.ink },
   detail: { ...type.sheetMessage, color: colors.faded },
   button: { minHeight: sizes.button },
 }));

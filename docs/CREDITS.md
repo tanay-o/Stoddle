@@ -31,5 +31,5 @@ All eight images come from The Metropolitan Museum of Art's Open Access collecti
 
 Both are under the SIL Open Font Licence 1.1; the licences sit beside the files in `assets/fonts/`.
 
-- **Vollkorn**, by The Vollkorn Project Authors (https://github.com/FAlthausen/Vollkorn-Typeface), changed for the app by `scripts/make-fonts.py`.
-- **Young Serif**, by The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif), unmodified.
+- **Montserrat**, by The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git), cut into three static files for the app by `scripts/make-fonts.py`.
+- **Philosopher**, by The Philosopher Project Authors (https://github.com/alexeiva/philosopher), unmodified.

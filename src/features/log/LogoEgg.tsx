@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The logo at the top of Log, with an Easter egg: three quick taps show the app's name in
- * Young Serif under it for a moment. The name floats over the page, so nothing moves.
+ * Philosopher under it for a moment. The name floats over the page, so nothing moves.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';

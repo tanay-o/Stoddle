@@ -54,7 +54,7 @@ export function AppearanceScreen({
   );
 }
 
-/** A small sample of the look: the dial in the accent, and a title and a line in Vollkorn. */
+/** A small sample of the look: the dial in the accent, and a title and a line in the app's font. */
 function Preview() {
   const styles = useStyles();
   const colors = useColors();

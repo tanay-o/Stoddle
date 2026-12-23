@@ -66,10 +66,10 @@
 	</dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Vollkorn-Italic.ttf</string>
-		<string>Vollkorn-Regular.ttf</string>
-		<string>Vollkorn-SemiBold.ttf</string>
-		<string>YoungSerif-Regular.ttf</string>
+		<string>Montserrat-Italic.ttf</string>
+		<string>Montserrat-Regular.ttf</string>
+		<string>Montserrat-SemiBold.ttf</string>
+		<string>Philosopher-Bold.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

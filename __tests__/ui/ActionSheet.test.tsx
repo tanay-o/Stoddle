@@ -108,8 +108,8 @@ test("the title and the message are easy to read, and don't look the same", asyn
   );
   const title = drawn('Stoddle closed by itself last time');
   const message = drawn('Send a report?');
-  expect(title.fontSize).toBe(18);
-  expect(message.fontSize).toBe(16);
+  expect(title.fontSize).toBe(16);
+  expect(message.fontSize).toBe(14);
   expect(message.lineHeight).toBe(23);
   expect(title.color).not.toBe(message.color);
 });

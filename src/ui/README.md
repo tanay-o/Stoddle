@@ -9,7 +9,7 @@ screen. Use `makeStyles((colors, type, fonts) => ({ … }))` for styles that fol
 accent, and `useColors()` in components. Five themes (`themes`) lay their colours over the base palette; each theme has its own accent (Old book’s is buckram) and none is picked. Tokens are explained in `docs/DESIGN.md` ("Look and feel").
 `gradients` (0.10.0) holds the foil, the Bloom sky (`BloomSky.tsx`) and the reflection stops, so they can be tuned.
 
-Text is Vollkorn, apart from `type.ceremony` and `ceremonySmall` (Young Serif), kept for ceremonial
+Text is Montserrat, apart from `type.display`, `headline1`, `headline2`, `ceremony` and `ceremonySmall` (Philosopher), kept for ceremonial
 titles only. `scripts/make-fonts.py` makes the font files from the published ones.
 
 `TopFade.tsx` is the one faint veil behind the status bar, drawn once in `App.tsx`; headers are see-through (see "Header: no bar" in `docs/DEVIATIONS.md`).

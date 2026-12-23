@@ -544,7 +544,7 @@ export const radius = {
   capsule: 999,
 };
 
-/** A book font's three faces. Bold text uses `semiBold`: never `fontWeight`, which Android ignores for bundled fonts. */
+/** The text font's three faces. Bold text uses `semiBold`: never `fontWeight`, which Android ignores for bundled fonts. */
 export interface FontFaces {
   regular: string;
   italic: string;
@@ -552,22 +552,22 @@ export interface FontFaces {
 }
 
 /**
- * The app's book font, Vollkorn, bundled as three static files named for their PostScript names, so
- * the same name works on both platforms. It sets all text but the ceremonial titles. The files come
- * from `scripts/make-fonts.py`, which makes level figures the default.
+ * The app's font, Montserrat, bundled as three static files named for their PostScript names, so the
+ * same name works on both platforms. It sets all text but the app's own headlines. The files come
+ * from `scripts/make-fonts.py`.
  */
 export const fonts: FontFaces = {
-  regular: 'Vollkorn-Regular',
-  italic: 'Vollkorn-Italic',
-  semiBold: 'Vollkorn-SemiBold',
+  regular: 'Montserrat-Regular',
+  italic: 'Montserrat-Italic',
+  semiBold: 'Montserrat-SemiBold',
 };
 
 /**
- * Young Serif, a heavy old-style serif, for a few ceremonial titles only: the onboarding titles and
- * the name under Log's logo. Never for body text or controls. One face, so no bold or italic.
- * Named for its PostScript name, like Vollkorn.
+ * Philosopher Bold, for the app's own headlines: `ceremony`, `headline1`, `headline2` and `display`.
+ * Never for names, book titles or anything a reader typed, as it lacks letters such as ą, ł and ő,
+ * nor for numbers that change, as its figures differ in width. One face, so no regular or italic.
  */
-export const CEREMONY = 'YoungSerif-Regular';
+export const CEREMONY = 'Philosopher-Bold';
 
 /** Lining tabular figures, for numbers that change while you look. */
 export const tabular: TextStyle = {
@@ -575,8 +575,8 @@ export const tabular: TextStyle = {
 };
 
 /**
- * Apple's line heights, set in Vollkorn, and the two ceremonial titles. The sizes are 1 to 4 pt over
- * Apple's, because Vollkorn's small letters are about a tenth shorter than most fonts'.
+ * Apple's line heights, set in Montserrat, and the headlines in Philosopher. Montserrat's letters are
+ * tall and wide, so most sizes are 1 to 3 pt under Apple's.
  */
 function buildType(f: FontFaces) {
   const book = (
@@ -589,41 +589,46 @@ function buildType(f: FontFaces) {
     lineHeight,
   });
   return {
-    display: book(f.semiBold, 36, 41),
-    title1: book(f.semiBold, 30, 34),
-    title2: book(f.semiBold, 24, 29),
-    title3: book(f.regular, 21, 26),
+    /** A page's one big headline, in the app's own words. */
+    display: book(CEREMONY, 36, 41),
+    /** A headline in the app's own words, inside a page. */
+    headline1: book(CEREMONY, 30, 36),
+    /** The smaller one, as over an empty page. */
+    headline2: book(CEREMONY, 24, 30),
+    title1: book(f.semiBold, 26, 34),
+    title2: book(f.semiBold, 21, 29),
+    title3: book(f.regular, 19, 26),
     /** Reading now's heading on Log, beside its small coloured icon: the main one. */
-    heading: book(f.semiBold, 16, 20),
+    heading: book(f.semiBold, 14, 20),
     /** The other shelves' headings, a few sizes under Reading now's. */
-    headingSmall: book(f.semiBold, 13, 16),
+    headingSmall: book(f.semiBold, 12, 16),
     /** The title of the book in the middle of Reading now. */
-    bookTitle: book(f.semiBold, 20, 25),
+    bookTitle: book(f.semiBold, 18, 25),
     /** The title of the book in the middle of Log's other shelves. */
-    bookTitleSmall: book(f.regular, 17, 21),
+    bookTitleSmall: book(f.regular, 15, 21),
     /** The header title of a screen. */
-    navTitle: book(f.semiBold, 18, 22),
+    navTitle: book(f.semiBold, 16, 22),
     /** The running timer. */
-    clock: { ...book(f.semiBold, 52, 56), ...tabular },
-    headline: book(f.semiBold, 18, 22),
-    body: book(f.regular, 18, 22),
+    clock: { ...book(f.semiBold, 46, 56), ...tabular },
+    headline: book(f.semiBold, 16, 22),
+    body: book(f.regular, 16, 22),
     /** Longer reading text, with more leading. */
-    bodySerif: book(f.regular, 18, 25),
+    bodySerif: book(f.regular, 16, 25),
     /** A quoted message in chat. */
-    quote: book(f.italic, 16, 22),
+    quote: book(f.italic, 14, 22),
     /** A chapter tag over a chat bubble. */
-    chapter: book(f.italic, 14, 18),
-    subhead: book(f.regular, 16, 20),
-    footnote: book(f.regular, 14, 18),
-    caption: book(f.regular, 13, 16),
+    chapter: book(f.italic, 13, 18),
+    subhead: book(f.regular, 14, 20),
+    footnote: book(f.regular, 13, 18),
+    caption: book(f.regular, 12, 16),
     /** The title set on a book cover. */
-    coverTitle: book(f.semiBold, 13, 15),
+    coverTitle: book(f.semiBold, 12, 15),
     /** The day number on a date tile. */
-    tileDay: { ...book(f.semiBold, 24, 24), ...tabular },
+    tileDay: { ...book(f.semiBold, 21, 24), ...tabular },
     /** What a sheet from the bottom asks or explains, over its actions. */
-    sheetMessage: book(f.regular, 16, 23),
+    sheetMessage: book(f.regular, 14, 23),
     /** A sheet action, as in an iOS action sheet. */
-    action: book(f.regular, 21, 25),
+    action: book(f.regular, 19, 25),
     /** An onboarding title. */
     ceremony: book(CEREMONY, 34, 48),
     /** The name that shows under Log's logo after three taps. */

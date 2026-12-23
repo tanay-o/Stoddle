@@ -13,10 +13,10 @@
 		761780EF2CA45674006654EF /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EE2CA45674006654EF /* SceneDelegate.swift */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A88F8CCADE3C871A33B7BF57 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
-		F0A700112D0A4B5C00F0A7AA /* Vollkorn-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700012D0A4B5C00F0A7AA /* Vollkorn-Italic.ttf */; };
-		F0A700122D0A4B5C00F0A7AA /* Vollkorn-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700022D0A4B5C00F0A7AA /* Vollkorn-Regular.ttf */; };
-		F0A700132D0A4B5C00F0A7AA /* Vollkorn-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700032D0A4B5C00F0A7AA /* Vollkorn-SemiBold.ttf */; };
-		F0A700142D0A4B5C00F0A7AA /* YoungSerif-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700042D0A4B5C00F0A7AA /* YoungSerif-Regular.ttf */; };
+		F0A700112D0A4B5C00F0A7AA /* Montserrat-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700012D0A4B5C00F0A7AA /* Montserrat-Italic.ttf */; };
+		F0A700122D0A4B5C00F0A7AA /* Montserrat-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700022D0A4B5C00F0A7AA /* Montserrat-Regular.ttf */; };
+		F0A700132D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700032D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf */; };
+		F0A700142D0A4B5C00F0A7AA /* Philosopher-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700042D0A4B5C00F0A7AA /* Philosopher-Bold.ttf */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -31,10 +31,10 @@
 		761780EE2CA45674006654EF /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = Stoddle/SceneDelegate.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Stoddle/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		F0A700012D0A4B5C00F0A7AA /* Vollkorn-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Vollkorn-Italic.ttf"; path = "../assets/fonts/Vollkorn-Italic.ttf"; sourceTree = "<group>"; };
-		F0A700022D0A4B5C00F0A7AA /* Vollkorn-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Vollkorn-Regular.ttf"; path = "../assets/fonts/Vollkorn-Regular.ttf"; sourceTree = "<group>"; };
-		F0A700032D0A4B5C00F0A7AA /* Vollkorn-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Vollkorn-SemiBold.ttf"; path = "../assets/fonts/Vollkorn-SemiBold.ttf"; sourceTree = "<group>"; };
-		F0A700042D0A4B5C00F0A7AA /* YoungSerif-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "YoungSerif-Regular.ttf"; path = "../assets/fonts/YoungSerif-Regular.ttf"; sourceTree = "<group>"; };
+		F0A700012D0A4B5C00F0A7AA /* Montserrat-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Montserrat-Italic.ttf"; path = "../assets/fonts/Montserrat-Italic.ttf"; sourceTree = "<group>"; };
+		F0A700022D0A4B5C00F0A7AA /* Montserrat-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Montserrat-Regular.ttf"; path = "../assets/fonts/Montserrat-Regular.ttf"; sourceTree = "<group>"; };
+		F0A700032D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Montserrat-SemiBold.ttf"; path = "../assets/fonts/Montserrat-SemiBold.ttf"; sourceTree = "<group>"; };
+		F0A700042D0A4B5C00F0A7AA /* Philosopher-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Philosopher-Bold.ttf"; path = "../assets/fonts/Philosopher-Bold.ttf"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,10 +58,10 @@
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
-				F0A700012D0A4B5C00F0A7AA /* Vollkorn-Italic.ttf */,
-				F0A700022D0A4B5C00F0A7AA /* Vollkorn-Regular.ttf */,
-				F0A700032D0A4B5C00F0A7AA /* Vollkorn-SemiBold.ttf */,
-				F0A700042D0A4B5C00F0A7AA /* YoungSerif-Regular.ttf */,
+				F0A700012D0A4B5C00F0A7AA /* Montserrat-Italic.ttf */,
+				F0A700022D0A4B5C00F0A7AA /* Montserrat-Regular.ttf */,
+				F0A700032D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf */,
+				F0A700042D0A4B5C00F0A7AA /* Philosopher-Bold.ttf */,
 			);
 			name = Stoddle;
 			sourceTree = "<group>";
@@ -176,10 +176,10 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				A88F8CCADE3C871A33B7BF57 /* PrivacyInfo.xcprivacy in Resources */,
-				F0A700112D0A4B5C00F0A7AA /* Vollkorn-Italic.ttf in Resources */,
-				F0A700122D0A4B5C00F0A7AA /* Vollkorn-Regular.ttf in Resources */,
-				F0A700132D0A4B5C00F0A7AA /* Vollkorn-SemiBold.ttf in Resources */,
-				F0A700142D0A4B5C00F0A7AA /* YoungSerif-Regular.ttf in Resources */,
+				F0A700112D0A4B5C00F0A7AA /* Montserrat-Italic.ttf in Resources */,
+				F0A700122D0A4B5C00F0A7AA /* Montserrat-Regular.ttf in Resources */,
+				F0A700132D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf in Resources */,
+				F0A700142D0A4B5C00F0A7AA /* Philosopher-Bold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

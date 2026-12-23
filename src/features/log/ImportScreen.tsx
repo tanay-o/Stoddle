@@ -489,7 +489,7 @@ const useStyles = makeStyles((colors, type) => ({
     paddingHorizontal: spacing.md,
   },
   done: { gap: spacing.sm, paddingHorizontal: spacing.md },
-  title: { ...type.title2, color: colors.ink },
+  title: { ...type.headline2, color: colors.ink },
   note: {
     ...type.subhead,
     color: colors.faded,

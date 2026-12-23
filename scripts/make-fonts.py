@@ -2,17 +2,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Makes the app's font files from the published ones, for both platforms.
 
-Vollkorn is changed in three ways, which its licence (OFL, no reserved name) allows:
-  - small caps and other unused alternates go, every character stays, so the fonts fit in 1 MB;
-  - level (lining) figures are the default, as its own are old-style and drop below the line;
-  - its line box is moved so text sits in the middle of buttons and rows, not about 3 pt high.
-Young Serif is copied as it is.
+Montserrat is published as two variable fonts. The app needs three static files, as neither
+platform picks a weight from a variable font by name: Regular, SemiBold and Italic are cut from
+them, without the alternates the app doesn't use. Every character stays. Its licence (OFL, no
+reserved name) allows this. Philosopher Bold is copied as it is.
 
   scripts/make-fonts.py <folder with the published files>
 
-Needs fontTools. The published files, whose checksums are below, are
-  fonts/ttf/Vollkorn-{Regular,Italic,SemiBold}.ttf in github.com/FAlthausen/Vollkorn-Typeface at 38ab7a8
-  ofl/youngserif/YoungSerif-Regular.ttf in github.com/google/fonts at 51aae4a
+Needs fontTools. The published files, whose checksums are below, are in github.com/google/fonts at
+ba5b6e5: ofl/montserrat/Montserrat[wght].ttf, ofl/montserrat/Montserrat-Italic[wght].ttf and
+ofl/philosopher/Philosopher-Bold.ttf.
 """
 import hashlib
 import shutil
@@ -21,55 +20,51 @@ from pathlib import Path
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
+from fontTools.varLib import instancer
 
 CHECKSUMS = {
-    'Vollkorn-Regular.ttf': 'e31e2437f6c4ebd67d6bbbfa730ba077dbeb10deda42784fbac02559bcbfee45',
-    'Vollkorn-Italic.ttf': '6b6befba6011682be28b200331c37babb944f0aa510e8181cf26eab3d4828004',
-    'Vollkorn-SemiBold.ttf': '3166baf621f9bf762b9e869aa1b736496502b51f0d0036142c2c988059a45fdd',
-    'YoungSerif-Regular.ttf': '42bb2602364b28569fdce5eeb6ab3d81cf8090ba81b211f1229ed69f33155523',
+    'Montserrat[wght].ttf': '0f7b311b2f3279e4eef9b2f968bcdbab6e28f4daeb1f049f4f278a902bcd82f7',
+    'Montserrat-Italic[wght].ttf': '51607f316bc020e59f03cbf51543eecffbea501c0b31d73e5b82927c5cca442c',
+    'Philosopher-Bold.ttf': '2277c78b95657274b949f40b64b58d18fe7bbe0ec968c104d38906ec700024ea',
 }
-FEATURES = 'kern mark mkmk ccmp locl liga rlig calt lnum onum pnum tnum'.split()
-# The line box, as shares of the font size. Its height stays Vollkorn's own.
-ASCENT, DESCENT = 1.1, 0.293
+# Each file the app bundles, named for its PostScript name: where it comes from, and its weight.
+FACES = {
+    'Montserrat-Regular': ('Montserrat[wght].ttf', 400),
+    'Montserrat-SemiBold': ('Montserrat[wght].ttf', 600),
+    'Montserrat-Italic': ('Montserrat-Italic[wght].ttf', 400),
+}
+FEATURES = 'kern mark mkmk ccmp locl liga lnum pnum tnum'.split()
 
 root = Path(__file__).resolve().parent.parent
 ios = root / 'assets/fonts'
 android = root / 'android/app/src/main/assets/fonts'
 
 
-def vollkorn(source: Path, target: Path) -> None:
+def montserrat(source: Path, weight: int, name: str) -> None:
     font = TTFont(source, recalcTimestamp=False)
     characters = set(font.getBestCmap())
-
-    # Digits go straight to the level figures. The font's own tnum then gives the equal-width ones.
-    for table in font['cmap'].tables:
-        for digit in range(ord('0'), ord('9') + 1):
-            if digit in table.cmap:
-                table.cmap[digit] = font.getBestCmap()[digit].split('.')[0] + '.lf'
+    font = instancer.instantiateVariableFont(font, {'wght': weight}, updateFontNames=True)
+    font['name'].setName(name, 6, 3, 1, 0x409)
 
     options = subset.Options(layout_features=FEATURES, name_IDs=['*'], notdef_outline=True)
     cutter = subset.Subsetter(options)
     cutter.populate(unicodes=characters)
     cutter.subset(font)
-
-    em = font['head'].unitsPerEm
-    font['hhea'].ascent = font['OS/2'].sTypoAscender = round(ASCENT * em)
-    font['hhea'].descent = font['OS/2'].sTypoDescender = -round(DESCENT * em)
     assert set(font.getBestCmap()) == characters, 'lost characters'
-    font.save(target)
+    assert font['name'].getDebugName(6) == name
+    font.save(ios / f'{name}.ttf')
 
 
 def main() -> None:
     source = Path(sys.argv[1])
     for name, checksum in CHECKSUMS.items():
-        file = source / name
-        if hashlib.sha256(file.read_bytes()).hexdigest() != checksum:
+        if hashlib.sha256((source / name).read_bytes()).hexdigest() != checksum:
             sys.exit(f'{name} is not the published file this script was written for')
-        if name.startswith('Vollkorn'):
-            vollkorn(file, ios / name)
-        else:
-            shutil.copyfile(file, ios / name)
-        shutil.copyfile(ios / name, android / name)
+    for name, (file, weight) in FACES.items():
+        montserrat(source / file, weight, name)
+    shutil.copyfile(source / 'Philosopher-Bold.ttf', ios / 'Philosopher-Bold.ttf')
+    for name in [*FACES, 'Philosopher-Bold']:
+        shutil.copyfile(ios / f'{name}.ttf', android / f'{name}.ttf')
 
 
 if __name__ == '__main__':

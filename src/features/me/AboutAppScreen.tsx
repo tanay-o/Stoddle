@@ -75,7 +75,7 @@ export function AboutAppScreen() {
           <Text style={styles.text}>
             Book details and covers from Open Library.
           </Text>
-          <Text style={styles.text}>Set in Vollkorn and Young Serif.</Text>
+          <Text style={styles.text}>Set in Montserrat and Philosopher.</Text>
           <Text style={styles.text}>Circle paintings:</Text>
           <Text style={styles.small}>{PAINTINGS.join('\n')}</Text>
         </Card>

@@ -377,7 +377,7 @@ const useStyles = makeStyles((colors, type) => ({
     overflow: 'visible',
   },
   lines: { alignItems: 'center', gap: spacing.xs },
-  tier: { ...type.title2 },
+  tier: { ...type.headline2 },
   facts: { ...type.subhead, color: colors.faded },
   choices: {
     flexDirection: 'row',
