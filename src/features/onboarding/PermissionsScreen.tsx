@@ -41,6 +41,8 @@ export function PermissionsScreen({ navigation }: Props) {
 
   return (
     <OnboardingLayout
+      onBack={() => navigation.goBack()}
+      backDisabled={starting}
       footer={
         <>
           {starting && <StatusLine text="Starting sync…" bare />}

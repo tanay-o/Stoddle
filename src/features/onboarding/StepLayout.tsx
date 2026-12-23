@@ -18,6 +18,7 @@ interface Props {
   title: string;
   hint?: string;
   children?: ReactNode;
+  onBack(): void;
   onNext(): void;
   nextLabel?: string;
   nextDisabled?: boolean;
@@ -28,12 +29,13 @@ interface Props {
   status?: ReactNode;
 }
 
-/** One onboarding step: a progress line, a short title, the choices, and Continue at the bottom. */
+/** One onboarding step: Back, a progress line, a short title, the choices, and Continue at the bottom. */
 export function StepLayout({
   step,
   title,
   hint,
   children,
+  onBack,
   onNext,
   nextLabel = 'Continue',
   nextDisabled,
@@ -46,6 +48,7 @@ export function StepLayout({
   return (
     <View style={styles.flex}>
       <OnboardingLayout
+        onBack={onBack}
         top={step === undefined ? undefined : <ProgressLine step={step} of={ONBOARDING_STEPS} />}
         footer={
           <>

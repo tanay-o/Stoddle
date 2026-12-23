@@ -33,6 +33,7 @@ export function NameScreen({ navigation }: Props) {
       step={1}
       title="What's your name?"
       hint="Readers nearby see this."
+      onBack={() => navigation.goBack()}
       onNext={next}
       nextDisabled={!valid}
     >

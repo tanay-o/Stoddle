@@ -21,6 +21,7 @@ export function ThemeScreen({ navigation, route }: Props) {
       step={restored ? undefined : THEME_STEP}
       title="Pick a theme."
       hint="You can change it any time in Settings."
+      onBack={() => navigation.goBack()}
       onNext={next}
       onSkip={restored ? undefined : next}
     >
