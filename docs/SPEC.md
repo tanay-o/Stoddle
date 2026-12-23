@@ -378,7 +378,7 @@ Screens: Welcome ("No account, no email. Your phone is your identity."), seven p
 - [ ] Validation from `validate.ts`: end > start, both in 0..totalPages, minutes 1..1440 (24 hours, since 2026-11-21; was 1..600). Over 150 pages an hour asks "That's very fast, save anyway?".
 - [ ] History list per room with edit and delete; rollups recompute.
 - [ ] Logging while fully offline works; the entry syncs later without user action.
-- [ ] An empty library (user's decision 2026-11-28) offers Scan your first book, Import a library and Add Stoddle picks, with Or type a book in. The picks are a set of books bundled with the app (`src/domain/picksCatalog.ts`, 4 to 13 per genre, each checked against Open Library), up to 50 chosen from the active profile's genres (2026-12-16), spread over the shelves as examples and skipping any already there; they pay no Bloom and count in no stat. Onboarding needs at least two genres.
+- [ ] An empty library (user's decision 2026-11-28) offers Scan your first book, Import your books and Add Stoddle picks, with Or type a book in. The picks are a set of books bundled with the app (`src/domain/picksCatalog.ts`, 4 to 13 per genre, each checked against Open Library), up to 50 chosen from the active profile's genres (2026-12-16), spread over the shelves as examples and skipping any already there; they pay no Bloom and count in no stat. Onboarding needs at least two genres.
 
 ### F4. Stats and leaderboard
 
@@ -410,18 +410,18 @@ Screens: Welcome ("No account, no email. Your phone is your identity."), seven p
 
 - [ ] Settings → Reading → Export your data: pick a format, pick profiles (Stoddle only, the active one by default), Export. The file is saved through the system's Save dialog; the app sends nothing.
 - [ ] Formats: **Stoddle** (`Stoddle export YYYY-MM-DD.json`, `{ format: "stoddle-export", version: 1, exportedAt, appVersion, profiles, library }`), **Goodreads** and **StoryGraph** (CSV files in each site's export layout, which read back through the app's own import).
-- [ ] A Stoddle export holds books, earlier reads, sessions with notes and quotes, lists and their books, words, covers, details, edition lists, unlocked covers, the Bloom ledger, the yearly goal and the picked profiles. Never circles, chats, messages, friends, people nearby, circle links or addresses; Bloom keys naming a circle, message or person are hashed.
-- [ ] Import a library (user's decision 2026-12-15) reads any file, or several together: Goodreads and StoryGraph CSVs as before, and any other CSV or spreadsheet, an Excel `.xlsx` workbook, JSON of any shape, XML or HTML, or a plain list. From each book it finds at least the title or the ISBN; a book with only an ISBN is titled `ISBN 978…` until Get titles, covers and page counts looks it up on Open Library by that ISBN. Records of one book across files are merged. Import adds new books, and since 2026-12-16 (user's decision) fills a book already here only where it is empty (title in place of a placeholder, author, ISBN, page count, rating, review, reading dates), never changing its pile or anything the reader has; a book imported without an author is matched by its title and never added twice. Details in `docs/DEVIATIONS.md` ("Import any file", "Import fills what is missing").
-- [ ] Import a library restores a Stoddle export after a preview. It only adds, in one transaction: new books whole; books already here keep their own fields and get what they lack (sessions, earlier reads, words, list places, unlocked covers, and a cover, details, rating, review or page count only where empty). Profiles up to five. When the restore adds a profile, it asks which profile is the main one: the first restored one is preselected on a phone whose only profile nobody sees yet (just set up), else the current main. All profiles are kept; any that would share a label, `@handle` or colour with another gets its own, and a profile a circle or friend sees keeps its `@handle` and colour. Restoring twice adds nothing. Details in `docs/DEVIATIONS.md`.
+- [ ] A Stoddle export holds books, earlier reads, sessions with notes and quotes, lists and their books, words, covers, details, edition lists, opened covers, the Bloom ledger, the yearly goal and the picked profiles. Never circles, chats, messages, friends, people nearby, circle links or addresses; Bloom keys naming a circle, message or person are hashed.
+- [ ] Import your books (user's decision 2026-12-15) reads any file, or several together: Goodreads and StoryGraph CSVs as before, and any other CSV or spreadsheet, an Excel `.xlsx` workbook, JSON of any shape, XML or HTML, or a plain list. From each book it finds at least the title or the ISBN; a book with only an ISBN is titled `ISBN 978…` until Get titles, covers and page counts looks it up on Open Library by that ISBN. Records of one book across files are merged. Import adds new books, and since 2026-12-16 (user's decision) fills a book already here only where it is empty (title in place of a placeholder, author, ISBN, page count, rating, review, reading dates), never changing its pile or anything the reader has; a book imported without an author is matched by its title and never added twice. Details in `docs/DEVIATIONS.md` ("Import any file", "Import fills what is missing").
+- [ ] Import your books restores a Stoddle export after a preview. It only adds, in one transaction: new books whole; books already here keep their own fields and get what they lack (sessions, earlier reads, words, list places, opened covers, and a cover, details, rating, review or page count only where empty). Profiles up to five. When the restore adds a profile, it asks which profile is the main one: the first restored one is preselected on a phone whose only profile nobody sees yet (just set up), else the current main. All profiles are kept; any that would share a label, `@handle` or colour with another gets its own, and a profile a circle or friend sees keeps its `@handle` and colour. Restoring twice adds nothing. Details in `docs/DEVIATIONS.md`.
 
 ### F8. Settings (user's decision 2026-12-01)
 
-- [ ] The gear on Me opens Settings: a search field, your profile, then Notifications, Appearance, Haptics & Celebrations, General, Reading and Privacy & Security, each a page of its own, then the demo.
+- [ ] The gear on Me opens Settings: a search field, your profile, then Notifications, Appearance, Haptics & celebrations, General, Reading and Privacy & security, each a page of its own, then the demo.
 - [ ] Notifications: switches for Messages, Circle chats, Meetups, Friend requests and invites, Show previews (on) and Reading reminder (off, with a Time, 8 pm), saved on the phone; Listen for messages in the background (on). See F9.
 - [ ] General: About (version, what leaves the phone, licence, credits), Storage (read only), Opening tab (a tab on the dial, Log by default and whenever the chosen one is off the dial) and Reset.
 - [ ] Reset settings restores appearance, haptics, celebrations, intro, internet lookups, Visible nearby (off), Remember people nearby (on), the dial's order and hidden gems, the opening tab and the notification choices. It keeps books, circles, messages, profiles and their picture colours, the yearly goal, blocked people, earned gems and Bloom, and earns no Bloom.
-- [ ] Reading: the yearly goal (also still set from Log), Import a library, Export your data.
-- [ ] Privacy & Security: as before, with Blocked people (Unblock) and Permissions (Bluetooth and camera, which it only reads, and Open phone Settings).
+- [ ] Reading: the yearly goal (also still set from Log), Import your books, Export your data.
+- [ ] Privacy & security: as before, with Blocked people (Unblock) and Permissions (Bluetooth and camera, which it only reads, and Open phone Settings).
 - [ ] Search finds a setting by its name or another word for it and opens its page.
 
 ### F9. Notifications (user's decisions 2026-12-01)
@@ -472,7 +472,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 
 ### F14. Import sources (1.1)
 
-- [ ] Import a library lists its sources, each with an (i) that opens the steps and says what comes across. One Choose files button reads any of them.
+- [ ] Import your books lists its sources, each with an (i) that opens the steps and says what comes across. One Choose files button reads any of them.
 - [ ] Besides Goodreads, StoryGraph and a Stoddle export: Readwise (its highlights, kept as quotes), LibraryThing, Libby and Kindle clippings, each once checked against a real file. A service with no export, such as Fable or Apple Books, isn't listed.
 - [ ] Paste a list reads titles or ISBNs, one per line, finds each on Open Library, and gives each book a shelf of its own. Importing anything twice adds nothing.
 - [ ] After an import, the covers Shelf shows come first, with the time left. Once they have been tried the reader can open the app, and the rest download in the background.
@@ -493,8 +493,8 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 ### F17. Send feedback and crash reports (1.1)
 
 - [x] Settings → General → Send feedback, also found by Settings search: Google Play (Android only, saying whether what you write there is public), Email (a draft with the app, phone and system versions at the foot) and GitHub (the public issues page). Each opens another app; the app sends nothing. With no mail app, an alert shows the address and can copy it.
-- [x] After a crash in the app's JavaScript (release builds), one report is kept on the phone and the app then crashes as usual. The next launch asks once, with See Report and Not Now, never during onboarding and only after the launch animation and any walkthrough.
-- [x] See Report shows the whole report before anything else: Email Report opens it as a draft, Don't Send closes it. It holds no addresses, emails, file paths or quoted words, at most 1,500 characters, and is deleted whatever the answer. Reset this phone deletes it and exports never hold it.
+- [x] After a crash in the app's JavaScript (release builds), one report is kept on the phone and the app then crashes as usual. The next launch asks once, with See the report and Not Now, never during onboarding and only after the launch animation and any walkthrough.
+- [x] See the report shows the whole report before anything else: Email the report opens it as a draft, Don't send closes it. It holds no addresses, emails, file paths or quoted words, at most 1,500 characters, and is deleted whatever the answer. Reset this phone deletes it and exports never hold it.
 
 F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 

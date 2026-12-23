@@ -18,6 +18,7 @@
 - **A page:** always has a page number. It starts from blank paper or a photo of the real page the reader chooses to keep. It can hold a quote and highlights, and the reader can doodle on it.
 - **3D:** only books with pages. The book view shows them slightly tilted with the page edges visible, and they open from the cover. A book without pages stays as it is today.
 - **Lending:** the reader picks which pages, quotes and highlights go with the book. The borrower can send pages back, and they can be passed on in later loans.
+- **Voice and fonts:** every word follows `docs/VOICE.md`, and new steps are written that way (branch `feat/brand-voice`). Colours come later.
 - **Scanned text:** flows as plain text and is edited freely, as in Apple's apps.
 - Books with pages (step 7) takes the place of Doodled pages.
 

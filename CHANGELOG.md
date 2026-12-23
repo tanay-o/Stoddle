@@ -8,6 +8,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
 - **Log reading**: Back keeps your session waiting. **Discard**, at the top right, throws it away and asks first; it shows only when there is something to lose.
 - A screen reader's escape gesture goes back on these pages.
+- **A new voice** (user's request): the app's words are quieter, warmer and plainer on every screen, in notifications, questions and errors. Covers are opened, not unlocked, and your books live on your shelf. Errors say what happened, what to do, and whether anything was lost.
+- **Reset this phone** now says all that it deletes: books, sessions, notes and profiles, as well as circles and messages. What it does hasn't changed.
+- **New fonts** (user's request): text is set in Montserrat, and the app's headlines in Philosopher.
 - Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ## [1.1.0]: 2026-12-21 (build 38, beta 2)

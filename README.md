@@ -5,9 +5,9 @@
 <h1 align="center">Stoddle</h1>
 
 <p align="center">
-  <em>A reading log for you, and a book club for the people in the room.</em>
+  <em>Read near the people you read with.</em>
   <br>
-  No account. No server. Your phones talk to each other.
+  No account. No server of ours. Your phones talk to each other.
 </p>
 
 <p align="center">
@@ -19,25 +19,25 @@
 
 ---
 
-Stoddle keeps track of what you read, and lets a few friends read the same book together. When you sit down at the same table, or on the same train, your phones catch each other up over Bluetooth and Wi-Fi. Nothing goes through a company's computer, because there isn't one.
+Stoddle is a reading log for you, and a book club for the people in the room. Keep track of what you read, and read the same book with a few friends. When you're at the same table, or on the same train, your phones catch each other up over Bluetooth and Wi-Fi. There's no company computer in between.
 
-**Where it is now:** version 1.0.0 isn't out yet. It goes to testers on TestFlight first, then to the App Store, and Google Play after that.
+**Where it is now:** Stoddle is in beta on TestFlight. The App Store comes next, then Google Play.
 
 ## What's inside
 
-**📚 Your shelf.** Five shelves (Reading now, Reading next, Want to read, Finished, Didn't finish) plus lists of your own. Scan a barcode or search to add a book, or bring your library over from Goodreads or StoryGraph. Log your pages and minutes, or start the timer and just read. Ratings, reviews, quotes, new words, and stats that add up over the year.
+**📚 Your shelf.** Reading now, Reading next, Want to read, Finished and Didn't finish, plus lists of your own. Scan a barcode or search to add a book, or bring your books from Goodreads or StoryGraph. Note your pages and minutes, or start the timer and just read. Keep ratings, reviews, quotes and new words, and see how your year adds up.
 
-**🪑 Circles.** Join a circle by scanning its QR code. Read one book or several together, or just chat. Each book has its own chat, with a spoiler guard so nobody learns the ending from someone further along. There's a friendly leaderboard inside the circle, meetups with RSVP and check-in, and a painting behind each circle for its mood.
+**🪑 Circles.** Join one by scanning its QR code. Read a book together, or several, or just talk. Each book has its own chat, with a spoiler guard so nobody learns the ending from someone further along. Plan meetups, see who's coming, and check in when you're there. There's a leaderboard if you like one, and a painting behind each circle.
 
-**✉️ Friends and messages.** Message people nearby and keep in-person friendships, which you renew now and then. Lend a book to a friend and watch their progress, then get it back. Up to five reader profiles on one phone, each with its own look and its own choices about what it shows.
+**✉️ Friends and messages.** Write to people nearby. Add friends when you meet, and renew the friendship now and then. Lend a friend a book, see how they're getting on, and get it back. You can have up to five profiles on one phone, each with its own look and its own choices about what it shows.
 
-**🌸 Bloom.** Reading earns Bloom points, and you spend them opening sealed covers for other editions of your books.
+**🌸 Bloom.** Reading earns Bloom. Spend it to open new covers, from other editions of your books.
 
-**🧭 The dial.** One round button runs the app: hold it, turn, let go. The gems you earn sit on its ring, in the order you choose.
+**🧭 The dial.** One round button takes you everywhere: hold it, turn, let go. The gems you earn sit on its ring, in the order you choose.
 
 ## How it works
 
-There's no sign-up. The first time you open Stoddle, it makes a key that lives only on your phone. When members of a circle are near each other with the app open, their phones sync whatever's new.
+There's no sign-up. The first time you open Stoddle, it makes a key that lives only on your phone. When people in a circle are near each other with the app open, their phones pass on whatever's new.
 
 <details>
 <summary><b>How do phones find each other?</b></summary>
@@ -45,7 +45,7 @@ There's no sign-up. The first time you open Stoddle, it makes a key that lives o
 
 Stoddle uses the [Offline Protocol mesh SDK](https://github.com/Offline-Protocol/offline-protocol-sdk). Phones look for each other over Bluetooth, over the Wi-Fi network they share, and over Wi-Fi Direct on Android. Each circle's messages are encrypted end to end for its members.
 
-Sync happens when phones are nearby with the app open. If you post in a circle's chat at home, your friends get it the next time you're together. A message to someone who isn't around waits on your phone, marked "Sends when they're nearby".
+Circles sync when phones are near each other with the app open. If you write in a circle's chat at home, your friends get it the next time you're together. A message to someone who isn't around waits on your phone, marked "Goes when they're nearby".
 
 </details>
 
@@ -53,15 +53,15 @@ Sync happens when phones are nearby with the app open. If you post in a circle's
 <summary><b>Why no account?</b></summary>
 <br>
 
-An account means a server, and a server means someone else holds your reading. A book club already happens in a room with the people in it, so Stoddle stays there too. Your phone's key is your identity. It isn't linked to your name, email or phone number.
+An account needs a server, and then someone else holds your reading. A book club already happens in a room with the people in it, so Stoddle stays there too. Your phone's key is how others know it's you. It isn't linked to your name, email or phone number.
 
-The trade-off is that a new phone doesn't sign in and get everything back. **Export your data** saves your reading to a file, and **Import a library** brings it back on the new phone. To get your circles back, rejoin them from a member's phone.
+The catch is that you can't sign in on a new phone and find everything there. **Export your data** saves your reading to a file, and **Import your books** brings it back on the new phone. To get your circles back, rejoin them from a member's phone.
 
 </details>
 
 ## What leaves your phone
 
-Almost everything stays on your phone. Here is everything that doesn't:
+Your reading stays on your phone until you share it. Here is everything that can leave, and when:
 
 | What | Who gets it | When |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Almost everything stays on your phone. Here is everything that doesn't:
 | A word you're looking up | Your browser | Only when you tap **Search the web** |
 | Your own reading, as a file | Wherever you save it | Only when you tap **Export your data** |
 
-There are no analytics, no ads, no crash reports and no push service, and Stoddle's data is kept out of iCloud and Google backups. The full policy is in [PRIVACY.md](PRIVACY.md).
+There are no ads, no analytics and no push service. If Stoddle crashes, it asks whether you'd like to email a report, and shows you all of it first. Your reading stays out of iCloud and Google backups. The full policy is in [PRIVACY.md](PRIVACY.md).
 
 ## Build it yourself
 
@@ -117,7 +117,7 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test`.
 ## Help, privacy and licence
 
 - Something not working? See [SUPPORT.md](SUPPORT.md), or [open an issue](https://github.com/tanay-o/Stoddle/issues).
-- Stoddle's makers collect no data. See [PRIVACY.md](PRIVACY.md).
+- Nobody collects your reading. See [PRIVACY.md](PRIVACY.md).
 - The code is AGPL-3.0-or-later. See [LICENSE](LICENSE).
 - Offline Protocol grants an additional permission under AGPL section 7 that lets Stoddle ship through Apple's App Store and TestFlight. See [LICENSE-EXCEPTION](LICENSE-EXCEPTION).
 - The name "Stoddle" and the logo are reserved trademarks and aren't covered by the AGPL (its section 7(e)). Builds you distribute need their own name and icon. See [TRADEMARKS.md](TRADEMARKS.md).

@@ -93,7 +93,7 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
   await act(async () => {
     await fireEvent.press(last('Continue'));
   });
-  await screen.findByText('Your phone will ask you two things');
+  await screen.findByText('Your phone will ask for access');
   await act(async () => {
     await fireEvent.press(last('Continue'));
   });

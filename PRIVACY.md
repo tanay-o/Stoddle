@@ -1,27 +1,27 @@
 # Stoddle privacy policy
 
-Effective 14 December 2026. Changed 19 December 2026: Send feedback and crash reports you can choose to email.
+Effective 14 December 2026. Changed 19 December 2026: Send feedback and crash reports you can choose to email. Changed 23 December 2026: plainer wording, no change in what Stoddle does.
 
-Stoddle is a reading log and book club app that works without an account and without a server. **Stoddle's makers collect no data about you.** What you put in the app stays on your phone, and goes only to the people and places described below, when you choose.
+Stoddle is a reading log and book club that works without an account and without a server of ours. **Stoddle's makers collect no data about you.** What you put in the app stays on your phone. It goes only to the people and places described below, when you choose.
 
 ## What Stoddle doesn't do
 
 - No account, sign-in, email or phone number.
-- No server of ours: there is nothing for your data to be sent to.
+- No server of ours, so there is nowhere for us to collect your data.
 - No analytics, telemetry, automatic crash reporting, advertising or tracking. The mesh SDK's optional telemetry is never switched on.
 - No push service. Notifications are made on your phone.
 - Stoddle's data is kept out of iCloud and Google backups and out of device-to-device transfers.
 
 ## What stays on your phone
 
-Your library, reading logs, timers, notes, quotes, new words, ratings and reviews, lists, Bloom points and unlocked covers, your profiles, your settings, and your copies of your circles, messages and loans.
+Your books, reading sessions, timers, notes, quotes, new words, ratings and reviews, lists, Bloom and opened covers, your profiles, your settings, and your copies of your circles, messages and loans.
 
 ## What leaves your phone, and when
 
 1. **To your circles' members, nearby.** Circles sync phone to phone over Bluetooth, Wi-Fi Direct (Android) and the local Wi-Fi network, end-to-end encrypted for the circle. What you share in a circle goes to its members: chat, your pages and progress, meetups and replies, quotes, book covers, and the profile you chose for that circle (its name, emoji, colour and the details you switch on).
 2. **To people you message or add as friends, nearby.** Your messages, and the card you show them. When you lend a book: its details, the loan's state and the lent edition's cover image. A borrower sends back their progress and only what they tick when giving the book back.
 3. **Visible nearby** (off by default). With it on, phones in range that don't know you yet get one profile's name, emoji and colour, and nothing else.
-4. **Open Library** (run by the Internet Archive), only when your phone is online and the Internet lookups setting allows it (Ask Each Time, Always Allow or Never). To find a book's details, editions and covers, Stoddle sends a book's ISBN, or its title and author, including those in a list you paste into Import a library, and Open Library's own numbers for the book and its covers. The app names itself as "Stoddle" and its version, with this app's public repository and its report address so Open Library can reach its maker. Nothing in it is about you. As with any website, Open Library sees your phone's internet address; its own privacy policy applies. With Never, nothing is sent.
+4. **Open Library** (run by the Internet Archive), only when your phone is online and the Internet lookups setting allows it (Ask each time, Always allow or Never). To find a book's details, editions and covers, Stoddle sends a book's ISBN, or its title and author, including those in a list you paste into Import your books, and Open Library's own numbers for the book and its covers. The app names itself as "Stoddle" and its version, with this app's public repository and its report address so Open Library can reach its maker. Nothing in it is about you. As with any website, Open Library sees your phone's internet address; its own privacy policy applies. With Never, nothing is sent.
 5. **Only when you tap.**
    - **Search the web** hands a word to your browser.
    - **Source code** opens this project's page in your browser.
@@ -46,11 +46,11 @@ To sync nearby, the mesh SDK makes a key and an address on your phone. They are 
 
 ## Removing your data
 
-Delete a profile in the app, use Settings → General → Reset → Reset this phone, or delete the app: what's on your phone is gone. Copies you sent to others stay on their phones.
+To delete everything Stoddle keeps on your phone, use Settings → General → Reset → Reset this phone, or delete the app. Deleting one profile removes that profile. What you sent to others stays on their phones.
 
 ## Children
 
-Stoddle has no account and collects nothing from anyone, of any age.
+Stoddle has no accounts, and collects nothing from anyone of any age.
 
 ## Changes
 

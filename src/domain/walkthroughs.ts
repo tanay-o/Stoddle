@@ -275,7 +275,7 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
         // The disc stands in for the dial here, so the card says where it will be.
         target: null,
         title: 'Leave when you like',
-        text: 'The timer keeps going. The dial shows ⏸, and a tap brings you back.',
+        text: 'The timer waits for you. The dial shows ⏸, and a tap brings you back.',
       },
     ],
   },

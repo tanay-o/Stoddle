@@ -97,7 +97,7 @@ export function FinishSheet({
                 <StarRating value={rating} onChange={setRating} />
               </View>
               <Text style={styles.hint}>
-                Tap a star twice for a half.
+                Tap the same star again for a half.
                 {rating !== null && (
                   <Text
                     style={styles.clear}
