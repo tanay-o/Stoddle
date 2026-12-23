@@ -265,18 +265,14 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
     useLogPage.getState().minimize();
   }
 
-  /** A swipe, back or a tab: waits out of view when it holds something, else closes. */
+  /** Back, a swipe or a tab: waits out of view when it holds something, else closes. */
   function leavePage() {
     if (holds()) putAway();
     else animateClose();
   }
 
-  /** Cancel: discards what it holds, asking first. */
-  function requestClose() {
-    if (!holds()) {
-      animateClose();
-      return;
-    }
+  /** Discard: throws away what it holds, asking first. */
+  function requestDiscard() {
     ask({
       message: 'What you typed and the timer will be lost.',
       action: {
@@ -620,6 +616,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
       accessibilityElementsHidden={minimized}
       importantForAccessibility={minimized ? 'no-hide-descendants' : 'auto'}
       testID="log-page"
+      onAccessibilityEscape={leavePage}
     >
       <Animated.View
         style={[
@@ -741,7 +738,9 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
                 }
               : undefined
           }
-          onClose={requestClose}
+          onBack={leavePage}
+          onDiscard={requestDiscard}
+          holding={!editing && (hasTimer || request.draft !== undefined)}
           dirtyRef={dirtyRef}
         />
         {lookingUp && (
