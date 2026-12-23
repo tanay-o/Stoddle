@@ -4,6 +4,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Changed
+- Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
+
 ## [1.1.0]: 2026-12-21 (build 37)
 
 ### Added
