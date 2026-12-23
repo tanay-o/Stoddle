@@ -75,9 +75,11 @@ export function HeaderButton({
 export function HeaderBack({
   onPress,
   color,
+  disabled,
 }: {
   onPress: () => void;
   color?: string;
+  disabled?: boolean;
 }) {
   return (
     <HeaderButton
@@ -85,6 +87,7 @@ export function HeaderBack({
       icon={ChevronRightIcon}
       flip
       color={color}
+      disabled={disabled}
       onPress={onPress}
     />
   );
