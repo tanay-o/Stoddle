@@ -2,11 +2,12 @@
 /**
  * The gentle bend that closes Reading now on Log (0.9.2): a `rule` hairline that dips in the
  * middle like the shelf above it, edge to edge, with the next pile's shelf right under it. Since
- * 1.2 a soft shadow falls under it, as if the shelf had depth: hairlines along the same curve, each
- * fainter than the one above, so it follows the bend and looks the same on both platforms.
+ * 1.2 a soft shadow falls under it, as if the shelf had depth. A gradient can't follow a curve, so
+ * it is faint layers that all hang from the line and reach down different ways: they overlap rather
+ * than meet, which would show as stripes.
  */
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { View, useColorScheme } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { bendPath } from '../../domain/shelf';
@@ -16,7 +17,11 @@ export function ShelfBend() {
   const colors = useColors();
   const styles = useStyles();
   const [width, setWidth] = useState(0);
-  const { dip, shadow } = shelfBend;
+  const { dip, strength } = shelfBend;
+  const dark = useColorScheme() === 'dark';
+  // Each layer's share, so that all of them together, at the line, come to `strength`.
+  const layer =
+    1 - (1 - (dark ? strength.dark : strength.light)) ** (1 / LAYERS.length);
   return (
     <View
       testID="reading-now-bend"
@@ -28,15 +33,15 @@ export function ShelfBend() {
     >
       {width > 0 ? (
         <Svg width={width} height={BOX}>
-          {Array.from({ length: shadow }, (_, i) => (
+          {LAYERS.map(reach => (
             <Path
-              key={i}
+              key={reach}
               testID="bend-shadow"
-              d={bendPath(width, i + 1.5, dip)}
-              stroke={colors.bendShade}
-              strokeOpacity={(1 - i / shadow) ** 2}
-              strokeWidth={1}
-              fill="none"
+              d={`${bendPath(width, 1, dip)} v ${reach} Q ${width / 2} ${
+                1 + reach + 2 * dip
+              } 0 ${1 + reach} Z`}
+              fill={colors.bendShade}
+              fillOpacity={layer}
             />
           ))}
           <Path
@@ -50,6 +55,15 @@ export function ShelfBend() {
     </View>
   );
 }
+
+/**
+ * How far down each layer of the shadow reaches, longest first: closer together near the line, so
+ * the shadow falls off fast and then trails away.
+ */
+const LAYERS = Array.from(
+  { length: 12 },
+  (_, i) => shelfBend.shadow * (1 - Math.sqrt((i + 0.5) / 12)),
+);
 
 /** Room for the shadow under the bend's lowest point, taken back below so nothing moves. */
 const BOX = Math.max(

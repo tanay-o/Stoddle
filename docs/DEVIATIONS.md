@@ -771,6 +771,6 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 ## Shelf shadows (1.2, user-approved mock-up 2026-12-23)
 
 - **Medium of three strengths** for both shadows, chosen by the user in light and dark. In dark mode both are faint, because the page is nearly black.
-- **The shadow under the bend is 16 hairlines along the curve**, each fainter than the one above, not a gradient: an SVG gradient can't follow a curve.
+- **The shadow under the bend is 12 faint layers that all hang from the line**, not a gradient: an SVG gradient can't follow a curve. Hairlines side by side showed as stripes on the simulator.
 - **The painting behind Reading now has no fades** (user's request; not in F20). It runs crisp to both sides of the screen and is cut along the bend, where the shadow starts. The paper wash over it stays, so the text reads. The preview for placing it shows the same cut.
 - **Android before 9** can't draw a `boxShadow`, so books there keep the older shadow.

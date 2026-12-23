@@ -658,10 +658,14 @@ describe('Reading now (0.9.2)', () => {
         nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 28 } },
       }),
     );
-    const lines = screen.getAllByTestId('bend-shadow', hidden);
-    expect(lines).toHaveLength(shelfBend.shadow);
-    const strength = lines.map(l => Number(l.props.strokeOpacity));
-    expect([...strength].sort((a, b) => b - a)).toEqual(strength);
+    // Layers that all hang from the line, so none meets another edge to edge (seen as stripes).
+    const layers = screen.getAllByTestId('bend-shadow', hidden);
+    expect(layers.length).toBeGreaterThan(1);
+    for (const l of layers)
+      expect(l.props.d).toMatch(/^M0 1 Q 200 21 400 1 v /);
+    // Together they come to the strength at the line.
+    const clear = layers.reduce((c, l) => c * (1 - l.props.fillOpacity), 1);
+    expect(1 - clear).toBeCloseTo(shelfBend.strength.light);
     // It takes 8 pt of the column, as the bare line did: 24 high, 8 in at the top and the foot.
     const style = StyleSheet.flatten(bend.props.style);
     expect(style.height + style.marginTop + style.marginBottom).toBe(8);
