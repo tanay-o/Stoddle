@@ -20,7 +20,7 @@ import { useCircles } from '../../src/stores/circles';
 import { useLibrary } from '../../src/stores/library';
 import { useLog } from '../../src/stores/log';
 import { dialInset } from '../../src/ui/dialInset';
-import { palettes, sizes, spacing, type } from '../../src/ui/theme';
+import { palettes, shelfBend, sizes, spacing, type } from '../../src/ui/theme';
 import { StyleSheet } from 'react-native';
 import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
 
@@ -647,6 +647,25 @@ describe('Reading now (0.9.2)', () => {
     expect(
       screen.getByTestId('reading-now-bend', { includeHiddenElements: true }),
     ).toBeTruthy();
+  });
+
+  test('the bend casts a shadow without moving what is under it (1.2)', async () => {
+    await renderLog();
+    const hidden = { includeHiddenElements: true };
+    const bend = screen.getByTestId('reading-now-bend', hidden);
+    await act(() =>
+      fireEvent(bend, 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 28 } },
+      }),
+    );
+    const lines = screen.getAllByTestId('bend-shadow', hidden);
+    expect(lines).toHaveLength(shelfBend.shadow);
+    const strength = lines.map(l => Number(l.props.strokeOpacity));
+    expect([...strength].sort((a, b) => b - a)).toEqual(strength);
+    // It takes 8 pt of the column, as the bare line did: 24 high, 8 in at the top and the foot.
+    const style = StyleSheet.flatten(bend.props.style);
+    expect(style.height + style.marginTop + style.marginBottom).toBe(8);
+    expect(bend.props.pointerEvents).toBe('none');
   });
 
   test('Log shows one progress bar, the thin one under the title', async () => {

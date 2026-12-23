@@ -91,6 +91,8 @@ const light = {
   /** Behind every book, as a `boxShadow`: a tight edge and a soft fall (see `bookShadow`). */
   bookShade:
     '0px 1px 3px rgba(43, 36, 32, 0.18), 0px 6px 16px rgba(43, 36, 32, 0.3)',
+  /** Under Reading now's bend, at its strongest. */
+  bendShade: 'rgba(43, 36, 32, 0.18)',
 };
 
 export type Palette = typeof light;
@@ -127,6 +129,7 @@ const dark: Palette = {
   logo: '#FFFFFF',
   statusBar: 'light-content',
   bookShade: '0px 1px 3px rgba(0, 0, 0, 0.5), 0px 6px 16px rgba(0, 0, 0, 0.62)',
+  bendShade: 'rgba(0, 0, 0, 0.55)',
 };
 
 export const palettes = { light, dark };
@@ -696,10 +699,10 @@ export const shelfFoot = { reading: spacing.sm, pile: spacing.md };
 export const shelfFocus = { grow: 0.2, air: 4 };
 
 /**
- * The hairline that closes Reading now on Log: how far its middle dips, and its box's
- * height.
+ * The hairline that closes Reading now on Log: how far its middle dips, its box's height, and how
+ * far down its shadow reaches (1.2; its colour is `bendShade`).
  */
-export const shelfBend = { dip: 10, height: 24 };
+export const shelfBend = { dip: 10, height: 24, shadow: 16 };
 
 /** A book cover's size in each place it appears (see `BookCover`). */
 export const coverSizes = {
