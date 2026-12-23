@@ -22,5 +22,5 @@ opened with `usePageScanner.tsx`, which asks first for a book that is neither ow
 (`stores/pageScan.ts` holds the request). `PageText.tsx` has the lines and words with their Edit
 button, and `PageDial.tsx` the dial, with the ring and the roll from `log/DiscRing.tsx`. The photo
 goes to the path from `native/pageText.ts`, which deletes it once read; a result that comes after
-closing is dropped. Simulators have no camera: development builds offer **Sample page**
+closing is dropped. Back in its bar leaves it. Simulators have no camera: development builds offer **Sample page**
 (`domain/samplePage.ts`).
