@@ -2,7 +2,7 @@
 
 ## Context
 
-1.1.0 (build 38) is with testers. 1.2 starts with how the app moves: a way back on every page, swipes for going back and for changing tabs, more depth on Shelf, and a sound to read to. It also carries the three items moved out of 1.1. The user adds to this release as it goes: new items land in the **Inbox** at the end, and become steps once agreed.
+1.1.0 (build 38) is with testers. 1.2 starts with how the app moves: a way back on every page, swipes for going back and for changing tabs, more depth on Shelf, and a sound to read to. Since 2026-12-23 it also has reading goals, books that hold pages you make, and scanned text you can edit freely. It carries the three items moved out of 1.1. The user adds to this release as it goes: new items land in the **Inbox** at the end, and become steps once agreed.
 
 **Decided by the user (2026-12-22)**
 - On any page you opened (a book, a chat, Settings), a swipe in from the left edge goes back.
@@ -11,6 +11,15 @@
 - Two separate shadow changes: a shadow under Reading now's curved line, and a little more shadow behind every book.
 - A background sound while logging. It is off until tapped: a sound button on Log reading, whose first sound is a ticking timer, with a few others to choose from. It plays only while the timer runs.
 - Members suggest a book, Imports Part 2 and Doodled pages kept with a book move into 1.2 (steps 5 to 7).
+
+**Decided by the user (2026-12-23)**
+- **Goals:** books this year, minutes a day, pages this year, days a week.
+- **Pop-up:** a setup step for new readers; for current readers with no goal, on the first open of 1.2. After Not Now, once more a week later, then each January.
+- **A page:** always has a page number. It starts from blank paper or a photo of the real page the reader chooses to keep. It can hold a quote and highlights, and the reader can doodle on it.
+- **3D:** only books with pages. The book view shows them slightly tilted with the page edges visible, and they open from the cover. A book without pages stays as it is today.
+- **Lending:** the reader picks which pages, quotes and highlights go with the book. The borrower can send pages back, and they can be passed on in later loans.
+- **Scanned text:** flows as plain text and is edited freely, as in Apple's apps.
+- Books with pages (step 7) takes the place of Doodled pages.
 
 **Not in 1.2 yet:** anything else in `docs/IDEAS.md`, until the user adds it here.
 
@@ -38,10 +47,14 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 4 Reading sounds | `feat/reading-sounds` | 0 | `LogPage.tsx`, `LogDisc.tsx`, `modules/reading-sound` |
 | 5 Suggest a book | `feat/suggest-book` | nothing | `stores/circle.ts`, `AddCircleBookScreen.tsx`, `notices.ts` |
 | 6 Imports Part 2 | `feat/imports-1.2` | the user's export files | `importSources.ts`, `importAny.ts` |
-| 7 Doodled pages | design artifact first | the user's yes | see step 7 |
-| 8 Demo and release | `chore/demo-1.2` | all | `demo.ts`, `CLAUDE.md` |
+| 7a Add a page | `feat/book-pages` | 0b, 9 | `BookScreen.tsx`, `modules/page-text`, a migration |
+| 7b The 3D book | `feat/book-3d` | 0b, 7a | `TiltCover.tsx`, `CoverDisplay.tsx` |
+| 7c Lending pages | `feat/lend-pages` | 0b, 7a | `domain/loans.ts`, `stores/loans.ts`, `LendScreen.tsx`, `GiveBackSheet.tsx` |
+| 8 Goals | `feat/goals` | 0b | `stores/library.ts`, `StatGrids.tsx`, `OnboardingNavigator.tsx`, `MainTabs.tsx` |
+| 9 Scanned text as plain text | `feat/scan-plain-text` | 0b, 1 | `ScanPage.tsx`, `PageText.tsx`, `domain/pageText.ts` |
+| 10 Demo and release | `chore/demo-1.2` | all | `demo.ts`, `CLAUDE.md` |
 
-- Steps 1, 3, 4 and 5 can run side by side. A step that needs an unmerged one branches from that branch and says so in its PR.
+- Steps 1, 3, 4 and 5 can run side by side. Steps 7 to 9 are built in the order 9, 8, 7a, 7b, 7c. A step that needs an unmerged one branches from that branch and says so in its PR.
 - Only the user can do these: phone checks, the mock-up's yes, and the real export files for step 6.
 
 ## Steps
@@ -53,6 +66,15 @@ One private design artifact, in light and dark, for steps 2 to 4:
 3. Log reading with the sound button, off and playing, and the list of sounds.
 
 Step 1 keeps today's Back arrow, so it needs no mock-up.
+
+**0b. A second mock-up, for steps 7 to 9**, also private, in light and dark, and built only after the user's clear yes:
+1. The goals sheet, the setup step, and Log's goal tile with one goal and with all four.
+2. A scanned page as plain text: reading, selecting a passage, selecting a word, and typing with the keyboard up.
+3. Adding a page, on paper and on a photo: page number, quote, highlights and doodles.
+4. The book view with a book that has no pages, a few and many; the book opening from its cover, and a page turning.
+5. Lending with Send with the book, the borrower's view, and Give back with pages of their own.
+
+It settles two things with the user: how many pages a book can hold, and whether the borrower keeps the lender's pages after giving the book back.
 
 ### 1. Back on every page (F19)
 Pushed stack pages already have the Back arrow (`HEADER_BUTTONS` in `src/ui/navigation.ts`), the back swipe (`PUSH_OPTIONS`) and Android's back. The gaps are the pages that open as a contained modal so the dial stays drawn over them (`bookViewOptions.ts` says why; keep that):
@@ -101,10 +123,52 @@ As 1.1's step 1b in `docs/PLAN-1.1.md`, unchanged: F18 in the spec, a mesh featu
 ### 6. Imports Part 2 (from 1.1)
 Readwise, LibraryThing, Libby and Kindle clippings, and highlights as quotes, as in 1.1's step 5. **Waits for real export files from the user.** A source without a real file doesn't get its own row.
 
-### 7. Doodled pages kept with a book (from 1.1)
-As "Next: mock-up for 1.2" in `docs/PLAN-1.1.md`: the mock-up comes first, and building waits for the user's clear yes and the agreed exception to "page scans are deleted" and "photos never travel", written into `CLAUDE.md`, `PRIVACY.md` and the spec. It needs a two-phone check.
+### 7. Books with pages (F24)
+Replaces 1.1's Doodled pages. No library card, no list of past readers and no signing (user's decision, 2026-12-20).
 
-### 8. Demo and release
+**7a. Add a page**
+- **Add Page** in the book view: page number (required), then Paper or Photo. Then add a quote (typed, scanned or one already kept), mark highlights, and doodle: pen, highlighter, a few theme colours, eraser, undo.
+- New `src/domain/bookPages.ts` (rules, tested), `src/data/bookPages.ts`, `src/stores/bookPages.ts`, and a `book_pages` table in the next free migration. Pages are sorted by number.
+- Doodles are saved as strokes, not a picture, and drawn with Skia, which the app already has. Highlights are ranges in the quote, or highlighter strokes on a photo.
+- A photo page needs a book you own or are borrowing (`canScanPages`). `modules/page-text` gains a way to save a cropped, smaller JPEG without location data. **Scan a page still deletes its photo**; only Add Page → Photo keeps one.
+- Deleting a page offers Undo. Merging doubled books moves its pages. Export and restore include them; Reset clears them.
+
+**7b. The 3D book**
+- In the book view, a book with pages rests at a slight tilt with its page edges showing, thicker with more pages. Build on `TiltCover.tsx`, `useCoverLean.ts` and `CoverDisplay.tsx`. Shelf stays flat.
+- Tapping the cover grows it, opens it, and a swipe turns the pages. Back closes it the same way.
+- Spike the page turn on the Android phone first. Reduce Motion fades instead. Screen readers get Next page and Previous page, the page number and the quote.
+
+**7c. Lending pages**
+- `LendScreen.tsx` gains **Send with the book**: pages (highlights go with them), quotes, notes and words, all off at first.
+- `GiveBackSheet.tsx` gains the borrower's pages, off at first, and says **"<name> can pass these on when they lend the book again."**
+- New loan signals in `src/domain/loans.ts` list what is sent; each page then goes as its own file through the existing `sendFile`. The borrower asks again for any page that didn't arrive when the two phones next meet. 1.1 ignores the new signals, so lending to it works as today.
+- A page sent back shows "From <name>". The owner can remove any page.
+- Read the SDK types, the Offline Protocol skill and "SDK gotchas" first. Needs a two-phone check, plus one with a phone still on 1.1.
+
+**Privacy rule change, in the same PR as the code:** `CLAUDE.md`, `PRIVACY.md`, the spec and `docs/DEVIATIONS.md` will say that a page photo you add to a book is kept on the phone, and goes only to a friend you lend that book to, only when you tick it, over the nearby mesh.
+
+Proposed, not the user's words: a page passed on to another friend says "From an earlier reader", without the name.
+
+### 8. Goals (F22)
+- **One sheet** with four rows, each optional: books this year, pages this year, minutes a day, days a week. Save needs at least one; Not Now closes it. Settings → Reading and Log open the same sheet, which replaces `GoalPrompt.tsx`.
+- **Setup:** a skippable `GoalsScreen.tsx` after Interests. Skipping counts as Not Now.
+- **When it is due:** pure rules in `src/domain/goals.ts` with `now` and `timeZone`. It waits for the launch animation, walkthroughs, Log reading and the keyboard, as `CrashAsk.tsx` does, and never shows together with that one.
+- **Progress:** Log's goal tile (`StatGrids.tsx`) shows each goal that is set. Books keep today's count; the rest come from logged sessions.
+- **Storage:** today's `reading.goal` stays, so nobody loses a goal. The other three and when we last asked go in `kv`. Goals are exported and restored, and stay on the phone.
+
+**Proposed, for the user to correct in the mock-up:**
+- Someone who already has a book goal isn't shown the pop-up on updating; they next see it in January, filled in with last year's numbers.
+- The January pop-up waits at least a week after the last time we asked.
+- Reaching the pages goal gets confetti like the books goal. Daily and weekly goals just fill up. No goal notifications.
+
+### 9. Scanned text as plain text (F23)
+- `paragraphsOf` in `src/domain/pageText.ts` turns the printed lines into paragraphs. It uses indents, gaps and short last lines, and mends split words with the existing `joinLines`. The page-number line is left out.
+- `PageText.tsx` becomes **one text field** for the whole page: tap to place the cursor, select with the phone's own handles and menu, type, paste and undo. The line rows, Edit button and Quote/Words switch go.
+- Select a passage for **Keep Quote**; select one word for **Save Word** and **Look Up**. These buttons sit above the keyboard while it is up. Autocorrect stays off so the book's words aren't changed.
+- The page number dial, left/right page choice and last-page scan stay as they are. The editor for a kept quote uses the same field.
+- Try selection and the keyboard on both phones early: Android can drop a selection when the field loses focus.
+
+### 10. Demo and release
 - Check the steps together and fill the demo's gaps.
 - 1.2.0 (features take a minor version), only when the user says so, through `scripts/bump-version.sh`.
 
@@ -115,9 +179,10 @@ The user's next 1.2 items go here first, with the date. Each becomes a step once
 
 ## Verification
 
-- `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: `edgeSwipe.ts`'s rules; every page in step 1's table has its arrow; when a sound plays.
+- `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: `edgeSwipe.ts`'s rules; every page in step 1's table has its arrow; when a sound plays; when the goals pop-up is due (first open, a week later, New Year, time zones) and each goal's progress; paragraphs from the scan samples in English and Devanagari; page rules; old and new loan signals; the pages migration; export and restore.
 - **By hand on both phones** (numbered steps in each PR): back by arrow, swipe and Android back on every page in the table; changing tabs by swipe in both directions, at both ends, with the dial in a custom order; the edge doesn't break Shelf's cover swipe or Me's months; Android with gesture navigation and with the three buttons.
 - **Sounds:** with the silent switch on and off, with music playing in another app, with headphones, locking the phone, and a call coming in.
+- **Pages, goals and scanned text:** editing and selecting a scanned page; the pop-up on a new install and on an update; adding, drawing on and turning pages; lending pages and giving them back, including walking apart midway, and with one phone still on 1.1.
 - Check every changed screen in light and dark, at the largest text size, with Reduce Motion, VoiceOver and TalkBack.
 
 ## Risks
@@ -126,3 +191,6 @@ The user's next 1.2 items go here first, with the date. Each becomes a step once
 - Edge swipes can clash with Shelf's cover pan, the dial and horizontal scrolls.
 - Audio sessions behave differently with other apps' music and calls on each platform.
 - Sound files make the app larger.
+- Steps 7 to 9 make 1.2 much larger, and step 7 is the biggest part. 7a, 7b and 7c are separate branches, so lending pages can move to a later release if needed.
+- Photos are far larger than covers and will be slow over Bluetooth, so progress is shown per page.
+- The page turn may be slow on Android, hence the spike.
