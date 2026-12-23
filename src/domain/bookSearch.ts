@@ -82,7 +82,11 @@ export function addHits(
 }
 
 /** Whether `page` (from 1), which gave `count` books, is the last of `total` to ask for. */
-export function isLastPage(page: number, count: number, total: number): boolean {
+export function isLastPage(
+  page: number,
+  count: number,
+  total: number,
+): boolean {
   return (
     count === 0 || page >= MAX_SEARCH_PAGES || page * SEARCH_PAGE_SIZE >= total
   );
