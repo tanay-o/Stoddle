@@ -52,6 +52,13 @@ export const SEARCH_CONSENT: ConsentPrompt = {
     'Its title and author, then its Open Library ID, are sent to Open Library to get its cover, details and editions. Nothing else is sent.',
 };
 
+/** What Search sends (F25, 1.2), said once for a whole search before it is sent. */
+export const FIND_CONSENT: ConsentPrompt = {
+  title: allowTitle('search for books online'),
+  message:
+    'The words you typed, then the Open Library numbers of the books found and of their covers, are sent to Open Library to show the books, their covers and descriptions. A book you add is looked up once more for its details and editions. Nothing else is sent.',
+};
+
 /** What fetching a book's details and editions sends, said before it is sent. */
 export const BOOK_VIEW_CONSENT: ConsentPrompt = {
   title: allowTitle('look up this book online'),

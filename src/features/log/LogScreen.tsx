@@ -221,7 +221,7 @@ export function LogScreen({ route, navigation }: Props) {
     };
   }, [navigation]);
   useMissingCovers(shelfInFront);
-  // Log's own gems (0.12.0): the bell, with Shelf's number, then adding a book.
+  // Log's own gems (0.12.0): the bell, with Shelf's number, Search (1.2), then adding a book.
   const waiting = useTabBadges().Log?.gems?.notifications ?? 0;
   const dialScrollAt = useDialScrollAt();
   const mistAt = useMistScrollAt();
@@ -235,6 +235,7 @@ export function LogScreen({ route, navigation }: Props) {
       'Log',
       {
         notifications: () => navigation.navigate('Notifications'),
+        search: () => navigation.navigate('Search'),
         scan: scanBook,
         add: addBook,
       },

@@ -15,6 +15,7 @@ import {
   PersonAddIcon,
   PlusIcon,
   QrCodeIcon,
+  SearchIcon,
 } from '../ui/icons';
 
 export type BaseGem = Omit<PageGem, 'onPress' | 'badge'>;
@@ -22,6 +23,7 @@ export type BaseGem = Omit<PageGem, 'onPress' | 'badge'>;
 export const TAB_GEMS: Record<TabName, BaseGem[]> = {
   Log: [
     { key: 'notifications', label: 'Notifications', Icon: BellIcon },
+    { key: 'search', label: 'Search', Icon: SearchIcon },
     { key: 'scan', label: 'Scan a book', Icon: BarcodeIcon },
     { key: 'add', label: 'Add a book', Icon: PlusIcon },
   ],

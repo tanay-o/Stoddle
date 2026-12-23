@@ -145,6 +145,8 @@ export interface BookInput {
   cover?: string;
   /** The pile it goes on; Reading if left out. */
   status?: BookStatus;
+  /** Its Open Library work ID, from Search (1.2). */
+  olWork?: string;
 }
 
 export type BookInputError =

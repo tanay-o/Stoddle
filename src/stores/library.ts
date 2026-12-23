@@ -1024,6 +1024,7 @@ async function newBook(input: BookInput, pageFloor = 0): Promise<LibraryBook> {
     stoppedPage: null,
     dnfReason: null,
     importKey: null,
+    ...(input.olWork ? { olWork: input.olWork } : {}),
   };
   const database = await db();
   await insertBook(database, book);
@@ -1162,7 +1163,9 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
           Date.now(),
         )
         .catch(error => console.warn('[unlocks]', error));
-    get().select(book.id);
+    // Shelf's middle book is one on Reading now: a book added to another shelf leaves it (1.2).
+    if (book.status === 'reading' || get().selectedId === null)
+      get().select(book.id);
     celebrate('bookAdded');
     return { ok: true, id: book.id };
   },
