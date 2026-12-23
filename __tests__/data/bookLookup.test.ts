@@ -11,6 +11,7 @@ import {
 import {
   openLibraryDetailsUrl,
   openLibraryEditionsUrl,
+  openLibraryFindUrl,
   openLibrarySearchUrl,
 } from '../../src/domain/bookLookup';
 
@@ -290,6 +291,86 @@ describe('find', () => {
       jest.useRealTimers();
       setLookupPace(0);
     }
+  });
+
+  describe('Search (F25)', () => {
+    const doc = {
+      key: '/works/OL893414W',
+      title: 'Dune (work)',
+      author_name: ['Frank Herbert'],
+      number_of_pages_median: 604,
+      cover_i: 5,
+      first_publish_year: 1965,
+    };
+    const byUrl = (works: unknown, books: unknown) =>
+      fetchMock.mockImplementation(async (url: string) =>
+        url.includes('search.json') ? works : books,
+      );
+
+    test('words are one request a page', async () => {
+      fetchMock.mockResolvedValueOnce(reply({ numFound: 12, docs: [doc] }));
+      const page = await openLibrary.searchPage('dune', 3);
+      expect(page.total).toBe(12);
+      expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+        openLibraryFindUrl('dune', 3),
+      ]);
+    });
+
+    test('words too vague to look for find nothing; an error is an error', async () => {
+      fetchMock.mockResolvedValueOnce(refused(422));
+      expect(await openLibrary.searchPage('the', 1)).toEqual({
+        hits: [],
+        total: 0,
+      });
+      fetchMock.mockResolvedValueOnce(refused(500));
+      await expect(openLibrary.searchPage('dune', 1)).rejects.toMatchObject({
+        kind: 'server',
+      });
+    });
+
+    test("an ISBN gives its edition's title, pages and cover, and the work's ID and year", async () => {
+      byUrl(reply({ numFound: 1, docs: [doc] }), reply(answer(COVER)));
+      const { hits, total } = await openLibrary.searchPage(
+        '978-0-441-17271-9',
+        1,
+      );
+      expect(total).toBe(1);
+      expect(hits).toEqual([
+        {
+          title: 'Dune',
+          author: 'Frank Herbert',
+          totalPages: 896,
+          coverId: 15110282,
+          workId: 'OL893414W',
+          year: '1965',
+          isbn: ISBN,
+        },
+      ]);
+    });
+
+    test('an ISBN only one of the two answers know is still found', async () => {
+      byUrl(reply({ numFound: 1, docs: [doc] }), refused(500));
+      expect((await openLibrary.searchPage(ISBN, 1)).hits[0]).toMatchObject({
+        title: 'Dune (work)',
+        totalPages: 604,
+      });
+      byUrl(reply({ numFound: 0, docs: [] }), refused(500));
+      await expect(openLibrary.searchPage(ISBN, 1)).rejects.toMatchObject({
+        kind: 'server',
+      });
+      byUrl(reply({ numFound: 0, docs: [] }), reply({}));
+      expect((await openLibrary.searchPage(ISBN, 1)).hits).toEqual([]);
+    });
+
+    test('a description is one request by the work ID', async () => {
+      fetchMock.mockResolvedValueOnce(reply({ description: 'Sand.' }));
+      expect(await openLibrary.description('OL893414W')).toBe('Sand.');
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        'https://openlibrary.org/works/OL893414W.json',
+      );
+      expect(await openLibrary.description('nonsense')).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
   });
 
   test('search: a match on title and author asks nothing more', async () => {

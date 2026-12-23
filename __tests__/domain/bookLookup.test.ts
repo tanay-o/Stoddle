@@ -23,6 +23,8 @@ import {
   ISBN_BATCH_SIZE,
   openLibrarySearchUrl,
   parseSearch,
+  openLibraryFindUrl,
+  parseSearchPage,
   matchesBook,
 } from '../../src/domain/bookLookup';
 
@@ -636,5 +638,65 @@ describe('a book\'s own Open Library ID (2026-12-16)', () => {
     expect(
       openLibraryDetailsUrl({ isbn: null, title: 'Dune', author: '', olWork: 'bad' }),
     ).toContain('title=Dune');
+  });
+});
+
+describe('Search (F25)', () => {
+  it('sends only the words typed and the page, or an ISBN as an ISBN', () => {
+    const fields =
+      'fields=key,title,author_name,number_of_pages_median,cover_i,first_publish_year';
+    expect(openLibraryFindUrl(' dune & co ', 2)).toBe(
+      `https://openlibrary.org/search.json?q=dune%20%26%20co&${fields}&page=2&limit=5`,
+    );
+    expect(openLibraryFindUrl('978-0-441-17271-9', 1)).toBe(
+      `https://openlibrary.org/search.json?isbn=9780441172719&${fields}&page=1&limit=5`,
+    );
+    expect(openLibraryFindUrl('dune', 1)).not.toContain('lang');
+  });
+
+  it('reads five books, each with its work and year, and how many there are', () => {
+    const doc = {
+      key: '/works/OL893414W',
+      title: 'Dune',
+      author_name: ['Frank Herbert'],
+      number_of_pages_median: 604,
+      cover_i: 7,
+      first_publish_year: 1965,
+    };
+    const page = parseSearchPage({
+      numFound: 49534,
+      docs: [doc, { title: 4 }, { title: 'Bare', key: '/books/OL1M' }],
+    });
+    expect(page.total).toBe(49534);
+    expect(page.hits).toEqual([
+      {
+        title: 'Dune',
+        author: 'Frank Herbert',
+        totalPages: 604,
+        coverId: 7,
+        workId: 'OL893414W',
+        year: '1965',
+      },
+      {
+        title: 'Bare',
+        author: '',
+        totalPages: null,
+        coverId: null,
+        workId: null,
+        year: null,
+      },
+    ]);
+    expect(
+      parseSearchPage({ numFound: 9, docs: Array(9).fill(doc) }).hits,
+    ).toHaveLength(5);
+    expect(parseSearchPage(null)).toEqual({ hits: [], total: 0 });
+  });
+
+  it('leaves the Markdown out of a description', () => {
+    expect(
+      parseWorkDescription({
+        description: '**Book Two**\r\n\r\nSee [the series](https://x.org/a).',
+      }),
+    ).toBe('Book Two\n\nSee the series.');
   });
 });
