@@ -507,6 +507,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] A soft shadow under Reading now's curved line, following the curve.
 - [ ] A little more shadow behind every book cover, the same on both platforms and in dark mode.
+- [ ] A circle's painting behind Reading now runs crisp to both sides of the screen and ends at the curved line.
 
 ### F21. Reading sounds (1.2)
 

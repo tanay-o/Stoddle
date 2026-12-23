@@ -329,7 +329,7 @@ Built from the user's onboarding, profiles and friends design of 2026-11-25.
 ## 0.11.1: placed paintings, no Log intro (2026-11-26)
 
 - **The painting's place in each view is shared** (user's decision, 2026-11-26). The admin drags the painting into place in the picker's three previews (Reading now, the card on Circles, the chat's header); the place travels in the room doc as `meta.background_place`, a short text value of whole percents (`"50,40;50,50;50,30"`, `domain/paintingPlace.ts`). Choosing another painting deletes it, so the new one starts centred. A phone before 0.11.1 ignores the key and shows the painting centred.
-- **Reading now's painting is sharp** (user's request): no blur. It reaches from the top of the screen to the bend under Reading now, under a paper wash (`theme.painting.wash`) and fading into the paper at its sides and foot (`theme.painting.feather`), so text over it reads. It still comes only from a circle the middle book is read in.
+- **Reading now's painting is sharp** (user's request): no blur. It reaches from the top of the screen to the bend under Reading now, under a paper wash (`theme.painting.wash`) and fading into the paper at its sides and foot (`theme.painting.feather`), so text over it reads. The fades went in 1.2: see "Shelf shadows". It still comes only from a circle the middle book is read in.
 - **No Log intro** (user's request): the launch waits for Reading now's covers to load and shows them in place.
 - **Profile pictures are emojis** (user's pick, 2026-11-26): ten names (`book, owl, cat, moon, flame, wave, tea, blossom, rocket, headphones`) travel in the same `symbol` field as before; each phone draws the emoji in its own font. Older line symbols are read as the nearest emoji. A phone before 0.11.1 doesn't know the new names and shows initials until it updates.
 - **The accent followed the profile** (user's decision, 2026-11-26). Replaced on 2026-12-01: see "No accent to pick" below.
@@ -767,3 +767,10 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Setup has the arrow too**, on every page after Welcome except Done.
 - **The arrow has no pill or bubble behind it** in the book view and on Bloom, so it looks the same everywhere.
 - **Lend a book opened from the book view** is still a sheet on iPhone, with the stack header's arrow.
+
+## Shelf shadows (1.2, user-approved mock-up 2026-12-23)
+
+- **Medium of three strengths** for both shadows, chosen by the user in light and dark. In dark mode both are faint, because the page is nearly black.
+- **The shadow under the bend is 16 hairlines along the curve**, each fainter than the one above, not a gradient: an SVG gradient can't follow a curve.
+- **The painting behind Reading now has no fades** (user's request; not in F20). It runs crisp to both sides of the screen and is cut along the bend, where the shadow starts. The paper wash over it stays, so the text reads. The preview for placing it shows the same cut.
+- **Android before 9** can't draw a `boxShadow`, so books there keep the older shadow.

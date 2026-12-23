@@ -108,6 +108,8 @@ Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 - **Tests:** the rules in `edgeSwipe.ts` (zones, too short, fast flick, next and previous tab, no wrap, a tab hidden from the dial); a swipe over real navigators (`NavDialTabs.test.tsx`'s way) lands on the right tab.
 
 ### 3. Shelf shadows (F20)
+Built on `feat/shelf-shadows` (2026-12-23) after the user's yes to its own mock-up, which was item 2 of step 0: medium for both, in light and dark. Added by the user: the painting behind Reading now has no fades, and is cut along the curved line. The phone checks are pending.
+
 Two separate changes, each in its own commit, so either can be kept without the other.
 - **3a. Under the curved line:** a soft shadow below Reading now's bend (`ShelfBend.tsx`), following its curve, as if the shelf had depth. Drawn in the same SVG (a gradient under the path), with its values in `theme.ts` beside `shelfBend`.
 - **3b. Behind every book:** a little more shadow than today. A new `bookShadow` token in `theme.ts`, used by `src/ui/BookCover.tsx`. `coverShadow` stays as it is for date tiles, the mist capsule, the walkthrough and Scan a page. Use `boxShadow` so iPhone and Android look the same, and check it shows in dark mode (today's shadow colour is `light.ink`). Check the Reading now covers in `BookShelf.tsx`, which may draw their own.
