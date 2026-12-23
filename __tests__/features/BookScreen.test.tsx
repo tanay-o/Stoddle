@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -56,6 +57,7 @@ function GemsProbe() {
 }
 
 const navigate = jest.fn();
+const goBack = jest.fn();
 const popTo = jest.fn();
 
 const book = (id: string, over: Partial<LibraryBook> = {}): LibraryBook => ({
@@ -102,7 +104,7 @@ async function renderBookWith(
                 navigate,
                 popTo,
                 canGoBack: () => true,
-                goBack: jest.fn(),
+                goBack,
                 getParent: () => parent,
                 addListener: () => () => {},
                 dispatch: jest.fn(),
@@ -1027,7 +1029,29 @@ test('the way back floats over a page that fills the screen', async () => {
   const tree = JSON.stringify(screen.toJSON());
   // Drawn after the page, so it sits over it.
   expect(tree.indexOf('book-page')).toBeLessThan(tree.indexOf('book-back-bar'));
-  expect(screen.getByRole('button', { name: 'Back to Shelf' })).toBeTruthy();
+  // The same arrow as every other page's, with no word beside it.
+  goBack.mockClear();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Back' })),
+  );
+  expect(goBack).toHaveBeenCalledTimes(1);
+  expect(within(bar).queryByText('Shelf')).toBeNull();
+});
+
+test("a screen reader's escape goes back, and from the full-size cover only puts it back", async () => {
+  await renderBook('r1');
+  goBack.mockClear();
+  await act(() =>
+    fireEvent(screen.getByTestId('book-view'), 'accessibilityEscape'),
+  );
+  expect(goBack).toHaveBeenCalledTimes(1);
+  await tapCover(screen.getByLabelText('Book r1, cover'));
+  await act(() =>
+    fireEvent(screen.getByTestId('cover-display'), 'accessibilityEscape'),
+  );
+  await act(() => new Promise<void>(done => setTimeout(done, 600)));
+  expect(screen.queryByTestId('cover-display')).toBeNull();
+  expect(goBack).toHaveBeenCalledTimes(1);
 });
 
 test('tabs under the stats: words first, then saved quotes and notes that open their session', async () => {

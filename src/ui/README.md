@@ -14,7 +14,7 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 
 `TopFade.tsx` is the one faint veil behind the status bar, drawn once in `App.tsx`; headers are see-through (see "Header: no bar" in `docs/DEVIATIONS.md`).
 
-`BackButton.tsx` is the way back a page draws itself, where the system's header can't be relied on.
+`BackButton.tsx` is the way back a page draws itself, where there is no stack header: `BackButton`, and `BackBar` with its bar.
 
 ## Motion and feel
 

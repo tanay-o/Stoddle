@@ -93,6 +93,8 @@ export function RestoreScreen({ navigation }: Props) {
 
   return (
     <OnboardingLayout
+      onBack={() => navigation.goBack()}
+      backDisabled={busy}
       footer={
         step.kind === 'start' ? (
           <>

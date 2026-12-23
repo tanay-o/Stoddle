@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The fields of the Log reading page, without its motion (0.14.0; the disc in 1.0.0): a bar with
- * Cancel, then the cover with the book, its edition, pace and the page you started from, which
+ * Back (and Discard, when something would be lost), then the cover with the book, its edition, pace and the page you started from, which
  * scroll away leaving a small cover, the title and author in the bar (at once when the keyboard is
  * up). Under them the Words, Quotes and Notes tabs, each with this session's fields over the
  * book's earlier ones. What you type stays when you change tabs. At the bottom the disc
@@ -60,9 +60,11 @@ import { wholeIn } from '../../domain/typedValue';
 import { validateSession } from '../../domain/validate';
 import type { SessionError } from '../../domain/validate';
 import { stackedButtons } from '../../ui/alerts';
+import { BackButton } from '../../ui/BackButton';
 import { Chips } from '../../ui/Chips';
 import { TextRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
+import { HeaderButton } from '../../ui/HeaderButton';
 import { NumberPrompt } from '../../ui/NumberPrompt';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { TextPrompt } from '../../ui/TextPrompt';
@@ -194,7 +196,11 @@ export interface LogFormProps {
   onSave: (input: SessionInput, fromTimer: boolean) => Promise<void>;
   onDelete?: () => Promise<void>;
   /** `dirty`: something was typed, so closing asks first. */
-  onClose: (dirty: boolean) => void;
+  onBack: () => void;
+  /** Throws away what the page holds; the page asks first. */
+  onDiscard: () => void;
+  /** It holds something besides what was typed here: a timer, or a session brought back. */
+  holding?: boolean;
   /** Lets the page ask whether closing would lose typing. */
   dirtyRef?: React.MutableRefObject<() => boolean>;
   /** Told what the page holds whenever it changes. */
@@ -258,7 +264,9 @@ export function LogForm({
   onTotalPages,
   onSave,
   onDelete,
-  onClose,
+  onBack,
+  onDiscard,
+  holding = false,
   dirtyRef,
   onDraft,
   onAddQuote,
@@ -671,14 +679,9 @@ export function LogForm({
 
   const bar = (
     <View style={styles.header}>
-      <Pressable
-        accessibilityRole="button"
-        hitSlop={12}
-        style={styles.headerButton}
-        onPress={() => onClose(dirty())}
-      >
-        <Text style={styles.cancel}>Cancel</Text>
-      </Pressable>
+      <View style={styles.headerSide}>
+        <BackButton onPress={onBack} />
+      </View>
       <View
         style={[styles.barTitle, !collapsed && styles.hidden]}
         accessibilityElementsHidden={!collapsed}
@@ -709,8 +712,12 @@ export function LogForm({
           </Text>
         </View>
       </View>
-      {/* Keeps the title centred now that Save has moved to the disc. */}
-      <View style={styles.headerButton} />
+      {/* Its room is always kept, so the title stays centred and nothing moves when it comes. */}
+      <View style={[styles.headerSide, styles.headerEnd]}>
+        {(holding || dirty()) && (
+          <HeaderButton label="Discard" onPress={onDiscard} />
+        )}
+      </View>
     </View>
   );
 
@@ -1071,6 +1078,9 @@ export function LogForm({
   );
 }
 
+/** Room for Discard at the bar's right, and the same at its left. */
+const HEADER_SIDE = 96;
+
 const useStyles = makeStyles((colors, type, fonts) => ({
   offTab: { display: 'none' },
   header: {
@@ -1079,11 +1089,13 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     gap: spacing.sm,
     minHeight: sizes.minTap,
   },
-  headerButton: {
-    minWidth: sizes.minTap,
+  headerSide: {
+    minWidth: HEADER_SIDE,
     minHeight: sizes.minTap,
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
+  headerEnd: { alignItems: 'flex-end' },
   barTitle: {
     flex: 1,
     flexDirection: 'row',
@@ -1109,7 +1121,6 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     fontFamily: fonts.regular,
     color: colors.ink,
   },
-  cancel: { ...type.body, color: colors.buckram },
   hidden: { opacity: 0 },
   fields: { flex: 1 },
   fieldsContent: { gap: spacing.md },

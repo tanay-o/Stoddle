@@ -126,8 +126,8 @@ test('Edit changes the lines in their place, and Cancel puts them back', async (
   await fireEvent.press(screen.getByText(/^The rain/));
   await fireEvent.press(screen.getByLabelText('Edit'));
   await fireEvent.changeText(screen.getByLabelText('Line 1'), 'Wrong');
-  // The scanner's own Cancel is the first; the keyboard's is the last.
-  await fireEvent.press(screen.getAllByText('Cancel').pop()!);
+  // Only the keyboard has a Cancel: the scanner's own way out is Back.
+  await fireEvent.press(screen.getByText('Cancel'));
   expect(screen.getByText('The rain had stopped before the')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Edit'));
   await fireEvent.changeText(screen.getByLabelText('Line 1'), 'The snow had');
@@ -274,4 +274,12 @@ test('camera off: Settings, or type it in', async () => {
   expect(screen.getByText('Open Settings')).toBeTruthy();
   await fireEvent.press(screen.getByText('Type it in'));
   expect(onType).toHaveBeenCalled();
+});
+
+test('Back leaves the scanner', async () => {
+  await open();
+  await take();
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  await act(async () => jest.advanceTimersByTime(700));
+  expect(usePageScan.getState().open).toBeNull();
 });

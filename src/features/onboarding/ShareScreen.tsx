@@ -41,6 +41,7 @@ export function ShareScreen({ navigation }: Props) {
       step={7}
       title="Who sees what."
       hint="Change it any time in Me."
+      onBack={() => navigation.goBack()}
       onNext={() => navigation.navigate('Permissions')}
     >
       <ShareCardView

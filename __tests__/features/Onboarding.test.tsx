@@ -6,10 +6,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { DoneScreen } from '../../src/features/onboarding/DoneScreen';
 import { GenresScreen } from '../../src/features/onboarding/GenresScreen';
 import { InterestsScreen } from '../../src/features/onboarding/InterestsScreen';
+import { LookScreen } from '../../src/features/onboarding/LookScreen';
 import { NameScreen } from '../../src/features/onboarding/NameScreen';
 import { PermissionsScreen } from '../../src/features/onboarding/PermissionsScreen';
 import { ReadStyleScreen } from '../../src/features/onboarding/ReadStyleScreen';
 import { ShareScreen } from '../../src/features/onboarding/ShareScreen';
+import { ThemeScreen } from '../../src/features/onboarding/ThemeScreen';
+import { WelcomeScreen } from '../../src/features/onboarding/WelcomeScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { useIdentity } from '../../src/stores/identity';
 import { useOnboardingDraft } from '../../src/stores/onboardingDraft';
@@ -20,7 +23,8 @@ jest.mock(
 );
 
 const navigate = jest.fn();
-const navigation = { navigate } as never;
+const goBack = jest.fn();
+const navigation = { navigate, goBack } as never;
 const route = {} as never;
 const draft = () => useOnboardingDraft.getState().draft;
 
@@ -133,4 +137,35 @@ test('Done finishes onboarding with the draft', async () => {
   });
   expect(completeOnboarding).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ana' }));
   jest.useRealTimers();
+});
+
+test.each([
+  ['Name', NameScreen],
+  ['Look', LookScreen],
+  ['Theme', ThemeScreen],
+  ['Genres', GenresScreen],
+  ['ReadStyle', ReadStyleScreen],
+  ['Interests', InterestsScreen],
+  ['Share', ShareScreen],
+  ['Permissions', PermissionsScreen],
+] as [string, React.ComponentType<any>][])('%s has the way back', async (_name, Step) => {
+  await render(<Step navigation={navigation} route={route} />);
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Back' })));
+  expect(goBack).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ['Welcome', WelcomeScreen],
+  ['Done', DoneScreen],
+] as [string, React.ComponentType<any>][])('%s has no way back', async (_name, Step) => {
+  await render(<Step navigation={navigation} route={route} />);
+  expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+});
+
+test('Back waits while sync starts', async () => {
+  const before = useIdentity.getState().meshStatus;
+  useIdentity.setState({ meshStatus: 'starting' });
+  await render(<PermissionsScreen navigation={navigation} route={route} />);
+  expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+  await act(() => useIdentity.setState({ meshStatus: before }));
 });

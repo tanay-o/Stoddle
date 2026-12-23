@@ -4,7 +4,8 @@
  * largest cover that fits the screen, on `paper`, with nothing else on screen (the dial and the
  * book's gems step away) and a soft glow of the cover's own colour behind it. A finger tilts it
  * toward itself (2026-11-23: the tilt lives here, not on the book view). A tap, a swipe down or
- * Android's back puts it back the same way. With Reduce Motion it only fades and doesn't tilt.
+ * Android's back puts it back the same way, as does a screen reader's escape: no Back arrow here, so
+ * the cover is alone (user's decision 2026-12-23). With Reduce Motion it only fades and doesn't tilt.
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
@@ -114,7 +115,11 @@ export function CoverDisplay({
   const scale = LARGE.width > 0 ? to.width / LARGE.width : 1;
 
   return (
-    <View style={StyleSheet.absoluteFill} testID="cover-display">
+    <View
+      style={StyleSheet.absoluteFill}
+      testID="cover-display"
+      onAccessibilityEscape={close}
+    >
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.page, pageStyle]}

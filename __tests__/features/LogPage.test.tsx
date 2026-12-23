@@ -210,27 +210,48 @@ test('a new page count goes through the book edit, which keeps your pages', asyn
   expect(log).not.toHaveBeenCalled();
 });
 
-test('Cancel with something typed asks before it discards', async () => {
+test('Discard with something typed asks before it discards', async () => {
   await renderPage();
   await act(() => openLogFor('b1'));
   await turnTo(80);
-  await act(() => fireEvent.press(screen.getByText('Cancel')));
+  await act(() => fireEvent.press(screen.getByText('Discard')));
   expect(
     screen.getByText('What you typed and the timer will be lost.'),
   ).toBeTruthy();
   expect(useLogPage.getState().open).not.toBeNull();
-  // The sheet's Cancel, drawn after the page's own: the log stays as it was.
-  await act(() => fireEvent.press(screen.getAllByText('Cancel').at(-1)!));
+  // The sheet's Cancel: the log stays as it was.
+  await act(() => fireEvent.press(screen.getByText('Cancel')));
   expect(screen.queryByText('Discard Log')).toBeNull();
   expect(useLogPage.getState().open).not.toBeNull();
   expect(pageOnDisc()).toBe(80);
 });
 
-test('Cancel with nothing typed just closes', async () => {
+const pressBack = () =>
+  act(() => fireEvent.press(screen.getByRole('button', { name: 'Back' })));
+
+test('Back with nothing typed just closes', async () => {
   await renderPage();
   await act(() => openLogFor('b1'));
-  await act(() => fireEvent.press(screen.getByText('Cancel')));
+  await pressBack();
   await waitFor(() => expect(useLogPage.getState().open).toBeNull());
+});
+
+test.each([
+  ['Back', pressBack],
+  [
+    'escape',
+    () =>
+      act(() => fireEvent(screen.getByTestId('log-page'), 'accessibilityEscape')),
+  ],
+])('%s with something typed keeps the page waiting, unasked', async (_name, leave) => {
+  await renderPage();
+  await act(() => openLogFor('b1'));
+  await turnTo(80);
+  await leave();
+  expect(screen.queryByText('Discard Log')).toBeNull();
+  expect(useLogPage.getState().minimized).toBe(true);
+  await act(() => openLogFor('b1'));
+  expect(pageOnDisc()).toBe(80);
 });
 
 test('editing a session saves the edit, with no timer', async () => {
@@ -307,7 +328,7 @@ test('locked on the logging page for 40 minutes, the timer has counted them all'
   clock.mockRestore();
 });
 
-test('the timer waits while you are on another screen, runs when you are back, and Cancel ends it', async () => {
+test('the timer waits while you are on another screen, runs when you are back, and Discard ends it', async () => {
   await renderPage();
   await act(() => openLogFor('b1'));
   await act(() =>
@@ -318,7 +339,7 @@ test('the timer waits while you are on another screen, runs when you are back, a
   expect(useLog.getState().timer?.runningSince).toBeNull();
   await act(() => openLogFor('b1'));
   expect(useLog.getState().timer?.runningSince).not.toBeNull();
-  await act(() => fireEvent.press(screen.getByText('Cancel')));
+  await act(() => fireEvent.press(screen.getByText('Discard')));
   await act(() => fireEvent.press(screen.getByText('Discard Log')));
   expect(useLog.getState().timer).toBeNull();
 });
@@ -439,7 +460,8 @@ describe('the disc (1.0.0)', () => {
     await renderPage();
     await act(() => openLogFor('b1'));
     expect(useLog.getState().timer).toBeNull();
-    await act(() => fireEvent.press(screen.getByText('Cancel')));
+    expect(screen.queryByText('Discard')).toBeNull();
+    await pressBack();
     expect(screen.queryByText('Discard Log')).toBeNull();
     await waitFor(() => expect(useLogPage.getState().open).toBeNull());
   });
