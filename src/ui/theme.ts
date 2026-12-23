@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createContext, useContext } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { Platform, StyleSheet, useColorScheme } from 'react-native';
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 
 import type { BindingName } from '../domain/bindings';
@@ -86,6 +86,11 @@ const light = {
   none: 'transparent',
   /** The hairline down a cover's spine. */
   spineShade: 'rgba(0, 0, 0, 0.18)',
+
+  // Shadows: brown on paper, black in the dark, the same in every theme.
+  /** Behind every book, as a `boxShadow`: a tight edge and a soft fall (see `bookShadow`). */
+  bookShade:
+    '0px 1px 3px rgba(43, 36, 32, 0.18), 0px 6px 16px rgba(43, 36, 32, 0.3)',
 };
 
 export type Palette = typeof light;
@@ -121,6 +126,7 @@ const dark: Palette = {
   onDim: '#ECE3D0',
   logo: '#FFFFFF',
   statusBar: 'light-content',
+  bookShade: '0px 1px 3px rgba(0, 0, 0, 0.5), 0px 6px 16px rgba(0, 0, 0, 0.62)',
 };
 
 export const palettes = { light, dark };
@@ -651,7 +657,7 @@ export const discRings = {
   hub: 50,
 };
 
-/** The shadow of book covers and date tiles, which sit on the page. */
+/** The shadow of date tiles and small cards, which sit on the page. Books have `bookShadow`. */
 export const coverShadow: ViewStyle = {
   shadowColor: light.ink,
   shadowOpacity: 0.18,
@@ -659,6 +665,19 @@ export const coverShadow: ViewStyle = {
   shadowOffset: { width: 0, height: 2 },
   elevation: 2,
 };
+
+/**
+ * The shadow behind every book (1.2): deeper than `coverShadow`, and the same on both platforms.
+ * Android draws a `boxShadow` from Android 9 (API 28); before that a book keeps `coverShadow`.
+ */
+export function bookShadow(
+  colors: Palette,
+  os: string = Platform.OS,
+  version: string | number = Platform.Version,
+): ViewStyle {
+  if (os === 'android' && Number(version) < 28) return coverShadow;
+  return { boxShadow: colors.bookShade };
+}
 
 /** Sizes shared by more than one screen. */
 /** The Reading-now shelf's gentle bend (see `domain/shelf`): a slight arc, not an ellipse. */
@@ -676,7 +695,10 @@ export const shelfFoot = { reading: spacing.sm, pile: spacing.md };
  */
 export const shelfFocus = { grow: 0.2, air: 4 };
 
-/** The hairline that closes Reading now on Log: how far its middle dips, and its box's height. */
+/**
+ * The hairline that closes Reading now on Log: how far its middle dips, and its box's
+ * height.
+ */
 export const shelfBend = { dip: 10, height: 24 };
 
 /** A book cover's size in each place it appears (see `BookCover`). */
