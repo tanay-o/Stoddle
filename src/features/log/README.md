@@ -7,7 +7,7 @@ The personal library (the Shelf tab; its route is still `Log`).
 - **Log reading** (`LogPage.tsx`, 0.13.0): opens in place over any screen through `openLog.ts`'s
   `openLogFor` (the one way in: Log's swipe and history, the dial's ⏸, the book view, Home, Circle, Chat);
   `MainTabs` mounts it once, in the tab bar slot under the dial. Full screen since 0.14.0: the
-  cover settles on the left; `LogForm.tsx` has the bar (the cover, title and author grow into it on
+  cover settles on the left; `LogForm.tsx` has the bar (Back, which keeps the session waiting, and Discard while it holds something; the cover, title and author grow into it on
   scroll), the book, pace, edition and "From page N · Change" beside the cover, the Words, Quotes and
   Notes tabs, and at the bottom `LogDisc.tsx` (1.0.0): a slim disc that grows out of the nav dial
   with a page ring and a minutes ring (`domain/disc.ts`: follow, then shuttle while held out), the
@@ -26,7 +26,7 @@ The personal library (the Shelf tab; its route is still `Log`).
   Find more covers box (`FindMoreCard.tsx`, 2026-12-16) that downloads three; `BookTiles.tsx`, `CoverTiles.tsx`,
   `StatGrids.tsx`, `CoverDisplay.tsx` (full size), and the gems round the dial (+, Edit, Move, and the
   details gem from `DetailsGem.tsx` while details are missing).
-- **The cover pull** (`CoverPullScreen.tsx`, route `CoverPull`): the card flies to the middle, fans into
+- **The cover pull** (`CoverPullScreen.tsx`, route `CoverPull`; Back until a cover is revealed): the card flies to the middle, fans into
   posters (`PosterPicker.tsx`: up to three sealed editions whose covers are on the phone, with year,
   pages and rarity, and a team
   poster coming soon), opens with `UnlockReveal.tsx` (foil face that charges, then opens), then `CoverAdmire.tsx` (tilt sheen).

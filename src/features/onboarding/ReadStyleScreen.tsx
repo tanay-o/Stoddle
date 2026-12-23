@@ -43,7 +43,13 @@ export function ReadStyleScreen({ navigation }: Props) {
   }, []);
 
   return (
-    <StepLayout step={5} title="How do you read?" onNext={next} onSkip={next}>
+    <StepLayout
+      step={5}
+      title="How do you read?"
+      onBack={() => navigation.goBack()}
+      onNext={next}
+      onSkip={next}
+    >
       <Text style={styles.label}>Format</Text>
       <View style={styles.tiles}>
         {FORMATS.map(format => {

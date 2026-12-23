@@ -33,7 +33,8 @@ jest.mock('react-native-reanimated', () => {
 
 async function show(props: Partial<LogFormProps> = {}) {
   const onSave = jest.fn(async () => {});
-  const onClose = jest.fn();
+  const onBack = jest.fn();
+  const onDiscard = jest.fn();
   await render(
     <GestureHandlerRootView>
       <LogForm
@@ -41,12 +42,13 @@ async function show(props: Partial<LogFormProps> = {}) {
         totalPages={300}
         initial={{ startPage: 50 }}
         onSave={onSave}
-        onClose={onClose}
+        onBack={onBack}
+        onDiscard={onDiscard}
         {...props}
       />
     </GestureHandlerRootView>,
   );
-  return { onSave, onClose };
+  return { onSave, onBack, onDiscard };
 }
 
 const type = async (label: string, value: string) =>
@@ -305,13 +307,20 @@ test('an edited session opens with its pages, minutes and notes, and keeps how i
   expect(screen.getByText('Gripped')).toBeTruthy();
 });
 
-test('Cancel says whether anything was typed', async () => {
-  const { onClose } = await show();
-  await fireEvent.press(screen.getByText('Cancel'));
-  expect(onClose).toHaveBeenLastCalledWith(false);
+test('Back is always there; Discard only once something would be lost', async () => {
+  const { onBack, onDiscard } = await show();
+  expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
   await typePage('80');
-  await fireEvent.press(screen.getByText('Cancel'));
-  expect(onClose).toHaveBeenLastCalledWith(true);
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(onBack).toHaveBeenCalledTimes(1);
+  expect(onDiscard).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+  expect(onDiscard).toHaveBeenCalledTimes(1);
+});
+
+test('Discard also shows for a timer or a session brought back', async () => {
+  await show({ holding: true });
+  expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
 });
 
 test('shows the edition and the pace when given', async () => {
@@ -421,7 +430,8 @@ test('a scanned page turns the disc, and one before your start is refused', asyn
         totalPages={300}
         initial={{ startPage: 50 }}
         onSave={onSave}
-        onClose={jest.fn()}
+        onBack={jest.fn()}
+        onDiscard={jest.fn()}
         scanned={scanned}
       />
     </GestureHandlerRootView>

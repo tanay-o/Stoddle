@@ -759,3 +759,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A book with no cover on Open Library counts as tried**, so it never holds the page up. When nothing comes for 20 seconds, or the phone is offline, the reader can open the app anyway.
 - **Saying no to the lookup** skips the page. Covers still follow the app's own rule for missing covers.
 - **Older Windows files** are read as Windows-1252 when they aren't valid UTF-8. Other old encodings can't be told from it, so those files still need saving as UTF-8.
+
+## Back on every page (1.2, user's decisions 2026-12-23)
+
+- **Log reading's Cancel is now two buttons.** Cancel threw the session away, while Android's back and the swipe down kept it waiting. The Back arrow keeps it, like them. **Discard** throws it away, asks first, and shows only when something is typed or turned, a timer is on the book, or a session was brought back.
+- **The full-size cover has no arrow**, though F19 says every opened page: it is meant to show the cover alone. A tap, a swipe down, Android's back and a screen reader's escape close it.
+- **Setup has the arrow too**, on every page after Welcome except Done.
+- **The arrow has no pill or bubble behind it** in the book view and on Bloom, so it looks the same everywhere.
+- **Lend a book opened from the book view** is still a sheet on iPhone, with the stack header's arrow.

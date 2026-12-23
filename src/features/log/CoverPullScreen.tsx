@@ -10,7 +10,6 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -33,6 +32,7 @@ import type { PullChoice, Tier } from '../../domain/unlocks';
 import { useAppearance } from '../../stores/appearance';
 import { useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
+import { BackBar } from '../../ui/BackButton';
 import { Confetti } from '../../ui/Confetti';
 import { Foil } from '../../ui/Foil';
 import { haptics } from '../../ui/haptics';
@@ -219,7 +219,14 @@ export function CoverPullScreen({ route, navigation }: Props) {
 
   if (!book) return null;
   return (
-    <View style={styles.root} testID="cover-pull">
+    <View
+      style={styles.root}
+      testID="cover-pull"
+      onAccessibilityEscape={() => {
+        // The reveal plays to its end, as it does for everyone.
+        if (stage.kind !== 'reveal') navigation.goBack();
+      }}
+    >
       <Animated.View
         style={[StyleSheet.absoluteFill, styles.page, pageStyle]}
         pointerEvents="none"
@@ -299,15 +306,9 @@ export function CoverPullScreen({ route, navigation }: Props) {
       )}
 
       {stage.kind !== 'admire' && stage.kind !== 'reveal' && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          hitSlop={12}
-          onPress={() => navigation.goBack()}
-          style={[styles.close, { top: insets.top + spacing.sm }]}
-        >
-          <Text style={styles.closeText}>Close</Text>
-        </Pressable>
+        <View style={styles.bar} pointerEvents="box-none">
+          <BackBar top={insets.top} onPress={() => navigation.goBack()} />
+        </View>
       )}
       <Confetti
         burst={confetti.burst}
@@ -348,6 +349,5 @@ const useStyles = makeStyles((colors, type) => ({
     textAlign: 'center',
     paddingHorizontal: spacing.xl,
   },
-  close: { position: 'absolute', right: spacing.md },
-  closeText: { ...type.body, color: colors.buckram },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0 },
 }));

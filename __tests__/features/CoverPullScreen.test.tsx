@@ -265,3 +265,36 @@ test('an opening that throws goes back to the posters and says so', async () => 
     screen.getByText('Unable to open this cover. Try again.'),
   ).toBeTruthy();
 });
+
+const back = () => screen.queryByRole('button', { name: 'Back' });
+const escape = () =>
+  act(() => fireEvent(screen.getByTestId('cover-pull'), 'accessibilityEscape'));
+
+test('Back and escape leave while the posters wait to be chosen', async () => {
+  await renderPull();
+  expect(screen.queryByText('Close')).toBeNull();
+  await act(() => fireEvent.press(back()!));
+  expect(goBack).toHaveBeenCalledTimes(1);
+  await escape();
+  expect(goBack).toHaveBeenCalledTimes(2);
+});
+
+test('no way out while the cover is revealed; then escape keeps the current one', async () => {
+  unlockWith({
+    ok: true,
+    tier: 'legendary',
+    image: 'data:image/jpeg;base64,/9j/C',
+  });
+  await renderPull();
+  await pickFirst();
+  expect(screen.queryByTestId('cover-admire')).toBeNull();
+  expect(back()).toBeNull();
+  await escape();
+  expect(goBack).not.toHaveBeenCalled();
+  await wait(4000);
+  expect(screen.getByTestId('cover-admire')).toBeTruthy();
+  expect(back()).toBeNull();
+  await escape();
+  expect(goBack).toHaveBeenCalledTimes(1);
+  expect(editBook).not.toHaveBeenCalled();
+});

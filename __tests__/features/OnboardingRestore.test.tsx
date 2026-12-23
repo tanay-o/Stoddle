@@ -38,7 +38,8 @@ const plan = {
 
 const navigate = jest.fn();
 const replace = jest.fn();
-const navigation = { navigate, replace } as never;
+const goBack = jest.fn();
+const navigation = { navigate, replace, goBack } as never;
 const picked = pickImportText as jest.Mock;
 
 jest.mock('../../src/domain/exportData', () => ({
@@ -92,4 +93,23 @@ test('the theme step goes on to genres, or to permissions after a restore', asyn
   );
   await press('Continue');
   expect(navigate).toHaveBeenLastCalledWith('Permissions');
+});
+
+test('Back returns to Welcome, and waits while a file is read', async () => {
+  let done: (plan: object) => void = () => {};
+  picked.mockResolvedValue(EXPORT);
+  (planRestoreFrom as jest.Mock).mockReturnValue(
+    new Promise(resolve => {
+      done = resolve;
+    }),
+  );
+  await render(<RestoreScreen navigation={navigation} route={{} as never} />);
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  });
+  expect(goBack).toHaveBeenCalledTimes(1);
+  await press('Choose a file');
+  expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+  await act(async () => done({ ok: true, plan }));
+  expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
 });

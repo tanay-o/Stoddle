@@ -12,7 +12,6 @@ import type { ComponentRef } from 'react';
 import {
   Alert,
   Dimensions,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -61,12 +60,12 @@ import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { deviceLocale, deviceTimeZone } from '../../stores/stats';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { stackedButtons } from '../../ui/alerts';
+import { BackBar } from '../../ui/BackButton';
 import { BookCover } from '../../ui/BookCover';
 import { IconButton } from '../../ui/IconButton';
 import { OwnedBadge } from '../../ui/OwnedBadge';
 import {
   CheckIcon,
-  ChevronRightIcon,
   LendIcon,
   MoveIcon,
   PencilIcon,
@@ -96,11 +95,9 @@ import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import { duration, ease, motionTiming } from '../../ui/motion';
 import { meshErrorText } from '../meshErrorText';
 import {
-  coverShadow,
   makeStyles,
   sizes,
   spacing,
-  useColors,
 } from '../../ui/theme';
 import { Marquee } from '../../ui/Marquee';
 import { CoverGlow } from '../../ui/CoverGlow';
@@ -157,7 +154,6 @@ export function BookScreen({ route, navigation }: Props) {
   const { id } = route.params;
   const fromWindow = route.params.from ?? null;
   const styles = useStyles();
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   // The page runs under the floating dial and its gems: the tiles end above them.
@@ -805,7 +801,13 @@ export function BookScreen({ route, navigation }: Props) {
   }
 
   return (
-    <View ref={rootRef} style={styles.root} collapsable={false}>
+    <View
+      ref={rootRef}
+      style={styles.root}
+      collapsable={false}
+      testID="book-view"
+      onAccessibilityEscape={() => navigation.goBack()}
+    >
       <Animated.View
         style={[StyleSheet.absoluteFill, styles.page, pageStyle]}
         pointerEvents="none"
@@ -1016,20 +1018,9 @@ export function BookScreen({ route, navigation }: Props) {
       <Animated.View
         testID="book-back-bar"
         pointerEvents="box-none"
-        style={[styles.bar, { paddingTop: insets.top }, contentStyle]}
+        style={[styles.bar, contentStyle]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to Shelf"
-          hitSlop={10}
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        >
-          <View style={styles.flip}>
-            <ChevronRightIcon color={colors.buckram} size={sizes.rowIcon} />
-          </View>
-          <Text style={styles.backText}>Shelf</Text>
-        </Pressable>
+        <BackBar top={insets.top} onPress={() => navigation.goBack()} />
       </Animated.View>
 
       {flight && !flyerGone && (
@@ -1133,23 +1124,7 @@ const useStyles = makeStyles((colors, type) => ({
     top: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: spacing.sm,
   },
-  /** A pill of its own, so it reads over a cover or a line of text. */
-  back: {
-    ...coverShadow,
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    minHeight: sizes.minTap,
-    paddingLeft: spacing.sm,
-    paddingRight: spacing.md,
-    borderRadius: sizes.minTap / 2,
-    backgroundColor: colors.leaf,
-  },
-  flip: { transform: [{ scaleX: -1 }] },
-  backText: { ...type.body, color: colors.buckram },
-  pressed: { opacity: 0.6 },
   content: {
     padding: spacing.md,
     gap: spacing.lg,
