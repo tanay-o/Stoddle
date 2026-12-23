@@ -1,32 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A circle's painting filling its parent (0.11.1), placed on the circle's focus for this view
- * (`domain/paintingPlace`), never blurred. With `feather` it also lies under a wash of paper so text
- * over it reads, and fades into the paper at its sides and foot, so it never ends on a hard edge;
- * the top runs on under the status bar. The parent decides the size and clips nothing: the
+ * (`domain/paintingPlace`), never blurred. With `foot`, behind Reading now, it also lies under a wash
+ * of paper so text over it reads, runs crisp to both sides, and its foot is cut along the shelf's
+ * bend (1.2); the top runs on under the status bar. The parent decides the size and clips nothing: the
  * backdrop clips itself.
  */
 import React, { useState } from 'react';
 import { Image, StyleSheet, View, useColorScheme } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 
 import { coverRect } from '../domain/paintingPlace';
 import type { Focus } from '../domain/paintingPlace';
+import { bendPath } from '../domain/shelf';
 import { backgroundPicture, backgroundSize } from './circleBackgrounds';
 import { painting, useColors } from './theme';
 
 export function PaintingBackdrop({
   id,
   focus,
-  feather = false,
+  foot,
   style,
   testID,
 }: {
   /** The painting's number; nothing is drawn for one this version doesn't have. */
   id: number;
   focus: Focus;
-  feather?: boolean;
+  /** The bend that cuts its foot: how far its ends lie above the foot, and how far it dips. */
+  foot?: { rise: number; dip: number };
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
@@ -36,9 +38,8 @@ export function PaintingBackdrop({
   const picture = backgroundPicture(id);
   if (!picture) return null;
   const placed = coverRect(box, backgroundSize(id), focus);
-  const edge = Math.min(painting.feather, box.width / 4, box.height / 4);
   const wash = dark ? painting.wash.dark : painting.wash.light;
-  // The feather runs a little past the foot, clipped away: iOS drew a dark hairline where an
+  // The paper runs a little past the foot, clipped away: iOS drew a dark hairline where an
   // SVG ending on a fractional height met the image (seen on an iPhone).
   const tall = box.height + FOOT_BLEED;
   return (
@@ -69,50 +70,20 @@ export function PaintingBackdrop({
           accessibilityIgnoresInvertColors
         />
       ) : null}
-      {feather && box.width > 0 ? (
-        <Svg
-          testID="painting-feather"
-          width={box.width}
-          height={tall}
-          style={styles.feather}
-        >
-          <Defs>
-            <LinearGradient id="paintLeft" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor={colors.paper} stopOpacity={1} />
-              <Stop offset="1" stopColor={colors.paper} stopOpacity={0} />
-            </LinearGradient>
-            <LinearGradient id="paintRight" x1="1" y1="0" x2="0" y2="0">
-              <Stop offset="0" stopColor={colors.paper} stopOpacity={1} />
-              <Stop offset="1" stopColor={colors.paper} stopOpacity={0} />
-            </LinearGradient>
-            <LinearGradient id="paintFoot" x1="0" y1="1" x2="0" y2="0">
-              <Stop offset="0" stopColor={colors.paper} stopOpacity={1} />
-              <Stop offset="1" stopColor={colors.paper} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
+      {foot && box.width > 0 ? (
+        <Svg width={box.width} height={tall} style={styles.over}>
           <Rect
+            testID="painting-wash"
             width={box.width}
             height={tall}
             fill={colors.paper}
             fillOpacity={wash}
           />
-          <Rect width={edge} height={tall} fill="url(#paintLeft)" />
-          <Rect
-            x={box.width - edge}
-            width={edge}
-            height={tall}
-            fill="url(#paintRight)"
-          />
-          <Rect
-            y={box.height - edge * 2}
-            width={box.width}
-            height={edge * 2}
-            fill="url(#paintFoot)"
-          />
-          <Rect
-            y={box.height - 1}
-            width={box.width}
-            height={FOOT_BLEED + 1}
+          <Path
+            testID="painting-foot"
+            d={`${bendPath(box.width, box.height - foot.rise, foot.dip)} L ${
+              box.width
+            } ${tall} L 0 ${tall} Z`}
             fill={colors.paper}
           />
         </Svg>
@@ -121,11 +92,11 @@ export function PaintingBackdrop({
   );
 }
 
-/** How far, in points, the feather's paper runs on below the backdrop, where it is clipped. */
+/** How far, in points, the paper runs on below the backdrop, where it is clipped. */
 const FOOT_BLEED = 4;
 
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
-  feather: { position: 'absolute', left: 0, top: 0 },
+  over: { position: 'absolute', left: 0, top: 0 },
   image: { position: 'absolute' },
 });

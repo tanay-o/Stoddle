@@ -811,13 +811,12 @@ export const opacity = {
 
 /**
  * A circle's painting behind Reading now (0.11.1, at the user's request): sharp, not blurred,
- * under a wash of paper so the heading and lines over it read, and fading into the paper at its
- * sides and foot over `feather` points so it never ends on a hard edge. `wash` is the paper's
- * opacity over the painting in each theme.
+ * under a wash of paper so the heading and lines over it read. It runs crisp to both sides of the
+ * screen, and its foot is cut along the bend (1.2). `wash` is the paper's opacity over the painting
+ * in each theme.
  */
 export const painting = {
   wash: { light: 0.5, dark: 0.58 },
-  feather: 36,
   /** How tall the drag-to-place previews are in the background picker. */
   preview: { reading: 220, card: 96, chat: 120 },
 };
