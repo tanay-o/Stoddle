@@ -55,7 +55,7 @@ import { SettingsPage } from './SettingsPage';
 const DEMO_CONSENT = {
   title: allowTitle('look up the demo books online'),
   message:
-    'Their ISBNs, then their Open Library IDs, are sent to Open Library to get covers, details and editions. Nothing else is sent.',
+    'To get covers, details and editions, Stoddle sends Open Library their ISBNs, then the IDs Open Library has for them. Nothing else is sent.',
 };
 
 type Props = NativeStackScreenProps<MeParams, 'Settings'>;
@@ -90,7 +90,7 @@ const CATEGORIES: Category[][] = [
       Icon: PaletteIcon,
     },
     {
-      title: 'Haptics & Celebrations',
+      title: 'Haptics & celebrations',
       route: 'Feedback',
       Icon: VibrateIcon,
     },
@@ -103,13 +103,13 @@ const CATEGORIES: Category[][] = [
       Icon: LogIcon,
     },
     {
-      title: 'Privacy & Security',
+      title: 'Privacy & security',
       route: 'Privacy',
       Icon: ShieldIcon,
     },
     // Bluetooth, internet and every other access, and how sync is doing.
     {
-      title: 'Permissions & Sync',
+      title: 'Permissions & sync',
       route: 'Permissions',
       Icon: BluetoothIcon,
     },
@@ -119,9 +119,9 @@ const CATEGORIES: Category[][] = [
 ];
 
 const DEMO_ADDS =
-  'The demo adds circles, books with their reading, messages, people and sample notifications, so you can try every part of the app. Stoddle picks are books we love, as examples on your shelves.';
+  'The demo adds made-up circles, books, messages, people and notifications, so you can try everything. Stoddle picks are a few real books to start your shelf with.';
 const DEMO_REMOVES =
-  'Removing the demo takes away everything it added. Demo books you’ve used stay. So do Stoddle picks, which have their own button.';
+  "Removing the demo takes away what it added. Demo books you've used stay, and so do Stoddle picks, which have their own button.";
 
 export function SettingsScreen({ navigation }: Props) {
   const colors = useColors();
@@ -154,7 +154,7 @@ export function SettingsScreen({ navigation }: Props) {
     await addDemo({ lookups }).catch(error => {
       console.warn('[demo]', error);
       Alert.alert(
-        'Unable to Add the Demo',
+        "The demo didn't go in",
         useDemo.getState().phase === 'added'
           ? 'Only part of it was added. Remove it, then try again.'
           : 'Try again.',
@@ -166,14 +166,14 @@ export function SettingsScreen({ navigation }: Props) {
   const askToRemove = () =>
     ask({
       message:
-        'The demo’s circles, books, messages and people will be removed, with anything you wrote in its circles and conversations. Demo books you’ve used stay, without the made-up reading.',
+        "The demo's circles, books, messages and people will be deleted, with anything you wrote in its circles and chats. Demo books you've used stay, without the made-up reading.",
       action: {
-        title: 'Remove Demo',
+        title: 'Remove the demo',
         destructive: true,
         onPress: () => {
           removeDemo().catch(error => {
             console.warn('[demo]', error);
-            Alert.alert('Unable to Remove the Demo', 'Try again.', [
+            Alert.alert("The demo didn't come out", 'Try again.', [
               { text: 'OK' },
             ]);
           });
@@ -216,7 +216,7 @@ export function SettingsScreen({ navigation }: Props) {
 
       {searching ? (
         found.length === 0 ? (
-          <Text style={styles.none}>No Results</Text>
+          <Text style={styles.none}>Nothing found</Text>
         ) : (
           <Group>
             {found.map(e => (
@@ -304,7 +304,7 @@ export function SettingsScreen({ navigation }: Props) {
                 </View>
               ) : demo === 'added' ? (
                 <Row
-                  title="Remove all demo things"
+                  title="Remove the demo"
                   tone="danger"
                   centered
                   onPress={askToRemove}

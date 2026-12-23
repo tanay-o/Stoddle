@@ -85,7 +85,7 @@ export function Leaderboard({
       </Text>
       <SegmentedControl options={METRICS} value={metric} onChange={setMetric} />
       {rows.length === 0 ? (
-        <Text style={styles.footer}>Nobody is on the board yet.</Text>
+        <Text style={styles.footer}>Nobody is here yet.</Text>
       ) : (
         <View style={styles.card}>
           {rows.map((row, index) => {

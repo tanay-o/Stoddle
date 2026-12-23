@@ -86,7 +86,9 @@ test('the circle is a chat: its bar opens Circle info, and a switch picks the bo
   expect(screen.getByRole('tab', { name: 'Circle chat' })).toBeTruthy();
   expect(screen.getByLabelText('Message')).toBeTruthy();
   expect(
-    screen.getByText('No messages yet. Talk about Dune here.'),
+    screen.getByText(
+      'Nobody has said anything yet. What do you think of Dune so far?',
+    ),
   ).toBeTruthy();
 });
 

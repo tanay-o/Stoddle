@@ -88,8 +88,8 @@ export function EventDetailScreen({ navigation, route }: Props) {
     return (
       <EmptyState
         icon={EventsIcon}
-        title="This meetup isn't on this phone"
-        text="It may have moved or not synced yet. Stay near someone in the circle."
+        title="This meetup isn't on your phone"
+        text="It may have moved, or not reached your phone yet. It comes when you're near someone in the circle."
       />
     );
   }
@@ -137,10 +137,10 @@ export function EventDetailScreen({ navigation, route }: Props) {
 
   function confirmCancel() {
     ask({
-      message: `Everyone in ${circle.circleName} will see that it's cancelled.`,
-      cancelTitle: 'Keep Meetup',
+      message: `Everyone in ${circle.circleName} will see that it's off.`,
+      cancelTitle: 'Keep it',
       action: {
-        title: 'Cancel Meetup',
+        title: 'Cancel meetup',
         destructive: true,
         onPress: () => {
           run(() => store.cancelEvent(circleId, eventId), setCancelError);

@@ -35,7 +35,7 @@ export function ProfilesScreen({ navigation }: Props) {
     >
       <Group
         inset={insets.icon}
-        footer={`Up to ${MAX_PROFILES}. They all share this phone, so someone who sees two of them can tell they're you. The main profile can't be deleted.`}
+        footer={`You can have up to ${MAX_PROFILES}. They share this phone, so someone who sees two of them can tell they're both you. The main one can't be deleted.`}
       >
         {profiles.map((p, i) => (
           <Row

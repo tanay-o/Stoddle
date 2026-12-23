@@ -16,7 +16,7 @@ import { Group, Row } from '../../ui/Group';
 import { useConfirm } from '../../ui/useConfirm';
 import { circlesOfBook } from './bookCircles';
 
-const FAILED = "The two copies couldn't be merged. Both are still here.";
+const FAILED = "Joining the two copies didn't work. Both are still here.";
 
 const pagesOf = (book: LibraryBook) =>
   book.totalPages > 0 ? `${book.totalPages} pages` : 'no page count';
@@ -71,32 +71,32 @@ export function DoubledBook() {
     ask({
       title:
         a.totalPages === b.totalPages
-          ? 'Merge the two copies?'
+          ? 'Join the two copies?'
           : 'Are these the same book?',
       message: [
         a.totalPages === b.totalPages
           ? null
           : `“${a.title}” by ${a.author}: one copy has ${pagesOf(
               a,
-            )}, the other ${pagesOf(b)}. Merged, it has ${pages}.`,
-        'One book stays, with everything from both, ratings and reviews too. It can’t be undone.',
+            )}, the other ${pagesOf(b)}. Joined, it has ${pages}.`,
+        "One book stays, with everything from both, ratings and reviews too. This can't be undone.",
         names.length > 0
-          ? `The sessions from both go to ${names.join(
+          ? `${names.join(
               ' and ',
-            )}, without your notes.`
+            )} will see the sessions from both, without your notes.`
           : null,
       ]
         .filter(Boolean)
         .join('\n\n'),
       action: {
-        title: 'Merge',
+        title: 'Join',
         onPress: () => {
           merge().catch(() => {});
         },
       },
       more: [
         {
-          title: 'Keep Both',
+          title: 'Keep both',
           onPress: () => {
             useDoubles
               .getState()
@@ -113,7 +113,7 @@ export function DoubledBook() {
       <Group footer={failed ? FAILED : null} footerTone="danger">
         <Row
           title={`“${a.title}” is on your shelf twice`}
-          subtitle={busy ? 'Merging…' : 'Merge the two copies'}
+          subtitle={busy ? 'Joining…' : 'Join the two copies'}
           chevron
           onPress={busy ? undefined : open}
         />

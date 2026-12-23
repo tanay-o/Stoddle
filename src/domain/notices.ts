@@ -116,7 +116,7 @@ function friendNotices(facts: NoticeFacts): Notice[] {
         id: `friend-ask:${f.address}`,
         kind: 'friend_request',
         title: name,
-        line: 'Wants to be friends',
+        line: 'Would like to be friends',
         at: f.since || null,
         actionable: true,
         people: true,
@@ -127,7 +127,7 @@ function friendNotices(facts: NoticeFacts): Notice[] {
         id: `friend-review:${f.address}:${f.lastReviewed}`,
         kind: 'friend_review',
         title: name,
-        line: 'Time to review this friendship',
+        line: 'Still reading together? Keep or let go',
         at: null,
         actionable: true,
         people: true,
@@ -138,7 +138,7 @@ function friendNotices(facts: NoticeFacts): Notice[] {
         id: `friend-new:${f.address}:${f.since}`,
         kind: 'friend_new',
         title: name,
-        line: 'You are friends now',
+        line: "You're friends now",
         at: f.since,
         actionable: false,
         people: true,
@@ -168,7 +168,7 @@ function circleNotices(facts: NoticeFacts): Notice[] {
         id: `join:${r.from}:${r.circleId}`,
         kind: 'join_request',
         title: r.name || facts.nameOf(r.from),
-        line: `Asks to join ${r.circleName}`,
+        line: `Would like to join ${r.circleName}`,
         at: null,
         actionable: true,
         people: true,
@@ -244,7 +244,7 @@ function bloomNotices(facts: NoticeFacts): Notice[] {
     .map(r => ({
       id: `unlock:${r.key}`,
       kind: 'unlock' as const,
-      title: 'Cover unlocked',
+      title: 'New cover opened',
       line: `${-r.amount} Bloom`,
       at: r.createdAt,
       actionable: false,
@@ -284,7 +284,11 @@ function loanNotices(facts: NoticeFacts): Notice[] {
     const base = {
       title: loan.peer.name || facts.nameOf(address),
       people: true,
-      ref: { type: 'conversation' as const, kind: 'direct' as const, id: address },
+      ref: {
+        type: 'conversation' as const,
+        kind: 'direct' as const,
+        id: address,
+      },
     };
     const book = loan.edition.title;
     if (loan.role === 'borrower' && loan.state === 'offered')
@@ -292,7 +296,7 @@ function loanNotices(facts: NoticeFacts): Notice[] {
         ...base,
         id: `loan-offer:${loan.id}`,
         kind: 'loan_offer',
-        line: `Wants to lend you ${book}`,
+        line: `Would like to lend you ${book}`,
         at: loan.createdAt,
         actionable: true,
       });
@@ -310,7 +314,7 @@ function loanNotices(facts: NoticeFacts): Notice[] {
         ...base,
         id: `loan-accepted:${loan.id}`,
         kind: 'loan_accepted',
-        line: `Took ${book}`,
+        line: `Has your copy of ${book}`,
         at: loan.createdAt,
         actionable: false,
       });

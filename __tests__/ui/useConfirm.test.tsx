@@ -22,8 +22,9 @@ function Asker({ confirmation }: { confirmation: Confirmation }) {
 }
 
 const leave = (onPress: () => void, over: Partial<Confirmation> = {}) => ({
-  message: "You'll stop syncing with this circle.",
-  action: { title: 'Leave Circle', destructive: true, onPress },
+  message:
+    "You won't get this circle's news any more. What you shared stays with them.",
+  action: { title: 'Leave circle', destructive: true, onPress },
   ...over,
 });
 
@@ -35,17 +36,21 @@ async function open(confirmation: Confirmation) {
 test('asking shows the message, the action and Cancel', async () => {
   await open(leave(jest.fn(), { title: 'Leave?' }));
   expect(screen.getByText('Leave?')).toBeTruthy();
-  expect(screen.getByText("You'll stop syncing with this circle.")).toBeTruthy();
-  expect(screen.getByText('Leave Circle')).toBeTruthy();
+  expect(
+    screen.getByText(
+      "You won't get this circle's news any more. What you shared stays with them.",
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('Leave circle')).toBeTruthy();
   expect(screen.getByText('Cancel')).toBeTruthy();
 });
 
 test('the action runs once and closes the sheet', async () => {
   const run = jest.fn();
   await open(leave(run));
-  await act(() => fireEvent.press(screen.getByText('Leave Circle')));
+  await act(() => fireEvent.press(screen.getByText('Leave circle')));
   expect(run).toHaveBeenCalledTimes(1);
-  expect(screen.queryByText('Leave Circle')).toBeNull();
+  expect(screen.queryByText('Leave circle')).toBeNull();
 });
 
 test('Cancel runs nothing', async () => {
@@ -53,7 +58,7 @@ test('Cancel runs nothing', async () => {
   await open(leave(run));
   await act(() => fireEvent.press(screen.getByText('Cancel')));
   expect(run).not.toHaveBeenCalled();
-  expect(screen.queryByText('Leave Circle')).toBeNull();
+  expect(screen.queryByText('Leave circle')).toBeNull();
 });
 
 test('a tap outside runs nothing', async () => {
@@ -61,11 +66,11 @@ test('a tap outside runs nothing', async () => {
   await open(leave(run));
   await act(() => fireEvent.press(screen.getByLabelText('Close')));
   expect(run).not.toHaveBeenCalled();
-  expect(screen.queryByText('Leave Circle')).toBeNull();
+  expect(screen.queryByText('Leave circle')).toBeNull();
 });
 
 test('the way back can be named', async () => {
-  await open(leave(jest.fn(), { cancelTitle: 'Keep Meetup' }));
-  expect(screen.getByText('Keep Meetup')).toBeTruthy();
+  await open(leave(jest.fn(), { cancelTitle: 'Keep it' }));
+  expect(screen.getByText('Keep it')).toBeTruthy();
   expect(screen.queryByText('Cancel')).toBeNull();
 });

@@ -13,9 +13,9 @@ const warn = (error: unknown) => console.warn('[reset]', error);
 
 const RESET_SETTINGS: Confirmation = {
   message:
-    'Appearance, haptics, celebrations, the dial, the opening tab and notification choices go back to how a new phone has them. Internet lookups ask each time, Visible nearby turns off and Remember people nearby turns on. Your books, circles, messages and profiles stay.',
+    'Appearance, haptics, celebrations, the dial, the opening tab and notifications go back to how they came. Internet lookups ask each time again, Visible nearby turns off and Remember people nearby turns on. Your books, circles, messages and profiles stay.',
   action: {
-    title: 'Reset Settings',
+    title: 'Reset settings',
     destructive: true,
     onPress: () => {
       resetSettings().catch(warn);
@@ -25,9 +25,9 @@ const RESET_SETTINGS: Confirmation = {
 
 const RESET_PHONE: Confirmation = {
   message:
-    "Every circle and message on this phone will be deleted, and it gets a new address. You can't undo this.",
+    "Everything in Stoddle on this phone will be deleted: your books, sessions, notes, profiles, circles and messages. You can't undo this. To keep your reading, use Export your data first.",
   action: {
-    title: 'Reset Phone',
+    title: 'Delete everything',
     destructive: true,
     onPress: () => {
       useIdentity.getState().reset().catch(warn);
@@ -39,7 +39,7 @@ export function ResetScreen() {
   const { ask, sheet } = useConfirm();
   return (
     <SettingsPage>
-      <Group footer="Puts your settings back to their defaults. Nothing you've read or written is deleted.">
+      <Group footer="Puts your settings back to how they came. Nothing you've read or written is deleted.">
         <Row
           title="Reset settings"
           tone="danger"
@@ -47,7 +47,7 @@ export function ResetScreen() {
           onPress={() => ask(RESET_SETTINGS)}
         />
       </Group>
-      <Group footer="Deletes every circle and message on this phone and gives it a new address.">
+      <Group footer="Deletes everything in Stoddle on this phone: books, sessions, notes, profiles, circles and messages.">
         <Row
           title="Reset this phone"
           tone="danger"

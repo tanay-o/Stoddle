@@ -65,7 +65,7 @@ test('lists every walkthrough with a tick for seen ones', async () => {
 test('Start walkthrough replays basics and goes to Log', async () => {
   await show();
   await act(async () => {
-    fireEvent.press(screen.getByRole('button', { name: 'Start walkthrough' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Show me around' }));
   });
   expect(useWalkthroughs.getState()).toMatchObject({
     active: 'basics',

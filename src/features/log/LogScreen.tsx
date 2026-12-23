@@ -246,12 +246,12 @@ export function LogScreen({ route, navigation }: Props) {
     return (
       <EmptyState
         icon={LogIcon}
-        title="Your library is empty"
-        text="Scan the book you're reading now, bring your library from another app, or start with books picked for you."
+        title="Nothing on your shelf yet"
+        text="Scan the book you're reading, bring your books from another app, or start with a few of ours."
       >
         <Button title="Scan your first book" onPress={scanBook} />
         <Button
-          title="Import a library"
+          title="Import your books"
           variant="plain"
           onPress={() => navigation.navigate('Import')}
         />
@@ -262,7 +262,7 @@ export function LogScreen({ route, navigation }: Props) {
           hitSlop={spacing.sm}
           style={styles.typeIt}
         >
-          <Text style={styles.typeItText}>Or type a book in</Text>
+          <Text style={styles.typeItText}>Or type one in</Text>
         </Pressable>
         {sheet}
       </EmptyState>

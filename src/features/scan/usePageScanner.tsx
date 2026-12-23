@@ -35,10 +35,10 @@ export function usePageScanner(): {
       return;
     }
     ask({
-      title: 'Do You Have This Book?',
-      message: 'You can scan pages of a book you own or are borrowing.',
+      title: 'Do you have this book?',
+      message: 'You can scan pages of a book you own or have borrowed.',
       action: {
-        title: 'Mark as Owned',
+        title: 'Mark as owned',
         onPress: () => {
           useLibrary
             .getState()

@@ -77,10 +77,21 @@ jest.mock('@offline-protocol/mesh-sdk', () => ({
     flushAll = jest.fn(async () => {});
     probeDocs = new Map<string, string>();
     createDoc = jest.fn(async () => {});
-    mapSet = jest.fn(async (_s: string, doc: string, _c: string, _k: string, v: { value: string }) => {
-      this.probeDocs.set(doc, v.value);
-    });
-    mapGet = jest.fn(async (_s: string, doc: string) => ({ kind: 'text', value: this.probeDocs.get(doc) }));
+    mapSet = jest.fn(
+      async (
+        _s: string,
+        doc: string,
+        _c: string,
+        _k: string,
+        v: { value: string },
+      ) => {
+        this.probeDocs.set(doc, v.value);
+      },
+    );
+    mapGet = jest.fn(async (_s: string, doc: string) => ({
+      kind: 'text',
+      value: this.probeDocs.get(doc),
+    }));
     deleteDoc = jest.fn(async (_s: string, doc: string) => {
       this.probeDocs.delete(doc);
     });
@@ -139,7 +150,9 @@ describe('startup', () => {
     await expect(service.start()).resolves.toBe('off1me');
 
     const first = (entry: string) => mockLog.indexOf(entry);
-    const lastListener = mockLog.map(e => e.startsWith('on:')).lastIndexOf(true);
+    const lastListener = mockLog
+      .map(e => e.startsWith('on:'))
+      .lastIndexOf(true);
     expect(first('new')).toBe(0);
     expect(lastListener).toBeLessThan(first('interest:circle1'));
     expect(first('interest:circle2')).toBeLessThan(first('start'));
@@ -152,9 +165,16 @@ describe('startup', () => {
     const { service } = build();
     await service.start();
     const newAt = mockLog.indexOf('new');
-    const listeners = mockLog.slice(newAt + 1).findIndex(e => !e.startsWith('on:'));
+    const listeners = mockLog
+      .slice(newAt + 1)
+      .findIndex(e => !e.startsWith('on:'));
     expect(listeners).toBeGreaterThan(15);
-    for (const type of ['group_message_received', 'message_received', 'data_changed', 'neighbor_discovered']) {
+    for (const type of [
+      'group_message_received',
+      'message_received',
+      'data_changed',
+      'neighbor_discovered',
+    ]) {
       expect(latest().handlers.has(type)).toBe(true);
     }
   });
@@ -179,9 +199,23 @@ describe('startup', () => {
     const seen: unknown[] = [];
     service.on('chat_status', e => seen.push(e));
     const report = latest().handlers.get('group_message_delivery_report')!;
-    report({ group_id: 'c1', message_id: 'm1', delivered: [], pushed: ['off1a'], missed_reissued: [] });
-    report({ group_id: 'c1', message_id: 'm1', delivered: ['off1a'], pushed: [], missed_reissued: [] });
-    expect(seen).toEqual([{ type: 'chat_status', messageId: 'm1', status: 'delivered' }]);
+    report({
+      group_id: 'c1',
+      message_id: 'm1',
+      delivered: [],
+      pushed: ['off1a'],
+      missed_reissued: [],
+    });
+    report({
+      group_id: 'c1',
+      message_id: 'm1',
+      delivered: ['off1a'],
+      pushed: [],
+      missed_reissued: [],
+    });
+    expect(seen).toEqual([
+      { type: 'chat_status', messageId: 'm1', status: 'delivered' },
+    ]);
   });
 
   test('reports a circle doc near or past the size cap', async () => {
@@ -215,7 +249,11 @@ describe('startup', () => {
     expect(latest().config).toMatchObject({
       appLabel: 'com.dankat.stoddle',
       profile: 'default',
-      transports: { ble: { enabled: true }, internet: { enabled: false }, nostr: { enabled: false } },
+      transports: {
+        ble: { enabled: true },
+        internet: { enabled: false },
+        nostr: { enabled: false },
+      },
       dors: { preferOnline: false },
       data: { enabled: true },
     });
@@ -227,9 +265,10 @@ describe('startup', () => {
     await service.start();
     expect(latest().config.androidNotification).toEqual({
       title: 'Stoddle',
-      text: 'Keeping your circles in sync nearby',
+      text: 'Listening for your circles nearby',
       channelName: 'Nearby sync',
-      channelDescription: 'Shows while Stoddle keeps your circles in sync nearby',
+      channelDescription:
+        "Shows while Stoddle listens for your circles' phones nearby",
       stopActionLabel: 'Stop',
     });
   });
@@ -237,7 +276,9 @@ describe('startup', () => {
   test('never builds the protocol when Bluetooth is denied', async () => {
     permission.mockResolvedValue('blocked');
     const { service } = build();
-    await expect(service.start()).rejects.toMatchObject({ code: 'BLUETOOTH_DENIED' });
+    await expect(service.start()).rejects.toMatchObject({
+      code: 'BLUETOOTH_DENIED',
+    });
     expect(mockProtocols).toHaveLength(0);
   });
 
@@ -251,9 +292,12 @@ describe('startup', () => {
 describe('health', () => {
   function appStateHandler() {
     const spy = AppState.addEventListener as jest.Mock;
-    return spy.mock.calls[spy.mock.calls.length - 1][1] as (status: string) => void;
+    return spy.mock.calls[spy.mock.calls.length - 1][1] as (
+      status: string,
+    ) => void;
   }
-  const settle = () => new Promise<void>(resolve => setImmediate(() => resolve()));
+  const settle = () =>
+    new Promise<void>(resolve => setImmediate(() => resolve()));
 
   test('coming back leaves restarting to the app: the service builds nothing new', async () => {
     const { service } = build();
@@ -281,7 +325,9 @@ describe('health', () => {
     await service.start();
     (latest() as any).isBluetoothEnabled.mockResolvedValue(false);
     await expect(service.bluetoothOn()).resolves.toBe(false);
-    (latest() as any).isBluetoothEnabled.mockRejectedValue(new Error('Protocol not initialized'));
+    (latest() as any).isBluetoothEnabled.mockRejectedValue(
+      new Error('Protocol not initialized'),
+    );
     await expect(service.bluetoothOn()).resolves.toBeNull();
   });
 
@@ -291,9 +337,21 @@ describe('health', () => {
     const changed = jest.fn();
     service.on('bluetooth_changed', changed);
     const diagnostic = latest().handlers.get('diagnostic')!;
-    diagnostic({ type: 'diagnostic', level: 'info', message: 'Central manager state changed' });
-    diagnostic({ type: 'diagnostic', level: 'warning', message: 'Bluetooth is powered off or resetting' });
-    diagnostic({ type: 'diagnostic', level: 'info', message: 'Fragment fallback used' });
+    diagnostic({
+      type: 'diagnostic',
+      level: 'info',
+      message: 'Central manager state changed',
+    });
+    diagnostic({
+      type: 'diagnostic',
+      level: 'warning',
+      message: 'Bluetooth is powered off or resetting',
+    });
+    diagnostic({
+      type: 'diagnostic',
+      level: 'info',
+      message: 'Fragment fallback used',
+    });
     expect(changed).toHaveBeenCalledTimes(2);
   });
 
@@ -317,7 +375,9 @@ describe('health', () => {
     test("falls back to Android's own request, then its Bluetooth page", async () => {
       const { service } = build();
       await service.start();
-      (latest() as any).requestEnableBluetooth.mockRejectedValue(new Error('No activity'));
+      (latest() as any).requestEnableBluetooth.mockRejectedValue(
+        new Error('No activity'),
+      );
       send.mockRejectedValueOnce(new Error('No handler'));
       await service.turnOnBluetooth();
       expect(send.mock.calls.map(call => call[0])).toEqual([
@@ -370,7 +430,9 @@ describe('direct messages', () => {
   test('sends one message to the peer through the SDK and returns its id', async () => {
     const { service } = build();
     await service.start();
-    await expect(service.sendDirect('off1peer', 'hello', 'm0')).resolves.toBe('sdk-direct-1');
+    await expect(service.sendDirect('off1peer', 'hello', 'm0')).resolves.toBe(
+      'sdk-direct-1',
+    );
     expect((latest() as any).sendMessage).toHaveBeenCalledWith({
       recipient: 'off1peer',
       content: 'hello',
@@ -384,7 +446,9 @@ describe('direct messages', () => {
     await service.start();
     await service.sendDirect('off1peer', 'a', undefined, 'high');
     await service.sendDirect('off1peer', 'b', undefined, 'low');
-    const calls = (latest() as any).sendMessage.mock.calls.map((c: any[]) => c[0].priority);
+    const calls = (latest() as any).sendMessage.mock.calls.map(
+      (c: any[]) => c[0].priority,
+    );
     expect(calls).toEqual([2, 0]);
   });
 
@@ -402,7 +466,9 @@ describe('direct messages', () => {
       replyTo: 'm0',
       ts: 1700000000000,
     });
-    expect(mockLog.indexOf('save-direct')).toBeLessThan(mockLog.indexOf('emit'));
+    expect(mockLog.indexOf('save-direct')).toBeLessThan(
+      mockLog.indexOf('emit'),
+    );
   });
 
   test('handles incoming messages one at a time, in arrival order', async () => {
@@ -420,8 +486,14 @@ describe('direct messages', () => {
       order.push(`start ${d.messageId}`);
       return true;
     });
-    latest().handlers.get('message_received')!({ ...inbound, message_id: 'yes' });
-    latest().handlers.get('message_received')!({ ...inbound, message_id: 'offer' });
+    latest().handlers.get('message_received')!({
+      ...inbound,
+      message_id: 'yes',
+    });
+    latest().handlers.get('message_received')!({
+      ...inbound,
+      message_id: 'offer',
+    });
     await new Promise<void>(resolve => setImmediate(() => resolve()));
     expect(order).toEqual(['start yes']);
     release();
@@ -434,9 +506,23 @@ describe('direct messages', () => {
     await service.start();
     const seen: unknown[] = [];
     service.on('chat_status', e => seen.push(e.status));
-    latest().handlers.get('message_deferred')!({ message_id: 'm', recipient: 'p', reason: 'no_route', retry_count: 1 });
-    latest().handlers.get('message_retrying')!({ message_id: 'm', recipient: 'p', retry_count: 2, next_retry_at: 1 });
-    latest().handlers.get('message_undeliverable')!({ message_id: 'm', recipient: 'p', reason: 'expired' });
+    latest().handlers.get('message_deferred')!({
+      message_id: 'm',
+      recipient: 'p',
+      reason: 'no_route',
+      retry_count: 1,
+    });
+    latest().handlers.get('message_retrying')!({
+      message_id: 'm',
+      recipient: 'p',
+      retry_count: 2,
+      next_retry_at: 1,
+    });
+    latest().handlers.get('message_undeliverable')!({
+      message_id: 'm',
+      recipient: 'p',
+      reason: 'expired',
+    });
     expect(seen).toEqual(['waiting', 'waiting', 'failed']);
   });
 
@@ -503,11 +589,26 @@ describe('flush throttle', () => {
 test('answers every attachment request: the bytes it holds, or a decline', async () => {
   const { service } = build();
   await service.start();
-  service.setAttachmentSource(async (_circle, hash) => (hash === 'h1' ? '/9j/A' : null));
-  latest().handlers.get('data_attachment_requested')!({ space_id: 's', peer_id: 'p', hash: 'h1' });
-  latest().handlers.get('data_attachment_requested')!({ space_id: 's', peer_id: 'p', hash: 'h2' });
+  service.setAttachmentSource(async (_circle, hash) =>
+    hash === 'h1' ? '/9j/A' : null,
+  );
+  latest().handlers.get('data_attachment_requested')!({
+    space_id: 's',
+    peer_id: 'p',
+    hash: 'h1',
+  });
+  latest().handlers.get('data_attachment_requested')!({
+    space_id: 's',
+    peer_id: 'p',
+    hash: 'h2',
+  });
   await new Promise<void>(r => setImmediate(r));
-  expect(latestStore().provideAttachment).toHaveBeenCalledWith('s', 'p', 'h1', '/9j/A');
+  expect(latestStore().provideAttachment).toHaveBeenCalledWith(
+    's',
+    'p',
+    'h1',
+    '/9j/A',
+  );
   expect(latestStore().declineAttachment).toHaveBeenCalledWith('s', 'p', 'h2');
 });
 
@@ -517,22 +618,59 @@ test('reports received bytes only when they hash to what was asked for', async (
   const got: unknown[] = [];
   service.on('attachment_received', e => got.push(e));
   service.on('attachment_unavailable', e => got.push(e));
-  latest().handlers.get('data_attachment_received')!({ space_id: 's', peer_id: 'p', hash: 'hash-of-/9j/A', data: '/9j/A' });
-  latest().handlers.get('data_attachment_received')!({ space_id: 's', peer_id: 'p', hash: 'other', data: '/9j/A' });
-  latest().handlers.get('data_attachment_unavailable')!({ space_id: 's', peer_id: 'q', hash: 'h', reason: 'declined' });
+  latest().handlers.get('data_attachment_received')!({
+    space_id: 's',
+    peer_id: 'p',
+    hash: 'hash-of-/9j/A',
+    data: '/9j/A',
+  });
+  latest().handlers.get('data_attachment_received')!({
+    space_id: 's',
+    peer_id: 'p',
+    hash: 'other',
+    data: '/9j/A',
+  });
+  latest().handlers.get('data_attachment_unavailable')!({
+    space_id: 's',
+    peer_id: 'q',
+    hash: 'h',
+    reason: 'declined',
+  });
   await new Promise<void>(r => setImmediate(r));
   expect(got).toEqual([
-    { type: 'attachment_unavailable', circle: 's', from: 'q', hash: 'h', reason: 'declined' },
-    { type: 'attachment_received', circle: 's', from: 'p', hash: 'hash-of-/9j/A', base64: '/9j/A' },
-    { type: 'attachment_unavailable', circle: 's', from: 'p', hash: 'other', reason: 'hash mismatch' },
+    {
+      type: 'attachment_unavailable',
+      circle: 's',
+      from: 'q',
+      hash: 'h',
+      reason: 'declined',
+    },
+    {
+      type: 'attachment_received',
+      circle: 's',
+      from: 'p',
+      hash: 'hash-of-/9j/A',
+      base64: '/9j/A',
+    },
+    {
+      type: 'attachment_unavailable',
+      circle: 's',
+      from: 'p',
+      hash: 'other',
+      reason: 'hash mismatch',
+    },
   ]);
 });
 
 test('refuses an invite at 50 members', async () => {
   const { service } = build();
   await service.start();
-  latest().meshGetGroupInfo.mockResolvedValue({ memberIds: new Array(50).fill('x') });
-  await expect(service.invite('circle1', 'off1peer')).rejects.toMatchObject({ code: 'CIRCLE_FULL' });
+  latest().meshGetGroupInfo.mockResolvedValue({
+    memberIds: new Array(50).fill('x'),
+  });
+  await expect(service.invite('circle1', 'off1peer')).rejects.toMatchObject({
+    code: 'CIRCLE_FULL',
+  });
   expect(latest().meshInviteToGroup).not.toHaveBeenCalled();
 });
 
@@ -564,8 +702,12 @@ describe('document name probe', () => {
   test('can run twice: it creates the doc first and evicts it rather than removing the space', async () => {
     const { service } = build();
     await service.start();
-    await expect(service.probeDocName('p.off1me')).resolves.toEqual({ ok: true });
-    await expect(service.probeDocName('p.off1me')).resolves.toEqual({ ok: true });
+    await expect(service.probeDocName('p.off1me')).resolves.toEqual({
+      ok: true,
+    });
+    await expect(service.probeDocName('p.off1me')).resolves.toEqual({
+      ok: true,
+    });
     const store = latestStore();
     expect(store.createDoc).toHaveBeenCalledTimes(2);
     expect(store.deleteDoc).toHaveBeenCalledTimes(2);
@@ -580,7 +722,9 @@ describe('privacy', () => {
     const config = latest().config;
     expect(config.transports.internet.enabled).toBe(false);
     expect(config.transports.nostr.enabled).toBe(false);
-    expect((latest() as unknown as { enableTelemetry: jest.Mock }).enableTelemetry).not.toHaveBeenCalled();
+    expect(
+      (latest() as unknown as { enableTelemetry: jest.Mock }).enableTelemetry,
+    ).not.toHaveBeenCalled();
   });
 });
 
@@ -600,13 +744,45 @@ describe('files (lending)', () => {
     service.on('file_progress', e => seen.push(e));
     service.on('file_received', e => seen.push(e));
     service.on('file_receive_failed', e => seen.push(e));
-    latest().handlers.get('file_progress')!({ type: 'file_progress', file_id: 'file-1', chunks_sent: 1, total_chunks: 2, percentage: 50 });
-    latest().handlers.get('file_received')!({ type: 'file_received', file_id: 'f2', file_name: 'L1.jpg', file_size: 3, sender: 'off1peer', content_type: 'image/jpeg', file_data: 'QUJD' });
-    latest().handlers.get('file_receive_failed')!({ type: 'file_receive_failed', file_id: 'f3', file_name: 'L1.jpg', sender: 'off1peer', reason: 'timeout' });
+    latest().handlers.get('file_progress')!({
+      type: 'file_progress',
+      file_id: 'file-1',
+      chunks_sent: 1,
+      total_chunks: 2,
+      percentage: 50,
+    });
+    latest().handlers.get('file_received')!({
+      type: 'file_received',
+      file_id: 'f2',
+      file_name: 'L1.jpg',
+      file_size: 3,
+      sender: 'off1peer',
+      content_type: 'image/jpeg',
+      file_data: 'QUJD',
+    });
+    latest().handlers.get('file_receive_failed')!({
+      type: 'file_receive_failed',
+      file_id: 'f3',
+      file_name: 'L1.jpg',
+      sender: 'off1peer',
+      reason: 'timeout',
+    });
     expect(seen).toEqual([
       { type: 'file_progress', fileId: 'file-1', percentage: 50 },
-      { type: 'file_received', fileId: 'f2', sender: 'off1peer', fileName: 'L1.jpg', base64: 'QUJD' },
-      { type: 'file_receive_failed', fileId: 'f3', sender: 'off1peer', fileName: 'L1.jpg', reason: 'timeout' },
+      {
+        type: 'file_received',
+        fileId: 'f2',
+        sender: 'off1peer',
+        fileName: 'L1.jpg',
+        base64: 'QUJD',
+      },
+      {
+        type: 'file_receive_failed',
+        fileId: 'f3',
+        sender: 'off1peer',
+        fileName: 'L1.jpg',
+        reason: 'timeout',
+      },
     ]);
   });
 });

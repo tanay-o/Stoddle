@@ -195,7 +195,7 @@ function Root() {
       handoff={phase === 'onboarding'}
       message={
         phase === 'failed'
-          ? 'Unable to open storage. Restart Stoddle to try again.'
+          ? "Stoddle couldn't open your books. Close it and open it again."
           : null
       }
     >

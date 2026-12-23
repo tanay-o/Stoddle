@@ -165,8 +165,8 @@ export function DirectChatScreen({ route, navigation }: Props) {
               <Text style={styles.introName}>{name}</Text>
               <Text style={styles.introText}>
                 {near
-                  ? 'Nearby now. Your messages reach them over Bluetooth, encrypted end to end.'
-                  : 'Messages wait on this phone and go when you are near each other again.'}
+                  ? "They're nearby. Your messages go straight to their phone, and only the two of you can read them."
+                  : "They're not nearby. What you write waits on your phone and goes when you're near each other again."}
               </Text>
             </View>
           ) : undefined

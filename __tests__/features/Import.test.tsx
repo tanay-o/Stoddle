@@ -102,7 +102,7 @@ test.each(IMPORT_SOURCES.map(source => [source.name, source] as const))(
     });
     expect(screen.getByText('Get your file')).toBeTruthy();
     expect(screen.getByText('Bring it into Stoddle')).toBeTruthy();
-    expect(screen.getByText('What comes across')).toBeTruthy();
+    expect(screen.getByText('What comes with it')).toBeTruthy();
     // The numbers run on from one group to the next, and no asterisk is left in the text.
     const steps = source.get.length + source.bring.length;
     for (let i = 1; i <= steps; i++)
@@ -122,7 +122,7 @@ test('previews by pile, leaves what is already here, then imports the rest', asy
   await press('Choose files');
   expect(screen.getByText('From StoryGraph')).toBeTruthy();
   expect(
-    screen.getByText('1 book is already in your library and stays as it is.'),
+    screen.getByText('1 book is already on your shelf and stays as it is.'),
   ).toBeTruthy();
   await press('Import 2 books');
   // The whole file goes to the store, which plans it again against the library as it is then.
@@ -155,7 +155,7 @@ test('books already here that the file knows more about are filled in, and the p
   await press('Choose files');
   expect(
     screen.getByText(
-      "2 books are already in your library. 1 gets what it's missing: author, ISBN, rating and reading dates. Nothing you have is changed.",
+      "2 books are already on your shelf. 1 gets what it's missing: author, ISBN, rating and reading dates. Nothing you have changes.",
     ),
   ).toBeTruthy();
   await press('Import 1 book');
@@ -201,7 +201,7 @@ test('a file with no books, or one Stoddle can’t read, says so; a cancelled pi
   picked.mockResolvedValueOnce(file('Name,Email\nA,b'));
   await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
-  expect(screen.getByText('No books found in that file.')).toBeTruthy();
+  expect(screen.getByText('There are no books in that file.')).toBeTruthy();
   picked.mockResolvedValueOnce([{ name: 'a.pdf', unreadable: true }]);
   await press('Choose files');
   expect(screen.getByText(/can't read this kind of file/)).toBeTruthy();
@@ -229,7 +229,7 @@ test('after an import, covers and page counts start by themselves, once asked', 
   await importThem();
   expect(alert.mock.calls[0][1]).toBe(detailsConsent(1).message);
   expect(begin).not.toHaveBeenCalled();
-  await answer('Allow Once');
+  await answer('Allow once');
   expect(begin).toHaveBeenCalledWith(true);
 });
 
@@ -366,7 +366,7 @@ test('with a profile to restore, asks which is main and plans again on a change'
   expect(screen.getByText('Main profile')).toBeTruthy();
   expect(screen.getByLabelText('Personal · Ana, On this phone')).toBeTruthy();
   expect(screen.getByLabelText('Ana, From the file, selected')).toBeTruthy();
-  expect(screen.getByText(/it can't be deleted/)).toBeTruthy();
+  expect(screen.getByText(/the main one can't be deleted/)).toBeTruthy();
   await act(async () => {
     fireEvent.press(screen.getByLabelText('Personal · Ana, On this phone'));
   });
@@ -417,7 +417,9 @@ test('several files are merged; a Stoddle export must come on its own', async ()
   ]);
   await render(<ImportScreen onPaste={onPaste} />);
   await press('Choose files');
-  expect(screen.getByText('Choose a Stoddle export on its own.')).toBeTruthy();
+  expect(
+    screen.getByText('Choose a Stoddle export by itself, without other files.'),
+  ).toBeTruthy();
 });
 
 test('books with only an ISBN: the button also gets their titles', async () => {

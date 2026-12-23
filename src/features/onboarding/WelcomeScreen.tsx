@@ -139,7 +139,7 @@ export function WelcomeScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('Name')}
           />
           <Button
-            title="Restore from an export"
+            title="I have a Stoddle export"
             variant="plain"
             onPress={() => navigation.navigate('Restore')}
           />
@@ -167,7 +167,8 @@ export function WelcomeScreen({ navigation }: Props) {
       </Appear>
       <Appear start={start} order={2} calm={reduceMotion}>
         <Animated.Text style={styles.line}>
-          No account, no email. Your phone is your identity.
+          No account, no email. Your reading stays on your phone until you share
+          it.
         </Animated.Text>
       </Appear>
     </OnboardingLayout>

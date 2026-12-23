@@ -28,7 +28,7 @@ export function ReadingSettingsScreen({
   const picks = usePicks(ask);
   return (
     <SettingsPage>
-      <Group footer="How many books you mean to finish this year. Only this phone keeps it.">
+      <Group footer="How many books you'd like to finish this year. It's just for you, on this phone.">
         <Row
           title="Yearly goal"
           value={
@@ -37,9 +37,9 @@ export function ReadingSettingsScreen({
           onPress={() => setEditing(true)}
         />
       </Group>
-      <Group header="Your library">
+      <Group header="Your books">
         <Row
-          title="Import a library"
+          title="Import your books"
           subtitle="Goodreads, StoryGraph or a Stoddle export"
           chevron
           onPress={() => navigation.navigate('Import')}
@@ -58,7 +58,7 @@ export function ReadingSettingsScreen({
         />
       </Group>
       {picks.left > 0 && (
-        <Group footer="The books Stoddle added as examples. Any you've read, rated or changed are yours and stay.">
+        <Group footer="The books Stoddle put on your shelf to start with. Any you've read, rated or changed stay.">
           <Row
             title="Remove Stoddle picks"
             tone="danger"

@@ -314,20 +314,20 @@ describe('carouselCaption', () => {
   test('which edition, with its tier once unlocked', () => {
     expect(carouselCaption(2, 41, 'rare', true)).toEqual({
       line: 'Edition 3 of 41 · Rare',
-      waiting: 'Unlock for 20 Bloom',
+      waiting: 'Open for 20 Bloom',
     });
     expect(carouselCaption(0, 41, null, true).line).toBe('Edition 1 of 41');
   });
   test('the price in Bloom', () => {
     expect(carouselCaption(0, 4, null, true)).toEqual({
       line: 'Edition 1 of 4',
-      waiting: 'Unlock for 20 Bloom',
+      waiting: 'Open for 20 Bloom',
     });
   });
   test('when nothing is left to unlock', () => {
     expect(carouselCaption(0, 4, null, false)).toEqual({
       line: 'Edition 1 of 4',
-      waiting: 'Every cover unlocked',
+      waiting: "You've opened every cover",
     });
   });
 });

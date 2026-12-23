@@ -415,7 +415,7 @@ export function dueLabel(
 ): string | null {
   if (returnBy === null) return null;
   const date = shortDate(returnBy, timeZone);
-  return now > returnBy ? `Return by was ${date}` : `Return by ${date}`;
+  return now > returnBy ? `Was due back ${date}` : `Due back ${date}`;
 }
 
 /** When to remind this side: a few days before Return by for the lender, a week for the borrower. */

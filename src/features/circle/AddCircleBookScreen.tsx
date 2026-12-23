@@ -39,14 +39,14 @@ import { useMistScroll } from '../../ui/mistScroll';
 type Props = NativeStackScreenProps<CirclesParams, 'AddCircleBook'>;
 
 const ERROR_TEXT: Partial<Record<CircleBookError, string>> = {
-  TITLE_REQUIRED: 'Enter the book title.',
-  AUTHOR_REQUIRED: 'Enter the author.',
-  PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
+  TITLE_REQUIRED: 'Add the title first.',
+  AUTHOR_REQUIRED: 'Add the author first.',
+  PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
   PAGES_BELOW_LOGGED:
-    "Someone has already logged further than that. Total pages can't be lower than their page.",
-  ISBN_INVALID: "That ISBN isn't right. Check it, or leave it empty.",
-  DATE_INVALID: 'Choose a start date and a target finish.',
-  FINISH_BEFORE_START: 'The target finish must be on or after the start date.',
+    "Someone has read further than that already, so the total can't be lower.",
+  ISBN_INVALID: "That ISBN doesn't look right. Check it, or leave it empty.",
+  DATE_INVALID: 'Pick a start date and a finish date.',
+  FINISH_BEFORE_START: "The finish date can't be before the start date.",
 };
 
 const SCHEDULE: CircleBookError[] = ['DATE_INVALID', 'FINISH_BEFORE_START'];
@@ -221,7 +221,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
           bookErrors ??
           `Everyone in ${circleName ?? 'the circle'} sees ${
             editing ? 'the change' : 'it'
-          } once their phone syncs. With an ISBN, each phone can fetch the cover.`
+          } the next time your phones are near each other. An ISBN helps their phones find the cover.`
         }
         footerTone={bookErrors ? 'danger' : 'muted'}
       >
@@ -270,7 +270,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
       </Group>
 
       <Group
-        header="Schedule"
+        header="Reading dates"
         footer={scheduleErrors ?? scheduleNote}
         footerTone={scheduleErrors ? 'danger' : 'muted'}
       >
@@ -283,7 +283,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
           onToggle={() => toggle('start')}
         />
         <DateRow
-          label="Target finish"
+          label="Finish by"
           value={targetFinish}
           onChange={setTargetFinish}
           minimumDate={startDate || undefined}

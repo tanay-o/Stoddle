@@ -25,7 +25,7 @@ export async function reportPerson(
     await Linking.openURL(url);
   } catch {
     Alert.alert(
-      'No Mail App',
+      'No mail app',
       `To tell Stoddle what happened, email ${REPORT_EMAIL}.`,
     );
   }

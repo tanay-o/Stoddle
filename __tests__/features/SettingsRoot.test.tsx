@@ -57,11 +57,11 @@ test('the profile card and each category open their own page, in order', async (
     ['Ada', 'ProfileSettings'],
     ['Notifications', 'NotificationSettings'],
     ['Appearance', 'Appearance'],
-    ['Haptics & Celebrations', 'Feedback'],
+    ['Haptics & celebrations', 'Feedback'],
     ['General', 'General'],
     ['Reading', 'ReadingSettings'],
-    ['Privacy & Security', 'Privacy'],
-    ['Permissions & Sync', 'Permissions'],
+    ['Privacy & security', 'Privacy'],
+    ['Permissions & sync', 'Permissions'],
   ];
   for (const [title, route] of rows) {
     await press(title);
@@ -76,7 +76,7 @@ test('the main page holds categories only, not their settings', async () => {
   await renderSettings();
   for (const inside of [
     'Picture',
-    'Import a library',
+    'Import your books',
     'Haptics',
     'Reset this phone',
   ])
@@ -92,7 +92,7 @@ test('searching replaces the categories with matches, and a tap opens the page',
   expect(navigate).toHaveBeenLastCalledWith('Feedback');
 
   await act(() => fireEvent.changeText(field, 'zzzz'));
-  expect(screen.getByText('No Results')).toBeTruthy();
+  expect(screen.getByText('Nothing found')).toBeTruthy();
 
   await act(() => fireEvent.press(screen.getByLabelText('Clear search')));
   expect(screen.getByText('General')).toBeTruthy();
@@ -133,10 +133,10 @@ test('one button adds the demo, shows how far it is, then removes it, asking fir
 
   await phase('added');
   expect(screen.queryByRole('progressbar')).toBeNull();
-  await press('Remove all demo things');
+  await press('Remove the demo');
   expect(removeDemo).not.toHaveBeenCalled();
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Remove Demo' })),
+    fireEvent.press(screen.getAllByRole('button', { name: 'Remove the demo' }).at(-1)!),
   );
   expect(removeDemo).toHaveBeenCalled();
   await phase('none');
@@ -153,7 +153,7 @@ test('the picks button under it adds them, then removes the ones left', async ()
   await press('Add Stoddle picks');
   expect(addPicks).not.toHaveBeenCalled();
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Add Books' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Add them' })),
   );
   expect(addPicks).toHaveBeenCalled();
   await act(() =>
@@ -167,12 +167,12 @@ test('the picks button under it adds them, then removes the ones left', async ()
 test("a row on top says what stands in sync's way, only while something does", async () => {
   useIdentity.setState({ meshStatus: 'running' });
   await renderSettings();
-  expect(screen.queryByText('Bluetooth Is Off')).toBeNull();
+  expect(screen.queryByText('Bluetooth is off')).toBeNull();
   await act(async () =>
     useSyncHealth.setState({ access: 'allowed', bluetoothOn: false }),
   );
-  await press('Bluetooth Is Off');
+  await press('Bluetooth is off');
   expect(navigate).toHaveBeenLastCalledWith('Permissions');
   const tree = JSON.stringify(screen.toJSON());
-  expect(tree.indexOf('Bluetooth Is Off')).toBeLessThan(tree.indexOf('"Ada"'));
+  expect(tree.indexOf('Bluetooth is off')).toBeLessThan(tree.indexOf('"Ada"'));
 });

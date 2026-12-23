@@ -85,7 +85,7 @@ export function PileScreen({ route, navigation }: Props) {
         placeholder="Search by title or author"
         placeholderTextColor={colors.faint}
         selectionColor={colors.buckram}
-        accessibilityLabel={listId ? 'Search this list' : 'Search this pile'}
+        accessibilityLabel={listId ? 'Search this list' : 'Search this shelf'}
         clearButtonMode="while-editing"
         autoCorrect={false}
         style={styles.search}
@@ -97,8 +97,8 @@ export function PileScreen({ route, navigation }: Props) {
             ? query
               ? 'No book here matches.'
               : listId
-              ? 'No books on this list yet. Add one from its Edit menu.'
-              : 'No books here yet.'
+              ? "Nothing on this list yet. Add a book from the book's Edit menu."
+              : 'Nothing here yet.'
             : pile.length === 1
             ? '1 book'
             : `${pile.length} books`
@@ -120,20 +120,20 @@ export function PileScreen({ route, navigation }: Props) {
             title={list.name}
             actions={[
               {
-                title: 'Rename List',
+                title: 'Rename list',
                 onPress: () => setTimeout(() => setRenaming(true), 350),
               },
               {
-                title: 'Delete List',
+                title: 'Delete list',
                 destructive: true,
                 onPress: () =>
                   setTimeout(
                     () =>
                       ask({
                         title: `Delete ${list.name}?`,
-                        message: 'Its books stay in your library.',
+                        message: 'Its books stay on your shelf.',
                         action: {
-                          title: 'Delete List',
+                          title: 'Delete list',
                           destructive: true,
                           onPress: () => {
                             navigation.goBack();
@@ -157,7 +157,7 @@ export function PileScreen({ route, navigation }: Props) {
             message="A new name for this list."
             label="Name"
             action="Rename"
-            invalid={`A list needs a name of 1 to ${LIST_NAME_MAX} characters.`}
+            invalid={`Give the list a name, up to ${LIST_NAME_MAX} characters.`}
             initial={list.name}
             parse={cleanListName}
             onCancel={() => setRenaming(false)}

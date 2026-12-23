@@ -227,7 +227,7 @@ export function demoBookNotes(): SessionNotes[] {
       chapter: 'Chapter 1',
       feeling: 'gripped',
       note: 'Waking up with no memory is such a good hook.',
-      quote: 'What’s two plus two?',
+      quote: "What's two plus two?",
       quotePage: 1,
     }),
     notes({
@@ -262,7 +262,7 @@ export function demoWords(): {
   return [
     { word: 'astrophage', meaning: 'the microbe eating the Sun', page: 24 },
     { word: 'albedo', meaning: 'how much light a surface reflects', page: 51 },
-    { word: 'xenonite', meaning: 'Rocky’s building material', page: 97 },
+    { word: 'xenonite', meaning: "Rocky's building material", page: 97 },
     { word: 'parsec', meaning: 'about 3.26 light years', page: 120 },
     { word: 'spectrometer', meaning: 'splits light to read it', page: 142 },
   ];
@@ -429,7 +429,7 @@ export function demoStatsBook(
       '22:30',
       40,
       75,
-      notes({ feeling: 'gripped', note: 'Couldn’t put it down.' }),
+      notes({ feeling: 'gripped', note: "Couldn't put it down." }),
     ],
     [
       5,
@@ -589,7 +589,7 @@ export function demoMessaging(now: number): DemoMessaging {
         'Completely. Book two is where it opens up.',
         ago(1, 8),
       ),
-      direct(wren, true, 'Then I’m in.', ago(1, 7), { quoteOf: 4 }),
+      direct(wren, true, "Then I'm in.", ago(1, 7), { quoteOf: 4 }),
       direct(
         wren,
         false,
@@ -601,7 +601,7 @@ export function demoMessaging(now: number): DemoMessaging {
       ),
       direct(wren, false, 'Coffee on Saturday to talk it through?', ago(0, 4)),
       direct(marlow, false, 'Have you got my copy of Dune Messiah?', ago(4, 3)),
-      direct(marlow, true, 'Yes, I’ll bring it Thursday.', ago(4, 2)),
+      direct(marlow, true, "Yes, I'll bring it Thursday.", ago(4, 2)),
       direct(marlow, true, 'Actually, can we make it Friday?', ago(3, 6), {
         status: 'failed',
       }),
@@ -671,7 +671,7 @@ export function demoMessaging(now: number): DemoMessaging {
         circle: 'Arrakis Readers',
         book: null,
         sender: 'demo1chani',
-        text: 'I’ll bring the maps.',
+        text: "I'll bring the maps.",
         at: ago(0, 3),
         page: 0,
       },
@@ -773,7 +773,7 @@ export function demoNotifications(
     ['spoiler', message('circle', 'I did not see that ending coming.', 400)],
     [
       'friend',
-      request('Tessa', 'Wants to be friends', {
+      request('Tessa', 'Would like to be friends', {
         type: 'person',
         address: 'demo1tessa',
       }),
@@ -803,8 +803,8 @@ export function demoNotifications(
       {
         id: '',
         channel: 'reminder',
-        title: 'Time to read',
-        body: 'Log what you read today.',
+        title: 'A quiet moment to read',
+        body: 'Pick up where you left off.',
         threadId: 'reading',
         target: { type: 'log' },
       },

@@ -1163,7 +1163,7 @@ export function NavDial({
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={() => close(false)}
-          accessibilityLabel="Close tabs"
+          accessibilityLabel="Close pages"
           accessible={open}
         />
       </Animated.View>
@@ -1319,20 +1319,20 @@ export function NavDial({
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={
-              waitingBook ? 'Tabs. Reading session, paused' : 'Tabs'
+              waitingBook ? 'Pages. Your session is paused' : 'Pages'
             }
             accessibilityValue={{ text: value }}
             accessibilityHint={
               waitingBook
-                ? 'Double-tap to go back to Log reading. Swipe up or down to change tab.'
-                : 'Swipe up or down to change tab.'
+                ? 'Double-tap to go back to your session. Swipe up or down to change page.'
+                : 'Swipe up or down to change page.'
             }
             accessibilityActions={[
               { name: 'increment' },
               { name: 'decrement' },
               {
                 name: 'activate',
-                label: waitingBook ? 'Back to Log reading' : 'Show all tabs',
+                label: waitingBook ? 'Back to your session' : 'Show all pages',
               },
               ...names.map(name => ({
                 name: `go ${name}`,

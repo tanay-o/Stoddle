@@ -63,8 +63,8 @@ const CONNECTION: Record<Connection, string> = {
 };
 
 const INTERNET: Record<InternetChoice, string> = {
-  ask: 'Ask Each Time',
-  always: 'Always Allow',
+  ask: 'Ask each time',
+  always: 'Always allow',
   never: 'Never',
 };
 
@@ -75,7 +75,7 @@ const version = Number(Platform.Version);
 const bluetoothTitle =
   os === 'android' && version < 31
     ? 'Location (for Bluetooth)'
-    : 'Bluetooth access';
+    : 'Bluetooth permission';
 /** Wi-Fi Direct's permission, on Android 12 and later only. */
 const wifiTitle =
   os === 'android' && version >= 33
@@ -87,10 +87,10 @@ const wifiTitle =
 /** Access the phone won't ask for again: only its Settings can give it back. */
 function askForSettings(what: string, why: string) {
   Alert.alert(
-    `${what} Access Is Off`,
-    `Allow ${what.toLowerCase()} for Stoddle in Settings ${why}.`,
+    "Stoddle can't use this yet",
+    `${what} is off for Stoddle. Allow it in Settings ${why}.`,
     [
-      { text: 'Not Now', style: 'cancel' },
+      { text: 'Not now', style: 'cancel' },
       {
         text: 'Open Settings',
         isPreferred: true,
@@ -151,9 +151,9 @@ export function PermissionsScreen({ navigation }: Props) {
     restartNote ??
     text?.message ??
     (status === 'running'
-      ? 'Sync is working. Phones with Stoddle nearby find each other by themselves.'
+      ? 'All working. Phones with Stoddle find each other when they come near.'
       : status === 'idle'
-      ? 'Sync pauses while Stoddle is closed, if Listen in the background is off in Notifications.'
+      ? 'Circles wait while Stoddle is closed. To change that, turn on Listen for messages in the background, in Notifications.'
       : null);
 
   function restart() {
@@ -165,10 +165,10 @@ export function PermissionsScreen({ navigation }: Props) {
         const after = currentSyncProblem();
         setRestartNote(
           ok && !after
-            ? 'Sync restarted.'
+            ? 'Sync is running again.'
             : after && after !== 'starting'
             ? syncProblemText(after, os).message
-            : "Sync didn't start. It will try again by itself.",
+            : "That didn't work yet. Stoddle keeps trying by itself.",
         );
       })
       .catch(warn);
@@ -201,7 +201,7 @@ export function PermissionsScreen({ navigation }: Props) {
                     'bluetooth',
                     access,
                     'Bluetooth',
-                    'to reach readers nearby',
+                    'to find readers nearby',
                   )
               : undefined
           }
@@ -209,7 +209,7 @@ export function PermissionsScreen({ navigation }: Props) {
         {wifiTitle && (
           <Row
             title={wifiTitle}
-            subtitle="Faster sync between Android phones"
+            subtitle="Helps Android phones catch up faster"
             value={nearbyWifi ? ACCESS[nearbyWifi] : '…'}
             chevron={needs(nearbyWifi)}
             onPress={
@@ -218,8 +218,8 @@ export function PermissionsScreen({ navigation }: Props) {
                     allow(
                       'nearbyWifi',
                       nearbyWifi,
-                      'Nearby Devices',
-                      'for faster sync with Android phones',
+                      'Nearby devices',
+                      'to catch up faster with other Android phones',
                     )
                 : undefined
             }
@@ -227,7 +227,7 @@ export function PermissionsScreen({ navigation }: Props) {
         )}
         <Row title="Readers nearby" value={String(nearbyCount)} />
         <Row
-          title={restarting ? 'Restarting Sync…' : 'Restart Sync'}
+          title={restarting ? 'Restarting sync…' : 'Restart sync'}
           tone="accent"
           centered
           disabled={restarting || status === 'starting'}
@@ -250,7 +250,7 @@ export function PermissionsScreen({ navigation }: Props) {
 
       <Group
         header="Other access"
-        footer="The camera scans codes, barcodes and pages of your books, and takes covers. Notifications tell you of messages and meetups."
+        footer="The camera scans codes, barcodes and pages, and photographs covers. Notifications tell you about messages and meetups."
       >
         <Row
           title="Camera"
@@ -280,16 +280,16 @@ export function PermissionsScreen({ navigation }: Props) {
               : notify === 'denied'
               ? () =>
                   askForSettings(
-                    'Notification',
-                    'to hear of messages and meetups',
+                    'Notifications',
+                    'to hear about messages and meetups',
                   )
               : undefined
           }
         />
         {os === 'ios' && (
           <Row
-            title="Local Network"
-            subtitle="Faster sync between iPhones on the same Wi-Fi"
+            title="Local network"
+            subtitle="Helps iPhones on the same Wi-Fi catch up faster"
             value="In Settings"
             chevron
             onPress={() => {
@@ -301,7 +301,7 @@ export function PermissionsScreen({ navigation }: Props) {
 
       <Group>
         <Row
-          title="Open phone Settings"
+          title="Open your phone's Settings"
           tone="accent"
           centered
           onPress={() => {

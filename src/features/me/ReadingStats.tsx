@@ -112,7 +112,7 @@ export function ReadingStats({ stats }: { stats: MeStats }) {
               ? null
               : `You read most on ${WEEKDAYS[days.busiest]}s`
           }
-          hint="Shows after you read on three days."
+          hint="Comes after you read on three days."
         >
           <BarChart
             firm
@@ -139,7 +139,7 @@ export function ReadingStats({ stats }: { stats: MeStats }) {
               : 'Spread through the day'
           }
           note={TIMED}
-          hint="Shows after three sessions with the timer."
+          hint="Comes after three sessions with the timer."
         >
           <BarChart
             slim
@@ -167,12 +167,12 @@ export function ReadingStats({ stats }: { stats: MeStats }) {
       <Section title="Depth" note={`${PERIOD}, from sessions you timed`}>
         <View style={stacked ? styles.stack : styles.row}>
           <Figure
-            label="Usual sitting"
+            label="Usual session"
             minutes={sitting.usual}
             wide={stacked}
           />
           <Figure
-            label="Longest sitting"
+            label="Longest session"
             minutes={sitting.longest}
             wide={stacked}
           />
@@ -187,7 +187,7 @@ export function ReadingStats({ stats }: { stats: MeStats }) {
               <View
                 key={length}
                 accessible
-                accessibilityLabel={`${name} sittings, ${range}: ${
+                accessibilityLabel={`${name} sessions, ${range}: ${
                   pages === null ? NOT_YET : `${pages} pages an hour`
                 }`}
                 style={styles.pace}

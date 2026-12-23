@@ -244,7 +244,7 @@ export function ReadingCalendar({
               <Text style={styles.quiet}>{formatMinutes(read.minutes)}</Text>
             )}
           </View>
-          {!read && <Text style={styles.note}>No reading logged.</Text>}
+          {!read && <Text style={styles.note}>No reading that day.</Text>}
           {read?.books.map(({ bookId, pages, minutes }) => {
             const book = books.find(b => b.id === bookId);
             if (!book) return null;

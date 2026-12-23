@@ -260,7 +260,9 @@ test('friend button shows Add friend, Waiting…, Friends · lapseLabel, and Ren
     });
   });
   expect(screen.getByText('Renew')).toBeTruthy();
-  expect(screen.getByText("Renew when you're nearby.")).toBeTruthy();
+  expect(
+    screen.getByText("You can renew when you're near each other."),
+  ).toBeTruthy();
 });
 
 test('tapping Add friend closes the profile sheet and opens AddFriendSheet', async () => {

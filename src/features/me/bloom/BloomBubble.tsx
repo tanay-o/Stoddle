@@ -97,7 +97,7 @@ export function ViewMore({
       onPress={onPress}
       style={({ pressed }) => [styles.more, pressed && styles.pressed]}
     >
-      <Text style={styles.moreText}>View more</Text>
+      <Text style={styles.moreText}>Show more</Text>
       <ChevronRightIcon color={colors.buckram} size={18} />
     </Pressable>
   );

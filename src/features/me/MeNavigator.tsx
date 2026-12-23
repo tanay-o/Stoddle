@@ -138,7 +138,7 @@ export function MeNavigator() {
       <Stack.Screen
         name="Feedback"
         component={FeedbackScreen}
-        options={{ title: 'Haptics & Celebrations' }}
+        options={{ title: 'Haptics & celebrations' }}
       />
       <Stack.Screen
         name="General"
@@ -193,7 +193,7 @@ export function MeNavigator() {
       <Stack.Screen
         name="Permissions"
         component={PermissionsScreen}
-        options={{ title: 'Permissions & Sync' }}
+        options={{ title: 'Permissions & sync' }}
       />
       <Stack.Screen
         name="Picture"
@@ -213,14 +213,14 @@ export function MeNavigator() {
       <Stack.Screen
         name="Privacy"
         component={PrivacyScreen}
-        options={{ title: 'Privacy & Security' }}
+        options={{ title: 'Privacy & security' }}
       />
       <Stack.Screen
         name="Help"
         component={HelpScreen}
         options={{ title: 'Help' }}
       />
-      <Stack.Screen name="Import" options={{ title: 'Import a library' }}>
+      <Stack.Screen name="Import" options={{ title: 'Import your books' }}>
         {({ navigation }) => (
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
         )}

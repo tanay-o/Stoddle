@@ -3,7 +3,11 @@ import React, { useState } from 'react';
 import { Pressable, Text, TextInput } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { cleanHandle, handleProblem, suggestHandle } from '../../domain/profiles';
+import {
+  cleanHandle,
+  handleProblem,
+  suggestHandle,
+} from '../../domain/profiles';
 import { validateDisplayName } from '../../domain/validate';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { makeStyles, spacing, useColors } from '../../ui/theme';
@@ -32,7 +36,7 @@ export function NameScreen({ navigation }: Props) {
     <StepLayout
       step={1}
       title="What's your name?"
-      hint="Readers nearby see this."
+      hint="The people you read with see this."
       onBack={() => navigation.goBack()}
       onNext={next}
       nextDisabled={!valid}
@@ -82,7 +86,9 @@ export function NameScreen({ navigation }: Props) {
         <Text style={styles.problem}>{problem}</Text>
       )}
       {editing && problem === null && (
-        <Text style={styles.note}>Your @handle. Letters, numbers and _.</Text>
+        <Text style={styles.note}>
+          Your @handle. Letters, numbers and _ work.
+        </Text>
       )}
     </StepLayout>
   );

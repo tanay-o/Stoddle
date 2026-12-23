@@ -88,7 +88,8 @@ export function choosePicks(
 function share(text: string): number {
   // The same string hash as `bindingForSeed`.
   let hash = 0;
-  for (const char of text) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 2147483647;
+  for (const char of text)
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 2147483647;
   return hash / 2147483647;
 }
 
@@ -112,14 +113,21 @@ export function spreadPicks(chosen: readonly CatalogPick[]): Pick[] {
         1,
         Math.min(
           book.totalPages - 1,
-          Math.round(book.totalPages * (from + (to - from) * share(book.title))),
+          Math.round(
+            book.totalPages * (from + (to - from) * share(book.title)),
+          ),
         ),
       );
     const shelf = Math.floor(index / PICKS_PER_SHELF);
     if (shelf === 0) return { ...base, status: 'reading', page: at(0.2, 0.8) };
     if (shelf === 1)
-      return { ...base, status: 'finished', rating: [4, 4.5, 5][Math.floor(share(book.title) * 3)] };
-    if (shelf === 2) return { ...base, status: 'dnf', stoppedPage: at(0.15, 0.4) };
+      return {
+        ...base,
+        status: 'finished',
+        rating: [4, 4.5, 5][Math.floor(share(book.title) * 3)],
+      };
+    if (shelf === 2)
+      return { ...base, status: 'dnf', stoppedPage: at(0.15, 0.4) };
     return { ...base, status: 'want' };
   });
 }
@@ -127,7 +135,8 @@ export function spreadPicks(chosen: readonly CatalogPick[]): Pick[] {
 /** The genres named in words: three at most, else how many. */
 function genreWords(genres: readonly string[]): string {
   const known = GENRES.filter(g => genres.includes(g));
-  if (known.length === 0 || known.length === GENRES.length) return 'every genre';
+  if (known.length === 0 || known.length === GENRES.length)
+    return 'every genre';
   if (known.length > 3) return `your ${known.length} genres`;
   if (known.length === 1) return known[0]!;
   return `${known.slice(0, -1).join(', ')} and ${known[known.length - 1]}`;
@@ -135,9 +144,9 @@ function genreWords(genres: readonly string[]): string {
 
 /** What Add Stoddle picks says before it adds `count` books curated from `genres`. */
 export function picksMessage(genres: readonly string[], count: number): string {
-  return `Curated for you from ${genreWords(genres)}: ${count} ${
-    count === 1 ? 'book' : 'books'
-  } go on your shelves as examples. They don't count in your stats; remove them any time in Settings.`;
+  return `${count} ${count === 1 ? 'book' : 'books'} from ${genreWords(
+    genres,
+  )}, to look around with. They don't count in your stats, and you can remove them in Settings.`;
 }
 
 /** The import key a pick is known by, so it is added once and its cover found again. */

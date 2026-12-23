@@ -42,7 +42,7 @@ describe('a member', () => {
 
   test.each<[CheckInStatus, string]>([
     ['not_open', 'Waiting for Ada to open check-in.'],
-    ['host_away', "Get close to Ada's phone to check in."],
+    ['host_away', "Go near Ada's phone to check in."],
     ['ended', 'This meetup has ended.'],
     ['cancelled', 'This meetup was cancelled.'],
   ])('is told why the button is off when %s', async (status, text) => {

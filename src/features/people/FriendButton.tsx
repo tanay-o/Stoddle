@@ -79,7 +79,7 @@ export function FriendButton({ address, name, onOpenAddFriend }: Props) {
             ask({
               message: `${name} stays in your people. You can add each other again when you meet.`,
               action: {
-                title: 'End Friendship',
+                title: 'End friendship',
                 destructive: true,
                 onPress: () => {
                   useFriends.getState().end(address).catch(warn);
@@ -101,7 +101,11 @@ export function FriendButton({ address, name, onOpenAddFriend }: Props) {
         disabled={!near}
         onConfirm={() => onOpenAddFriend(true)}
       />
-      {!near && <Text style={styles.note}>Renew when you're nearby.</Text>}
+      {!near && (
+        <Text style={styles.note}>
+          You can renew when you're near each other.
+        </Text>
+      )}
     </View>
   );
 }

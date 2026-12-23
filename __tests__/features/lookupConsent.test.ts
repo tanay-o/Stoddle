@@ -36,30 +36,30 @@ test('it asks as iOS does: a question, and Allow Once, Always Allow, Don’t All
     'Allow “Stoddle” to look up this book online?',
   );
   expect(buttons().map(b => b.text)).toEqual([
-    'Allow Once',
-    'Always Allow',
-    "Don't Allow",
+    'Allow once',
+    'Always allow',
+    "Don't allow",
   ]);
   expect(buttons()[2].style).toBe('cancel');
 });
 
 test('Allow Once says yes and keeps asking', async () => {
   const answer = ask();
-  press('Allow Once');
+  press('Allow once');
   await expect(answer).resolves.toBe(true);
   expect(allowAlways).not.toHaveBeenCalled();
 });
 
 test('Always Allow says yes and stops asking', async () => {
   const answer = ask();
-  press('Always Allow');
+  press('Always allow');
   await expect(answer).resolves.toBe(true);
   expect(allowAlways).toHaveBeenCalled();
 });
 
 test("Don't Allow says no this time and changes no setting", async () => {
   const answer = ask();
-  press("Don't Allow");
+  press("Don't allow");
   await expect(answer).resolves.toBe(false);
   expect(allowAlways).not.toHaveBeenCalled();
 });
@@ -85,7 +85,7 @@ test('each prompt names the app and says that nothing else is sent', () => {
     'Allow “Stoddle” to look up 3 books online?',
   );
   expect(detailsConsent(1).message).toBe(
-    'Its ISBN is sent to Open Library to fill in its cover and page count. Nothing else is sent.',
+    'To get its cover and page count, Stoddle sends Open Library its ISBN. Nothing else is sent.',
   );
 });
 
@@ -95,14 +95,14 @@ describe('when a lookup cannot happen', () => {
 
   test('lookups set to Never say so, and Settings opens Privacy in the app', () => {
     explainLookupsOff();
-    expect(alert.mock.calls[0][0]).toBe('Internet Lookups Are Off');
+    expect(alert.mock.calls[0][0]).toBe('Internet lookups are off');
     lastButtons().find(b => b.text === 'Settings')!.onPress!();
     expect(goTo).toHaveBeenCalledWith('Me', 'Privacy');
   });
 
   test('offline has its own words', () => {
     expect(offlineText('fill')).toBe(
-      "You're offline, so fill in the details yourself.",
+      "You're offline. You can fill in the details yourself.",
     );
   });
 
@@ -123,7 +123,7 @@ describe('when a lookup cannot happen', () => {
       .mockResolvedValue(undefined);
     useSyncHealth.setState({ connection: 'cellular' });
     expect(lookupFailureText({ kind: 'network' }, 'fill')).toMatch(
-      /mobile data in Settings/,
+      /Check in Settings that it may use mobile data/,
     );
     lastButtons().find(b => b.text === 'Open Settings')!.onPress!();
     expect(open).toHaveBeenCalled();

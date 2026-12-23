@@ -336,7 +336,7 @@ export function CoverAdmire({
       </View>
       <View style={styles.choices}>
         <IconButton
-          label="Keep current"
+          label="Keep the old one"
           variant="plain"
           onPress={onKeep}
           icon={ChevronRightIcon}

@@ -52,7 +52,7 @@ test('Privacy & Security: internet lookups ask each time by default, say what is
   await render(
     <PrivacyScreen navigation={{ navigate } as any} route={{} as any} />,
   );
-  expect(screen.getByRole('tab', { name: 'Ask Each Time' })).toBeSelected();
+  expect(screen.getByRole('tab', { name: 'Ask each time' })).toBeSelected();
   expect(screen.getByText(INTERNET_FOOTER)).toBeTruthy();
   await act(() => fireEvent.press(screen.getByRole('tab', { name: 'Never' })));
   expect(setInternet).toHaveBeenCalledWith('never');
@@ -81,7 +81,7 @@ test('Appearance holds the look and the dial: no haptics, lookups or import', as
     'Haptics',
     'Celebrations',
     'Internet lookups',
-    'Import a library',
+    'Import your books',
   ])
     expect(screen.queryByText(elsewhere)).toBeNull();
 });

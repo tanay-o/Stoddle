@@ -52,7 +52,7 @@ export class SessionInvalidError extends Error {
 /** Thrown when the book is no longer in the library. */
 export class BookMissingError extends Error {
   constructor() {
-    super('That book is no longer in your library');
+    super("That book isn't on your shelf any more");
     this.name = 'BookMissingError';
   }
 }

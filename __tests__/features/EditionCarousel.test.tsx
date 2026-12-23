@@ -130,7 +130,9 @@ describe('the opened cover stays in the middle while editions load', () => {
     expect(onIndex).toHaveBeenLastCalledWith(3);
     onIndex.mockClear();
     await act(() =>
-      view.rerender(<Carousel items={MORE} startKey="pull" onIndex={onIndex} />),
+      view.rerender(
+        <Carousel items={MORE} startKey="pull" onIndex={onIndex} />,
+      ),
     );
     expect(onIndex).not.toHaveBeenCalled();
     expect(screen.getByText('Edition 4 of 4')).toBeTruthy();
@@ -142,7 +144,9 @@ describe('the opened cover stays in the middle while editions load', () => {
       <Carousel items={MORE} startKey="a" onIndex={onIndex} />,
     );
     await act(() =>
-      view.rerender(<Carousel items={MORE} startKey="pull" onIndex={onIndex} />),
+      view.rerender(
+        <Carousel items={MORE} startKey="pull" onIndex={onIndex} />,
+      ),
     );
     expect(onIndex).toHaveBeenCalledWith(3);
     expect(screen.getByText('Edition 4 of 4')).toBeTruthy();
@@ -179,6 +183,6 @@ describe('the pull card', () => {
     );
     await act(() => fireEvent.press(screen.getByLabelText(/Open a cover/)));
     expect(onPull).not.toHaveBeenCalled();
-    expect(screen.getByText('Not enough Bloom · How to earn')).toBeTruthy();
+    expect(screen.getByText('Not enough Bloom yet · How to earn')).toBeTruthy();
   });
 });

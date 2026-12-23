@@ -94,11 +94,7 @@ import type { FinishedAnswer } from '../../domain/logDraft';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import { duration, ease, motionTiming } from '../../ui/motion';
 import { meshErrorText } from '../meshErrorText';
-import {
-  makeStyles,
-  sizes,
-  spacing,
-} from '../../ui/theme';
+import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { Marquee } from '../../ui/Marquee';
 import { CoverGlow } from '../../ui/CoverGlow';
 import { circlesOfBook, openCircleFrom } from './bookCircles';
@@ -137,9 +133,10 @@ const FADE_MS = duration.standard;
 const FIND_NOTES: Record<Exclude<FindResult, 'done'>, string> = {
   none: 'Open Library has no more covers for this book.',
   off: LOOKUPS_OFF_FIND,
-  offline: "You're offline. Find more covers when you're online.",
+  offline:
+    "You're offline. You can look for more covers when you're back online.",
   busy: 'Open Library is busy. Try again in a few minutes.',
-  failed: "Open Library was slow or couldn't be reached. Try again.",
+  failed: "Open Library didn't answer. Try again.",
 };
 
 /** Books whose details and editions this launch has already tried to fetch. */
@@ -379,10 +376,10 @@ export function BookScreen({ route, navigation }: Props) {
       const code = photoErrorCode(e);
       actions.setError(
         code === 'camera'
-          ? 'Allow the camera in Settings to photograph the cover.'
+          ? 'To photograph the cover, allow the camera in Settings.'
           : code === 'library'
-          ? 'Allow photos in Settings to choose a cover.'
-          : 'Unable to add that photo. Try again.',
+          ? 'To choose a cover, allow photos in Settings.'
+          : "That photo didn't work. Try again.",
       );
     }
   }
@@ -618,10 +615,10 @@ export function BookScreen({ route, navigation }: Props) {
     }
     Alert.alert(
       'Reading it again?',
-      `“${book.title}” is on Finished. Reading it again moves it to Reading now and keeps your earlier dates and rating.`,
+      `“${book.title}” is on Finished. It moves to Reading now, and your earlier dates and rating stay.`,
       stackedButtons(
-        { text: 'Read Again', onPress: () => openLog('reread') },
-        { text: 'Keep on Finished', onPress: () => openLog('keep') },
+        { text: 'Read it again', onPress: () => openLog('reread') },
+        { text: 'Leave it on Finished', onPress: () => openLog('keep') },
         { text: 'Cancel', style: 'cancel' },
       ),
     );
@@ -647,7 +644,7 @@ export function BookScreen({ route, navigation }: Props) {
                 shareTargets.length > 0
                   ? [
                       {
-                        title: 'Share with Circle…',
+                        title: 'Share with a circle…',
                         onPress: () => setSharing(true),
                       },
                     ]
@@ -688,8 +685,8 @@ export function BookScreen({ route, navigation }: Props) {
                       else if (kind === 'noCover') setFixingCover(true);
                       else if (kind === 'off')
                         Alert.alert(
-                          'Internet Lookups Are Off',
-                          'To look up covers and details, change Internet Lookups in Settings. You can also take a photo of the cover.',
+                          'Internet lookups are off',
+                          'You can turn them on in Settings to find covers and details, or take a photo of the cover.',
                           stackedButtons(
                             {
                               text: 'Settings',
@@ -700,7 +697,7 @@ export function BookScreen({ route, navigation }: Props) {
                                   ?.navigate('Me', nested('Privacy')),
                             },
                             {
-                              text: 'Take Photo',
+                              text: 'Take a photo',
                               onPress: () => {
                                 photographCover('camera').catch(() => {});
                               },
@@ -976,7 +973,7 @@ export function BookScreen({ route, navigation }: Props) {
               <QuotesSection
                 lines={savedQuotes(ownSessions, ownQuotes)}
                 totalPages={book.totalPages}
-                empty="Quotes you save from this book appear here."
+                empty="Quotes you keep from this book show here."
                 onOpenSession={openSession}
                 onScan={() => scanPage('quote')}
               />
@@ -999,7 +996,7 @@ export function BookScreen({ route, navigation }: Props) {
             }
             noCover={
               centred?.kind === 'pull'
-                ? 'Unlock this cover to see its details.'
+                ? 'Open this cover to see its details.'
                 : 'No cover details for this book yet.'
             }
             onOpenSession={openSession}
@@ -1077,11 +1074,11 @@ export function BookScreen({ route, navigation }: Props) {
       />
       <ActionSheet
         visible={fixingCover}
-        title="No Cover Found"
-        message="Open Library has no cover for this book. Add your own: it stays on this phone."
+        title="No cover found"
+        message="Open Library has no cover for this book. You can add your own. It stays on your phone unless a circle or a friend you lend to needs it."
         actions={[
           {
-            title: 'Take Photo',
+            title: 'Take a photo',
             onPress: () => {
               afterFix.current = () => {
                 photographCover('camera').catch(() => {});
@@ -1089,7 +1086,7 @@ export function BookScreen({ route, navigation }: Props) {
             },
           },
           {
-            title: 'Choose Photo',
+            title: 'Choose a photo',
             onPress: () => {
               afterFix.current = () => {
                 photographCover('library').catch(() => {});
@@ -1097,7 +1094,7 @@ export function BookScreen({ route, navigation }: Props) {
             },
           },
           {
-            title: 'Find Online',
+            title: 'Look online',
             onPress: () => {
               afterFix.current = () =>
                 navigation.navigate('EditBook', { id, cover: true });

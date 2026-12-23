@@ -274,9 +274,9 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   /** Discard: throws away what it holds, asking first. */
   function requestDiscard() {
     ask({
-      message: 'What you typed and the timer will be lost.',
+      message: "What you typed and the time won't be saved.",
       action: {
-        title: 'Discard Log',
+        title: 'Discard log',
         destructive: true,
         onPress: () => {
           if (!editingSession) discardTimer(request.bookId);
@@ -409,16 +409,16 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
         'another book';
       const minutes = Math.floor(timerElapsedMs(other, Date.now()) / 60_000);
       Alert.alert(
-        `Stop the Timer for ${title}?`,
+        `Stop the timer for ${title}?`,
         `Its ${minutes} ${
-          minutes === 1 ? 'minute is' : 'minutes are'
-        } not logged. To keep ${
+          minutes === 1 ? "minute isn't" : "minutes aren't"
+        } saved yet. To keep ${
           minutes === 1 ? 'it' : 'them'
         }, tap Stop it and log that book.`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
-            text: 'Stop It and Start',
+            text: 'Stop it and start this',
             style: 'destructive',
             onPress: () => useLog.getState().startTimer(request.bookId),
           },
@@ -589,8 +589,8 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
       ? `The book can't be shorter than page ${furthestLogged(
           book,
           sessions,
-        )}, the furthest you've logged.`
-      : 'Total pages must be a whole number above 0.';
+        )}, the furthest you've read.`
+      : 'Total pages needs a whole number, 1 or more.';
   }
 
   const art = (

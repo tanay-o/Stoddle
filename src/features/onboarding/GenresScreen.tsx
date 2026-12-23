@@ -18,7 +18,7 @@ export function GenresScreen({ navigation }: Props) {
     <StepLayout
       step={4}
       title="What do you read?"
-      hint="Pick at least two. Stoddle picks books for you from these."
+      hint="Pick at least two. Stoddle can suggest books from them."
       onBack={() => navigation.goBack()}
       onNext={next}
       nextDisabled={draft.genres.length < MIN_GENRES}

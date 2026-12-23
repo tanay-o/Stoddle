@@ -35,11 +35,11 @@ export function SendFeedbackScreen() {
   return (
     <SettingsPage>
       <Text style={styles.intro}>
-        Something broken, or something you'd like? Tell us.
+        Something broken, or something you'd like? Do say.
       </Text>
       <Group
         inset={insets.icon}
-        footer="Each opens another app. Nothing goes until you send it there. The email has your app version, phone and system at the foot, and you can delete them."
+        footer="Each one opens another app, and nothing goes until you send it there. The email ends with your app version, phone and system. You can delete those."
       >
         {Platform.OS === 'android' && (
           <Row

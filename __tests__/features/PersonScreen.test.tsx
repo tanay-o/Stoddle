@@ -110,7 +110,7 @@ describe('messages', () => {
     await act(() => fireEvent.press(screen.getByText('Block')));
     expect(
       screen.getByText(
-        "Messages from Ada will no longer reach this phone. They won't be told.",
+        "Messages from Ada won't reach this phone any more. They won't be told.",
       ),
     ).toBeTruthy();
     expect(block).not.toHaveBeenCalled();

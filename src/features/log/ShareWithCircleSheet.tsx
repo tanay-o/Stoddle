@@ -73,7 +73,7 @@ export function ShareWithCircleSheet({
       setPicked([]);
       onClose();
     } catch {
-      setError("Unable to share. Try again when the circle's open.");
+      setError("That wasn't shared. Try again in a moment.");
     } finally {
       setBusy(false);
     }
@@ -91,8 +91,8 @@ export function ShareWithCircleSheet({
       </Text>
       {choices.length === 0 ? (
         <Text style={styles.note}>
-          Nothing to share yet. Quotes and thoughts you add when you log reading
-          show here.
+          Nothing to share yet. Quotes and thoughts you save as you read show
+          here.
         </Text>
       ) : (
         <ScrollView style={styles.list}>

@@ -72,7 +72,7 @@ export function DeleteProfilePrompt({
             {`Delete ${label}?`}
           </Text>
           <Text style={styles.text}>{message}</Text>
-          <Group footer={`Type ${label} to unlock Delete.`}>
+          <Group footer={`Type ${label}, then hold Delete.`}>
             <TextRow
               label="Name"
               value={text}

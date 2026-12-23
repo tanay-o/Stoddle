@@ -19,7 +19,7 @@ export function InterestsScreen({ navigation }: Props) {
     <StepLayout
       step={6}
       title="Beyond books?"
-      hint="Helps readers find you."
+      hint="Something to talk about when you meet other readers."
       onBack={() => navigation.goBack()}
       onNext={next}
       onSkip={next}

@@ -111,7 +111,7 @@ export function LogNavigator() {
         component={EditBookScreen}
         options={EDIT_BOOK_OPTIONS}
       />
-      <Stack.Screen name="Import" options={{ title: 'Import a library' }}>
+      <Stack.Screen name="Import" options={{ title: 'Import your books' }}>
         {({ navigation }) => (
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
         )}

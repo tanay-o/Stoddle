@@ -90,9 +90,13 @@ export function CameraAccess({
     return (
       <EmptyState
         icon={CameraIcon}
-        title={canRequestPermission ? 'Camera Access' : 'Camera Access Is Off'}
+        title={
+          canRequestPermission
+            ? 'Stoddle needs the camera'
+            : "Stoddle can't use the camera"
+        }
         text={
-          canRequestPermission ? why : `${why} Allow camera access in Settings.`
+          canRequestPermission ? why : `${why} You can allow it in Settings.`
         }
       >
         {canRequestPermission ? (

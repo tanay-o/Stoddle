@@ -163,8 +163,8 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
               footer={
                 nearbyPeople.length === 0
                   ? nearbyProblem ??
-                    'Nobody nearby yet. Add someone in person: scan their code, or wait until their phone is near.'
-                  : "People nearby, and anyone whose code you scan. You don't need to share a circle."
+                    "Nobody nearby yet. When you're together, scan their code, or wait for their phone to show here."
+                  : "Pick someone nearby, or scan their code. You don't need to share a circle."
               }
             >
               {nearbyPeople.map(p => (
@@ -224,7 +224,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
             </View>
             {linked && (
               <Text style={styles.warning}>
-                ⚠ {name} will know these are both you.
+                ⚠ {name} can tell these are both you.
               </Text>
             )}
             <Button title="Next" onPress={() => setStep('report')} />
@@ -246,8 +246,8 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
             )}
             <Text style={styles.note}>
               {theirCard
-                ? `${name} sees this same report before accepting.`
-                : `You'll see ${name}'s card when they accept.`}
+                ? `${name} sees the same before saying yes.`
+                : `You'll see ${name}'s card when they say yes.`}
             </Text>
             <Button title="Next" onPress={() => setStep('days')} />
           </>
@@ -301,8 +301,8 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
               </View>
             )}
             <Text style={styles.note}>
-              When it ends, you stay in your people. Renew when you're together
-              again.
+              When it ends, they stay in your people, and you can renew when
+              you're together.
             </Text>
             <Button
               title={renewing ? 'Renew' : 'Send'}
@@ -316,7 +316,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
           <>
             <Text style={styles.status}>
               {friendState === 'active'
-                ? `${name} accepted.`
+                ? `${name} said yes.`
                 : `Waiting for ${name}…`}
             </Text>
             <Button title="Done" variant="plain" onPress={onClose} />

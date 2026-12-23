@@ -96,8 +96,8 @@ export function FriendsScreen({ navigation }: Props) {
                 title={nameOf(f)}
                 subtitle={
                   f.state === 'pending_out'
-                    ? 'Waiting for them to accept'
-                    : 'Wants to be friends'
+                    ? 'Waiting for them to say yes'
+                    : 'Would like to be friends'
                 }
                 left={<PersonAvatar address={f.address} name={nameOf(f)} />}
               />
@@ -133,7 +133,7 @@ export function FriendsScreen({ navigation }: Props) {
         inset={insets.avatar}
         footer={
           active.length === 0
-            ? 'Add friends in person, for as long as you choose.'
+            ? 'Add friends when you meet, for as long as you like.'
             : null
         }
       >
@@ -165,7 +165,9 @@ export function FriendsScreen({ navigation }: Props) {
                     onConfirm={() => setRenewing(f.address)}
                   />
                   {!near && (
-                    <Text style={styles.note}>Renew when you're nearby.</Text>
+                    <Text style={styles.note}>
+                      You can renew when you're near each other.
+                    </Text>
                   )}
                 </View>
               </View>

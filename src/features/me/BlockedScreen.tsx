@@ -30,7 +30,7 @@ export function BlockedScreen() {
       <Group
         footer={
           blocked.length === 0
-            ? 'No one is blocked.'
+            ? "You haven't blocked anyone."
             : "A blocked person's messages don't reach this phone."
         }
       >

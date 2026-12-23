@@ -32,7 +32,7 @@ export function noticeSections(
   startOfToday.setHours(0, 0, 0, 0);
   const today = startOfToday.getTime();
   const sections = [
-    { title: 'Needs you', notices: notices.filter(n => n.actionable) },
+    { title: 'Waiting for you', notices: notices.filter(n => n.actionable) },
     {
       title: 'Today',
       notices: notices.filter(n => !n.actionable && (n.at ?? now) >= today),
@@ -75,8 +75,8 @@ export function NotificationsScreen({ navigation }: Props) {
       {notices.length === 0 ? (
         <EmptyState
           icon={BellIcon}
-          title="Nothing waiting"
-          text="Friend requests, circle invites, meetups, messages and Bloom show here. Everything stays on this phone."
+          title="All quiet"
+          text="Friend requests, invites, meetups, messages and Bloom show here. The list stays on this phone."
         />
       ) : (
         noticeSections(notices, Date.now()).map(section => (

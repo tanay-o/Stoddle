@@ -116,11 +116,11 @@ export function sessionErrorText(
 ): string {
   switch (error) {
     case 'END_NOT_AFTER_START':
-      return 'The page you reached must be after the page you started on.';
+      return "The page you reached can't be before the one you started on.";
     case 'PAGE_OUT_OF_RANGE':
-      return `Pages must be between 0 and ${totalPages}.`;
+      return `Pick a page from 0 to ${totalPages}.`;
     case 'MINUTES_OUT_OF_RANGE':
-      return 'Minutes must be between 1 and 24 hours.';
+      return 'Pick a time from 1 minute to 24 hours.';
   }
 }
 
@@ -148,7 +148,7 @@ const TABS: { value: LogTab; label: string }[] = [
 ];
 
 const PRIVATE =
-  'Notes stay on this phone. Your circles get the pages and minutes.';
+  'Your notes stay on this phone. Your circles see the pages and minutes.';
 
 type Prompt = 'total' | 'start' | 'page' | 'minutes' | null;
 
@@ -505,7 +505,7 @@ export function LogForm({
       quoteRef.current?.focus();
     } catch (e) {
       console.warn('[quotes]', e);
-      setQuoteError('Unable to save the quote. Try again.');
+      setQuoteError("The quote didn't save. Try again.");
     } finally {
       addingQuote.current = false;
     }
@@ -529,8 +529,8 @@ export function LogForm({
       return;
     }
     Alert.alert(
-      `Move Your Page Back to ${input.endPage}?`,
-      `You're on page ${currentPage}. The session is saved either way.`,
+      `Move your page back to ${input.endPage}?`,
+      `You're on page ${currentPage}. Your session is saved either way.`,
       stackedButtons(
         {
           text: `Move to ${input.endPage}`,
@@ -548,7 +548,7 @@ export function LogForm({
   async function save() {
     if (busy) return;
     if (!(Number(total) > 0)) {
-      setErrors(['Type how many pages the book has.']);
+      setErrors(['How many pages does the book have? Type it in first.']);
       setPrompt('total');
       return;
     }
@@ -596,7 +596,9 @@ export function LogForm({
       ...(result.ok
         ? []
         : result.errors.map(e => sessionErrorText(e, totalPages))),
-      ...(cleaned.ok ? [] : [`The quote's page must be 0 to ${totalPages}.`]),
+      ...(cleaned.ok
+        ? []
+        : [`The quote's page needs to be from 0 to ${totalPages}.`]),
     ];
     if (!result.ok || !cleaned.ok) {
       setErrors(problems);
@@ -607,10 +609,10 @@ export function LogForm({
     setErrors([]);
     if (result.confirmFast) {
       Alert.alert(
-        'Save This Session?',
-        `${input.endPage - input.startPage} pages in ${
+        'Save this session?',
+        `That was ${input.endPage - input.startPage} pages in ${
           input.minutes
-        } minutes is very fast.`,
+        } minutes. Is that right?`,
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Save', onPress: () => place(input, timed) },
@@ -625,9 +627,9 @@ export function LogForm({
     if (!onDelete) return;
     ask({
       message:
-        'This session will be deleted, and your page and weekly totals recalculated.',
+        'This session will be deleted. Your page and weekly totals change to match.',
       action: {
-        title: 'Delete Session',
+        title: 'Delete session',
         destructive: true,
         onPress: () => {
           onDelete().catch(e => setErrors([meshErrorText(e)]));
@@ -660,7 +662,7 @@ export function LogForm({
       [
         { text: 'Cancel', style: 'cancel', onPress: done },
         {
-          text: 'Stop Timer',
+          text: 'Stop the timer',
           style: 'destructive',
           onPress: () => {
             done();
@@ -880,7 +882,7 @@ export function LogForm({
                 header="From this book"
                 lines={past.quotes}
                 totalPages={totalPages}
-                empty="Earlier quotes from this book appear here."
+                empty="Quotes you kept earlier show here."
               />
             ) : null}
           </>
@@ -922,7 +924,7 @@ export function LogForm({
                 header="From this book"
                 lines={past.notes}
                 noun="notes"
-                empty="Earlier notes on this book appear here."
+                empty="Notes you made earlier show here."
               />
             ) : null}
           </>
@@ -1000,11 +1002,11 @@ export function LogForm({
 
       <NumberPrompt
         visible={prompt === 'total'}
-        heading="Pages in This Book"
-        message="How many pages the book has."
+        heading="Pages in this book"
+        message="The number on its last page."
         label="Total pages"
         action="Save"
-        invalid="Type a whole number above 0."
+        invalid="Type a whole number, 1 or more."
         initial={Number(total) > 0 ? Number(total) : null}
         onCancel={() => setPrompt(null)}
         onSave={async value => {
@@ -1023,8 +1025,8 @@ export function LogForm({
       />
       <TextPrompt
         visible={prompt === 'start'}
-        heading="Started on Page"
-        message="The page this session began on."
+        heading="Started on page"
+        message="Where you were when you sat down to read."
         label="Started on page"
         action="Save"
         invalid={`Type a page from 0 to ${Math.max(0, totalPages - 1)}.`}
@@ -1042,7 +1044,7 @@ export function LogForm({
       />
       <TextPrompt
         visible={prompt === 'page'}
-        heading="Page You Reached"
+        heading="Page you reached"
         message={`From page ${start} to ${totalPages}.`}
         label="Page you reached"
         action="Save"
@@ -1059,7 +1061,7 @@ export function LogForm({
       />
       <TextPrompt
         visible={prompt === 'minutes'}
-        heading="Minutes Read"
+        heading="Minutes read"
         message="Up to 24 hours."
         label="Minutes"
         action="Save"

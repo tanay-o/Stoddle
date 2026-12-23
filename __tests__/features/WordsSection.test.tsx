@@ -82,7 +82,9 @@ test('a refused word says why', async () => {
   await act(() => fireEvent.changeText(screen.getByLabelText('Word'), 'kanly'));
   await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '999'));
   await act(() => fireEvent.press(screen.getByText('Add word')));
-  expect(await screen.findByText('The page must be 1 to 300.')).toBeTruthy();
+  expect(
+    await screen.findByText('The page needs to be from 1 to 300.'),
+  ).toBeTruthy();
 });
 
 test('the phone dictionary when it knows the word, else a web search', async () => {
@@ -103,7 +105,7 @@ test('the phone dictionary when it knows the word, else a web search', async () 
 test('tapping a word offers Look up, Search the web and Delete; Delete can be undone', async () => {
   await show();
   await act(() => fireEvent.press(screen.getByText('sietch')));
-  for (const item of ['Look Up', 'Search the Web', 'Cancel'])
+  for (const item of ['Look up', 'Search the web', 'Cancel'])
     expect(screen.getByText(item)).toBeTruthy();
   // The sheet's Delete, drawn after the swipe's own.
   await act(() => fireEvent.press(screen.getAllByText('Delete').at(-1)!));

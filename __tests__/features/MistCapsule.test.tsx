@@ -42,7 +42,7 @@ test('on red it says why, and a tap opens the fix', async () => {
   expect(capsule()).toHaveProp('accessibilityRole', 'button');
   await fireEvent.press(capsule()!);
   expect(alert).toHaveBeenCalledWith(
-    'Bluetooth Is Off',
+    'Bluetooth is off',
     expect.any(String),
     expect.any(Array),
     expect.anything(),
@@ -52,10 +52,10 @@ test('on red it says why, and a tap opens the fix', async () => {
 test('on amber a tap offers to try again', async () => {
   await sync('failed', true);
   await show('struggle');
-  expect(screen.getByText("Sync isn't running")).toBeTruthy();
+  expect(screen.getByText('Not looking for phones')).toBeTruthy();
   await fireEvent.press(capsule()!);
   expect(alert).toHaveBeenCalledWith(
-    "Sync Isn't Running",
+    'Not looking for phones nearby',
     expect.any(String),
     expect.any(Array),
     expect.anything(),

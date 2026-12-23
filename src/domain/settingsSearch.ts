@@ -45,8 +45,8 @@ const entry = (
 ): SettingsEntry => ({ title, page, route, words });
 
 const NOTIFY = 'Notifications';
-const FEEDBACK = 'Haptics & Celebrations';
-const PRIVACY = 'Privacy & Security';
+const FEEDBACK = 'Haptics & celebrations';
+const PRIVACY = 'Privacy & security';
 
 export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   entry('Profile', 'Settings', 'ProfileSettings', 'me account my code qr'),
@@ -121,10 +121,10 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
     'books this year target challenge',
   ),
   entry(
-    'Import a library',
+    'Import your books',
     'Reading',
     'Import',
-    'goodreads storygraph restore csv',
+    'library goodreads storygraph restore csv',
   ),
   entry(
     'Export your data',
@@ -143,38 +143,38 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   entry('Remember people nearby', PRIVACY, 'Privacy', 'history'),
   entry('Blocked people', PRIVACY, 'Blocked', 'block unblock'),
   entry(
-    'Permissions & Sync',
+    'Permissions & sync',
     'Settings',
     'Permissions',
     'permissions bluetooth camera allow access sync nearby restart',
   ),
   entry(
     'Bluetooth',
-    'Permissions & Sync',
+    'Permissions & sync',
     'Permissions',
     'turn on access sync',
   ),
-  entry('Restart Sync', 'Permissions & Sync', 'Permissions', 'nearby mesh'),
+  entry('Restart sync', 'Permissions & sync', 'Permissions', 'nearby mesh'),
   entry(
-    'Camera access',
-    'Permissions & Sync',
+    'Camera permission',
+    'Permissions & sync',
     'Permissions',
-    'allow scan photo',
+    'access allow scan photo',
   ),
   entry(
     'Connection',
-    'Permissions & Sync',
+    'Permissions & sync',
     'Permissions',
     'internet online offline wifi mobile data',
   ),
   entry(
-    'Notification access',
-    'Permissions & Sync',
+    'Notification permission',
+    'Permissions & sync',
     'Permissions',
-    'allow notifications',
+    'access allow notifications',
   ),
   entry('Help', 'Settings', 'Help', 'how to tutorial walkthrough tips guide'),
-  entry('Start walkthrough', 'Help', 'Help', 'tutorial tour replay basics'),
+  entry('Show me around', 'Help', 'Help', 'start walkthrough tutorial tour replay basics'),
   entry('Show tips', 'Help', 'Help', 'tips tutorial walkthroughs hints'),
 ];
 

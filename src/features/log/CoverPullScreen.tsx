@@ -9,12 +9,7 @@
  * admired (`CoverAdmire`) and worn or kept. A failed opening says why and spends nothing.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -161,7 +156,7 @@ export function CoverPullScreen({ route, navigation }: Props) {
       );
     } catch {
       haptics.notEnough();
-      setNote('Unable to open this cover. Try again.');
+      setNote("This cover didn't open. No Bloom was spent. Try again.");
       setStage({ kind: 'pick' });
       return;
     }

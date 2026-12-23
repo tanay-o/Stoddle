@@ -105,7 +105,7 @@ test('an updated install converts tokens once', async () => {
   expect(bloom().balance).toBe(110);
   expect(bloom().takeNote()).toEqual({
     amount: 50,
-    reason: 'welcome. Your 2 unlock tokens are now 60 Bloom.',
+    reason: 'welcome. Your 2 cover tokens are now 60 Bloom.',
   });
   await bloom().start(NOW + DAY, 'UTC', NOTHING);
   expect(bloom().balance).toBe(110);
@@ -126,7 +126,7 @@ test('one unspent token reads in the singular', async () => {
   await bloom().start(NOW, 'UTC', NOTHING);
   expect(bloom().takeNote()).toEqual({
     amount: 50,
-    reason: 'welcome. Your 1 unlock token is now 20 Bloom.',
+    reason: 'welcome. Your 1 cover token is now 20 Bloom.',
   });
 });
 

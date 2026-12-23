@@ -28,7 +28,7 @@ const plural = (n: number, one: string, many: string) =>
 /** What the last Find missing covers did, for the footer under the button. */
 export function retryLine(result: CoverRetry): string {
   if (result.kind === 'never')
-    return 'Internet lookups is set to Never, so Stoddle looked nothing up.';
+    return "Internet lookups is set to Never, so Stoddle didn't look.";
   if (result.kind === 'offline')
     return "You're offline. Stoddle looks again when you're back online.";
   const found =
@@ -43,7 +43,7 @@ export function retryLine(result: CoverRetry): string {
     result.left,
     'book is',
     'books are',
-  )} still a binding: see why below.`;
+  )} still a plain binding. See why below.`;
 }
 
 type Props = NativeStackScreenProps<MeParams, 'Covers'>;
@@ -68,7 +68,7 @@ export function CoversScreen({ navigation }: Props) {
       .then(result => setLast(retryLine(result)))
       .catch(error => {
         console.warn('[covers]', error);
-        setLast("Open Library couldn't be reached. Try again later.");
+        setLast("Open Library didn't answer. Try again later.");
       })
       .finally(() => setBusy(false));
   };
@@ -79,16 +79,16 @@ export function CoversScreen({ navigation }: Props) {
 
   return (
     <SettingsPage>
-      <Group footer="A book shows its binding until it has a cover: Stoddle keeps looking until every book has one. A cover a book already has is never replaced.">
+      <Group footer="A book wears a plain binding until Stoddle finds its cover. A cover you already have is never replaced.">
         <Row title="With a cover" value={String(withCover)} />
-        <Row title="Still a binding" value={String(left.length)} />
+        <Row title="Plain binding" value={String(left.length)} />
       </Group>
       <Group
         footer={
           never
-            ? 'Internet lookups is set to Never. Change it in Privacy to look covers up.'
+            ? 'Internet lookups is set to Never. You can change it in Privacy.'
             : last ??
-              'Stoddle also looks each time Shelf opens, when you come back to the app and when the phone is online again.'
+              'Stoddle also looks when you open Shelf, come back to the app, or get back online.'
         }
       >
         <Row
@@ -101,8 +101,8 @@ export function CoversScreen({ navigation }: Props) {
       </Group>
       {left.length > 0 && (
         <Group
-          header="Still a binding"
-          footer="Open a book to add a photo of its cover or pick an edition in Edit Book."
+          header="Plain binding"
+          footer="You can also photograph a cover, or pick another edition, in the book's Edit book."
         >
           {left.map(book => (
             <Row

@@ -122,7 +122,7 @@ function setup({
 
 const act$ = (actionName: string) =>
   act(() =>
-    fireEvent(screen.getByLabelText('Tabs'), 'accessibilityAction', {
+    fireEvent(screen.getByLabelText('Pages'), 'accessibilityAction', {
       nativeEvent: { actionName },
     }),
   );
@@ -144,7 +144,7 @@ test('the dial says which tab is open, and which other tabs have something waiti
     },
   });
   await view;
-  expect(screen.getByLabelText('Tabs').props.accessibilityValue).toEqual({
+  expect(screen.getByLabelText('Pages').props.accessibilityValue).toEqual({
     text: 'Shelf, timer running. Circles, 3 unread',
   });
 });
@@ -235,7 +235,7 @@ test('tapping outside the open fan closes it', async () => {
   const { view, dispatch } = setup();
   await view;
   await act$('activate');
-  await act(() => fireEvent.press(screen.getByLabelText('Close tabs')));
+  await act(() => fireEvent.press(screen.getByLabelText('Close pages')));
   expect(screen.queryByRole('button', { name: 'Shelf' })).toBeNull();
   expect(dispatch).not.toHaveBeenCalled();
 });
@@ -243,7 +243,7 @@ test('tapping outside the open fan closes it', async () => {
 test('Chat hides the dial', async () => {
   const { view } = setup({ options: { tabBarStyle: { display: 'none' } } });
   await view;
-  expect(screen.queryByLabelText('Tabs')).toBeNull();
+  expect(screen.queryByLabelText('Pages')).toBeNull();
   expect(
     screen.queryByTestId('dial-mist', { includeHiddenElements: true }),
   ).toBeNull();
@@ -442,11 +442,11 @@ describe('gems', () => {
     });
     await view;
     const labels = screen
-      .getByLabelText('Tabs')
+      .getByLabelText('Pages')
       .props.accessibilityActions.map((a: { label?: string }) => a.label)
       .filter(Boolean);
     expect(labels).toEqual([
-      'Show all tabs',
+      'Show all pages',
       'Go to Me',
       'Go to Shelf',
       'Go to Circles',
@@ -511,7 +511,7 @@ describe("a screen's own gems", () => {
     expect(edit).toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();
     // The centre button is still the tabs' dial.
-    expect(screen.getByLabelText('Tabs')).toBeTruthy();
+    expect(screen.getByLabelText('Pages')).toBeTruthy();
   });
 
   test('opening the dial puts the resting gems away and shows no outer ring until a gem is held', async () => {
@@ -530,7 +530,7 @@ describe("a screen's own gems", () => {
     expect(screen.getAllByRole('button', { name: 'Edit Dune' })).toHaveLength(
       1,
     );
-    await act(() => fireEvent.press(screen.getByLabelText('Close tabs')));
+    await act(() => fireEvent.press(screen.getByLabelText('Close pages')));
     expect(screen.queryAllByTestId('outer-gem')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Edit Dune' })).toBeNull();
   });
@@ -827,7 +827,7 @@ describe('a reading session waiting (1.0.0)', () => {
   test('the dial says a session is paused, and a tap goes back to it', async () => {
     const { view } = setup();
     await view;
-    expect(screen.getByLabelText('Tabs. Reading session, paused')).toBeTruthy();
+    expect(screen.getByLabelText('Pages. Your session is paused')).toBeTruthy();
     await tapDial();
     expect(useLogPage.getState().minimized).toBe(false);
     expect(screen.queryByRole('button', { name: 'Events' })).toBeNull();
@@ -840,7 +840,7 @@ describe('a reading session waiting (1.0.0)', () => {
     });
     const { view } = setup();
     await view;
-    expect(screen.getByLabelText('Tabs. Reading session, paused')).toBeTruthy();
+    expect(screen.getByLabelText('Pages. Your session is paused')).toBeTruthy();
   });
 
   test('holding still opens the tabs', async () => {
@@ -904,7 +904,7 @@ describe('a number follows the path down the dial', () => {
     await view;
     // At rest the bell has it, so the dial doesn't say it too.
     expect(button('Notifications, 1 waiting')).toBeTruthy();
-    expect(screen.getByLabelText('Tabs').props.accessibilityValue).toEqual({
+    expect(screen.getByLabelText('Pages').props.accessibilityValue).toEqual({
       text: 'Shelf',
     });
     await act$('activate');

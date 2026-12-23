@@ -126,7 +126,7 @@ export function useBookActions({
     try {
       const found = await useLibrary.getState().fetchDetails(target.id);
       Alert.alert(
-        found ? 'Details Updated' : "Open Library doesn't know this book.",
+        found ? 'Details updated' : "Open Library doesn't know this book.",
       );
     } catch (e) {
       setError(lookupFailureText(e, 'later'));
@@ -206,13 +206,13 @@ export function useBookActions({
       if (onLog)
         actions.push({
           key: 'log',
-          title: 'Log Reading',
+          title: 'Log reading',
           onPress: () => onLog(target),
         });
       if (target.totalPages > 0)
         actions.push({
           key: 'page',
-          title: 'Change Page…',
+          title: 'Change page…',
           onPress: () => {
             setError(null);
             setPaging(target);
@@ -220,37 +220,37 @@ export function useBookActions({
         });
       actions.push({
         key: 'finish',
-        title: 'Mark as Finished',
+        title: 'Mark as finished',
         onPress: () => startFinish(target, 'finish'),
       });
     } else {
       actions.push({
         key: 'start',
-        title: target.status === 'finished' ? 'Read It Again' : 'Start Reading',
+        title: target.status === 'finished' ? 'Read it again' : 'Start reading',
         onPress: () => moveTo(target, 'reading'),
       });
     }
     if (target.status === 'finished')
       actions.push({
         key: 'rate',
-        title: 'Your Rating',
+        title: 'Your rating',
         onPress: () => startFinish(target, 'rate'),
       });
     if (target.status === 'dnf')
       actions.push({
         key: 'reason',
-        title: 'Why You Stopped',
+        title: 'Why you stopped',
         onPress: () => startStop(target),
       });
     actions.push(
       {
         key: 'edit',
-        title: 'Edit Book',
+        title: 'Edit book',
         onPress: () => onEdit(target),
       },
       {
         key: 'move',
-        title: 'Move To…',
+        title: 'Move to…',
         onPress: () => {
           setError(null);
           setMoving(target);
@@ -259,7 +259,7 @@ export function useBookActions({
       {
         key: 'owned',
         // A copy of your own (0.11.0): a scanned book starts owned.
-        title: target.owned ? 'Not Owned' : 'Mark as Owned',
+        title: target.owned ? "I don't own it" : 'Mark as owned',
         onPress: () => {
           useLibrary
             .getState()
@@ -269,7 +269,7 @@ export function useBookActions({
       },
       {
         key: 'list',
-        title: 'Add to List…',
+        title: 'Add to a list…',
         onPress: () => {
           setError(null);
           setListing(target);
@@ -279,7 +279,7 @@ export function useBookActions({
         ? [
             {
               key: 'details' as const,
-              title: 'Fetch Details Again',
+              title: 'Look up details again',
               onPress: () => {
                 fetchDetails(target).catch(() => {});
               },
@@ -288,7 +288,7 @@ export function useBookActions({
         : []),
       {
         key: 'remove',
-        title: 'Remove from Library',
+        title: 'Remove from shelf',
         danger: true,
         onPress: () => confirmRemove(target),
       },
@@ -337,7 +337,7 @@ export function useBookActions({
 
       <ActionSheet
         visible={moving !== null}
-        title={moving ? `Move ${moving.title} To` : undefined}
+        title={moving ? `Move ${moving.title} to` : undefined}
         actions={(['reading', ...LOWER_PILES] as BookStatus[])
           .filter(status => status !== moving?.status)
           .map(status => ({
@@ -369,7 +369,7 @@ export function useBookActions({
             };
           }),
           {
-            title: 'New List…',
+            title: 'New list…',
             onPress: () => {
               const target = listing;
               setTimeout(() => setNaming(target), AFTER_MENU_MS);
@@ -387,7 +387,7 @@ export function useBookActions({
         } on. It stays on this phone.`}
         label="Name"
         action="Add"
-        invalid={`A list needs a name of 1 to ${LIST_NAME_MAX} characters.`}
+        invalid={`Give the list a name, up to ${LIST_NAME_MAX} characters.`}
         parse={cleanListName}
         onCancel={() => setNaming(null)}
         onSave={async name => {
@@ -400,8 +400,8 @@ export function useBookActions({
 
       <TextPrompt
         visible={paging !== null}
-        heading="Page You're On"
-        message="Your logged sessions stay as they are."
+        heading="Page you're on"
+        message="Your sessions stay as they are."
         label="Page"
         action="Save"
         invalid={`Type a page from 0 to ${paging?.totalPages ?? 0}.`}
@@ -424,12 +424,12 @@ export function useBookActions({
       <NumberPrompt
         visible={needsPages !== null}
         heading="How many pages?"
-        message={`${
+        message={`Stoddle needs to know how long ${
           needsPages?.title ?? ''
-        } needs its page count before you start reading it.`}
+        } is before you start.`}
         label="Pages"
         action="Start reading"
-        invalid="Total pages must be a whole number above 0."
+        invalid="Total pages needs a whole number, 1 or more."
         onCancel={() => setNeedsPages(null)}
         onSave={async pages => {
           if (!needsPages) return;
@@ -512,10 +512,10 @@ export function removeBookConfirmation(
   return {
     title: `Remove ${target.title}?`,
     message: shared
-      ? 'Its sessions will be deleted from this phone. Your circles keep what they already have.'
-      : 'Its sessions will be deleted from this phone.',
+      ? 'The book and its sessions will be deleted from this phone. Your circles keep what they already have.'
+      : 'The book and its sessions will be deleted from this phone.',
     action: {
-      title: 'Remove Book',
+      title: 'Remove book',
       destructive: true,
       onPress: () => {
         useLibrary

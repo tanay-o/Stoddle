@@ -84,8 +84,8 @@ export function readingReminders(input: {
       (date): Scheduled => ({
         id: `reading:${date}`,
         channel: 'reminder',
-        title: 'Time to read',
-        body: 'Log what you read today.',
+        title: 'A quiet moment to read',
+        body: 'Pick up where you left off.',
         threadId: 'reading',
         target: { type: 'log' },
         at: localTime(date, prefs.reminderMinutes, timeZone),
@@ -123,8 +123,8 @@ export function loanReminders(input: {
       title: `${loan.edition.title} is due back soon`,
       body:
         loan.role === 'lender'
-          ? `${name} has it. Return by is in a few days.`
-          : `${name} lent it to you. Return by is in a week.`,
+          ? `${name} has it for a few more days.`
+          : `${name} lent it to you. It goes back in a week.`,
       threadId: 'loans',
       target: { type: 'log' },
       at,

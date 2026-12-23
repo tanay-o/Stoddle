@@ -80,7 +80,7 @@ test('asks once for the whole list, and looks nothing up before a yes', async ()
     onPress?: () => void;
   }[];
   await act(async () =>
-    buttons.find(b => b.text === 'Allow Once')?.onPress?.(),
+    buttons.find(b => b.text === 'Allow once')?.onPress?.(),
   );
   expect(search).toHaveBeenCalledTimes(2);
   expect(onFound).toHaveBeenCalled();
@@ -97,7 +97,7 @@ test('with Never, nothing is sent and every book can still get a shelf', async (
 
 test('an empty box and a Stoddle export say what to do', async () => {
   await paste(' ');
-  expect(screen.getByText(/at least one title/)).toBeTruthy();
+  expect(screen.getByText(/a title or an ISBN first/)).toBeTruthy();
   await act(async () => {
     fireEvent.changeText(
       screen.getByLabelText('Your books, one per line'),

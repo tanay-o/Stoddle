@@ -102,7 +102,7 @@ export function OpenShelf({
       </Animated.View>
       {books.length === 0 ? (
         <Animated.Text entering={after} style={styles.empty}>
-          No books here yet.
+          Nothing here yet.
         </Animated.Text>
       ) : (
         <ScrollView

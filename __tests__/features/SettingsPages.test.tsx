@@ -116,7 +116,7 @@ describe('Notifications', () => {
     expect(screen.queryByText(/doesn't send notifications yet/)).toBeNull();
     expect(
       screen.getByText(
-        'Message alerts arrive while Stoddle is open or syncing in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.',
+        'With this on, messages reach you when your circles are near, even with Stoddle in the background. Swiping the app away stops them. Off, circles wait until you open Stoddle. Reminders come either way.',
       ),
     ).toBeTruthy();
     await flip('Circle chats', false);
@@ -149,7 +149,7 @@ describe('Notifications', () => {
       .mockResolvedValue(undefined);
     notifier.state = 'denied';
     await show(NotificationSettingsScreen);
-    expect(screen.getByText('Notifications are off for Stoddle')).toBeTruthy();
+    expect(screen.getByText("Stoddle can't send notifications")).toBeTruthy();
     await press('Open Settings');
     expect(openSettings).toHaveBeenCalled();
   });
@@ -223,7 +223,7 @@ test('About shows the version, what leaves the phone and the licence', async () 
   await show(AboutAppScreen);
   expect(screen.getByText('9.8.7 (65)')).toBeTruthy();
   expect(screen.getByText('Built with Offline Protocol')).toBeTruthy();
-  expect(screen.getByText('Offline Book Club & Reading Log')).toBeTruthy();
+  expect(screen.getByText('Offline book club & reading log')).toBeTruthy();
   expect(
     screen.getByText(
       'Stoddle is free software. The name "Stoddle" and the logo are reserved trademarks.',
@@ -274,7 +274,7 @@ test('Reading holds the goal, in place, with import and export', async () => {
   useLibrary.setState({ goal: 24 });
   await show(ReadingSettingsScreen);
   expect(screen.getByText('24 books')).toBeTruthy();
-  await opens('Import a library', 'Import');
+  await opens('Import your books', 'Import');
   await opens('Export your data', 'Export');
   await opens('Covers', 'Covers');
   await press('Yearly goal');
@@ -295,7 +295,7 @@ test('Reset asks before resetting settings', async () => {
     screen.getByText(/Your books, circles, messages and profiles stay/),
   ).toBeTruthy();
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Reset Settings' })),
+    fireEvent.press(screen.getAllByRole('button', { name: 'Reset settings' }).at(-1)!),
   );
   expect(resetSettings).toHaveBeenCalled();
 });
@@ -307,7 +307,7 @@ test('Reset asks before resetting this phone', async () => {
   await press('Reset this phone');
   expect(reset).not.toHaveBeenCalled();
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Reset Phone' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Delete everything' })),
   );
   expect(reset).toHaveBeenCalled();
 });
@@ -334,7 +334,7 @@ test('Blocked people names each one and unblocks', async () => {
 test('with no one blocked it says so', async () => {
   useDirect.setState({ blocked: [], refresh: jest.fn(async () => {}) });
   await show(BlockedScreen);
-  expect(screen.getByText('No one is blocked.')).toBeTruthy();
+  expect(screen.getByText("You haven't blocked anyone.")).toBeTruthy();
 });
 
 describe('Permissions & Sync', () => {
@@ -370,7 +370,7 @@ describe('Permissions & Sync', () => {
     expect(screen.getByText('Wi-Fi')).toBeTruthy();
     expect(
       screen.getByText(
-        'Sync is working. Phones with Stoddle nearby find each other by themselves.',
+        'All working. Phones with Stoddle find each other when they come near.',
       ),
     ).toBeTruthy();
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -393,7 +393,7 @@ describe('Permissions & Sync', () => {
       .mockImplementation(async () => {});
     await show(PermissionsScreen);
     await press('Off in Settings');
-    expect(alert.mock.calls[0][0]).toBe('Camera Access Is Off');
+    expect(alert.mock.calls[0][0]).toBe("Stoddle can't use this yet");
     const buttons = alert.mock.calls[0][2]!;
     await act(async () =>
       (buttons as AlertButton[]).find(b => b.text === 'Open Settings')!
@@ -406,14 +406,14 @@ describe('Permissions & Sync', () => {
     useSyncHealth.setState({ bluetoothOn: false });
     await show(PermissionsScreen);
     expect(screen.getByText('Off')).toBeTruthy();
-    expect(screen.getByText(/Turn on Bluetooth/)).toBeTruthy();
+    expect(screen.getByText(/turn on Bluetooth/)).toBeTruthy();
   });
 
   test('Restart Sync restarts and says how it went', async () => {
     await show(PermissionsScreen);
-    await press('Restart Sync');
+    await press('Restart sync');
     expect(restart).toHaveBeenCalled();
-    expect(await screen.findByText('Sync restarted.')).toBeTruthy();
+    expect(await screen.findByText('Sync is running again.')).toBeTruthy();
   });
 
   test('Internet lookups opens Privacy; the last row opens phone Settings', async () => {
@@ -422,7 +422,7 @@ describe('Permissions & Sync', () => {
       .mockImplementation(async () => {});
     await show(PermissionsScreen);
     await opens('Internet lookups', 'Privacy');
-    await press('Open phone Settings');
+    await press("Open your phone's Settings");
     expect(open).toHaveBeenCalled();
   });
 });
@@ -439,11 +439,11 @@ test('Reading offers Remove Stoddle picks only while a pick is left, and asks fi
   await show(ReadingSettingsScreen);
   await press('Remove Stoddle picks');
   expect(
-    screen.getByText(/2 picks you haven't touched will be removed/),
+    screen.getByText(/2 picks you haven't touched will go/),
   ).toBeTruthy();
   expect(removePicks).not.toHaveBeenCalled();
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Remove Picks' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Remove picks' })),
   );
   expect(removePicks).toHaveBeenCalled();
   useLibrary.setState({ books: [] });
@@ -493,12 +493,12 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
     expect(
-      screen.getByText('Open Library has no cover for this book yet. Stoddle looks again tomorrow.'),
+      screen.getByText(
+        'Open Library has no cover for this one yet. Stoddle looks again tomorrow.',
+      ),
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        "Open Library was slow or couldn't be reached. Stoddle keeps trying.",
-      ),
+      screen.getByText("Open Library didn't answer. Stoddle keeps trying."),
     ).toBeTruthy();
     // No way to take covers off for good any more (2026-12-16).
     expect(screen.queryByText('Bring back removed covers')).toBeNull();
@@ -508,7 +508,7 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
 
   test('a book not looked up yet is waiting; with Never it says so', async () => {
     await show(CoversScreen);
-    expect(screen.getAllByText('Waiting to be looked up.')).toHaveLength(3);
+    expect(screen.getAllByText('Waiting its turn.')).toHaveLength(3);
     useAppearance.setState({ internet: 'never' });
     await show(CoversScreen);
     expect(
@@ -523,7 +523,7 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
     expect(retryMissingCovers).toHaveBeenCalled();
     expect(
       screen.getByText(
-        '1 cover found. 2 books are still a binding: see why below.',
+        '1 cover found. 2 books are still a plain binding. See why below.',
       ),
     ).toBeTruthy();
   });
@@ -534,8 +534,7 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
     await press('Find missing covers');
     expect(retryMissingCovers).not.toHaveBeenCalled();
     expect(
-      screen.getByText(/Change it in Privacy to look covers up/),
+      screen.getByText(/You can change it in Privacy/),
     ).toBeTruthy();
   });
-
 });

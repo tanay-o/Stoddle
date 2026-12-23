@@ -223,9 +223,9 @@ export function MeScreen({ navigation }: Props) {
     if (text === null || text.trim() === (name ?? '')) return;
     changeMyName(text)
       .then(saved =>
-        setNameError(saved ? null : 'A name needs 1 to 40 characters.'),
+        setNameError(saved ? null : 'A name can have 1 to 40 characters.'),
       )
-      .catch(() => setNameError('Unable to save your name. Try again.'));
+      .catch(() => setNameError("Your name didn't save. Try again."));
   }
 
   const activeProfile = profiles.find(p => p.id === activeId) ?? null;
@@ -289,7 +289,7 @@ export function MeScreen({ navigation }: Props) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Show my code"
-            accessibilityHint="Friends scan it to invite you to a circle."
+            accessibilityHint="Friends scan it to add you or invite you to a circle."
             onPress={() => setShowCode(true)}
             style={[styles.badge, styles.badgeRight]}
           >
@@ -391,7 +391,7 @@ export function MeScreen({ navigation }: Props) {
           style={({ pressed }) => [styles.more, pressed && styles.pressed]}
         >
           <Text style={styles.moreText}>
-            {showStats ? 'Show fewer stats' : 'View more stats'}
+            {showStats ? 'Show fewer stats' : 'Show more stats'}
           </Text>
           <View style={showStats && styles.turned}>
             <ChevronDownIcon color={colors.buckram} size={18} />
@@ -485,8 +485,8 @@ export function MeScreen({ navigation }: Props) {
               }
             />
             <Row
-              title="Events attended"
-              value={attended === null ? 'Not synced yet' : String(attended)}
+              title="Meetups you went to"
+              value={attended === null ? 'Nothing here yet' : String(attended)}
             />
           </Group>
         )}
@@ -541,7 +541,7 @@ export function MeScreen({ navigation }: Props) {
         message="Name a list for your books. It stays on this phone."
         label="Name"
         action="Make list"
-        invalid={`A list needs a name of 1 to ${LIST_NAME_MAX} characters.`}
+        invalid={`Give the list a name, up to ${LIST_NAME_MAX} characters.`}
         parse={cleanListName}
         onCancel={() => setNaming(false)}
         onSave={async listName => {

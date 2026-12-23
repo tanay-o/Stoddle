@@ -313,7 +313,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       setWord(null);
     } catch (e) {
       console.warn('[pageScan]', e);
-      setError('Unable to save it. Try again.');
+      setError("That didn't save. Try again.");
     } finally {
       saving.current = false;
     }
@@ -335,7 +335,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     word === null ? null : wordsOf(words[word]?.text ?? '')[0] ?? null;
   const keepPicked = (thenLookUp: boolean) =>
     save(async () => {
-      if (!picked) return 'That isn’t a word.';
+      if (!picked) return "That isn't a word.";
       const problem = await keepWord(
         request.bookId,
         picked,
@@ -436,8 +436,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
                 <Text style={styles.small}>Last page</Text>
                 <Text style={styles.big}>{number ?? '?'}</Text>
                 <Text style={[styles.small, styles.centred]}>
-                  Check this is the last numbered page. Turn the dial if it
-                  isn’t.
+                  Is this the last numbered page? Turn the dial if it isn't.
                 </Text>
               </View>
             ) : (
@@ -582,7 +581,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
                   title={
                     chosen.size === 0
                       ? 'Tap the lines to keep'
-                      : `Keep Quote · ${chosen.size} ${
+                      : `Keep quote · ${chosen.size} ${
                           chosen.size === 1 ? 'line' : 'lines'
                         }`
                   }
@@ -598,13 +597,13 @@ function ScanPage({ request }: { request: PageScanRequest }) {
               <>
                 <Half>
                   <Button
-                    title="Save Word"
+                    title="Keep word"
                     variant="plain"
                     onPress={() => keepPicked(false)}
                   />
                 </Half>
                 <Half>
-                  <Button title="Look Up" onPress={() => keepPicked(true)} />
+                  <Button title="Look up" onPress={() => keepPicked(true)} />
                 </Half>
               </>
             )}
@@ -699,7 +698,7 @@ function Aim({
   );
   return (
     <CameraAccess
-      why="Stoddle uses the camera to read a page's number, quotes and words. The photo is read on this phone and deleted."
+      why="Stoddle uses the camera to read a page's number, quotes and words. The photo is read on your phone, then deleted."
       closeUp
       extra={
         <>
@@ -749,7 +748,7 @@ function Aim({
                 </Text>
                 {failed ? (
                   <Text style={styles.small}>
-                    Lay the page flatter, or turn on the light.
+                    Try laying the page flatter, or turn on the light.
                   </Text>
                 ) : null}
               </View>
@@ -822,7 +821,7 @@ function Reading() {
           <View style={styles.flex}>
             <Text style={styles.headline}>Reading the page…</Text>
             <Text style={styles.small}>
-              On this phone. The photo is deleted straight after.
+              On your phone. The photo is deleted straight after.
             </Text>
           </View>
         </View>

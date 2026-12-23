@@ -31,13 +31,37 @@ test('lists have the planned sizes', () => {
 
 test('English and 13 Indian languages show first, the other 15 after them', () => {
   expect(MAIN_LANGUAGES).toEqual([
-    'English', 'हिन्दी', 'বাংলা', 'मराठी', 'தமிழ்', 'తెలుగు', 'മലയാളം',
-    'ગુજરાતી', 'ಕನ್ನಡ', 'اردو', 'ਪੰਜਾਬੀ', 'ଓଡ଼ିଆ', 'অসমীয়া', 'मैथिली',
+    'English',
+    'हिन्दी',
+    'বাংলা',
+    'मराठी',
+    'தமிழ்',
+    'తెలుగు',
+    'മലയാളം',
+    'ગુજરાતી',
+    'ಕನ್ನಡ',
+    'اردو',
+    'ਪੰਜਾਬੀ',
+    'ଓଡ଼ିଆ',
+    'অসমীয়া',
+    'मैथिली',
   ]);
   expect(MORE_LANGUAGES).toEqual([
-    'संस्कृतम्', 'नेपाली', 'कोंकणी', 'डोगरी', 'बर’',
-    'Español', 'Français', 'Deutsch', 'Italiano', 'Português',
-    'Nederlands', '中文', '日本語', '한국어', 'العربية',
+    'संस्कृतम्',
+    'नेपाली',
+    'कोंकणी',
+    'डोगरी',
+    'बर’',
+    'Español',
+    'Français',
+    'Deutsch',
+    'Italiano',
+    'Português',
+    'Nederlands',
+    '中文',
+    '日本語',
+    '한국어',
+    'العربية',
   ]);
   expect(LANGUAGES).toEqual([...MAIN_LANGUAGES, ...MORE_LANGUAGES]);
   expect(new Set(LANGUAGES).size).toBe(29);
@@ -67,9 +91,15 @@ test('suggestHandle pads, numbers and falls back', () => {
 });
 
 test('handleProblem', () => {
-  expect(handleProblem('ab', [])).toBe('Use 3 to 20 letters, numbers or _.');
-  expect(handleProblem('Ana', [])).toBe('Use 3 to 20 letters, numbers or _.');
-  expect(handleProblem('ana', ['ana'])).toBe('You already use this handle.');
+  expect(handleProblem('ab', [])).toBe(
+    'A handle has 3 to 20 letters, numbers or _.',
+  );
+  expect(handleProblem('Ana', [])).toBe(
+    'A handle has 3 to 20 letters, numbers or _.',
+  );
+  expect(handleProblem('ana', ['ana'])).toBe(
+    'Another of your profiles has this handle.',
+  );
   expect(handleProblem('ana_lee', ['ana'])).toBeNull();
 });
 
@@ -96,10 +126,9 @@ test('suggestLooks gives initials first, a symbol from interests, and three colo
 });
 
 test('profileSuggestions skips existing labels, at most two', () => {
-  expect(profileSuggestions(['Climbing', 'Gym', 'Music'], ['Personal', 'Gym'])).toEqual([
-    'Climbing',
-    'Music',
-  ]);
+  expect(
+    profileSuggestions(['Climbing', 'Gym', 'Music'], ['Personal', 'Gym']),
+  ).toEqual(['Climbing', 'Music']);
 });
 
 test('past versions are hidden by default', () => {
@@ -108,9 +137,19 @@ test('past versions are hidden by default', () => {
 });
 
 test('profileFromDraft makes Personal and cleans the handle', () => {
-  const draft = { ...emptyDraft(' Ana '), handle: 'Ana!!', favourites: [1, 2, 3, 4].map(n => ({ title: `${n}`, author: 'A' })) };
+  const draft = {
+    ...emptyDraft(' Ana '),
+    handle: 'Ana!!',
+    favourites: [1, 2, 3, 4].map(n => ({ title: `${n}`, author: 'A' })),
+  };
   const p = profileFromDraft(draft, 'id1', 7);
-  expect(p).toMatchObject({ id: 'id1', label: 'Personal', name: 'Ana', handle: 'ana', createdAt: 7 });
+  expect(p).toMatchObject({
+    id: 'id1',
+    label: 'Personal',
+    name: 'Ana',
+    handle: 'ana',
+    createdAt: 7,
+  });
   expect(p.favourites).toHaveLength(3);
   expect('photo' in p).toBe(false);
 });
@@ -128,7 +167,13 @@ test('freeLabel keeps a free name and numbers a taken one, ignoring case', () =>
 test('a profile keeps at least two genres (2026-12-16)', () => {
   expect(MIN_GENRES).toBe(2);
   expect(toggleGenre([], 'Fantasy')).toEqual(['Fantasy']);
-  expect(toggleGenre(['Fantasy', 'Horror', 'Poetry'], 'Fantasy')).toEqual(['Horror', 'Poetry']);
-  expect(toggleGenre(['Fantasy', 'Horror'], 'Fantasy')).toEqual(['Fantasy', 'Horror']);
+  expect(toggleGenre(['Fantasy', 'Horror', 'Poetry'], 'Fantasy')).toEqual([
+    'Horror',
+    'Poetry',
+  ]);
+  expect(toggleGenre(['Fantasy', 'Horror'], 'Fantasy')).toEqual([
+    'Fantasy',
+    'Horror',
+  ]);
   expect(toggleGenre(['Fantasy'], 'Fantasy')).toEqual(['Fantasy']);
 });

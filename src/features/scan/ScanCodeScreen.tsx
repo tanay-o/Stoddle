@@ -139,11 +139,11 @@ export function ScanCodeScreen({ navigation }: Props) {
             </Text>
             <Text style={styles.line}>
               {friendState === 'active'
-                ? 'You are friends.'
+                ? "You're friends."
                 : friendState === 'pending_out'
-                ? 'Waiting for them to accept your friend request.'
+                ? "They haven't answered your friend request yet."
                 : friendState === 'pending_in'
-                ? 'They asked to be your friend.'
+                ? 'They would like to be your friend.'
                 : 'Add them as a friend, message them, or invite them to a circle.'}
             </Text>
             <View style={styles.actions}>
@@ -220,9 +220,7 @@ export function ScanCodeScreen({ navigation }: Props) {
               Ask to join{' '}
               <Text style={styles.circleName}>{step.code.name}</Text>?
             </Text>
-            <Text style={styles.line}>
-              An admin of the circle adds you once they accept.
-            </Text>
+            <Text style={styles.line}>An admin of the circle lets you in.</Text>
             <View style={styles.actions}>
               <Button
                 compact
@@ -250,14 +248,14 @@ export function ScanCodeScreen({ navigation }: Props) {
           <ScanOutcome
             waiting
             title="Request sent"
-            line="An admin adds you when your phones are near each other with the app open."
+            line="An admin can let you in when you're near each other with Stoddle open."
           />
         );
       case 'error':
         return <ScanMessage tone="danger" text={step.text} />;
       default:
         return (
-          <ScanMessage text="Point the camera at a friend's code, on their Me, or a circle's code." />
+          <ScanMessage text="Point the camera at a circle's code, or at a friend's. Theirs is on their Me page." />
         );
     }
   }
@@ -280,7 +278,7 @@ export function ScanCodeScreen({ navigation }: Props) {
       />
       <ActionSheet
         visible={choosingCircle}
-        title={`Invite ${name} To`}
+        title={`Invite ${name} to`}
         actions={circleActions}
         onClose={() => setChoosingCircle(false)}
       />

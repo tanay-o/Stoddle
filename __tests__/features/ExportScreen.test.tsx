@@ -69,10 +69,12 @@ test('a failed export offers to try again', async () => {
   run.mockRejectedValue(new Error('Disk full'));
   await render(<ExportScreen />);
   await press('Export');
-  expect(alert.mock.calls[0][0]).toBe('Unable to Export');
-  expect(alert.mock.calls[0][1]).toBe("Your file wasn't saved. Try again.");
+  expect(alert.mock.calls[0][0]).toBe("Your file wasn't saved");
+  expect(alert.mock.calls[0][1]).toBe(
+    'Nothing on your shelf changed. Try again.',
+  );
   expect(alert.mock.calls[0][2]!.map(b => b.text)).toEqual([
     'Cancel',
-    'Try Again',
+    'Try again',
   ]);
 });

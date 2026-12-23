@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { AppState, Linking, Platform } from 'react-native';
 import type { AppStateStatus } from 'react-native';
-import { DataStore, MessagePriority, OfflineProtocol, ProtocolState } from '@offline-protocol/mesh-sdk';
+import {
+  DataStore,
+  MessagePriority,
+  OfflineProtocol,
+  ProtocolState,
+} from '@offline-protocol/mesh-sdk';
 import type {
   ConnectionAcceptedEvent,
   ConnectionRequestReceivedEvent,
@@ -70,7 +75,8 @@ const PRIORITY: Record<SendPriority, MessagePriority> = {
 const DEBUG_DETAIL_CHARS = 200;
 const PROBE_SPACE = 'rc-doc-name-probe';
 /** The SDK's iOS diagnostics when Bluetooth's state changes, is off, or isn't allowed. */
-const BLUETOOTH_STATE = /central manager state changed|powered off|unauthorized/i;
+const BLUETOOTH_STATE =
+  /central manager state changed|powered off|unauthorized/i;
 
 export interface OfflineMeshDeps {
   /** Circles in the local `circles` table. Interest must be set for each before start. */
@@ -96,9 +102,10 @@ function protocolConfig(): ProtocolConfig {
     data: { enabled: true },
     androidNotification: {
       title: 'Stoddle',
-      text: 'Keeping your circles in sync nearby',
+      text: 'Listening for your circles nearby',
       channelName: 'Nearby sync',
-      channelDescription: 'Shows while Stoddle keeps your circles in sync nearby',
+      channelDescription:
+        "Shows while Stoddle listens for your circles' phones nearby",
       stopActionLabel: 'Stop',
     },
   };
@@ -117,17 +124,29 @@ export function toTimestamp(value: string): number {
 
 function fromSdkValue(value: SdkDataValue | null): DataValue | null {
   if (value === null || value.kind === 'null') return null;
-  if (value.kind === 'text' || value.kind === 'int' || value.kind === 'bool') return value;
+  if (value.kind === 'text' || value.kind === 'int' || value.kind === 'bool')
+    return value;
   if (value.kind === 'attachment')
-    return { kind: 'attachment', hash: value.hash, size: value.size, ...(value.mime ? { mime: value.mime } : {}) };
-  throw new MeshError('UNKNOWN', `Unexpected document value of kind ${value.kind}`);
+    return {
+      kind: 'attachment',
+      hash: value.hash,
+      size: value.size,
+      ...(value.mime ? { mime: value.mime } : {}),
+    };
+  throw new MeshError(
+    'UNKNOWN',
+    `Unexpected document value of kind ${value.kind}`,
+  );
 }
 
 export class OfflineMeshService implements MeshService {
   private readonly deps: OfflineMeshDeps;
   private readonly listeners = new Map<string, Set<(e: MeshEvent) => void>>();
   private readonly debugListeners = new Set<(entry: MeshDebugEntry) => void>();
-  private readonly flushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly flushTimers = new Map<
+    string,
+    ReturnType<typeof setTimeout>
+  >();
   private inbound: Promise<void> = Promise.resolve();
 
   private protocol: OfflineProtocol | null = null;
@@ -136,7 +155,9 @@ export class OfflineMeshService implements MeshService {
   private starting: Promise<Address> | null = null;
   private stopBattery: (() => void) | null = null;
   private appStateAttached = false;
-  private attachmentSource: ((circle: CircleId, hash: string) => Promise<string | null>) | null = null;
+  private attachmentSource:
+    | ((circle: CircleId, hash: string) => Promise<string | null>)
+    | null = null;
 
   constructor(deps: OfflineMeshDeps) {
     this.deps = deps;
@@ -169,15 +190,22 @@ export class OfflineMeshService implements MeshService {
       this.store = store;
       this.register(protocol, store); // synchronously, before any await
 
-      for (const circle of await this.deps.circleIds()) await store.setInterest(circle, ['*']);
+      for (const circle of await this.deps.circleIds())
+        await store.setInterest(circle, ['*']);
 
       await protocol.start();
       const address = await protocol.localAddress();
-      if (!address) throw new MeshError('SESSION_NOT_READY', 'The mesh started without an address');
+      if (!address)
+        throw new MeshError(
+          'SESSION_NOT_READY',
+          'The mesh started without an address',
+        );
       this.local = address;
 
       this.stopBattery = startBatteryFeed((level, charging) => {
-        protocol.setBatteryState(level, charging).catch(error => this.report('battery', error));
+        protocol
+          .setBatteryState(level, charging)
+          .catch(error => this.report('battery', error));
       });
       return address;
     } catch (error) {
@@ -223,7 +251,8 @@ export class OfflineMeshService implements MeshService {
         if (!this.protocol) throw new Error('No mesh instance');
         await this.protocol.requestEnableBluetooth();
       },
-      () => Linking.sendIntent('android.bluetooth.adapter.action.REQUEST_ENABLE'),
+      () =>
+        Linking.sendIntent('android.bluetooth.adapter.action.REQUEST_ENABLE'),
       () => Linking.sendIntent('android.settings.BLUETOOTH_SETTINGS'),
     ];
     for (const step of steps) {
@@ -238,7 +267,10 @@ export class OfflineMeshService implements MeshService {
 
   async debugInfo(): Promise<MeshDebugInfo> {
     const protocol = this.requireProtocol();
-    const [transports, bleNeighbors] = await Promise.all([protocol.getActiveTransports(), protocol.getBLePeerCount()]);
+    const [transports, bleNeighbors] = await Promise.all([
+      protocol.getActiveTransports(),
+      protocol.getBLePeerCount(),
+    ]);
     return { transports, bleNeighbors };
   }
 
@@ -248,7 +280,10 @@ export class OfflineMeshService implements MeshService {
       // Create first: it also revives the name if an earlier build removed it. Clean up by evicting,
       // which leaves no tombstone, so the probe can run again (removeSpace made the second run fail).
       await store.createDoc(PROBE_SPACE, doc);
-      await store.mapSet(PROBE_SPACE, doc, 'probe', 'k', { kind: 'text', value: 'ok' });
+      await store.mapSet(PROBE_SPACE, doc, 'probe', 'k', {
+        kind: 'text',
+        value: 'ok',
+      });
       const value = await store.mapGet(PROBE_SPACE, doc, 'probe', 'k');
       await store.deleteDoc(PROBE_SPACE, doc);
       if (value?.kind === 'text' && value.value === 'ok') return { ok: true };
@@ -282,17 +317,30 @@ export class OfflineMeshService implements MeshService {
     return this.data(s => s.setInterest(circle, ['*']));
   }
 
-  connectTo(peer: Address, myName: string, initialMessage: string): Promise<void> {
+  connectTo(
+    peer: Address,
+    myName: string,
+    initialMessage: string,
+  ): Promise<void> {
     return this.call(async p => {
       const { keyPackageData: keyPackage } = await p.mlsGetOrCreateKeyPackage();
-      await p.sendConnectionRequest({ recipient: peer, senderName: myName, initialMessage, keyPackage });
+      await p.sendConnectionRequest({
+        recipient: peer,
+        senderName: myName,
+        initialMessage,
+        keyPackage,
+      });
     });
   }
 
   acceptConnection(peer: Address, myName: string): Promise<void> {
     return this.call(async p => {
       const { keyPackageData: keyPackage } = await p.mlsGetOrCreateKeyPackage();
-      await p.acceptConnectionRequest({ recipient: peer, accepterName: myName, keyPackage });
+      await p.acceptConnectionRequest({
+        recipient: peer,
+        accepterName: myName,
+        keyPackage,
+      });
     });
   }
 
@@ -306,7 +354,10 @@ export class OfflineMeshService implements MeshService {
     return this.call(async p => {
       const info = await p.meshGetGroupInfo(circle);
       if (info && info.memberIds.length >= MAX_CIRCLE_MEMBERS) {
-        throw new MeshError('CIRCLE_FULL', `Circles hold at most ${MAX_CIRCLE_MEMBERS} members`);
+        throw new MeshError(
+          'CIRCLE_FULL',
+          `Circles hold at most ${MAX_CIRCLE_MEMBERS} members`,
+        );
       }
       await p.meshInviteToGroup(circle, peer);
     });
@@ -327,7 +378,9 @@ export class OfflineMeshService implements MeshService {
   roles(circle: CircleId): Promise<Record<Address, Role>> {
     return this.call(async p => {
       const roles = await p.meshGetGroupRoles(circle);
-      return Object.fromEntries(Object.entries(roles).map(([address, role]) => [address, toRole(role)]));
+      return Object.fromEntries(
+        Object.entries(roles).map(([address, role]) => [address, toRole(role)]),
+      );
     });
   }
 
@@ -335,23 +388,41 @@ export class OfflineMeshService implements MeshService {
     return this.call(p => p.meshRenameGroup(circle, name));
   }
 
-  sendChat(circle: CircleId, body: string, replyTo?: string): Promise<string[]> {
-    return this.call(p => p.meshSendGroupMessage(circle, body, null, replyTo ?? null));
+  sendChat(
+    circle: CircleId,
+    body: string,
+    replyTo?: string,
+  ): Promise<string[]> {
+    return this.call(p =>
+      p.meshSendGroupMessage(circle, body, null, replyTo ?? null),
+    );
   }
 
-  sendDirect(peer: Address, body: string, replyTo?: string, priority: SendPriority = 'normal'): Promise<string> {
+  sendDirect(
+    peer: Address,
+    body: string,
+    replyTo?: string,
+    priority: SendPriority = 'normal',
+  ): Promise<string> {
     const level = PRIORITY[priority];
     return this.call(p =>
       p.sendMessage(
         replyTo
-          ? { recipient: peer, content: body, replyToMsg: replyTo, priority: level }
+          ? {
+              recipient: peer,
+              content: body,
+              replyToMsg: replyTo,
+              priority: level,
+            }
           : { recipient: peer, content: body, priority: level },
       ),
     );
   }
 
   sendFile(peer: Address, base64: string, fileName: string): Promise<string> {
-    return this.call(p => p.sendFile({ recipient: peer, fileData: base64, fileName }));
+    return this.call(p =>
+      p.sendFile({ recipient: peer, fileData: base64, fileName }),
+    );
   }
 
   async cancelFile(fileId: string): Promise<void> {
@@ -370,17 +441,28 @@ export class OfflineMeshService implements MeshService {
     return this.data(s => s.attachmentHash(base64));
   }
 
-  fetchAttachmentFrom(circle: CircleId, holder: Address, hash: string): Promise<void> {
+  fetchAttachmentFrom(
+    circle: CircleId,
+    holder: Address,
+    hash: string,
+  ): Promise<void> {
     return this.data(s => s.fetchAttachmentFrom(circle, holder, hash));
   }
 
-  setAttachmentSource(source: (circle: CircleId, hash: string) => Promise<string | null>): void {
+  setAttachmentSource(
+    source: (circle: CircleId, hash: string) => Promise<string | null>,
+  ): void {
     this.attachmentSource = source;
   }
 
   /** Answers a member's request with the bytes this phone holds, or declines: never silence. */
-  private async answerAttachment(store: DataStore, e: DataAttachmentRequestedEvent): Promise<void> {
-    const bytes = await (this.attachmentSource?.(e.space_id, e.hash) ?? Promise.resolve(null)).catch(() => null);
+  private async answerAttachment(
+    store: DataStore,
+    e: DataAttachmentRequestedEvent,
+  ): Promise<void> {
+    const bytes = await (
+      this.attachmentSource?.(e.space_id, e.hash) ?? Promise.resolve(null)
+    ).catch(() => null);
     if (bytes) {
       try {
         await store.provideAttachment(e.space_id, e.peer_id, e.hash, bytes);
@@ -393,23 +475,56 @@ export class OfflineMeshService implements MeshService {
   }
 
   /** Bytes a member sent: reported only when they hash to what was asked for. */
-  private async receiveAttachment(store: DataStore, e: DataAttachmentReceivedEvent): Promise<void> {
+  private async receiveAttachment(
+    store: DataStore,
+    e: DataAttachmentReceivedEvent,
+  ): Promise<void> {
     if ((await store.attachmentHash(e.data)) !== e.hash) {
-      this.emit({ type: 'attachment_unavailable', circle: e.space_id, from: e.peer_id, hash: e.hash, reason: 'hash mismatch' });
+      this.emit({
+        type: 'attachment_unavailable',
+        circle: e.space_id,
+        from: e.peer_id,
+        hash: e.hash,
+        reason: 'hash mismatch',
+      });
       return;
     }
-    this.emit({ type: 'attachment_received', circle: e.space_id, from: e.peer_id, hash: e.hash, base64: e.data });
+    this.emit({
+      type: 'attachment_received',
+      circle: e.space_id,
+      from: e.peer_id,
+      hash: e.hash,
+      base64: e.data,
+    });
   }
 
-  mapSet(circle: CircleId, doc: string, coll: string, key: string, value: DataValue): Promise<void> {
+  mapSet(
+    circle: CircleId,
+    doc: string,
+    coll: string,
+    key: string,
+    value: DataValue,
+  ): Promise<void> {
     return this.data(s => s.mapSet(circle, doc, coll, key, value));
   }
 
-  mapGet(circle: CircleId, doc: string, coll: string, key: string): Promise<DataValue | null> {
-    return this.data(async s => fromSdkValue(await s.mapGet(circle, doc, coll, key)));
+  mapGet(
+    circle: CircleId,
+    doc: string,
+    coll: string,
+    key: string,
+  ): Promise<DataValue | null> {
+    return this.data(async s =>
+      fromSdkValue(await s.mapGet(circle, doc, coll, key)),
+    );
   }
 
-  mapDelete(circle: CircleId, doc: string, coll: string, key: string): Promise<void> {
+  mapDelete(
+    circle: CircleId,
+    doc: string,
+    coll: string,
+    key: string,
+  ): Promise<void> {
     return this.data(s => s.mapDelete(circle, doc, coll, key));
   }
 
@@ -417,11 +532,22 @@ export class OfflineMeshService implements MeshService {
     return this.data(s => s.docJson(circle, doc));
   }
 
-  listPush(circle: CircleId, doc: string, coll: string, value: DataValue): Promise<void> {
+  listPush(
+    circle: CircleId,
+    doc: string,
+    coll: string,
+    value: DataValue,
+  ): Promise<void> {
     return this.data(s => s.listPush(circle, doc, coll, value));
   }
 
-  listDelete(circle: CircleId, doc: string, coll: string, index: number, count: number): Promise<void> {
+  listDelete(
+    circle: CircleId,
+    doc: string,
+    coll: string,
+    index: number,
+    count: number,
+  ): Promise<void> {
     return this.data(s => s.listDelete(circle, doc, coll, index, count));
   }
 
@@ -435,7 +561,9 @@ export class OfflineMeshService implements MeshService {
       const timer = this.flushTimers.get(key);
       if (timer) clearTimeout(timer);
       this.flushTimers.delete(key);
-      this.store?.flush(circle, doc).catch(error => this.report('flush', error));
+      this.store
+        ?.flush(circle, doc)
+        .catch(error => this.report('flush', error));
       return;
     }
     if (this.flushTimers.has(key)) return;
@@ -443,12 +571,17 @@ export class OfflineMeshService implements MeshService {
       key,
       setTimeout(() => {
         this.flushTimers.delete(key);
-        this.store?.flush(circle, doc).catch(error => this.report('flush', error));
+        this.store
+          ?.flush(circle, doc)
+          .catch(error => this.report('flush', error));
       }, FLUSH_INTERVAL_MS),
     );
   }
 
-  on<E extends MeshEvent['type']>(type: E, fn: (e: Extract<MeshEvent, { type: E }>) => void): () => void {
+  on<E extends MeshEvent['type']>(
+    type: E,
+    fn: (e: Extract<MeshEvent, { type: E }>) => void,
+  ): () => void {
     const set = this.listeners.get(type) ?? new Set();
     this.listeners.set(type, set);
     const listener = fn as (e: MeshEvent) => void;
@@ -457,7 +590,8 @@ export class OfflineMeshService implements MeshService {
   }
 
   private emit(event: MeshEvent): void {
-    for (const listener of [...(this.listeners.get(event.type) ?? [])]) listener(event);
+    for (const listener of [...(this.listeners.get(event.type) ?? [])])
+      listener(event);
   }
 
   private register(protocol: OfflineProtocol, store: DataStore): void {
@@ -478,96 +612,187 @@ export class OfflineMeshService implements MeshService {
     });
     // The SDK holds a message for someone out of range, or gives up on it.
     protocol.on<MessageDeferredEvent>('message_deferred', e =>
-      this.emit({ type: 'chat_status', messageId: e.message_id, status: 'waiting' }),
+      this.emit({
+        type: 'chat_status',
+        messageId: e.message_id,
+        status: 'waiting',
+      }),
     );
     protocol.on<MessageRetryingEvent>('message_retrying', e =>
-      this.emit({ type: 'chat_status', messageId: e.message_id, status: 'waiting' }),
+      this.emit({
+        type: 'chat_status',
+        messageId: e.message_id,
+        status: 'waiting',
+      }),
     );
     protocol.on<MessageUndeliverableEvent>('message_undeliverable', e =>
-      this.emit({ type: 'chat_status', messageId: e.message_id, status: 'failed' }),
+      this.emit({
+        type: 'chat_status',
+        messageId: e.message_id,
+        status: 'failed',
+      }),
     );
 
     protocol.on<MessageSentEvent>('message_sent', e =>
-      this.emit({ type: 'chat_status', messageId: e.message_id, status: 'sent' }),
+      this.emit({
+        type: 'chat_status',
+        messageId: e.message_id,
+        status: 'sent',
+      }),
     );
     protocol.on<MessageDeliveredEvent>('message_delivered', e =>
-      this.emit({ type: 'chat_status', messageId: e.message_id, status: 'delivered' }),
+      this.emit({
+        type: 'chat_status',
+        messageId: e.message_id,
+        status: 'delivered',
+      }),
     );
     protocol.on<MessageFailedEvent>('message_failed', e =>
-      this.emit({ type: 'chat_status', messageId: e.message_id, status: 'failed' }),
+      this.emit({
+        type: 'chat_status',
+        messageId: e.message_id,
+        status: 'failed',
+      }),
     );
     // A circle message reached at least one member (2026-12-05).
-    protocol.on<GroupMessageDeliveryReportEvent>('group_message_delivery_report', e => {
-      if (e.delivered.length > 0) this.emit({ type: 'chat_status', messageId: e.message_id, status: 'delivered' });
-    });
+    protocol.on<GroupMessageDeliveryReportEvent>(
+      'group_message_delivery_report',
+      e => {
+        if (e.delivered.length > 0)
+          this.emit({
+            type: 'chat_status',
+            messageId: e.message_id,
+            status: 'delivered',
+          });
+      },
+    );
 
     protocol.on<DataChangedEvent>('data_changed', e =>
       this.emit({ type: 'doc_changed', circle: e.space_id, doc: e.doc_id }),
     );
     protocol.on<DataDocSizeWarningEvent>('data_doc_size_warning', e =>
-      this.emit({ type: 'doc_too_big', circle: e.space_id, doc: e.doc_id, stopped: false }),
+      this.emit({
+        type: 'doc_too_big',
+        circle: e.space_id,
+        doc: e.doc_id,
+        stopped: false,
+      }),
     );
     protocol.on<DataDocUnsyncableEvent>('data_doc_unsyncable', e =>
-      this.emit({ type: 'doc_too_big', circle: e.space_id, doc: e.doc_id, stopped: true }),
+      this.emit({
+        type: 'doc_too_big',
+        circle: e.space_id,
+        doc: e.doc_id,
+        stopped: true,
+      }),
     );
     // Circle covers (2026-12-05): every request is answered, with the bytes or a decline.
-    protocol.on<DataAttachmentRequestedEvent>('data_attachment_requested', e => {
-      this.answerAttachment(store, e).catch(error => this.report('attachment', error));
-    });
+    protocol.on<DataAttachmentRequestedEvent>(
+      'data_attachment_requested',
+      e => {
+        this.answerAttachment(store, e).catch(error =>
+          this.report('attachment', error),
+        );
+      },
+    );
     protocol.on<DataAttachmentReceivedEvent>('data_attachment_received', e => {
-      this.receiveAttachment(store, e).catch(error => this.report('attachment', error));
+      this.receiveAttachment(store, e).catch(error =>
+        this.report('attachment', error),
+      );
     });
-    protocol.on<DataAttachmentUnavailableEvent>('data_attachment_unavailable', e =>
-      this.emit({ type: 'attachment_unavailable', circle: e.space_id, from: e.peer_id, hash: e.hash, reason: e.reason }),
+    protocol.on<DataAttachmentUnavailableEvent>(
+      'data_attachment_unavailable',
+      e =>
+        this.emit({
+          type: 'attachment_unavailable',
+          circle: e.space_id,
+          from: e.peer_id,
+          hash: e.hash,
+          reason: e.reason,
+        }),
     );
 
     protocol.on<GroupCreatedEvent>('group_created', e =>
       this.emit({ type: 'circle_created', circle: e.group_id, name: e.name }),
     );
     protocol.on<GroupMemberAddedEvent>('group_member_added', e =>
-      this.emit({ type: 'member_added', circle: e.group_id, address: e.user_id, circleName: e.group_name }),
+      this.emit({
+        type: 'member_added',
+        circle: e.group_id,
+        address: e.user_id,
+        circleName: e.group_name,
+      }),
     );
     protocol.on<GroupMemberRemovedEvent>('group_member_removed', e =>
-      this.emit({ type: 'member_removed', circle: e.group_id, address: e.user_id }),
+      this.emit({
+        type: 'member_removed',
+        circle: e.group_id,
+        address: e.user_id,
+      }),
     );
     protocol.on<GroupRoleChangedEvent>('group_role_changed', e =>
-      this.emit({ type: 'role_changed', circle: e.group_id, address: e.user_id, role: toRole(e.new_role) }),
+      this.emit({
+        type: 'role_changed',
+        circle: e.group_id,
+        address: e.user_id,
+        role: toRole(e.new_role),
+      }),
     );
-    protocol.on<GroupUnauthorizedMembershipChangeEvent>('group_unauthorized_membership_change', e =>
-      this.emit({ type: 'membership_alarm', circle: e.group_id, actor: e.committer }),
+    protocol.on<GroupUnauthorizedMembershipChangeEvent>(
+      'group_unauthorized_membership_change',
+      e =>
+        this.emit({
+          type: 'membership_alarm',
+          circle: e.group_id,
+          actor: e.committer,
+        }),
     );
 
     protocol.on<NeighborDiscoveredEvent>('neighbor_discovered', e =>
       this.emit({ type: 'neighbor_seen', address: e.peer_id }),
     );
-    protocol.on<NeighborLostEvent>('neighbor_lost', e => this.emit({ type: 'neighbor_lost', address: e.peer_id }));
+    protocol.on<NeighborLostEvent>('neighbor_lost', e =>
+      this.emit({ type: 'neighbor_lost', address: e.peer_id }),
+    );
 
-    protocol.on<ConnectionRequestReceivedEvent>('connection_request_received', e => {
-      this.importKeyPackage(protocol, e.sender, e.key_package).then(() =>
-        this.emit({
-          type: 'connection_request',
-          from: e.sender,
-          name: e.sender_name,
-          initialMessage: e.initial_message ?? null,
-        }),
-      );
-    });
+    protocol.on<ConnectionRequestReceivedEvent>(
+      'connection_request_received',
+      e => {
+        this.importKeyPackage(protocol, e.sender, e.key_package).then(() =>
+          this.emit({
+            type: 'connection_request',
+            from: e.sender,
+            name: e.sender_name,
+            initialMessage: e.initial_message ?? null,
+          }),
+        );
+      },
+    );
     protocol.on<ConnectionAcceptedEvent>('connection_accepted', e => {
       // Imported first, because the invite that follows needs this peer's key package.
       this.importKeyPackage(protocol, e.accepted_by, e.key_package).then(() =>
-        this.emit({ type: 'connection_accepted', peer: e.accepted_by, name: e.accepted_by_name }),
+        this.emit({
+          type: 'connection_accepted',
+          peer: e.accepted_by,
+          name: e.accepted_by_name,
+        }),
       );
     });
 
     // A status, not a final failure: the SDK may still deliver the request when the peer is back.
-    protocol.on<ConnectionRequestUndeliverableEvent>('connection_request_undeliverable', e =>
-      this.emit({ type: 'connection_undeliverable', peer: e.recipient }),
+    protocol.on<ConnectionRequestUndeliverableEvent>(
+      'connection_request_undeliverable',
+      e => this.emit({ type: 'connection_undeliverable', peer: e.recipient }),
     );
 
     // Files (lending): the cover of a lent book. `file_received` is acknowledged before it fires,
     // so it is registered here with the rest, before start.
     protocol.on<FileProgressEvent>('file_progress', e =>
-      this.emit({ type: 'file_progress', fileId: e.file_id, percentage: e.percentage }),
+      this.emit({
+        type: 'file_progress',
+        fileId: e.file_id,
+        percentage: e.percentage,
+      }),
     );
     protocol.on<FileReceivedEvent>('file_received', e =>
       this.emit({
@@ -588,21 +813,32 @@ export class OfflineMeshService implements MeshService {
       }),
     );
 
-    protocol.on('mesh_stopped_by_user', () => this.emit({ type: 'mesh_stopped', byReader: true }));
+    protocol.on('mesh_stopped_by_user', () =>
+      this.emit({ type: 'mesh_stopped', byReader: true }),
+    );
     // iOS reports Bluetooth's state only as diagnostics; Android has none, and the app polls.
     protocol.on<DiagnosticEvent>('diagnostic', e => {
-      if (BLUETOOTH_STATE.test(e.message)) this.emit({ type: 'bluetooth_changed' });
+      if (BLUETOOTH_STATE.test(e.message))
+        this.emit({ type: 'bluetooth_changed' });
     });
   }
 
-  private async importKeyPackage(protocol: OfflineProtocol, peer: Address, keyPackage?: number[]): Promise<void> {
+  private async importKeyPackage(
+    protocol: OfflineProtocol,
+    peer: Address,
+    keyPackage?: number[],
+  ): Promise<void> {
     if (!keyPackage?.length) return;
-    await protocol.mlsImportKeyPackage(peer, keyPackage).catch(error => this.report('key_package', error));
+    await protocol
+      .mlsImportKeyPackage(peer, keyPackage)
+      .catch(error => this.report('key_package', error));
   }
 
   /** Runs incoming work one item at a time, in the order it arrived. */
   private inOrder(work: () => Promise<void>, where: string): void {
-    this.inbound = this.inbound.then(work).catch(error => this.report(where, error));
+    this.inbound = this.inbound
+      .then(work)
+      .catch(error => this.report(where, error));
   }
 
   /** Persists first, as for circle chat. */
@@ -614,7 +850,8 @@ export class OfflineMeshService implements MeshService {
       replyTo: e.reply_to_msg,
       ts: toTimestamp(String(e.timestamp)),
     };
-    if (await this.deps.saveIncomingDirect(direct)) this.emit({ type: 'direct_received', ...direct });
+    if (await this.deps.saveIncomingDirect(direct))
+      this.emit({ type: 'direct_received', ...direct });
   }
 
   /** Persists first, so a message the SDK has already acknowledged cannot be lost. */
@@ -628,7 +865,8 @@ export class OfflineMeshService implements MeshService {
       ts: toTimestamp(e.timestamp),
       lamport: null,
     };
-    if (await this.deps.saveIncomingChat(chat)) this.emit({ type: 'chat_received', ...chat });
+    if (await this.deps.saveIncomingChat(chat))
+      this.emit({ type: 'chat_received', ...chat });
   }
 
   private attachAppState(): void {
@@ -648,7 +886,6 @@ export class OfflineMeshService implements MeshService {
     this.store?.flushAll().catch(error => this.report('flush', error));
   }
 
-
   private async teardown(): Promise<void> {
     for (const timer of this.flushTimers.values()) clearTimeout(timer);
     this.flushTimers.clear();
@@ -663,16 +900,20 @@ export class OfflineMeshService implements MeshService {
   }
 
   private requireProtocol(): OfflineProtocol {
-    if (!this.protocol) throw new MeshError('SESSION_NOT_READY', 'The mesh is not running');
+    if (!this.protocol)
+      throw new MeshError('SESSION_NOT_READY', 'The mesh is not running');
     return this.protocol;
   }
 
   private requireStore(): DataStore {
-    if (!this.store) throw new MeshError('SESSION_NOT_READY', 'The mesh is not running');
+    if (!this.store)
+      throw new MeshError('SESSION_NOT_READY', 'The mesh is not running');
     return this.store;
   }
 
-  private async call<T>(action: (protocol: OfflineProtocol) => Promise<T>): Promise<T> {
+  private async call<T>(
+    action: (protocol: OfflineProtocol) => Promise<T>,
+  ): Promise<T> {
     try {
       return await action(this.requireProtocol());
     } catch (error) {
@@ -690,7 +931,10 @@ export class OfflineMeshService implements MeshService {
 
   private debug(event: ProtocolEvent): void {
     if (this.debugListeners.size === 0) return;
-    this.publishDebug(event.type, JSON.stringify(event).slice(0, DEBUG_DETAIL_CHARS));
+    this.publishDebug(
+      event.type,
+      JSON.stringify(event).slice(0, DEBUG_DETAIL_CHARS),
+    );
   }
 
   private report(where: string, error: unknown): void {

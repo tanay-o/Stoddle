@@ -35,19 +35,27 @@ beforeEach(() => {
 
 test('the handle follows the name until edited', async () => {
   await render(<NameScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.changeText(screen.getByLabelText('Your name'), 'Ana Lee'));
+  await act(() =>
+    fireEvent.changeText(screen.getByLabelText('Your name'), 'Ana Lee'),
+  );
   expect(screen.getByText('@ana_lee')).toBeTruthy();
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Continue' })));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+  );
   expect(draft()).toMatchObject({ name: 'Ana Lee', handle: 'ana_lee' });
   expect(navigate).toHaveBeenCalledWith('Look');
 });
 
 test('a bad handle blocks Continue', async () => {
   await render(<NameScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.changeText(screen.getByLabelText('Your name'), 'Ana'));
+  await act(() =>
+    fireEvent.changeText(screen.getByLabelText('Your name'), 'Ana'),
+  );
   await act(() => fireEvent.press(screen.getByLabelText('Edit handle')));
   await act(() => fireEvent.changeText(screen.getByLabelText('Handle'), 'a'));
-  expect(screen.getByText('Use 3 to 20 letters, numbers or _.')).toBeTruthy();
+  expect(
+    screen.getByText('A handle has 3 to 20 letters, numbers or _.'),
+  ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
 });
 
@@ -59,7 +67,9 @@ test('genres: two are needed (2026-12-16), with no Skip', async () => {
   expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await act(() => fireEvent.press(screen.getByLabelText('Horror')));
   expect(draft().genres).toEqual(['Fantasy', 'Horror']);
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Continue' })));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+  );
   expect(navigate).toHaveBeenCalledWith('ReadStyle');
 });
 
@@ -73,21 +83,29 @@ test('read style: formats and pace', async () => {
 test('interests go straight to Share: onboarding never asks for favourite books', async () => {
   useAppearance.setState({ internet: 'ask' } as never);
   await render(<InterestsScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Continue' })));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+  );
   expect(navigate).toHaveBeenLastCalledWith('Share');
   expect(navigate).not.toHaveBeenCalledWith('Favourites');
 
   useAppearance.setState({ internet: 'never' } as never);
   await render(<InterestsScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Skip' })));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Skip' })),
+  );
   expect(navigate).toHaveBeenLastCalledWith('Share');
 });
 
 test('turning a field off on Share hides it on the card', async () => {
-  useOnboardingDraft.getState().patch({ name: 'Ana', handle: 'ana', genres: ['Fantasy'] });
+  useOnboardingDraft
+    .getState()
+    .patch({ name: 'Ana', handle: 'ana', genres: ['Fantasy'] });
   await render(<ShareScreen navigation={navigation} route={route} />);
   expect(screen.getByText('Fantasy')).toBeTruthy();
-  await act(() => fireEvent(screen.getByLabelText('What you read'), 'valueChange', false));
+  await act(() =>
+    fireEvent(screen.getByLabelText('What you read'), 'valueChange', false),
+  );
   expect(screen.queryByText('Fantasy')).toBeNull();
   expect(draft().shares.genres).toBe(false);
 });
@@ -96,30 +114,37 @@ test('permissions start sync, then Done', async () => {
   const startMesh = jest.fn(async () => true);
   useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
   await render(<PermissionsScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Continue' })));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+  );
   expect(startMesh).toHaveBeenCalled();
   expect(navigate).toHaveBeenCalledWith('Done');
 });
 
 test.each([
-  ['bluetooth_denied', 'Bluetooth Is Off for Stoddle'],
-  ['failed', "Sync Didn't Start"],
-] as const)('sync that can\'t start (%s) says so once, then goes on to Done', async (status, title) => {
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const startMesh = jest.fn(async () => {
-    useIdentity.setState({ meshStatus: status });
-    return false;
-  });
-  useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
-  await render(<PermissionsScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Continue' })));
-  expect(navigate).not.toHaveBeenCalled();
-  expect(alert.mock.calls[0][0]).toBe(title);
-  const [ok] = alert.mock.calls[0][2]!;
-  await act(async () => ok.onPress!());
-  expect(navigate).toHaveBeenCalledWith('Done');
-  alert.mockRestore();
-});
+  ['bluetooth_denied', 'Stoddle has no Bluetooth yet'],
+  ['failed', "Stoddle can't look for phones yet"],
+] as const)(
+  "sync that can't start (%s) says so once, then goes on to Done",
+  async (status, title) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const startMesh = jest.fn(async () => {
+      useIdentity.setState({ meshStatus: status });
+      return false;
+    });
+    useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
+    await render(<PermissionsScreen navigation={navigation} route={route} />);
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(alert.mock.calls[0][0]).toBe(title);
+    const [ok] = alert.mock.calls[0][2]!;
+    await act(async () => ok.onPress!());
+    expect(navigate).toHaveBeenCalledWith('Done');
+    alert.mockRestore();
+  },
+);
 
 test('Done finishes onboarding with the draft', async () => {
   jest.useFakeTimers();
@@ -135,7 +160,9 @@ test('Done finishes onboarding with the draft', async () => {
   await act(async () => {
     jest.advanceTimersByTime(3000);
   });
-  expect(completeOnboarding).toHaveBeenCalledWith(expect.objectContaining({ name: 'Ana' }));
+  expect(completeOnboarding).toHaveBeenCalledWith(
+    expect.objectContaining({ name: 'Ana' }),
+  );
   jest.useRealTimers();
 });
 
@@ -148,19 +175,27 @@ test.each([
   ['Interests', InterestsScreen],
   ['Share', ShareScreen],
   ['Permissions', PermissionsScreen],
-] as [string, React.ComponentType<any>][])('%s has the way back', async (_name, Step) => {
-  await render(<Step navigation={navigation} route={route} />);
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Back' })));
-  expect(goBack).toHaveBeenCalledTimes(1);
-});
+] as [string, React.ComponentType<any>][])(
+  '%s has the way back',
+  async (_name, Step) => {
+    await render(<Step navigation={navigation} route={route} />);
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Back' })),
+    );
+    expect(goBack).toHaveBeenCalledTimes(1);
+  },
+);
 
 test.each([
   ['Welcome', WelcomeScreen],
   ['Done', DoneScreen],
-] as [string, React.ComponentType<any>][])('%s has no way back', async (_name, Step) => {
-  await render(<Step navigation={navigation} route={route} />);
-  expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-});
+] as [string, React.ComponentType<any>][])(
+  '%s has no way back',
+  async (_name, Step) => {
+    await render(<Step navigation={navigation} route={route} />);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  },
+);
 
 test('Back waits while sync starts', async () => {
   const before = useIdentity.getState().meshStatus;

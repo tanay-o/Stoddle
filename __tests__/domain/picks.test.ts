@@ -206,9 +206,9 @@ describe('stats leave picks out', () => {
 });
 
 test('the question names the genres the picks are curated from', () => {
-  expect(picksMessage(['Horror'], 13)).toMatch(/^Curated for you from Horror: 13 books go/);
+  expect(picksMessage(['Horror'], 13)).toMatch(/^13 books from Horror, to look around with/);
   expect(picksMessage(['Sci-fi', 'Fantasy', 'Horror'], 39)).toMatch(
-    /from Fantasy, Sci-fi and Horror: 39 books/,
+    /^39 books from Fantasy, Sci-fi and Horror/,
   );
   expect(picksMessage(['Sci-fi', 'Fantasy', 'Horror', 'Poetry'], 50)).toMatch(
     /from your 4 genres: 50 books/,

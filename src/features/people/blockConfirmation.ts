@@ -7,7 +7,7 @@ export function blockConfirmation(
   onPress: () => void,
 ): Confirmation {
   return {
-    message: `Messages from ${name} will no longer reach this phone. They won't be told.`,
+    message: `Messages from ${name} won't reach this phone any more. They won't be told.`,
     action: { title: 'Block', destructive: true, onPress },
   };
 }

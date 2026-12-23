@@ -72,11 +72,9 @@ export function GiveBackSheet({
           <Text style={styles.heading} accessibilityRole="header">
             Give back to {name}
           </Text>
-          <Text style={styles.line}>
-            {name} is asked to confirm they have it back.
-          </Text>
+          <Text style={styles.line}>{name} confirms when they have it.</Text>
           {kinds.length > 0 ? (
-            <Group header="Send with the book:">
+            <Group header="Send along with it:">
               {kinds.map(k => (
                 <SwitchRow
                   key={k}
@@ -93,7 +91,7 @@ export function GiveBackSheet({
               <Button title="Cancel" variant="plain" onPress={onCancel} />
             </View>
             <View style={styles.flex}>
-              <Button title="Give Back" onPress={() => onSend(pick)} />
+              <Button title="Give back" onPress={() => onSend(pick)} />
             </View>
           </View>
         </View>

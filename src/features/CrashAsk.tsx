@@ -47,17 +47,17 @@ export function CrashAsk({ wait }: { wait: boolean }) {
   return (
     <ActionSheet
       visible={phase === 'open'}
-      title="Stoddle closed unexpectedly"
-      message="Send a report? You'll see exactly what's in it first."
+      title="Stoddle closed by itself last time"
+      message="Would you send a report? You'll see all of it first."
       actions={[
         {
-          title: 'See Report',
+          title: 'See the report',
           onPress: () => {
             seeing.current = true;
           },
         },
       ]}
-      cancelTitle="Not Now"
+      cancelTitle="Not now"
       onClose={() => setPhase('answered')}
       // On iOS a page opened while the sheet is still closing is dropped.
       onDismissed={() => {

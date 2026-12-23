@@ -90,8 +90,7 @@ export function MyCodeSheet({
               />
             </View>
             <Text style={styles.caption}>
-              Scan this to add me as a friend, message me, or invite me to a
-              circle.
+              Scan this to add me, write to me, or invite me to a circle.
             </Text>
             <Text selectable style={styles.address}>
               {address}
@@ -119,14 +118,16 @@ export function MyCodeSheet({
               style={styles.qrSkeleton}
             />
             {meshFailed ? (
-              <Text style={styles.failed}>Unable to start sync.</Text>
+              <Text style={styles.failed}>
+                Stoddle couldn't make your code yet.
+              </Text>
             ) : (
-              <StatusLine text="Starting sync…" busy bare />
+              <StatusLine text="Looking for phones nearby…" busy bare />
             )}
             {meshFailed && (
               <Button
                 compact
-                title="Try Again"
+                title="Try again"
                 variant="plain"
                 onPress={() => retryMesh()}
               />

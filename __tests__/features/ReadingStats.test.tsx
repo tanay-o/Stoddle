@@ -56,13 +56,13 @@ test('says when you read, how long you sit and how fast you go', async () => {
   expect(
     screen.getByText(/^Mostly .*9:00.* to .*10:00|^Mostly 21:00 to 22:00/),
   ).toBeTruthy();
-  expect(screen.getByLabelText('Usual sitting: 30 min')).toBeTruthy();
-  expect(screen.getByLabelText('Longest sitting: 30 min')).toBeTruthy();
+  expect(screen.getByLabelText('Usual session: 30 min')).toBeTruthy();
+  expect(screen.getByLabelText('Longest session: 30 min')).toBeTruthy();
   expect(
-    screen.getByLabelText('Medium sittings, 20 to 45 min: 40 pages an hour'),
+    screen.getByLabelText('Medium sessions, 20 to 45 min: 40 pages an hour'),
   ).toBeTruthy();
   expect(
-    screen.getByLabelText('Long sittings, over 45 min: Not enough yet'),
+    screen.getByLabelText('Long sessions, over 45 min: Not enough yet'),
   ).toBeTruthy();
 });
 
@@ -76,7 +76,7 @@ test('each chart is spoken as one summary', async () => {
 
 test('with nothing read, every part says so', async () => {
   await show([]);
-  // Days, hours, the two sittings and the three lengths.
+  // Days, hours, the two sessions and the three lengths.
   expect(screen.getAllByText('Not enough yet')).toHaveLength(7);
   expect(screen.queryByLabelText(/^Minutes read by/)).toBeNull();
 });
@@ -85,7 +85,7 @@ test('typed sessions fill the days but not the hours or Depth', async () => {
   await show([1, 2, 3].map(days => session(20, 30, ended(days, 22), 'manual')));
   expect(screen.getByLabelText(/^Minutes read by day/)).toBeTruthy();
   expect(screen.queryByLabelText(/^Minutes read by hour/)).toBeNull();
-  expect(screen.getByLabelText('Usual sitting: Not enough yet')).toBeTruthy();
+  expect(screen.getByLabelText('Usual session: Not enough yet')).toBeTruthy();
 });
 
 test('one minute is spoken as one', async () => {

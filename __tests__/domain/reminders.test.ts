@@ -111,8 +111,8 @@ test('the reading reminder covers the next 14 days at its time', () => {
   expect(got[0]).toEqual({
     id: 'reading:2026-12-01',
     channel: 'reminder',
-    title: 'Time to read',
-    body: 'Log what you read today.',
+    title: 'A quiet moment to read',
+    body: 'Pick up where you left off.',
     threadId: 'reading',
     target: { type: 'log' },
     at: Date.parse('2026-12-01T20:00:00Z'),
@@ -199,7 +199,7 @@ describe('loanReminders', () => {
       channel: 'reminder',
       title: 'Middlemarch is due back soon',
     });
-    expect(out[1].body).toBe('Ana lent it to you. Return by is in a week.');
+    expect(out[1].body).toBe('Ana lent it to you. It goes back in a week.');
     expect(out.every(r => !/overdue/i.test(r.title + r.body))).toBe(true);
   });
 });

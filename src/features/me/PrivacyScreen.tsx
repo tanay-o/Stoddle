@@ -26,26 +26,26 @@ import { useConfirm } from '../../ui/useConfirm';
 import type { Confirmation } from '../../ui/useConfirm';
 
 const INTERNET_OPTIONS: { value: InternetChoice; label: string }[] = [
-  { value: 'ask', label: 'Ask Each Time' },
-  { value: 'always', label: 'Always Allow' },
+  { value: 'ask', label: 'Ask each time' },
+  { value: 'always', label: 'Always allow' },
   { value: 'never', label: 'Never' },
 ];
 
 /** Exactly what an internet lookup sends, for the footer. */
 export const INTERNET_FOOTER =
-  "A lookup sends a book's ISBN to Open Library, or its title and author when it has no ISBN, including for a list you paste, then fetches its cover, or its details when you ask. Nothing else leaves your phone. Never keeps the app off the internet.";
+  'To find a book, Stoddle sends Open Library its ISBN, or its title and author, and the numbers Open Library has for it. That goes for lists you paste too. Lookups send nothing else. With Never, Stoddle stays off the internet.';
 
 /** Exactly what Visible nearby sends, for the footer. */
 export const VISIBLE_NEARBY_FOOTER =
-  "On, each phone that comes near yours gets one encrypted message: the profile's name, emoji and colour, and the time. Not friends or circle mates, who know you already, and not people you blocked. You see others' names only while yours is on. Off, their names are forgotten.";
+  "With this on, phones near you that don't know you yet get one hello: this profile's name, emoji and colour, and the time. People you blocked get nothing. You see others' names only while yours is on. Turn it off and their names are forgotten.";
 
 const warn = (error: unknown) => console.warn('[privacy]', error);
 
 const CLEAR_NEARBY: Confirmation = {
   message:
-    'Phones you only saw nearby are removed from your people. People from your circles and chats stay, without their nearby times.',
+    'Phones you only saw nearby will go from your people. People from your circles and chats stay, without the times they were near.',
   action: {
-    title: 'Clear History',
+    title: 'Clear history',
     destructive: true,
     onPress: () => {
       usePeople.getState().clearNearby().catch(warn);
@@ -114,7 +114,7 @@ export function PrivacyScreen({
 
       <Group
         header="People nearby"
-        footer="This phone keeps the phones that come near yours, with when, on this phone only. Off, new ones aren't kept."
+        footer="Your phone remembers which phones came near, and when. The list stays here. Off, it stops adding new ones."
       >
         <SwitchRow
           title="Remember people nearby"

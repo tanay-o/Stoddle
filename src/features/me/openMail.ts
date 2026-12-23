@@ -14,11 +14,11 @@ export async function openMail(draft: string): Promise<boolean> {
     return true;
   } catch {
     Alert.alert(
-      'No Mail App Found',
-      `Write to ${FEEDBACK_EMAIL} from any device.`,
+      'No mail app',
+      `You can write to ${FEEDBACK_EMAIL} from anywhere.`,
       [
         {
-          text: 'Copy Address',
+          text: 'Copy address',
           onPress: () => Clipboard.setString(FEEDBACK_EMAIL),
         },
         { text: 'OK', style: 'cancel' },

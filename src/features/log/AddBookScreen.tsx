@@ -35,9 +35,9 @@ import { useConfirm } from '../../ui/useConfirm';
 type Props = NativeStackScreenProps<LogParams, 'AddBook'>;
 
 const ERROR_TEXT: Record<BookInputError, string> = {
-  TITLE_REQUIRED: 'Enter the book title.',
-  AUTHOR_REQUIRED: 'Enter the author.',
-  PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
+  TITLE_REQUIRED: 'Add the title first.',
+  AUTHOR_REQUIRED: 'Add the author first.',
+  PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
 };
 
 /** "978-0-441-17271-9": the ISBN-13 the way it is printed. */
@@ -80,7 +80,7 @@ export function AddBookScreen({ navigation, route }: Props) {
     if (found.author) setAuthor(found.author);
     if (found.totalPages) setPages(String(found.totalPages));
     online.setNote(
-      'Filled in from Open Library. Check the details before you add it.',
+      'Filled in from Open Library. Have a look before you add it.',
     );
     // One that fails to download comes later, with the other missing covers.
     const image = await online.coverOf(found).catch(() => null);
@@ -108,7 +108,7 @@ export function AddBookScreen({ navigation, route }: Props) {
     if (found.kind === 'same') {
       ask({
         message: `“${mine.title}” is already on your shelf.`,
-        action: { title: 'Open My Copy', onPress: openMine },
+        action: { title: 'Open my copy', onPress: openMine },
         afterClose: true,
       });
       return;
@@ -120,12 +120,12 @@ export function AddBookScreen({ navigation, route }: Props) {
       title: 'Is this the book on your shelf?',
       message:
         isbn && mine.isbn
-          ? `${theirs} It's another edition, with its own ISBN.`
+          ? `${theirs} This is a different edition, with its own ISBN.`
           : `${theirs} This one has ${input.totalPages}.`,
-      action: { title: 'Use My Copy', onPress: openMine },
+      action: { title: 'Use my copy', onPress: openMine },
       more: [
         {
-          title: 'Add as a New Book',
+          title: 'Add as a new book',
           onPress: () => {
             add().catch(error => console.warn('[library]', error));
           },
@@ -199,7 +199,7 @@ export function AddBookScreen({ navigation, route }: Props) {
         footer={
           isbn
             ? draft?.note ?? 'From the barcode.'
-            : 'Optional. The ISBN can only come from the barcode, so scan it to add one.'
+            : 'Not needed. If you want it, scan the barcode.'
         }
         inset={isbn ? undefined : insets.icon}
       >
@@ -260,7 +260,7 @@ export function AddBookScreen({ navigation, route }: Props) {
       {!isbn && online.allowed && (
         <Group footer={online.note}>
           <Row
-            title={online.finding ? 'Searching Open Library…' : 'Find online'}
+            title={online.finding ? 'Asking Open Library…' : 'Look online'}
             tone="accent"
             centered
             onPress={
@@ -271,11 +271,11 @@ export function AddBookScreen({ navigation, route }: Props) {
       )}
 
       <Text style={styles.private}>
-        Your library stays on this phone. A book only reaches a circle when you
-        start reading one of that circle's books.
+        Your shelf stays on this phone. A circle sees your progress in a book
+        only when you're reading it with them.
       </Text>
 
-      <Button title="Add to my library" busy={busy} onPress={save} />
+      <Button title="Add to my shelf" busy={busy} onPress={save} />
 
       <ActionSheet
         visible={online.results !== null}

@@ -113,7 +113,7 @@ describe('syncProblemText', () => {
   test('Android turns Bluetooth on; iOS can only point to Control Centre', () => {
     expect(syncProblemText('bluetooth_off', 'android')).toMatchObject({
       action: 'turnOn',
-      actionLabel: 'Turn On',
+      actionLabel: 'Turn on',
     });
     const ios = syncProblemText('bluetooth_off', 'ios');
     expect(ios.action).toBeNull();
@@ -196,11 +196,11 @@ describe('mistCapsule', () => {
   });
   it('names the Bluetooth problem on red, with its fix', () => {
     expect(mistCapsule('alarm', 'access_askable')).toEqual({
-      text: 'Bluetooth access is off',
+      text: "Stoddle can't use Bluetooth",
       fix: 'access_askable',
     });
     expect(mistCapsule('alarm', 'access_blocked')).toEqual({
-      text: 'Bluetooth access is off',
+      text: "Stoddle can't use Bluetooth",
       fix: 'access_blocked',
     });
     expect(mistCapsule('alarm', 'bluetooth_off')).toEqual({
@@ -210,7 +210,7 @@ describe('mistCapsule', () => {
   });
   it('says sync is down on amber, with its fix', () => {
     expect(mistCapsule('struggle', 'not_running')).toEqual({
-      text: "Sync isn't running",
+      text: 'Not looking for phones',
       fix: 'not_running',
     });
   });

@@ -107,7 +107,7 @@ test('a photo gives the page number, and the lines tapped are kept as one quote'
   await fireEvent.press(screen.getByText(/^The rain/));
   await fireEvent.press(screen.getByText(/^ferry left/));
   expect(add).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText('Keep Quote · 2 lines'));
+  await fireEvent.press(screen.getByText('Keep quote · 2 lines'));
   expect(add).toHaveBeenCalledTimes(1);
   expect(add).toHaveBeenCalledWith(
     'b1',
@@ -132,7 +132,7 @@ test('Edit changes the lines in their place, and Cancel puts them back', async (
   await fireEvent.press(screen.getByLabelText('Edit'));
   await fireEvent.changeText(screen.getByLabelText('Line 1'), 'The snow had');
   await fireEvent.press(screen.getAllByText('Done').pop()!);
-  await fireEvent.press(screen.getByText('Keep Quote · 1 line'));
+  await fireEvent.press(screen.getByText('Keep quote · 1 line'));
   expect(add).toHaveBeenCalledWith(
     'b1',
     { text: 'The snow had', page: 57 },
@@ -158,7 +158,7 @@ test('a tapped word is saved with its page, once', async () => {
   await take();
   expect(screen.getByText('Tap a word')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('left,'));
-  await fireEvent.press(screen.getByText('Save Word'));
+  await fireEvent.press(screen.getByText('Keep word'));
   expect(addWord).toHaveBeenCalledWith(
     'b1',
     { word: 'left', meaning: null, page: 57 },
@@ -176,7 +176,7 @@ test('no page number: the dial waits on the last page, and a quote is kept witho
     screen.getByLabelText('Page, none found').props.accessibilityValue.now,
   ).toBe(40);
   await fireEvent.press(screen.getByText(/^The rain/));
-  await fireEvent.press(screen.getByText('Keep Quote · 1 line'));
+  await fireEvent.press(screen.getByText('Keep quote · 1 line'));
   expect(add).toHaveBeenCalledWith(
     'b1',
     { text: 'The rain had stopped before the', page: null },
@@ -270,7 +270,7 @@ test('camera off: Settings, or type it in', async () => {
   mockAllowed = false;
   const onType = jest.fn();
   await open({ onType });
-  expect(screen.getByText('Camera Access Is Off')).toBeTruthy();
+  expect(screen.getByText("Stoddle can't use the camera")).toBeTruthy();
   expect(screen.getByText('Open Settings')).toBeTruthy();
   await fireEvent.press(screen.getByText('Type it in'));
   expect(onType).toHaveBeenCalled();

@@ -68,7 +68,7 @@ export function BookTabs({
           key="notes"
           lines={notes}
           noun="notes"
-          empty="Notes you save while logging appear here."
+          empty="Notes you make as you read show here."
           onOpen={onOpenSession}
         />
       ) : null}

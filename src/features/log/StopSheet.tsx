@@ -83,7 +83,7 @@ export function StopSheet({
       >
         <View style={styles.box} accessibilityViewIsModal>
           <Text style={styles.heading} accessibilityRole="header">
-            Why did you stop?
+            What made you stop?
           </Text>
           <Text style={styles.title}>
             {page === null ? title : `${title}, at page ${page}`}

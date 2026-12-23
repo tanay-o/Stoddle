@@ -79,19 +79,17 @@ export function bindingReasonText(
 ): string {
   switch (reason) {
     case 'notFound':
-      return 'Open Library has no cover for this book yet. Stoddle looks again tomorrow.';
+      return 'Open Library has no cover for this one yet. Stoddle looks again tomorrow.';
     case 'noIsbn':
-      return 'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.';
+      return 'Open Library has no cover under this title. Adding the ISBN in Edit book may help.';
     case 'unreachable':
-      return "Open Library was slow or couldn't be reached. Stoddle keeps trying.";
+      return "Open Library didn't answer. Stoddle keeps trying.";
     case 'limited':
-      return "Open Library's request limit was reached. Stoddle tries again in a few minutes.";
+      return 'Open Library asked for a short break. Stoddle tries again in a few minutes.';
     case 'isbnLimited':
-      return "Open Library's limit for covers by ISBN was reached. Stoddle tries again in a few minutes.";
+      return 'Open Library asked for a short break. Stoddle tries again in a few minutes.';
     case 'waiting':
-      return never
-        ? 'Internet lookups is set to Never.'
-        : 'Waiting to be looked up.';
+      return never ? 'Internet lookups is set to Never.' : 'Waiting its turn.';
   }
 }
 

@@ -135,7 +135,7 @@ test('too dark: it offers the light, which the button turns on', async () => {
       jest.advanceTimersByTime(500);
       show(dark);
     });
-  expect(screen.getByText('Too dark. Turn on the light.')).toBeTruthy();
+  expect(screen.getByText("It's dark here. Turn on the light.")).toBeTruthy();
   await act(() => fireEvent.press(screen.getByLabelText('Turn on the light')));
   expect(screen.getByTestId('camera').props.torchMode).toBe('on');
   jest.useRealTimers();
@@ -162,7 +162,7 @@ test('online: it asks first, and only sends the ISBN once you agree', async () =
   await scanCode(DUNE);
   expect(screen.getByText(LOOKUP_CONSENT.message)).toBeTruthy();
   expect(lookup.find).not.toHaveBeenCalled();
-  await act(() => fireEvent.press(screen.getByText('Allow Once')));
+  await act(() => fireEvent.press(screen.getByText('Allow once')));
   expect(lookup.find).toHaveBeenCalledWith(DUNE);
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
@@ -170,7 +170,7 @@ test('online: it asks first, and only sends the ISBN once you agree', async () =
     author: 'Frank Herbert',
     totalPages: 896,
     lookedUp: true,
-    note: 'Filled in from Open Library. Check the details before you add it.',
+    note: 'Filled in from Open Library. Have a look before you add it.',
   });
 });
 
@@ -183,7 +183,7 @@ test('online: the cover the lookup found goes into the form', async () => {
     cover: 'data:image/jpeg;base64,/9j/AAAA',
   });
   await scanCode(DUNE);
-  await act(() => fireEvent.press(screen.getByText('Allow Once')));
+  await act(() => fireEvent.press(screen.getByText('Allow once')));
   expect(replace).toHaveBeenCalledWith(
     'AddBook',
     expect.objectContaining({ cover: 'data:image/jpeg;base64,/9j/AAAA' }),
@@ -192,11 +192,11 @@ test('online: the cover the lookup found goes into the form', async () => {
 
 test('online: saying no fills in nothing and sends nothing', async () => {
   await scanCode(DUNE);
-  await act(() => fireEvent.press(screen.getByText("Don't Allow")));
+  await act(() => fireEvent.press(screen.getByText("Don't allow")));
   expect(lookup.find).not.toHaveBeenCalled();
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
-    note: 'Fill in the details yourself.',
+    note: 'You can fill in the details yourself.',
   });
 });
 
@@ -209,7 +209,7 @@ test('offline: it says so, and Type it in keeps the ISBN', async () => {
   await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
-    note: "You're offline, so fill in the details yourself.",
+    note: "You're offline. You can fill in the details yourself.",
   });
 });
 
@@ -224,7 +224,7 @@ test('back online, Try again asks before anything is sent', async () => {
 test('a failed lookup can be tried again without asking twice', async () => {
   lookup.find.mockRejectedValueOnce(new Error('Open Library answered 503'));
   await scanCode(DUNE);
-  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Allow once')));
   await act(async () => fireEvent.press(screen.getByText('Try again')));
   expect(lookup.find).toHaveBeenCalledTimes(2);
   expect(replace).toHaveBeenCalledWith(
@@ -236,9 +236,9 @@ test('a failed lookup can be tried again without asking twice', async () => {
 test('a book Open Library does not know says so before the form', async () => {
   lookup.find.mockResolvedValue(null as any);
   await scanCode(DUNE);
-  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Allow once')));
   const text =
-    "Open Library doesn't know this ISBN. Fill in the details yourself.";
+    "Open Library doesn't know this one. You can fill in the details yourself.";
   expect(screen.getByText(text)).toBeTruthy();
   await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', { isbn: DUNE, note: text });
@@ -252,7 +252,7 @@ test('typing it in while it looks stops waiting for the answer', async () => {
     }) as any,
   );
   await scanCode(DUNE);
-  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Allow once')));
   expect(screen.getByText('Finding your book…')).toBeTruthy();
   expect(useScanMist.getState().mist?.tone).toBe('seeking');
   await act(() => fireEvent.press(screen.getByText('Type it in')));
@@ -264,11 +264,11 @@ test('typing it in while it looks stops waiting for the answer', async () => {
 test('an unreachable Open Library leaves the form for you', async () => {
   lookup.find.mockRejectedValue(new Error('Open Library answered 503'));
   await scanCode(DUNE);
-  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Allow once')));
   await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
-    note: "Open Library isn't answering right now. Fill in the details yourself.",
+    note: "Open Library isn't answering right now. You can fill in the details yourself.",
   });
 });
 
@@ -277,17 +277,17 @@ test('a lookup that took too long says so', async () => {
     Object.assign(new Error('Aborted'), { kind: 'timeout' }),
   );
   await scanCode(DUNE);
-  await act(async () => fireEvent.press(screen.getByText('Allow Once')));
+  await act(async () => fireEvent.press(screen.getByText('Allow once')));
   await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
-    note: 'Open Library took too long to answer. Fill in the details yourself.',
+    note: 'Open Library took too long to answer. You can fill in the details yourself.',
   });
 });
 
 test('Always Allow looks it up and stops asking', async () => {
   await scanCode(DUNE);
-  await act(() => fireEvent.press(screen.getByText('Always Allow')));
+  await act(() => fireEvent.press(screen.getByText('Always allow')));
   expect(setInternet).toHaveBeenCalledWith('always');
   expect(lookup.find).toHaveBeenCalledWith(DUNE);
 });

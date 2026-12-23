@@ -66,7 +66,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'circles', label: 'Circles' },
 ];
 const EMPTY: Record<Exclude<Filter, 'all'>, string> = {
-  unread: 'No unread messages.',
+  unread: 'Nothing unread.',
   direct: 'No conversations yet.',
   circles: "You're not in a circle yet.",
 };
@@ -202,7 +202,7 @@ export function MessagesScreen({ navigation }: Props) {
           ? []
           : [
               {
-                title: 'Add Friend',
+                title: 'Add friend',
                 onPress: () => setBefriend({ address: heldPerson }),
               },
             ]),
@@ -227,14 +227,14 @@ export function MessagesScreen({ navigation }: Props) {
         ...(held.kind === 'direct'
           ? [
               {
-                title: 'Delete Conversation',
+                title: 'Delete conversation',
                 destructive: true,
                 onPress: () =>
                   askAfterMenu({
                     message:
                       "This conversation will be deleted from this phone. You can't undo this.",
                     action: {
-                      title: 'Delete Conversation',
+                      title: 'Delete conversation',
                       destructive: true,
                       onPress: () => {
                         useDirect
@@ -276,7 +276,7 @@ export function MessagesScreen({ navigation }: Props) {
             ]
           : [
               {
-                title: 'Open Circle',
+                title: 'Open circle',
                 onPress: () => openCircleFrom(navigation, held.id),
               },
             ]),
@@ -323,7 +323,7 @@ export function MessagesScreen({ navigation }: Props) {
               <Text style={styles.stripTitle} accessibilityRole="header">
                 {nearby.length + friendsAway.length > 0
                   ? stripTitle
-                  : nearbyProblem ?? 'Nobody nearby right now'}
+                  : nearbyProblem ?? 'Nobody nearby just now'}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -417,7 +417,7 @@ export function MessagesScreen({ navigation }: Props) {
           <EmptyState
             icon={ChatIcon}
             title="No messages yet"
-            text="Message anyone nearby, or your circles. Messages go over Bluetooth when you are near each other, encrypted end to end, and stay on this phone."
+            text="Write to someone nearby, or to your circles. Messages go from phone to phone when you're near each other. Only you and the people you write to can read them."
           />
         ) : shown.length === 0 ? (
           <Text style={styles.none}>Nothing matches.</Text>

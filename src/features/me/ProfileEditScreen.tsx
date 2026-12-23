@@ -137,7 +137,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
             {...common}
             key={field}
             heading="Name"
-            message="What readers see."
+            message="The name readers see."
             label="Name"
             action="Save"
             initial={profile.name}
@@ -234,10 +234,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
         />
       </Section>
 
-      <Section
-        title="Colour"
-        note="A colour another profile wears can't be picked."
-      >
+      <Section title="Colour" note="Each profile has a colour of its own.">
         <View style={styles.grid}>
           {BINDING_NAMES.map(colour => {
             const taken = takenColours.includes(colour);
@@ -269,7 +266,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
 
       <Section
         title="What you read"
-        note="At least two. Stoddle picks are chosen from these."
+        note="Pick at least two. Stoddle picks come from these."
       >
         <ChipGrid
           items={GENRES}
@@ -352,7 +349,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
       {first && profiles.length > 1 && (
         <Group
           inset={insets.plain}
-          footer="To delete this profile, make another one main first."
+          footer="To delete this one, make another profile main first."
         >
           <Row
             title="Main profile"
@@ -363,7 +360,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
       {!first && (
         <Group
           inset={insets.plain}
-          footer="It also becomes the profile you're on. Circles and friends keep seeing the one they see now."
+          footer="You'll be on this profile too. Circles and friends keep seeing the one they see now."
         >
           <Row
             title="Make main profile"

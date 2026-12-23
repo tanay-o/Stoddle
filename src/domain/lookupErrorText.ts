@@ -16,8 +16,8 @@ export type BusyReason = 'busy' | 'limit' | 'isbnLimit';
 
 const BUSY_TEXT: Record<BusyReason, string> = {
   busy: 'Open Library is busy.',
-  limit: "Open Library's request limit was reached.",
-  isbnLimit: "Open Library's limit for covers by ISBN was reached.",
+  limit: 'Open Library asked for a short break.',
+  isbnLimit: 'Open Library asked for a short break.',
 };
 export type Connection = 'wifi' | 'cellular' | 'other' | 'offline' | 'unknown';
 
@@ -31,7 +31,7 @@ export interface LookupErrorText {
 }
 
 const TAIL: Record<LookupTail, string> = {
-  fill: 'Fill in the details yourself.',
+  fill: 'You can fill in the details yourself.',
   later: 'Try again later.',
 };
 
@@ -47,7 +47,7 @@ export function lookupErrorText(
       return {
         text:
           tail === 'fill'
-            ? "You're offline, so fill in the details yourself."
+            ? "You're offline. You can fill in the details yourself."
             : "You're offline. Connect to Wi-Fi or mobile data, then try again.",
         settings: false,
       };
@@ -74,7 +74,7 @@ export function lookupErrorText(
       // iOS can switch off mobile data for one app; the request then fails while connected.
       if (os === 'ios' && connection === 'cellular') {
         return {
-          text: "Stoddle couldn't go online. Check that Stoddle may use mobile data in Settings.",
+          text: "Stoddle couldn't go online. Check in Settings that it may use mobile data.",
           settings: true,
         };
       }

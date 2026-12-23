@@ -172,7 +172,7 @@ export function CircleChatScreen({ navigation, route }: Props) {
       <EmptyState
         icon={CircleIcon}
         title="No circle open"
-        text="Choose one of your circles."
+        text="Pick one of your circles."
       />
     );
   }
@@ -321,7 +321,7 @@ export function CircleChatScreen({ navigation, route }: Props) {
             ? isAdmin
               ? 'Chat and meetups. Add a book whenever you like.'
               : 'Chat and meetups. No book yet.'
-            : 'Waiting for the book details to sync. Stay near someone in the circle.'}
+            : "The book's details aren't here yet. They come when you're near someone in the circle."}
         </Text>
       )}
       {schedule && (
@@ -330,7 +330,7 @@ export function CircleChatScreen({ navigation, route }: Props) {
             thin
             value={schedule.elapsed}
             binding={binding}
-            label="Schedule"
+            label="Reading dates"
           />
           <View style={styles.scheduleText}>
             <Text style={styles.scheduleLabel}>{schedule.label}</Text>

@@ -39,7 +39,7 @@ export function CircleCodeScreen() {
       <EmptyState
         icon={QrCodeIcon}
         title="Code not ready"
-        text="The circle's members haven't synced yet. Stay near someone in the circle."
+        text="This phone hasn't met the circle's members yet. Stay near one of them."
       />
     );
   }
@@ -63,12 +63,12 @@ export function CircleCodeScreen() {
           />
         </View>
         <Text style={styles.caption}>
-          Friends scan this from Join a circle on Home.
+          Friends scan this with Join a circle, on Circles.
         </Text>
         <Text style={styles.line}>
           {meAdmin
-            ? "You'll see their request on Home. Accept it to add them."
-            : 'An admin of the circle accepts the request, so they need to be nearby with the app open.'}
+            ? 'Their request shows on Circles. Accept it to let them in.'
+            : 'An admin lets them in, so one needs to be nearby with Stoddle open.'}
         </Text>
       </Card>
     </PageScroll>

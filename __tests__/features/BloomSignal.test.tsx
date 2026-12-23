@@ -136,7 +136,7 @@ test('opening the dial puts the signal away and offers the tabs', async () => {
   await render(dial());
   await earn(5);
   await act(async () =>
-    fireEvent(screen.getByLabelText('Tabs'), 'accessibilityAction', {
+    fireEvent(screen.getByLabelText('Pages'), 'accessibilityAction', {
       nativeEvent: { actionName: 'activate' },
     }),
   );

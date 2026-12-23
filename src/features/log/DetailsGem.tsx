@@ -126,10 +126,10 @@ export const DETAILS_LABELS: Record<
   Exclude<DetailsState, 'have'> | 'done',
   string
 > = {
-  will: 'Details will download. Download now',
-  downloading: 'Downloading details and covers',
-  failed: 'Unable to download details. Try again',
-  off: 'Internet lookups are off. Details and covers stay as they are',
+  will: 'Details are on their way. Get them now',
+  downloading: 'Getting details and covers',
+  failed: "The details didn't come through. Try again",
+  off: 'Internet lookups are off, so details and covers stay as they are',
   noCover: 'No cover found for this book. Add one',
-  done: 'Details downloaded',
+  done: 'Details are here',
 };

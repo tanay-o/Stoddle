@@ -34,7 +34,7 @@ function detail(member: Member, now: number): string[] {
   return [
     parts.join(', '),
     member.updatedAt === null
-      ? 'Not synced yet'
+      ? 'Not heard from yet'
       : `Updated ${timeAgo(member.updatedAt, now)}`,
   ];
 }
@@ -65,9 +65,9 @@ export function MembersScreen({ navigation }: Props) {
 
   function confirmRemove(member: Member) {
     ask({
-      message: `${nameOf(member)} will stop syncing with this circle.`,
+      message: `${nameOf(member)} won't get this circle's news any more.`,
       action: {
-        title: 'Remove Member',
+        title: 'Remove from circle',
         destructive: true,
         onPress: () => run(removeMember(member.address)),
       },
@@ -77,7 +77,7 @@ export function MembersScreen({ navigation }: Props) {
   function actionsFor(member: Member): SheetAction[] {
     return [
       {
-        title: 'View Profile',
+        title: 'View profile',
         // iOS shows one modal at a time: the sheet waits for this one to fade out.
         onPress: () =>
           setTimeout(
@@ -87,15 +87,15 @@ export function MembersScreen({ navigation }: Props) {
       },
       member.role === 'admin'
         ? {
-            title: 'Make Member',
+            title: 'Make a member',
             onPress: () => run(setRole(member.address, 'member')),
           }
         : {
-            title: 'Make Admin',
+            title: 'Make an admin',
             onPress: () => run(setRole(member.address, 'admin')),
           },
       {
-        title: member.hidden ? 'Show on Board' : 'Hide from Board',
+        title: member.hidden ? 'Show on leaderboard' : 'Hide from leaderboard',
         onPress: () => run(setHidden(member.address, !member.hidden)),
       },
       {

@@ -297,9 +297,9 @@ describe('dates', () => {
   test('dueLabel is gentle', () => {
     const at = Date.UTC(2026, 1, 3, 12);
     expect(dueLabel(null, now, TZ)).toBeNull();
-    expect(dueLabel(at, now, TZ)).toBe('Return by 3 Feb');
+    expect(dueLabel(at, now, TZ)).toBe('Due back 3 Feb');
     const later = dueLabel(at, at + 10 * DAY_MS, TZ)!;
-    expect(later).toBe('Return by was 3 Feb');
+    expect(later).toBe('Was due back 3 Feb');
     expect(later.toLowerCase()).not.toContain('overdue');
   });
   test('reminder times', () => {

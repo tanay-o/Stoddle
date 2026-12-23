@@ -77,33 +77,33 @@ export function LoanCard({
   if (loan.restored) {
     if (isOpen(loan) && loan.role === 'lender')
       buttons.push({
-        title: 'Mark as Returned',
+        title: 'Mark as returned',
         onPress: () => act(loans.markReturned(loan.id)),
       });
   } else if (loan.role === 'lender') {
     if (loan.state === 'offered')
       buttons.push({
-        title: 'Withdraw',
+        title: 'Take back the offer',
         plain: true,
         onPress: () => act(loans.withdraw(loan.id)),
       });
     if (loan.state === 'active') {
       buttons.push(
         {
-          title: 'Return By…',
+          title: 'Due back…',
           plain: true,
           onPress: () => setChangingDate(true),
         },
         {
-          title: 'Mark as Returned',
+          title: 'Mark as returned',
           onPress: () =>
             Alert.alert(
               `Is ${loan.edition.title} back with you?`,
-              `${name}'s copy closes. What they read stays with them.`,
+              `It closes on ${name}'s phone. What they read stays with them.`,
               [
                 { text: 'Cancel', style: 'cancel' },
                 {
-                  text: 'Mark as Returned',
+                  text: 'Mark as returned',
                   isPreferred: true,
                   onPress: () => act(loans.markReturned(loan.id)),
                 },
@@ -115,11 +115,11 @@ export function LoanCard({
     if (loan.state === 'giving_back')
       buttons.push(
         {
-          title: 'Got It Back',
+          title: 'I have it back',
           onPress: () => act(loans.confirmGiveBack(loan.id, true)),
         },
         {
-          title: 'Not Yet',
+          title: 'Not yet',
           plain: true,
           onPress: () => act(loans.confirmGiveBack(loan.id, false)),
         },
@@ -135,7 +135,7 @@ export function LoanCard({
         },
       );
     if (loan.state === 'active')
-      buttons.push({ title: 'Give Back', onPress: () => setGivingBack(true) });
+      buttons.push({ title: 'Give back', onPress: () => setGivingBack(true) });
     if (needsAfter)
       buttons.push(
         {
@@ -143,12 +143,12 @@ export function LoanCard({
           onPress: () => act(loans.afterReturn(loan.id, 'finished')),
         },
         {
-          title: "Didn't Finish",
+          title: "Didn't finish",
           plain: true,
           onPress: () => act(loans.afterReturn(loan.id, 'dnf')),
         },
         {
-          title: 'Keep It Where It Is',
+          title: 'Leave it where it is',
           plain: true,
           onPress: () => act(loans.afterReturn(loan.id, 'keep')),
         },
@@ -202,13 +202,13 @@ export function LoanCard({
       />
       <ActionSheet
         visible={changingDate}
-        title="Return by"
+        title="Due back"
         actions={(['none', '1m', '3m', '6m'] as const).map(choice => ({
           title: {
-            none: 'No Date',
-            '1m': 'In 1 Month',
-            '3m': 'In 3 Months',
-            '6m': 'In 6 Months',
+            none: 'No date',
+            '1m': 'In 1 month',
+            '3m': 'In 3 months',
+            '6m': 'In 6 months',
           }[choice],
           onPress: () => {
             setChangingDate(false);

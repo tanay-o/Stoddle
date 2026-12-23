@@ -71,9 +71,7 @@ afterEach(() => jest.useRealTimers());
 test('nothing shows without a double, for a pair kept, or before that is known', async () => {
   await show([book('a'), book('b', { title: 'Emma' })]);
   expect(screen.queryByText(/on your shelf twice/)).toBeNull();
-  await act(async () =>
-    useLibrary.setState({ books: [book('a'), book('b')] }),
-  );
+  await act(async () => useLibrary.setState({ books: [book('a'), book('b')] }));
   expect(screen.getByText('“Dune” is on your shelf twice')).toBeTruthy();
   await act(async () =>
     useDoubles.setState({ kept: new Set([pairKey('a', 'b')]) }),
@@ -85,10 +83,10 @@ test('nothing shows without a double, for a pair kept, or before that is known',
 
 test('Merge merges; nothing happens before it', async () => {
   await show([book('a'), book('b')]);
-  await tap('Merge the two copies');
-  expect(screen.getByText('Merge the two copies?')).toBeTruthy();
+  await tap('Join the two copies');
+  expect(screen.getByText('Join the two copies?')).toBeTruthy();
   expect(merge).not.toHaveBeenCalled();
-  await tap('Merge');
+  await tap('Join');
   expect(merge).toHaveBeenCalledWith('a', 'b');
 });
 
@@ -97,22 +95,22 @@ test('page counts that differ are shown, with the one kept', async () => {
     book('a', { totalPages: 400 }),
     book('b', { isbn: '9780441172719' }),
   ]);
-  await tap('Merge the two copies');
+  await tap('Join the two copies');
   expect(screen.getByText('Are these the same book?')).toBeTruthy();
   expect(
     screen.getByText(
-      /one copy has 400 pages, the other 412 pages. Merged, it has 412\./,
+      /one copy has 400 pages, the other 412 pages. Joined, it has 412\./,
     ),
   ).toBeTruthy();
 });
 
 test('Keep Both is kept, and Cancel does nothing', async () => {
   await show([book('a'), book('b')]);
-  await tap('Merge the two copies');
+  await tap('Join the two copies');
   await tap('Cancel');
   expect(keepBoth).not.toHaveBeenCalled();
-  await tap('Merge the two copies');
-  await tap('Keep Both');
+  await tap('Join the two copies');
+  await tap('Keep both');
   expect(keepBoth).toHaveBeenCalledWith('a', 'b');
   expect(merge).not.toHaveBeenCalled();
 });
@@ -123,9 +121,11 @@ test('a circle that gets the merged sessions is named', async () => {
     links: [{ bookId: 'b', circleId: 'c1', circleBookId: 'main' }],
   });
   await show([book('a'), book('b')]);
-  await tap('Merge the two copies');
+  await tap('Join the two copies');
   expect(
-    screen.getByText(/The sessions from both go to Readers, without your notes/),
+    screen.getByText(
+      /Readers will see the sessions from both, without your notes/,
+    ),
   ).toBeTruthy();
 });
 
@@ -134,9 +134,11 @@ test('ratings that differ are never chosen between', async () => {
     book('a', { status: 'finished', rating: 4 }),
     book('b', { status: 'finished', rating: 2, review: 'Slow' }),
   ]);
-  await tap('Merge the two copies');
-  expect(screen.getByText(/everything from both, ratings and reviews too/)).toBeTruthy();
-  await tap('Merge');
+  await tap('Join the two copies');
+  expect(
+    screen.getByText(/everything from both, ratings and reviews too/),
+  ).toBeTruthy();
+  await tap('Join');
   expect(merge).toHaveBeenCalledWith('a', 'b');
 });
 
@@ -144,7 +146,7 @@ test('a merge that fails says both are still here', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   merge.mockRejectedValueOnce(new Error('disk full'));
   await show([book('a'), book('b')]);
-  await tap('Merge the two copies');
-  await tap('Merge');
+  await tap('Join the two copies');
+  await tap('Join');
   expect(screen.getByText(/Both are still here/)).toBeTruthy();
 });

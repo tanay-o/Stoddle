@@ -46,9 +46,9 @@ test('Bluetooth off: the phone alert offers Turn On; Not Now stops an in-person 
   const going = ensureNearby();
   await Promise.resolve();
   await Promise.resolve();
-  expect(alert.mock.calls[0][0]).toBe('Bluetooth Is Off');
-  expect(buttons().map(b => b.text)).toEqual(['Not Now', 'Turn On']);
-  press('Not Now');
+  expect(alert.mock.calls[0][0]).toBe('Bluetooth is off');
+  expect(buttons().map(b => b.text)).toEqual(['Not now', 'Turn on']);
+  press('Not now');
   await expect(going).resolves.toBe(false);
 });
 
@@ -61,7 +61,7 @@ test('Turn On runs the fix, and the action goes on once nothing is in the way', 
   const going = ensureNearby();
   await Promise.resolve();
   await Promise.resolve();
-  press('Turn On');
+  press('Turn on');
   await expect(going).resolves.toBe(true);
   expect(fix).toHaveBeenCalled();
 });
@@ -71,7 +71,7 @@ test('a message goes on whatever is answered, and each problem shows once per vi
   const first = ensureNearby({ queued: true });
   await Promise.resolve();
   await Promise.resolve();
-  press('Not Now');
+  press('Not now');
   await expect(first).resolves.toBe(true);
   await expect(ensureNearby({ queued: true })).resolves.toBe(true);
   expect(alert).toHaveBeenCalledTimes(1);
@@ -88,6 +88,6 @@ test('on iOS, Bluetooth off has only OK: no app can turn it on', async () => {
 
 test('access refused points to Settings', () => {
   showSyncProblem('access_blocked');
-  expect(alert.mock.calls[0][0]).toBe('Bluetooth Access Is Off');
-  expect(buttons().map(b => b.text)).toEqual(['Not Now', 'Open Settings']);
+  expect(alert.mock.calls[0][0]).toBe("Stoddle can't use Bluetooth");
+  expect(buttons().map(b => b.text)).toEqual(['Not now', 'Open Settings']);
 });

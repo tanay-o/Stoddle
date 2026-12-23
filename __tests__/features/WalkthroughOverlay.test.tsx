@@ -94,7 +94,7 @@ test('shows the step\'s title, text and "1 of 5" for basics', async () => {
   expect(screen.getByText('The dial')).toBeTruthy();
   expect(
     screen.getByText(
-      'This is the dial. Tap it to see every tab, or hold and slide to one.',
+      'This is how you get around. Tap it to see every page, or hold and slide to one.',
     ),
   ).toBeTruthy();
   expect(screen.getByText('1 of 5')).toBeTruthy();
@@ -167,7 +167,7 @@ test('a fan step opens the fan through the registered opener and draws no dim', 
   await mount({ dial: DIAL, fan: { x: 0, y: 600, width: 375, height: 600 } });
   await show('basics', 1);
   expect(fan).toHaveBeenLastCalledWith(true);
-  expect(screen.getByText('The tabs')).toBeTruthy();
+  expect(screen.getByText('Your pages')).toBeTruthy();
   expect(screen.queryByTestId('walkthrough-dim')).toBeNull();
   await show('basics', 2);
   expect(fan).toHaveBeenLastCalledWith(false);
@@ -245,7 +245,9 @@ test('a placed card whose drawn frame reaches past the window is centred instead
   ).toBeTruthy();
   await act(async () => {
     fireEvent(screen.getByTestId('walkthrough-card'), 'layout', {
-      nativeEvent: { layout: { x: 20, y: windowHeight - 50, width: 300, height: 200 } },
+      nativeEvent: {
+        layout: { x: 20, y: windowHeight - 50, width: 300, height: 200 },
+      },
     });
   });
   expect(

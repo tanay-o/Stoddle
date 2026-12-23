@@ -53,8 +53,8 @@ export function NameEditScreen({ navigation }: Props) {
           name.length > 0 && !valid
             ? 'Use 2 to 32 characters.'
             : failed
-            ? 'Unable to save your name. Try again.'
-            : 'Your circles see this. They get the new name when they next sync with you.'
+            ? "Your name didn't save. Try again."
+            : "Your circles see this. They get the new name the next time you're near each other."
         }
         footerTone={failed || (name.length > 0 && !valid) ? 'danger' : 'muted'}
       >

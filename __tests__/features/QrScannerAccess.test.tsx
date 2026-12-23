@@ -54,7 +54,7 @@ beforeEach(() => jest.clearAllMocks());
 test('before iOS has asked, the only button is Continue, and it opens the system’s question', async () => {
   mockPermission.canRequestPermission = true;
   await renderScanner();
-  expect(screen.getByText('Camera Access')).toBeTruthy();
+  expect(screen.getByText('Stoddle needs the camera')).toBeTruthy();
   expect(screen.getByText(WHY)).toBeTruthy();
   expect(screen.getAllByRole('button')).toHaveLength(1);
   expect(screen.queryByText(/Allow/)).toBeNull();
@@ -66,9 +66,9 @@ test('once refused, it says access is off and opens Settings', async () => {
   mockPermission.canRequestPermission = false;
   const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
   await renderScanner();
-  expect(screen.getByText('Camera Access Is Off')).toBeTruthy();
+  expect(screen.getByText("Stoddle can't use the camera")).toBeTruthy();
   expect(
-    screen.getByText(`${WHY} Allow camera access in Settings.`),
+    screen.getByText(`${WHY} You can allow it in Settings.`),
   ).toBeTruthy();
   await act(() => fireEvent.press(screen.getByText('Open Settings')));
   expect(open).toHaveBeenCalled();

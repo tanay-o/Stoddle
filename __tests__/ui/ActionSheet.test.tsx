@@ -25,7 +25,7 @@ function Harness({
   return (
     <ActionSheet
       visible={open}
-      actions={[{ title: 'Edit Book', onPress: onChoose }]}
+      actions={[{ title: 'Edit book', onPress: onChoose }]}
       onClose={() => setOpen(false)}
       onDismissed={onDismissed}
     />
@@ -46,7 +46,7 @@ test('a choice runs first, then onDismissed once the sheet has closed', async ()
       onDismissed={() => order.push('dismissed')}
     />,
   );
-  await act(() => fireEvent.press(screen.getByText('Edit Book')));
+  await act(() => fireEvent.press(screen.getByText('Edit book')));
   expect(order).toEqual(['choose', 'dismissed']);
 });
 
@@ -64,12 +64,12 @@ test('if iOS never reports the close, onDismissed still runs, once, after the fa
   await render(
     <ActionSheet
       visible
-      actions={[{ title: 'Edit Book', onPress: () => {} }]}
+      actions={[{ title: 'Edit book', onPress: () => {} }]}
       onClose={() => {}}
       onDismissed={dismissed}
     />,
   );
-  await act(() => fireEvent.press(screen.getByText('Edit Book')));
+  await act(() => fireEvent.press(screen.getByText('Edit book')));
   expect(dismissed).not.toHaveBeenCalled();
   await act(() => jest.advanceTimersByTime(DISMISS_FALLBACK_MS));
   expect(dismissed).toHaveBeenCalledTimes(1);
@@ -83,12 +83,12 @@ test('on Android it runs straight after the choice', async () => {
   await render(
     <ActionSheet
       visible
-      actions={[{ title: 'Edit Book', onPress: () => order.push('choose') }]}
+      actions={[{ title: 'Edit book', onPress: () => order.push('choose') }]}
       onClose={() => {}}
       onDismissed={() => order.push('dismissed')}
     />,
   );
-  await act(() => fireEvent.press(screen.getByText('Edit Book')));
+  await act(() => fireEvent.press(screen.getByText('Edit book')));
   expect(order).toEqual(['choose', 'dismissed']);
 });
 
@@ -100,13 +100,13 @@ test("the title and the message are easy to read, and don't look the same", asyn
   await render(
     <ActionSheet
       visible
-      title="Stoddle closed unexpectedly"
+      title="Stoddle closed by itself last time"
       message="Send a report?"
       actions={[]}
       onClose={() => {}}
     />,
   );
-  const title = drawn('Stoddle closed unexpectedly');
+  const title = drawn('Stoddle closed by itself last time');
   const message = drawn('Send a report?');
   expect(title.fontSize).toBe(18);
   expect(message.fontSize).toBe(16);

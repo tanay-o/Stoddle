@@ -11,10 +11,10 @@ import { meshErrorText } from '../meshErrorText';
 
 export const EVENT_ERROR_TEXT: Record<EventError, string> = {
   TITLE_REQUIRED: 'Give the meetup a title.',
-  END_NOT_AFTER_START: 'The end must be after the start.',
-  CAPACITY_NOT_POSITIVE: 'Capacity must be 1 or more.',
-  INTERVAL_NOT_POSITIVE: 'Repeat every 1 day or more.',
-  UNTIL_BEFORE_START: 'The repeat must end on or after the first meetup.',
+  END_NOT_AFTER_START: "The end can't be before the start.",
+  CAPACITY_NOT_POSITIVE: 'There needs to be room for at least 1.',
+  INTERVAL_NOT_POSITIVE: 'It can repeat every day at most.',
+  UNTIL_BEFORE_START: "The repeat can't end before the first meetup.",
   HOST_REQUIRED: 'Choose a host.',
 };
 
@@ -36,7 +36,7 @@ export function checkInText(
     case 'not_open':
       return `Waiting for ${hostName} to open check-in.`;
     case 'host_away':
-      return `Get close to ${hostName}'s phone to check in.`;
+      return `Go near ${hostName}'s phone to check in.`;
     case 'ready':
       return `You're near ${hostName}. Tap to check in.`;
   }
@@ -50,7 +50,7 @@ export function eventErrorText(error: unknown): string {
   if (error instanceof CheckInRefusedError) {
     return error.status === 'not_started'
       ? 'Check-in opens 30 minutes before the meetup.'
-      : "You can't check in right now.";
+      : "You can't check in just now.";
   }
   return meshErrorText(error);
 }

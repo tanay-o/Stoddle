@@ -27,7 +27,7 @@ export const UNDO_MS = 5000;
 export function wordErrorText(error: WordError, totalPages: number): string {
   return error === 'WORD_REQUIRED'
     ? 'Type the word first.'
-    : `The page must be 1 to ${totalPages}.`;
+    : `The page needs to be from 1 to ${totalPages}.`;
 }
 
 const digits = (value: string) => value.replace(/[^0-9]/g, '');
@@ -47,8 +47,8 @@ function wordActions(word: BookWord, onDelete: () => void): SheetAction[] {
     }, MENU_FADE_MS);
   };
   return [
-    { title: 'Look Up', onPress: later(() => lookUp(word.word)) },
-    { title: 'Search the Web', onPress: later(() => searchWeb(word.word)) },
+    { title: 'Look up', onPress: later(() => lookUp(word.word)) },
+    { title: 'Search the web', onPress: later(() => searchWeb(word.word)) },
     { title: 'Delete', destructive: true, onPress: onDelete },
   ];
 }
@@ -143,7 +143,7 @@ export function WordsSection({
       >
         {onScan ? <ScanPageRow onPress={onScan} /> : null}
         {!canAdd && words.length === 0 && (
-          <Row title="Words you look up land here." />
+          <Row title="Words you look up are kept here." />
         )}
         {shown.map(item => (
           <ReanimatedSwipeable

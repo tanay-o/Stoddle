@@ -214,8 +214,8 @@ test('over 150 pages an hour asks before saving', async () => {
   await fireEvent.press(screen.getByText('Save'));
   await save();
   expect(alert).toHaveBeenCalledWith(
-    'Save This Session?',
-    '200 pages in 30 minutes is very fast.',
+    'Save this session?',
+    'That was 200 pages in 30 minutes. Is that right?',
     expect.any(Array),
   );
   expect(onSave).not.toHaveBeenCalled();
@@ -234,11 +234,11 @@ test('deleting a session asks first', async () => {
   await fireEvent.press(screen.getByText('Delete session'));
   expect(
     screen.getByText(
-      'This session will be deleted, and your page and weekly totals recalculated.',
+      'This session will be deleted. Your page and weekly totals change to match.',
     ),
   ).toBeTruthy();
   expect(onDelete).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText('Delete Session'));
+  await fireEvent.press(screen.getAllByText('Delete session').at(-1)!);
   expect(onDelete).toHaveBeenCalled();
 });
 
@@ -261,7 +261,9 @@ test('notes and quotes wait in their tabs, and are saved with the session', asyn
   // The refusal sits above the disc, so it shows whichever tab is open.
   await openTab('Words');
   await save();
-  expect(screen.getByText("The quote's page must be 0 to 300.")).toBeTruthy();
+  expect(
+    screen.getByText("The quote's page needs to be from 0 to 300."),
+  ).toBeTruthy();
   expect(onSave).not.toHaveBeenCalled();
   await openTab('Quotes');
   expect(screen.getByLabelText('A quote').props.value).toBe(
@@ -347,9 +349,7 @@ test("the disc's Quote opens its tab; earlier quotes sit under the field, read o
   expect(screen.getByText('“Old”')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Old/ })).toBeNull();
   await openTab('Notes');
-  expect(
-    screen.getByText('Earlier notes on this book appear here.'),
-  ).toBeTruthy();
+  expect(screen.getByText('Notes you made earlier show here.')).toBeTruthy();
 });
 
 test('Enter or Add quote keeps a quote and clears the field for the next', async () => {
@@ -376,12 +376,14 @@ test('Enter or Add quote keeps a quote and clears the field for the next', async
 });
 
 test('a quote that cannot be kept stays in the field, with why', async () => {
-  const onAddQuote = jest.fn(async () => 'The page must be 1 to 300.');
+  const onAddQuote = jest.fn(async () => 'The page needs to be from 1 to 300.');
   await show({ onAddQuote, openNote: { field: 'quote', at: 1 } });
   await type('A quote', 'First');
   await type('Quote page', '400');
   await fireEvent.press(screen.getByRole('button', { name: 'Add quote' }));
-  expect(await screen.findByText('The page must be 1 to 300.')).toBeTruthy();
+  expect(
+    await screen.findByText('The page needs to be from 1 to 300.'),
+  ).toBeTruthy();
   expect(screen.getByLabelText('A quote').props.value).toBe('First');
 });
 

@@ -2,7 +2,11 @@
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { SHARE_FIELDS, SHARE_LABELS, profileFromDraft } from '../../domain/profiles';
+import {
+  SHARE_FIELDS,
+  SHARE_LABELS,
+  profileFromDraft,
+} from '../../domain/profiles';
 import type { ReaderProfile, ShareField } from '../../domain/profiles';
 import { shareCard } from '../../domain/shareCard';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
@@ -17,7 +21,11 @@ import { StepLayout } from './StepLayout';
 type Props = NativeStackScreenProps<OnboardingParams, 'Share'>;
 
 /** Whether a profile has anything in a field, so a switch for it means something. */
-export function hasData(p: ReaderProfile, field: ShareField, pastVersions = 0): boolean {
+export function hasData(
+  p: ReaderProfile,
+  field: ShareField,
+  pastVersions = 0,
+): boolean {
   switch (field) {
     case 'about':
       return p.about !== '';
@@ -40,14 +48,11 @@ export function ShareScreen({ navigation }: Props) {
     <StepLayout
       step={7}
       title="Who sees what."
-      hint="Change it any time in Me."
+      hint="You can change this in Me."
       onBack={() => navigation.goBack()}
       onNext={() => navigation.navigate('Permissions')}
     >
-      <ShareCardView
-        card={shareCard(profile, [])}
-        seed={draft.handle}
-      />
+      <ShareCardView card={shareCard(profile, [])} seed={draft.handle} />
       {fields.length > 0 && (
         <Group footer="Your name, @handle and look are always shown.">
           {fields.map(field => (

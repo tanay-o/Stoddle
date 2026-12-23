@@ -39,7 +39,7 @@ function Line({ now }: { now: Importing }) {
       busy={!stuck}
       bare
       chevron
-      hint="Shows how far your import is"
+      hint="Shows how your import is going"
       onPress={() => useImporting.getState().show()}
     />
   );
