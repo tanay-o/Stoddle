@@ -57,13 +57,18 @@ Step 1 keeps today's Back arrow, so it needs no mock-up.
 ### 1. Back on every page (F19)
 Pushed stack pages already have the Back arrow (`HEADER_BUTTONS` in `src/ui/navigation.ts`), the back swipe (`PUSH_OPTIONS`) and Android's back. The gaps are the pages that open as a contained modal so the dial stays drawn over them (`bookViewOptions.ts` says why; keep that):
 
-| Page | Arrow today | Swipe back on iPhone | Android back |
+| Page | Arrow | Swipe back on iPhone | Android back |
 | --- | --- | --- | --- |
-| Book view (`BookScreen.tsx`) | its own "‹ Shelf" text button | no | yes |
-| Edit book (`EditBookScreen.tsx`) | `BackButton` | no | yes |
-| Cover pull (`CoverPullScreen.tsx`) | a "Close" text button | no (`gestureEnabled: false`) | yes |
-| Bloom and its lists over a book (`OVER_THE_BOOK`) | `BackButton` | no | yes |
-| Log reading (`LogPage.tsx`), Scan a page (`ScanPage.tsx`), full-size cover (`CoverDisplay.tsx`) | their own | no | yes (`BackHandler`) |
+| Pages pushed in the five tabs' stacks | stack header | yes | yes |
+| Book view (`BookScreen.tsx`), Edit book, Bloom and its lists over a book | `BackBar` or `BackButton` | no | yes |
+| Cover pull (`CoverPullScreen.tsx`) | `BackBar`, not during or after the reveal | no (`gestureEnabled: false`) | yes |
+| Log reading (`LogPage.tsx`) | `BackButton`, keeps the session; Discard at the right | no | yes (`BackHandler`) |
+| Scan a page (`ScanPage.tsx`) | `BackButton` | no | yes (`BackHandler`) |
+| Full-size cover (`CoverDisplay.tsx`) | none, by the user's decision (2026-12-23) | no | yes (`BackHandler`) |
+| Lend a book, opened from the book view | stack header | a sheet: swipe down | yes |
+| Setup, after Welcome and before Done | `BackBar` | yes | yes |
+
+Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 
 - **First, finish the table:** go through every navigator (`src/features/*/*Navigator.tsx`) and every overlay mounted in `MainTabs.tsx`, and add any other page missing one of the three. Put the finished table in the PR.
 - **One arrow:** every opened page uses `BackButton` (`src/ui/BackButton.tsx`, which draws `HeaderBack`) in the top-left place the stack header uses. The book view's "‹ Shelf" and the cover pull's "Close" become it. The cover pull keeps its own rules while the card is opening (no way out mid-reveal, as today).

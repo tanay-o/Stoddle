@@ -4,6 +4,11 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Changed
+- **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
+- **Log reading**: Back keeps your session waiting. **Discard**, at the top right, throws it away and asks first; it shows only when there is something to lose.
+- A screen reader's escape gesture goes back on these pages.
+
 ## [1.1.0]: 2026-12-21 (build 37)
 
 ### Added
