@@ -1042,7 +1042,12 @@ export function BookScreen({ route, navigation }: Props) {
               </Text>
             ) : null}
 
-            <BookLoans bookId={book.id} />
+            <BookLoans
+              bookId={book.id}
+              onOpenCopy={loanId =>
+                navigation.navigate('LentCopy', { id: book.id, loanId })
+              }
+            />
 
             {bindingWhy ? (
               <Text style={styles.note} testID="binding-why">

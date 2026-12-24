@@ -43,3 +43,8 @@ export const COPY_PICKS_OPTIONS = {
   ...EDIT_BOOK_OPTIONS,
   title: 'Quotes and words',
 } as const satisfies NativeStackNavigationOptions;
+
+export const LENT_COPY_OPTIONS = {
+  ...EDIT_BOOK_OPTIONS,
+  title: 'Lent copy',
+} as const satisfies NativeStackNavigationOptions;

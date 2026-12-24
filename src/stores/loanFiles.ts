@@ -5,6 +5,7 @@
  * One is finished only when the other phone's loan signals list it. Whatever is missing goes again
  * the next time the two meet, also after either app was closed.
  */
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 
 import { getCopy } from '../data/bookCopies';
@@ -37,6 +38,7 @@ import {
 } from '../domain/loanFiles';
 import type {
   EarlierReader,
+  LentCopy,
   LentInside,
   LentPage,
   LoanFile,
@@ -68,15 +70,6 @@ export const SEND_NOTHING: LendPick = {
   words: [],
   earlier: false,
 };
-
-/** The lent book as the borrower sees it. */
-export interface LentCopy extends LentInside {
-  front: string | null;
-  spine: string | null;
-  back: string | null;
-  earlier: EarlierReader[];
-  pages: LentPage[];
-}
 
 interface LoanFilesState {
   /** Each loan's files, without what is in them. */
@@ -286,7 +279,8 @@ function showGoing(
   now: { name: string; percentage: number } | null,
 ) {
   useLoanFiles.setState(state => {
-    const { [loanId]: _, ...others } = state.going;
+    const others = { ...state.going };
+    delete others[loanId];
     return { going: now ? { ...others, [loanId]: now } : others };
   });
 }
@@ -486,6 +480,26 @@ export async function lentCopyOf(loanId: string): Promise<LentCopy> {
       f.kind === 'page' ? readLentPage(f.body) ?? [] : [],
     ),
   };
+}
+
+/** The lent book, read when it is shown and again as more of it arrives. Null until then. */
+export function useLentCopy(loanId: string | null): LentCopy | null {
+  const files = useLoanFiles(state => (loanId ? state.files[loanId] : null));
+  const [copy, setCopy] = useState<LentCopy | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!loanId) setCopy(null);
+    else
+      lentCopyOf(loanId)
+        .then(read => {
+          if (live) setCopy(read);
+        })
+        .catch(warn);
+    return () => {
+      live = false;
+    };
+  }, [loanId, files]);
+  return copy;
 }
 
 /** Call once for each mesh, before it starts. `received` runs once a file of a loan is saved. */

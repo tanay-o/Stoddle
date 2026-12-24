@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { copyPages } from '../../src/domain/copyPages';
+import { copyPages, lentPages } from '../../src/domain/copyPages';
 import type { LoanExtras } from '../../src/domain/loans';
 
 const none = { cameFrom: null, condition: null };
@@ -131,4 +131,59 @@ test('your own pages are among the others by page, and change none of their pape
   expect(after.filter(p => !p.own).map(p => p.key)).toEqual(
     before.map(p => p.key),
   );
+});
+
+describe('a lent book', () => {
+  const lentPage = (id: string, page: number, earlier: any = null) => ({
+    id,
+    page,
+    kind: 'written' as const,
+    text: 'Hello',
+    marks: [],
+    stuck: [],
+    drawing: [],
+    photo: null,
+    earlier,
+  });
+
+  test('shows whose each page is, locks theirs, and never where it came from', () => {
+    const pages = lentPages(
+      'Tanvi',
+      {
+        quotes: [{ text: 'Q', page: 20 }],
+        words: [],
+        earlier: [{ name: null, extras: { notes: ['N'] } }],
+        pages: [
+          lentPage('a', 10),
+          lentPage('b', 30, { name: null }),
+          lentPage('c', 40, { name: 'Jonah' }),
+        ],
+      },
+      [],
+    );
+    expect(pages.map(p => [p.who, p.sub, p.locked ?? false])).toEqual([
+      ["Tanvi's page", 'Page 10', true],
+      ['From Tanvi', 'Page 20', false],
+      ['From an earlier reader', 'Page 30', true],
+      ['From Jonah', 'Page 40', true],
+      ['From an earlier reader', 'A note, no page', false],
+      ['An empty page', 'For the next reader', false],
+    ]);
+    // Nothing of theirs can be taken out by the borrower.
+    expect(pages.some(p => p.left || p.pick)).toBe(false);
+  });
+});
+
+test('what a friend left can be taken out one by one; the rest stays', () => {
+  const extras = {
+    quotes: [
+      { text: 'One', page: 1 },
+      { text: 'Two', page: 2 },
+    ],
+    out: ['quote 0'],
+  };
+  const pages = copyPages(null, [{ name: 'Ana', loanId: 'L1', extras }]);
+  expect(pages.filter(p => p.kind === 'quote')).toMatchObject([
+    { text: 'Two', left: { loanId: 'L1', key: 'quote 1' } },
+  ]);
 });

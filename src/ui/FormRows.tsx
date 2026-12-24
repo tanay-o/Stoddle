@@ -203,11 +203,14 @@ export function TimeRow({
 /** A row with a title and a switch, as in iOS settings. */
 export function SwitchRow({
   title,
+  detail,
   value,
   onChange,
   trackOn,
 }: {
   title: string;
+  /** A quiet line under it. */
+  detail?: string;
   value: boolean;
   onChange: (on: boolean) => void;
   trackOn: string;
@@ -216,7 +219,14 @@ export function SwitchRow({
   const colors = useColors();
   return (
     <View style={[styles.row, styles.switchRow]}>
-      <Text style={styles.dateLabel}>{title}</Text>
+      {detail ? (
+        <View style={styles.switchText}>
+          <Text style={styles.dateLabel}>{title}</Text>
+          <Text style={styles.detail}>{detail}</Text>
+        </View>
+      ) : (
+        <Text style={styles.dateLabel}>{title}</Text>
+      )}
       <Switch
         value={value}
         onValueChange={onChange}
@@ -239,6 +249,8 @@ const useStyles = makeStyles((colors, type) => ({
     gap: spacing.sm,
   },
   pressed: { backgroundColor: colors.pressed },
+  switchText: { flex: 1, gap: 2 },
+  detail: { ...type.footnote, color: colors.faded },
   switchRow: { gap: spacing.row, paddingVertical: spacing.sm },
   label: { ...type.body, color: colors.ink, width: LABEL_WIDTH },
   dateLabel: { ...type.body, color: colors.ink, flex: 1 },

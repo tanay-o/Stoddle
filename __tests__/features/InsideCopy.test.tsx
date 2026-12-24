@@ -307,3 +307,25 @@ test('a photo of a page is taken first, then given its page', async () => {
   expect(screen.queryByText('Editing photo')).toBeNull();
   useBookPages.setState({ add: before });
 });
+
+test('a page a friend left can be taken out and put back, never edited', async () => {
+  const remove = jest.fn(async () => {});
+  const putBack = jest.fn(async () => {});
+  const real = useBookPages.getState();
+  useBookPages.setState({
+    pages: {
+      b1: [{ ...own('hers', 1), leftBy: { name: 'Ana', loanId: 'L1' } }],
+    },
+    remove,
+    putBack,
+  });
+  await open();
+  await press('Next page');
+  expect(screen.getByText('From Ana')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Edit page' })).toBeNull();
+  await press('Take out of the book');
+  expect(remove).toHaveBeenCalled();
+  await press('Undo');
+  expect(putBack).toHaveBeenCalled();
+  useBookPages.setState({ remove: real.remove, putBack: real.putBack });
+});

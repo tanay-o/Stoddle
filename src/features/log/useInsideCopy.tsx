@@ -6,6 +6,7 @@ import type { View } from 'react-native';
 
 import type { BookCopy } from '../../domain/bookCopy';
 import { copyPages } from '../../domain/copyPages';
+import type { CopyPage } from '../../domain/copyPages';
 import { bookPage } from '../../domain/library';
 import { useOwnPages } from '../../stores/bookPages';
 import { usePickables } from '../../stores/bookPicks';
@@ -26,6 +27,8 @@ export function useInsideCopy(
   /** The page it fills, and the closed book's place on it. */
   root: ViewRef,
   place: ViewRef,
+  /** A lent book has its own pages, and its owner's name over them. */
+  lent?: { title: string; pages: CopyPage[] },
 ) {
   const window = useWindowDimensions();
   const [opened, setOpened] = useState<
@@ -42,8 +45,8 @@ export function useInsideCopy(
         copy,
         loans
           .filter(loan => loan.bookId === bookId && loan.role === 'lender')
-          .flatMap(({ peer, extras }) =>
-            extras ? [{ name: peer.name, extras }] : [],
+          .flatMap(({ id, peer, extras }) =>
+            extras ? [{ name: peer.name, extras, loanId: id }] : [],
           ),
         own,
         picked,
@@ -86,7 +89,8 @@ export function useInsideCopy(
     inside: opened ? (
       <InsideCopy
         seed={bookId}
-        pages={pages}
+        pages={lent?.pages ?? pages}
+        title={lent?.title}
         totalPages={book?.totalPages ?? 0}
         readAt={
           book

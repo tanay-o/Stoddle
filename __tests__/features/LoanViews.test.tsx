@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
 import {
+  act,
   fireEvent,
   render as rtlRender,
   screen,
@@ -10,8 +11,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Loan } from '../../src/domain/loans';
 import type { LibraryBook } from '../../src/domain/library';
 import { BookLoans, LoanRequests } from '../../src/features/loans/LoanViews';
+import { useBookPages } from '../../src/stores/bookPages';
 import { useLibrary } from '../../src/stores/library';
+import { useLoanFiles } from '../../src/stores/loanFiles';
 import { useLoans } from '../../src/stores/loans';
+
+jest.mock('../../src/features/nearbyGate', () => ({
+  ensureNearby: async () => true,
+}));
+jest.mock('../../src/ui/bookPages', () => ({
+  paintPage: () => null,
+  pastOf: () => 0,
+}));
 
 const book: LibraryBook = {
   id: 'b1',
@@ -74,6 +85,7 @@ const render = (ui: React.ReactElement) =>
 
 beforeEach(() => {
   useLibrary.setState({ books: [book], sessions: [] });
+  useBookPages.setState({ pages: {}, load: async () => {} });
 });
 
 test('a borrowed book shows its lender and Give back, with only the rating to send', async () => {
@@ -115,4 +127,77 @@ test('requests list offers to me, and books given back to me', async () => {
   expect(screen.getByText('Ana is giving back Middlemarch')).toBeTruthy();
   expect(screen.getByText('I have it back')).toBeTruthy();
   expect(screen.queryByText('Borrowed from Dev')).toBeNull();
+});
+
+const press = (name: string) =>
+  act(async () => {
+    fireEvent.press(screen.getByRole('button', { name }));
+  });
+const file = (name: string, label: string, done: boolean) => ({
+  loanId: 'L1',
+  name,
+  way: 'out' as const,
+  kind: 'page' as const,
+  label,
+  place: 5,
+  done,
+});
+
+test('the lender sees what has arrived and what waits', async () => {
+  useLoans.setState({
+    loans: [loan({ role: 'lender', peerFiles: true })],
+    afterDone: {},
+  });
+  useLoanFiles.setState({
+    files: { L1: [file('a', 'The cover', true), file('b', 'Page 58', false)] },
+  });
+  await render(<BookLoans bookId="b1" />);
+  expect(screen.getByText('1 of 2 sent. Keep both phones close.')).toBeTruthy();
+  await press('Sent with the book');
+  expect(screen.getByLabelText('The cover, Dev has this')).toBeTruthy();
+  expect(screen.getByLabelText('Page 58, Waiting its turn')).toBeTruthy();
+});
+
+test('a friend on an older Stoddle gets only the cover, and the lender is told', async () => {
+  useLoans.setState({ loans: [loan({ role: 'lender' })], afterDone: {} });
+  useLoanFiles.setState({ files: { L1: [file('a', 'The cover', false)] } });
+  await render(<BookLoans bookId="b1" />);
+  expect(
+    screen.getByText('Only the cover goes until Dev updates Stoddle.'),
+  ).toBeTruthy();
+});
+
+test('a borrowed copy opens from the book; from a chat there is no way there', async () => {
+  const onOpenCopy = jest.fn();
+  useLoans.setState({ loans: [loan({})], afterDone: {} });
+  await render(<BookLoans bookId="b1" onOpenCopy={onOpenCopy} />);
+  await press("Open Dev's copy");
+  expect(onOpenCopy).toHaveBeenCalledWith('L1');
+});
+
+test('later readers see nothing unless both switches say so, and only from a phone that knows them', async () => {
+  const giveBack = jest.fn(async () => {});
+  useLoans.setState({
+    loans: [loan({ peerFiles: true })],
+    afterDone: {},
+    giveBack,
+  });
+  await render(<BookLoans bookId="b1" />);
+  await press('Give back');
+  const [rating, later] = screen.getAllByRole('switch');
+  expect(screen.queryByText('With my name')).toBeNull();
+  await act(async () => {
+    fireEvent(rating, 'valueChange', true);
+    fireEvent(later, 'valueChange', true);
+  });
+  expect(screen.getByText('With my name')).toBeTruthy();
+  const buttons = screen.getAllByRole('button', { name: 'Give back' });
+  await act(async () => {
+    fireEvent.press(buttons[buttons.length - 1]!);
+  });
+  expect(giveBack).toHaveBeenCalledWith(
+    'L1',
+    expect.objectContaining({ rating: true, review: false }),
+    { pages: [], pass: { later: true, name: false } },
+  );
 });

@@ -62,11 +62,17 @@ test('a tick puts a quote in the book, and taking it out keeps the quote', async
   expect(await listQuotes(db)).toHaveLength(1);
 });
 
-test('what a friend left is shown without a tick', async () => {
+test('what a friend left is in the book until its tick is taken away', async () => {
+  const keepLeft = jest.fn(async () => {});
+  useLoans.setState({ keepLeft });
   await open('quotes');
   expect(screen.getByText('Left by Jonah')).toBeTruthy();
-  expect(screen.getByText('“His”')).toBeTruthy();
-  expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  const row = screen.getByRole('checkbox', { name: '“His”, Page 8' });
+  expect(row).toBeChecked();
+  await act(async () => {
+    fireEvent.press(row);
+  });
+  expect(keepLeft).toHaveBeenCalledWith('l1', 'quote 0', false);
 });
 
 test('with no words it says where they come from', async () => {

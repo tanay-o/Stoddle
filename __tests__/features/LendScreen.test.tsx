@@ -1,13 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { LibraryBook } from '../../src/domain/library';
 import type { Loan } from '../../src/domain/loans';
 import { LendScreen } from '../../src/features/loans/LendScreen';
 import { useLibrary } from '../../src/stores/library';
+import { useBookPages } from '../../src/stores/bookPages';
+import { useFriends } from '../../src/stores/friends';
 import { useLoans } from '../../src/stores/loans';
+import { useQuotes } from '../../src/stores/quotes';
 
+jest.mock('../../src/features/nearbyGate', () => ({
+  ensureNearby: async () => true,
+}));
+jest.mock('../../src/ui/pageTypefaces', () => ({
+  loadPageTypefaces: async () => {},
+}));
+jest.mock('../../src/ui/bookPages', () => ({
+  paintPage: () => null,
+  pastOf: () => 0,
+}));
 jest.mock('../../src/features/log/ScanBookScreen', () => ({
   ScanBook: () => require('react').createElement('Text', null, 'SCANNER'),
 }));
@@ -120,4 +134,118 @@ test('search filters the list', async () => {
 test('the Lend gem on a ready book skips the list', async () => {
   await open({ bookId: 'b1' } as any);
   expect(screen.getByText(/Due back/i)).toBeTruthy();
+});
+
+const pageOf = (id: string, page: number, over = {}) => ({
+  id,
+  bookId: 'b1',
+  page,
+  kind: 'written' as const,
+  text: `Words of ${page}`,
+  marks: [],
+  stuck: [],
+  drawing: [],
+  photo: null,
+  createdAt: 1,
+  updatedAt: 1,
+  ...over,
+});
+
+describe('Send with the book', () => {
+  const lend = jest.fn(async () => ({ ok: true as const, id: 'L9' }));
+  const press = (role: 'button' | 'checkbox', name: string | RegExp) =>
+    act(async () => {
+      fireEvent.press(screen.getByRole(role, { name }));
+    });
+  beforeEach(() => {
+    lend.mockClear();
+    // It asks about a friendship that would end first; the answer is Not now.
+    jest.spyOn(Alert, 'alert').mockImplementation((_, __, buttons) => {
+      buttons?.find(b => b.text === 'Not now')?.onPress?.();
+    });
+    useBookPages.setState({
+      load: async () => {},
+      pages: {
+        b1: [
+          pageOf('mine', 58),
+          pageOf('hers', 90, { leftBy: { name: 'Jo', loanId: 'L0' } }),
+        ],
+      },
+    });
+    useQuotes.setState({
+      loaded: true,
+      quotes: [
+        { id: 'q1', bookId: 'b1', text: 'Keep it', page: 3, createdAt: 1 },
+      ],
+    });
+    useFriends.setState({
+      friends: [
+        {
+          address: 'off1ana',
+          state: 'active',
+          lapsesAt: Date.now() + 900 * 86_400_000,
+          card: { name: 'Ana' },
+        },
+      ] as any,
+    });
+    useLoans.setState({ lend });
+  });
+  const openForm = async () => {
+    await render(
+      <LendScreen
+        params={{ bookId: 'b1', friend: 'off1ana' }}
+        onDone={jest.fn()}
+      />,
+    );
+    await act(async () => {});
+  };
+  const sent = () => (lend.mock.calls as any[])[0][0].send;
+
+  test('nothing goes unless it is ticked', async () => {
+    await openForm();
+    await press('button', 'Lend to Ana');
+    expect(sent()).toEqual({
+      pages: [],
+      quotes: [],
+      words: [],
+      earlier: false,
+    });
+  });
+
+  test('ticked pages and quotes go; what a friend left isn’t among the reader’s own', async () => {
+    await openForm();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Pages you added'));
+    });
+    expect(screen.queryByText('Page 90')).toBeNull();
+    await press('checkbox', /^Page 58/);
+    expect(screen.getByText('1 of 1')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Quotes'));
+    });
+    await press('checkbox', /Keep it/);
+    await press('button', 'Lend to Ana');
+    expect(sent()).toMatchObject({
+      pages: ['mine'],
+      quotes: [{ text: 'Keep it', page: 3 }],
+    });
+  });
+
+  test('what earlier readers left is offered only when one said later readers may see it', async () => {
+    const back = {
+      ...lent,
+      id: 'L0',
+      bookId: 'b1',
+      state: 'returned' as const,
+    };
+    useLoans.setState({ loans: [back] });
+    await openForm();
+    expect(screen.queryByText('What earlier readers left')).toBeNull();
+    await act(async () => {
+      useLoans.setState({
+        loans: [{ ...back, pass: { later: true, name: false } }],
+      });
+    });
+    expect(screen.getByText('What earlier readers left')).toBeTruthy();
+  });
 });

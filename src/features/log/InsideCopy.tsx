@@ -52,6 +52,7 @@ import {
 } from '../../domain/motionValues';
 import { useBookPages } from '../../stores/bookPages';
 import { useBookPicks } from '../../stores/bookPicks';
+import { useLoans } from '../../stores/loans';
 import { usePageScan } from '../../stores/pageScan';
 import { BackButton } from '../../ui/BackButton';
 import { drawBook, drawLeaf, leafMesh, tabMeshes } from '../../ui/bookMesh';
@@ -95,6 +96,9 @@ const FOOT_TALL = 72;
 /** How many pages either side of the open one are painted. */
 const NEAR = 2;
 
+const goneText = ({ leftBy }: OwnPage) =>
+  leftBy ? 'Taken out of the book' : 'Page deleted';
+
 const timed = (ms: number) => ({
   duration: ms,
   easing: ease.inOut,
@@ -109,6 +113,7 @@ export function InsideCopy({
   parts,
   from,
   startAt = 'first',
+  title = 'Inside your copy',
   onClosed,
 }: {
   /** The book's id: its own pages are kept under it, and its paper is always the same. */
@@ -123,6 +128,7 @@ export function InsideCopy({
   from: { x: number; y: number; turn: number };
   /** `mine`: it opens at the first page the reader added. */
   startAt?: 'first' | 'mine';
+  title?: string;
   /** It is closed and back in its place. */
   onClosed: () => void;
 }) {
@@ -131,14 +137,11 @@ export function InsideCopy({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
-  const [open, setOpen] = useState(() =>
-    startAt === 'mine'
-      ? Math.max(
-          0,
-          latest.findIndex(each => each.own),
-        )
-      : 0,
-  );
+  const [open, setOpen] = useState(() => {
+    if (startAt === 'first') return 0;
+    const mine = latest.findIndex(each => each.own && !each.locked);
+    return Math.max(0, mine < 0 ? latest.findIndex(each => each.own) : mine);
+  });
   const closing = useRef(false);
   const { ask, sheet } = useConfirm();
   const [numbering, setNumbering] = useState(false);
@@ -376,7 +379,7 @@ export function InsideCopy({
       .then(() => {
         haptics.swipe();
         setRemoved(gone);
-        AccessibilityInfo.announceForAccessibility('Page deleted');
+        AccessibilityInfo.announceForAccessibility(goneText(gone));
       })
       .catch(error => {
         console.warn('[bookPages]', error);
@@ -385,17 +388,19 @@ export function InsideCopy({
   }
 
   /** The quote or word itself stays in its list. */
-  function takeOut({ pick }: CopyPage) {
-    if (!pick) return;
+  function takeOut({ pick, left }: CopyPage) {
     haptics.swipe();
-    useBookPicks
-      .getState()
-      .pick(seed, pick, false)
+    const work = pick
+      ? useBookPicks.getState().pick(seed, pick, false)
+      : left
+      ? useLoans.getState().keepLeft(left.loanId, left.key, false)
+      : Promise.resolve();
+    work
       .then(() =>
         AccessibilityInfo.announceForAccessibility('Taken out of the book'),
       )
       .catch(error => {
-        console.warn('[bookPicks]', error);
+        console.warn('[copy]', error);
         setNote("That didn't save. Try again.");
       });
   }
@@ -530,7 +535,7 @@ export function InsideCopy({
           numberOfLines={1}
           maxFontSizeMultiplier={1.4}
         >
-          Inside your copy
+          {title}
         </Text>
         <BackButton onPress={close} />
         <View style={styles.space} />
@@ -557,7 +562,7 @@ export function InsideCopy({
           </Text>
         ) : removed ? (
           <>
-            <Text style={styles.sub}>Page deleted</Text>
+            <Text style={styles.sub}>{goneText(removed)}</Text>
             <Button
               title="Undo"
               variant="plain"
@@ -576,7 +581,14 @@ export function InsideCopy({
               }}
             />
           </>
-        ) : own ? (
+        ) : own?.leftBy ? (
+          <Button
+            title="Take out of the book"
+            compact
+            variant="plain"
+            onPress={() => removePage(own)}
+          />
+        ) : own && !page.locked ? (
           <>
             <Button
               title="Edit page"
@@ -593,7 +605,7 @@ export function InsideCopy({
               onPress={() => removePage(own)}
             />
           </>
-        ) : page.pick ? (
+        ) : page.pick || page.left ? (
           <Button
             title="Take out of the book"
             compact

@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Which quotes, or words, are pages of your copy (1.2, F24): a tick puts one in the book and takes
- * it out again. It stays in its list either way. What friends left is in the book already, so it is
- * shown without a tick.
+ * it out again. It stays in its list either way. What friends left is in the book until the owner
+ * takes its tick away.
  */
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { pickKey } from '../../domain/bookPicks';
-import type { Pickable } from '../../domain/bookPicks';
+import { leftKey } from '../../domain/loans';
 import { useBookPicks, usePickables } from '../../stores/bookPicks';
 import { useLoans } from '../../stores/loans';
 import { useDialInset } from '../../ui/dialInset';
-import { Group, Row } from '../../ui/Group';
+import { Group } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
 import { useMistScroll } from '../../ui/mistScroll';
 import { makeStyles, spacing } from '../../ui/theme';
@@ -42,28 +42,37 @@ export function CopyPicksScreen({ navigation, route }: Props) {
         if (role !== 'lender' || bookId !== id || !extras) return [];
         const lines =
           what === 'quotes'
-            ? (extras.quotes ?? []).map(q => ({
+            ? (extras.quotes ?? []).map((q, i) => ({
+                key: leftKey('quote', i),
                 title: `“${q.text}”`,
                 page: q.page,
               }))
-            : (extras.words ?? []).map(w => ({ title: w.word, page: w.page }));
+            : (extras.words ?? []).map((w, i) => ({
+                key: leftKey('word', i),
+                title: w.word,
+                page: w.page,
+              }));
         return lines.length > 0
-          ? [{ loan, name: peer.name || 'a friend', lines }]
+          ? [
+              {
+                loan,
+                name: peer.name || 'a friend',
+                out: extras.out ?? [],
+                lines,
+              },
+            ]
           : [];
       }),
     [loans, id, what],
   );
 
-  function tick(one: Pickable, on: boolean) {
+  function save(work: Promise<void>) {
     haptics.choose();
     setFailed(false);
-    useBookPicks
-      .getState()
-      .pick(id, one, on)
-      .catch(error => {
-        console.warn('[bookPicks]', error);
-        setFailed(true);
-      });
+    work.catch(error => {
+      console.warn('[bookPicks]', error);
+      setFailed(true);
+    });
   }
 
   return (
@@ -100,15 +109,23 @@ export function CopyPicksScreen({ navigation, route }: Props) {
                   .filter(Boolean)
                   .join(' · ')}
                 ticked={ticked.has(pickKey(one))}
-                onChange={on => tick(one, on)}
+                onChange={on => save(useBookPicks.getState().pick(id, one, on))}
               />
             ))}
           </Group>
         ) : null}
-        {left.map(({ loan, name, lines }) => (
+        {left.map(({ loan, name, out, lines }) => (
           <Group key={loan} header={`Left by ${name}`}>
-            {lines.map(({ title, page }, i) => (
-              <Row key={i} title={title} subtitle={onPage(page)} />
+            {lines.map(({ key, title, page }) => (
+              <TickRow
+                key={key}
+                title={title}
+                subtitle={onPage(page)}
+                ticked={!out.includes(key)}
+                onChange={on =>
+                  save(useLoans.getState().keepLeft(loan, key, on))
+                }
+              />
             ))}
           </Group>
         ))}

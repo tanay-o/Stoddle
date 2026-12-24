@@ -98,6 +98,15 @@ export interface EarlierReader {
   extras: LoanExtras;
 }
 
+/** The lent book as the borrower sees it. */
+export interface LentCopy extends LentInside {
+  front: string | null;
+  spine: string | null;
+  back: string | null;
+  earlier: EarlierReader[];
+  pages: LentPage[];
+}
+
 /** A page on its way with a loan. */
 export type LentPage = Pick<
   OwnPage,

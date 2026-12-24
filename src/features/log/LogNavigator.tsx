@@ -14,10 +14,12 @@ import {
   COPY_OPTIONS,
   COPY_PICKS_OPTIONS,
   EDIT_BOOK_OPTIONS,
+  LENT_COPY_OPTIONS,
 } from './bookViewOptions';
 import { CopyEditScreen } from './CopyEditScreen';
 import { CopyPicksScreen } from './CopyPicksScreen';
 import { CopyScreen } from './CopyScreen';
+import { LentCopyScreen } from './LentCopyScreen';
 import { EditBookScreen } from './EditBookScreen';
 import { ImportScreen } from './ImportScreen';
 import { PastedBooksScreen } from './PastedBooksScreen';
@@ -76,6 +78,8 @@ export type LogParams = BloomParams & {
   EditBook: { id: string; cover?: boolean; focus?: 'pages' };
   /** Your copy of a book you own (1.2, F27), over the book view. */
   Copy: { id: string };
+  /** A borrowed copy; with no loan, the pages the reader added to one that has gone back. */
+  LentCopy: { id: string; loanId: string | null };
   /** Its three sides, to photograph (1.2). */
   CopyEdit: { id: string };
   /** Which of its quotes or words are pages of the copy (1.2). */
@@ -147,6 +151,11 @@ export function LogNavigator() {
         options={EDIT_BOOK_OPTIONS}
       />
       <Stack.Screen name="Copy" component={CopyScreen} options={COPY_OPTIONS} />
+      <Stack.Screen
+        name="LentCopy"
+        component={LentCopyScreen}
+        options={LENT_COPY_OPTIONS}
+      />
       <Stack.Screen
         name="CopyEdit"
         component={CopyEditScreen}

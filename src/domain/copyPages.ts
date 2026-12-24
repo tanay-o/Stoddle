@@ -9,6 +9,8 @@ import type { BookCopy } from './bookCopy';
 import type { OwnPage } from './bookPages';
 import { pickKey } from './bookPicks';
 import type { BookPick, Pickable } from './bookPicks';
+import type { LentCopy } from './loanFiles';
+import { leftKey } from './loans';
 import type { LoanExtras } from './loans';
 
 export interface CopyPage {
@@ -29,6 +31,10 @@ export interface CopyPage {
   own?: OwnPage;
   /** One of the reader's own quotes or words, which can be taken out of the book. */
   pick?: Pick<BookPick, 'kind' | 'ref'>;
+  /** Someone else's page: it can be read, not changed. */
+  locked?: true;
+  /** Something a friend left, which the owner can take out of the book (`leftKey`). */
+  left?: { loanId: string; key: string };
   /** The page's words for a screen reader. */
   spoken: string;
 }
@@ -36,6 +42,8 @@ export interface CopyPage {
 /** What one friend left when they gave the book back. */
 export interface ReaderLeft {
   name: string;
+  /** Given for the owner's own book, where each thing can be taken out. */
+  loanId?: string;
   extras: LoanExtras;
 }
 
@@ -71,10 +79,13 @@ function pageParts(text: string): string[] {
 
 type Draft = Omit<CopyPage, 'key' | 'who' | 'condition'>;
 
-function leftBy({ name, extras }: ReaderLeft): Draft[] {
+function leftBy({ name, extras, loanId }: ReaderLeft): Draft[] {
   const reader = name || 'A friend';
   const drafts: Draft[] = [];
+  const out = new Set(extras.out ?? []);
   const add = (
+    /** Its `leftKey`. */
+    key: string,
     draft: Pick<Draft, 'kind' | 'heading' | 'text' | 'page'> & {
       word?: string;
       /** What it is, for a screen reader, and its line when it has no page. */
@@ -82,6 +93,7 @@ function leftBy({ name, extras }: ReaderLeft): Draft[] {
       loose: string;
     },
   ) => {
+    if (out.has(key)) return;
     const { as, loose, word = null, ...page } = draft;
     const parts = pageParts(page.text);
     parts.forEach((text, i) => {
@@ -95,20 +107,22 @@ function leftBy({ name, extras }: ReaderLeft): Draft[] {
             ? `${where}, part ${i + 1} of ${parts.length}`
             : where,
         spoken: `${as}${word ? `${word}. ` : ''}${text}`.trim(),
+        ...(loanId ? { left: { loanId, key } } : {}),
       });
     });
   };
-  for (const quote of extras.quotes ?? [])
-    add({
+  (extras.quotes ?? []).forEach((quote, i) =>
+    add(leftKey('quote', i), {
       kind: 'quote',
       heading: `${reader} kept this`,
       text: quote.text,
       page: quote.page,
       as: 'A quote: ',
       loose: 'A quote, no page',
-    });
-  for (const word of extras.words ?? [])
-    add({
+    }),
+  );
+  (extras.words ?? []).forEach((word, i) =>
+    add(leftKey('word', i), {
       kind: 'word',
       heading: `${reader} looked this up`,
       text: word.meaning ?? '',
@@ -116,10 +130,11 @@ function leftBy({ name, extras }: ReaderLeft): Draft[] {
       page: word.page,
       as: 'A word: ',
       loose: 'A word, no page',
-    });
+    }),
+  );
   const stars = extras.rating == null ? null : `${extras.rating} of 5`;
   if (extras.review || stars)
-    add({
+    add(leftKey('review'), {
       kind: 'review',
       heading: extras.review
         ? `${reader} wrote${stars ? ` · ${stars}` : ''}`
@@ -129,15 +144,16 @@ function leftBy({ name, extras }: ReaderLeft): Draft[] {
       as: extras.review && stars ? `${stars}. ` : '',
       loose: 'About the book',
     });
-  for (const note of extras.notes ?? [])
-    add({
+  (extras.notes ?? []).forEach((note, i) =>
+    add(leftKey('note', i), {
       kind: 'note',
       heading: `${reader} wrote`,
       text: note,
       page: null,
       as: 'A note: ',
       loose: 'A note, no page',
-    });
+    }),
+  );
   return drafts;
 }
 
@@ -158,15 +174,18 @@ function ownSpoken({ kind, text, stuck, drawing }: OwnPage): string {
   return [words, drawn, things].filter(Boolean).join('. ');
 }
 
-const ownPage = (own: OwnPage): CopyPage => ({
+/** A page the reader added, or one a friend left in their book. */
+export const ownPage = (own: OwnPage): CopyPage => ({
   key: `own ${own.id}`,
   kind: 'own',
-  who:
-    own.kind === 'photo'
-      ? 'Your photo of a page'
-      : own.kind === 'printed'
-      ? 'A page you scanned'
-      : 'Your page',
+  who: own.leftBy
+    ? `From ${own.leftBy.name || 'a friend'}`
+    : own.kind === 'photo'
+    ? 'Your photo of a page'
+    : own.kind === 'printed'
+    ? 'A page you scanned'
+    : 'Your page',
+  ...(own.leftBy ? { locked: true } : {}),
   sub: `Page ${own.page}`,
   heading: null,
   text: own.text,
@@ -232,22 +251,73 @@ export function copyPages(
     }),
   );
   const left = readers.flatMap(reader =>
-    leftBy(reader).map(draft => ({
-      ...draft,
-      who: `Left by ${reader.name || 'a friend'}`,
-      condition: null,
-    })),
+    leftPages(reader, `Left by ${reader.name || 'a friend'}`),
   );
-  // Sorting keeps what is on one page in the order it was left.
   const chosen = picked.flatMap(pickedPages);
-  const placed = [
-    ...mine.map((page): Unkeyed => ownPage(page)),
-    ...chosen,
-    ...left,
-  ]
+  return bound(own, [...mine.map(ownPage), ...chosen, ...left]);
+}
+
+const leftPages = (reader: ReaderLeft, who: string): Unkeyed[] =>
+  leftBy(reader).map(draft => ({ ...draft, who, condition: null }));
+
+/**
+ * A lent book on the borrower's phone (1.2): what its owner sent and what earlier readers let others
+ * see, which can only be read, and the pages the borrower adds.
+ */
+export function lentPages(
+  owner: string,
+  lent: Pick<LentCopy, 'quotes' | 'words' | 'earlier' | 'pages'>,
+  mine: readonly OwnPage[],
+): CopyPage[] {
+  const theirs = lent.pages.map(({ earlier, ...page }): Unkeyed => {
+    const own: OwnPage = {
+      ...page,
+      id: `lent ${page.id}`,
+      bookId: '',
+      createdAt: 0,
+      updatedAt: 0,
+    };
+    return {
+      ...ownPage(own),
+      who: earlier
+        ? `From ${earlier.name ?? 'an earlier reader'}`
+        : own.kind === 'photo'
+        ? `${owner}'s photo of a page`
+        : own.kind === 'printed'
+        ? `A page ${owner} scanned`
+        : `${owner}'s page`,
+      locked: true,
+    };
+  });
+  return bound(
+    [],
+    [
+      ...mine.map(ownPage),
+      ...theirs,
+      ...leftPages(
+        { name: owner, extras: { quotes: lent.quotes, words: lent.words } },
+        `From ${owner}`,
+      ),
+      ...lent.earlier.flatMap(({ name, extras }) =>
+        leftPages(
+          { name: name ?? 'An earlier reader', extras },
+          `From ${name ?? 'an earlier reader'}`,
+        ),
+      ),
+    ],
+  );
+}
+
+/** The pages in the book's order, what has no page after them, and an empty one last. */
+function bound(
+  first: readonly Unkeyed[],
+  rest: readonly Unkeyed[],
+): CopyPage[] {
+  // Sorting keeps what is on one page in the order it was left.
+  const placed = rest
     .filter(({ page }) => page !== null)
     .sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
-  const loose = [...chosen, ...left].filter(({ page }) => page === null);
+  const loose = rest.filter(({ page }) => page === null);
   const last = 'What the next reader leaves goes here.';
   const empty: Omit<CopyPage, 'key'> = {
     kind: 'empty',
@@ -263,7 +333,7 @@ export function copyPages(
   // The reader's own pages keep their key, and so their paper, wherever they are. The rest are
   // counted without them, so a page added among them changes none of theirs.
   let n = 0;
-  const all: Unkeyed[] = [...own, ...placed, ...loose, empty];
+  const all: Unkeyed[] = [...first, ...placed, ...loose, empty];
   return all.map(page => ({
     ...page,
     key: page.key ?? `${n++} ${page.kind}`,
