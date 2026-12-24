@@ -22,6 +22,7 @@ import {
 import { useAppearance } from '../../src/stores/appearance';
 import { useLibrary } from '../../src/stores/library';
 import { useBloom } from '../../src/stores/bloom';
+import { useBookCopies } from '../../src/stores/bookCopies';
 import { useUnlocks } from '../../src/stores/unlocks';
 import { useEditionCovers } from '../../src/stores/editionCovers';
 import { useLists } from '../../src/stores/lists';
@@ -1223,4 +1224,92 @@ test('the story of the book sits above its numbers (1.1)', async () => {
   expect(headers.indexOf("This book's story")).toBeLessThan(
     headers.indexOf('This book'),
   );
+});
+
+describe('your copy (1.2, F27)', () => {
+  const MINE = 'data:image/jpeg;base64,/9j/MINE';
+  const OTHER = 'data:image/jpeg;base64,/9j/OTHER';
+  const own = (front: string | null) => ({
+    bookId: 'r1',
+    front,
+    frontSource: 'guess' as const,
+    spine: null,
+    back: null,
+    cameFrom: null,
+    condition: null,
+    updatedAt: 1,
+  });
+  const show = (worn: string, owned = true) => {
+    useLibrary.setState({
+      books: [book('r1', { owned })],
+      covers: { r1: worn },
+    });
+    useBookCopies.setState({
+      copies: { r1: own(MINE) },
+      load: jest.fn(async () => {}),
+    });
+  };
+  const button = () =>
+    screen.queryByRole('button', { name: 'Put on your copy’s cover' });
+
+  test('with another cover on, the round button puts the copy’s cover on', async () => {
+    const keepWorn = jest.fn(async () => {});
+    useUnlocks.setState({ keepWorn });
+    show(OTHER);
+    await renderBook('r1');
+    await act(async () => {
+      fireEvent.press(button()!);
+    });
+    expect(keepWorn).toHaveBeenCalledWith('r1', OTHER);
+    expect(editBook).toHaveBeenCalledWith('r1', expect.anything(), MINE);
+  });
+
+  test('with its own cover on there is no button, and a tap opens your copy', async () => {
+    show(MINE);
+    await renderBook('r1');
+    expect(button()).toBeNull();
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Book r1, cover'), 'accessibilityTap');
+    });
+    expect(navigate).toHaveBeenCalledWith('Copy', { id: 'r1' });
+    expect(screen.queryByTestId('cover-display')).toBeNull();
+  });
+
+  test('a book not marked as owned has neither', async () => {
+    show(OTHER, false);
+    await renderBook('r1');
+    expect(button()).toBeNull();
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Book r1, cover'), 'accessibilityTap');
+    });
+    expect(navigate).not.toHaveBeenCalledWith('Copy', expect.anything());
+  });
+
+  test('in the carousel the button sits on another cover, not on the copy’s own', async () => {
+    show(OTHER);
+    useUnlocks.setState({
+      loaded: true,
+      editions: { r1: [{ editionKey: 'e1', coverId: 1, year: 1999 }] },
+      unlocks: [
+        {
+          bookId: 'r1',
+          coverId: null,
+          tier: null,
+          readNumber: 1,
+          unlockedAt: 1,
+          image: MINE,
+        },
+      ],
+    });
+    await renderBook('r1');
+    expect(button()).toBeTruthy();
+    await act(async () => {
+      fireEvent(
+        screen.getByLabelText('Editions of Book r1'),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'decrement' } },
+      );
+    });
+    expect(button()).toBeNull();
+  });
 });

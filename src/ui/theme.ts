@@ -797,6 +797,21 @@ export const sizes = {
 
 export const MIN_TAP = sizes.minTap;
 
+/**
+ * The round button at a cover's corner that puts your copy's cover on (1.2, F27): how far it sits
+ * out over the corner, its gilt rim (and the gap inside it), and how much of the cover's top is
+ * left out, so the title shows.
+ */
+export const copyButton = { size: 50, over: 21, rim: 2, imageTop: -5 };
+
+/** One side of your copy on its page: the tile, and the cover and spine drawn in it (1.2). */
+export const copySide = {
+  tile: 104,
+  cover: { width: 58, height: 86 },
+  spine: { width: 18, height: 86 },
+  edge: 1.5,
+};
+
 /** One separator inset: where a row's text starts after whatever leads the row. */
 export const insets = {
   plain: spacing.md,

@@ -24,6 +24,7 @@ import type { FoundBook } from '../../domain/bookLookup';
 import type { BookEditError } from '../../domain/library';
 import { isbnOfImport } from '../../domain/importCsv';
 import { toIsbn13 } from '../../domain/isbn';
+import { useBookCopies } from '../../stores/bookCopies';
 import { linksOf, useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
 import { ActionSheet } from '../../ui/ActionSheet';
@@ -373,8 +374,11 @@ export function EditBookScreen({ navigation, route }: Props) {
           .getState()
           .isbnChanged(book.id, replaceCover, !isbnChanged)
           .catch(error => console.warn('[isbn]', error));
-      if (photographed && cover)
+      // A cover you photographed is your own copy's, and its front (1.2).
+      if (photographed && cover) {
         await useLibrary.getState().setOwned(book.id, true);
+        await useBookCopies.getState().setSide(book.id, 'front', cover);
+      }
       if (kept) {
         setCover(undefined);
         online.setNote('No other cover found, so this one stays.');

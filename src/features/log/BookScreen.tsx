@@ -41,6 +41,7 @@ import {
 } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
 import { detailsStatus } from '../../domain/detailsState';
+import { showsCopyButton, wearsCopy } from '../../domain/bookCopy';
 import { lastRead } from '../../domain/lastRead';
 import { bookStats } from '../../domain/library';
 import {
@@ -53,6 +54,11 @@ import { useBookQuotes } from '../../stores/quotes';
 import { shareWithCircle } from '../../stores/circle';
 import { useCircles } from '../../stores/circles';
 import { useBloom } from '../../stores/bloom';
+import {
+  useBookCopies,
+  useBookCopy,
+  wearCover as putCoverOn,
+} from '../../stores/bookCopies';
 import { useEditionCovers } from '../../stores/editionCovers';
 import type { FindResult } from '../../stores/editionCovers';
 import { useUnlocks } from '../../stores/unlocks';
@@ -94,11 +100,7 @@ import type { FinishedAnswer } from '../../domain/logDraft';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import { duration, ease, motionTiming } from '../../ui/motion';
 import { meshErrorText } from '../meshErrorText';
-import {
-  makeStyles,
-  sizes,
-  spacing,
-} from '../../ui/theme';
+import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { Marquee } from '../../ui/Marquee';
 import { CoverGlow } from '../../ui/CoverGlow';
 import { circlesOfBook, openCircleFrom } from './bookCircles';
@@ -109,6 +111,7 @@ import {
   useLookupConsent,
 } from '../lookupConsent';
 import { BookTiles, PageLine } from './BookTiles';
+import { CopyButton } from './CopyButton';
 import { CoverDisplay } from './CoverDisplay';
 import { useAppearance } from '../../stores/appearance';
 import { bindingReason, bindingReasonText } from '../../domain/coverStatus';
@@ -274,6 +277,16 @@ export function BookScreen({ route, navigation }: Props) {
     // Once, when ready.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  /** Your copy's cover was put on: the carousel turns to the cover the book wears now. */
+  const [turnToWorn, setTurnToWorn] = useState(0);
+  useEffect(() => {
+    if (turnToWorn === 0) return;
+    const key = items[carouselStart(items)]?.key ?? null;
+    if (key !== null && startKey !== null) setStartKey(key);
+    // Only when asked; `items` already has the new cover.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnToWorn]);
+  const copy = useBookCopy(id);
   const consent = useLookupConsent();
   const window = useWindowDimensions();
   /** The cover shown on its own, full size, and where it grows from; null while it isn't. */
@@ -374,7 +387,10 @@ export function BookScreen({ route, navigation }: Props) {
       if (!image) return;
       await wearCover(image);
       // A cover you photographed is your own copy's (0.11.0).
-      if (source === 'camera') await useLibrary.getState().setOwned(id, true);
+      if (source === 'camera') {
+        await useLibrary.getState().setOwned(id, true);
+        await useBookCopies.getState().setSide(id, 'front', image);
+      }
     } catch (e) {
       const code = photoErrorCode(e);
       actions.setError(
@@ -784,21 +800,42 @@ export function BookScreen({ route, navigation }: Props) {
 
   async function wearCover(image: string) {
     try {
-      if (cover) await useUnlocks.getState().keepWorn(id, cover);
-      await useLibrary.getState().editBook(
-        id,
-        {
-          title: book!.title,
-          author: book!.author,
-          totalPages: book!.totalPages,
-          binding: book!.binding,
-        },
-        image,
-      );
+      await putCoverOn(id, image);
     } catch (e) {
       actions.setError(meshErrorText(e));
     }
   }
+
+  // Your copy (1.2, F27): a tap on its own cover opens its page; over any other cover, the round
+  // button puts it on and turns the carousel to it.
+  const shownCover = carousel
+    ? centred?.kind === 'cover'
+      ? centred.image
+      : undefined
+    : cover;
+  const onCard = centred?.kind === 'pull' || centred?.kind === 'find';
+  const copyShown =
+    !(carousel && onCard) && wearsCopy(book.owned, copy, shownCover);
+  const copyFront = copy?.front ?? null;
+  async function putCopyOn() {
+    if (!copyFront) return;
+    await wearCover(copyFront);
+    setTurnToWorn(n => n + 1);
+  }
+  const corner =
+    copyFront && !onCard && showsCopyButton(book.owned, copy, shownCover) ? (
+      <CopyButton
+        image={copyFront}
+        onPress={() => {
+          putCopyOn().catch(() => {});
+        }}
+      />
+    ) : null;
+  function openCover(image: string | undefined) {
+    if (copyShown) navigation.navigate('Copy', { id });
+    else openDisplay(image).catch(() => {});
+  }
+  const openHint = copyShown ? 'Opens your copy' : undefined;
 
   return (
     <View
@@ -856,14 +893,14 @@ export function BookScreen({ route, navigation }: Props) {
               {carousel ? null : (
                 <TiltCover
                   tilt={false}
-                  onTap={() => {
-                    openDisplay(cover).catch(() => {});
-                  }}
+                  onTap={() => openCover(cover)}
                   label={book.title}
+                  hint={openHint}
                 >
                   {coverEl}
                 </TiltCover>
               )}
+              {carousel ? null : corner}
             </View>
           </View>
           {carousel && (
@@ -875,11 +912,10 @@ export function BookScreen({ route, navigation }: Props) {
                 startKey={startKey}
                 balance={balance}
                 onHowToEarn={() => navigation.navigate('Bloom')}
-                onOpen={() => {
-                  openDisplay(
-                    centred?.kind === 'cover' ? centred.image : undefined,
-                  ).catch(() => {});
-                }}
+                turn={turnToWorn}
+                corner={corner}
+                openHint={openHint}
+                onOpen={() => openCover(shownCover)}
                 onIndex={index => setCentreKey(items[index]?.key ?? null)}
                 onPull={() => {
                   openPull().catch(() => {});

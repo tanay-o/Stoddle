@@ -8,6 +8,7 @@ import type { BookLookup } from '../../src/data/bookLookup';
 import type { LibraryBook } from '../../src/domain/library';
 import { EditBookScreen } from '../../src/features/log/EditBookScreen';
 import { useAppearance } from '../../src/stores/appearance';
+import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
 import { usePageScan } from '../../src/stores/pageScan';
 import { useUnlocks } from '../../src/stores/unlocks';
@@ -28,6 +29,7 @@ const NEW = 'data:image/jpeg;base64,/9j/NEW';
 const goBack = jest.fn();
 let editBook: jest.Mock;
 const setOwned = jest.fn(async () => {});
+const setSide = jest.fn(async () => {});
 const keepWorn = jest.fn(async () => {});
 let lookup: { online: jest.Mock; search: jest.Mock; cover: jest.Mock };
 
@@ -78,6 +80,7 @@ beforeEach(() => {
     setOwned,
   });
   useUnlocks.setState({ keepWorn });
+  useBookCopies.setState({ copies: {}, setSide });
   lookup = {
     online: jest.fn(async () => true),
     search: jest.fn(async () => [
@@ -293,6 +296,12 @@ test('a photo from the camera wears on save, keeps the old cover, and marks the 
     'data:image/jpeg;base64,/9j/PHOTO',
   );
   expect(setOwned).toHaveBeenCalledWith('b1', true);
+  // It is your copy's front too (1.2).
+  expect(setSide).toHaveBeenCalledWith(
+    'b1',
+    'front',
+    'data:image/jpeg;base64,/9j/PHOTO',
+  );
 });
 
 test('a photo from the library does not mark the copy owned', async () => {
@@ -301,6 +310,7 @@ test('a photo from the library does not mark the copy owned', async () => {
   expect(choosePhoto).toHaveBeenCalledWith('library', 'cover');
   await save();
   expect(setOwned).not.toHaveBeenCalled();
+  expect(setSide).not.toHaveBeenCalled();
 });
 
 test('Find Online offers only results with a cover; the pick wears on save', async () => {
