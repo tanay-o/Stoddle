@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The text of a scanned page (1.2, F23): one field, to type in and select from with the phone's own
- * handles and menu, and the row over the keyboard with what can be done with the selection.
+ * handles and menu, and the row over the keyboard with what can be done with the selection. A kept
+ * quote is edited in the same field.
  */
 import React from 'react';
 import type { ComponentRef, Ref } from 'react';
@@ -33,6 +34,7 @@ export function picked(
 
 export function PageText({
   ref,
+  label = 'Page text',
   value,
   onChangeText,
   onSelect,
@@ -40,18 +42,19 @@ export function PageText({
   onBlur,
 }: {
   ref?: Ref<PageField>;
+  label?: string;
   value: string;
   onChangeText: (text: string) => void;
-  onSelect: (range: TextRange) => void;
-  onFocus: () => void;
-  onBlur: () => void;
+  onSelect?: (range: TextRange) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
   return (
     <TextInput
       ref={ref}
-      accessibilityLabel="Page text"
+      accessibilityLabel={label}
       multiline
       scrollEnabled={false}
       // The book's own words stay as printed.
@@ -59,7 +62,7 @@ export function PageText({
       spellCheck={false}
       value={value}
       onChangeText={onChangeText}
-      onSelectionChange={event => onSelect(event.nativeEvent.selection)}
+      onSelectionChange={event => onSelect?.(event.nativeEvent.selection)}
       onFocus={onFocus}
       onBlur={onBlur}
       // Android fills the selection with this colour as it is; iPhone makes it see-through.
