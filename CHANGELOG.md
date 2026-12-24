@@ -18,6 +18,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ### Fixed
 - **Lending a book** sends your friend your own copy's cover. It used to send whichever cover the book was wearing.
+- **iPhone**: choosing or taking a photo, for a book's cover or a circle's background, crashed the app. Both now work.
 
 ## [1.1.0]: 2026-12-21 (build 38, beta 2)
 

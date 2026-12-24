@@ -3,6 +3,10 @@ import UIKit
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
+  /// SceneDelegate makes the window and hands it over here. The photo picker asks the app delegate for
+  /// it, and crashed the app when there was none.
+  var window: UIWindow?
+
   func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
