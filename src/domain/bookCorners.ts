@@ -72,11 +72,12 @@ export function moveCorner(
   return next;
 }
 
-/** The size of the flat picture: as wide for its height as the book is, and no larger than kept. */
+/** The size of the flat picture: as wide for its height as the book is, and no larger than `most`. */
 export function straightSize(
   quad: Quad,
   photoWidth: number,
   photoHeight: number,
+  most: { width: number; height: number } = KEPT,
 ): { width: number; height: number } {
   const side = (a: number, b: number) =>
     Math.hypot(
@@ -85,7 +86,7 @@ export function straightSize(
     );
   const wide = Math.max(1, (side(0, 1) + side(3, 2)) / 2);
   const tall = Math.max(1, (side(0, 3) + side(1, 2)) / 2);
-  const scale = Math.min(1, KEPT.width / wide, KEPT.height / tall);
+  const scale = Math.min(1, most.width / wide, most.height / tall);
   return {
     width: Math.max(1, Math.round(wide * scale)),
     height: Math.max(1, Math.round(tall * scale)),

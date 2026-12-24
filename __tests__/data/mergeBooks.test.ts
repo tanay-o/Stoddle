@@ -15,6 +15,7 @@ import {
 } from '../../src/data/library';
 import { addBloom, listBloom } from '../../src/data/bloom';
 import { getCopy, putCopy } from '../../src/data/bookCopies';
+import { putPage } from '../../src/data/bookPages';
 import { addToList, createList } from '../../src/data/lists';
 import type { Db } from '../../src/data/schema';
 import { keepCover, listUnlocks, putEditions } from '../../src/data/unlocks';
@@ -141,6 +142,18 @@ async function fill(db: Db, id: string, n: number): Promise<void> {
     condition: null,
     updatedAt: n,
   });
+  await putPage(db, {
+    id: `p-${id}`,
+    bookId: id,
+    page: n,
+    kind: 'written',
+    text: `page ${id}`,
+    marks: [],
+    stuck: [],
+    photo: null,
+    createdAt: n,
+    updatedAt: n,
+  });
 }
 
 const plan = (over: Partial<MergePlan> = {}): MergePlan => ({
@@ -187,6 +200,7 @@ test('every table that points at a book moves to the copy that stays', async () 
     book_reads: 2,
     book_words: 2,
     book_quotes: 2,
+    book_pages: 2,
     loans: 2,
     // Both kept covers, the one the other copy wore, and the front it had.
     cover_unlocks: 4,

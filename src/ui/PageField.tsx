@@ -11,16 +11,9 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import NativePageField, {
   Commands,
 } from '../../modules/page-field/src/StoddlePageFieldNativeComponent';
+import { HIGHLIGHTERS } from '../domain/bookPages';
+import type { TextMark } from '../domain/bookPages';
 import { bookPaper, highlighters, pageFonts } from './theme';
-
-export type Highlighter = keyof typeof highlighters;
-
-/** A highlight: from the letter at `start` up to the one at `end`. */
-export interface TextMark {
-  start: number;
-  end: number;
-  colour: Highlighter;
-}
 
 export interface FieldState {
   start: number;
@@ -37,9 +30,8 @@ export interface PageFieldHandle {
   redo: () => void;
 }
 
-const COLOURS = Object.keys(highlighters) as Highlighter[];
-const TITLES = COLOURS.map(name => name[0].toUpperCase() + name.slice(1));
-const VALUES = COLOURS.map(name => highlighters[name]);
+const TITLES = HIGHLIGHTERS.map(name => name[0].toUpperCase() + name.slice(1));
+const VALUES = HIGHLIGHTERS.map(name => highlighters[name]);
 
 export function PageField({
   ref,
@@ -101,7 +93,7 @@ export function PageField({
       lineHeight={lineHeight}
       ink={hand === 'written' ? bookPaper.pen : bookPaper.darkInk}
       caret={bookPaper.pen}
-      colourNames={COLOURS}
+      colourNames={HIGHLIGHTERS}
       colourTitles={TITLES}
       colourValues={VALUES}
       highlightTitle="Highlight"

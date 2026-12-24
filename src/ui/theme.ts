@@ -4,6 +4,7 @@ import { Platform, StyleSheet, useColorScheme } from 'react-native';
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 
 import type { BindingName } from '../domain/bindings';
+import type { Highlighter } from '../domain/bookPages';
 import type { ThemeName } from '../domain/look';
 
 /**
@@ -830,7 +831,7 @@ export const highlighters = {
   pink: '#EE9DB0',
   blue: '#8FBCE6',
   green: '#A5CF8E',
-} as const;
+} as const satisfies Record<Highlighter, string>;
 /** The fonts on a copy's own pages (1.2), by their files' names. The second stands in for Hindi. */
 export const pageFonts = {
   printed: { family: 'EBGaramond-Italic', hindi: 'TiroDevaHindi-Italic' },

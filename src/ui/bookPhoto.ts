@@ -73,8 +73,12 @@ export function findBook(photo: BookPhoto, frame: Quad): Quad | null {
 }
 
 /** What is inside the four corners, laid flat, as a JPEG `data:` URI. */
-export function straighten(photo: BookPhoto, quad: Quad): string {
-  const { width, height } = straightSize(quad, photo.width, photo.height);
+export function straighten(
+  photo: BookPhoto,
+  quad: Quad,
+  most?: { width: number; height: number },
+): string {
+  const { width, height } = straightSize(quad, photo.width, photo.height, most);
   const matrix = mapping(
     quad.map((v, i) => v * (i % 2 ? photo.height : photo.width)),
     [0, 0, width, 0, width, height, 0, height],

@@ -17,12 +17,13 @@ import { Canvas, Image } from '@shopify/react-native-skia';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LEAF } from '../../domain/book3d';
+import type { TextMark } from '../../domain/bookPages';
 import type { Stuck } from '../../domain/stuck';
 import { BackButton } from '../../ui/BackButton';
 import { FOOT, MARGIN, PAGE_SCALE, TOP, paintPaper } from '../../ui/bookPages';
 import { PlusIcon, RedoIcon, UndoIcon } from '../../ui/icons';
 import { PageField } from '../../ui/PageField';
-import type { FieldState, PageFieldHandle, TextMark } from '../../ui/PageField';
+import type { FieldState, PageFieldHandle } from '../../ui/PageField';
 import {
   bookPaper,
   makeStyles,
