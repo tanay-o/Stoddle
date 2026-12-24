@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Where everything in the product store is (1.2, F24): two packages side by side, and what comes
+ * Where everything in the stationery store is (1.2, F24): two packages side by side, and what comes
  * out of the open one, in an arc over it. `at` is which one is in front, with parts of one while a
  * finger moves them; `stage` runs from 0, all closed, to 1, one open.
  */
-import type { ProductKind } from './products';
+import type { StationeryKind } from './stationery';
 
 /** The stage everything is laid out on, in points; it is scaled to the screen. */
 export const STORE = { width: 360, height: 400 } as const;
 /** How far a finger moves to bring the next one to the front, in the stage's points. */
-export const STEP = { packages: 186, products: 74 } as const;
+export const STEP = { packages: 186, pieces: 74 } as const;
 /** Things further from the front than this aren't drawn. */
 export const NEAR = 3.6;
 
@@ -88,22 +88,22 @@ export function packageSpot(
   };
 }
 
-const SIZE: Record<ProductKind, number> = {
+const SIZE: Record<StationeryKind, number> = {
   note: 1.06,
   tab: 1.25,
   strip: 1.02,
 };
-const APART: Record<ProductKind, number> = {
+const APART: Record<StationeryKind, number> = {
   note: 0.6,
   tab: 0.62,
   strip: 0.44,
 };
 
-export function productSpot(
+export function stationerySpot(
   i: number,
   at: number,
   stage: number,
-  kind: ProductKind,
+  kind: StationeryKind,
 ): Spot {
   'worklet';
   const off = i - at;

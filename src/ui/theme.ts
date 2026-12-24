@@ -846,7 +846,7 @@ export const book3dRoom = { x: 70, y: 44 };
 export const openBook = { scale: 1.62, x: 18, y: -14, tilt: 3 };
 
 /** The packages things to stick on come in (1.2): card, foil and paper, the same in every theme. */
-export const productCard = {
+export const stationeryCard = {
   back: '#5FC7AF',
   pocket: '#E8502F',
   foil: '#FFD9A0',

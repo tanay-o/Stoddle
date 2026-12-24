@@ -3,10 +3,10 @@ import {
   NEAR,
   furthestFirst,
   packageSpot,
-  productSpot,
+  stationerySpot,
   restsOn,
   spotTapped,
-} from '../../src/domain/productStore';
+} from '../../src/domain/stationeryStore';
 
 test('the package in front is in the middle, unfaded and nearest', () => {
   const [front, side] = [packageSpot(0, 0, 0, 0), packageSpot(1, 0, 0, 0)];
@@ -31,16 +31,16 @@ test('nothing jumps on the way: each step of opening is small', () => {
       const b = packageSpot(chosen, chosen, s + 0.01, chosen);
       expect(Math.abs(b.y - a.y)).toBeLessThan(6);
       expect(Math.abs(b.open - a.open)).toBeLessThan(0.05);
-      const c = productSpot(1, 1, s, 'note');
-      const d = productSpot(1, 1, s + 0.01, 'note');
+      const c = stationerySpot(1, 1, s, 'note');
+      const d = stationerySpot(1, 1, s + 0.01, 'note');
       expect(Math.abs(d.scale - c.scale)).toBeLessThan(0.1);
     }
 });
 
-test('products are hidden until their package opens, and far ones always', () => {
-  expect(productSpot(0, 0, 0, 'tab').scale).toBe(0);
-  expect(productSpot(0, 0, 1, 'tab').scale).toBeGreaterThan(1);
-  expect(productSpot(9, 9 - NEAR - 0.1, 1, 'strip').scale).toBe(0);
+test('what a package holds is hidden until it opens, and far ones always', () => {
+  expect(stationerySpot(0, 0, 0, 'tab').scale).toBe(0);
+  expect(stationerySpot(0, 0, 1, 'tab').scale).toBeGreaterThan(1);
+  expect(stationerySpot(9, 9 - NEAR - 0.1, 1, 'strip').scale).toBe(0);
 });
 
 test('the furthest is drawn first', () => {
@@ -55,7 +55,7 @@ test('a flick goes further than a slow drag, and stops at the ends', () => {
 });
 
 test('a tap finds the one nearest the reader, or nothing', () => {
-  const spots = [0, 1, 2].map(i => productSpot(i, 1, 1, 'note'));
+  const spots = [0, 1, 2].map(i => stationerySpot(i, 1, 1, 'note'));
   const size = { width: 100, height: 96 };
   expect(spotTapped(spots, size, 0, spots[1].y)).toBe(1);
   expect(spotTapped(spots, size, spots[2].x + 20, spots[2].y)).toBe(2);

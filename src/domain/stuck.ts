@@ -5,17 +5,17 @@
  * beside the page. A finger moves them on the UI thread, so the moving is a worklet.
  */
 import { LEAF } from './book3d';
-import type { Product, ProductKind } from './products';
+import type { Stationery, StationeryKind } from './stationery';
 
 export type Side = 'right' | 'top' | 'bottom';
-type Note = Extract<Product, { kind: 'note' }>;
-type Edged = Exclude<Product, { kind: 'note' }>;
+type Note = Extract<Stationery, { kind: 'note' }>;
+type Edged = Exclude<Stationery, { kind: 'note' }>;
 
 export type Stuck =
   /** `x`, `y`: the middle of the note. */
-  | { id: string; product: Note; x: number; y: number }
+  | { id: string; item: Note; x: number; y: number }
   /** `at`: how far along the edge, from 0 to 1. */
-  | { id: string; product: Edged; side: Side; at: number };
+  | { id: string; item: Edged; side: Side; at: number };
 
 /** Each as it is drawn: a tab points right and a strip up. `out` is how much is past the edge. */
 export const STUCK_SIZE = {
@@ -79,8 +79,8 @@ export function lies(stuck: Stuck): { x: number; y: number; roll: number } {
   'worklet';
   if ('x' in stuck) return { x: stuck.x, y: stuck.y, roll: 0 };
   const { x, y } = gripOf(stuck);
-  const tab = stuck.product.kind === 'tab';
-  const { width, height, out } = STUCK_SIZE[stuck.product.kind];
+  const tab = stuck.item.kind === 'tab';
+  const { width, height, out } = STUCK_SIZE[stuck.item.kind];
   const inside = (tab ? width : height) / 2 - out;
   const upright = tab ? -90 : 0;
   if (stuck.side === 'right') return { x: x - inside, y, roll: upright + 90 };
@@ -91,14 +91,14 @@ export function lies(stuck: Stuck): { x: number; y: number; roll: number } {
 /** A new one, clear of those of its kind already there. */
 export function stickOn(
   here: readonly Stuck[],
-  product: Product,
+  item: Stationery,
   id: string,
 ): Stuck {
-  const kind: ProductKind = product.kind;
-  const n = here.filter(s => s.product.kind === kind).length;
-  if (product.kind === 'note')
-    return movedTo({ id, product, x: 0, y: 0 }, 136, 110 + (n % 4) * 34);
-  return product.kind === 'tab'
-    ? { id, product, side: 'right', at: (0.2 + n * 0.19) % 1 }
-    : { id, product, side: 'top', at: (((0.96 - n * 0.19) % 1) + 1) % 1 };
+  const kind: StationeryKind = item.kind;
+  const n = here.filter(s => s.item.kind === kind).length;
+  if (item.kind === 'note')
+    return movedTo({ id, item, x: 0, y: 0 }, 136, 110 + (n % 4) * 34);
+  return item.kind === 'tab'
+    ? { id, item, side: 'right', at: (0.2 + n * 0.19) % 1 }
+    : { id, item, side: 'top', at: (((0.96 - n * 0.19) % 1) + 1) % 1 };
 }

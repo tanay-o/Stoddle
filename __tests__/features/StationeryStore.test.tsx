@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** Picking something to stick on a page (1.2, F24). What is drawn is tested in `productScene`. */
+/** Picking something to stick on a page (1.2, F24). What is drawn is tested in `stationeryScene`. */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { ProductStore } from '../../src/features/log/ProductStore';
+import { StationeryStore } from '../../src/features/log/StationeryStore';
 
-jest.mock('../../src/ui/productSkin', () => ({
-  makeProductSkin: () => ({}),
-  productLook: (product: unknown) => product,
+jest.mock('../../src/ui/stationerySkin', () => ({
+  makeStationerySkin: () => ({}),
+  stationeryLook: (item: unknown) => item,
 }));
-jest.mock('../../src/ui/productScene', () => ({ drawStore: () => {} }));
+jest.mock('../../src/ui/stationeryScene', () => ({ drawStore: () => {} }));
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -24,12 +25,12 @@ beforeEach(async () => {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <GestureHandlerRootView>
-        <ProductStore onPick={onPick} onClose={onClose} />
+        <StationeryStore onPick={onPick} onClose={onClose} />
       </GestureHandlerRootView>
     </SafeAreaProvider>,
   );
 });
-const stage = () => screen.getByTestId('product-stage');
+const stage = () => screen.getByTestId('stationery-stage');
 const act = (actionName: string) =>
   fireEvent(stage(), 'accessibilityAction', { nativeEvent: { actionName } });
 
@@ -46,6 +47,17 @@ test('the pouch opens on sticky notes, and gives back the one in front', async (
     colour: 'normal-Yellow',
     shape: 'heart',
   });
+});
+
+test('the room under the package is the same with and without shapes', async () => {
+  const room = () =>
+    StyleSheet.flatten(screen.getByTestId('stationery-foot').props.style)
+      .minHeight;
+  const closed = room();
+  await fireEvent.press(screen.getByText('Open'));
+  expect(room()).toBe(closed);
+  await fireEvent.press(screen.getByRole('tab', { name: 'Page tabs' }));
+  expect(room()).toBe(closed);
 });
 
 test('a page tab has no shape to choose', async () => {

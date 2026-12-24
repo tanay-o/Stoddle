@@ -26,23 +26,23 @@ jest.mock(
   }),
 );
 
-jest.mock('../../src/ui/productSkin', () => ({
-  productLook: () => ({ piece: { width: 100 } }),
+jest.mock('../../src/ui/stationerySkin', () => ({
+  stationeryLook: () => ({ piece: { width: 100 } }),
 }));
-jest.mock('../../src/ui/productScene', () => ({ drawProduct: () => {} }));
+jest.mock('../../src/ui/stationeryScene', () => ({ drawStationery: () => {} }));
 
 const onAdd = jest.fn();
 const onStuck = jest.fn();
 const stuck: Stuck[] = [
   {
     id: 'a',
-    product: { kind: 'note', colour: 'neon-Pink', shape: 'heart' },
+    item: { kind: 'note', colour: 'neon-Pink', shape: 'heart' },
     x: 90,
     y: 90,
   },
   {
     id: 'b',
-    product: { kind: 'tab', colour: 'normal-Blue' },
+    item: { kind: 'tab', colour: 'normal-Blue' },
     side: 'right',
     at: 0.5,
   },

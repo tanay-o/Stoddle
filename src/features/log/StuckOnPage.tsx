@@ -13,13 +13,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { PRODUCT_ONE, productColour } from '../../domain/products';
+import { STATIONERY_ONE, stationeryColour } from '../../domain/stationery';
 import { STUCK_SIZE, gripOf, lies, movedTo } from '../../domain/stuck';
 import type { Stuck } from '../../domain/stuck';
 import { haptics } from '../../ui/haptics';
 import { PlusIcon } from '../../ui/icons';
-import { drawProduct } from '../../ui/productScene';
-import { productLook } from '../../ui/productSkin';
+import { drawStationery } from '../../ui/stationeryScene';
+import { stationeryLook } from '../../ui/stationerySkin';
 import {
   coverShadow,
   makeStyles,
@@ -78,8 +78,8 @@ function Thing({
 }) {
   const styles = useStyles();
   const colors = useColors();
-  const { product } = stuck;
-  const size = STUCK_SIZE[product.kind];
+  const { item } = stuck;
+  const size = STUCK_SIZE[item.kind];
   const width = size.width * scale;
   const height = size.height * scale;
   // Where it is while a finger holds it; the page is told when it lets go.
@@ -87,17 +87,17 @@ function Thing({
   const from = useSharedValue({ x: 0, y: 0 });
 
   const picture = useMemo(() => {
-    const look = productLook(product);
+    const look = stationeryLook(item);
     return createPicture(
       canvas =>
-        drawProduct(canvas, look, {
+        drawStationery(canvas, look, {
           x: width / 2,
           y: height / 2,
           scale: width / look.piece.width,
         }),
       { width, height },
     );
-  }, [product, width, height]);
+  }, [item, width, height]);
 
   const pan = Gesture.Pan()
     .maxPointers(1)
@@ -136,8 +136,8 @@ function Thing({
       ],
     };
   });
-  const name = `${productColour(product.colour).name} ${
-    PRODUCT_ONE[product.kind]
+  const name = `${stationeryColour(item.colour).name} ${
+    STATIONERY_ONE[item.kind]
   }`;
 
   return (
@@ -146,7 +146,7 @@ function Thing({
         <Animated.View
           style={[styles.thing, { width, height }, place]}
           collapsable={false}
-          hitSlop={product.kind === 'note' ? 0 : 10}
+          hitSlop={item.kind === 'note' ? 0 : 10}
           accessible
           accessibilityLabel={name}
           accessibilityActions={[{ name: 'remove', label: 'Take Off' }]}

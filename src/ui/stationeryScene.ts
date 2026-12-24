@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Draws the product packages and what comes out of them (1.2, F24). Everything here can run on the
+ * Draws the stationery packages and what comes out of them (1.2, F24). Everything here can run on the
  * UI thread, for every frame. There is no depth buffer: things are drawn from the back to the front.
  *
  * What is made for one drawing is let go straight after it, or a long look at the store would fill
@@ -19,9 +19,9 @@ import type { Grid } from '../domain/book3d';
 import {
   furthestFirst,
   packageSpot,
-  productSpot,
-} from '../domain/productStore';
-import type { PackageSpot, Spot } from '../domain/productStore';
+  stationerySpot,
+} from '../domain/stationeryStore';
+import type { PackageSpot, Spot } from '../domain/stationeryStore';
 import {
   facingOf,
   folded,
@@ -32,8 +32,8 @@ import {
   within,
 } from '../domain/solids';
 import type { Place } from '../domain/solids';
-import { productMaterials } from './productMaterials';
-import type { Piece, ProductLook, ProductSkin } from './productSkin';
+import { stationeryMaterials } from './stationeryMaterials';
+import type { Piece, StationeryLook, StationerySkin } from './stationerySkin';
 
 /** What a thing further away fades into, and how much: red, green, blue, amount. */
 export type Fog = readonly number[];
@@ -185,7 +185,7 @@ interface Paper {
   light?: number;
   tooth?: number;
   gloss?: number;
-  /** The product's own colour: red, green and blue. */
+  /** A note's, tab's or strip's own colour: red, green and blue. */
   tint?: readonly number[];
   finish?: number;
 }
@@ -193,7 +193,7 @@ interface Paper {
 const drawPaper = (canvas: SkCanvas, place: Place, piece: Piece, o: Paper) => {
   'worklet';
   const { tint } = o;
-  const shader = productMaterials.paper!.makeShaderWithChildren(
+  const shader = stationeryMaterials.paper!.makeShaderWithChildren(
     [
       ...facingOf(place),
       ...o.fog,
@@ -268,7 +268,12 @@ const drawSnap = (canvas: SkCanvas, place: Place, stud: number, fog: Fog) => {
       canvas,
       slice,
       { left: -r - 1, top: -r - 1, width: r * 2 + 2, height: r * 2 + 2 },
-      productMaterials.brass!.makeShader([...facingOf(slice), ...fog, r, stud]),
+      stationeryMaterials.brass!.makeShader([
+        ...facingOf(slice),
+        ...fog,
+        r,
+        stud,
+      ]),
       true,
       FLAT,
       ONE,
@@ -300,7 +305,7 @@ const EDGE = { back: [0.231, 0.484, 0.426], pocket: [0.564, 0.195, 0.114] };
 
 const drawPouch = (
   canvas: SkCanvas,
-  skin: ProductSkin['pouch'],
+  skin: StationerySkin['pouch'],
   whole: Place,
   open: number,
   out: number,
@@ -376,7 +381,7 @@ const drawPouch = (
 const drawCloudy = (
   canvas: SkCanvas,
   place: Place,
-  skin: ProductSkin['bag'],
+  skin: StationerySkin['bag'],
   outline: Piece,
   uniforms: readonly number[],
   fog: Fog,
@@ -389,7 +394,7 @@ const drawCloudy = (
     canvas,
     place,
     roomOf(outline),
-    productMaterials.cloudy!.makeShaderWithChildren(
+    stationeryMaterials.cloudy!.makeShaderWithChildren(
       [...facingOf(place), ...fog, ...uniforms],
       [skin.stripsBlurred.shader, skin.strips.shader, outline.shader],
     ),
@@ -403,7 +408,7 @@ const drawCloudy = (
 
 const drawBag = (
   canvas: SkCanvas,
-  skin: ProductSkin['bag'],
+  skin: StationerySkin['bag'],
   whole: Place,
   open: number,
   out: number,
@@ -509,11 +514,11 @@ const drawBag = (
   if (down) flap();
 };
 
-/** Draws a product with its middle at `place`. `by` is how much it bends: 0 lies flat. */
+/** Draws a note, tab or strip with its middle at `place`. `by` is how much it bends: 0 lies flat. */
 const drawLook = (
   canvas: SkCanvas,
   place: Place,
-  { kind, piece, tint, finish }: ProductLook,
+  { kind, piece, tint, finish }: StationeryLook,
   by: number,
   sway: number,
   fog: Fog,
@@ -549,12 +554,12 @@ const drawLook = (
 };
 
 /**
- * A product lying flat, with its middle at `x`, `y`: for a page. `look` comes from `productLook`; at
- * `scale` 1 it is as large as its picture (`NOTE`, `TAB` and `STRIP` in `productSkin.ts`).
+ * A note, tab or strip lying flat, with its middle at `x`, `y`: for a page. `look` comes from `stationeryLook`; at
+ * `scale` 1 it is as large as its picture (`NOTE`, `TAB` and `STRIP` in `stationerySkin.ts`).
  */
-export function drawProduct(
+export function drawStationery(
   canvas: SkCanvas,
-  look: ProductLook,
+  look: StationeryLook,
   at: { x: number; y: number; scale: number; roll?: number },
 ) {
   'worklet';
@@ -589,7 +594,7 @@ const drawGround = (
 /** One package at `spot`; 0 is the pouch and 1 the bag. */
 export function drawPackage(
   canvas: SkCanvas,
-  skin: ProductSkin,
+  skin: StationerySkin,
   i: number,
   spot: PackageSpot,
   page: readonly number[],
@@ -619,9 +624,9 @@ export interface StoreView {
   packageAt: number;
   chosen: number;
   stage: number;
-  /** Which product is in front. */
-  productAt: number;
-  looks: readonly ProductLook[];
+  /** Which colour is in front. */
+  colourAt: number;
+  looks: readonly StationeryLook[];
   /** The page's own colour, which further things fade into. */
   page: readonly number[];
 }
@@ -629,8 +634,8 @@ export interface StoreView {
 /** The whole store, round the middle of the canvas, in the stage's points. */
 export function drawStore(
   canvas: SkCanvas,
-  skin: ProductSkin,
-  { packageAt, chosen, stage, productAt, looks, page }: StoreView,
+  skin: StationerySkin,
+  { packageAt, chosen, stage, colourAt, looks, page }: StoreView,
 ) {
   'worklet';
   const packages = [0, 1].map(i => packageSpot(i, packageAt, stage, chosen));
@@ -639,7 +644,7 @@ export function drawStore(
     drawPackage(canvas, skin, i, packages[i], page, ground);
   if (stage <= 0) return;
   const spots: Spot[] = looks.map((look, i) =>
-    productSpot(i, productAt, stage, look.kind),
+    stationerySpot(i, colourAt, stage, look.kind),
   );
   for (const i of furthestFirst(spots)) {
     const { x, y, z, tilt, turn, scale, faded } = spots[i];

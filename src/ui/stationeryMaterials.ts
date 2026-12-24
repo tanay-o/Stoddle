@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * What the product packages are made of (1.2, F24): paper and card, brass, and cloudy paper, each a
+ * What the stationery packages are made of (1.2, F24): paper and card, brass, and cloudy paper, each a
  * Skia shader lit by one lamp. Neon hardly shades; glitter is flakes that each lie their own way,
  * so they flash one after another as a thing turns.
  *
@@ -33,7 +33,7 @@ float noise(float2 p) {
 
 const PAPER = `${HEAD}
 uniform shader image;
-// The colour of a product, whose picture holds only its shade (red) and how white it is (green).
+// The colour of a note, tab or strip, whose picture holds only its shade (red) and how white it is (green).
 uniform float4 tint;
 // 0 plain, 1 neon, 2 glitter.
 uniform float finish;
@@ -156,9 +156,13 @@ half4 main(float2 p) {
 }
 `;
 
-export const PRODUCT_SHADERS = { paper: PAPER, brass: BRASS, cloudy: CLOUDY };
+export const STATIONERY_SHADERS = {
+  paper: PAPER,
+  brass: BRASS,
+  cloudy: CLOUDY,
+};
 
-export const productMaterials = {
+export const stationeryMaterials = {
   paper: Skia.RuntimeEffect.Make(PAPER),
   brass: Skia.RuntimeEffect.Make(BRASS),
   cloudy: Skia.RuntimeEffect.Make(CLOUDY),

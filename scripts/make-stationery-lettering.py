@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Writes the words printed on the product packages as outlines, to src/ui/productLettering.ts.
+"""Writes the words printed on the stationery packages as outlines, to src/ui/stationeryLettering.ts.
 
 Skia can't use the app's fonts by name on Android, and these few words never change. Needs fonttools.
-Run it from the repository's folder after changing a word:  python3 scripts/make-product-lettering.py
+Run it from the repository's folder after changing a word:  python3 scripts/make-stationery-lettering.py
 """
 from pathlib import Path
 
@@ -35,10 +35,10 @@ def outline(text, font_name, size, align):
 
 lines = [
     "// SPDX-License-Identifier: AGPL-3.0-or-later",
-    "/** Words on the product packages, as outlines from their first line's left or middle. Made by scripts/make-product-lettering.py. */",
-    "export const productLettering = {",
+    "/** Words on the stationery packages, as outlines from their first line's left or middle. Made by scripts/make-stationery-lettering.py. */",
+    "export const stationeryLettering = {",
 ]
 for key, text, font, size, align in WORDS:
     lines += [f"  /** {text} */", f"  {key}:", f"    '{outline(text, font, size, align)}',"]
 lines.append("} as const;")
-Path("src/ui/productLettering.ts").write_text("\n".join(lines) + "\n")
+Path("src/ui/stationeryLettering.ts").write_text("\n".join(lines) + "\n")

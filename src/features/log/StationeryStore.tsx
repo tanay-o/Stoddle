@@ -16,6 +16,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import type { AccessibilityActionEvent } from 'react-native';
 import {
@@ -42,75 +43,93 @@ import {
   STEP,
   STORE,
   packageSpot,
-  productSpot,
+  stationerySpot,
   restsOn,
   spotTapped,
-} from '../../domain/productStore';
+} from '../../domain/stationeryStore';
 import {
   FINISHES,
   FINISH_NAMES,
   NOTE_SHAPES,
   NOTE_SHAPE_IDS,
-  PRODUCT_COLOURS,
-  PRODUCT_NAMES,
-  PRODUCT_PACKAGES,
+  STATIONERY_COLOURS,
+  STATIONERY_NAMES,
+  STATIONERY_PACKAGES,
   inFinish,
-} from '../../domain/products';
+} from '../../domain/stationery';
 import type {
   Finish,
   NoteShape,
-  Product,
-  ProductKind,
-} from '../../domain/products';
+  Stationery,
+  StationeryKind,
+} from '../../domain/stationery';
 import { BackBar } from '../../ui/BackButton';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
 import { ease, motionTiming } from '../../ui/motion';
-import { drawStore } from '../../ui/productScene';
-import { makeProductSkin, productLook } from '../../ui/productSkin';
+import { drawStore } from '../../ui/stationeryScene';
+import { makeStationerySkin, stationeryLook } from '../../ui/stationerySkin';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 
 const DRAG_FROM = 6;
-/** A package and a product as they are tapped, in the stage's points. */
+/** A package and what comes out of it, as they are tapped, in the stage's points. */
 const PACKAGE_SIZE = { width: 130, height: 140 };
-const PRODUCT_SIZE = { width: 90, height: 110 };
+const PIECE_SIZE = { width: 90, height: 110 };
 /** Below this, a tap on the stage is on the open package. */
 const OPEN_FROM = 50;
 
-const product = (kind: ProductKind, i: number, shape: NoteShape): Product => {
-  const colour = PRODUCT_COLOURS[i].id;
+/**
+ * The room for everything under the stage when all of it shows: shapes, name, two rows of choices
+ * and the button. It is kept whatever shows, so the package never moves when something goes.
+ */
+const footHeight = (fontScale: number) =>
+  sizes.minTap +
+  40 * fontScale +
+  2 * Math.max(36, 18 * fontScale + 4) +
+  Math.max(sizes.button, 22 * fontScale) +
+  4 * spacing.row +
+  spacing.md;
+
+const itemOf = (
+  kind: StationeryKind,
+  i: number,
+  shape: NoteShape,
+): Stationery => {
+  const colour = STATIONERY_COLOURS[i].id;
   return kind === 'note' ? { kind, colour, shape } : { kind, colour };
 };
 
-export function ProductStore({
+export function StationeryStore({
   onPick,
   onClose,
 }: {
-  onPick: (product: Product) => void;
+  onPick: (item: Stationery) => void;
   onClose: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
 
   const [front, setFront] = useState(0);
   const [open, setOpen] = useState(false);
-  const [kind, setKind] = useState<ProductKind>('note');
+  const [kind, setKind] = useState<StationeryKind>('note');
   const [shape, setShape] = useState<NoteShape>('square');
   const [colour, setColour] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const shown = PRODUCT_PACKAGES[front];
+  const shown = STATIONERY_PACKAGES[front];
 
   const packageAt = useSharedValue(0);
-  const productAt = useSharedValue(0);
+  const colourAt = useSharedValue(0);
   const stage = useSharedValue(0);
   const dragFrom = useSharedValue(0);
 
-  const skin = useMemo(makeProductSkin, []);
+  const skin = useMemo(makeStationerySkin, []);
   const looks = useMemo(
-    () => PRODUCT_COLOURS.map((_, i) => productLook(product(kind, i, shape))),
+    () =>
+      STATIONERY_COLOURS.map((_, i) => stationeryLook(itemOf(kind, i, shape))),
     [kind, shape],
   );
   const page = useMemo(
@@ -125,7 +144,7 @@ export function ProductStore({
       packageAt: packageAt.value,
       chosen: front,
       stage: stage.value,
-      productAt: productAt.value,
+      colourAt: colourAt.value,
       looks,
       page,
     };
@@ -142,7 +161,7 @@ export function ProductStore({
 
   // The colour in front is felt and named as it passes.
   useAnimatedReaction(
-    () => Math.round(productAt.value),
+    () => Math.round(colourAt.value),
     (now, before) => {
       if (before !== null && now !== before) scheduleOnRN(setColour, now);
     },
@@ -170,7 +189,7 @@ export function ProductStore({
     packageAt.value = withTiming(i, moves);
   }
   function bringColour(i: number) {
-    productAt.value = withTiming(i, moves);
+    colourAt.value = withTiming(i, moves);
   }
   function openPackage() {
     haptics.open();
@@ -201,13 +220,13 @@ export function ProductStore({
   }
   function tapped(x: number, y: number) {
     if (open) {
-      const spots = looks.map((_, i) => productSpot(i, colour, 1, kind));
-      const i = spotTapped(spots, PRODUCT_SIZE, x, y);
+      const spots = looks.map((_, i) => stationerySpot(i, colour, 1, kind));
+      const i = spotTapped(spots, PIECE_SIZE, x, y);
       if (i >= 0) bringColour(i);
       else if (y > OPEN_FROM) back();
       return;
     }
-    const spots = PRODUCT_PACKAGES.map((_, i) =>
+    const spots = STATIONERY_PACKAGES.map((_, i) =>
       packageSpot(i, front, 0, front),
     );
     const i = spotTapped(spots, PACKAGE_SIZE, x, y);
@@ -215,23 +234,23 @@ export function ProductStore({
     else if (i >= 0) bringPackage(i);
   }
 
-  const last = (open ? PRODUCT_COLOURS : PRODUCT_PACKAGES).length - 1;
-  const step = (open ? STEP.products : STEP.packages) * scale;
+  const last = (open ? STATIONERY_COLOURS : STATIONERY_PACKAGES).length - 1;
+  const step = (open ? STEP.pieces : STEP.packages) * scale;
   const pan = Gesture.Pan()
     .activeOffsetX([-DRAG_FROM, DRAG_FROM])
     .maxPointers(1)
     .onStart(() => {
-      dragFrom.value = open ? productAt.value : packageAt.value;
+      dragFrom.value = open ? colourAt.value : packageAt.value;
     })
     .onUpdate(event => {
       const to = dragFrom.value - event.translationX / step;
       // It gives a little at either end.
       const held = Math.max(-0.3, Math.min(last + 0.3, to));
-      if (open) productAt.value = Math.max(0, Math.min(last, held));
+      if (open) colourAt.value = Math.max(0, Math.min(last, held));
       else packageAt.value = held;
     })
     .onEnd(event => {
-      const at = open ? productAt.value : packageAt.value;
+      const at = open ? colourAt.value : packageAt.value;
       scheduleOnRN(letGo, restsOn(at, -event.velocityX / step, last + 1));
     });
   const tap = Gesture.Tap().onEnd(event => {
@@ -242,7 +261,7 @@ export function ProductStore({
     );
   });
 
-  const { name, finish } = PRODUCT_COLOURS[colour];
+  const { name, finish } = STATIONERY_COLOURS[colour];
   function onAction({ nativeEvent }: AccessibilityActionEvent) {
     if (nativeEvent.actionName === 'activate') {
       if (!open) openPackage();
@@ -258,7 +277,7 @@ export function ProductStore({
       style={[StyleSheet.absoluteFill, styles.page]}
       accessibilityViewIsModal
       onAccessibilityEscape={back}
-      testID="product-store"
+      testID="stationery-store"
     >
       <BackBar top={insets.top} onPress={back} />
       <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
@@ -270,7 +289,7 @@ export function ProductStore({
           }
           accessible
           accessibilityRole="adjustable"
-          accessibilityLabel={open ? PRODUCT_NAMES[kind] : 'Packages'}
+          accessibilityLabel={open ? STATIONERY_NAMES[kind] : 'Packages'}
           accessibilityValue={{
             text: open ? name : `${shown.name}, ${shown.holds}`,
           }}
@@ -280,7 +299,7 @@ export function ProductStore({
             ...(open ? [] : [{ name: 'activate', label: 'Open' }]),
           ]}
           onAccessibilityAction={onAction}
-          testID="product-stage"
+          testID="stationery-stage"
         >
           {width > 0 && (
             <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -290,14 +309,54 @@ export function ProductStore({
         </View>
       </GestureDetector>
       <View
-        style={[styles.foot, { paddingBottom: insets.bottom + spacing.md }]}
+        testID="stationery-foot"
+        style={[
+          styles.foot,
+          {
+            minHeight: footHeight(fontScale) + insets.bottom,
+            paddingBottom: insets.bottom + spacing.md,
+          },
+        ]}
       >
+        {open && kind === 'note' && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.shapes}
+            contentContainerStyle={styles.shapesIn}
+          >
+            {NOTE_SHAPE_IDS.map(id => (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityLabel={NOTE_SHAPES[id].name}
+                accessibilityState={{ selected: id === shape }}
+                onPress={() => {
+                  haptics.choose();
+                  setShape(id);
+                }}
+                style={[styles.shape, id === shape && styles.chosen]}
+              >
+                <Svg
+                  width={sizes.rowIcon}
+                  height={sizes.rowIcon}
+                  viewBox="-0.05 -0.05 1.1 1.1"
+                >
+                  <Path
+                    d={NOTE_SHAPES[id].path}
+                    fill={id === shape ? colors.buckram : colors.faded}
+                  />
+                </Svg>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
         <View style={styles.words}>
           <Text style={styles.name} accessibilityRole="header">
             {open ? name : shown.name}
           </Text>
           <Text style={styles.holds}>
-            {open ? PRODUCT_NAMES[kind] : shown.holds}
+            {open ? STATIONERY_NAMES[kind] : shown.holds}
           </Text>
         </View>
         {open && (
@@ -306,7 +365,7 @@ export function ProductStore({
               <SegmentedControl
                 options={shown.kinds.map(value => ({
                   value,
-                  label: PRODUCT_NAMES[value],
+                  label: STATIONERY_NAMES[value],
                 }))}
                 value={kind}
                 onChange={setKind}
@@ -318,47 +377,16 @@ export function ProductStore({
                 label: FINISH_NAMES[value],
               }))}
               value={finish}
-              onChange={to => bringColour(inFinish(colour, to))}
+              onChange={to => {
+                colourAt.value = inFinish(colour, to);
+              }}
             />
-            {kind === 'note' && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.shapes}
-                contentContainerStyle={styles.shapesIn}
-              >
-                {NOTE_SHAPE_IDS.map(id => (
-                  <Pressable
-                    key={id}
-                    accessibilityRole="button"
-                    accessibilityLabel={NOTE_SHAPES[id].name}
-                    accessibilityState={{ selected: id === shape }}
-                    onPress={() => {
-                      haptics.choose();
-                      setShape(id);
-                    }}
-                    style={[styles.shape, id === shape && styles.chosen]}
-                  >
-                    <Svg
-                      width={sizes.rowIcon}
-                      height={sizes.rowIcon}
-                      viewBox="-0.05 -0.05 1.1 1.1"
-                    >
-                      <Path
-                        d={NOTE_SHAPES[id].path}
-                        fill={id === shape ? colors.buckram : colors.faded}
-                      />
-                    </Svg>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            )}
           </>
         )}
         <Button
           title={open ? 'Add to Page' : 'Open'}
           onPress={() =>
-            open ? onPick(product(kind, colour, shape)) : openPackage()
+            open ? onPick(itemOf(kind, colour, shape)) : openPackage()
           }
         />
       </View>
@@ -369,7 +397,11 @@ export function ProductStore({
 const useStyles = makeStyles((colors, type) => ({
   page: { zIndex: 4, backgroundColor: colors.paper },
   stage: { flex: 1 },
-  foot: { paddingHorizontal: spacing.md, gap: spacing.row },
+  foot: {
+    justifyContent: 'flex-end',
+    paddingHorizontal: spacing.md,
+    gap: spacing.row,
+  },
   words: { alignItems: 'center' },
   name: { ...type.headline, color: colors.ink, textAlign: 'center' },
   holds: { ...type.footnote, color: colors.faded, textAlign: 'center' },

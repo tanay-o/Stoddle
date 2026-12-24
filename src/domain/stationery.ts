@@ -6,6 +6,7 @@
 export const FINISHES = ['normal', 'neon', 'glitter'] as const;
 export type Finish = (typeof FINISHES)[number];
 
+/** In the same order in every finish, so another finish keeps the colour: pink, neon pink, rose. */
 const COLOURS = {
   normal: {
     Yellow: '#EFD25C',
@@ -18,17 +19,17 @@ const COLOURS = {
   neon: {
     Yellow: '#EEFF1F',
     Pink: '#FF3FA4',
-    Orange: '#FF7F1F',
-    Green: '#3DFF5E',
     Blue: '#1FDCFF',
+    Green: '#3DFF5E',
+    Orange: '#FF7F1F',
     Purple: '#C255FF',
   },
   glitter: {
     Gold: '#D9A93A',
-    Silver: '#B9BEC6',
     Rose: '#E0708F',
     Blue: '#3F74C9',
     Emerald: '#2E9A6B',
+    Silver: '#B9BEC6',
     Violet: '#8A57C0',
   },
 } as const;
@@ -37,7 +38,7 @@ export type ColourId = {
   [F in Finish]: `${F}-${Extract<keyof (typeof COLOURS)[F], string>}`;
 }[Finish];
 
-export interface ProductColour {
+export interface StationeryColour {
   id: ColourId;
   finish: Finish;
   hex: string;
@@ -54,7 +55,7 @@ export const FINISH_NAMES: Record<Finish, string> = {
 };
 
 /** Six of each finish, in this order: saved ids name them, so none may be renamed. */
-export const PRODUCT_COLOURS: readonly ProductColour[] = FINISHES.flatMap(
+export const STATIONERY_COLOURS: readonly StationeryColour[] = FINISHES.flatMap(
   finish =>
     Object.entries(COLOURS[finish]).map(([name, hex]) => ({
       id: `${finish}-${name}` as ColourId,
@@ -70,11 +71,11 @@ export const PRODUCT_COLOURS: readonly ProductColour[] = FINISHES.flatMap(
 export const PER_FINISH = 6;
 
 /** The colour with this id, or the first for one this version doesn't know. */
-export function productColour(id: string): ProductColour {
-  return PRODUCT_COLOURS.find(c => c.id === id) ?? PRODUCT_COLOURS[0];
+export function stationeryColour(id: string): StationeryColour {
+  return STATIONERY_COLOURS.find(c => c.id === id) ?? STATIONERY_COLOURS[0];
 }
 
-/** The same place in another finish's six colours. */
+/** The same colour in another finish. Silver stands in for peach and orange. */
 export function inFinish(index: number, finish: Finish): number {
   return FINISHES.indexOf(finish) * PER_FINISH + (index % PER_FINISH);
 }
@@ -128,32 +129,32 @@ export const NOTE_SHAPES = {
 export type NoteShape = keyof typeof NOTE_SHAPES;
 export const NOTE_SHAPE_IDS = Object.keys(NOTE_SHAPES) as NoteShape[];
 
-export type ProductKind = 'note' | 'tab' | 'strip';
+export type StationeryKind = 'note' | 'tab' | 'strip';
 /** One thing picked, ready to be stuck on a page. */
-export type Product =
+export type Stationery =
   | { kind: 'note'; colour: ColourId; shape: NoteShape }
   | { kind: 'tab' | 'strip'; colour: ColourId };
 
-export const PRODUCT_NAMES: Record<ProductKind, string> = {
+export const STATIONERY_NAMES: Record<StationeryKind, string> = {
   note: 'Sticky notes',
   tab: 'Page tabs',
   strip: 'Paper strips',
 };
 
 /** One of them, as it is spoken after its colour. */
-export const PRODUCT_ONE: Record<ProductKind, string> = {
+export const STATIONERY_ONE: Record<StationeryKind, string> = {
   note: 'sticky note',
   tab: 'page tab',
   strip: 'paper strip',
 };
 
-export interface ProductPackage {
+export interface StationeryPackage {
   id: 'pouch' | 'bag';
   name: string;
   holds: string;
-  kinds: readonly ProductKind[];
+  kinds: readonly StationeryKind[];
 }
-export const PRODUCT_PACKAGES: readonly ProductPackage[] = [
+export const STATIONERY_PACKAGES: readonly StationeryPackage[] = [
   {
     id: 'pouch',
     name: 'Snap pouch',

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The pictures the product packages are covered in (1.2, F24), painted once when the store opens:
- * card, printed words, the strips in the bag, their blur, and soft shadows. A product's own picture
+ * The pictures the stationery packages are covered in (1.2, F24), painted once when the store opens:
+ * card, printed words, the strips in the bag, their blur, and soft shadows. A note's, tab's or strip's own picture
  * holds only its shape, so one serves all 18 colours.
  */
 import {
@@ -21,16 +21,16 @@ import type {
   SkShader,
 } from '@shopify/react-native-skia';
 
-import { NOTE_SHAPES, productColour } from '../domain/products';
+import { NOTE_SHAPES, stationeryColour } from '../domain/stationery';
 import type {
   Finish,
   NoteShape,
-  Product,
-  ProductKind,
-} from '../domain/products';
+  Stationery,
+  StationeryKind,
+} from '../domain/stationery';
 import { painted } from './painted';
-import { productLettering } from './productLettering';
-import { productCard } from './theme';
+import { stationeryLettering } from './stationeryLettering';
+import { stationeryCard } from './theme';
 
 /** A picture `width` × `height` points with an empty `pad` round it, so its edges stay smooth. */
 export interface Piece {
@@ -60,7 +60,7 @@ const lineOf = (colour: string, wide: number): SkPaint => {
 };
 const path = (d: string): SkPath => {
   const made = Skia.Path.MakeFromSVGString(d);
-  if (!made) throw new Error('a product outline can’t be read');
+  if (!made) throw new Error('a stationery outline can’t be read');
   return made;
 };
 /** Colours running down from `top` to `bottom`. */
@@ -160,7 +160,7 @@ export const NOTE = { width: 100, height: 96 } as const;
 export const TAB = { width: 74, height: 46 } as const;
 export const STRIP = { width: 30, height: 152 } as const;
 
-/** Red is its shade, green how white it is: `productMaterials.paper` gives it a colour. */
+/** Red is its shade, green how white it is: `stationeryMaterials.paper` gives it a colour. */
 const SHADE = { top: '#5E0000', plain: '#800000', foot: '#A60000' };
 
 function notePiece(shape: NoteShape): Piece {
@@ -214,26 +214,26 @@ function stripPiece(): Piece {
   );
 }
 
-/** One product, ready to draw: its shape's picture, its colour and what it is made of. */
-export interface ProductLook {
-  kind: ProductKind;
+/** One piece of stationery, ready to draw: its shape's picture, its colour and what it is made of. */
+export interface StationeryLook {
+  kind: StationeryKind;
   piece: Piece;
   tint: readonly number[];
   finish: Finish;
 }
 const pieces = new Map<string, Piece>();
 
-/** How a product looks. Its shape is painted the first time, then kept: there are only ten. */
-export function productLook(product: Product): ProductLook {
-  const { kind, colour } = product;
-  const key = product.kind === 'note' ? product.shape : kind;
+/** How a piece of stationery looks. Its shape is painted the first time, then kept: there are only ten. */
+export function stationeryLook(item: Stationery): StationeryLook {
+  const { kind, colour } = item;
+  const key = item.kind === 'note' ? item.shape : kind;
   let shape = pieces.get(key);
   if (!shape) {
-    if (product.kind === 'note') shape = notePiece(product.shape);
+    if (item.kind === 'note') shape = notePiece(item.shape);
     else shape = kind === 'tab' ? tabPiece() : stripPiece();
     pieces.set(key, shape);
   }
-  const { tint, finish } = productColour(colour);
+  const { tint, finish } = stationeryColour(colour);
   return { kind, piece: shape, tint, finish };
 }
 
@@ -248,7 +248,7 @@ const IN_BAG = [
 ];
 
 function paintPouch() {
-  const { back, pocket, foil } = productCard;
+  const { back, pocket, foil } = stationeryCard;
   const card = piece(124, 88, 3, canvas => {
     canvas.drawPath(
       path('M0 0H124V83A5 5 0 0 1 119 88H5A5 5 0 0 1 0 83Z'),
@@ -295,9 +295,9 @@ function paintPouch() {
     canvas.restore();
     canvas.translate(65.5, 37.5);
     // Pressed in: the dark edge above, the foil under it.
-    canvas.drawPath(path(productLettering.pouch), paintOf('#7D1F0C', 0.4));
+    canvas.drawPath(path(stationeryLettering.pouch), paintOf('#7D1F0C', 0.4));
     canvas.translate(0, 0.5);
-    canvas.drawPath(path(productLettering.pouch), paintOf(foil));
+    canvas.drawPath(path(stationeryLettering.pouch), paintOf(foil));
     let wave = '';
     for (let i = 0; i <= 44; i++)
       wave += `${i ? 'L' : 'M'}${i - 22} ${7 + Math.sin(i * 0.72) * 1.5}`;
@@ -310,23 +310,23 @@ function paintPouch() {
       let lines = '';
       for (let y = 7; y < 60; y += 7) lines += `M0 ${y}H106`;
       for (let x = 7; x < 106; x += 7) lines += `M${x} 0V60`;
-      canvas.drawPath(path(lines), lineOf(productCard.squares, 0.5));
+      canvas.drawPath(path(lines), lineOf(stationeryCard.squares, 0.5));
     });
-  const top = sheet(productCard.sheet, true);
+  const top = sheet(stationeryCard.sheet, true);
   return {
     card,
     flap,
     front,
     sheets: [
-      sheet(productColour('normal-Blue').hex),
-      sheet(productColour('neon-Pink').hex),
-      sheet(productColour('normal-Yellow').hex),
-      sheet(productColour('neon-Green').hex),
+      sheet(stationeryColour('normal-Blue').hex),
+      sheet(stationeryColour('neon-Pink').hex),
+      sheet(stationeryColour('normal-Yellow').hex),
+      sheet(stationeryColour('neon-Green').hex),
       top,
     ],
-    flapShadow: outOfFocus(flapDown, 2, productCard.shadow),
-    frontShadow: outOfFocus(front, 2.4, productCard.shadow),
-    sheetShadow: outOfFocus(top, 1.4, productCard.shadow),
+    flapShadow: outOfFocus(flapDown, 2, stationeryCard.shadow),
+    frontShadow: outOfFocus(front, 2.4, stationeryCard.shadow),
+    sheetShadow: outOfFocus(top, 1.4, stationeryCard.shadow),
   };
 }
 
@@ -347,7 +347,7 @@ function paintBag() {
           Skia.ImageFilter.MakeBlur(0.9, 0.9, TileMode.Decal, null),
         );
         canvas.drawPath(cut, shadow);
-        canvas.drawPath(cut, paintOf(productColour(colour).hex));
+        canvas.drawPath(cut, paintOf(stationeryColour(colour).hex));
         canvas.restore();
       }
     },
@@ -371,14 +371,14 @@ function paintBag() {
     canvas.drawPath(flapShape, paintOf('#000'));
   });
   const print = piece(116, 140, 3.4, canvas => {
-    const ink = paintOf(productCard.ink);
+    const ink = paintOf(stationeryCard.ink);
     canvas.save();
     canvas.translate(58, 78);
     canvas.rotate(-4, 0, 0);
     canvas.translate(-9, -5);
-    canvas.drawPath(path(productLettering.bagTop), ink);
+    canvas.drawPath(path(stationeryLettering.bagTop), ink);
     canvas.translate(18, 17);
-    canvas.drawPath(path(productLettering.bagBottom), ink);
+    canvas.drawPath(path(stationeryLettering.bagBottom), ink);
     canvas.restore();
     for (const [x, y, size] of [
       [16, 72, 5],
@@ -398,12 +398,12 @@ function paintBag() {
     }
     canvas.drawPath(
       path('M17 141.5V123A6 6 0 0 1 23 117H93A6 6 0 0 1 99 123V141.5Z'),
-      paintOf(productCard.label),
+      paintOf(stationeryCard.label),
     );
     canvas.translate(23, 127);
-    canvas.drawPath(path(productLettering.labelTop), ink);
+    canvas.drawPath(path(stationeryLettering.labelTop), ink);
     canvas.translate(0, 8.5);
-    canvas.drawPath(path(productLettering.labelBottom), ink);
+    canvas.drawPath(path(stationeryLettering.labelBottom), ink);
   });
   const seal = piece(46, 46, 3.6, canvas => {
     canvas.translate(23, 23);
@@ -413,8 +413,8 @@ function paintBag() {
       const r = 20.6 + Math.cos(a * 12) * 1.9;
       edge += `${i ? 'L' : 'M'}${Math.cos(a) * r} ${Math.sin(a) * r}`;
     }
-    canvas.drawPath(path(`${edge}Z`), paintOf(productCard.seal));
-    canvas.drawCircle(0, 0, 16.4, lineOf(productCard.cream, 0.9));
+    canvas.drawPath(path(`${edge}Z`), paintOf(stationeryCard.seal));
+    canvas.drawCircle(0, 0, 16.4, lineOf(stationeryCard.cream, 0.9));
     canvas.translate(-11.5, -11.5);
     canvas.scale(0.23, 0.23);
     // An umbrella in the rain.
@@ -422,17 +422,17 @@ function paintBag() {
       path(
         'M8 50A42 40 0 0 1 92 50C85 42 78 42 71 50C64 42 57 42 50 50C43 42 36 42 29 50C22 42 15 42 8 50Z',
       ),
-      paintOf(productCard.cream),
+      paintOf(stationeryCard.cream),
     );
     canvas.drawPath(
       path('M50 12V5M50 46V80A8.5 8.5 0 0 1 33 80'),
-      lineOf(productCard.cream, 5.5),
+      lineOf(stationeryCard.cream, 5.5),
     );
     canvas.drawPath(
       path(
         'M18 63L14 74M30 62L26 73M68 62L64 73M80 63L76 74M88 74L84 85M70 84L66 95',
       ),
-      lineOf(productCard.cream, 4.5),
+      lineOf(stationeryCard.cream, 4.5),
     );
   });
   return {
@@ -442,8 +442,8 @@ function paintBag() {
     flap,
     print,
     seal,
-    flapShadow: outOfFocus(flapDown, 2.2, productCard.shadow),
-    sealShadow: outOfFocus(seal, 1.6, productCard.shadow),
+    flapShadow: outOfFocus(flapDown, 2.2, stationeryCard.shadow),
+    sealShadow: outOfFocus(seal, 1.6, stationeryCard.shadow),
   };
 }
 
@@ -469,11 +469,11 @@ const paintGround = () =>
     0,
   );
 
-export function makeProductSkin() {
+export function makeStationerySkin() {
   return {
     pouch: paintPouch(),
     bag: paintBag(),
     ground: paintGround(),
   };
 }
-export type ProductSkin = ReturnType<typeof makeProductSkin>;
+export type StationerySkin = ReturnType<typeof makeStationerySkin>;

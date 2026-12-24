@@ -12,7 +12,7 @@ import type { Stuck } from '../../domain/stuck';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
 import { PageEditor } from './PageEditor';
 import type { EditedPage } from './PageEditor';
-import { ProductStore } from './ProductStore';
+import { StationeryStore } from './StationeryStore';
 
 const SAMPLES: readonly (EditedPage & { name: string })[] = [
   {
@@ -80,12 +80,12 @@ export function PageTrial({
         <Text style={styles.note}>A trial: nothing here is saved.</Text>
       </View>
       {adding && (
-        <ProductStore
-          onPick={product => {
+        <StationeryStore
+          onPick={item => {
             count.current += 1;
             stick([
               ...stuck[at],
-              stickOn(stuck[at], product, `trial-${count.current}`),
+              stickOn(stuck[at], item, `trial-${count.current}`),
             ]);
             setAdding(false);
           }}

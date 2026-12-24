@@ -30,6 +30,7 @@ Not in the v1 spec. Do not build these without asking.
   - A "powered by Google" attribution and a link to each book's Google Books page are required.
   - Titles and authors would go to Google, which needs a new privacy entry and App Store privacy label.
   - Quota belongs to the key (reported as 1,000 a day per project by default, not confirmed), so naming the app in the User-Agent doesn't raise it.
+- **Stationery that moves a little by itself** (user, 2026-12-25, for later): the notes, tabs and strips over an open package stay in place but sway slightly. Today nothing is drawn while nothing moves, so it needs a look at battery use, and Reduce Motion must stop it.
 
 ## Sync and permissions (noted 2026-12-03, not built)
 

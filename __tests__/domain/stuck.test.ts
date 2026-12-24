@@ -57,9 +57,9 @@ test('picking one up and putting it back moves nothing', () => {
 });
 
 test('a new one doesn’t land on the last one of its kind', () => {
-  for (const { product } of [note, tab, strip]) {
+  for (const { item } of [note, tab, strip]) {
     const here: Stuck[] = [];
-    for (let i = 0; i < 4; i++) here.push(stickOn(here, product, `${i}`));
+    for (let i = 0; i < 4; i++) here.push(stickOn(here, item, `${i}`));
     const places = here.map(s => `${lies(s).x},${lies(s).y}`);
     expect(new Set(places).size).toBe(4);
   }

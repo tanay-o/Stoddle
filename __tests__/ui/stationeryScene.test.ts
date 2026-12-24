@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The product packages, really drawn (1.2, F24): Skia's own web version runs here, so a shader that
+ * The stationery packages, really drawn (1.2, F24): Skia's own web version runs here, so a shader that
  * doesn't compile or a drawing that throws is found before a phone closes the app over it.
  */
 import type { SkCanvas } from '@shopify/react-native-skia';
@@ -8,9 +8,9 @@ import type { SkCanvas } from '@shopify/react-native-skia';
 import {
   FINISHES,
   NOTE_SHAPE_IDS,
-  PRODUCT_COLOURS,
-} from '../../src/domain/products';
-import type { ProductKind } from '../../src/domain/products';
+  STATIONERY_COLOURS,
+} from '../../src/domain/stationery';
+import type { StationeryKind } from '../../src/domain/stationery';
 
 jest.mock('@shopify/react-native-skia', () => {
   const types = jest.requireActual(
@@ -34,11 +34,11 @@ jest.mock('@shopify/react-native-skia', () => {
   return { ...types, Skia };
 });
 
-type Scene = typeof import('../../src/ui/productScene');
-type Skin = typeof import('../../src/ui/productSkin');
+type Scene = typeof import('../../src/ui/stationeryScene');
+type Skin = typeof import('../../src/ui/stationerySkin');
 let scene: Scene;
 let skins: Skin;
-let skin: ReturnType<Skin['makeProductSkin']>;
+let skin: ReturnType<Skin['makeStationerySkin']>;
 let picture: typeof import('../../src/ui/painted');
 /** Set from outside to look at the drawings: how large, and what to do with each. */
 const { testPictures } = globalThis as {
@@ -49,15 +49,15 @@ const PAGE = [0.937, 0.902, 0.82];
 beforeAll(async () => {
   const load = require('canvaskit-wasm/bin/full/canvaskit');
   (globalThis as { testCanvasKit?: unknown }).testCanvasKit = await load();
-  scene = require('../../src/ui/productScene');
-  skins = require('../../src/ui/productSkin');
+  scene = require('../../src/ui/stationeryScene');
+  skins = require('../../src/ui/stationerySkin');
   picture = require('../../src/ui/painted');
-  skin = skins.makeProductSkin();
+  skin = skins.makeStationerySkin();
 }, 30000);
 
-const looks = (kind: ProductKind) =>
-  PRODUCT_COLOURS.map(({ id }, i) =>
-    skins.productLook(
+const looks = (kind: StationeryKind) =>
+  STATIONERY_COLOURS.map(({ id }, i) =>
+    skins.stationeryLook(
       kind === 'note'
         ? {
             kind,
@@ -86,15 +86,15 @@ function drawn(name: string, draw: (canvas: SkCanvas) => void): number {
 const store = (
   chosen: number,
   stage: number,
-  kind: ProductKind,
-  productAt = 7,
+  kind: StationeryKind,
+  colourAt = 7,
 ) =>
   drawn(`${kind}-${stage}`, canvas =>
     scene.drawStore(canvas, skin, {
       packageAt: chosen,
       chosen,
       stage,
-      productAt,
+      colourAt,
       looks: looks(kind),
       page: PAGE,
     }),
@@ -116,13 +116,13 @@ test('tabs are drawn over the open pouch', () => {
   expect(store(0, 1, 'tab')).toBeGreaterThan(0.1);
 });
 
-test('every product and finish can lie flat on a page', () => {
+test('every kind and finish can lie flat on a page', () => {
   for (const kind of ['note', 'tab', 'strip'] as const) {
     const all = looks(kind);
     for (const finish of FINISHES) {
       const look = all.find(l => l.finish === finish)!;
       const share = drawn(`flat-${kind}-${finish}`, canvas =>
-        scene.drawProduct(canvas, look, { x: 0, y: 0, scale: 1 }),
+        scene.drawStationery(canvas, look, { x: 0, y: 0, scale: 1 }),
       );
       expect(share).toBeGreaterThan(0.015);
       expect(share).toBeLessThan(0.08);
@@ -133,9 +133,9 @@ test('every product and finish can lie flat on a page', () => {
 test('every note shape has its own picture', () => {
   const shares = NOTE_SHAPE_IDS.map(shape =>
     drawn(`shape-${shape}`, canvas =>
-      scene.drawProduct(
+      scene.drawStationery(
         canvas,
-        skins.productLook({ kind: 'note', colour: 'normal-Pink', shape }),
+        skins.stationeryLook({ kind: 'note', colour: 'normal-Pink', shape }),
         { x: 0, y: 0, scale: 1 },
       ),
     ),
