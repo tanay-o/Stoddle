@@ -833,6 +833,20 @@ export const book3dRoom = { x: 70, y: 44 };
 /** The opened book (1.2): its size on a screen 360 points wide, and how far it sits off the middle. */
 export const openBook = { scale: 1.62, x: 18, y: -14, tilt: 3 };
 
+/** The packages things to stick on come in (1.2): card, foil and paper, the same in every theme. */
+export const productCard = {
+  back: '#5FC7AF',
+  pocket: '#E8502F',
+  foil: '#FFD9A0',
+  sheet: '#FBF8F0',
+  squares: 'rgba(224, 138, 154, 0.53)',
+  ink: '#241D1A',
+  label: '#EBB5CC',
+  seal: '#EE5A2A',
+  cream: '#F7EDD8',
+  shadow: 'rgba(30, 20, 10, 0.45)',
+};
+
 /** One side of your copy on its page: the tile, and the cover and spine drawn in it (1.2). */
 export const copySide = {
   tile: 104,
