@@ -20,6 +20,7 @@ import { useBookCopies, useBookCopy } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { BackButton } from '../../ui/BackButton';
+import { Book3D } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
 import { useDialInset } from '../../ui/dialInset';
@@ -40,6 +41,8 @@ import { photographCopy } from '../scan/openBookPhoto';
 import type { PhotoSource } from '../scan/openBookPhoto';
 import { CameFromSheet } from './CameFromSheet';
 import type { LogParams } from './LogNavigator';
+import { useDialAway } from './useDialAway';
+import { useInsideCopy } from './useInsideCopy';
 
 type Props = NativeStackScreenProps<LogParams, 'Copy'>;
 
@@ -61,6 +64,15 @@ export function CopyScreen({ navigation, route }: Props) {
   const mistScroll = useMistScroll();
   const book = useLibrary(state => state.books.find(b => b.id === id));
   const copy = useBookCopy(id);
+  const rootRef = useRef<React.ComponentRef<typeof View>>(null);
+  const bookRef = useRef<React.ComponentRef<typeof View>>(null);
+  const { copyOpen, onPages, inside } = useInsideCopy(
+    id,
+    copy,
+    rootRef,
+    bookRef,
+  );
+  useDialAway(navigation, copyOpen);
   const [note, setNote] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const [rating, setRating] = useState(false);
@@ -125,8 +137,18 @@ export function CopyScreen({ navigation, route }: Props) {
   };
 
   const condition = copy?.condition ? CONDITION_NAMES[copy.condition] : null;
+  const flat = (
+    <BookCover
+      binding={book.binding ?? bindingForTitle(book.title)}
+      size="large"
+      title={book.title}
+      image={copy?.front ?? undefined}
+    />
+  );
   return (
     <View
+      ref={rootRef}
+      collapsable={false}
       style={styles.page}
       testID="copy-page"
       onAccessibilityEscape={() => navigation.goBack()}
@@ -149,12 +171,29 @@ export function CopyScreen({ navigation, route }: Props) {
         contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
       >
         <View style={styles.top}>
-          <BookCover
-            binding={book.binding ?? bindingForTitle(book.title)}
-            size="large"
-            title={book.title}
-            image={copy?.front ?? undefined}
-          />
+          <View ref={bookRef} collapsable={false}>
+            {copy?.front ? (
+              // Here the whole book opens: this is already its page.
+              <Book3D
+                title={book.title}
+                author={book.author}
+                front={copy.front}
+                spine={copy.spine}
+                back={copy.back}
+                pages={book.totalPages}
+                condition={copy.condition}
+                seed={book.id}
+                away={copyOpen}
+                onCover={onPages}
+                onPages={onPages}
+                hint="Opens its pages"
+              >
+                {flat}
+              </Book3D>
+            ) : (
+              flat
+            )}
+          </View>
           <View style={styles.heading}>
             <Text style={styles.title}>{book.title}</Text>
             <Text style={styles.author}>
@@ -256,6 +295,7 @@ export function CopyScreen({ navigation, route }: Props) {
           run?.();
         }}
       />
+      {inside}
     </View>
   );
 }

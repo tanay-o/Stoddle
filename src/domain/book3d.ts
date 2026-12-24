@@ -27,6 +27,11 @@ const RAD = Math.PI / 180;
 /** How much smaller the page block is than its cover. */
 const FORE = 4;
 const TRIM = 6;
+/** A loose page. */
+export const LEAF = {
+  width: BOOK.width - FORE,
+  height: BOOK.height - TRIM,
+} as const;
 
 /** A sheet of `cols` × `rows` cells; its points run down each column in turn. */
 export interface Grid {
@@ -426,9 +431,18 @@ export function facing(flat: number[], grid: Grid, outer: boolean): number[] {
   return index;
 }
 
-/** How lit each point is, 0 to 1: a warm lamp up and to the left, and plenty of light all round. */
-export function shade(points: number[], grid: Grid, pose: BookPose): number[] {
+/**
+ * How lit each point is, 0 to 1: a warm lamp up and to the left, and plenty of light all round.
+ * `outer` is the side that is seen, as in `facing`.
+ */
+export function shade(
+  points: number[],
+  grid: Grid,
+  pose: BookPose,
+  outer = true,
+): number[] {
   'worklet';
+  const side = outer ? 1 : -1;
   const ca = Math.cos(pose.turn * RAD);
   const sa = Math.sin(pose.turn * RAD);
   const ct = Math.cos(pose.tilt * RAD);
@@ -456,7 +470,7 @@ export function shade(points: number[], grid: Grid, pose: BookPose): number[] {
       const z = back * ct - ny * st;
       const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
       // The lamp's direction is (-0.5, -0.8, 1), 1.375 long.
-      const toLamp = (-0.5 * x - 0.8 * y + z) / (1.375 * size);
+      const toLamp = (side * (-0.5 * x - 0.8 * y + z)) / (1.375 * size);
       light.push(Math.min(1, 0.7 + 0.42 * Math.max(0, toLamp)));
     }
   return light;
@@ -473,6 +487,27 @@ const covers = (flat: number[], index: number[], x: number, y: number) => {
   }
   return false;
 };
+
+/**
+ * How far page `i` is turned, in degrees, when the book is open `at` a page (1.5: page 1 half
+ * turned). `fold` goes from 1 to 0 as the book closes, and lays every page back.
+ */
+export function leafTurn(i: number, at: number, fold: number): number {
+  'worklet';
+  return Math.max(0, Math.min(1, at - i)) * BOOK.turned * fold;
+}
+
+/** Where the book is open while a finger drags from page `from`; `across` turns a whole page. */
+export function dragPages(
+  from: number,
+  count: number,
+  dx: number,
+  across: number,
+): number {
+  'worklet';
+  const moved = Math.max(-1, Math.min(1, -dx / across));
+  return Math.max(0, Math.min(count - 1, from + moved));
+}
 
 /**
  * The outline a sheet is cut to, as an SVG path: a slow wobble, a fine tremble, rounded corners and
@@ -562,4 +597,26 @@ export function bookPartAt(
   return covers(cover, facing(cover, model.cover, false), x, y)
     ? 'cover'
     : null;
+}
+
+/** How far from the thin page edges a finger still counts as on them. */
+const NEAR_PAGES = 10;
+
+/** What a tap opens: the pages when it is on or beside their edges, else what is under it. */
+export function partTapped(
+  model: BookModel,
+  pose: BookPose,
+  x: number,
+  y: number,
+): 'cover' | 'pages' | null {
+  'worklet';
+  for (const [dx, dy] of [
+    [0, 0],
+    [-NEAR_PAGES, 0],
+    [NEAR_PAGES, 0],
+    [0, -NEAR_PAGES],
+    [0, NEAR_PAGES],
+  ])
+    if (bookPartAt(model, pose, x + dx, y + dy) === 'pages') return 'pages';
+  return bookPartAt(model, pose, x, y);
 }

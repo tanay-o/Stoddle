@@ -10,7 +10,7 @@ import { makeSkin } from '../../src/ui/bookSkin';
 jest.mock('../../src/ui/bookSkin', () => ({ makeSkin: jest.fn() }));
 const skin = makeSkin as jest.Mock;
 
-const show = async (onCover = () => {}, ready = true) => {
+const show = async (onCover = () => {}, ready = true, onPages?: jest.Mock) => {
   await render(
     <GestureHandlerRootView>
       <Book3D
@@ -24,6 +24,7 @@ const show = async (onCover = () => {}, ready = true) => {
         seed="r1"
         ready={ready}
         onCover={onCover}
+        onPages={onPages}
         hint="Opens your copy"
       >
         <Text>flat cover</Text>
@@ -73,4 +74,22 @@ test('a screen reader opens it and turns it to each side', async () => {
     nativeEvent: { actionName: 'back' },
   });
   expect(book().props.accessibilityValue).toEqual({ text: 'Back' });
+});
+
+test('a screen reader can open its pages, where they can be opened', async () => {
+  const onPages = jest.fn();
+  await show(undefined, true, onPages);
+  expect(book().props.accessibilityActions).toContainEqual({
+    name: 'pages',
+    label: 'Open the Pages',
+  });
+  await fireEvent(book(), 'accessibilityAction', {
+    nativeEvent: { actionName: 'pages' },
+  });
+  expect(onPages).toHaveBeenCalledWith(
+    expect.objectContaining({
+      parts: expect.anything(),
+      turn: expect.any(Number),
+    }),
+  );
 });

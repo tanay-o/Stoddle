@@ -938,6 +938,20 @@ export function demoLoans(now: number, ids: Record<string, string>): Loan[] {
       peer: peer('demo1stilgar', 'Stilgar'),
       edition: edition('Ulysses', 'James Joyce', '9780679722762', 783),
       state: 'returned',
+      // What is inside the copy when it opens (1.2, F27).
+      extras: {
+        rating: 4,
+        review: 'Took me all winter. Worth it.',
+        quotes: [{ text: 'Yes I said yes I will Yes.', page: 783 }],
+        words: [
+          {
+            word: 'metempsychosis',
+            meaning: 'a soul moving on into another body',
+            page: 64,
+          },
+        ],
+        notes: ['Read it with a map of Dublin open beside you.'],
+      },
       createdAt: ago(150),
       closedAt: ago(90),
     },

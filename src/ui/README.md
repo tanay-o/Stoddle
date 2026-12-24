@@ -56,3 +56,5 @@ decide what hides what. In a file of worklets, helpers come before their callers
 1.2: `painted.ts` paints and reads pictures in memory with Skia, for `bookSkin.ts` and `bookPhoto.ts`
 (a photo of a book: opened, searched for its corners, straightened). Read pixels with `pixelsOf`:
 Skia's own default is blue first on iPhone.
+`bookMesh.ts` holds and draws a 3D book's parts for `Book3D.tsx` and `features/log/InsideCopy.tsx`, always
+with the shape they were made for. `bookPages.ts` paints the pages inside.

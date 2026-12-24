@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * The parts of a 3D book, ready to draw, and the drawing of them (1.2, F27): for the closed book
+ * (`Book3D`) and the opened one (`features/log/InsideCopy`). What draws runs on the UI thread.
+ */
+import {
+  BlendMode,
+  FilterMode,
+  MipmapMode,
+  Skia,
+  TileMode,
+  VertexMode,
+} from '@shopify/react-native-skia';
+import type {
+  SkCanvas,
+  SkImage,
+  SkPaint,
+  SkPoint,
+} from '@shopify/react-native-skia';
+
+import {
+  BOOK,
+  LEAF,
+  blockPoints,
+  coverPoints,
+  facing,
+  leafPoints,
+  project,
+  shade,
+} from '../domain/book3d';
+import type { BookModel, BookPose, Grid } from '../domain/book3d';
+import { SKIN_SCALE } from './bookSkin';
+import type { BookSkin } from './bookSkin';
+
+/** One part of the book: its grid, its picture and where each point is on it. */
+export interface Mesh {
+  grid: Grid;
+  paint: SkPaint;
+  places: SkPoint[];
+}
+
+function mesh(
+  grid: Grid,
+  image: SkImage,
+  place: (column: number, row: number) => SkPoint,
+): Mesh {
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  paint.setShader(
+    image.makeShaderOptions(
+      TileMode.Clamp,
+      TileMode.Clamp,
+      FilterMode.Linear,
+      MipmapMode.None,
+    ),
+  );
+  const places: SkPoint[] = [];
+  for (let i = 0; i <= grid.cols; i++)
+    for (let j = 0; j <= grid.rows; j++) places.push(place(i, j / grid.rows));
+  return { grid, paint, places };
+}
+
+/**
+ * The book's parts with the shape they were made for. They are kept as one, because a photographed
+ * spine changes how many points the pages have, and Skia refuses a picture made for another number.
+ */
+export function bookParts(model: BookModel, skin: BookSkin) {
+  const { along, block, cover } = model;
+  return {
+    model,
+    outside: mesh(cover, skin.strip, (i, v) => ({
+      x: along[i] * SKIN_SCALE,
+      y: v * BOOK.height * SKIN_SCALE,
+    })),
+    inside: mesh(cover, skin.inside, (i, v) => ({
+      x: along[i],
+      y: v * BOOK.height,
+    })),
+    pages: mesh(block, skin.edges, i => ({ x: (i / block.cols) * 256, y: 2 })),
+  };
+}
+export type BookParts = ReturnType<typeof bookParts>;
+
+/** One side of a loose page, from its picture painted at `scale` pixels to a point. */
+export function leafMesh(
+  { leaf }: BookModel,
+  image: SkImage,
+  scale: number,
+): Mesh {
+  return mesh(leaf, image, (i, v) => ({
+    x: (i / leaf.cols) * LEAF.width * scale,
+    y: v * LEAF.height * scale,
+  }));
+}
+
+function drawMesh(
+  canvas: SkCanvas,
+  part: Mesh,
+  flat: number[],
+  index: number[],
+  light: number[],
+) {
+  'worklet';
+  const points: SkPoint[] = [];
+  const colours: Float32Array[] = [];
+  for (let k = 0; k < light.length; k++) {
+    points.push({ x: flat[k * 2], y: flat[k * 2 + 1] });
+    colours.push(Float32Array.of(light[k], light[k], light[k], 1));
+  }
+  canvas.drawVertices(
+    Skia.MakeVertices(
+      VertexMode.Triangles,
+      points,
+      part.places,
+      colours,
+      index,
+    ),
+    BlendMode.Modulate,
+    part.paint,
+  );
+}
+
+/** Draws the book's own parts, back to front, with its front opened by `open` degrees. */
+export function drawBook(
+  canvas: SkCanvas,
+  parts: BookParts,
+  pose: BookPose,
+  open: number,
+  layers: readonly ('outside' | 'inside' | 'pages')[],
+) {
+  'worklet';
+  const { model } = parts;
+  const cover = coverPoints(model, open);
+  const coverFlat = project(cover, pose);
+  for (const layer of layers) {
+    if (layer === 'pages') {
+      const block = blockPoints(model);
+      const flat = project(block, pose);
+      const seen = facing(flat, model.block, true);
+      if (seen.length > 0)
+        drawMesh(
+          canvas,
+          parts.pages,
+          flat,
+          seen,
+          shade(block, model.block, pose),
+        );
+    } else {
+      const outer = layer === 'outside';
+      const seen = facing(coverFlat, model.cover, outer);
+      if (seen.length > 0)
+        drawMesh(
+          canvas,
+          parts[layer],
+          coverFlat,
+          seen,
+          shade(cover, model.cover, pose, outer),
+        );
+    }
+  }
+}
+
+/** Draws a loose page, both sides, lying `slot` pages down and turned by `turn` degrees. */
+export function drawLeaf(
+  canvas: SkCanvas,
+  model: BookModel,
+  front: Mesh,
+  back: Mesh,
+  slot: number,
+  turn: number,
+  open: number,
+  pose: BookPose,
+) {
+  'worklet';
+  const points = leafPoints(model, slot, turn, open);
+  const flat = project(points, pose);
+  for (const outer of [true, false]) {
+    const seen = facing(flat, model.leaf, outer);
+    if (seen.length > 0)
+      drawMesh(
+        canvas,
+        outer ? front : back,
+        flat,
+        seen,
+        shade(points, model.leaf, pose, outer),
+      );
+  }
+}

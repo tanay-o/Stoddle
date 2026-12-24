@@ -814,6 +814,10 @@ export const bookPaper = {
   rubbed: '#D9C8A4',
   paleInk: '#F3ECDC',
   darkInk: '#2B2420',
+  /** On its pages: what is printed small, what the reader wrote by hand, and a marker. */
+  smallInk: '#6B5F52',
+  pen: '#23395B',
+  marker: 'rgba(233, 201, 90, 0.53)',
 };
 /** Over a photo while its corners are placed (1.2): the same in both themes, as the photo is. */
 export const cornerPaints = {
@@ -826,6 +830,8 @@ export const cornerPaints = {
 };
 /** The room round the 3D book for its corners as it turns. */
 export const book3dRoom = { x: 70, y: 44 };
+/** The opened book (1.2): its size on a screen 360 points wide, and how far it sits off the middle. */
+export const openBook = { scale: 1.62, x: 18, y: -14, tilt: 3 };
 
 /** One side of your copy on its page: the tile, and the cover and spine drawn in it (1.2). */
 export const copySide = {

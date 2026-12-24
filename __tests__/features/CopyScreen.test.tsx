@@ -2,6 +2,7 @@
 /** Your copy's page (1.2, F27). */
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { BookCopy } from '../../src/domain/bookCopy';
@@ -10,7 +11,19 @@ import { CopyScreen } from '../../src/features/log/CopyScreen';
 import { photographCopy } from '../../src/features/scan/openBookPhoto';
 import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
+import { useLoans } from '../../src/stores/loans';
 
+jest.mock('../../src/ui/bookSkin', () => {
+  const image = { makeShaderOptions: () => null };
+  return {
+    SKIN_SCALE: 1,
+    makeSkin: () => ({ strip: image, inside: image, edges: image }),
+  };
+});
+jest.mock('../../src/ui/bookPages', () => {
+  const paper = () => ({ makeShaderOptions: () => null });
+  return { paintPage: paper, paintBack: paper };
+});
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographCopy: jest.fn(),
 }));
@@ -61,10 +74,14 @@ async function open(over: Partial<BookCopy> = {}) {
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
       }}
     >
-      <CopyScreen
-        navigation={{ goBack, canGoBack: () => true } as any}
-        route={{ params: { id: 'b1' } } as any}
-      />
+      <GestureHandlerRootView>
+        <CopyScreen
+          navigation={
+            { goBack, canGoBack: () => true, getParent: () => undefined } as any
+          }
+          route={{ params: { id: 'b1' } } as any}
+        />
+      </GestureHandlerRootView>
     </SafeAreaProvider>,
   );
 }
@@ -172,4 +189,36 @@ test('Back and a screen reader’s escape go back', async () => {
     fireEvent(screen.getByTestId('copy-page'), 'accessibilityEscape');
   });
   expect(goBack).toHaveBeenCalledTimes(2);
+});
+
+test('a tap on the book opens it, with what its borrowers left', async () => {
+  const loan = (over: object) => ({
+    id: 'l1',
+    bookId: 'b1',
+    role: 'lender',
+    peer: { name: 'Jonah' },
+    extras: { quotes: [{ text: 'Fear is the mind-killer.', page: 8 }] },
+    ...over,
+  });
+  useLoans.setState({
+    loans: [
+      loan({}),
+      loan({ id: 'l2', bookId: 'other', peer: { name: 'Sam' } }),
+      loan({ id: 'l3', role: 'borrower', peer: { name: 'Maya' } }),
+    ] as any,
+  });
+  await open({ cameFrom: 'The market' });
+  await act(async () => {
+    fireEvent(screen.getByLabelText('Dune, cover'), 'accessibilityTap');
+  });
+  expect(await screen.findByTestId('inside-copy')).toBeTruthy();
+  expect(
+    screen.getByLabelText(
+      'Where it came from, Only you see this page. The market',
+    ),
+  ).toBeTruthy();
+  await press('Next Page');
+  expect(screen.getByText('Left by Jonah')).toBeTruthy();
+  await press('Next Page');
+  expect(screen.getByText('An empty page')).toBeTruthy();
 });

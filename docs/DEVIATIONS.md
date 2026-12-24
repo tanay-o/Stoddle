@@ -800,3 +800,4 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - The photo is held in memory and never written to a file by the app. Only the straightened JPEG is kept, 600 × 900 at most.
 - Each side of a copy is saved as soon as its corners are confirmed, so leaving part way loses nothing.
 - A photographed spine sets the 3D book's thickness (`spineThickness`), within what 6 to 70 mm of pages would be. Without one it still comes from the page count.
+- **Inside your copy** shows only what this phone already has: the copy's note and what borrowers sent back with their loans. Nothing new is sent. Its words are in the phone's own serif (Georgia, or Android's), like the drawn spine, because Skia can't use the app's fonts by name on Android.

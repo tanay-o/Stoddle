@@ -4,6 +4,9 @@ import {
   blockPoints,
   bookModel,
   bookPartAt,
+  dragPages,
+  leafTurn,
+  partTapped,
   bookThickness,
   coverPoints,
   drawOrder,
@@ -225,4 +228,38 @@ test('a photographed spine makes the book as thick as it really is', () => {
   expect(make({ width: 150, height: 900 })).toBeCloseTo(
     (150 / 900) * BOOK.height,
   );
+});
+
+test('pages turn one after the other, and all lie back as the book closes', () => {
+  expect([0, 1, 2].map(i => leafTurn(i, 1, 1))).toEqual([BOOK.turned, 0, 0]);
+  expect(leafTurn(1, 1.5, 1)).toBeCloseTo(BOOK.turned / 2);
+  expect(leafTurn(0, 1, 0)).toBe(0);
+});
+
+test('a drag turns one page at most, and never past the first or last', () => {
+  expect(dragPages(1, 4, -150, 300)).toBeCloseTo(1.5);
+  expect(dragPages(1, 4, 150, 300)).toBeCloseTo(0.5);
+  expect(dragPages(1, 4, -900, 300)).toBe(2);
+  expect(dragPages(0, 4, 200, 300)).toBe(0);
+  expect(dragPages(3, 4, -200, 300)).toBe(3);
+});
+
+test('a finger beside the thin page edges still opens the pages', () => {
+  const turned = { ...rest, turn: -60 };
+  let edge = -120;
+  while (bookPartAt(dune, turned, edge, 0) !== 'pages') edge += 1;
+  let end = edge;
+  while (bookPartAt(dune, turned, end, 0) === 'pages') end += 1;
+  expect(partTapped(dune, turned, end + 6, 0)).toBe('pages');
+  expect(partTapped(dune, flat, 0, 0)).toBe('cover');
+});
+
+test('the inside of the open cover is lit as the side you see, not the one behind it', () => {
+  const open = coverPoints(dune, BOOK.open);
+  const pose = { ...flat, turn: 0 };
+  const at3 = (dune.cover.cols - 4) * (dune.cover.rows + 1) + 5;
+  const outside = shade(open, dune.cover, pose)[at3];
+  const inside = shade(open, dune.cover, pose, false)[at3];
+  expect(outside).toBeCloseTo(0.7, 1);
+  expect(inside).toBeGreaterThan(0.9);
 });

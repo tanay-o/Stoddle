@@ -2,29 +2,13 @@
 /**
  * Your copy as the book it is (1.2, F27): its front, spine, back and page edges, thicker with more
  * pages and more worn with its condition. It rests turned so the spine shows; a sideways drag turns
- * it and a tap opens it. The shape is `domain/book3d`, what covers it `bookSkin`, and every frame is
+ * it, a tap opens your copy's page, and a tap on the page edges opens the book. The shape is `domain/book3d`, what covers it `bookSkin`, and every frame is
  * drawn on the UI thread. Until it is ready, or if it can't be drawn, the flat cover (`children`)
  * stands in its place.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  BlendMode,
-  Canvas,
-  FilterMode,
-  MipmapMode,
-  Picture,
-  Skia,
-  TileMode,
-  VertexMode,
-  createPicture,
-} from '@shopify/react-native-skia';
-import type {
-  SkCanvas,
-  SkImage,
-  SkPaint,
-  SkPoint,
-} from '@shopify/react-native-skia';
+import { Canvas, Picture, createPicture } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   cancelAnimation,
@@ -36,21 +20,13 @@ import {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import {
-  BOOK,
-  blockPoints,
-  bookModel,
-  coverPoints,
-  drawOrder,
-  facing,
-  project,
-  shade,
-} from '../domain/book3d';
-import type { BookModel, Grid } from '../domain/book3d';
+import { BOOK, bookModel, drawOrder, partTapped } from '../domain/book3d';
+import type { BookPose } from '../domain/book3d';
 import type { CopyCondition } from '../domain/bookCopy';
+import { bookParts, drawBook } from './bookMesh';
+import type { BookParts } from './bookMesh';
 import { sizeOf } from './bookPhoto';
-import { SKIN_SCALE, makeSkin } from './bookSkin';
-import type { BookSkin } from './bookSkin';
+import { makeSkin } from './bookSkin';
 import { motionTiming } from './motion';
 import { book3dRoom } from './theme';
 
@@ -68,80 +44,23 @@ const SIDES = [
   { name: 'front', label: 'Turn to Front', shown: 'Front', turn: BOOK.rest },
 ];
 
-/** One part of the book, ready to draw: its grid, its picture and where each point is on it. */
-interface Mesh {
-  grid: Grid;
-  paint: SkPaint;
-  places: SkPoint[];
-}
-
-function mesh(
-  grid: Grid,
-  image: SkImage,
-  place: (column: number, row: number) => SkPoint,
-): Mesh {
-  const paint = Skia.Paint();
-  paint.setAntiAlias(true);
-  paint.setShader(
-    image.makeShaderOptions(
-      TileMode.Clamp,
-      TileMode.Clamp,
-      FilterMode.Linear,
-      MipmapMode.None,
-    ),
-  );
-  const places: SkPoint[] = [];
-  for (let i = 0; i <= grid.cols; i++)
-    for (let j = 0; j <= grid.rows; j++) places.push(place(i, j / grid.rows));
-  return { grid, paint, places };
-}
-
-/**
- * The book's parts with the shape they were made for. They are kept as one, because a photographed
- * spine changes how many points the pages have, and Skia refuses a picture made for another number.
- */
-function meshes(model: BookModel, skin: BookSkin) {
-  const { along, block, cover } = model;
-  return {
-    model,
-    outside: mesh(cover, skin.strip, (i, v) => ({
-      x: along[i] * SKIN_SCALE,
-      y: v * BOOK.height * SKIN_SCALE,
-    })),
-    inside: mesh(cover, skin.inside, (i, v) => ({
-      x: along[i],
-      y: v * BOOK.height,
-    })),
-    pages: mesh(block, skin.edges, i => ({ x: (i / block.cols) * 256, y: 2 })),
-  };
-}
-
-function drawMesh(
-  canvas: SkCanvas,
-  part: Mesh,
-  flat: number[],
-  index: number[],
-  light: number[],
-) {
+/** How the closed book lies on its canvas when turned by `turn` degrees. */
+const poseAt = (turn: number): BookPose => {
   'worklet';
-  if (index.length === 0) return;
-  const points: SkPoint[] = [];
-  const colours: Float32Array[] = [];
-  for (let k = 0; k < light.length; k++) {
-    points.push({ x: flat[k * 2], y: flat[k * 2 + 1] });
-    colours.push(Float32Array.of(light[k], light[k], light[k], 1));
-  }
-  canvas.drawVertices(
-    Skia.MakeVertices(
-      VertexMode.Triangles,
-      points,
-      part.places,
-      colours,
-      index,
-    ),
-    BlendMode.Modulate,
-    part.paint,
-  );
+  return {
+    turn,
+    tilt: (BOOK.tilt * Math.min(BOOK.rest, Math.abs(turn))) / BOOK.rest,
+    scale: 1,
+    x: WIDE / 2,
+    y: TALL / 2,
+  };
+};
+
+/** The book as it was when its pages were opened. */
+export interface OpenedFrom {
+  parts: BookParts;
+  /** Degrees, from -180 to 180. */
+  turn: number;
 }
 
 export function Book3D({
@@ -155,6 +74,8 @@ export function Book3D({
   seed,
   ready = true,
   onCover,
+  onPages,
+  away = false,
   hint,
   children,
 }: {
@@ -171,7 +92,11 @@ export function Book3D({
   seed: string;
   /** False while the cover flies into place, so nothing is painted under it. */
   ready?: boolean;
-  onCover: () => void;
+  onCover: (from: OpenedFrom) => void;
+  /** Its page edges were tapped: the book opens. */
+  onPages?: (from: OpenedFrom) => void;
+  /** Lifted off the page, while it is open over it. */
+  away?: boolean;
   hint?: string;
   /** The flat cover. */
   children: React.ReactNode;
@@ -181,7 +106,7 @@ export function Book3D({
     () => bookModel({ pages, spine: sizeOf(spine), condition, seed }),
     [pages, spine, condition, seed],
   );
-  const [parts, setParts] = useState<ReturnType<typeof meshes> | null>(null);
+  const [parts, setParts] = useState<BookParts | null>(null);
   const turn = useSharedValue(0);
   const dragFrom = useSharedValue(0);
   const [shown, setShown] = useState('Front');
@@ -190,7 +115,7 @@ export function Book3D({
     if (!ready) return;
     try {
       const skin = makeSkin(model, { front, spine, back, title, author, seed });
-      setParts(meshes(model, skin));
+      setParts(bookParts(model, skin));
     } catch (error) {
       console.warn('[book3d]', error);
       setParts(null);
@@ -208,41 +133,11 @@ export function Book3D({
   }, [drawn, turn, reduceMotion]);
 
   const picture = useDerivedValue(() => {
-    const pose = {
-      turn: turn.value,
-      tilt: (BOOK.tilt * Math.min(BOOK.rest, Math.abs(turn.value))) / BOOK.rest,
-      scale: 1,
-      x: WIDE / 2,
-      y: TALL / 2,
-    };
+    const pose = poseAt(turn.value);
     return createPicture(
       canvas => {
         'worklet';
-        if (!parts) return;
-        const { model: shape } = parts;
-        const cover = coverPoints(shape, 0);
-        const coverFlat = project(cover, pose);
-        const coverLight = shade(cover, shape.cover, pose);
-        for (const layer of drawOrder(0)) {
-          if (layer === 'pages') {
-            const block = blockPoints(shape);
-            const flat = project(block, pose);
-            drawMesh(
-              canvas,
-              parts.pages,
-              flat,
-              facing(flat, shape.block, true),
-              shade(block, shape.block, pose),
-            );
-          } else
-            drawMesh(
-              canvas,
-              parts[layer],
-              coverFlat,
-              facing(coverFlat, shape.cover, layer === 'outside'),
-              coverLight,
-            );
-        }
+        if (parts) drawBook(canvas, parts, pose, 0, drawOrder(0));
       },
       { width: WIDE, height: TALL },
     );
@@ -250,7 +145,17 @@ export function Book3D({
 
   if (!drawn) return <>{children}</>;
 
+  const asItLies = (at: number): OpenedFrom => ({
+    parts,
+    turn: ((((at + 180) % 360) + 360) % 360) - 180,
+  });
+  const openPages = (at: number) => onPages?.(asItLies(at));
+  const openCover = (at: number) => onCover(asItLies(at));
   const turnTo = (name: string) => {
+    if (name === 'pages') {
+      openPages(turn.value);
+      return;
+    }
     const side = SIDES.find(s => s.name === name);
     if (!side) return;
     setShown(side.shown);
@@ -276,8 +181,18 @@ export function Book3D({
           deceleration: 0.994,
         });
     });
-  const tap = Gesture.Tap().onEnd(() => {
-    scheduleOnRN(onCover);
+  const opens = onPages !== undefined;
+  const tap = Gesture.Tap().onEnd(event => {
+    const part = opens
+      ? partTapped(
+          parts.model,
+          poseAt(turn.value),
+          event.x + book3dRoom.x,
+          event.y + book3dRoom.y,
+        )
+      : 'cover';
+    if (part === 'pages') scheduleOnRN(openPages, turn.value);
+    else scheduleOnRN(openCover, turn.value);
   });
 
   return (
@@ -290,11 +205,17 @@ export function Book3D({
         accessibilityLabel={`${title}, cover`}
         accessibilityHint={hint}
         accessibilityValue={{ text: shown }}
-        accessibilityActions={SIDES.map(({ name, label }) => ({ name, label }))}
+        accessibilityActions={[
+          ...SIDES.map(({ name, label }) => ({ name, label })),
+          ...(opens ? [{ name: 'pages', label: 'Open the Pages' }] : []),
+        ]}
         onAccessibilityAction={event => turnTo(event.nativeEvent.actionName)}
-        onAccessibilityTap={onCover}
+        onAccessibilityTap={() => openCover(turn.value)}
       >
-        <Canvas style={styles.canvas} pointerEvents="none">
+        <Canvas
+          style={[styles.canvas, away && styles.away]}
+          pointerEvents="none"
+        >
           <Picture picture={picture} />
         </Canvas>
       </View>
@@ -304,6 +225,7 @@ export function Book3D({
 
 const styles = StyleSheet.create({
   place: { width: BOOK.width, height: BOOK.height },
+  away: { opacity: 0 },
   canvas: {
     position: 'absolute',
     left: -book3dRoom.x,

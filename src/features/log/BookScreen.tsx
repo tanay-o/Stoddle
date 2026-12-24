@@ -133,6 +133,8 @@ import { TiltCover } from './TiltCover';
 import { ShareWithCircleSheet } from './ShareWithCircleSheet';
 import type { ShareChoice, ShareTarget } from './ShareWithCircleSheet';
 import { useBookActions } from './useBookActions';
+import { useDialAway } from './useDialAway';
+import { useInsideCopy } from './useInsideCopy';
 
 type Props = NativeStackScreenProps<LogParams, 'Book'>;
 
@@ -289,6 +291,12 @@ export function BookScreen({ route, navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnToWorn]);
   const copy = useBookCopy(id);
+  const { copyOpen, onPages, inside } = useInsideCopy(
+    id,
+    copy,
+    rootRef,
+    coverRef,
+  );
   const consent = useLookupConsent();
   const window = useWindowDimensions();
   /** The cover shown on its own, full size, and where it grows from; null while it isn't. */
@@ -643,7 +651,7 @@ export function BookScreen({ route, navigation }: Props) {
   }
   // The full-size cover stands alone: the gems go while it shows.
   const gems: PageGem[] =
-    !book || leaving || display
+    !book || leaving || display || copyOpen
       ? []
       : [
           {
@@ -734,13 +742,8 @@ export function BookScreen({ route, navigation }: Props) {
   useDialPageGems(navigation, gems, rims);
   // Its Log reading and Lend are dial gems, which the dial marks itself (gems.log, gems.lend).
   useWalkthroughVisit('Book');
-  // The dial steps away while the cover shows full size, as in Chat.
-  useEffect(() => {
-    if (!display) return;
-    const tabs = navigation.getParent();
-    tabs?.setOptions({ tabBarStyle: { display: 'none' } });
-    return () => tabs?.setOptions({ tabBarStyle: undefined });
-  }, [display, navigation]);
+  // The dial steps away while the cover shows full size, or your copy is open.
+  useDialAway(navigation, display !== null || copyOpen);
 
   if (!book || !stats) return <View style={styles.root} />;
 
@@ -849,6 +852,8 @@ export function BookScreen({ route, navigation }: Props) {
             seed={book.id}
             ready={landed}
             onCover={() => openCover(copyFront)}
+            onPages={onPages}
+            away={copyOpen}
             hint={openHint}
           >
             {flat}
@@ -975,6 +980,12 @@ export function BookScreen({ route, navigation }: Props) {
                 binding={binding}
               />
             </View>
+
+            {copyShown ? (
+              <Text style={styles.note}>
+                Drag to turn it. Tap the pages to open it.
+              </Text>
+            ) : null}
 
             <BookLoans bookId={book.id} />
 
@@ -1122,6 +1133,7 @@ export function BookScreen({ route, navigation }: Props) {
           onClosed={() => setDisplay(null)}
         />
       ) : null}
+      {inside}
 
       {actions.sheets}
       {scanSheet}

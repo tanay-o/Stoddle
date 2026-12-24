@@ -145,6 +145,10 @@ jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => ({}) };
   return { makeSkin: () => ({ strip: image, inside: image, edges: image }) };
 });
+jest.mock('../../src/ui/bookPages', () => {
+  const paper = () => ({ makeShaderOptions: () => null });
+  return { paintPage: paper, paintBack: paper };
+});
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographCover: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
 }));
@@ -1288,6 +1292,24 @@ describe('your copy (1.2, F27)', () => {
     await act(async () => show(OTHER));
     expect(screen.queryByTestId('book-3d')).toBeNull();
     expect(screen.getByLabelText('Book r1, cover')).toBeTruthy();
+  });
+
+  test('its pages open over the book view, and Back closes them', async () => {
+    show(MINE);
+    await renderBook('r1');
+    expect(
+      screen.getByText('Drag to turn it. Tap the pages to open it.'),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent(
+        screen.getByLabelText('Book r1, cover'),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'pages' } },
+      );
+    });
+    expect(await screen.findByTestId('inside-copy')).toBeTruthy();
+    expect(screen.getByText('Where it came from')).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalledWith('Copy', expect.anything());
   });
 
   test('a book not marked as owned has neither', async () => {
