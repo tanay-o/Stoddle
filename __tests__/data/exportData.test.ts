@@ -140,6 +140,7 @@ async function filledPhone() {
     text: '',
     marks: [],
     stuck: [],
+    drawing: [],
     photo: 'data:image/jpeg;base64,PPPP',
     createdAt: 32,
     updatedAt: 33,

@@ -37,7 +37,9 @@ export function OwnPageEditor({
   const typed = useRef<Pick<OwnPage, 'text' | 'marks'> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const change = (to: Partial<Pick<OwnPage, 'text' | 'marks' | 'stuck'>>) =>
+  const change = (
+    to: Partial<Pick<OwnPage, 'text' | 'marks' | 'stuck' | 'drawing'>>,
+  ) =>
     useBookPages
       .getState()
       .change(page, to)
@@ -93,6 +95,7 @@ export function OwnPageEditor({
         note={note}
         onStuck={stick}
         onAdd={() => setAdding(true)}
+        onDraw={drawing => change({ drawing })}
         onChange={(text, marks) => {
           typed.current = { text, marks };
           setNote(null);

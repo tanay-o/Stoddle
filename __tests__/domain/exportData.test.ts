@@ -176,6 +176,7 @@ function input(over: Partial<ExportInput> = {}): ExportInput {
             at: 0.5,
           },
         ],
+        drawing: [],
         photo: null,
         createdAt: 7,
         updatedAt: 8,

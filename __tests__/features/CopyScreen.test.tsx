@@ -219,6 +219,7 @@ test('quotes, words and pages are counted with what friends left, and a tap open
           text: 'Hello',
           marks: [],
           stuck: [],
+          drawing: [],
           photo: null,
           createdAt: 1,
           updatedAt: 1,

@@ -25,6 +25,7 @@ import { PAGE_KINDS, readMarks, readStuck } from './bookPages';
 import type { OwnPage } from './bookPages';
 import { PICK_KINDS, pickKey } from './bookPicks';
 import type { BookPick } from './bookPicks';
+import { readDrawing } from './drawing';
 import type { BookDetails, EditionCover } from './bookLookup';
 import { parseOlWork } from './bookLookup';
 import { importKeyOf, isbnOfImport } from './importCsv';
@@ -632,6 +633,7 @@ function readPage(v: unknown): OwnPage {
     text,
     marks: readMarks(o.marks, text),
     stuck: readStuck(o.stuck),
+    drawing: readDrawing(o.drawing),
     photo: o.photo == null ? null : image(o.photo),
     createdAt: num(o.createdAt),
     updatedAt: num(o.updatedAt),

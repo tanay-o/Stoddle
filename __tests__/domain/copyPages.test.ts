@@ -113,6 +113,7 @@ test('your own pages are among the others by page, and change none of their pape
         at: 0,
       },
     ],
+    drawing: [],
     photo: null,
     createdAt: 1,
     updatedAt: 1,

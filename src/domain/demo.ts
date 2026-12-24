@@ -6,6 +6,7 @@
  * what there is and where.
  */
 import type { TextMark } from './bookPages';
+import type { Stroke } from './drawing';
 import type { FriendState } from './friends';
 import type { FinishAnswers } from './library';
 import type { Loan } from './loans';
@@ -203,12 +204,55 @@ export interface DemoPage {
   text: string;
   marks: TextMark[];
   stuck: Stuck[];
+  drawing: Stroke[];
 }
+
+/** A train and the stop it missed, under the words of the demo's written page. */
+const DOODLE: Stroke[] = [
+  {
+    tool: 'highlighter',
+    colour: 'yellow',
+    points: [22, 178, 92, 178],
+  },
+  {
+    tool: 'pen',
+    colour: 'blue',
+    points: [24, 150, 80, 150, 88, 158, 90, 170, 24, 170, 24, 150],
+  },
+  {
+    tool: 'pen',
+    colour: 'blue',
+    points: [31, 155, 42, 155, 42, 162, 31, 162, 31, 155],
+  },
+  {
+    tool: 'pen',
+    colour: 'blue',
+    points: [48, 155, 59, 155, 59, 162, 48, 162, 48, 155],
+  },
+  {
+    tool: 'pen',
+    colour: 'blue',
+    points: [65, 155, 76, 155, 76, 162, 65, 162, 65, 155],
+  },
+  {
+    tool: 'pen',
+    colour: 'black',
+    points: [36, 170, 33, 173, 36, 176, 39, 173, 36, 170],
+  },
+  {
+    tool: 'pen',
+    colour: 'black',
+    points: [76, 170, 73, 173, 76, 176, 79, 173, 76, 170],
+  },
+  { tool: 'pen', colour: 'red', points: [100, 174, 100, 144] },
+  { tool: 'pen', colour: 'red', points: [100, 144, 116, 149, 100, 154] },
+];
 
 /** A page of each kind, with every highlighter and everything that can be stuck on. */
 export function demoPages(): DemoPage[] {
   return [
     {
+      drawing: [],
       page: 5,
       kind: 'printed',
       text: OPENING,
@@ -234,6 +278,17 @@ export function demoPages(): DemoPage[] {
       ],
     },
     {
+      // Round the line worth finding again.
+      drawing: [
+        {
+          tool: 'pen',
+          colour: 'red',
+          points: [
+            20, 176, 60, 170, 120, 170, 156, 178, 150, 192, 90, 198, 30, 194,
+            18, 184, 24, 174,
+          ],
+        },
+      ],
       page: DEMO_PHOTO.page,
       kind: 'photo',
       text: '',
@@ -248,6 +303,7 @@ export function demoPages(): DemoPage[] {
       ],
     },
     {
+      drawing: DOODLE,
       page: 280,
       kind: 'written',
       text: WRITTEN,

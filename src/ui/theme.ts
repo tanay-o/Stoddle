@@ -5,6 +5,7 @@ import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 
 import type { BindingName } from '../domain/bindings';
 import type { Highlighter } from '../domain/bookPages';
+import type { PenColour } from '../domain/drawing';
 import type { ThemeName } from '../domain/look';
 
 /**
@@ -841,6 +842,13 @@ export const highlighters = {
   blue: '#8FBCE6',
   green: '#A5CF8E',
 } as const satisfies Record<Highlighter, string>;
+/** The pens a reader draws with on a page (1.2): the same in every theme, as the paper is. */
+export const pens = {
+  blue: '#23395B',
+  black: '#2B2420',
+  red: '#A8392E',
+  green: '#3B6430',
+} as const satisfies Record<PenColour, string>;
 /** The fonts on a copy's own pages (1.2), by their files' names. The second stands in for Hindi. */
 export const pageFonts = {
   printed: { family: 'EBGaramond-Italic', hindi: 'TiroDevaHindi-Italic' },

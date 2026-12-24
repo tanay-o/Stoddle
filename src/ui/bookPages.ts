@@ -30,6 +30,7 @@ import type { CopyPage } from '../domain/copyPages';
 import { STUCK_SIZE, lies } from '../domain/stuck';
 import type { Stuck } from '../domain/stuck';
 import { pageTypefaces } from './pageTypefaces';
+import { drawDrawing } from './pageDrawing';
 import { decoded, painted } from './painted';
 import { drawStationery } from './stationeryScene';
 import { stationeryLook } from './stationerySkin';
@@ -287,6 +288,13 @@ export function paintPage(page: CopyPage, seed: string): SkImage {
             LEAF.width,
           ).paint(canvas, 0, LEAF.height - 28);
         paintOwn(canvas, own);
+        // On the paper only: a pen stops at its edge.
+        canvas.clipRect(
+          Skia.XYWHRect(0, 0, LEAF.width, LEAF.height),
+          ClipOp.Intersect,
+          true,
+        );
+        drawDrawing(canvas, own.drawing);
         canvas.restore();
         drawStuck(canvas, own.stuck);
       },

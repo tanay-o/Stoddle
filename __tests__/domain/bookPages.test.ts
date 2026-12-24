@@ -19,6 +19,7 @@ const page = (id: string, n: number, createdAt: number): OwnPage => ({
   text: '',
   marks: [],
   stuck: [],
+  drawing: [],
   photo: null,
   createdAt,
   updatedAt: createdAt,

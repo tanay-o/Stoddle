@@ -142,16 +142,20 @@ function leftBy({ name, extras }: ReaderLeft): Draft[] {
 }
 
 /** What a screen reader says is on it: its words, then what is stuck on. */
-function ownSpoken({ kind, text, stuck }: OwnPage): string {
+function ownSpoken({ kind, text, stuck, drawing }: OwnPage): string {
   const words =
-    kind === 'photo' ? 'A photo of the page' : text.trim() || 'Nothing on it';
+    kind === 'photo'
+      ? 'A photo of the page'
+      : text.trim() || (drawing.length > 0 ? 'A drawing' : 'Nothing on it');
+  const drawn =
+    drawing.length > 0 && (kind === 'photo' || text.trim()) ? 'Drawn on' : '';
   const things =
     stuck.length === 1
       ? 'One thing stuck on'
       : stuck.length > 1
       ? `${stuck.length} things stuck on`
       : '';
-  return [words, things].filter(Boolean).join('. ');
+  return [words, drawn, things].filter(Boolean).join('. ');
 }
 
 const ownPage = (own: OwnPage): CopyPage => ({

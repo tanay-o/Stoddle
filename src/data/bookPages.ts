@@ -10,6 +10,7 @@ import {
   readStuck,
 } from '../domain/bookPages';
 import type { OwnPage } from '../domain/bookPages';
+import { readDrawing } from '../domain/drawing';
 import { clearPick } from './library';
 import type { Db, Row } from './schema';
 
@@ -23,6 +24,7 @@ function toPage(row: Row): OwnPage {
     text,
     marks: readMarks(row.marks, text),
     stuck: readStuck(row.stuck),
+    drawing: readDrawing(row.drawing),
     photo: row.photo == null ? null : String(row.photo),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
@@ -83,8 +85,8 @@ export async function putPage(db: Db, page: OwnPage): Promise<void> {
   await clearPick(db, page.bookId);
   await db.execute(
     `INSERT OR REPLACE INTO book_pages
-       (id, book_id, page, kind, text, marks, stuck, photo, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, book_id, page, kind, text, marks, stuck, drawing, photo, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       page.id,
       page.bookId,
@@ -93,6 +95,7 @@ export async function putPage(db: Db, page: OwnPage): Promise<void> {
       page.text,
       JSON.stringify(page.marks),
       JSON.stringify(page.stuck),
+      JSON.stringify(page.drawing),
       page.photo,
       page.createdAt,
       page.updatedAt,
@@ -100,16 +103,26 @@ export async function putPage(db: Db, page: OwnPage): Promise<void> {
   );
 }
 
+/** What the reader can change on a page. */
+export type Changeable = 'text' | 'marks' | 'stuck' | 'drawing';
+
 /** What was changed on a page. Its photo, which can be large, isn't written again. */
 export async function changePage(
   db: Db,
   id: string,
-  { text, marks, stuck }: Pick<OwnPage, 'text' | 'marks' | 'stuck'>,
+  { text, marks, stuck, drawing }: Pick<OwnPage, Changeable>,
   now: number,
 ): Promise<void> {
   await db.execute(
-    'UPDATE book_pages SET text = ?, marks = ?, stuck = ?, updated_at = ? WHERE id = ?',
-    [text, JSON.stringify(marks), JSON.stringify(stuck), now, id],
+    'UPDATE book_pages SET text = ?, marks = ?, stuck = ?, drawing = ?, updated_at = ? WHERE id = ?',
+    [
+      text,
+      JSON.stringify(marks),
+      JSON.stringify(stuck),
+      JSON.stringify(drawing),
+      now,
+      id,
+    ],
   );
 }
 

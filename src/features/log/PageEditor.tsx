@@ -15,11 +15,14 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Canvas, Image } from '@shopify/react-native-skia';
+import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LEAF } from '../../domain/book3d';
 import { photoPlace } from '../../domain/bookPages';
 import type { OwnPage, TextMark } from '../../domain/bookPages';
+import { rubbedOut, withStroke } from '../../domain/drawing';
+import type { Stroke } from '../../domain/drawing';
 import type { Stuck } from '../../domain/stuck';
 import { BackButton } from '../../ui/BackButton';
 import {
@@ -34,6 +37,7 @@ import { sizeOf } from '../../ui/bookPhoto';
 import { PlusIcon, RedoIcon, UndoIcon } from '../../ui/icons';
 import { PageField } from '../../ui/PageField';
 import type { FieldState, PageFieldHandle } from '../../ui/PageField';
+import { SegmentedControl } from '../../ui/SegmentedControl';
 import {
   bookPaper,
   pageFonts,
@@ -42,6 +46,8 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
+import { DrawHere, Drawing } from './DrawOnPage';
+import { DrawTools, FIRST_HELD, inkOf } from './DrawTools';
 import { StuckOnPage } from './StuckOnPage';
 
 /** How much of the screen's width the page takes: the rest is for what sticks out of it. */
@@ -54,6 +60,9 @@ const SMALLEST = 9;
 /** The page number's size, as the book paints it. */
 const NUMBER_SIZE = 13;
 
+/** How many changes to a drawing can be undone. */
+const UNDOS = 50;
+
 const ACTIONS = [
   { id: 'quote', title: 'Keep quote' },
   { id: 'word', title: 'Keep word' },
@@ -64,6 +73,7 @@ export function PageEditor({
   note,
   onStuck,
   onAdd,
+  onDraw,
   onChange,
   onAction,
   onDone,
@@ -75,6 +85,8 @@ export function PageEditor({
   onStuck: (stuck: Stuck[]) => void;
   /** Opens the things to stick on it. */
   onAdd: () => void;
+  /** What is drawn on it, after each stroke. */
+  onDraw: (drawing: Stroke[]) => void;
   onChange: (text: string, marks: TextMark[]) => void;
   onAction: (id: (typeof ACTIONS)[number]['id'], words: string) => void;
   onDone: () => void;
@@ -105,6 +117,46 @@ export function PageEditor({
   useEffect(() => {
     if (empty) field.current?.focus();
   }, [empty]);
+
+  const [drawing, setDrawing] = useState(false);
+  const [held, setHeld] = useState(FIRST_HELD);
+  const [full, setFull] = useState(false);
+  const ink = useMemo(() => inkOf(held), [held]);
+  const live = useSharedValue<number[]>([]);
+  /** The drawing as it was before each change, and those undone. */
+  const [before, setBefore] = useState<Stroke[][]>([]);
+  const [undone, setUndone] = useState<Stroke[][]>([]);
+  // The eraser can answer several times before the page is drawn again.
+  const strokes = useRef(page.drawing);
+  strokes.current = page.drawing;
+  function draw(next: Stroke[]) {
+    strokes.current = next;
+    onDraw(next);
+  }
+  function drawn(points: number[]) {
+    const now = strokes.current;
+    const next = ink ? withStroke(now, ink, points) : rubbedOut(now, points);
+    setFull(next === null);
+    if (!next) {
+      live.value = [];
+      return;
+    }
+    if (next.length === now.length) return;
+    setBefore(all => [...all, now].slice(-UNDOS));
+    setUndone([]);
+    draw(next);
+  }
+  function step(back: boolean) {
+    const [from, to] = back ? [setBefore, setUndone] : [setUndone, setBefore];
+    const next = (back ? before : undone).at(-1);
+    if (!next) return;
+    const now = strokes.current;
+    from(all => all.slice(0, -1));
+    to(all => [...all, now]);
+    setFull(false);
+    draw(next);
+  }
+  const words = page.kind !== 'photo';
 
   const doneNow = useRef(onDone);
   doneNow.current = onDone;
@@ -142,15 +194,15 @@ export function PageEditor({
         />
         <Step
           label="Undo"
-          hidden={page.kind === 'photo'}
-          disabled={!state?.canUndo}
-          onPress={() => field.current?.undo()}
+          hidden={!words && !drawing}
+          disabled={drawing ? before.length === 0 : !state?.canUndo}
+          onPress={() => (drawing ? step(true) : field.current?.undo())}
         />
         <Step
           label="Redo"
-          hidden={page.kind === 'photo'}
-          disabled={!state?.canRedo}
-          onPress={() => field.current?.redo()}
+          hidden={!words && !drawing}
+          disabled={drawing ? undone.length === 0 : !state?.canRedo}
+          onPress={() => (drawing ? step(false) : field.current?.redo())}
         />
       </View>
       <View style={[styles.page, { width: wide, height: tall }]}>
@@ -213,11 +265,35 @@ export function PageEditor({
             {page.page}
           </Text>
         )}
+        <Drawing strokes={page.drawing} tool={ink} live={live} scale={scale} />
         <StuckOnPage stuck={page.stuck} scale={scale} onChange={onStuck} />
+        {drawing ? (
+          <DrawHere
+            page={page.page}
+            live={live}
+            scale={scale}
+            erasing={ink === null}
+            onDrawn={drawn}
+          />
+        ) : null}
       </View>
-      {note ? (
+      <View style={styles.modes}>
+        <SegmentedControl
+          options={[
+            { value: 'words', label: words ? 'Write' : 'Move' },
+            { value: 'draw', label: 'Draw' },
+          ]}
+          value={drawing ? 'draw' : 'words'}
+          onChange={mode => {
+            if (mode === 'draw') field.current?.blur();
+            setDrawing(mode === 'draw');
+          }}
+        />
+      </View>
+      {drawing ? <DrawTools held={held} onHold={setHeld} /> : null}
+      {note || full ? (
         <Text style={styles.note} accessibilityLiveRegion="polite">
-          {note}
+          {full ? 'This page is full. Rub something out first.' : note}
         </Text>
       ) : null}
     </View>
@@ -287,6 +363,12 @@ const useStyles = makeStyles((colors, type) => ({
     textAlign: 'center',
     marginTop: spacing.lg,
     paddingHorizontal: spacing.lg,
+  },
+  modes: {
+    alignSelf: 'center',
+    width: 180,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
   },
   number: {
     position: 'absolute',

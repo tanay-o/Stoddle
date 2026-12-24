@@ -146,6 +146,7 @@ export async function paintDemoPictures(): Promise<DemoPictures> {
         text: DEMO_PHOTO.text,
         marks: [],
         stuck: [],
+        drawing: [],
         photo: null,
         createdAt: 0,
         updatedAt: 0,

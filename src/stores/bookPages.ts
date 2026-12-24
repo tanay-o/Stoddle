@@ -14,7 +14,7 @@ import {
   putPage,
   stuckByBook,
 } from '../data/bookPages';
-import type { PageStuck } from '../data/bookPages';
+import type { Changeable, PageStuck } from '../data/bookPages';
 import { LONGEST_TEXT, inBookOrder } from '../domain/bookPages';
 import type { OwnPage } from '../domain/bookPages';
 import { services } from './services';
@@ -22,7 +22,7 @@ import { services } from './services';
 const db = () => services().db;
 
 export type NewPage = Pick<OwnPage, 'page' | 'kind'> &
-  Partial<Pick<OwnPage, 'text' | 'marks' | 'stuck' | 'photo'>>;
+  Partial<Pick<OwnPage, Changeable | 'photo'>>;
 
 interface BookPagesState {
   /** The pages read so far, by book id, each book's in its order. */
@@ -34,10 +34,7 @@ interface BookPagesState {
   /** Adds a page and returns it. */
   add(bookId: string, page: NewPage): Promise<OwnPage>;
   /** Keeps what was changed on a page. It shows at once, and is saved after. */
-  change(
-    page: OwnPage,
-    to: Partial<Pick<OwnPage, 'text' | 'marks' | 'stuck'>>,
-  ): Promise<void>;
+  change(page: OwnPage, to: Partial<Pick<OwnPage, Changeable>>): Promise<void>;
   remove(page: OwnPage): Promise<void>;
   /** Puts a removed page back as it was. */
   putBack(page: OwnPage): Promise<void>;
@@ -87,6 +84,7 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
         text: (page.text ?? '').slice(0, LONGEST_TEXT),
         marks: page.marks ?? [],
         stuck: page.stuck ?? [],
+        drawing: page.drawing ?? [],
         photo: page.photo ?? null,
         createdAt: now,
         updatedAt: now,

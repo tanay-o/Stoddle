@@ -157,6 +157,7 @@ async function fill(db: Db, id: string, n: number): Promise<void> {
     text: `page ${id}`,
     marks: [],
     stuck: [],
+    drawing: [],
     photo: null,
     createdAt: n,
     updatedAt: n,

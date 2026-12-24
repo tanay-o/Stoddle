@@ -5,6 +5,7 @@
  * on it. They stay on this phone.
  */
 import { LEAF } from './book3d';
+import type { Stroke } from './drawing';
 import { NOTE_SHAPES, STATIONERY_COLOURS } from './stationery';
 import type { ColourId, NoteShape, Stationery } from './stationery';
 import { movedTo } from './stuck';
@@ -34,6 +35,8 @@ export interface OwnPage {
   text: string;
   marks: TextMark[];
   stuck: Stuck[];
+  /** What is drawn on it, the first stroke lowest. */
+  drawing: Stroke[];
   /** Only for a photo: a `data:` URI. */
   photo: string | null;
   createdAt: number;
