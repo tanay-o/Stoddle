@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { readDrawing } from '../../src/domain/drawing';
+import {
+  readFileName,
+  readInside,
+  readLentPage,
+} from '../../src/domain/loanFiles';
 import {
   DEMO_ADDS,
   DEMO_BORROWED,
@@ -16,6 +22,8 @@ import {
   demoNextBook,
   demoNotifications,
   demoOtherSessions,
+  DEMO_LEFT_PAGE,
+  demoLoanFiles,
   demoPages,
   demoPeople,
   demoSessions,
@@ -83,7 +91,11 @@ test('its pages are of every kind, with every highlighter and thing to stick on,
   expect(new Set(pages.flatMap(p => p.stuck.map(s => s.item.kind)))).toEqual(
     new Set(['note', 'tab', 'strip']),
   );
-  for (const { page, text, marks, stuck } of pages) {
+  for (const { page, text, marks, stuck, drawing } of [
+    ...pages,
+    DEMO_LEFT_PAGE,
+  ]) {
+    expect(readDrawing(drawing)).toEqual(drawing);
     expect(pageFits(page, DEMO_SHOWCASE.totalPages)).toBe(true);
     // Nothing is moved or dropped when it is read back.
     expect(readMarks(marks, text)).toEqual(marks);
@@ -274,4 +286,21 @@ test('the guide names every book and circle the demo adds', () => {
   ])
     expect(said).toContain(name);
   expect(DEMO_ADDS).toContain('seven messages');
+});
+
+test('what goes with its loans can be read, and belongs to a loan', () => {
+  const ids = {
+    showcase: 'a',
+    finished: 'b',
+    stopped: 'c',
+    waiting: 'd',
+    borrowed: 'e',
+  };
+  const loans = demoLoans(NOW, ids).map(l => l.id);
+  for (const { loanId, name, kind, body } of demoLoanFiles()) {
+    expect(loans).toContain(loanId);
+    expect(readFileName(name)).toMatchObject({ loanId, kind });
+    if (body && kind === 'page') expect(readLentPage(body)).not.toBeNull();
+    if (body && kind === 'inside') expect(readInside(body)).not.toBeNull();
+  }
 });

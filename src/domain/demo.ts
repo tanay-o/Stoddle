@@ -9,6 +9,8 @@ import type { TextMark } from './bookPages';
 import type { Stroke } from './drawing';
 import type { FriendState } from './friends';
 import type { FinishAnswers } from './library';
+import { fileNameOf } from './loanFiles';
+import type { LentInside, LentPage, LoanFile, LoanFileKind } from './loanFiles';
 import type { Loan } from './loans';
 import type { NotifyTarget, Post } from './notify';
 import type { Scheduled } from './reminders';
@@ -666,6 +668,9 @@ export function demoLoans(now: number, ids: DemoBookIds): Loan[] {
         ],
         notes: ['Read the letters aloud.'],
       },
+      // So lending it again offers What earlier readers left.
+      pass: { later: true, name: true },
+      peerFiles: true,
       createdAt: ago(120),
       closedAt: ago(60),
     }),
@@ -698,6 +703,7 @@ export function demoLoans(now: number, ids: DemoBookIds): Loan[] {
         lastReadAt: ago(2),
       },
       progressAt: ago(2),
+      peerFiles: true,
       createdAt: ago(10),
     }),
     loan(
@@ -727,8 +733,126 @@ export function demoLoans(now: number, ids: DemoBookIds): Loan[] {
       'borrower',
       [DEMO_JONAH, 'Jonah'],
       DEMO_BORROWED,
-      { state: 'active', returnBy: now + 30 * DAY_MS, createdAt: ago(10) },
+      {
+        state: 'active',
+        peerFiles: true,
+        returnBy: now + 30 * DAY_MS,
+        createdAt: ago(10),
+      },
     ),
+  ];
+}
+
+/** The page Jonah left in Pride and Prejudice when it came back. */
+export const DEMO_LEFT_PAGE: DemoPage = {
+  page: 58,
+  kind: 'written',
+  text: 'I laughed at this one on the bus. You will too.',
+  marks: [],
+  stuck: [],
+  drawing: [
+    {
+      tool: 'pen',
+      colour: 'green',
+      points: [30, 150, 50, 166, 80, 166, 100, 150],
+    },
+    { tool: 'pen', colour: 'green', points: [48, 132, 48.5, 132] },
+    { tool: 'pen', colour: 'green', points: [82, 132, 82.5, 132] },
+  ],
+};
+
+const demoLentPage = (
+  id: string,
+  page: number,
+  text: string,
+  earlier: LentPage['earlier'],
+): string =>
+  JSON.stringify({
+    id,
+    page,
+    kind: 'written',
+    text,
+    marks: [],
+    stuck: [
+      {
+        id: `${id}-tab`,
+        item: { kind: 'tab', colour: 'normal-Blue' },
+        side: 'right',
+        at: 0.3,
+      },
+    ],
+    drawing: [],
+    photo: null,
+    earlier,
+  } satisfies LentPage);
+
+/** What went with the loan to Wren, and what came with the one from Jonah. Nothing is sent. */
+export function demoLoanFiles(): LoanFile[] {
+  const file = (
+    loan: 'lent' | 'borrowed',
+    kind: LoanFileKind,
+    rest: Pick<LoanFile, 'label' | 'body' | 'done' | 'place'>,
+    pageId?: string,
+  ): LoanFile => {
+    const loanId = `demo-loan-${loan}`;
+    return {
+      loanId,
+      name: fileNameOf(loanId, kind, pageId),
+      way: loan === 'lent' ? 'out' : 'in',
+      kind,
+      ...rest,
+    };
+  };
+  const page = (
+    id: string,
+    text: string,
+    at: number,
+    earlier: LentPage['earlier'],
+  ) =>
+    file(
+      'borrowed',
+      'page',
+      {
+        label: '',
+        done: true,
+        place: 5,
+        body: demoLentPage(id, at, text, earlier),
+      },
+      id,
+    );
+  return [
+    file('lent', 'front', {
+      label: 'The cover',
+      body: '',
+      done: true,
+      place: 0,
+    }),
+    file('lent', 'inside', { label: 'Quotes', body: '', done: true, place: 3 }),
+    file(
+      'lent',
+      'page',
+      {
+        label: 'Page 42',
+        body: demoLentPage('d1', 42, 'Start here if you get lost.', null),
+        done: false,
+        place: 5,
+      },
+      'd1',
+    ),
+    file('borrowed', 'inside', {
+      label: '',
+      done: true,
+      place: 3,
+      body: JSON.stringify({
+        condition: 'read',
+        quotes: [],
+        words: [
+          { word: 'dignity', meaning: 'calm, whatever happens', page: 33 },
+        ],
+      } satisfies LentInside),
+    }),
+    page('d2', 'Read this part slowly.', 60, null),
+    page('d3', 'I cried here. No shame in it.', 201, { name: null }),
   ];
 }
 
@@ -752,7 +876,12 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'Inside it',
         subtitle:
-          'A scanned page, a photo of one and a handwritten one, with highlights, a sticky note, tabs and a strip, among what Jonah left. Tap + to add your own.',
+          'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own.',
+      },
+      {
+        title: 'Your copy',
+        subtitle:
+          'Tap the 3D book. Tap Quotes or Words to pick which are pages in it, and the pencil for its photos.',
       },
       {
         title: 'The same book twice',
@@ -781,6 +910,11 @@ export const DEMO_GUIDE: readonly {
         title: 'Every step of a loan',
         subtitle:
           'Ulysses is with Wren, Circe is on its way back, Frankenstein is offered to Marlow, and The Remains of the Day is borrowed from Jonah. Wren offers you a book too.',
+      },
+      {
+        title: 'What goes with a book',
+        subtitle:
+          'Ulysses shows what has reached Wren. Open Jonah’s copy to see what came with it. Lend Pride and Prejudice to pick pages, quotes and words to send.',
       },
     ],
   },

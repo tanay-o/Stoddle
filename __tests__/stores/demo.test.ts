@@ -28,7 +28,7 @@ import { OLD_DEMO_BOOKS, OLD_DEMO_CAME_FROM } from '../../src/domain/oldDemo';
 import { NO_NOTES } from '../../src/domain/sessionNotes';
 import { useBookPages } from '../../src/stores/bookPages';
 import { useCelebrate } from '../../src/stores/celebrate';
-import { pagesOfBook } from '../../src/data/bookPages';
+import { pagesOfBook, putPage } from '../../src/data/bookPages';
 import { doubledBooks } from '../../src/domain/circleBooks';
 import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
@@ -162,6 +162,7 @@ test('the first book has reading, a page moved back, quotes, words and a story t
   expect((await pagesOfBook(db, id)).map(p => [p.page, p.kind])).toEqual([
     [5, 'printed'],
     [8, 'photo'],
+    [58, 'written'],
     [280, 'written'],
   ]);
   expect(pride().olWork).toBe(
@@ -179,6 +180,7 @@ test('without its pictures the rest of the demo is still added', async () => {
   expect((await getCopy(db, pride().id))?.spine).toBeNull();
   expect((await pagesOfBook(db, pride().id)).map(p => p.kind)).toEqual([
     'printed',
+    'written',
     'written',
   ]);
   await removeDemo();
@@ -240,6 +242,16 @@ test('few messages, some unread, and people for every filter', async () => {
   const jonah = (await listFriends(db)).find(f => f.address === 'demo1jonah')!;
   expect(friendState(jonah, Date.now())).toBe('lapsed');
   expect(await listBlocked(db)).toEqual(['demo1nearby7k2q']);
+});
+
+test('what went with its loans is there, with a page a friend left and two picks', async () => {
+  await addDemo();
+  const count = async (sql: string) =>
+    Number((await db.execute(`SELECT COUNT(*) AS n FROM ${sql}`)).rows[0]?.n);
+  expect(await count("loan_files WHERE way = 'in'")).toBe(3);
+  expect(await count("loan_files WHERE way = 'out' AND done = 0")).toBe(1);
+  expect(await count('book_pages WHERE left_loan IS NOT NULL')).toBe(1);
+  expect(await count('book_picks')).toBe(2);
 });
 
 test('it lends and borrows', async () => {
@@ -479,6 +491,22 @@ describe('removing it', () => {
         (await db.execute(`SELECT * FROM ${table}`)).rows,
       ]).toEqual([table, []]);
     expect(useQuotes.getState().quotes).toEqual([]);
+  });
+
+  test('a demo page you drew on is yours, and stays', async () => {
+    await add();
+    const page = (await pagesOfBook(db, pride().id)).find(p => p.page === 280)!;
+    await putPage(db, {
+      ...page,
+      drawing: [
+        ...page.drawing,
+        { tool: 'pen', colour: 'red', points: [10, 10, 40, 40] },
+      ],
+    });
+    await removeDemo();
+    expect((await pagesOfBook(db, page.bookId)).map(p => p.id)).toEqual([
+      page.id,
+    ]);
   });
 
   test('a demo book you read keeps your reading, without the made-up part', async () => {

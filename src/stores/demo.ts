@@ -34,6 +34,8 @@ import {
   putSession,
   updateBook,
 } from '../data/library';
+import { putPick } from '../data/bookPicks';
+import { putFile } from '../data/loanFiles';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
 import { deleteQuote, listQuotes, saveQuote } from '../data/quotes';
@@ -59,6 +61,8 @@ import {
   DEMO_WORDS,
   demoCircles,
   demoFriends,
+  DEMO_LEFT_PAGE,
+  demoLoanFiles,
   demoLoans,
   demoMeetup,
   demoMessages,
@@ -255,7 +259,17 @@ const wordPrint = (w: {
 const quotePrint = (q: { text: string; page: number | null }) =>
   mark(JSON.stringify([q.text, q.page]));
 const pagePrint = (p: OwnPage) =>
-  mark(JSON.stringify([p.page, p.kind, p.text, p.marks, p.stuck, p.photo]));
+  mark(
+    JSON.stringify([
+      p.page,
+      p.kind,
+      p.text,
+      p.marks,
+      p.stuck,
+      p.photo,
+      p.drawing,
+    ]),
+  );
 
 const leftOf = (b: LibraryBook): BookLeft => ({
   title: b.title,
@@ -474,20 +488,38 @@ async function makeBooks(
       ],
       'timer',
     );
-    for (const quote of DEMO_QUOTES)
+    for (const quote of DEMO_QUOTES) {
+      const id = newId();
+      if (quote === DEMO_QUOTES[0])
+        await putPick(db, {
+          bookId: showcase,
+          kind: 'quote',
+          ref: id,
+          createdAt: now,
+        });
       await saveQuote(db, {
-        id: newId(),
+        id,
         bookId: showcase,
         ...quote,
         createdAt: now,
       });
-    for (const word of DEMO_WORDS)
+    }
+    for (const word of DEMO_WORDS) {
+      const id = newId();
+      if (word === DEMO_WORDS[0])
+        await putPick(db, {
+          bookId: showcase,
+          kind: 'word',
+          ref: id,
+          createdAt: now,
+        });
       await saveWord(db, {
-        id: newId(),
+        id,
         bookId: showcase,
         ...word,
         createdAt: now,
       });
+    }
     if (art) await putCover(db, showcase, art.front);
     await putCopy(db, {
       bookId: showcase,
@@ -508,6 +540,15 @@ async function makeBooks(
           createdAt: now,
           updatedAt: now,
         });
+    await putPage(db, {
+      ...DEMO_LEFT_PAGE,
+      id: newId(),
+      bookId: showcase,
+      photo: null,
+      leftBy: { name: 'Jonah', loanId: 'demo-loan-back' },
+      createdAt: now,
+      updatedAt: now,
+    });
 
     const finished = await put(
       DEMO_FINISHED,
@@ -568,6 +609,7 @@ async function makeLoans(now: number, ids: DemoBookIds): Promise<void> {
   const profileId = useProfiles.getState().profiles[0]?.id ?? '';
   for (const loan of demoLoans(now, ids))
     await upsertLoan(db, { ...loan, profileId });
+  for (const file of demoLoanFiles()) await putFile(db, file);
   await useLoans.getState().load();
 }
 
@@ -1134,6 +1176,7 @@ async function removeDemoPeople(): Promise<void> {
       DEMO_PEOPLE,
     ]);
   await db.execute("DELETE FROM loans WHERE id GLOB 'demo-loan-*'");
+  await db.execute("DELETE FROM loan_files WHERE loan_id GLOB 'demo-loan-*'");
 }
 
 async function refreshAll(): Promise<void> {
