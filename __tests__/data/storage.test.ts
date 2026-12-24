@@ -16,8 +16,12 @@ test('a cover kept twice, as a book’s own and as an unlock, counts once', asyn
   await db.execute(
     "INSERT INTO cover_unlocks (book_id, cover_id, tier, read_number, unlocked_at, image) VALUES ('b1', NULL, NULL, 1, 0, 'data:a'), ('b1', 2, NULL, 1, 0, 'data:b')",
   );
+  // Your copy (1.2): the same front again counts once, its spine is one more.
+  await db.execute(
+    "INSERT INTO book_copies (book_id, front, spine, updated_at) VALUES ('b1', 'data:a', 'data:s', 0)",
+  );
   await db.execute("INSERT INTO rooms (id, name, joined_at, last_read) VALUES ('r', 'R', 0, 0)");
   const summary = await storageSummary(db);
-  expect(summary.covers).toBe(2);
+  expect(summary.covers).toBe(3);
   expect(summary.circles).toBe(1);
 });

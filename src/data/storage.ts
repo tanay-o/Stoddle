@@ -45,7 +45,10 @@ export async function storageSummary(db: Db): Promise<StorageSummary> {
       `SELECT COUNT(*) FROM (SELECT image FROM book_covers
            UNION SELECT image FROM cover_unlocks
            UNION SELECT image FROM circle_covers
-           UNION SELECT image FROM edition_images WHERE image IS NOT NULL)`,
+           UNION SELECT image FROM edition_images WHERE image IS NOT NULL
+           UNION SELECT front FROM book_copies WHERE front IS NOT NULL
+           UNION SELECT spine FROM book_copies WHERE spine IS NOT NULL
+           UNION SELECT back FROM book_copies WHERE back IS NOT NULL)`,
     ),
     rowsIn(db, 'messages'),
     rowsIn(db, 'rooms'),

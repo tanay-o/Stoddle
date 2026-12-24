@@ -9,7 +9,9 @@ import { NO_NOTES, isFeeling } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
 import type { MergePlan } from '../domain/mergeBooks';
 import type { Session } from '../domain/types';
+import { fillCopy } from '../domain/bookCopy';
 import { addBloom } from './bloom';
+import { getCopy, noteCopyFront, putCopy } from './bookCopies';
 import type { Db, Row } from './schema';
 import { keepCover } from './unlocks';
 
@@ -210,6 +212,7 @@ export async function setOwned(
     owned ? 1 : 0,
     id,
   ]);
+  await noteCopyFront(db, id);
 }
 
 /**
@@ -329,6 +332,7 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
     'book_words',
     'book_quotes',
     'covers_removed',
+    'book_copies',
   ])
     await db.execute(`DELETE FROM ${table} WHERE book_id = ?`, [id]);
   await db.execute('DELETE FROM book_sessions WHERE book_id = ?', [id]);
@@ -386,7 +390,10 @@ export async function mergeBooks(
       'SELECT image FROM book_covers WHERE book_id = ?',
       [dropId],
     );
+    const copy = await getCopy(db, keepId);
+    const otherCopy = await getCopy(db, dropId);
 
+    // Ignored where the staying copy already has it: `deleteBook` takes the rest.
     for (const table of [
       'book_sessions',
       'book_links',
@@ -400,8 +407,8 @@ export async function mergeBooks(
       'book_quotes',
       'covers_removed',
       'loans',
+      'book_copies',
     ])
-      // Ignored where the staying copy already has it: `deleteBook` takes the rest.
       await db.execute(
         `UPDATE OR IGNORE ${table} SET book_id = ? WHERE book_id = ?`,
         ids,
@@ -413,6 +420,14 @@ export async function mergeBooks(
     );
     if (image != null && mine.rows[0]?.image !== image)
       await keepCover(db, keepId, String(image), now);
+    // Your copy (1.2): what one lacks comes from the other, and the front not kept stays a cover.
+    if (copy && otherCopy) {
+      const one = fillCopy(copy, otherCopy);
+      await putCopy(db, one);
+      for (const { front } of [copy, otherCopy])
+        if (front && front !== one.front && front !== mine.rows[0]?.image)
+          await keepCover(db, keepId, front, now);
+    }
 
     await updateBook(db, book);
     await setOwned(db, keepId, book.owned ?? false);
@@ -438,11 +453,14 @@ export async function putCover(
   bookId: string,
   image: string,
 ): Promise<void> {
+  // An owned book's copy keeps the cover it had before this one goes on, or takes its first (1.2).
+  await noteCopyFront(db, bookId);
   await db.execute(
     `INSERT INTO book_covers (book_id, image) VALUES (?, ?)
      ON CONFLICT(book_id) DO UPDATE SET image = excluded.image`,
     [bookId, image],
   );
+  await noteCopyFront(db, bookId);
 }
 
 /**

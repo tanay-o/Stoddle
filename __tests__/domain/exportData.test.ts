@@ -148,6 +148,18 @@ function input(over: Partial<ExportInput> = {}): ExportInput {
       },
     ],
     covers: { b1: 'data:image/jpeg;base64,AAAA' },
+    copies: [
+      {
+        bookId: 'b1',
+        front: 'data:image/jpeg;base64,FFFF',
+        frontSource: 'photo',
+        spine: 'data:image/jpeg;base64,SSSS',
+        back: null,
+        cameFrom: 'A gift',
+        condition: 'read',
+        updatedAt: 6,
+      },
+    ],
     details: {},
     editions: {},
     unlocks: [],
@@ -315,6 +327,7 @@ describe('Stoddle export', () => {
     expect(read.data.library.sessions).toEqual(data.library.sessions);
     expect(read.data.library.words).toEqual(data.library.words);
     expect(read.data.library.quotes).toEqual(data.library.quotes);
+    expect(read.data.library.copies).toEqual(data.library.copies);
     expect(read.data.library.readingGoal).toBe(24);
   });
 
@@ -325,6 +338,22 @@ describe('Stoddle export', () => {
     expect(read.data.format).toBe('stoddle-export');
     expect(read.data.library.books).toEqual(data.library.books);
     expect(read.data.library.sessions).toEqual(data.library.sessions);
+  });
+
+  it('reads a file from before your copy, which has none', () => {
+    const library = { ...data.library, copies: undefined };
+    const read = readAppExport(JSON.stringify({ ...data, library }));
+    if (!read.ok) throw new Error(read.error);
+    expect(read.data.library.copies).toEqual([]);
+  });
+
+  it('turns away a copy whose picture is a web address', () => {
+    const copies = [{ ...data.library.copies[0], spine: 'https://x.example/s' }];
+    expect(
+      readAppExport(
+        JSON.stringify({ ...data, library: { ...data.library, copies } }),
+      ),
+    ).toEqual({ ok: false, error: 'DAMAGED' });
   });
 
   it('turns away other files', () => {
@@ -371,6 +400,7 @@ const EMPTY_PHONE: PhoneState = {
   words: [],
   quotes: [],
   covers: {},
+  copies: [],
   details: {},
   editions: {},
   unlocks: [],
@@ -414,6 +444,9 @@ describe('restoring', () => {
     expect(plan.newLists).toHaveLength(1);
     expect(plan.listPlaces).toHaveLength(1);
     expect(plan.covers).toEqual({ b1: 'data:image/jpeg;base64,AAAA' });
+    expect(plan.copies.map(c => [c.bookId, c.cameFrom])).toEqual([
+      ['b1', 'A gift'],
+    ]);
     expect(plan.bloom).toHaveLength(3);
     expect(plan.readingGoal).toBe(24);
     expect(plan.counts).toMatchObject({ newBooks: 4, alreadyHere: 0 });
@@ -431,6 +464,7 @@ describe('restoring', () => {
       words: plan.words,
       quotes: plan.quotes,
       covers: plan.covers,
+      copies: plan.copies,
       details: plan.details,
       editions: plan.editions,
       unlocks: plan.unlocks,

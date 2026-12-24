@@ -6,7 +6,6 @@ import {
   listBooks,
   listCovers,
   listReads,
-  putCover,
 } from '../../src/data/library';
 import { addBloom, listBloom } from '../../src/data/bloom';
 import { migrate } from '../../src/data/schema';
@@ -55,7 +54,10 @@ test('migration 010 keeps every book, read and cover, and keeps each chosen cove
   });
   await insertBook(db, book('r'));
   await insertBook(db, finished);
-  await putCover(db, 'f', 'data:image/jpeg;base64,AAA');
+  // Written as version 9 had it: today's `putCover` also keeps your copy (033).
+  await db.execute(
+    "INSERT INTO book_covers (book_id, image) VALUES ('f', 'data:image/jpeg;base64,AAA')",
+  );
   await insertRead(db, 'f', {
     startedAt: 10,
     finishedAt: 20,
