@@ -461,6 +461,20 @@ describe('cover', () => {
     expect(loans().coverProgress[lent.id]).toBe(60);
   });
 
+  test('the lender sends the copy’s own cover, not the other one the book wears', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    await putCover(db, bookId, JPEG);
+    await putCover(db, bookId, 'data:image/jpeg;base64,T1RIRVI=');
+    await library().refresh();
+    const send = jest.spyOn(mesh, 'sendFile').mockResolvedValue('file-1');
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error();
+    await handleLoanSignal(ANA, { rc: 'loan', id: lent.id, t: 'accept' }, 1);
+    await settle();
+    expect(send).toHaveBeenCalledWith(ANA, 'QUJD', `${lent.id}.jpg`);
+  });
+
   async function borrowed(): Promise<string> {
     await befriend();
     await handleLoanSignal(ANA, offer(), 1);
