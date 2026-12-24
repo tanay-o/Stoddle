@@ -48,7 +48,7 @@ import {
   paintPage,
 } from '../../ui/bookPages';
 import { haptics } from '../../ui/haptics';
-import { ChevronRightIcon } from '../../ui/icons';
+import { ChevronRightIcon, PlusIcon } from '../../ui/icons';
 import { ease, motionTiming } from '../../ui/motion';
 import {
   coverShadow,
@@ -59,6 +59,7 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
+import { PageTrial } from './PageTrial';
 
 /** How far a finger goes before a page follows it, and before letting go turns it. */
 const DRAG_FROM = 6;
@@ -93,10 +94,13 @@ export function InsideCopy({
   onClosed: () => void;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const [open, setOpen] = useState(0);
+  // Until pages can be added (1.2, step 7a): only the text field, to try on a phone.
+  const [trying, setTrying] = useState(false);
   const closing = useRef(false);
   const count = pages.length;
   const page = pages[Math.min(open, count - 1)];
@@ -344,6 +348,15 @@ export function InsideCopy({
           Inside your copy
         </Text>
         <BackButton onPress={close} />
+        <View style={styles.space} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Try Editing a Page"
+          onPress={() => setTrying(true)}
+          style={styles.turn}
+        >
+          <PlusIcon color={colors.buckram} size={sizes.rowIcon} />
+        </Pressable>
       </Animated.View>
       <Animated.View
         style={[
@@ -376,6 +389,7 @@ export function InsideCopy({
           onPress={() => turnTo(open + 1)}
         />
       </Animated.View>
+      {trying && <PageTrial seed={seed} onDone={() => setTrying(false)} />}
     </Animated.View>
   );
 }
@@ -426,6 +440,7 @@ const useStyles = makeStyles((colors, type) => ({
     right: sizes.minTap + spacing.sm,
     textAlign: 'center',
   },
+  space: { flex: 1 },
   foot: {
     ...coverShadow,
     position: 'absolute',

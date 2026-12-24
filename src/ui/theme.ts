@@ -819,6 +819,18 @@ export const bookPaper = {
   pen: '#23395B',
   marker: 'rgba(233, 201, 90, 0.53)',
 };
+/** The highlighters on a copy's own pages (1.2), the same in both themes as the paper is. */
+export const highlighters = {
+  yellow: '#E9C95A',
+  pink: '#EE9DB0',
+  blue: '#8FBCE6',
+  green: '#A5CF8E',
+} as const;
+/** The fonts on a copy's own pages (1.2), by their files' names. The second stands in for Hindi. */
+export const pageFonts = {
+  printed: { family: 'EBGaramond-Italic', hindi: 'TiroDevaHindi-Italic' },
+  written: { family: 'Caveat-Regular', hindi: 'Kalam-Regular' },
+} as const;
 /** Over a photo while its corners are placed (1.2): the same in both themes, as the photo is. */
 export const cornerPaints = {
   /** What isn't the book. */

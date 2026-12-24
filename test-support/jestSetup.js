@@ -29,6 +29,7 @@ jest.mock('@shopify/react-native-skia', () => {
   return {
     Canvas: pass('Canvas'),
     Fill: pass('Fill'),
+    Image: pass('Image'),
     Shader: props =>
       React.createElement(View, { testID: 'skia-shader', ...props }),
     Picture: pass('Picture'),

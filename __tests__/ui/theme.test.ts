@@ -7,6 +7,7 @@ import {
   discRings,
   fonts,
   gradients,
+  pageFonts,
   paletteFor,
   palettes,
   themes,
@@ -114,7 +115,7 @@ test('Vollkorn sets every text style, bold ones in its semibold face', () => {
   expect(type.caption).toMatchObject({ fontSize: 13, lineHeight: 16 });
 });
 
-test('Vollkorn and Young Serif are bundled on both platforms, and no other font is', () => {
+test('the app’s fonts and those of a copy’s pages are bundled on both platforms, and no others', () => {
   const fs = require('fs');
   const plist: string = fs.readFileSync('ios/Stoddle/Info.plist', 'utf8');
   const pbxproj: string = fs.readFileSync(
@@ -126,6 +127,7 @@ test('Vollkorn and Young Serif are bundled on both platforms, and no other font 
     fonts.italic,
     fonts.semiBold,
     CEREMONY,
+    ...Object.values(pageFonts).flatMap(({ family, hindi }) => [family, hindi]),
   ]) {
     const file = `${face}.ttf`;
     expect(fs.existsSync(`assets/fonts/${file}`)).toBe(true);
@@ -141,7 +143,7 @@ test('Vollkorn and Young Serif are bundled on both platforms, and no other font 
     expect(pbxproj).toContain(`/* ${file} in Resources */,`);
   }
   for (const gone of [
-    'EBGaramond',
+    'EBGaramond-Regular',
     'AtkinsonHyperlegible',
     'Literata',
     'Unifraktur',

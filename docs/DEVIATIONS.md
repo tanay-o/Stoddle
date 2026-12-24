@@ -809,3 +809,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Paragraphs start on a new line, with no blank line between them** (user's decision). They are found from indents, larger gaps and short last lines, measured against a margin that follows the page's curve. When unsure, lines are joined.
 - **The Quote and Words switch and the Edit button are gone.** What is selected decides the buttons.
 - **Known limits:** when the reader misses the hyphen at a line's end, the word stays split ("destruc tion"), and a dash read as a hyphen there joins two words. Both are corrected by typing.
+
+## Your own pages (1.2, step 7a, user-approved mock-up 2026-12-25)
+
+- **The words are edited in our own small native field** (`modules/page-field`), not React Native's `TextInput`, so highlights move with their words and sit in the phone's own menu at the selection. Its README says why.
+- **The pages have their own fonts:** EB Garamond Italic for printed words and Caveat for handwriting, with Tiro Devanagari Hindi and Kalam behind them. With these the app's fonts take 2.1 MB; the plan was under 1 MB.
+- **A trial comes first.** The + in Inside your copy opens two sample pages that save nothing (`PageTrial.tsx`). It goes when pages can be added.

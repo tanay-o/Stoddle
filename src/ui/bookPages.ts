@@ -30,10 +30,10 @@ export const PAGE_SCALE = 3.5;
 export const BACK_SCALE = 1.5;
 /** Every page is cut a little unevenly, whatever the cover's condition. */
 const CUT = 0.4;
-const MARGIN = 22;
+export const MARGIN = 22;
 /** The words start here and end above the page number. */
-const TOP = 54;
-const FOOT = 34;
+export const TOP = 54;
+export const FOOT = 34;
 const FAMILY = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 
 interface Style {
@@ -136,6 +136,12 @@ function paper(canvas: SkCanvas, seed: string) {
 export const paintBack = (seed: string): SkImage =>
   painted(LEAF.width, LEAF.height, BACK_SCALE, canvas =>
     paper(canvas, `${seed} back`),
+  );
+
+/** The paper of the page being edited, `scale` pixels to a point: the same as it has in the book. */
+export const paintPaper = (key: string, seed: string, scale: number): SkImage =>
+  painted(LEAF.width, LEAF.height, scale, canvas =>
+    paper(canvas, `${seed} ${key}`),
   );
 
 /** A page with what is on it. */
