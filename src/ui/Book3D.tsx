@@ -96,9 +96,14 @@ function mesh(
   return { grid, paint, places };
 }
 
+/**
+ * The book's parts with the shape they were made for. They are kept as one, because a photographed
+ * spine changes how many points the pages have, and Skia refuses a picture made for another number.
+ */
 function meshes(model: BookModel, skin: BookSkin) {
   const { along, block, cover } = model;
   return {
+    model,
     outside: mesh(cover, skin.strip, (i, v) => ({
       x: along[i] * SKIN_SCALE,
       y: v * BOOK.height * SKIN_SCALE,
@@ -214,33 +219,34 @@ export function Book3D({
       canvas => {
         'worklet';
         if (!parts) return;
-        const cover = coverPoints(model, 0);
+        const { model: shape } = parts;
+        const cover = coverPoints(shape, 0);
         const coverFlat = project(cover, pose);
-        const coverLight = shade(cover, model.cover, pose);
+        const coverLight = shade(cover, shape.cover, pose);
         for (const layer of drawOrder(0)) {
           if (layer === 'pages') {
-            const block = blockPoints(model);
+            const block = blockPoints(shape);
             const flat = project(block, pose);
             drawMesh(
               canvas,
               parts.pages,
               flat,
-              facing(flat, model.block, true),
-              shade(block, model.block, pose),
+              facing(flat, shape.block, true),
+              shade(block, shape.block, pose),
             );
           } else
             drawMesh(
               canvas,
               parts[layer],
               coverFlat,
-              facing(coverFlat, model.cover, layer === 'outside'),
+              facing(coverFlat, shape.cover, layer === 'outside'),
               coverLight,
             );
         }
       },
       { width: WIDE, height: TALL },
     );
-  }, [parts, model]);
+  }, [parts]);
 
   if (!drawn) return <>{children}</>;
 
