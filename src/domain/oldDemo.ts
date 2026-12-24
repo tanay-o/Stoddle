@@ -251,8 +251,16 @@ export const oldDemoBook = (book: {
 }): OldDemoBook | undefined =>
   OLD_DEMO_BOOKS.find(o => o.title === book.title && o.author === book.author);
 
+/** Until 1.2 its apostrophes were curly (’). They are the same words. */
+const straight = <T>(value: T): T | string =>
+  typeof value === 'string' ? value.replace(/’/g, "'") : value;
+export const sameText = (a: unknown, b: unknown): boolean =>
+  straight(a) === straight(b);
+
 const sameNotes = (a: SessionNotes, b: SessionNotes) =>
-  (Object.keys(NO_NOTES) as (keyof SessionNotes)[]).every(k => a[k] === b[k]);
+  (Object.keys(NO_NOTES) as (keyof SessionNotes)[]).every(k =>
+    sameText(a[k], b[k]),
+  );
 
 /** Whether a session is one it logged, unchanged. The first demos logged some without notes. */
 export function isOldDemoSession(
@@ -278,10 +286,11 @@ export function isOldDemoSession(
 export const isOldDemoQuote = (quote: {
   text: string;
   page: number | null;
-}): boolean => QUOTES.some(q => q.text === quote.text && q.page === quote.page);
+}): boolean =>
+  QUOTES.some(q => sameText(q.text, quote.text) && q.page === quote.page);
 
 export const isOldDemoWord = (word: {
   word: string;
   meaning: string | null;
 }): boolean =>
-  WORDS.some(w => w.word === word.word && w.meaning === word.meaning);
+  WORDS.some(w => w.word === word.word && sameText(w.meaning, word.meaning));

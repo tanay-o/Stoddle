@@ -12,7 +12,8 @@ import { create } from 'zustand';
 
 import { getCopy, putCopy } from '../data/bookCopies';
 import { bookLookup } from '../data/bookLookup';
-import { deletePage, pagesOfBook } from '../data/bookPages';
+import { deletePage, pagesOfBook, putPage } from '../data/bookPages';
+import { recordMessage, recordName, recordNear } from '../data/people';
 import { markChatRead } from '../data/circles';
 import {
   insertOutboundDirect,
@@ -24,15 +25,19 @@ import { kvDelete, kvGet, kvSet } from '../data/kv';
 import {
   clearPageSet,
   deleteRead,
+  deleteBook,
   deleteSessionRow,
-  putPageSet,
-  setOlWork,
+  insertBook,
+  listBooks,
+  listSessions,
+  putCover,
+  putSession,
   updateBook,
 } from '../data/library';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
-import { deleteQuote, listQuotes } from '../data/quotes';
-import { deleteWord, listWords } from '../data/words';
+import { deleteQuote, listQuotes, saveQuote } from '../data/quotes';
+import { deleteWord, listWords, saveWord } from '../data/words';
 import { UNLOCK_COST } from '../domain/bloom';
 import type { BookCopy } from '../domain/bookCopy';
 import type { OwnPage } from '../domain/bookPages';
@@ -80,6 +85,7 @@ import {
   OLD_DEMO_DRAFT,
   OLD_DEMO_LIST_BOOKS,
   oldDemoBook,
+  sameText,
 } from '../domain/oldDemo';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import type { ReadingTimer } from '../domain/readingTimer';
@@ -88,7 +94,7 @@ import type { SessionNotes } from '../domain/sessionNotes';
 import type { Session } from '../domain/types';
 import { readNumberOf } from '../domain/unlocks';
 import { useBloom, withoutEarning } from './bloom';
-import { useBookCopies, wearCover } from './bookCopies';
+import { wearCover } from './bookCopies';
 import { useBookPages } from './bookPages';
 import { shareWithCircle, useCircle } from './circle';
 import { removeCircleForGood, useCircles } from './circles';
@@ -106,13 +112,7 @@ import { KV_TIMER, useLog } from './log';
 import { KV_LOG_DRAFT, useLogDraft } from './logDraft';
 import { useLogPage } from './logPage';
 import { useNoticeState } from './notices';
-import {
-  noteDemoNear,
-  noteMember,
-  noteMessage,
-  noteProfile,
-  usePeople,
-} from './people';
+import { usePeople } from './people';
 import { useProfiles } from './profiles';
 import { useQuotes } from './quotes';
 import { services } from './services';
@@ -274,8 +274,8 @@ const COPY_PARTS = ['front', 'spine', 'back', 'cameFrom', 'condition'] as const;
 /** Writes down every demo book and what is on it, as it is now. */
 async function noteMade(made: DemoMade): Promise<void> {
   const db = await services().db;
-  await useLibrary.getState().refresh();
-  const { books, sessions } = useLibrary.getState();
+  const books = await listBooks(db);
+  const sessions = await listSessions(db);
   const ours = (row: { bookId: string }) => made.books.includes(row.bookId);
   const prints: Record<string, string> = {};
   made.left = {};
@@ -306,7 +306,7 @@ async function noteMade(made: DemoMade): Promise<void> {
 // Adding it
 
 /** The steps of `makeDemo`, for the bar. */
-const STEPS = 11;
+const STEPS = 7;
 
 /**
  * Adds the demo through the same store calls the screens use, so everything in it is real. Does
@@ -338,7 +338,7 @@ export async function addDemo({
   } catch (error) {
     const made = await readMade();
     if (made) {
-      // Nothing was made (sync is off, say): there is nothing to remove, only to try again.
+      // Nothing was made (no room, say): there is nothing to remove, only to try again.
       if (made.circles.length === 0 && made.books.length === 0)
         await kvDelete(await services().db, KV_DEMO_MADE);
       else await noteMade(made);
@@ -364,12 +364,10 @@ async function makeDemo(now: number, art: DemoArt | null): Promise<void> {
   const step = counter(STEPS);
   await meshReady();
 
-  const ids = await makeBooks(now, made, step);
-  await makeCopy(ids.showcase, art);
+  step();
+  const ids = await makeBooks(now, made, art);
   step();
   await makeLoans(now, ids);
-  step();
-  await noteMade(made);
   step();
   await makeCircles(now, made, ids.showcase);
   step();
@@ -397,104 +395,173 @@ async function makeDemo(now: number, art: DemoArt | null): Promise<void> {
   step();
 }
 
-/** A book, its Open Library ID from the picks, and its reading. */
-async function makeBook(
-  made: DemoMade,
-  book: { title: string; author: string; totalPages: number; isbn?: string },
-  status: 'reading' | 'want',
-  sessions: readonly DemoSession[] = [],
-  source: 'timer' | 'manual' = 'manual',
-): Promise<string> {
-  const { title, author, totalPages, isbn } = book;
-  const added = await useLibrary
-    .getState()
-    .addBook({ title, author, totalPages, isbn, status });
-  if (!added.ok) throw new Error(added.errors.join(', '));
-  made.books.push(added.id);
-  await saveMade(made);
-  const pick = PICKS_CATALOG.find(p => p.title === title);
-  if (pick) await setOlWork(await services().db, added.id, pick.workId, true);
-  for (const { endedAt, ...session } of sessions)
-    await useLog.getState().log(added.id, { ...session, source }, endedAt);
-  // At once, so a run the phone stops here can still be taken off.
-  await noteMade(made);
-  return added.id;
-}
+const newId = () => ulid(Date.now(), Math.random);
 
+/**
+ * The books with everything on them, straight to the tables in one go: through the stores each
+ * session would load the whole library again. A run stopped here leaves nothing behind.
+ */
 async function makeBooks(
   now: number,
   made: DemoMade,
-  step: () => void,
+  art: DemoArt | null,
 ): Promise<DemoBookIds> {
   const db = await services().db;
   const day = 86_400_000;
-  const sat = demoSessions(now, deviceTimeZone());
-  const showcase = await makeBook(made, DEMO_SHOWCASE, 'reading', sat, 'timer');
-  // Read to the end of the last sitting, moved back a little, and read on.
-  const last = Math.max(...sat.map(s => s.endedAt));
-  await putPageSet(db, showcase, DEMO_PAGE_BACK.page, last + 1);
-  await useLog
-    .getState()
-    .log(
-      showcase,
-      { ...DEMO_PAGE_BACK.session, source: 'timer' },
-      Math.max(last + 2, now - 2 * 3_600_000),
-    );
-  for (const quote of DEMO_QUOTES)
-    await useQuotes.getState().add(showcase, quote, DEMO_SHOWCASE.totalPages);
-  for (const word of DEMO_WORDS)
-    await useWords.getState().add(showcase, word, DEMO_SHOWCASE.totalPages);
-  step();
-  const finished = await makeBook(
-    made,
-    DEMO_FINISHED,
-    'reading',
-    demoOtherSessions(DEMO_FINISHED, DEMO_FINISHED.totalPages, now - 50 * day),
-  );
-  await useLibrary.getState().finish(finished, DEMO_FINISHED.finish);
-  step();
-  const stopped = await makeBook(
-    made,
-    DEMO_STOPPED,
-    'reading',
-    demoOtherSessions(DEMO_STOPPED, 75, now - 15 * day),
-  );
-  await useLibrary.getState().stop(stopped, DEMO_STOPPED.stopped);
-  step();
-  const waiting = await makeBook(made, DEMO_WAITING, 'want');
-  const borrowed = await makeBook(
-    made,
-    { ...DEMO_BORROWED, isbn: undefined },
-    'reading',
-  );
-  await makeBook(
-    made,
-    { ...DEMO_SHOWCASE, isbn: undefined, totalPages: DEMO_DOUBLE_PAGES },
-    'want',
-  );
-  for (const id of [showcase, finished, stopped, waiting])
-    await useLibrary.getState().setOwned(id, true);
-  step();
-  return { showcase, finished, stopped, waiting, borrowed };
-}
+  const logged: string[] = [];
 
-/** The reader's own copy of the first book: its sides, where it came from, and its pages. */
-async function makeCopy(bookId: string, art: DemoArt | null): Promise<void> {
-  const copies = useBookCopies.getState();
-  if (art)
-    for (const side of ['front', 'spine', 'back'] as const)
-      await copies.setSide(bookId, side, art[side]);
-  await copies.setStory(bookId, DEMO_COPY);
-  for (const { page, kind, text, marks, stuck } of demoPages()) {
-    if (kind === 'photo' && !art) continue;
-    await useBookPages.getState().add(bookId, {
-      page,
-      kind,
-      text,
-      marks,
-      stuck,
-      photo: kind === 'photo' ? art!.page : null,
+  async function put(
+    book: {
+      title: string;
+      author: string;
+      totalPages: number;
+      isbn: string | null;
+    },
+    more: Partial<LibraryBook>,
+    sessions: readonly DemoSession[] = [],
+    source: Session['source'] = 'manual',
+  ): Promise<string> {
+    const id = newId();
+    const { title, author, totalPages, isbn } = book;
+    await insertBook(db, {
+      id,
+      title,
+      author,
+      totalPages,
+      isbn,
+      binding: null,
+      status: 'reading',
+      addedAt: now,
+      startedAt: sessions[0]?.endedAt ?? null,
+      finishedAt: null,
+      pageFloor: 0,
+      rating: null,
+      review: null,
+      stoppedPage: null,
+      dnfReason: null,
+      importKey: null,
+      owned: false,
+      olWork: PICKS_CATALOG.find(p => p.title === title)?.workId ?? null,
+      ...more,
     });
+    made.books.push(id);
+    for (const { notes, ...rest } of sessions) {
+      const session: Session = {
+        id: ulid(rest.endedAt, Math.random),
+        ...rest,
+        source,
+      };
+      await putSession(db, id, session, notes);
+      logged.push(session.id);
+    }
+    return id;
+  }
+
+  await db.execute('BEGIN');
+  try {
+    // Read to the end of the last sitting, moved back a little, and read on.
+    const sat = demoSessions(now, deviceTimeZone());
+    const last = Math.max(...sat.map(s => s.endedAt));
+    const showcase = await put(
+      DEMO_SHOWCASE,
+      { owned: true, pageSet: DEMO_PAGE_BACK.page, pageSetAt: last + 1 },
+      [
+        ...sat,
+        {
+          ...DEMO_PAGE_BACK.session,
+          endedAt: Math.max(last + 2, now - 2 * 3_600_000),
+        },
+      ],
+      'timer',
+    );
+    for (const quote of DEMO_QUOTES)
+      await saveQuote(db, {
+        id: newId(),
+        bookId: showcase,
+        ...quote,
+        createdAt: now,
+      });
+    for (const word of DEMO_WORDS)
+      await saveWord(db, {
+        id: newId(),
+        bookId: showcase,
+        ...word,
+        createdAt: now,
+      });
+    if (art) await putCover(db, showcase, art.front);
+    await putCopy(db, {
+      bookId: showcase,
+      front: art?.front ?? null,
+      frontSource: art ? 'photo' : 'guess',
+      spine: art?.spine ?? null,
+      back: art?.back ?? null,
+      ...DEMO_COPY,
+      updatedAt: now,
+    });
+    for (const page of demoPages())
+      if (page.kind !== 'photo' || art)
+        await putPage(db, {
+          ...page,
+          id: newId(),
+          bookId: showcase,
+          photo: page.kind === 'photo' ? art!.page : null,
+          createdAt: now,
+          updatedAt: now,
+        });
+
+    const finished = await put(
+      DEMO_FINISHED,
+      {
+        status: 'finished',
+        owned: true,
+        finishedAt: now - 50 * day,
+        ...DEMO_FINISHED.finish,
+      },
+      demoOtherSessions(
+        DEMO_FINISHED,
+        DEMO_FINISHED.totalPages,
+        now - 50 * day,
+      ),
+    );
+    const stoppedPage = 75;
+    const stopped = await put(
+      DEMO_STOPPED,
+      {
+        status: 'dnf',
+        owned: true,
+        finishedAt: now - 15 * day,
+        stoppedPage,
+        dnfReason: DEMO_STOPPED.stopped,
+      },
+      demoOtherSessions(DEMO_STOPPED, stoppedPage, now - 15 * day),
+    );
+    const waiting = await put(DEMO_WAITING, { status: 'want', owned: true });
+    const borrowed = await put(
+      { ...DEMO_BORROWED, isbn: null },
+      { startedAt: now },
+    );
+    await put(
+      { ...DEMO_SHOWCASE, isbn: null, totalPages: DEMO_DOUBLE_PAGES },
+      { status: 'want' },
+    );
+    await noteMade(made);
+    await db.execute('COMMIT');
+
+    await useLibrary.getState().refresh();
+    // Written in the ledger at 0 Bloom, so changing one of these later pays nothing either.
+    await useBloom
+      .getState()
+      .earnAll([
+        ...logged.map(sessionId => ({ kind: 'log' as const, sessionId })),
+        { kind: 'rate', bookId: finished, readNumber: 1 },
+      ]);
+    await useQuotes.getState().load();
+    await useWords.getState().load();
+    return { showcase, finished, stopped, waiting, borrowed };
+  } catch (error) {
+    // Nothing to undo when it was the reload that failed.
+    await db.execute('ROLLBACK').catch(() => made.books);
+    throw error;
   }
 }
 
@@ -545,10 +612,9 @@ async function makeCircles(
 async function makePeople(now: number, made: DemoMade): Promise<void> {
   const db = await services().db;
   for (const { address, name, kind, at } of demoPeople(now)) {
-    if (kind === 'member' && name) await noteMember(address, name, at);
-    if (kind === 'messaged') await noteMessage(address, at);
-    if (kind === 'nearby') await noteDemoNear(address, at);
-    if (kind !== 'member') await noteProfile(address, name, at);
+    if (kind === 'messaged') await recordMessage(db, address, at);
+    if (kind === 'nearby') await recordNear(db, address, at);
+    if (name) await recordName(db, address, name, at);
   }
 
   const me = services().mesh.address() ?? '';
@@ -613,7 +679,7 @@ async function makePeople(now: number, made: DemoMade): Promise<void> {
       card: null,
     });
   await setBlocked(db, DEMO_STRANGER, true, now);
-  await noteDemoNear(DEMO_TESSA, now - 86_400_000);
+  await recordNear(db, DEMO_TESSA, now - 86_400_000);
   await useDirect.getState().refresh();
   await useFriends.getState().load(now);
   await usePeople.getState().refresh();
@@ -971,7 +1037,8 @@ async function removeDemoBook(
   /** Each answer as the demo left it, whichever of its two copies of the book this is. */
   const left = ours.books(book);
   const now = leftOf(book);
-  const same = (part: keyof BookLeft) => left.some(l => l[part] === now[part]);
+  const same = (part: keyof BookLeft) =>
+    left.some(l => sameText(l[part], now[part]));
   const answered = (Object.keys(now) as (keyof BookLeft)[]).some(
     part =>
       !same(part) &&
@@ -1014,7 +1081,8 @@ async function removeDemoBook(
     real.length > 0 ||
     bought.length > 0;
   if (!used) {
-    await state.remove(id);
+    // The library is loaded again once, after the last of them.
+    await deleteBook(db, id);
     return;
   }
 
@@ -1036,7 +1104,7 @@ async function removeDemoBook(
       left.some(
         l =>
           l.review !== null &&
-          l.review === read.review &&
+          sameText(l.review, read.review) &&
           l.rating === read.rating,
       )
     )

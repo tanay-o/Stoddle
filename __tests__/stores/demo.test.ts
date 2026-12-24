@@ -73,6 +73,8 @@ beforeEach(async () => {
   db = await migratedMemoryDb();
   me = new FakeMeshNetwork().createDevice('off1me');
   configureServices({ mesh: me, db: Promise.resolve(db) });
+  // Its circles' books want covers too: no test asks the real Open Library for them.
+  setBookLookup({ ...realLookup, online: async () => false });
   attachCircles();
   useCircles.setState({
     circles: [],
@@ -644,7 +646,9 @@ describe('removing it', () => {
 
   describe('a demo from before 1.2', () => {
     /** Its books, as 1.1 made them. */
-    async function addOldBooks(): Promise<string[]> {
+    async function addOldBooks(
+      write: (text: string) => string = text => text,
+    ): Promise<string[]> {
       const ids: string[] = [];
       for (const old of OLD_DEMO_BOOKS) {
         const added = await library().addBook({
@@ -661,14 +665,20 @@ describe('removing it', () => {
             endPage,
             minutes,
             source: 'manual',
-            notes: { ...NO_NOTES, ...notes },
+            notes: {
+              ...NO_NOTES,
+              ...notes,
+              note: notes?.note ? write(notes.note) : null,
+              quote: notes?.quote ? write(notes.quote) : null,
+            },
           });
         if (old.status === 'finished')
           await library().finish(added.id, {
             rating: old.rating!,
-            review: old.review!,
+            review: write(old.review!),
           });
-        if (old.status === 'dnf') await library().stop(added.id, old.reason!);
+        if (old.status === 'dnf')
+          await library().stop(added.id, write(old.reason!));
       }
       await useBookCopies.getState().setStory(book('Pride and Prejudice')!.id, {
         cameFrom: OLD_DEMO_CAME_FROM,
@@ -693,6 +703,16 @@ describe('removing it', () => {
       expect(book('The Hobbit')).toMatchObject({ rating: null, review: null });
       expect(library().sessions.some(s => s.bookId === hobbit.id)).toBe(false);
       await library().remove(hobbit.id);
+      expect(await snapshot()).toEqual(before);
+    });
+
+    test('goes when its apostrophes are curly, as they were until 1.2', async () => {
+      const curly = (text: string) => text.replace(/'/g, '’');
+      const before = await snapshot();
+      const ran = Date.now();
+      await addOldBooks(curly);
+      await kvSet(db, 'demo_added', String(ran));
+      await removeDemo();
       expect(await snapshot()).toEqual(before);
     });
 
@@ -753,13 +773,27 @@ describe('removing it', () => {
     expect(names()).toHaveLength(2);
   });
 
-  test('a run that made nothing offers Add again', async () => {
+  test('a run stopped among its books leaves none, and offers Add again', async () => {
+    const execute = db.execute.bind(db);
     const spy = jest
-      .spyOn(library(), 'addBook')
-      .mockRejectedValue(new Error('no room'));
+      .spyOn(db, 'execute')
+      .mockImplementation((sql, params) =>
+        sql.includes('INTO book_words')
+          ? Promise.reject(new Error('no room'))
+          : execute(sql, params),
+      );
     await expect(add()).rejects.toThrow('no room');
-    expect(useDemo.getState().phase).toBe('none');
     spy.mockRestore();
+    expect(useDemo.getState().phase).toBe('none');
+    for (const table of [
+      'books',
+      'book_sessions',
+      'book_quotes',
+      'book_covers',
+    ])
+      expect((await db.execute(`SELECT * FROM ${table}`)).rows).toEqual([]);
+    await add();
+    expect(names()).toHaveLength(2);
   });
 
   test('the bar only rises, and ends full, adding and removing', async () => {
@@ -770,7 +804,7 @@ describe('removing it', () => {
       stop();
       expect(seen).toEqual([...seen].sort((a, b) => a - b));
       expect(seen[seen.length - 1]).toBe(1);
-      expect(new Set(seen).size).toBeGreaterThan(8);
+      expect(new Set(seen).size).toBeGreaterThan(6);
     }
   });
 
