@@ -7,6 +7,12 @@ module.exports = {
   // reference copies of app code; neither is this checkout's tests.
   testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.claude/', '<rootDir>/marketing/'],
   modulePathIgnorePatterns: ['<rootDir>/.claude/', '<rootDir>/marketing/'],
+  // The preset handles pictures and sounds as files, but not fonts, which the 3D copy's pages load.
+  transform: {
+    '^.+\\.ttf$': require.resolve(
+      '@react-native/jest-preset/jest/assetFileTransformer.js',
+    ),
+  },
   setupFiles: ['<rootDir>/test-support/jestSetup.js'],
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native[^/]*|@react-native(-community)?|@react-navigation)/)',

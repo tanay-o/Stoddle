@@ -12,9 +12,10 @@ import { PageEditor } from '../../src/features/log/PageEditor';
 
 jest.mock('../../src/ui/bookPages', () => ({
   FOOT: 34,
-  MARGIN: 22,
+  OWN: { margin: 17, top: 24 },
+  OWN_LINE: 1.36,
   PAGE_SCALE: 3.5,
-  TOP: 54,
+  ownWordSize: () => 17,
   paintPaper: jest.fn(() => null),
 }));
 jest.mock(
@@ -26,6 +27,7 @@ jest.mock(
   }),
 );
 
+jest.mock('../../src/ui/bookPhoto', () => ({ sizeOf: () => null }));
 jest.mock('../../src/ui/stationerySkin', () => ({
   stationeryLook: () => ({ piece: { width: 100 } }),
 }));
@@ -64,15 +66,18 @@ beforeEach(async () => {
       <GestureHandlerRootView>
         <PageEditor
           page={{
-            key: 'p1',
+            id: 'p1',
+            bookId: 'b1',
             page: 84,
-            heading: 'You thought',
-            hand: 'written',
+            kind: 'written',
             text: 'The first worm!',
             marks: [{ start: 4, end: 14, colour: 'pink' }],
+            stuck,
+            photo: null,
+            createdAt: 1,
+            updatedAt: 1,
           }}
-          seed="b1"
-          stuck={stuck}
+          note={null}
           onStuck={onStuck}
           onAdd={onAdd}
           onChange={onChange}

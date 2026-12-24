@@ -59,7 +59,7 @@ Always:
 - Keep the SDK's internet and Nostr transports off, and never call `enableTelemetry`.
 - Keep app data out of cloud backups and device transfers.
 - There are no profile photos: a picture is initials or an emoji.
-- A scanned page is read on the phone (`modules/page-text`) and its photo is deleted straight after, also when reading fails. The photo is never sent or kept.
+- A scanned page is read on the phone (`modules/page-text`) and its photo is deleted straight after, also when reading fails. The photo is never sent. It is kept only when the reader picks **As a photo** in Add to your copy, for a book they own: the straightened page then stays on the phone, in the app's database and the reader's own export.
 
 ### Over the nearby mesh
 

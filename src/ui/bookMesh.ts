@@ -37,12 +37,15 @@ export interface Mesh {
   grid: Grid;
   paint: SkPaint;
   places: SkPoint[];
+  /** How far a loose page's picture goes past its paper. */
+  past: number;
 }
 
 function mesh(
   grid: Grid,
   image: SkImage,
   place: (column: number, row: number) => SkPoint,
+  past = 0,
 ): Mesh {
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
@@ -57,7 +60,7 @@ function mesh(
   const places: SkPoint[] = [];
   for (let i = 0; i <= grid.cols; i++)
     for (let j = 0; j <= grid.rows; j++) places.push(place(i, j / grid.rows));
-  return { grid, paint, places };
+  return { grid, paint, places, past };
 }
 
 /**
@@ -81,16 +84,25 @@ export function bookParts(model: BookModel, skin: BookSkin) {
 }
 export type BookParts = ReturnType<typeof bookParts>;
 
-/** One side of a loose page, from its picture painted at `scale` pixels to a point. */
+/**
+ * One side of a loose page, from its picture painted at `scale` pixels to a point. The picture goes
+ * `past` points beyond the paper at the top, the right and the bottom.
+ */
 export function leafMesh(
   { leaf }: BookModel,
   image: SkImage,
   scale: number,
+  past = 0,
 ): Mesh {
-  return mesh(leaf, image, (i, v) => ({
-    x: (i / leaf.cols) * LEAF.width * scale,
-    y: v * LEAF.height * scale,
-  }));
+  return mesh(
+    leaf,
+    image,
+    (i, v) => ({
+      x: (i / leaf.cols) * (LEAF.width + past) * scale,
+      y: v * (LEAF.height + past * 2) * scale,
+    }),
+    past,
+  );
 }
 
 function drawMesh(
@@ -160,7 +172,7 @@ export function drawBook(
   }
 }
 
-/** Draws a loose page, both sides, lying `slot` pages down and turned by `turn` degrees. */
+/** Draws a loose page, both sides (which go equally far past the paper), lying `slot` pages down and turned by `turn` degrees. */
 export function drawLeaf(
   canvas: SkCanvas,
   model: BookModel,
@@ -172,7 +184,7 @@ export function drawLeaf(
   pose: BookPose,
 ) {
   'worklet';
-  const points = leafPoints(model, slot, turn, open);
+  const points = leafPoints(model, slot, turn, open, front.past);
   const flat = project(points, pose);
   for (const outer of [true, false]) {
     const seen = facing(flat, model.leaf, outer);

@@ -347,12 +347,16 @@ export function coverPoints(model: BookModel, open: number): number[] {
   return points;
 }
 
-/** Loose page `i` (0 is on top), turned by `turn` degrees in a book whose front is `open`. */
+/**
+ * Loose page `i` (0 is on top), turned by `turn` degrees in a book whose front is `open`. `past` is how
+ * far its sheet goes beyond the paper on the three free sides, for what sticks out of the page.
+ */
 export function leafPoints(
   model: BookModel,
   i: number,
   turn: number,
   open: number,
+  past = 0,
 ): number[] {
   'worklet';
   const { depth, leaf, leafBend } = model;
@@ -365,13 +369,13 @@ export function leafPoints(
   const base = depth / 2 - 0.7 - i * 0.5 * right + (2 + i * 0.6) * (1 - right);
   const points: number[] = [];
   for (let c = 0; c <= leaf.cols; c++) {
-    const u = c / leaf.cols;
+    const u = (c / leaf.cols) * (1 + past / wide);
     const [x, z, q] = hang(u * wide, wide, angle, 1.05, 0.3 * opened);
     for (let j = 0; j <= leaf.rows; j++) {
       const up = 0.7 * opened * leafBend[j] * u;
       points.push(
         -BOOK.width / 2 + 0.6 + x - Math.sin(q) * up,
-        (j / leaf.rows - 0.5) * tall,
+        (j / leaf.rows - 0.5) * (tall + past * 2),
         base + z + Math.cos(q) * up,
       );
     }

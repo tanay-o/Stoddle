@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * What is inside your copy (1.2, F27), page by page: where it came from, then what the friends who
- * borrowed it left, in the order of the book's own pages, what has no page after that, and an empty
+ * What is inside your copy (1.2, F27), page by page: where it came from, then the pages the reader
+ * added (F24) and what the friends who borrowed it left, in the order of the book's own pages, what has no page after that, and an empty
  * page for the next reader. Only what is already on this phone: nothing is sent.
  */
 import { CONDITION_NAMES } from './bookCopy';
 import type { BookCopy } from './bookCopy';
+import type { OwnPage } from './bookPages';
 import type { LoanExtras } from './loans';
 
 export interface CopyPage {
   key: string;
-  kind: 'from' | 'quote' | 'word' | 'review' | 'note' | 'empty';
+  kind: 'from' | 'quote' | 'word' | 'review' | 'note' | 'own' | 'empty';
   /** Under the book: whose page it is, and which. */
   who: string;
   sub: string;
@@ -22,6 +23,8 @@ export interface CopyPage {
   /** The book's page it was left on. */
   page: number | null;
   condition: string | null;
+  /** The reader's own page, which can be edited. */
+  own?: OwnPage;
   /** The page's words for a screen reader. */
   spoken: string;
 }
@@ -134,9 +137,45 @@ function leftBy({ name, extras }: ReaderLeft): Draft[] {
   return drafts;
 }
 
+/** What a screen reader says is on it: its words, then what is stuck on. */
+function ownSpoken({ kind, text, stuck }: OwnPage): string {
+  const words =
+    kind === 'photo' ? 'A photo of the page' : text.trim() || 'Nothing on it';
+  const things =
+    stuck.length === 1
+      ? 'One thing stuck on'
+      : stuck.length > 1
+      ? `${stuck.length} things stuck on`
+      : '';
+  return [words, things].filter(Boolean).join('. ');
+}
+
+const ownPage = (own: OwnPage): CopyPage => ({
+  key: `own ${own.id}`,
+  kind: 'own',
+  who:
+    own.kind === 'photo'
+      ? 'Your photo of a page'
+      : own.kind === 'printed'
+      ? 'A page you scanned'
+      : 'Your page',
+  sub: `Page ${own.page}`,
+  heading: null,
+  text: own.text,
+  word: null,
+  page: own.page,
+  condition: null,
+  own,
+  spoken: ownSpoken(own),
+});
+
+/** Only the reader's own pages come with a key. */
+type Unkeyed = Omit<CopyPage, 'key'> & { key?: string };
+
 export function copyPages(
   copy: Pick<BookCopy, 'cameFrom' | 'condition'> | null,
   readers: readonly ReaderLeft[],
+  mine: readonly OwnPage[] = [],
 ): CopyPage[] {
   const condition = copy?.condition ? CONDITION_NAMES[copy.condition] : null;
   const story = pageParts(copy?.cameFrom ?? '');
@@ -170,7 +209,7 @@ export function copyPages(
     })),
   );
   // Sorting keeps what is on one page in the order it was left.
-  const placed = left
+  const placed = [...mine.map((page): Unkeyed => ownPage(page)), ...left]
     .filter(({ page }) => page !== null)
     .sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
   const loose = left.filter(({ page }) => page === null);
@@ -186,8 +225,12 @@ export function copyPages(
     condition: null,
     spoken: last,
   };
-  return [...own, ...placed, ...loose, empty].map((page, i) => ({
+  // The reader's own pages keep their key, and so their paper, wherever they are. The rest are
+  // counted without them, so a page added among them changes none of theirs.
+  let n = 0;
+  const all: Unkeyed[] = [...own, ...placed, ...loose, empty];
+  return all.map(page => ({
     ...page,
-    key: `${i} ${page.kind}`,
+    key: page.key ?? `${n++} ${page.kind}`,
   }));
 }

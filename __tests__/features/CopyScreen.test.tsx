@@ -20,9 +20,12 @@ jest.mock('../../src/ui/bookSkin', () => {
     makeSkin: () => ({ strip: image, inside: image, edges: image }),
   };
 });
+jest.mock('../../src/ui/pageTypefaces', () => ({
+  loadPageTypefaces: async () => {},
+}));
 jest.mock('../../src/ui/bookPages', () => {
   const paper = () => ({ makeShaderOptions: () => null });
-  return { paintPage: paper, paintBack: paper };
+  return { paintPage: paper, paintBack: paper, pastOf: () => 0 };
 });
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographCopy: jest.fn(),

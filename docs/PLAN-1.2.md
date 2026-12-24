@@ -147,7 +147,7 @@ Replaces 1.1's Doodled pages. No library card, no list of past readers and no si
 - **Add Page** in the book view: page number (required), then Paper or Photo. Then add a quote (typed, scanned or one already kept), mark highlights, and doodle: pen, highlighter, a few theme colours, eraser, undo.
 - New `src/domain/bookPages.ts` (rules, tested), `src/data/bookPages.ts`, `src/stores/bookPages.ts`, and a `book_pages` table in the next free migration. Pages are sorted by number.
 - Doodles are saved as strokes, not a picture, and drawn with Skia, which the app already has. Highlights are ranges in the quote, or highlighter strokes on a photo.
-- A photo page needs a book you own or are borrowing (`canScanPages`). `modules/page-text` gains a way to save a cropped, smaller JPEG without location data. **Scan a page still deletes its photo**; only Add Page → Photo keeps one.
+- A photo page needs a book you own or are borrowing (`canScanPages`). `modules/page-text` gains a way to save a cropped, smaller JPEG without location data. **Scan a page still deletes its photo** unless **As a photo** is picked in Add to your copy (2026-12-25).
 - Deleting a page offers Undo. Merging doubled books moves its pages. Export and restore include them; Reset clears them.
 
 **7b. The 3D book**
@@ -230,9 +230,9 @@ The user's next 1.2 items go here first, with the date. Each becomes a step once
 
 Noted on 2026-12-24, for the next session. Nothing here is designed or built: each needs its open questions answered, then a mock-up and a yes.
 
-**Your own pages in your copy** (joins step 7a)
-- [ ] If you own the book, you can add your own pages to it, among the ones earlier readers left.
-- [ ] An actual page of the book can be added when you have the copy with you.
+**Your own pages in your copy** (joins step 7a; built on `feat/book-pages`, 2026-12-25, except drawing, tabs on the closed book and picking saved quotes)
+- [x] If you own the book, you can add your own pages to it, among the ones earlier readers left.
+- [x] An actual page of the book can be added when you have the copy with you.
 - [ ] You can scribble on the notes.
 - [ ] Bookmarks and similar things that stick out of the pages and can be placed anywhere.
 - Proposed, not agreed: the empty page at the end opens Add Page.

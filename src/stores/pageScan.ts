@@ -6,6 +6,8 @@
  */
 import { create } from 'zustand';
 
+import type { OwnPage } from '../domain/bookPages';
+
 export interface PageScanRequest {
   bookId: string;
   /** `page`: a page's number, quotes and words. `total`: the last page, for the page count. */
@@ -14,6 +16,11 @@ export interface PageScanRequest {
   page: number;
   /** Opened from Log reading, whose disc rolls away for it. */
   overLog?: boolean;
+  /**
+   * Opened from inside your copy (1.2, F24): the scanner closes once the page is added, and says
+   * which it is.
+   */
+  toCopy?: (page: OwnPage) => void;
   /** Done, or Use 435: the number on the dial. Not called when there is none. */
   onNumber?: (value: number) => void;
   /** Type it in: the scanner has closed. */

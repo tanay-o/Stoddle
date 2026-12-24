@@ -464,7 +464,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] The book scanner finds the ISBN among every code in view, focuses where you tap, and has a light.
 - [ ] The mist and a readable box under the camera say what is happening: looking, can't read it yet, ISBN read, asking Open Library, or what went wrong with what to do next. Colour never carries it alone.
 - [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
-- [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent.
+- [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent. The one exception is a page added to your copy as a photo (F24).
 - [ ] The page number is on a dial like Log reading's, which can be turned or typed. It rolls up from the bottom with haptics and rolls away the same way. With two pages in view, you choose the left or the right one.
 - [ ] The page's text can be edited in its place (F23 since 1.2).
 - [ ] A book that is neither owned nor borrowed asks first, and offers Mark as Owned.
@@ -525,6 +525,16 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] A selected passage can be kept as a quote; one selected word can also be saved or looked up. Nothing is saved without a tap.
 - [ ] With two pages in view, each keeps its own edits.
 - [ ] A kept quote is edited in the same field.
+
+### F24. Your own pages in your copy (1.2)
+
+- [ ] In a book you own, + inside your copy adds a page: scan one of the book's, or start a blank one. It goes among the others by its page number.
+- [ ] After Scan a page, **Add to your copy** adds the page as text or as a photo. The photo's corners are checked first, and only the straightened page is kept, on this phone. If the photo isn't picked, it is deleted.
+- [ ] A page's words can be typed, and highlighted in four colours. Selected words can be kept as a quote or a word.
+- [ ] Sticky notes, page tabs and strips can be stuck on it, moved and taken off. They show on the page in the 3D book, and past its edge.
+- [ ] Changes save by themselves. A deleted page can be put back with Undo.
+- [ ] Pages stay on this phone and in the reader's own export. They are not lent or shared.
+- Later: drawing, tabs that show on the closed book, and picking saved quotes, words and thoughts onto a page.
 
 ### F25. Search for a book (1.2)
 

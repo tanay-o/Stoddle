@@ -2,6 +2,7 @@
 /**
  * The pages inside your copy (1.2, F27), painted in memory: old paper cut unevenly, with what is
  * written on it. Its words are laid out by Skia's paragraphs, which find a font for every script.
+ * A page of the reader's own (F24) can have things stuck on it that reach past its edge.
  */
 import {
   BlendMode,
@@ -10,6 +11,8 @@ import {
   FontWeight,
   PaintStyle,
   Skia,
+  FilterMode,
+  MipmapMode,
   TextAlign,
   TileMode,
 } from '@shopify/react-native-skia';
@@ -21,9 +24,16 @@ import type {
 import { Platform } from 'react-native';
 
 import { LEAF, seeded, wornOutline } from '../domain/book3d';
+import { photoPlace } from '../domain/bookPages';
+import type { OwnPage } from '../domain/bookPages';
 import type { CopyPage } from '../domain/copyPages';
-import { painted } from './painted';
-import { bookPaper } from './theme';
+import { STUCK_SIZE, lies } from '../domain/stuck';
+import type { Stuck } from '../domain/stuck';
+import { pageTypefaces } from './pageTypefaces';
+import { decoded, painted } from './painted';
+import { drawStationery } from './stationeryScene';
+import { stationeryLook } from './stationerySkin';
+import { bookPaper, highlighters, pageFonts } from './theme';
 
 /** Pixels to a point: the open book is drawn larger than the closed one. */
 export const PAGE_SCALE = 3.5;
@@ -34,6 +44,15 @@ export const MARGIN = 22;
 /** The words start here and end above the page number. */
 export const TOP = 54;
 export const FOOT = 34;
+/** A page of the reader's own has no heading, so its words start higher. */
+export const OWN = { margin: 17, top: 24 } as const;
+/** The height of its lines, for the size of its letters. */
+export const OWN_LINE = 1.36;
+/** From a few words to a whole printed page. */
+const OWN_SIZES = [17, 15, 13, 11.5, 10, 9, 8, 7, 6.2, 5.5, 5, 4.5] as const;
+/** How far what is stuck on a page may reach past its paper. */
+const PAST = 21;
+/** Until the pages' own fonts are read. */
 const FAMILY = Platform.OS === 'ios' ? 'Georgia' : 'serif';
 
 interface Style {
@@ -42,21 +61,34 @@ interface Style {
   italic?: boolean;
   bold?: boolean;
   centred?: boolean;
+  hand?: keyof typeof pageFonts;
+  line?: number;
 }
 
 function laid(
   text: string,
-  { size, colour = bookPaper.darkInk, italic, bold, centred }: Style,
+  {
+    size,
+    colour = bookPaper.darkInk,
+    italic,
+    bold,
+    centred,
+    hand = 'printed',
+    line = 1.3,
+  }: Style,
   wide: number,
 ): SkParagraph {
-  const paragraph = Skia.ParagraphBuilder.Make({
-    textAlign: centred ? TextAlign.Center : TextAlign.Start,
-  })
+  const fonts = pageTypefaces();
+  const { family, hindi } = pageFonts[hand];
+  const paragraph = Skia.ParagraphBuilder.Make(
+    { textAlign: centred ? TextAlign.Center : TextAlign.Start },
+    fonts ?? undefined,
+  )
     .pushStyle({
       color: Skia.Color(colour),
-      fontFamilies: [FAMILY],
+      fontFamilies: fonts ? [family, hindi, FAMILY] : [FAMILY],
       fontSize: size,
-      heightMultiplier: 1.3,
+      heightMultiplier: line,
       fontStyle: {
         weight: bold ? FontWeight.SemiBold : FontWeight.Normal,
         slant: italic ? FontSlant.Italic : FontSlant.Upright,
@@ -132,11 +164,41 @@ function paper(canvas: SkCanvas, seed: string) {
   fade(0, 0, 26, 0, 0.5);
 }
 
-/** The blank back of every page. */
-export const paintBack = (seed: string): SkImage =>
-  painted(LEAF.width, LEAF.height, BACK_SCALE, canvas =>
-    paper(canvas, `${seed} back`),
+/** How far a page's pictures go past its paper: not at all unless something sticks out. */
+export const pastOf = (page: CopyPage): number =>
+  page.own?.stuck.length ? PAST : 0;
+
+function drawStuck(canvas: SkCanvas, stuck: readonly Stuck[]) {
+  for (const one of stuck) {
+    const { x, y, roll } = lies(one);
+    const look = stationeryLook(one.item);
+    canvas.save();
+    canvas.translate(x, y);
+    canvas.rotate(roll, 0, 0);
+    drawStationery(canvas, look, {
+      x: 0,
+      y: 0,
+      scale: STUCK_SIZE[one.item.kind].width / look.piece.width,
+    });
+    canvas.restore();
+  }
+}
+
+/** The blank back of a page, with what sticks out past its edge seen from behind. */
+export function paintBack(seed: string, page?: CopyPage): SkImage {
+  const past = page ? pastOf(page) : 0;
+  return painted(
+    LEAF.width + past,
+    LEAF.height + past * 2,
+    BACK_SCALE,
+    canvas => {
+      canvas.translate(0, past);
+      // The paper goes over all of it that is on the page.
+      drawStuck(canvas, page?.own?.stuck ?? []);
+      paper(canvas, `${seed} back`);
+    },
   );
+}
 
 /** The paper of the page being edited, `scale` pixels to a point: the same as it has in the book. */
 export const paintPaper = (key: string, seed: string, scale: number): SkImage =>
@@ -144,8 +206,92 @@ export const paintPaper = (key: string, seed: string, scale: number): SkImage =>
     paper(canvas, `${seed} ${key}`),
   );
 
-/** A page with what is on it. */
+const ownStyle = (kind: OwnPage['kind']): Omit<Style, 'size'> => ({
+  hand: kind === 'written' ? 'written' : 'printed',
+  colour: kind === 'written' ? bookPaper.pen : bookPaper.darkInk,
+  line: OWN_LINE,
+});
+const OWN_WIDE = LEAF.width - OWN.margin * 2;
+const OWN_TALL = LEAF.height - OWN.top - FOOT;
+
+/** The largest letters its words fit the page in. */
+export function ownWordSize({ text, kind }: OwnPage): number {
+  const style = ownStyle(kind);
+  return (
+    OWN_SIZES.find(
+      size => laid(text, { ...style, size }, OWN_WIDE).getHeight() <= OWN_TALL,
+    ) ?? OWN_SIZES[OWN_SIZES.length - 1]
+  );
+}
+
+function paintOwn(canvas: SkCanvas, page: OwnPage) {
+  if (page.kind === 'photo') {
+    const photo = decoded(page.photo);
+    if (!photo) return;
+    const [wide, tall] = [photo.width(), photo.height()];
+    const at = photoPlace(wide, tall);
+    canvas.drawImageRectOptions(
+      photo,
+      Skia.XYWHRect(0, 0, wide, tall),
+      Skia.XYWHRect(at.x, at.y, at.width, at.height),
+      FilterMode.Linear,
+      MipmapMode.Linear,
+    );
+    photo.dispose();
+    return;
+  }
+  const words = laid(
+    page.text,
+    { ...ownStyle(page.kind), size: ownWordSize(page) },
+    OWN_WIDE,
+  );
+  canvas.save();
+  canvas.clipRect(
+    Skia.XYWHRect(0, 0, LEAF.width, OWN.top + OWN_TALL + 4),
+    ClipOp.Intersect,
+    true,
+  );
+  canvas.translate(OWN.margin, OWN.top);
+  for (const { start, end, colour } of page.marks) {
+    const marker = Skia.Paint();
+    marker.setAntiAlias(true);
+    marker.setColor(Skia.Color(highlighters[colour]));
+    // Over the letters rather than the whole line, as a marker goes.
+    for (const { x, y, width, height } of words.getRectsForRange(start, end))
+      canvas.drawRect(
+        Skia.XYWHRect(x - 0.6, y + height * 0.16, width + 1.2, height * 0.74),
+        marker,
+      );
+  }
+  words.paint(canvas, 0, 0);
+  canvas.restore();
+}
+
+/** A page with what is on it, `pastOf` it wider and taller at the free edges. */
 export function paintPage(page: CopyPage, seed: string): SkImage {
+  const { own } = page;
+  if (own) {
+    const past = pastOf(page);
+    return painted(
+      LEAF.width + past,
+      LEAF.height + past * 2,
+      PAGE_SCALE,
+      canvas => {
+        canvas.translate(0, past);
+        canvas.save();
+        paper(canvas, `${seed} ${page.key}`);
+        if (own.kind !== 'photo')
+          laid(
+            String(own.page),
+            { colour: bookPaper.smallInk, size: 13, centred: true },
+            LEAF.width,
+          ).paint(canvas, 0, LEAF.height - 28);
+        paintOwn(canvas, own);
+        canvas.restore();
+        drawStuck(canvas, own.stuck);
+      },
+    );
+  }
   const { width, height } = LEAF;
   const wide = width - MARGIN * 2;
   const tall = height - TOP - FOOT;
@@ -174,6 +320,7 @@ export function paintPage(page: CopyPage, seed: string): SkImage {
         words,
         [17, 15, 13, 11.5],
         {
+          hand: 'written',
           italic: true,
           colour: page.text ? bookPaper.pen : bookPaper.smallInk,
         },

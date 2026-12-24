@@ -6,12 +6,18 @@ import type { View } from 'react-native';
 
 import type { BookCopy } from '../../domain/bookCopy';
 import { copyPages } from '../../domain/copyPages';
+import { bookPage } from '../../domain/library';
+import { useOwnPages } from '../../stores/bookPages';
+import { useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
 import type { OpenedFrom } from '../../ui/Book3D';
 import { measureInWindow } from '../../ui/measure';
+import { loadPageTypefaces } from '../../ui/pageTypefaces';
 import { InsideCopy } from './InsideCopy';
 
 type ViewRef = React.RefObject<React.ComponentRef<typeof View> | null>;
+
+const FONTS_WAIT_MS = 800;
 
 export function useInsideCopy(
   bookId: string,
@@ -25,6 +31,9 @@ export function useInsideCopy(
     (OpenedFrom & { x: number; y: number }) | null
   >(null);
   const loans = useLoans(state => state.loans);
+  const own = useOwnPages(bookId);
+  const book = useLibrary(state => state.books.find(b => b.id === bookId));
+  const sessions = useLibrary(state => state.sessions);
   const pages = useMemo(
     () =>
       copyPages(
@@ -34,20 +43,32 @@ export function useInsideCopy(
           .flatMap(({ peer, extras }) =>
             extras ? [{ name: peer.name, extras }] : [],
           ),
+        own,
       ),
-    [copy, loans, bookId],
+    [copy, loans, bookId, own],
   );
 
   async function openPages(from: OpenedFrom) {
     if (opened) return;
-    const [page, book] = await Promise.all([
+    const [page, closed] = await Promise.all([
       measureInWindow(root.current),
       measureInWindow(place.current),
+      // The book opens without them if they take too long.
+      Promise.race([
+        loadPageTypefaces(),
+        new Promise<void>(done => setTimeout(done, FONTS_WAIT_MS)),
+      ]),
     ]);
     setOpened({
       ...from,
-      x: page && book ? book.x - page.x + book.width / 2 : window.width / 2,
-      y: page && book ? book.y - page.y + book.height / 2 : window.height / 2,
+      x:
+        page && closed
+          ? closed.x - page.x + closed.width / 2
+          : window.width / 2,
+      y:
+        page && closed
+          ? closed.y - page.y + closed.height / 2
+          : window.height / 2,
     });
   }
 
@@ -62,6 +83,15 @@ export function useInsideCopy(
       <InsideCopy
         seed={bookId}
         pages={pages}
+        totalPages={book?.totalPages ?? 0}
+        readAt={
+          book
+            ? bookPage(
+                book,
+                sessions.filter(s => s.bookId === bookId),
+              )
+            : 0
+        }
         parts={opened.parts}
         from={opened}
         onClosed={() => setOpened(null)}

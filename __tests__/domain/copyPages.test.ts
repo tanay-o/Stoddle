@@ -90,3 +90,44 @@ test('a long text goes on over the next pages, and none of it is lost', () => {
   expect(wide.map(p => p.text).join('')).toBe('字'.repeat(300));
   expect(Math.max(...wide.map(p => p.text.length))).toBeLessThan(130);
 });
+
+test('your own pages are among the others by page, and change none of their paper', () => {
+  const jonah = from('Jonah', {
+    quotes: [
+      { text: 'Early', page: 2 },
+      { text: 'Late', page: 90 },
+    ],
+  });
+  const mine = {
+    id: 'm',
+    bookId: 'b1',
+    page: 40,
+    kind: 'printed' as const,
+    text: 'I must not fear.',
+    marks: [],
+    stuck: [
+      {
+        id: 't',
+        item: { kind: 'tab' as const, colour: 'normal-Blue' as const },
+        side: 'top' as const,
+        at: 0,
+      },
+    ],
+    photo: null,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  const before = copyPages(none, [jonah]);
+  const after = copyPages(none, [jonah], [mine]);
+  expect(after.map(p => p.sub)).toContain('Page 40');
+  expect(after[2]).toMatchObject({
+    key: 'own m',
+    who: 'A page you scanned',
+    sub: 'Page 40',
+    own: mine,
+    spoken: 'I must not fear.. One thing stuck on',
+  });
+  expect(after.filter(p => !p.own).map(p => p.key)).toEqual(
+    before.map(p => p.key),
+  );
+});

@@ -57,7 +57,8 @@ decide what hides what. In a file of worklets, helpers come before their callers
 (a photo of a book: opened, searched for its corners, straightened). Read pixels with `pixelsOf`:
 Skia's own default is blue first on iPhone.
 `bookMesh.ts` holds and draws a 3D book's parts for `Book3D.tsx` and `features/log/InsideCopy.tsx`, always
-with the shape they were made for. `bookPages.ts` paints the pages inside.
+with the shape they were made for. `bookPages.ts` paints the pages inside, in the
+fonts `pageTypefaces.ts` reads from their files.
 
 1.2: `stationeryScene.ts` draws the packages in the stationery store and what comes out of them, and
 `drawStationery` paints one flat on a page. Its pictures are painted once (`stationerySkin.ts`), its shaders

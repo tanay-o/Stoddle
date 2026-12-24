@@ -4,6 +4,10 @@
  * once, gives the page's number on a dial and its text as paragraphs, to correct and to keep a quote
  * or a word from (1.2, F23). Nothing is kept without a tap. It opens over whatever asked (`stores/pageScan`), Log reading included, whose
  * timer goes on. Closing it, or putting the app away while it reads, drops what comes late.
+ *
+ * A page of a book you own can be added to your copy (1.2, F24), as its text or as the photo itself.
+ * For that the photo stays in memory while its page is on the screen. It is kept only when the reader
+ * picks it.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -33,10 +37,13 @@ import {
   pagesOf,
   readable,
 } from '../../domain/pageText';
+import { LONGEST_TEXT } from '../../domain/bookPages';
 import { paragraphsOf } from '../../domain/paragraphs';
 import { SAMPLE_PAGE } from '../../domain/samplePage';
 import { photoPath, readPage } from '../../native/pageText';
 import type { ReadPages } from '../../native/pageText';
+import { useBookPages } from '../../stores/bookPages';
+import type { NewPage } from '../../stores/bookPages';
 import { useLibrary } from '../../stores/library';
 import { usePageScan } from '../../stores/pageScan';
 import type { PageScanRequest } from '../../stores/pageScan';
@@ -47,6 +54,7 @@ import { haptics } from '../../ui/haptics';
 import { duration } from '../../ui/motion';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { Skeleton } from '../../ui/Skeleton';
+import { useConfirm } from '../../ui/useConfirm';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
 import { keepWord } from '../log/keepWord';
 import { quoteErrorText } from '../log/QuotesSection';
@@ -61,6 +69,8 @@ import {
   picked,
 } from './PageText';
 import type { PageField, TextRange } from './PageText';
+import { PagePhoto, pageShot } from './PagePhoto';
+import type { PageShot } from './PagePhoto';
 import { CameraAccess, ScanCamera } from './ScanCamera';
 
 /** The camera starts once the page has faded in, and Log reading's disc has rolled away. */
@@ -116,6 +126,14 @@ function ScanPage({ request }: { request: PageScanRequest }) {
   /** Only the newest photo may answer. */
   const turn = useRef(0);
   const saving = useRef(false);
+  const { ask, sheet } = useConfirm();
+  /** The photo just read, for a page of your copy. Only in memory, and gone with its page. */
+  const taken = useRef<ArrayBuffer | null>(null);
+  /** The photo open on its corners. */
+  const [shot, setShot] = useState<PageShot | null>(null);
+  /** The page on the screen is in the copy already. */
+  const [added, setAdded] = useState(false);
+  const owned = book?.owned === true;
 
   useEffect(() => {
     // Makes the folder, and on iPhone gets Vision ready while you aim.
@@ -131,6 +149,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       );
     });
     return () => {
+      taken.current = null;
       // The newest photo at that moment is the one to drop.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       turn.current++;
@@ -167,6 +186,8 @@ function ScanPage({ request }: { request: PageScanRequest }) {
 
   function again() {
     after.current = () => {
+      taken.current = null;
+      setAdded(false);
       setLeaving(false);
       setStep({ kind: 'looking' });
     };
@@ -180,6 +201,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       return;
     }
     setSide(read.aimed);
+    setAdded(false);
     setRange(NO_RANGE);
     setError(null);
     setStep({
@@ -196,6 +218,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     const mine = ++turn.current;
     const late = () => mine !== turn.current;
     haptics.choose();
+    taken.current = null;
     setStep({ kind: 'taking' });
     try {
       const path = await photoPath();
@@ -204,6 +227,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       const photo = await output.capturePhoto({ flashMode: 'off' }, {});
       try {
         if (late()) return;
+        if (owned && !total) taken.current = await photo.getFileDataAsync();
         await photo.saveToFileAsync(path);
       } finally {
         photo.dispose();
@@ -220,6 +244,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
   }
 
   function update(change: Partial<FoundPage>) {
+    setAdded(false);
     setStep(now =>
       now.kind === 'found'
         ? {
@@ -307,6 +332,63 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       if (thenLookUp) await lookUp(word).catch(() => {});
       return null;
     }, 'Word kept');
+
+  /** Puts the page in the copy. From inside the copy the scanner then closes on it. */
+  async function addToCopy(content: Omit<NewPage, 'page'>) {
+    const number = page?.number ?? null;
+    if (number === null) throw new Error('A page needs its number');
+    const made = await useBookPages
+      .getState()
+      .add(request.bookId, { ...content, page: number });
+    haptics.logged();
+    setShot(null);
+    setAdded(true);
+    if (request.toCopy) {
+      const { toCopy } = request;
+      leave(() => toCopy(made));
+    } else setSaid('Added to your copy');
+  }
+  function askHow() {
+    const number = page?.number ?? null;
+    Keyboard.dismiss();
+    if (number === null) {
+      setError('Set the page number first.');
+      return;
+    }
+    setError(null);
+    const text = (page?.text ?? '').trim();
+    const failed = (e: unknown) => {
+      console.warn('[pageScan]', e);
+      setError("That didn't save. Try again.");
+    };
+    const asText = {
+      title: 'As text',
+      onPress: () => {
+        addToCopy({ kind: 'printed', text: text.slice(0, LONGEST_TEXT) }).catch(
+          failed,
+        );
+      },
+    };
+    const photo = taken.current;
+    const asPhoto = photo && {
+      title: 'As a photo',
+      onPress: () => {
+        try {
+          setShot(pageShot(photo));
+        } catch (e) {
+          failed(e);
+        }
+      },
+    };
+    ask({
+      title: `Add page ${number} to your copy`,
+      message: asPhoto
+        ? 'Text can be edited and highlighted. A photo is kept on your phone only if you choose it here.'
+        : 'It can be edited and highlighted there.',
+      action: asText,
+      more: asPhoto ? [asPhoto] : [],
+    });
+  }
 
   function done() {
     const number = page?.number ?? null;
@@ -433,6 +515,16 @@ function ScanPage({ request }: { request: PageScanRequest }) {
               {error}
             </Text>
           ) : null}
+          {owned && !total && !leaving && !writing && typing === null ? (
+            <View style={styles.copy}>
+              <Button
+                title={added ? 'In your copy' : 'Add to your copy'}
+                disabled={added}
+                compact
+                onPress={askHow}
+              />
+            </View>
+          ) : null}
           <PageDial
             shown={!leaving}
             onGone={() => after.current()}
@@ -525,6 +617,14 @@ function ScanPage({ request }: { request: PageScanRequest }) {
           ) : null}
         </>
       )}
+      {shot && (
+        <PagePhoto
+          shot={shot}
+          onKeep={photo => addToCopy({ kind: 'photo', photo })}
+          onBack={() => setShot(null)}
+        />
+      )}
+      {sheet}
     </Animated.View>
   );
 }
@@ -595,7 +695,7 @@ function Aim({
   );
   return (
     <CameraAccess
-      why="Stoddle uses the camera to read a page's number, quotes and words. The photo is read on your phone, then deleted."
+      why="Stoddle uses the camera to read a page's number, quotes and words. The photo is read on your phone, then deleted, unless you add it to your copy."
       closeUp
       extra={
         <>
@@ -718,7 +818,8 @@ function Reading() {
           <View style={styles.flex}>
             <Text style={styles.headline}>Reading the page…</Text>
             <Text style={styles.small}>
-              On your phone. The photo is deleted straight after.
+              On your phone. The photo is deleted, unless you add it to your
+              copy.
             </Text>
           </View>
         </View>
@@ -821,6 +922,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   found: { padding: spacing.md, gap: spacing.row },
   last: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
   big: { ...type.title1, color: colors.ink },
+  copy: { alignItems: 'center', paddingVertical: spacing.sm },
   error: {
     ...type.footnote,
     color: colors.danger,

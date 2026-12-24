@@ -823,6 +823,10 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 
 - **The words are edited in our own small native field** (`modules/page-field`), not React Native's `TextInput`, so highlights move with their words and sit in the phone's own menu at the selection. Its README says why.
 - **The pages have their own fonts:** EB Garamond Italic for printed words and Caveat for handwriting, with Tiro Devanagari Hindi and Kalam behind them. With these the app's fonts take 2.1 MB; the plan was under 1 MB.
-- **A trial comes first.** The + in Inside your copy opens two sample pages that save nothing (`PageTrial.tsx`). It goes when pages can be added.
+- **The trial is gone.** Pages are added, edited and saved for real (migration 034).
+- **A scanned page's photo can be kept** (user's decision, 2026-12-25). Until now it was always deleted. It is kept only when the reader picks **As a photo**, for a book they own: straightened, 1100 × 1600 at most, on this phone. Otherwise it stays in memory while the page is on the screen and is then dropped.
+- **+ opens a sheet with two choices**, not the mock-up's shelf of pads in 3D: Scan a page of the book, or Blank page.
+- **Left for later** (user's decision): drawing on pages, tabs on the closed book, and picking saved quotes, words and thoughts.
+- **Skia reads the page fonts from their files** (`ui/pageTypefaces.ts`), because it can't use the app's fonts by name on Android. Until they are read, Georgia or Android's serif stands in.
 - **Notes, tabs and strips come in two packages** (user's decision, 2026-12-25), instead of the mock-up's bound pads: a snap pouch of sticky notes and page tabs, and a see-through paper bag of strips. Stickers and bookmarks are left out for now. Skia draws them, as it draws the 3D book: no new library, no depth buffer, so what hides what is decided by the order of drawing.
-- **The + on the page being edited** opens them, and what is picked is stuck on the page. A note goes anywhere; a tab or a strip keeps to the top, right or bottom edge. On the trial's pages none of it is saved, and notes can't be written on yet.
+- **The + on the page being edited** opens them, and what is picked is stuck on the page. A note goes anywhere; a tab or a strip keeps to the top, right or bottom edge. Notes can't be written on yet.

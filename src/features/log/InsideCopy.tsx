@@ -5,8 +5,17 @@
  * the buttons under it. What is on them is `domain/copyPages`. Back closes the book and puts it
  * back. Only the pages near the open one are painted, so a much borrowed book stays light. With
  * Reduce Motion nothing flies or bends: the open book and each page fade in.
+ *
+ * The reader's own pages (F24) are added, edited and deleted here. A page that was added or edited is
+ * the one the book is open at.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AccessibilityInfo,
   BackHandler,
@@ -32,12 +41,16 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { BOOK, dragPages, leafTurn } from '../../domain/book3d';
 import type { BookPose } from '../../domain/book3d';
+import { pageFits } from '../../domain/bookPages';
+import type { OwnPage } from '../../domain/bookPages';
 import type { CopyPage } from '../../domain/copyPages';
 import {
   BOOK_CLOSES,
   BOOK_OPENS,
   PAGE_TURN_MS,
 } from '../../domain/motionValues';
+import { useBookPages } from '../../stores/bookPages';
+import { usePageScan } from '../../stores/pageScan';
 import { BackButton } from '../../ui/BackButton';
 import { drawBook, drawLeaf, leafMesh } from '../../ui/bookMesh';
 import type { BookParts, Mesh } from '../../ui/bookMesh';
@@ -46,7 +59,9 @@ import {
   PAGE_SCALE,
   paintBack,
   paintPage,
+  pastOf,
 } from '../../ui/bookPages';
+import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
 import { ChevronRightIcon, PlusIcon } from '../../ui/icons';
 import { ease, motionTiming } from '../../ui/motion';
@@ -59,7 +74,11 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
-import { PageTrial } from './PageTrial';
+import { parseWholeNumber } from '../../ui/NumberPrompt';
+import { TextPrompt } from '../../ui/TextPrompt';
+import { useConfirm } from '../../ui/useConfirm';
+import { OwnPageEditor } from './OwnPageEditor';
+import { UNDO_MS } from './WordsSection';
 
 /** How far a finger goes before a page follows it, and before letting go turns it. */
 const DRAG_FROM = 6;
@@ -68,6 +87,8 @@ const DRAG_TURNS = 55;
 const DRAG_WIDE = 0.7;
 /** A tap left of this turns back. */
 const TAP_BACK = 0.4;
+/** The room the bar under the book takes, for what goes over it. */
+const FOOT_TALL = 72;
 /** How many pages either side of the open one are painted. */
 const NEAR = 2;
 
@@ -79,14 +100,20 @@ const timed = (ms: number) => ({
 
 export function InsideCopy({
   seed,
-  pages,
+  pages: latest,
+  totalPages,
+  readAt,
   parts,
   from,
   onClosed,
 }: {
-  /** The book's id, so its paper is always the same. */
+  /** The book's id: its own pages are kept under it, and its paper is always the same. */
   seed: string;
   pages: readonly CopyPage[];
+  /** 0 when it isn't known. */
+  totalPages: number;
+  /** The page the reader is on, where a new one starts. */
+  readAt: number;
   parts: BookParts;
   /** Where the middle of the closed book is on the screen, and how it is turned. */
   from: { x: number; y: number; turn: number };
@@ -99,11 +126,20 @@ export function InsideCopy({
   const reduceMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
   const [open, setOpen] = useState(0);
-  // Until pages can be added (1.2, step 7a): only the text field, to try on a phone.
-  const [trying, setTrying] = useState(false);
   const closing = useRef(false);
+  const { ask, sheet } = useConfirm();
+  const [numbering, setNumbering] = useState(false);
+  /** The page being edited. The book behind it waits, and is painted again once it is done. */
+  const [editing, setEditing] = useState<string | null>(null);
+  const held = useRef(latest);
+  if (editing === null) held.current = latest;
+  const pages = held.current;
+  const [removed, setRemoved] = useState<OwnPage | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const count = pages.length;
   const page = pages[Math.min(open, count - 1)];
+  const { own } = page;
+  const edited = latest.find(each => each.own?.id === editing)?.own;
 
   // 0 is closed in its place, 1 is open in the middle.
   const start = reduceMotion ? 1 : 0;
@@ -119,23 +155,35 @@ export function InsideCopy({
     () => leafMesh(model, paintBack(seed), BACK_SCALE),
     [model, seed],
   );
-  const painted = useRef(new Map<number, Mesh>());
+  const painted = useRef(
+    new Map<string, { of: string; front: Mesh; back: Mesh }>(),
+  );
   const fronts = useMemo(() => {
     const first = Math.max(0, open - NEAR);
     const last = Math.min(count - 1, open + NEAR);
-    for (const i of [...painted.current.keys()])
-      if (i < first || i > last) painted.current.delete(i);
-    const near: { i: number; front: Mesh }[] = [];
+    const before = painted.current;
+    painted.current = new Map();
+    const near: { i: number; front: Mesh; back: Mesh }[] = [];
     for (let i = first; i <= last; i++) {
-      let front = painted.current.get(i);
-      if (!front) {
-        front = leafMesh(model, paintPage(pages[i], seed), PAGE_SCALE);
-        painted.current.set(i, front);
+      const each = pages[i];
+      const of = `${each.text} ${each.own?.updatedAt}`;
+      let meshes = before.get(each.key);
+      if (!meshes || meshes.of !== of) {
+        const past = pastOf(each);
+        meshes = {
+          of,
+          front: leafMesh(model, paintPage(each, seed), PAGE_SCALE, past),
+          back:
+            past > 0
+              ? leafMesh(model, paintBack(seed, each), BACK_SCALE, past)
+              : back,
+        };
       }
-      near.push({ i, front });
+      painted.current.set(each.key, meshes);
+      near.push({ i, front: meshes.front, back: meshes.back });
     }
     return near;
-  }, [open, count, pages, model, seed]);
+  }, [open, count, pages, model, seed, back]);
 
   const small = Math.min(
     (width / 360) * openBook.scale,
@@ -190,7 +238,7 @@ export function InsideCopy({
             canvas,
             model,
             fronts[k].front,
-            back,
+            fronts[k].back,
             fronts[k].i - first,
             turned[k],
             angle,
@@ -202,7 +250,7 @@ export function InsideCopy({
             canvas,
             model,
             fronts[k].front,
-            back,
+            fronts[k].back,
             fronts[k].i - first,
             turned[k],
             angle,
@@ -215,6 +263,70 @@ export function InsideCopy({
     AccessibilityInfo.announceForAccessibility(
       `${next.who}, ${next.sub}. ${next.spoken}`,
     );
+
+  // Pages come and go while the book is open. It stays at the page it was on, or goes to the new one.
+  const here = useRef(page.key);
+  const wanted = useRef<string | null>(null);
+  /** Counts what was asked for: the page may be in the book before it is asked for, or after. */
+  const [asked, setAsked] = useState(0);
+  useLayoutEffect(() => {
+    const to = [wanted.current, here.current]
+      .map(key => pages.findIndex(each => each.key === key))
+      .find(i => i >= 0);
+    const next = Math.min(to ?? open, pages.length - 1);
+    if (pages[next].key === wanted.current) wanted.current = null;
+    here.current = pages[next].key;
+    if (next === open) return;
+    at.value = next;
+    setOpen(next);
+    // Only when the pages change or one is asked for: `turnTo` does the rest.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages, asked]);
+
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [removed]);
+
+  const show = (added: OwnPage) => {
+    wanted.current = `own ${added.id}`;
+    setAsked(n => n + 1);
+  };
+  function addPage() {
+    haptics.choose();
+    setNote(null);
+    ask({
+      title: 'Add a page',
+      message: 'It stays on your phone.',
+      action: {
+        title: 'Scan a page of the book',
+        onPress: () =>
+          usePageScan.getState().show({
+            bookId: seed,
+            what: 'page',
+            page: readAt,
+            toCopy: show,
+          }),
+      },
+      more: [{ title: 'Blank page', onPress: () => setNumbering(true) }],
+      afterClose: true,
+    });
+  }
+  function removePage(gone: OwnPage) {
+    useBookPages
+      .getState()
+      .remove(gone)
+      .then(() => {
+        haptics.swipe();
+        setRemoved(gone);
+        AccessibilityInfo.announceForAccessibility('Page deleted');
+      })
+      .catch(error => {
+        console.warn('[bookPages]', error);
+        setNote("That didn't delete. Try again.");
+      });
+  }
 
   const first = useRef(page);
   useEffect(() => {
@@ -241,6 +353,7 @@ export function InsideCopy({
     } else at.value = withTiming(next, timed(PAGE_TURN_MS));
     if (next === open) return;
     haptics.choose();
+    here.current = pages[next].key;
     setOpen(next);
     say(pages[next]);
   }
@@ -351,12 +464,66 @@ export function InsideCopy({
         <View style={styles.space} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Try editing a page"
-          onPress={() => setTrying(true)}
+          accessibilityLabel="Add a page"
+          onPress={addPage}
           style={styles.turn}
         >
           <PlusIcon color={colors.buckram} size={sizes.rowIcon} />
         </Pressable>
+      </Animated.View>
+      <Animated.View
+        style={[
+          styles.actions,
+          { bottom: insets.bottom + spacing.md + FOOT_TALL },
+          roundStyle,
+        ]}
+        pointerEvents="box-none"
+      >
+        {note ? (
+          <Text style={styles.sub} accessibilityLiveRegion="polite">
+            {note}
+          </Text>
+        ) : removed ? (
+          <>
+            <Text style={styles.sub}>Page deleted</Text>
+            <Button
+              title="Undo"
+              variant="plain"
+              compact
+              onPress={() => {
+                show(removed);
+                setRemoved(null);
+                useBookPages
+                  .getState()
+                  .putBack(removed)
+                  .catch(error => {
+                    console.warn('[bookPages]', error);
+                    setNote("That didn't come back. Try again.");
+                    setRemoved(removed);
+                  });
+              }}
+            />
+          </>
+        ) : own ? (
+          <>
+            <Button
+              title="Edit page"
+              compact
+              onPress={() => {
+                haptics.choose();
+                setEditing(own.id);
+              }}
+            />
+            <Button
+              title="Delete"
+              variant="danger"
+              compact
+              onPress={() => removePage(own)}
+            />
+          </>
+        ) : page.kind === 'empty' ? (
+          <Button title="Add a page" compact onPress={addPage} />
+        ) : null}
       </Animated.View>
       <Animated.View
         style={[
@@ -389,7 +556,42 @@ export function InsideCopy({
           onPress={() => turnTo(open + 1)}
         />
       </Animated.View>
-      {trying && <PageTrial seed={seed} onDone={() => setTrying(false)} />}
+      <TextPrompt
+        visible={numbering}
+        heading="Which page is it?"
+        message="Your page goes there, among the others."
+        label="Page"
+        action="Add"
+        invalid={
+          totalPages > 0
+            ? `The page needs to be from 1 to ${totalPages}.`
+            : 'The page needs to be 1 or more.'
+        }
+        initial={readAt > 0 ? String(readAt) : ''}
+        parse={text => {
+          const value = parseWholeNumber(text);
+          return value !== null && pageFits(value, totalPages) ? value : null;
+        }}
+        keyboardType="number-pad"
+        onCancel={() => setNumbering(false)}
+        onSave={async value => {
+          const added = await useBookPages
+            .getState()
+            .add(seed, { page: value, kind: 'written' });
+          show(added);
+          setNumbering(false);
+          setEditing(added.id);
+        }}
+      />
+      {sheet}
+      {edited && (
+        <OwnPageEditor
+          key={edited.id}
+          page={edited}
+          totalPages={totalPages}
+          onDone={() => setEditing(null)}
+        />
+      )}
     </Animated.View>
   );
 }
@@ -455,6 +657,15 @@ const useStyles = makeStyles((colors, type) => ({
   },
   which: { flex: 1, alignItems: 'center' },
   who: { ...type.headline, color: colors.ink, textAlign: 'center' },
+  actions: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
   sub: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   turn: {
     width: sizes.minTap,

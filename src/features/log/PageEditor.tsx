@@ -7,6 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
+  Image as Photo,
   Pressable,
   StyleSheet,
   Text,
@@ -17,17 +18,25 @@ import { Canvas, Image } from '@shopify/react-native-skia';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LEAF } from '../../domain/book3d';
-import type { TextMark } from '../../domain/bookPages';
+import { photoPlace } from '../../domain/bookPages';
+import type { OwnPage, TextMark } from '../../domain/bookPages';
 import type { Stuck } from '../../domain/stuck';
 import { BackButton } from '../../ui/BackButton';
-import { FOOT, MARGIN, PAGE_SCALE, TOP, paintPaper } from '../../ui/bookPages';
+import {
+  FOOT,
+  OWN,
+  OWN_LINE,
+  PAGE_SCALE,
+  ownWordSize,
+  paintPaper,
+} from '../../ui/bookPages';
+import { sizeOf } from '../../ui/bookPhoto';
 import { PlusIcon, RedoIcon, UndoIcon } from '../../ui/icons';
 import { PageField } from '../../ui/PageField';
 import type { FieldState, PageFieldHandle } from '../../ui/PageField';
 import {
   bookPaper,
   makeStyles,
-  pageFonts,
   sizes,
   spacing,
   useColors,
@@ -36,39 +45,30 @@ import { StuckOnPage } from './StuckOnPage';
 
 /** How much of the screen's width the page takes: the rest is for what sticks out of it. */
 const WIDE = 264 / 360;
-/** The words' size and the height of their lines, in the page's own points. */
-const WORDS = 17;
-const LINE = 1.36;
+/**
+ * The smallest letters to edit, in the page's own points. A whole printed page is smaller in the
+ * book; here it is large enough to read, and scrolls.
+ */
+const SMALLEST = 9;
 
 const ACTIONS = [
   { id: 'quote', title: 'Keep quote' },
   { id: 'word', title: 'Keep word' },
 ] as const;
 
-export interface EditedPage {
-  key: string;
-  page: number;
-  heading: string;
-  hand: keyof typeof pageFonts;
-  text: string;
-  marks: readonly TextMark[];
-}
-
 export function PageEditor({
   page,
-  seed,
-  stuck,
+  note,
   onStuck,
   onAdd,
   onChange,
   onAction,
   onDone,
 }: {
-  page: EditedPage;
-  /** The book's id, so the paper is the page's own. */
-  seed: string;
-  /** The notes, tabs and strips on it, told again when one is moved or taken off. */
-  stuck: readonly Stuck[];
+  page: OwnPage;
+  /** Said under the page: what was kept, or what went wrong. */
+  note: string | null;
+  /** The notes, tabs and strips on it, when one is moved or taken off. */
   onStuck: (stuck: Stuck[]) => void;
   /** Opens the things to stick on it. */
   onAdd: () => void;
@@ -85,9 +85,17 @@ export function PageEditor({
   const wide = LEAF.width * scale;
   const tall = LEAF.height * scale;
   const paper = useMemo(
-    () => paintPaper(page.key, seed, PAGE_SCALE),
-    [page.key, seed],
+    () => paintPaper(`own ${page.id}`, page.bookId, PAGE_SCALE),
+    [page.id, page.bookId],
   );
+  // The letters keep the size they had when the page was opened, so nothing jumps while typing.
+  const [letters] = useState(() =>
+    page.kind === 'photo' ? 0 : Math.max(SMALLEST, ownWordSize(page)),
+  );
+  const place = useMemo(() => {
+    const size = sizeOf(page.photo);
+    return size && photoPlace(size.width, size.height);
+  }, [page.photo]);
 
   const doneNow = useRef(onDone);
   doneNow.current = onDone;
@@ -125,11 +133,13 @@ export function PageEditor({
         />
         <Step
           label="Undo"
+          hidden={page.kind === 'photo'}
           disabled={!state?.canUndo}
           onPress={() => field.current?.undo()}
         />
         <Step
           label="Redo"
+          hidden={page.kind === 'photo'}
           disabled={!state?.canRedo}
           onPress={() => field.current?.redo()}
         />
@@ -138,45 +148,66 @@ export function PageEditor({
         <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
           <Image image={paper} x={0} y={0} width={wide} height={tall} />
         </Canvas>
-        <Text
-          style={[styles.heading, { left: MARGIN * scale, top: 18 * scale }]}
-          allowFontScaling={false}
-        >
-          {page.heading}
-        </Text>
-        <PageField
-          key={page.key}
-          ref={field}
-          style={[
-            styles.field,
-            {
-              left: MARGIN * scale,
-              top: TOP * scale,
-              width: wide - MARGIN * scale * 2,
-              height: tall - (TOP + FOOT) * scale,
-            },
-          ]}
-          text={page.text}
-          marks={page.marks}
-          label={`Page ${page.page}`}
-          hand={page.hand}
-          size={WORDS * scale}
-          lineHeight={WORDS * LINE * scale}
-          actions={ACTIONS}
-          onChange={onChange}
-          onState={setState}
-          onAction={(id, words) =>
-            onAction(id as (typeof ACTIONS)[number]['id'], words)
-          }
-        />
-        <Text
-          style={[styles.number, { bottom: 12 * scale }]}
-          allowFontScaling={false}
-        >
-          {page.page}
-        </Text>
-        <StuckOnPage stuck={stuck} scale={scale} onChange={onStuck} />
+        {page.kind === 'photo' ? (
+          page.photo && place ? (
+            <Photo
+              accessible
+              accessibilityLabel={`Your photo of page ${page.page}`}
+              source={{ uri: page.photo }}
+              fadeDuration={0}
+              style={[
+                styles.field,
+                {
+                  left: place.x * scale,
+                  top: place.y * scale,
+                  width: place.width * scale,
+                  height: place.height * scale,
+                },
+              ]}
+            />
+          ) : null
+        ) : (
+          <PageField
+            key={page.id}
+            ref={field}
+            style={[
+              styles.field,
+              {
+                left: OWN.margin * scale,
+                top: OWN.top * scale,
+                width: wide - OWN.margin * scale * 2,
+                height: tall - (OWN.top + FOOT) * scale,
+              },
+            ]}
+            text={page.text}
+            marks={page.marks}
+            label={`Page ${page.page}`}
+            hand={page.kind === 'written' ? 'written' : 'printed'}
+            size={letters * scale}
+            lineHeight={letters * OWN_LINE * scale}
+            actions={ACTIONS}
+            onChange={onChange}
+            onState={setState}
+            onAction={(id, words) =>
+              onAction(id as (typeof ACTIONS)[number]['id'], words)
+            }
+          />
+        )}
+        {page.kind === 'photo' ? null : (
+          <Text
+            style={[styles.number, { bottom: 12 * scale }]}
+            allowFontScaling={false}
+          >
+            {page.page}
+          </Text>
+        )}
+        <StuckOnPage stuck={page.stuck} scale={scale} onChange={onStuck} />
       </View>
+      {note ? (
+        <Text style={styles.note} accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -185,16 +216,20 @@ const STEPS = { 'Add to page': PlusIcon, Undo: UndoIcon, Redo: RedoIcon };
 
 function Step({
   label,
+  hidden = false,
   disabled = false,
   onPress,
 }: {
   label: keyof typeof STEPS;
+  /** Its place is kept, so the title stays in the middle. */
+  hidden?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
   const Sign = STEPS[label];
+  if (hidden) return <View style={styles.step} />;
   return (
     <Pressable
       accessibilityRole="button"
@@ -233,12 +268,14 @@ const useStyles = makeStyles((colors, type) => ({
   },
   off: { opacity: 0.3 },
   page: { alignSelf: 'center', marginTop: spacing.xl },
-  heading: {
-    ...type.footnote,
-    position: 'absolute',
-    color: bookPaper.smallInk,
-  },
   field: { position: 'absolute' },
+  note: {
+    ...type.subhead,
+    color: colors.faded,
+    textAlign: 'center',
+    marginTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
+  },
   number: {
     ...type.footnote,
     position: 'absolute',
