@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * TEMPORARY (1.2, step 7a): two sample pages, to try the text field on a phone before the rest is
- * built. Nothing here is saved. It goes when pages can be added.
+ * TEMPORARY (1.2, step 7a): two sample pages, to try the text field and the things to stick on a
+ * page before the rest is built. Nothing here is saved. It goes when pages can be added.
  */
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { stickOn } from '../../domain/stuck';
+import type { Stuck } from '../../domain/stuck';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
 import { PageEditor } from './PageEditor';
 import type { EditedPage } from './PageEditor';
+import { ProductStore } from './ProductStore';
 
 const SAMPLES: readonly (EditedPage & { name: string })[] = [
   {
@@ -42,12 +45,20 @@ export function PageTrial({
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [at, setAt] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [stuck, setStuck] = useState<readonly (readonly Stuck[])[]>([[], []]);
+  const count = useRef(0);
+  const stick = (next: readonly Stuck[]) =>
+    setStuck(all => all.map((here, i) => (i === at ? next : here)));
   return (
     <View style={[StyleSheet.absoluteFill, styles.all]}>
       <PageEditor
         key={at}
         page={SAMPLES[at]}
         seed={seed}
+        stuck={stuck[at]}
+        onStuck={stick}
+        onAdd={() => setAdding(true)}
         onChange={() => {}}
         onAction={(id, words) =>
           Alert.alert(id === 'quote' ? 'Keep Quote' : 'Save Word', words)
@@ -68,6 +79,19 @@ export function PageTrial({
         ))}
         <Text style={styles.note}>A trial: nothing here is saved.</Text>
       </View>
+      {adding && (
+        <ProductStore
+          onPick={product => {
+            count.current += 1;
+            stick([
+              ...stuck[at],
+              stickOn(stuck[at], product, `trial-${count.current}`),
+            ]);
+            setAdding(false);
+          }}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </View>
   );
 }

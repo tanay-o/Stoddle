@@ -17,9 +17,10 @@ import { Canvas, Image } from '@shopify/react-native-skia';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LEAF } from '../../domain/book3d';
+import type { Stuck } from '../../domain/stuck';
 import { BackButton } from '../../ui/BackButton';
 import { FOOT, MARGIN, PAGE_SCALE, TOP, paintPaper } from '../../ui/bookPages';
-import { RedoIcon, UndoIcon } from '../../ui/icons';
+import { PlusIcon, RedoIcon, UndoIcon } from '../../ui/icons';
 import { PageField } from '../../ui/PageField';
 import type { FieldState, PageFieldHandle, TextMark } from '../../ui/PageField';
 import {
@@ -30,6 +31,7 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
+import { StuckOnPage } from './StuckOnPage';
 
 /** How much of the screen's width the page takes: the rest is for what sticks out of it. */
 const WIDE = 264 / 360;
@@ -54,6 +56,9 @@ export interface EditedPage {
 export function PageEditor({
   page,
   seed,
+  stuck,
+  onStuck,
+  onAdd,
   onChange,
   onAction,
   onDone,
@@ -61,6 +66,11 @@ export function PageEditor({
   page: EditedPage;
   /** The book's id, so the paper is the page's own. */
   seed: string;
+  /** The notes, tabs and strips on it, told again when one is moved or taken off. */
+  stuck: readonly Stuck[];
+  onStuck: (stuck: Stuck[]) => void;
+  /** Opens the things to stick on it. */
+  onAdd: () => void;
   onChange: (text: string, marks: TextMark[]) => void;
   onAction: (id: (typeof ACTIONS)[number]['id'], words: string) => void;
   onDone: () => void;
@@ -105,6 +115,13 @@ export function PageEditor({
         >
           {`Page ${page.page}`}
         </Text>
+        <Step
+          label="Add to Page"
+          onPress={() => {
+            field.current?.blur();
+            onAdd();
+          }}
+        />
         <Step
           label="Undo"
           disabled={!state?.canUndo}
@@ -157,23 +174,26 @@ export function PageEditor({
         >
           {page.page}
         </Text>
+        <StuckOnPage stuck={stuck} scale={scale} onChange={onStuck} />
       </View>
     </View>
   );
 }
 
+const STEPS = { 'Add to Page': PlusIcon, Undo: UndoIcon, Redo: RedoIcon };
+
 function Step({
   label,
-  disabled,
+  disabled = false,
   onPress,
 }: {
-  label: 'Undo' | 'Redo';
-  disabled: boolean;
+  label: keyof typeof STEPS;
+  disabled?: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
-  const Arrow = label === 'Undo' ? UndoIcon : RedoIcon;
+  const Sign = STEPS[label];
   return (
     <Pressable
       accessibilityRole="button"
@@ -183,7 +203,7 @@ function Step({
       onPress={onPress}
       style={[styles.step, disabled && styles.off]}
     >
-      <Arrow color={colors.buckram} size={sizes.rowIcon} />
+      <Sign color={colors.buckram} size={sizes.rowIcon} />
     </Pressable>
   );
 }
@@ -201,8 +221,8 @@ const useStyles = makeStyles((colors, type) => ({
     color: colors.ink,
     flex: 1,
     textAlign: 'center',
-    // Level with the two buttons on the right, so it stays in the middle.
-    paddingLeft: sizes.minTap,
+    // Level with the three buttons on the right, so it stays in the middle.
+    paddingLeft: sizes.minTap * 2,
   },
   step: {
     width: sizes.minTap,
@@ -211,7 +231,7 @@ const useStyles = makeStyles((colors, type) => ({
     justifyContent: 'center',
   },
   off: { opacity: 0.3 },
-  page: { alignSelf: 'center', marginTop: spacing.lg },
+  page: { alignSelf: 'center', marginTop: spacing.xl },
   heading: {
     ...type.footnote,
     position: 'absolute',

@@ -140,6 +140,13 @@ export const PRODUCT_NAMES: Record<ProductKind, string> = {
   strip: 'Paper strips',
 };
 
+/** One of them, as it is spoken after its colour. */
+export const PRODUCT_ONE: Record<ProductKind, string> = {
+  note: 'sticky note',
+  tab: 'page tab',
+  strip: 'paper strip',
+};
+
 export interface ProductPackage {
   id: 'pouch' | 'bag';
   name: string;

@@ -3,9 +3,11 @@
 import React from 'react';
 import { BackHandler } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Commands } from '../../modules/page-field/src/StoddlePageFieldNativeComponent';
+import type { Stuck } from '../../src/domain/stuck';
 import { PageEditor } from '../../src/features/log/PageEditor';
 
 jest.mock('../../src/ui/bookPages', () => ({
@@ -20,10 +22,31 @@ jest.mock(
   () => ({
     __esModule: true,
     default: 'StoddlePageField',
-    Commands: { undo: jest.fn(), redo: jest.fn() },
+    Commands: { undo: jest.fn(), redo: jest.fn(), blurField: jest.fn() },
   }),
 );
 
+jest.mock('../../src/ui/productSkin', () => ({
+  productLook: () => ({ piece: { width: 100 } }),
+}));
+jest.mock('../../src/ui/productScene', () => ({ drawProduct: () => {} }));
+
+const onAdd = jest.fn();
+const onStuck = jest.fn();
+const stuck: Stuck[] = [
+  {
+    id: 'a',
+    product: { kind: 'note', colour: 'neon-Pink', shape: 'heart' },
+    x: 90,
+    y: 90,
+  },
+  {
+    id: 'b',
+    product: { kind: 'tab', colour: 'normal-Blue' },
+    side: 'right',
+    at: 0.5,
+  },
+];
 const onChange = jest.fn();
 const onAction = jest.fn();
 const onDone = jest.fn();
@@ -38,20 +61,25 @@ beforeEach(async () => {
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
       }}
     >
-      <PageEditor
-        page={{
-          key: 'p1',
-          page: 84,
-          heading: 'You thought',
-          hand: 'written',
-          text: 'The first worm!',
-          marks: [{ start: 4, end: 14, colour: 'pink' }],
-        }}
-        seed="b1"
-        onChange={onChange}
-        onAction={onAction}
-        onDone={onDone}
-      />
+      <GestureHandlerRootView>
+        <PageEditor
+          page={{
+            key: 'p1',
+            page: 84,
+            heading: 'You thought',
+            hand: 'written',
+            text: 'The first worm!',
+            marks: [{ start: 4, end: 14, colour: 'pink' }],
+          }}
+          seed="b1"
+          stuck={stuck}
+          onStuck={onStuck}
+          onAdd={onAdd}
+          onChange={onChange}
+          onAction={onAction}
+          onDone={onDone}
+        />
+      </GestureHandlerRootView>
     </SafeAreaProvider>,
   );
 });
@@ -115,4 +143,19 @@ test('Back on Android leaves the page', () => {
   )!;
   expect((handler as () => boolean)()).toBe(true);
   expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+test('+ opens the things to stick on the page', async () => {
+  await fireEvent.press(screen.getByRole('button', { name: 'Add to Page' }));
+  expect(onAdd).toHaveBeenCalledTimes(1);
+  expect(Commands.blurField).toHaveBeenCalledTimes(1);
+});
+
+test('what is stuck on is named, and one can be taken off without a finger', async () => {
+  const note = screen.getByLabelText('Neon pink sticky note');
+  expect(screen.getByLabelText('Blue page tab')).toBeTruthy();
+  await fireEvent(note, 'accessibilityAction', {
+    nativeEvent: { actionName: 'remove' },
+  });
+  expect(onStuck).toHaveBeenCalledWith([stuck[1]]);
 });

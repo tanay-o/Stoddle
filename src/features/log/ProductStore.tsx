@@ -367,7 +367,7 @@ export function ProductStore({
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  page: { zIndex: 1, backgroundColor: colors.paper },
+  page: { zIndex: 4, backgroundColor: colors.paper },
   stage: { flex: 1 },
   foot: { paddingHorizontal: spacing.md, gap: spacing.row },
   words: { alignItems: 'center' },
