@@ -12,23 +12,26 @@ import { listFriends } from '../data/friends';
 import { kvGet, kvSet } from '../data/kv';
 import { bookLookup } from '../data/bookLookup';
 import { copyFront } from '../data/bookCopies';
-import { putCover, updateBook } from '../data/library';
+import { updateBook } from '../data/library';
 import { getLoan, listLoans, loansWithPeer, upsertLoan } from '../data/loans';
 import { listQuotes } from '../data/quotes';
 import { listWords } from '../data/words';
 import { friendState } from '../domain/friends';
+import { fileNameOf } from '../domain/loanFiles';
 import { coversAllowed } from '../domain/look';
 import type { CardFields } from '../domain/friends';
 import {
   applyLoanSignal,
   encodeLoanSignal,
   isOpen,
+  leftWith,
   matchShelfBook,
   snapshotFor,
 } from '../domain/loans';
 import type {
   Loan,
   LoanExtras,
+  LoanPass,
   LoanPeer,
   LoanProgress,
   LoanSignal,
@@ -38,6 +41,21 @@ import { fieldsToCard } from '../domain/shareCard';
 import { myCard } from './friends';
 import { useAppearance } from './appearance';
 import { useIdentity } from './identity';
+import {
+  SEND_NOTHING,
+  attachLoanFiles,
+  haveOf,
+  heardFrom,
+  heardHave,
+  keepCover,
+  loanOfFile,
+  packLeft,
+  packLoan,
+  sendNext,
+  unpackLoan,
+  useLoanFiles,
+} from './loanFiles';
+import type { LendPick } from './loanFiles';
 import { pageOf, sessionsOf, useLibrary } from './library';
 import type { SendPriority } from '../mesh/MeshService';
 import { services } from './services';
@@ -81,6 +99,8 @@ interface LoansState {
     friend: string;
     returnBy: number | null;
     coverId?: number | null;
+    /** What goes with the book, once they accept. */
+    send?: LendPick;
   }): Promise<{ ok: true; id: string } | { ok: false; error: LendError }>;
   withdraw(id: string): Promise<void>;
   setReturnBy(id: string, returnBy: number | null): Promise<void>;
@@ -88,7 +108,14 @@ interface LoansState {
   confirmGiveBack(id: string, gotIt: boolean): Promise<void>;
   accept(id: string): Promise<void>;
   decline(id: string): Promise<void>;
-  giveBack(id: string, pick: GiveBackPick): Promise<void>;
+  giveBack(
+    id: string,
+    pick: GiveBackPick,
+    /** The reader's own pages that go with it, and what later readers may see. */
+    more?: { pages: string[]; pass: LoanPass },
+  ): Promise<void>;
+  /** Takes one thing a friend left out of the owner's book, or puts it back in (`leftKey`). */
+  keepLeft(id: string, key: string, isIn: boolean): Promise<void>;
   afterReturn(id: string, choice: AfterReturn): Promise<void>;
 }
 
@@ -111,7 +138,7 @@ async function send(
   if (!signal || !loan.peer.address || loan.restored) return;
   await services().mesh.sendDirect(
     loan.peer.address,
-    encodeLoanSignal(signal),
+    encodeLoanSignal({ ...signal, have: haveOf(loan.id) }),
     undefined,
     priority,
   );
@@ -214,11 +241,13 @@ export const useLoans = create<LoansState>()((set, get) => ({
         (await kvGet(await db(), afterKey(l.id)))
       )
         afterDone[l.id] = true;
+    await useLoanFiles.getState().load();
     set({ loans: all, afterDone });
   },
 
   reset() {
     resentAt.clear();
+    useLoanFiles.getState().reset();
     set(EMPTY);
   },
 
@@ -244,7 +273,13 @@ export const useLoans = create<LoansState>()((set, get) => ({
     });
   },
 
-  async lend({ bookId, friend, returnBy, coverId = null }) {
+  async lend({
+    bookId,
+    friend,
+    returnBy,
+    coverId = null,
+    send: pick = SEND_NOTHING,
+  }) {
     const now = Date.now();
     const friends = await listFriends(await db());
     const f = friends.find(x => x.address === friend);
@@ -288,6 +323,7 @@ export const useLoans = create<LoansState>()((set, get) => ({
       closedAt: null,
     };
     await save(loan);
+    await packLoan(loan, pick, get().loans);
     await send(loan, snapshotFor(loan, fromCard(loan.profileId))).catch(warn);
     return { ok: true, id: loan.id };
   },
@@ -297,6 +333,7 @@ export const useLoans = create<LoansState>()((set, get) => ({
     if (!loan || loan.role !== 'lender' || loan.state !== 'offered') return;
     const next: Loan = { ...loan, state: 'withdrawn', closedAt: Date.now() };
     await save(next);
+    await unpackLoan(next);
     await send(next, { rc: 'loan', id, t: 'withdraw' }).catch(warn);
   },
 
@@ -318,6 +355,7 @@ export const useLoans = create<LoansState>()((set, get) => ({
     }
     const next: Loan = { ...loan, state: 'returned', closedAt: Date.now() };
     await save(next);
+    await unpackLoan(next);
     await send(next, { rc: 'loan', id, t: 'returned' }).catch(warn);
   },
 
@@ -369,13 +407,26 @@ export const useLoans = create<LoansState>()((set, get) => ({
     await send(next, { rc: 'loan', id, t: 'decline' }).catch(warn);
   },
 
-  async giveBack(id, pick) {
+  async giveBack(id, pick, more) {
     const loan = await getLoan(await db(), id);
     if (!loan || loan.role !== 'borrower' || loan.state !== 'active') return;
     const extras = await extrasFor(loan.bookId, pick);
-    const next: Loan = { ...loan, state: 'giving_back', extras };
+    const next: Loan = {
+      ...loan,
+      state: 'giving_back',
+      extras,
+      ...(more?.pass.later ? { pass: more.pass } : {}),
+    };
     await save(next);
-    await send(next, { rc: 'loan', id, t: 'giveback', extras }).catch(warn);
+    if (more?.pages.length) await packLeft(next, more.pages);
+    await send(next, snapshotFor(next)).catch(warn);
+    if (next.peer.address) await sendNext(next.peer.address).catch(warn);
+  },
+
+  async keepLeft(id, key, isIn) {
+    const loan = await getLoan(await db(), id);
+    if (!loan?.extras || loan.role !== 'lender') return;
+    await save({ ...loan, extras: leftWith(loan.extras, key, isIn) });
   },
 
   async afterReturn(id, choice) {
@@ -400,36 +451,64 @@ export async function handleLoanSignal(
   s: LoanSignal,
   at: number,
 ): Promise<void> {
-  const known = await getLoan(await db(), s.id);
+  let known = await getLoan(await db(), s.id);
   if (known && known.peer.address !== from) return;
+  if (known) heardFrom(from);
+  if (known && s.have) {
+    if (!known.peerFiles) {
+      known = { ...known, peerFiles: true };
+      await save(known);
+    }
+    // Read before the signal itself, which is dropped when it is a repeat.
+    await heardHave(known, s.have);
+  }
+  const next = await takeSignal(known, from, s, at);
+  if (next && next.role === 'borrower' && !isOpen(next)) await unpackLoan(next);
+  if (next && next.role === 'lender' && next.state === 'declined')
+    await unpackLoan(next);
+  if (known) await sendNext(from).catch(warn);
+}
+
+/** The loan as the signal left it, or null when it changed nothing. */
+async function takeSignal(
+  known: Loan | null,
+  from: string,
+  s: LoanSignal,
+  at: number,
+): Promise<Loan | null> {
   if (!known) {
-    if (s.t !== 'offer') return;
+    if (s.t !== 'offer') return null;
     const friends = await listFriends(await db());
     const f = friends.find(x => x.address === from);
     // Offers come only from friends (a lapsed one may still be renewing).
-    if (!f || f.state === 'pending_in' || f.state === 'pending_out') return;
+    if (!f || f.state === 'pending_in' || f.state === 'pending_out')
+      return null;
     const created = applyLoanSignal(null, s, at);
-    if (!created) return;
+    if (!created) return null;
     const card = s.from.name ? fieldsToCard(s.from) : f.card;
-    await save({
+    const offered: Loan = {
       ...created,
       peer: peerOf(from, card),
       profileId: f.profileId,
-    });
-    return;
+      ...(s.have ? { peerFiles: true } : {}),
+    };
+    await save(offered);
+    return offered;
   }
   const next = applyLoanSignal(known, s, at);
-  if (!next) return;
+  if (!next) return null;
   await save(next);
   if (
     next.role === 'lender' &&
     known.state === 'offered' &&
+    // A phone on 1.1 takes only the cover, and never says it has it.
+    !next.peerFiles &&
     (next.state === 'active' || next.state === 'giving_back')
   )
     await sendCover(next).catch(warn);
+  return next;
 }
 
-const coverName = (loanId: string) => `${loanId}.jpg`;
 const JPEG_PREFIX = /^data:image\/(jpeg|png);base64,/;
 
 /**
@@ -445,34 +524,10 @@ async function sendCover(loan: Loan): Promise<void> {
   const fileId = await services().mesh.sendFile(
     loan.peer.address,
     image.replace(JPEG_PREFIX, ''),
-    coverName(loan.id),
+    fileNameOf(loan.id, 'front'),
   );
   const fresh = await getLoan(await db(), loan.id);
   if (fresh) await save({ ...fresh, coverFileId: fileId });
-}
-
-/** The borrower loan a cover file belongs to, if it came from that loan's lender. */
-async function coverLoan(
-  sender: string,
-  fileName: string,
-): Promise<Loan | null> {
-  const id = fileName.endsWith('.jpg') ? fileName.slice(0, -4) : null;
-  const loan = id ? await getLoan(await db(), id) : null;
-  if (
-    !loan ||
-    loan.role !== 'borrower' ||
-    !isOpen(loan) ||
-    loan.state === 'offered'
-  )
-    return null;
-  return loan.peer.address === sender ? loan : null;
-}
-
-/** Keeps a lent cover, unless the book already wears one of the reader's own. */
-async function keepCover(bookId: string, image: string): Promise<void> {
-  if (useLibrary.getState().covers[bookId]) return;
-  await putCover(await db(), bookId, image);
-  await useLibrary.getState().refresh();
 }
 
 /** Fallback: Open Library by the edition's cover id, online and unless Internet is Never. */
@@ -538,18 +593,16 @@ export function attachLoans(): void {
         coverProgress: { ...state.coverProgress, [loan.id]: percentage },
       }));
   });
-  mesh.on('file_received', ({ sender, fileName, base64 }) => {
-    coverLoan(sender, fileName)
-      .then(loan =>
-        loan
-          ? keepCover(loan.bookId, `data:image/jpeg;base64,${base64}`)
-          : undefined,
-      )
-      .catch(warn);
+  attachLoanFiles(mesh, async loan => {
+    // Says which files are here now, so the other phone goes on to the next.
+    const said = snapshotFor(loan, fromCard(loan.profileId));
+    await send(loan, said, 'low');
   });
   mesh.on('file_receive_failed', ({ sender, fileName }) => {
-    coverLoan(sender, fileName)
-      .then(loan => (loan ? fetchCoverById(loan) : undefined))
+    loanOfFile(sender, fileName)
+      .then(found =>
+        found?.kind === 'front' ? fetchCoverById(found.loan) : undefined,
+      )
       .catch(warn);
   });
   // Apart again with no cover from the lender (none to send, or lost): fall back.

@@ -493,12 +493,19 @@ export class FakeMeshService implements MeshService {
     this.failFile = true;
   }
 
+  /** The next files sent to this phone get lost, though their sender hears they went. */
+  loseFiles(count: number): void {
+    this.lost = count;
+  }
+  private lost = 0;
+
   async sendFile(peer: Address, base64: string, fileName: string): Promise<string> {
     const fileId = `${this.id}-file-${++this.counter}`;
     this.network.send(this.id, peer, (target) => {
       this.emit({ type: 'file_progress', fileId, percentage: 50 });
       this.emit({ type: 'file_progress', fileId, percentage: 100 });
       target.receiveFile(fileId, this.id, fileName, base64);
+      this.emit({ type: 'file_sent', fileId, recipient: peer });
     });
     return fileId;
   }
@@ -508,6 +515,10 @@ export class FakeMeshService implements MeshService {
   /** Delivers a file to this phone, unless its sender is blocked. */
   receiveFile(fileId: string, sender: Address, fileName: string, base64: string): void {
     if (this.blocked.has(sender)) return;
+    if (this.lost > 0) {
+      this.lost -= 1;
+      return;
+    }
     if (this.failFile) {
       this.failFile = false;
       this.emit({ type: 'file_receive_failed', fileId, sender, fileName, reason: 'test' });

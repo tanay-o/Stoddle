@@ -2,7 +2,7 @@
 /**
  * The pages a reader adds to their own copy of a book (1.2, F24): a scanned page as text, the photo
  * of one, or a blank page to write on. Each can have highlights, and notes, tabs and strips stuck
- * on it. They stay on this phone.
+ * on it. They stay on this phone, unless the reader sends some with a book they lend or give back.
  */
 import { LEAF } from './book3d';
 import type { Stroke } from './drawing';
@@ -39,6 +39,8 @@ export interface OwnPage {
   drawing: Stroke[];
   /** Only for a photo: a `data:` URI. */
   photo: string | null;
+  /** The friend who left it when they gave the book back (1.2); it can't be edited. */
+  leftBy?: { name: string; loanId: string };
   createdAt: number;
   updatedAt: number;
 }

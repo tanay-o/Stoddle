@@ -30,6 +30,7 @@ import type { BookDetails, EditionCover } from './bookLookup';
 import { parseOlWork } from './bookLookup';
 import { importKeyOf, isbnOfImport } from './importCsv';
 import { countedBooks, isBookStatus } from './library';
+import { readPass } from './loans';
 import type { Loan } from './loans';
 import type { LibraryBook, StoredRead } from './library';
 import type { BookList } from './lists';
@@ -440,6 +441,7 @@ export function toAppExport(
         ...l,
         peer: { ...l.peer, address: null },
         coverFileId: null,
+        peerFiles: undefined,
       })),
       bloom: library.bloom.map(row =>
         PRIVATE_BLOOM.test(row.key)
@@ -635,6 +637,9 @@ function readPage(v: unknown): OwnPage {
     stuck: readStuck(o.stuck),
     drawing: readDrawing(o.drawing),
     photo: o.photo == null ? null : image(o.photo),
+    ...(isObj(o.leftBy)
+      ? { leftBy: { name: str(o.leftBy.name), loanId: str(o.leftBy.loanId) } }
+      : {}),
     createdAt: num(o.createdAt),
     updatedAt: num(o.updatedAt),
   };
@@ -768,6 +773,7 @@ function readLoan(v: unknown): Loan {
   const state = str(o.state);
   if (!LOAN_STATES.includes(state)) fail();
   const json = <T>(x: unknown): T | null => (isObj(x) ? (x as T) : null);
+  const pass = readPass(o.pass);
   return {
     id: str(o.id),
     bookId: str(o.bookId),
@@ -794,6 +800,7 @@ function readLoan(v: unknown): Loan {
     progressAt: numOrNull(o.progressAt),
     extras: json<Loan['extras']>(o.extras),
     coverFileId: null,
+    ...(pass ? { pass } : {}),
     restored: true,
     createdAt: num(o.createdAt),
     closedAt: numOrNull(o.closedAt),

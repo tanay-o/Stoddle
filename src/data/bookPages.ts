@@ -26,6 +26,14 @@ function toPage(row: Row): OwnPage {
     stuck: readStuck(row.stuck),
     drawing: readDrawing(row.drawing),
     photo: row.photo == null ? null : String(row.photo),
+    ...(row.left_loan == null
+      ? {}
+      : {
+          leftBy: {
+            name: String(row.left_by ?? ''),
+            loanId: String(row.left_loan),
+          },
+        }),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
   };
@@ -85,8 +93,9 @@ export async function putPage(db: Db, page: OwnPage): Promise<void> {
   await clearPick(db, page.bookId);
   await db.execute(
     `INSERT OR REPLACE INTO book_pages
-       (id, book_id, page, kind, text, marks, stuck, drawing, photo, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, book_id, page, kind, text, marks, stuck, drawing, photo, created_at, updated_at,
+        left_by, left_loan)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       page.id,
       page.bookId,
@@ -99,6 +108,8 @@ export async function putPage(db: Db, page: OwnPage): Promise<void> {
       page.photo,
       page.createdAt,
       page.updatedAt,
+      page.leftBy?.name ?? null,
+      page.leftBy?.loanId ?? null,
     ],
   );
 }

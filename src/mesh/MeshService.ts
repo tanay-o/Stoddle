@@ -53,6 +53,11 @@ export type MeshEvent =
   | { type: 'membership_alarm'; circle: CircleId; actor: Address }
   /** A file this phone is sending (lending's cover), by the id `sendFile` gave. */
   | { type: 'file_progress'; fileId: string; percentage: number }
+  /** The SDK has handed all of it over. The other app may still not have saved it. */
+  | { type: 'file_sent'; fileId: string; recipient: Address }
+  | { type: 'file_send_failed'; fileId: string; recipient: Address; reason: string }
+  /** The SDK no longer holds a file it was still sending (the app was closed): send it again. */
+  | { type: 'file_resend'; fileId: string; recipient: Address; fileName: string }
   /** A file sent to this phone alone; `base64` holds its bytes. */
   | { type: 'file_received'; fileId: string; sender: Address; fileName: string; base64: string }
   | { type: 'file_receive_failed'; fileId: string; sender: Address; fileName: string; reason: string }

@@ -74,6 +74,14 @@ export interface LoanExtras {
   quotes?: LoanQuote[];
   notes?: string[];
   words?: LoanWord[];
+  /** Which of these the owner took out of the book, by `leftKey` (1.2). Never sent. */
+  out?: string[];
+}
+
+/** What a borrower lets later readers see of what they left (1.2). Both start off. */
+export interface LoanPass {
+  later: boolean;
+  name: boolean;
 }
 
 export interface Loan {
@@ -89,13 +97,22 @@ export interface Loan {
   progressAt: number | null;
   extras: LoanExtras | null;
   coverFileId: string | null;
+  /** The borrower's answer on Give back. */
+  pass?: LoanPass;
+  /** The other phone has shown that it knows about files (1.2); 1.1 takes only the cover. */
+  peerFiles?: boolean;
   /** Restored from an export: history only, never syncs. */
   restored: boolean;
   createdAt: number;
   closedAt: number | null;
 }
 
-type Base = { rc: 'loan'; id: string };
+type Base = {
+  rc: 'loan';
+  id: string;
+  /** The files of this loan this phone has saved (1.2). */
+  have?: string[];
+};
 export type LoanSignal =
   | (Base & {
       t: 'offer';
@@ -108,7 +125,7 @@ export type LoanSignal =
   | (Base & { t: 'withdraw' })
   | (Base & { t: 'progress'; progress: LoanProgress })
   | (Base & { t: 'due'; returnBy: number | null })
-  | (Base & { t: 'giveback'; extras: LoanExtras })
+  | (Base & { t: 'giveback'; extras: LoanExtras; pass?: LoanPass })
   | (Base & { t: 'returned' });
 
 export function encodeLoanSignal(s: LoanSignal): string {
@@ -163,7 +180,8 @@ function list<T>(v: unknown, item: (x: unknown) => T | null): T[] | null {
   return out;
 }
 
-function extras(v: unknown): LoanExtras | null {
+/** What a borrower sent with the book, checked. */
+export function readExtras(v: unknown): LoanExtras | null {
   if (!isObj(v)) return null;
   const out: LoanExtras = {};
   if (v.rating !== undefined) {
@@ -211,6 +229,17 @@ function cardFields(v: unknown): CardFields | null {
   return out;
 }
 
+/** File names, or undefined where the other phone doesn't know about files. */
+const names = (v: unknown): string[] | undefined =>
+  Array.isArray(v)
+    ? v.filter((n): n is string => isText(n, 160)).slice(0, 100)
+    : undefined;
+
+export const readPass = (v: unknown): LoanPass | undefined =>
+  isObj(v) && v.later === true
+    ? { later: true, name: v.name === true }
+    : undefined;
+
 /** A loan signal, or null for anything else. */
 export function decodeLoanSignal(body: string): LoanSignal | null {
   let parsed: unknown;
@@ -222,7 +251,8 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
   if (!isObj(parsed) || parsed.rc !== 'loan') return null;
   const { id, t } = parsed;
   if (!isText(id, 64) || id === '') return null;
-  const base = { rc: 'loan' as const, id };
+  const have = names(parsed.have);
+  const base = { rc: 'loan' as const, id, ...(have ? { have } : {}) };
   switch (t) {
     case 'offer': {
       const e = edition(parsed.edition);
@@ -244,8 +274,10 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
         ? { ...base, t, returnBy: parsed.returnBy }
         : null;
     case 'giveback': {
-      const x = extras(parsed.extras);
-      return x ? { ...base, t, extras: x } : null;
+      const x = readExtras(parsed.extras);
+      if (!x) return null;
+      const pass = readPass(parsed.pass);
+      return { ...base, t, extras: x, ...(pass ? { pass } : {}) };
     }
     default:
       return null;
@@ -328,7 +360,12 @@ export function applyLoanSignal(
     }
     case 'giveback':
       return loan.state === 'active' || loan.state === 'offered'
-        ? { ...loan, state: 'giving_back', extras: s.extras }
+        ? {
+            ...loan,
+            state: 'giving_back',
+            extras: s.extras,
+            ...(s.pass ? { pass: s.pass } : {}),
+          }
         : null;
     default:
       return null;
@@ -369,7 +406,12 @@ export function snapshotFor(
         ? { ...base, t: 'progress', progress: loan.progress }
         : { ...base, t: 'accept' };
     case 'giving_back':
-      return { ...base, t: 'giveback', extras: loan.extras ?? {} };
+      return {
+        ...base,
+        t: 'giveback',
+        extras: loan.extras ?? {},
+        ...(loan.pass ? { pass: loan.pass } : {}),
+      };
     case 'declined':
       return { ...base, t: 'decline' };
     default:
@@ -588,6 +630,45 @@ export function historyLine(loan: Loan, timeZone: string): string | null {
     : `Borrowed from ${name}, ${span}`;
 }
 
+export type LeftKind = 'quote' | 'word' | 'review' | 'note';
+/** One thing a friend left, by its place among theirs. */
+export const leftKey = (kind: LeftKind, i = 0): string => `${kind} ${i}`;
+
+/** What a friend left, without what the owner took out of the book. */
+export function stillIn(extras: LoanExtras): LoanExtras {
+  const out = new Set(extras.out ?? []);
+  if (out.size === 0) return extras;
+  const { rating, review, quotes, words, notes } = extras;
+  const rest: LoanExtras = {};
+  if (!out.has(leftKey('review'))) {
+    if (rating !== undefined) rest.rating = rating;
+    if (review !== undefined) rest.review = review;
+  }
+  if (quotes)
+    rest.quotes = quotes.filter((_, i) => !out.has(leftKey('quote', i)));
+  if (words) rest.words = words.filter((_, i) => !out.has(leftKey('word', i)));
+  if (notes) rest.notes = notes.filter((_, i) => !out.has(leftKey('note', i)));
+  return rest;
+}
+
+/** A friend's things with one taken out of the book, or put back in. */
+export function leftWith(
+  extras: LoanExtras,
+  key: string,
+  isIn: boolean,
+): LoanExtras {
+  const others = (extras.out ?? []).filter(k => k !== key);
+  return { ...extras, out: isIn ? others : [...others, key] };
+}
+
+/** The loans whose borrower lets later readers see what they left. */
+export const passedOn = (loans: readonly Loan[], bookId: string): Loan[] =>
+  loans
+    .filter(
+      l => l.role === 'lender' && l.bookId === bookId && l.pass?.later === true,
+    )
+    .sort((a, b) => a.createdAt - b.createdAt);
+
 /** How many quotes and words friends left in a book when they gave it back. */
 export function leftInCopy(
   loans: readonly Loan[],
@@ -595,7 +676,10 @@ export function leftInCopy(
 ): { quotes: number; words: number } {
   const left = loans.filter(l => l.role === 'lender' && l.bookId === bookId);
   const sum = (of: (x: LoanExtras) => unknown[] | undefined) =>
-    left.reduce((n, l) => n + (l.extras ? of(l.extras)?.length ?? 0 : 0), 0);
+    left.reduce(
+      (n, l) => n + (l.extras ? of(stillIn(l.extras))?.length ?? 0 : 0),
+      0,
+    );
   return { quotes: sum(x => x.quotes), words: sum(x => x.words) };
 }
 
