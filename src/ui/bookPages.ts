@@ -23,6 +23,7 @@ import type {
 } from '@shopify/react-native-skia';
 import { Platform } from 'react-native';
 
+import { inQuotes } from '../domain/quotes';
 import { LEAF, seeded, wornOutline } from '../domain/book3d';
 import { photoPlace } from '../domain/bookPages';
 import type { OwnPage } from '../domain/bookPages';
@@ -350,7 +351,7 @@ export function paintPage(page: CopyPage, seed: string): SkImage {
       }
     } else if (page.kind === 'quote') {
       const words = fitted(
-        `“${page.text}”`,
+        inQuotes(page.text),
         [22, 19, 16, 13.5, 11.5],
         { italic: true },
         wide,

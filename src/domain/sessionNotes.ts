@@ -4,6 +4,7 @@
  * it felt, a thought and a quote. Kept on this phone only; a circle gets the pages and minutes.
  */
 
+import { inQuotes } from './quotes';
 import type { BookQuote } from './quotes';
 
 /** How a session felt: one word, or none. */
@@ -91,7 +92,7 @@ export function hasNotes(notes: SessionNotes): boolean {
 
 /** One line for a session in the history: the quote, else the thought, else where you stopped. */
 export function notesLine(notes: SessionNotes): string | null {
-  if (notes.quote !== null) return `“${notes.quote}”`;
+  if (notes.quote !== null) return inQuotes(notes.quote);
   return notes.note ?? notes.chapter;
 }
 
@@ -137,7 +138,7 @@ export function savedQuotes(
     ...own.map(q => ({
       quoteId: q.id,
       endedAt: q.createdAt,
-      title: `“${q.text}”`,
+      title: inQuotes(q.text),
       detail: onPage(q.page),
     })),
     ...sessions.map(({ id, endedAt, notes }) =>
@@ -146,7 +147,7 @@ export function savedQuotes(
         : {
             sessionId: id,
             endedAt,
-            title: `“${notes.quote}”`,
+            title: inQuotes(notes.quote),
             detail: onPage(notes.quotePage),
           },
     ),

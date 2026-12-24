@@ -15,6 +15,7 @@ import {
   loanLineText,
   returnByFrom,
 } from '../../domain/loans';
+import { inQuotes } from '../../domain/quotes';
 import { sentLines } from '../../domain/loanFiles';
 import type { Loan, LoanExtras } from '../../domain/loans';
 import { useOwnPages } from '../../stores/bookPages';
@@ -294,7 +295,7 @@ function FromPeer({
   if (extras.rating != null) lines.push(`Rating: ${extras.rating} of 5`);
   if (extras.review) lines.push(extras.review);
   for (const q of extras.quotes ?? [])
-    lines.push(`“${q.text}”${q.page ? ` p. ${q.page}` : ''}`);
+    lines.push(`${inQuotes(q.text)}${q.page ? ` p. ${q.page}` : ''}`);
   for (const n of extras.notes ?? []) lines.push(n);
   for (const w of extras.words ?? [])
     lines.push(`${w.word}${w.meaning ? `: ${w.meaning}` : ''}`);

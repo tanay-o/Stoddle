@@ -12,6 +12,9 @@ import type { NativeStackNavigationOptions } from '@react-navigation/native-stac
  */
 export const BOOK_VIEW_OPTIONS = {
   presentation: 'containedTransparentModal',
+  // Every other page of the stack has paper behind it. Here that would hide Shelf at once, and leave
+  // a blank page until the book lifts off it.
+  contentStyle: { backgroundColor: 'transparent' },
   animation: 'none',
   headerShown: false,
 } as const satisfies NativeStackNavigationOptions;

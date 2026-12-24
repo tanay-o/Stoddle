@@ -857,3 +857,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Pages coming back can arrive after the loan is closed**, for 30 days.
 - **SDK 0.35.1 stays.** 0.36.0 changes nothing that lending needs.
 - Checked with two simulated phones only. The two-phone check is still owed.
+
+### Found in the simulator pass, 2026-12-25
+
+- **Shelf stays under the book view while the book lifts off.** The stack's paper was painted behind the view too, so Shelf went at once and a blank page showed first. That was so for every book.
+- **Write and Draw stand over the keyboard.** An iPhone keyboard has no key of its own to put it away, so Draw couldn't be reached while writing.
+- **A quote kept with its own quotation marks** no longer gets a second pair.

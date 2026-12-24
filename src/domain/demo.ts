@@ -315,7 +315,7 @@ export function demoPages(): DemoPage[] {
           id: 'demo-note',
           item: { kind: 'note', colour: 'normal-Yellow', shape: 'square' },
           x: 118,
-          y: 190,
+          y: 218,
         },
       ],
     },
@@ -778,7 +778,7 @@ const demoLentPage = (
         id: `${id}-tab`,
         item: { kind: 'tab', colour: 'normal-Blue' },
         side: 'right',
-        at: 0.3,
+        at: page < 100 ? 0.3 : 0.6,
       },
     ],
     drawing: [],
@@ -871,7 +871,7 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'Pride and Prejudice',
         subtitle:
-          'Nearly everything is on this one: six weeks of reading, quotes, words and thoughts. Turn it in 3D, then tap the pages to open it.',
+          'Nearly everything is on this one: six weeks of reading, quotes, words and thoughts. Tap the round button to put your own copy’s cover on, turn it in 3D, then tap the pages to open it.',
       },
       {
         title: 'Inside it',
@@ -881,7 +881,7 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'Your copy',
         subtitle:
-          'Tap the 3D book. Tap Quotes or Words to pick which are pages in it, and the pencil for its photos.',
+          'Tap the 3D book. Tap Quotes or Words to pick which are pages in it, and Edit for its photos.',
       },
       {
         title: 'The same book twice',

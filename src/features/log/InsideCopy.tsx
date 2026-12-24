@@ -105,6 +105,9 @@ const timed = (ms: number) => ({
   reduceMotion: ReduceMotion.Never,
 });
 
+/** The controls stand over the book: with larger text they would cover it. */
+const MOST_TEXT = 1.4;
+
 export function InsideCopy({
   seed,
   pages: latest,
@@ -114,6 +117,7 @@ export function InsideCopy({
   from,
   startAt = 'first',
   title = 'Inside your copy',
+  staysNote = 'It stays on your phone unless you lend it.',
   onClosed,
 }: {
   /** The book's id: its own pages are kept under it, and its paper is always the same. */
@@ -129,6 +133,8 @@ export function InsideCopy({
   /** `mine`: it opens at the first page the reader added. */
   startAt?: 'first' | 'mine';
   title?: string;
+  /** Where a page they add goes, under Add a page. */
+  staysNote?: string;
   /** It is closed and back in its place. */
   onClosed: () => void;
 }) {
@@ -331,7 +337,7 @@ export function InsideCopy({
     setNote(null);
     ask({
       title: 'Add a page',
-      message: 'It stays on your phone unless you lend it.',
+      message: staysNote,
       action: {
         title: 'Scan the text',
         detail: "The page's words, to read and mark",
@@ -557,16 +563,23 @@ export function InsideCopy({
         pointerEvents="box-none"
       >
         {note ? (
-          <Text style={styles.sub} accessibilityLiveRegion="polite">
+          <Text
+            maxFontSizeMultiplier={MOST_TEXT}
+            style={styles.sub}
+            accessibilityLiveRegion="polite"
+          >
             {note}
           </Text>
         ) : removed ? (
           <>
-            <Text style={styles.sub}>{goneText(removed)}</Text>
+            <Text maxFontSizeMultiplier={MOST_TEXT} style={styles.sub}>
+              {goneText(removed)}
+            </Text>
             <Button
               title="Undo"
               variant="plain"
               compact
+              maxScale={MOST_TEXT}
               onPress={() => {
                 show(removed);
                 setRemoved(null);
@@ -585,6 +598,7 @@ export function InsideCopy({
           <Button
             title="Take out of the book"
             compact
+            maxScale={MOST_TEXT}
             variant="plain"
             onPress={() => removePage(own)}
           />
@@ -593,6 +607,7 @@ export function InsideCopy({
             <Button
               title="Edit page"
               compact
+              maxScale={MOST_TEXT}
               onPress={() => {
                 haptics.choose();
                 setEditing(own.id);
@@ -602,6 +617,7 @@ export function InsideCopy({
               title="Delete"
               variant="danger"
               compact
+              maxScale={MOST_TEXT}
               onPress={() => removePage(own)}
             />
           </>
@@ -609,11 +625,17 @@ export function InsideCopy({
           <Button
             title="Take out of the book"
             compact
+            maxScale={MOST_TEXT}
             variant="plain"
             onPress={() => takeOut(page)}
           />
         ) : page.kind === 'empty' ? (
-          <Button title="Add a page" compact onPress={addPage} />
+          <Button
+            title="Add a page"
+            compact
+            maxScale={MOST_TEXT}
+            onPress={addPage}
+          />
         ) : null}
       </Animated.View>
       <Animated.View
@@ -634,10 +656,18 @@ export function InsideCopy({
           accessible
           accessibilityLabel={`${page.who}, ${page.sub}. ${page.spoken}`}
         >
-          <Text style={styles.who} numberOfLines={2}>
+          <Text
+            maxFontSizeMultiplier={MOST_TEXT}
+            style={styles.who}
+            numberOfLines={2}
+          >
             {page.who}
           </Text>
-          <Text style={styles.sub} numberOfLines={2}>
+          <Text
+            maxFontSizeMultiplier={MOST_TEXT}
+            style={styles.sub}
+            numberOfLines={2}
+          >
             {page.sub}
           </Text>
         </View>

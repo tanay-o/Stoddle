@@ -31,6 +31,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bookLookup } from '../../data/bookLookup';
+import { inQuotes } from '../../domain/quotes';
 import { openLibraryLanguage, pickEditions } from '../../domain/bookLookup';
 import { bindingForTitle } from '../../domain/bindings';
 import { BOOK, asTurned } from '../../domain/book3d';
@@ -375,7 +376,7 @@ export function BookScreen({ route, navigation }: Props) {
     for (const q of ownQuotes)
       out.push({
         key: `quote.${q.id}`,
-        label: `“${q.text}”${q.page ? `, p. ${q.page}` : ''}`,
+        label: `${inQuotes(q.text)}${q.page ? `, p. ${q.page}` : ''}`,
         item: {
           kind: 'quote',
           text: q.text,
@@ -388,7 +389,7 @@ export function BookScreen({ route, navigation }: Props) {
       if (quote)
         out.push({
           key: `quote.${session.id}`,
-          label: `“${quote}”${quotePage ? `, p. ${quotePage}` : ''}`,
+          label: `${inQuotes(quote)}${quotePage ? `, p. ${quotePage}` : ''}`,
           item: {
             kind: 'quote',
             text: quote,

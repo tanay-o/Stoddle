@@ -126,4 +126,6 @@ test('the book view opens inside the Log tab, so the dial stays drawn over it on
   // whole window and so above the tab navigator's dial. The contained one stays in Log's stack.
   expect(BOOK_VIEW_OPTIONS.presentation).toBe('containedTransparentModal');
   expect(BOOK_VIEW_OPTIONS.headerShown).toBe(false);
+  // Else the stack's paper hides Shelf before the page has faded in.
+  expect(BOOK_VIEW_OPTIONS.contentStyle.backgroundColor).toBe('transparent');
 });

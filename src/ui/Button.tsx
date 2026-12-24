@@ -31,6 +31,8 @@ interface Props {
   busy?: boolean;
   icon?: ReactNode;
   accessibilityLabel?: string;
+  /** The most its words may grow, where there is no room for more. */
+  maxScale?: number;
 }
 
 const looks = (colors: Palette) => ({
@@ -60,6 +62,7 @@ export function Button({
   busy = false,
   icon,
   accessibilityLabel,
+  maxScale,
 }: Props) {
   const colors = useColors();
   const styles = useStyles();
@@ -82,6 +85,7 @@ export function Button({
       <View style={[styles.content, busy && styles.hidden]}>
         {icon}
         <Text
+          maxFontSizeMultiplier={maxScale}
           style={[
             styles.label,
             compact && styles.compactLabel,

@@ -47,3 +47,8 @@ export function cleanQuote(
 export function sortQuotes(quotes: BookQuote[]): BookQuote[] {
   return [...quotes].sort((a, b) => b.createdAt - a.createdAt);
 }
+
+/** A quote in quotation marks, unless it was written with its own, as talk in a book is. */
+export function inQuotes(text: string): string {
+  return /^["“].*["”]$/s.test(text) ? text : `“${text}”`;
+}

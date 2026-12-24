@@ -91,6 +91,10 @@ export function useInsideCopy(
         seed={bookId}
         pages={lent?.pages ?? pages}
         title={lent?.title}
+        staysNote={
+          lent &&
+          'It stays on your phone unless you give it back with the book.'
+        }
         totalPages={book?.totalPages ?? 0}
         readAt={
           book

@@ -8,6 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { inQuotes } from '../../domain/quotes';
 import { pickKey } from '../../domain/bookPicks';
 import { leftKey } from '../../domain/loans';
 import { useBookPicks, usePickables } from '../../stores/bookPicks';
@@ -44,7 +45,7 @@ export function CopyPicksScreen({ navigation, route }: Props) {
           what === 'quotes'
             ? (extras.quotes ?? []).map((q, i) => ({
                 key: leftKey('quote', i),
-                title: `“${q.text}”`,
+                title: inQuotes(q.text),
                 page: q.page,
               }))
             : (extras.words ?? []).map((w, i) => ({
@@ -104,7 +105,7 @@ export function CopyPicksScreen({ navigation, route }: Props) {
             {list.map(one => (
               <TickRow
                 key={pickKey(one)}
-                title={what === 'quotes' ? `“${one.text}”` : one.text}
+                title={what === 'quotes' ? inQuotes(one.text) : one.text}
                 subtitle={[one.meaning, onPage(one.page)]
                   .filter(Boolean)
                   .join(' · ')}

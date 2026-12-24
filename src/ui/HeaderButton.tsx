@@ -63,7 +63,11 @@ export function HeaderButton({
           <Icon color={tint} size={ICON} />
         </View>
       ) : (
-        <Text style={[styles.word, strong && styles.strong, { color: tint }]}>
+        <Text
+          style={[styles.word, strong && styles.strong, { color: tint }]}
+          // As much as the capsule holds.
+          maxFontSizeMultiplier={1.4}
+        >
           {label}
         </Text>
       )}

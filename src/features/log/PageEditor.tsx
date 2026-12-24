@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Canvas, Image } from '@shopify/react-native-skia';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -168,11 +169,17 @@ export function PageEditor({
     return () => sub.remove();
   }, []);
 
+  /** Where Write and Draw end, and the room under them: the keyboard covers that much first. */
+  const [high, setHigh] = useState(0);
+  const [foot, setFoot] = useState(0);
+  const below = Math.max(0, high - foot);
+
   return (
     <View
       style={[StyleSheet.absoluteFill, styles.all, { paddingTop: insets.top }]}
       accessibilityViewIsModal
       onAccessibilityEscape={onDone}
+      onLayout={event => setHigh(event.nativeEvent.layout.height)}
       testID="page-editor"
     >
       <View style={styles.bar}>
@@ -277,7 +284,14 @@ export function PageEditor({
           />
         ) : null}
       </View>
-      <View style={styles.modes}>
+      {/* Up with the keyboard, which has no way of its own to be put away on an iPhone. */}
+      <KeyboardStickyView
+        style={styles.modes}
+        offset={{ closed: 0, opened: below - spacing.sm }}
+        onLayout={({ nativeEvent: { layout } }) =>
+          setFoot(layout.y + layout.height)
+        }
+      >
         <SegmentedControl
           options={[
             { value: 'words', label: words ? 'Write' : 'Move' },
@@ -289,7 +303,7 @@ export function PageEditor({
             setDrawing(mode === 'draw');
           }}
         />
-      </View>
+      </KeyboardStickyView>
       {drawing ? <DrawTools held={held} onHold={setHeld} /> : null}
       {note || full ? (
         <Text style={styles.note} accessibilityLiveRegion="polite">

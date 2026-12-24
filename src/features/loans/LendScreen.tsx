@@ -11,6 +11,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 
+import { inQuotes } from '../../domain/quotes';
 import { friendState, lapseLabel } from '../../domain/friends';
 import {
   lendStep,
@@ -357,7 +358,7 @@ function SendWith({
         title="Quotes to send"
         lines={quotes.map(q => ({
           ref: q.ref,
-          title: `“${q.text}”`,
+          title: inQuotes(q.text),
           subtitle: onPage(q.page),
         }))}
         chosen={refs.quotes}

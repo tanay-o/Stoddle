@@ -23,7 +23,12 @@ export function CopyBar({
   return (
     <View style={[styles.bar, { paddingTop: top }]}>
       <View style={styles.row}>
-        <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.4}
+        >
           {title}
         </Text>
         <BackButton onPress={onBack} />

@@ -141,6 +141,7 @@ export function LogNavigator() {
         options={{
           headerShown: false,
           presentation: 'transparentModal',
+          contentStyle: { backgroundColor: 'transparent' },
           animation: 'none',
           gestureEnabled: false,
         }}

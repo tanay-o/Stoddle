@@ -6,7 +6,13 @@
  * so it draws its own bar.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bindingForTitle } from '../../domain/bindings';
@@ -25,8 +31,7 @@ import type { OpenedFrom } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
 import { useDialInset } from '../../ui/dialInset';
 import { Group, Row } from '../../ui/Group';
-import { IconButton } from '../../ui/IconButton';
-import { PencilIcon } from '../../ui/icons';
+import { HeaderButton } from '../../ui/HeaderButton';
 import { useMistScroll } from '../../ui/mistScroll';
 import { makeStyles, radius, sizes, spacing, tabular } from '../../ui/theme';
 import { CameFromSheet } from './CameFromSheet';
@@ -70,6 +75,7 @@ export function CopyScreen({ navigation, route }: Props) {
   const left = useMemo(() => leftInCopy(loans, id), [loans, id]);
   /** The book as it is turned, for a tap on Pages to open it from there. */
   const opener = useRef<(() => OpenedFrom | null) | null>(null);
+  const stacked = useWindowDimensions().fontScale >= STACK_FROM;
   if (!book) return <View style={styles.page} />;
 
   const line = picksLine(picked);
@@ -108,9 +114,8 @@ export function CopyScreen({ navigation, route }: Props) {
       onAccessibilityEscape={() => navigation.goBack()}
     >
       <CopyBar title="Your copy" onBack={() => navigation.goBack()}>
-        <IconButton
-          label="Edit your copy"
-          icon={PencilIcon}
+        <HeaderButton
+          label="Edit"
           onPress={() => navigation.navigate('CopyEdit', { id })}
         />
       </CopyBar>
@@ -156,7 +161,7 @@ export function CopyScreen({ navigation, route }: Props) {
         </View>
 
         <View style={styles.inBook}>
-          <View style={styles.counts}>
+          <View style={[styles.counts, stacked && styles.stacked]}>
             <Count
               label="Quotes"
               count={quotes.length + left.quotes}
@@ -184,7 +189,10 @@ export function CopyScreen({ navigation, route }: Props) {
           ) : null}
         </View>
 
-        <Group header="Where it came from" footer="Only on this phone.">
+        <Group
+          header="Where it came from"
+          footer="Where it came from stays on this phone. Condition goes along when you lend the book."
+        >
           {copy?.cameFrom ? (
             <Pressable
               accessibilityRole="button"
@@ -245,6 +253,9 @@ export function CopyScreen({ navigation, route }: Props) {
   );
 }
 
+/** From this text size on the counts go under each other: side by side their names would break. */
+const STACK_FROM = 1.6;
+
 /** One count, which opens what it counts. */
 function Count({
   label,
@@ -283,8 +294,11 @@ const useStyles = makeStyles((colors, type) => ({
   author: { ...type.subhead, color: colors.faded, textAlign: 'center' },
   inBook: { gap: spacing.sm },
   counts: { flexDirection: 'row', gap: spacing.sm },
+  stacked: { flexDirection: 'column' },
   count: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 'auto',
+    minWidth: '30%',
     alignItems: 'center',
     gap: 2,
     paddingVertical: spacing.row,
