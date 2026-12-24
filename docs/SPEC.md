@@ -612,6 +612,7 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 - **Nothing replicates until `flush()`.** Edits sit in memory until flushed.
 - **`setInterest` is not persisted.** Set it on every launch, before `start()`, and see Rooms added while running.
 - **1 MiB per document**, with `data_doc_size_warning` at 768 KiB. Handle `data_doc_unsyncable`; it means replicas will silently diverge.
+- **32 KiB to catch up in a circle.** A group space sends a whole document only up to 32 KiB (SDK 0.35.1); over that, a phone that needs all of it, such as a new member's, never gets it, and the holder sees `data_doc_unsyncable` with `group_space_has_no_media_path`. The 1 MiB limit above is only for storing it. Step 12 of `docs/PLAN-1.2.md` handles this.
 - **Group attachment fetch is capped at 1 MiB** and must name a member with `fetchAttachmentFrom` (`fetchAttachment` is refused for group spaces). Answer every `data_attachment_requested` with provide or decline. Since 2026-12-05 circle covers are attachments: a phone provides the covers it holds and declines the rest.
 - **Permissions before `start()` on Android**, or Wi-Fi Direct stays off for the whole session.
 - **Report battery**, or relay decisions run in an unknown-battery mode.

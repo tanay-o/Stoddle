@@ -5,7 +5,7 @@ Not in the v1 spec. Do not build these without asking.
 - Profile pictures sent to circles, using SDK attachments. There are no profile photos since 1.1: circles see an emoji and colour; book covers already go to circles.
 - Cancelling one occurrence of a recurring event.
 - Typing indicators and read receipts.
-- Encrypted backup of the device identity to a file the user keeps.
+- Encrypted backup of the device identity to a file the user keeps. SDK 0.36 is due to add this (`exportIdentity`, `importIdentity`); see "Waiting for SDK 0.36" below.
 - A "syncing room" banner between `group_epoch_fork_detected` and `group_epoch_fork_resolved`, which also blocks member changes meanwhile, as the SDK's `groups` skill recommends.
 - Rooms or meetups that people nearby who aren't members can see, for example to join at the meetup. Room data is encrypted for the group, so this needs a join-request flow like the room QR idea. Raised by the user on 2026-11-16.
 - Limit check-in to Bluetooth links, so someone on the venue's Wi-Fi elsewhere in the building can't check in. Needs the `transport` field of `neighbor_discovered`, which the app drops today.
@@ -66,4 +66,19 @@ A particular copy of a book keeps a few things with it: doodles scanned from its
 
 ## Internet sync (a later version)
 
-- Read the SDK's `custody` skill first: a phone can hold circle-document updates for members who are away (off by default).
+- The SDK's custody (a phone holding document updates for someone who is away) does not help circles: it covers documents between two people and refuses group frames. An earlier note here said otherwise (corrected 2026-12-24).
+
+## Waiting for SDK 0.36 (user, 2026-12-24)
+
+Written in the SDK's repository but not released. Plan these only once an official release has them, and read the released types first, since they can still change.
+
+- **Hide from scanners:** stops the phone announcing itself over Bluetooth. It still connects to visible phones, but two hidden phones never find each other.
+- **Take back messages:** withdraw a chat or loan offer that hasn't been delivered, and let old hellos expire. Direct messages only; a copy that has already left can't be recalled.
+- **Your own devices:** share your shelf with a second phone through a one-time code. The spec rules out multi-device accounts today.
+- **Move to a new phone:** keep your address, so friends don't add you again. An admin still has to add you back to each circle. The spec rules out identity backup today.
+
+## Possible on SDK 0.35.1, not planned (user, 2026-12-24)
+
+- **A buddy read** or shared "read next" list between two friends, with no circle, as a document only the two of them share.
+- **Shared circle notes:** one page per book that every member can write on, even while apart (the SDK merges text).
+- **Fast Wi-Fi links** for lending pages (step 7c of `docs/PLAN-1.2.md`): weigh this up when that step starts. iPhones need an extra entitlement, show a system prompt and leave their own Wi-Fi while it lasts.

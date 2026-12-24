@@ -21,6 +21,12 @@
 - **Scanned text:** flows as plain text and is edited freely, as in Apple's apps.
 - Books with pages (step 7) takes the place of Doodled pages.
 
+**Decided by the user (2026-12-24), from the SDK review**
+- Only features in the mesh SDK's official release (0.35.1) are planned. What is still unreleased waits in `docs/IDEAS.md`.
+- The 32 KiB limit on a circle's documents is handled before new features (step 12).
+- **Live reading now** (step 13): off until turned on, and members in range see any book by name.
+- No new shared documents for now. A buddy read and shared circle notes are in `docs/IDEAS.md`.
+
 **Not in 1.2 yet:** anything else in `docs/IDEAS.md`, until the user adds it here.
 
 ## How the work runs
@@ -45,7 +51,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 2 Edge swipes | `feat/edge-swipes` | 0, 1 | `MainTabs.tsx`, `BookShelf.tsx`, `ui/navigation.ts` |
 | 3 Shelf shadows | `feat/shelf-shadows` | 0 | `theme.ts`, `ShelfBend.tsx`, `ui/BookCover.tsx` |
 | 4 Reading sounds | `feat/reading-sounds` | 0 | `LogPage.tsx`, `LogDisc.tsx`, `modules/reading-sound` |
-| 5 Suggest a book | `feat/suggest-book` | nothing | `stores/circle.ts`, `AddCircleBookScreen.tsx`, `notices.ts` |
+| 5 Suggest a book | `feat/suggest-book` | 12 | `stores/circle.ts`, `AddCircleBookScreen.tsx`, `notices.ts` |
 | 6 Imports Part 2 | `feat/imports-1.2` | the user's export files | `importSources.ts`, `importAny.ts` |
 | 7a Add a page | `feat/book-pages` | 0b, 9 | `BookScreen.tsx`, `modules/page-text`, a migration |
 | 7b The 3D book | `feat/book-3d` | 0b, 7a | `TiltCover.tsx`, `CoverDisplay.tsx` |
@@ -54,8 +60,10 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 9 Scanned text as plain text | `feat/scan-plain-text` | 0b, 1 | `ScanPage.tsx`, `PageText.tsx`, `domain/pageText.ts` |
 | 10 Demo and release | `chore/demo-1.2` | all | `demo.ts`, `CLAUDE.md` |
 | 11 Search for a book | `feat/shelf-shadows` (user's choice) | its own mock-up | `LogScreen.tsx`, `AddBookScreen.tsx`, `bookLookup.ts` |
+| 12 Circle document sizes | `fix/circle-doc-size` | nothing; before 5 | `MeshService.ts`, `stores/circle.ts`, `stores/debug.ts` |
+| 13 Live reading now | `feat/live-reading` | its own mock-up | `MeshService.ts`, `PrivacyScreen.tsx`, `App.tsx`, `CLAUDE.md` |
 
-- Steps 1, 3, 4 and 5 can run side by side. Steps 7 to 9 are built in the order 9, 8, 7a, 7b, 7c. A step that needs an unmerged one branches from that branch and says so in its PR.
+- Steps 1, 3, 4 and 12 can run side by side. Step 5 waits for step 12. Steps 7 to 9 are built in the order 9, 8, 7a, 7b, 7c. A step that needs an unmerged one branches from that branch and says so in its PR.
 - Only the user can do these: phone checks, the mock-up's yes, and the real export files for step 6.
 
 ## Steps
@@ -187,6 +195,51 @@ Added by the user on 2026-12-23, with its own mock-up. Built on step 3's branch 
 - A result opens `BookPreviewScreen.tsx`: cover, description, the shelf to put it on (Want to read first) and Add to my library.
 - The phone's language is not sent, so some covers are of foreign editions (user's decision).
 
+### 12. Circle documents that always reach a new member
+**Not built yet; build it before step 5**, which adds to the same member document. No mock-up: nothing on screen changes except the Debug screen.
+
+**The problem.** In a circle, SDK 0.35.1 sends a whole document only up to 32 KiB. Over that it reports `data_doc_unsyncable` with `group_space_has_no_media_path`. Phones already in step get small changes and are fine; someone who joins needs the whole document and never gets it. Read in the SDK's source (`crates/offline-protocol/src/protocol/data_sync.rs`, v0.35.1); not measured, and not seen on a phone.
+
+Documents that can grow:
+- `p.<address>`: up to 9 weeks of sessions per book, week and day totals, and shared quotes and thoughts of up to 2,000 characters each, with no limit on how many.
+- `rsvp`: a key per member per meetup, each holding a full address, and more for check-in. It may be the first to reach the limit in a big circle.
+- `room` and `events`: expected to stay small, but measured too.
+
+**12a. Measure**
+- Add `docSize(circle, doc)` to `MeshService.ts` and both services, over the SDK's `DataStore.docSize` (the compacted size).
+- The Debug screen (`stores/debug.ts`) lists each document of the open circle with its size, largest first, and marks any over 24 KiB.
+- Measure typical and heavy cases: a daily reader with 3 books and 30 shared quotes; circles of 8 and 50 with a year of weekly meetups.
+- **Stop and show the user the numbers.** They decide which parts of 12b are built.
+
+**12b. Split what needs it**
+- **Shared quotes and thoughts:** once `p.<address>` nears 24 KiB, new ones go to `s.<address>.<n>`, each kept under 24 KiB. The oldest move out of a member document that is already too big: written and flushed in the new place first, then removed from the old one. Items keep their key, so a copy in both places counts once.
+- **Reading them:** the load in `stores/circle.ts` gathers from `p.` and `s.` documents. `contributionsFromDoc` and `putShared` stay as they are.
+- **RSVPs:** if the numbers call for it, bring the user a design first. Every member writes to that document, so phones on build 38 must keep working.
+- Which document an item goes to is a pure rule in `src/domain/`, tested.
+- **Older phones:** build 38 ignores `s.` documents, so it misses only the items stored there until it updates. Small circles never reach that point.
+- **The fake** (`FakeMeshService.ts`) gets the 32 KiB rule, so tests fail where a real circle would.
+- **Tests:** a late joiner gets everything from a heavy member; nothing is lost if the app closes midway through a move; an old and a new phone in one circle.
+- **Phone check:** in a heavy member's circle, a third phone joins and sees their page, quotes and place in the ranking.
+
+### 13. Live reading now (F26)
+Needs its own mock-up and the user's clear yes before any code. F26 joins the spec when it is built.
+
+**What it does.** While your reading timer runs, members of your circles who are in range see "Reading now" with the book's title.
+
+- **Switch:** Settings → Privacy, beside Visible nearby (`PrivacyScreen.tsx`), off at first. Its footer says exactly what is sent: the title of any book you time, even one that isn't in the circle. Reset settings turns it off.
+- **Who gets it:** only members of your circles, in range now, not blocked, and on a version that understands it. A person in two circles gets it once.
+- **How it travels:** a direct message with the SDK's `ephemeral` option: sent once over a live link, never queued or retried. Not a group message, because the SDK sends some of those as ordinary queued ones when a member keeps missing them.
+- **Older phones:** build 38 would show the message as chat. So each phone marks in its own member document that it understands live reading, and nothing is sent to a phone without that mark.
+- **Timing:** when the timer starts, about once a minute while it runs, and when a member comes into range. One "stopped" message on pause, Done or leaving the page. The other phone also clears it after 2.5 minutes of silence.
+- **Not kept:** held in memory only. No history, no notification, no Bloom.
+- **Code:** `src/domain/liveReading.ts` (encode, decode, when to send, when it goes stale), modelled on `domain/hello.ts` with `now` as a parameter. `src/stores/liveReading.ts` sends from the timer's state and `useNearby`, and takes incoming ones before chat is saved, as `takeHello` does in `App.tsx`. `sendLive(peer, body)` in `MeshService.ts` and both services; a send with no link or no session yet is skipped quietly.
+- **The mock-up settles:** where it shows (the circle's page, Members, or both), the wording, and how it looks with several people reading.
+- **Tests:** off sends nothing; an old phone gets nothing; stale and blocked ones are ignored; pausing clears it; nothing lands in chat.
+- **Phone check:** start, pause, lock the phone, walk out of range, and one phone still on build 38. An iPhone may stop the updates while locked, so check whether the line clears too early.
+- **Demo:** one circle member reading now.
+
+**Privacy rule change, in the same PR as the code:** `CLAUDE.md`, `PRIVACY.md`, the spec and `docs/DEVIATIONS.md` will say that, with this switched on, the title of the book you are timing goes to your circles' members in range.
+
 ## Inbox
 The user's next 1.2 items go here first, with the date. Each becomes a step once its decisions are agreed.
 
@@ -202,6 +255,7 @@ The user's next 1.2 items go here first, with the date. Each becomes a step once
 
 ## Risks
 
+- A circle's documents may already be near the 32 KiB limit on testers' phones: step 12 measures first.
 - Android's gesture navigation owns both screen edges: the tab swipe may need another start point there (step 2's spike).
 - Edge swipes can clash with Shelf's cover pan, the dial and horizontal scrolls.
 - Audio sessions behave differently with other apps' music and calls on each platform.

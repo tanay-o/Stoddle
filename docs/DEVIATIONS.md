@@ -293,10 +293,13 @@ Read against the 0.35.1 type definitions, README, release notes and native sourc
 - **`appId` is now `appLabel`.** The value is the same (`com.dankat.stoddle`) and must never change: the stored identity and the phones already using the app depend on it. Where the spec says `appId` in the SDK's config, read `appLabel`.
 - **The SDK can word its Android notification** (`androidNotification`). Our words moved from the patch to `src/mesh/OfflineMeshService.ts`, unchanged. The patch now only makes a tap open the app, which the SDK has no setting for.
 - **WebRTC Direct is not used.** `openWebrtcDirect` lets a browser connect to the phone from a code it shows. It opens only when called; the app never calls it, and `__tests__/mesh/webrtcDirect.test.ts` checks that.
-- **Ephemeral sends are not used** (`ephemeral` on a message or a group message).
+- **Ephemeral sends are not used** (`ephemeral` on a message or a group message). Live reading now, step 13 of `docs/PLAN-1.2.md`, is planned to use them.
 - **Fixes that reach the app:** a removed member's queued group messages are retired, a failed resend waits the right time for the message's age, and frames for a neighbour go ahead of frames carried for others.
 - Internet and Nostr stay off and `enableTelemetry` is still never called.
 - Not yet checked on phones, including a phone on 0.35.1 beside one on 0.34.0.
+- **A circle's documents have a 32 KiB limit the spec missed (found 2026-12-24).** The spec gave only the 1 MiB limit for storing a document. The SDK's 0.35.1 source shows that a group space sends a whole document only up to 32 KiB, so a new member would never get a larger one. Not measured or seen on a phone; step 12 of `docs/PLAN-1.2.md` measures it, then splits what needs it.
+- **Custody would not help circles.** It refuses group frames (the SDK's `docs/spec/custody.md`), so it stays off. `docs/IDEAS.md` said otherwise and is corrected.
+- **Unreleased SDK work is not planned for (user's decision, 2026-12-24).** What 0.36 is due to add is listed in `docs/IDEAS.md` until an official release has it.
 
 ## 0.10.0: the cover pull, the Me page, direct messages (2026-11-25)
 
