@@ -271,13 +271,20 @@ export function demoWords(): {
 /** The demo book whose page count isn't known, so Edit book can scan its last page (1.1). */
 export const DEMO_NO_PAGES = 'Frankenstein';
 
-/** Quotes kept from scanned pages of Pride and Prejudice (1.1), one from a page with no number. */
+/**
+ * Quotes kept from scanned pages of Pride and Prejudice (1.1): one from a page with no number, and
+ * one over two paragraphs (1.2).
+ */
 export function demoScannedQuotes(): { text: string; page: number | null }[] {
   return [
     { text: 'Mr. Bennet replied that he had not.', page: 3 },
     {
       text: 'You have no compassion for my poor nerves.',
       page: null,
+    },
+    {
+      text: '“Is he married or single?”\n“Oh, single, my dear, to be sure! A single man of large fortune; four or five thousand a year.”',
+      page: 4,
     },
   ];
 }
