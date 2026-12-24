@@ -39,7 +39,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { BOOK, dragPages, leafTurn } from '../../domain/book3d';
+import { BOOK, drawOrder, dragPages, leafTurn } from '../../domain/book3d';
 import type { BookPose } from '../../domain/book3d';
 import { pageFits } from '../../domain/bookPages';
 import type { OwnPage } from '../../domain/bookPages';
@@ -211,7 +211,7 @@ export function InsideCopy({
         parts,
         at3d,
         angle,
-        angle < 90 ? ['inside', 'pages'] : ['outside', 'inside', 'pages'],
+        angle < 90 ? ['inside', 'pages'] : drawOrder(angle),
       );
     }, size);
   }, [parts, width, height]);

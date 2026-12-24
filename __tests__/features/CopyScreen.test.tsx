@@ -17,7 +17,7 @@ jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => null };
   return {
     SKIN_SCALE: 1,
-    makeSkin: () => ({ strip: image, inside: image, edges: image }),
+    makeSkin: () => ({ strip: image, inside: image, edges: image, page: image }),
   };
 });
 jest.mock('../../src/ui/pageTypefaces', () => ({

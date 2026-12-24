@@ -17,6 +17,7 @@ import { Platform } from 'react-native';
 
 import {
   BOOK,
+  LEAF,
   seeded,
   sideTone,
   unevenWave,
@@ -33,6 +34,8 @@ export interface BookSkin {
   strip: SkImage;
   inside: SkImage;
   edges: SkImage;
+  /** The paper of the block's first and last page, uncut: its edges are the block's. */
+  page: SkImage;
 }
 
 export interface SkinSides {
@@ -120,7 +123,11 @@ export function makeSkin(model: BookModel, sides: SkinSides): BookSkin {
         filled(bookPaper.gap, random() * 0.7),
       );
   });
-  return { strip, inside, edges };
+  const page = painted(LEAF.width, LEAF.height, 1, canvas => {
+    canvas.drawColor(Skia.Color(bookPaper.page), BlendMode.Src);
+    speckle(canvas, LEAF.width, LEAF.height, `${sides.seed} page`);
+  });
+  return { strip, inside, edges, page };
 }
 
 /** The title down the spine and the author at its foot, as printed ones run. */

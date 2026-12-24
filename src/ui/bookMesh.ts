@@ -22,13 +22,15 @@ import {
   BOOK,
   LEAF,
   blockPoints,
+  coverLayer,
   coverPoints,
+  facePoints,
   facing,
   leafPoints,
   project,
   shade,
 } from '../domain/book3d';
-import type { BookModel, BookPose, Grid } from '../domain/book3d';
+import type { BookLayer, BookModel, BookPose, Grid } from '../domain/book3d';
 import { SKIN_SCALE } from './bookSkin';
 import type { BookSkin } from './bookSkin';
 
@@ -80,6 +82,11 @@ export function bookParts(model: BookModel, skin: BookSkin) {
       y: v * BOOK.height,
     })),
     pages: mesh(block, skin.edges, i => ({ x: (i / block.cols) * 256, y: 2 })),
+    /** The first and last page of the block. */
+    face: mesh(model.face, skin.page, (i, v) => ({
+      x: (i / model.face.cols) * LEAF.width,
+      y: v * LEAF.height,
+    })),
   };
 }
 export type BookParts = ReturnType<typeof bookParts>;
@@ -138,7 +145,7 @@ export function drawBook(
   parts: BookParts,
   pose: BookPose,
   open: number,
-  layers: readonly ('outside' | 'inside' | 'pages')[],
+  layers: readonly BookLayer[],
 ) {
   'worklet';
   const { model } = parts;
@@ -146,7 +153,20 @@ export function drawBook(
   const coverFlat = project(cover, pose);
   for (const layer of layers) {
     if (layer === 'pages') {
-      const block = blockPoints(model);
+      for (const front of [true, false]) {
+        const face = facePoints(model, front, open);
+        const faceFlat = project(face, pose);
+        const facingYou = facing(faceFlat, model.face, front);
+        if (facingYou.length > 0)
+          drawMesh(
+            canvas,
+            parts.face,
+            faceFlat,
+            facingYou,
+            shade(face, model.face, pose, front),
+          );
+      }
+      const block = blockPoints(model, open);
       const flat = project(block, pose);
       const seen = facing(flat, model.block, true);
       if (seen.length > 0)
@@ -158,12 +178,12 @@ export function drawBook(
           shade(block, model.block, pose),
         );
     } else {
-      const outer = layer === 'outside';
-      const seen = facing(coverFlat, model.cover, outer);
+      const { outer, from, to } = coverLayer(model, layer);
+      const seen = facing(coverFlat, model.cover, outer, from, to);
       if (seen.length > 0)
         drawMesh(
           canvas,
-          parts[layer],
+          outer ? parts.outside : parts.inside,
           coverFlat,
           seen,
           shade(cover, model.cover, pose, outer),

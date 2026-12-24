@@ -38,7 +38,7 @@ const book = () => screen.getByLabelText('Dune, cover');
 beforeEach(() => {
   skin.mockReset();
   const image = { makeShaderOptions: () => ({}) };
-  skin.mockReturnValue({ strip: image, inside: image, edges: image });
+  skin.mockReturnValue({ strip: image, inside: image, edges: image, page: image });
 });
 
 test('the book is drawn in 3D in place of the flat cover', async () => {
