@@ -1,0 +1,20 @@
+{
+  "name": "stoddle-page-field",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stoddle: the text of a copy's page, edited in the phone's own text field, with highlights and the app's actions in its menu.",
+  "license": "AGPL-3.0-or-later",
+  "codegenConfig": {
+    "name": "StoddlePageFieldSpec",
+    "type": "components",
+    "jsSrcsDir": "src",
+    "android": {
+      "javaPackageName": "com.dankat.stoddle.pagefield"
+    },
+    "ios": {
+      "componentProvider": {
+        "StoddlePageField": "RCPageField"
+      }
+    }
+  }
+}

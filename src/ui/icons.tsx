@@ -133,6 +133,24 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
+export function UndoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M8.5 5 4.5 9l4 4" />
+      <Path d="M4.5 9h9.5a5 5 0 0 1 0 10h-4" />
+    </Icon>
+  );
+}
+
+export function RedoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="m15.5 5 4 4-4 4" />
+      <Path d="M19.5 9H10a5 5 0 0 0 0 10h4" />
+    </Icon>
+  );
+}
+
 export function ChatIcon(props: IconProps) {
   return (
     <Icon {...props}>

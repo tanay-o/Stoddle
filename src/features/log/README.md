@@ -69,3 +69,5 @@ switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never
 
 Opening the copy (1.2): `useInsideCopy.tsx` gathers its pages (`domain/copyPages.ts`) and opens
 `InsideCopy.tsx` over the book view or `CopyScreen`, from where the closed book is.
+`PageEditor.tsx` edits one page in the phone's own text field (`src/ui/PageField.tsx`). `PageTrial.tsx`,
+behind the +, is only for trying it on a phone and saves nothing; it goes when pages can be added.

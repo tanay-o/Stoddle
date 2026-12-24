@@ -38,5 +38,17 @@ module.exports = {
         },
       },
     },
+    // Local: the text of a copy's own page, with highlights and the app's menu items (1.2).
+    'stoddle-page-field': {
+      root: `${__dirname}/modules/page-field`,
+      platforms: {
+        android: {
+          sourceDir: `${__dirname}/modules/page-field/android`,
+          packageImportPath:
+            'import com.dankat.stoddle.pagefield.PageFieldPackage;',
+          packageInstance: 'new PageFieldPackage()',
+        },
+      },
+    },
   },
 };
