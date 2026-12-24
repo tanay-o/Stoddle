@@ -12,10 +12,10 @@ interface in `MeshService.ts`.
   **before** emitting them, and keeps internet and Nostr off. Never call `enableTelemetry`.
 - `FakeMeshService.ts`: an in-memory network of fake phones (`FakeMeshNetwork.createDevice`) with
   partitions and healing. Used on simulators and in every store test.
-- Files (lending, 2026-12-02): `sendFile`/`cancelFile` and the `file_progress`, `file_received`,
-  `file_receive_failed` events carry a lent book's cover to one nearby friend. `file_received` is not
-  persisted by the service: the loans store takes it, and a lost cover falls back to Open Library.
-  The fake's `failNextFile()` makes the next arriving file fail.
+- Files (lending, 2026-12-02): `sendFile`/`cancelFile` and the `file_*` events carry what goes with a
+  lent book to one nearby friend (1.2: more than its cover). `file_received` is not persisted by the
+  service, and `file_sent` doesn't mean it was saved: `stores/loanFiles.ts` writes files down, sends
+  them one at a time and waits for the other phone to list them.
 - Health (2026-12-03): `isRunning`, `bluetoothOn` (null before the first start) and `turnOnBluetooth`
   (Android: the SDK's dialog, then Android's own request, then its Bluetooth page), and the
   `bluetooth_changed` event from iOS's Bluetooth diagnostics. The service doesn't restart itself on
