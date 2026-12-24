@@ -837,3 +837,23 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Nothing in it waits for the internet.** Covers come afterwards, in the background. Its first book has a cloth cover, spine and back painted on the phone (`ui/demoPictures.ts`), so the 3D copy can be tried offline.
 - **It no longer asks for notifications**, and sends four instead of seven, only if they are already allowed. The sample crash report is gone: it looked as if the app had crashed.
 - **What it made is known by what was written down** (`demo_made`): each thing with a print of how it was left. Anything changed since is the reader's and stays. A demo from before 1.2 is still taken off by its contents (`domain/oldDemo.ts`).
+
+## The 3D book, finished (1.2, user-approved pictures 2026-12-25)
+
+- **The page block is solid.** It was only a ring of edges, and a worn cover bends away from it, so you could see through the book from the side.
+- **One flight.** The 3D book itself lifts off Shelf and lands turned. It is prepared while the book rests in the middle of Shelf; if it isn't ready, the flat cover flies as before.
+- **A faint light of the cover's colour** comes out from behind a book you own on Reading now. A solid background of that colour was tried first and was too heavy (user's decision).
+- **Thoughts are not picked as pages** (user's decision): only quotes and words.
+- **Drawings are strokes, not pictures**, in the page's own points, at most 600 strokes and 8,000 points a page. The eraser takes whole strokes.
+- **A friend's quote or word taken out of the book** is only marked so. It stays in what came back with the loan, and its tick puts it back.
+
+## What goes with a lent book (1.2, user-approved pictures 2026-12-25)
+
+- **The rule** (user's decision): the person who has a lent book can add to it and change nothing. The owner has full control over what happens in the book.
+- **More than the cover is sent now.** Until 1.2 only the lent copy's front went. The spine, back and condition go too, and the pages, quotes and words the owner ticks. A page kept as a photo can be one of them, so "the photo is never sent" no longer holds for a page the reader ticks. Where the book came from never goes.
+- **The app has its own receipt.** The SDK confirms a file before our code has saved it, and a phone drops some when many arrive at once. So each file is written down first (`loan_files`), goes one at a time, and is done only when the other phone lists it. The list travels in the loan signals as `have`; no new kind of signal was added, because 1.1 would show one as a message.
+- **A phone that never sends `have` is on 1.1** and gets the front cover alone, once, as before.
+- **What is lent is a snapshot**, as it was when the offer was made. The borrower's phone deletes it when the loan ends; the pages they added stay theirs.
+- **Pages coming back can arrive after the loan is closed**, for 30 days.
+- **SDK 0.35.1 stays.** 0.36.0 changes nothing that lending needs.
+- Checked with two simulated phones only. The two-phone check is still owed.
