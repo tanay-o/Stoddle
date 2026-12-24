@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { DEMO_ADDS } from '../../domain/demo';
 import { searchSettings } from '../../domain/settingsSearch';
 import { syncProblemText } from '../../domain/syncHealth';
 import { addDemo, removeDemo, useDemo } from '../../stores/demo';
@@ -22,6 +23,7 @@ import { useIdentity } from '../../stores/identity';
 import { useSyncProblem } from '../../stores/syncHealth';
 import { Avatar } from '../../ui/Avatar';
 import { Group, Row } from '../../ui/Group';
+import { paintDemoPictures } from '../../ui/demoPictures';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { useConfirm } from '../../ui/useConfirm';
 import {
@@ -55,7 +57,7 @@ import { SettingsPage } from './SettingsPage';
 const DEMO_CONSENT = {
   title: allowTitle('look up the demo books online'),
   message:
-    'To get covers, details and editions, Stoddle sends Open Library their ISBNs, then the IDs Open Library has for them. Nothing else is sent.',
+    'To get their covers, Stoddle sends Open Library their ISBNs, or a title and author, then the IDs Open Library has for them. Nothing else is sent. The demo works without it.',
 };
 
 type Props = NativeStackScreenProps<MeParams, 'Settings'>;
@@ -118,8 +120,6 @@ const CATEGORIES: Category[][] = [
   [{ title: 'Help', route: 'Help', Icon: HelpIcon }],
 ];
 
-const DEMO_ADDS =
-  'The demo adds made-up circles, books, messages, people and notifications, so you can try everything. Stoddle picks are a few real books to start your shelf with.';
 const DEMO_REMOVES =
   "Removing the demo takes away what it added. Demo books you've used stay, and so do Stoddle picks, which have their own button.";
 
@@ -151,7 +151,7 @@ export function SettingsScreen({ navigation }: Props) {
 
   async function add() {
     const lookups = await confirmLookup(consent, DEMO_CONSENT);
-    await addDemo({ lookups }).catch(error => {
+    await addDemo({ lookups, paint: paintDemoPictures }).catch(error => {
       console.warn('[demo]', error);
       Alert.alert(
         "The demo didn't go in",
@@ -318,6 +318,11 @@ export function SettingsScreen({ navigation }: Props) {
                   }}
                 />
               )}
+              <Row
+                title="What the demo shows"
+                chevron
+                onPress={() => navigation.navigate('DemoGuide')}
+              />
               {picks.left > 0 ? (
                 <Row
                   title="Remove Stoddle picks"

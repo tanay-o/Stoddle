@@ -27,7 +27,8 @@ export type SettingsRoute =
   | 'Privacy'
   | 'Blocked'
   | 'Permissions'
-  | 'Help';
+  | 'Help'
+  | 'DemoGuide';
 
 export interface SettingsEntry {
   title: string;
@@ -174,7 +175,18 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
     'access allow notifications',
   ),
   entry('Help', 'Settings', 'Help', 'how to tutorial walkthrough tips guide'),
-  entry('Show me around', 'Help', 'Help', 'start walkthrough tutorial tour replay basics'),
+  entry(
+    'What the demo shows',
+    'Settings',
+    'DemoGuide',
+    'sample example made-up try test',
+  ),
+  entry(
+    'Show me around',
+    'Help',
+    'Help',
+    'start walkthrough tutorial tour replay basics',
+  ),
   entry('Show tips', 'Help', 'Help', 'tips tutorial walkthroughs hints'),
 ];
 

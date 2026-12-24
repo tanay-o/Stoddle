@@ -830,3 +830,10 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Skia reads the page fonts from their files** (`ui/pageTypefaces.ts`), because it can't use the app's fonts by name on Android. Until they are read, Georgia or Android's serif stands in.
 - **Notes, tabs and strips come in two packages** (user's decision, 2026-12-25), instead of the mock-up's bound pads: a snap pouch of sticky notes and page tabs, and a see-through paper bag of strips. Stickers and bookmarks are left out for now. Skia draws them, as it draws the 3D book: no new library, no depth buffer, so what hides what is decided by the order of drawing.
 - **The + on the page being edited** opens them, and what is picked is stuck on the page. A note goes anywhere; a tab or a strip keeps to the top, right or bottom edge. Notes can't be written on yet.
+
+## The demo, written afresh (1.2, user's decision 2026-12-25)
+
+- **One book has nearly everything**, Pride and Prejudice, instead of a book for each thing: fourteen books became six, five circles two, and two dozen messages seven. Its text is out of copyright, so a whole page can be shown.
+- **Nothing in it waits for the internet.** Covers come afterwards, in the background. Its first book has a cloth cover, spine and back painted on the phone (`ui/demoPictures.ts`), so the 3D copy can be tried offline.
+- **It no longer asks for notifications**, and sends four instead of seven, only if they are already allowed. The sample crash report is gone: it looked as if the app had crashed.
+- **What it made is known by what was written down** (`demo_made`): each thing with a print of how it was left. Anything changed since is the reader's and stays. A demo from before 1.2 is still taken off by its contents (`domain/oldDemo.ts`).

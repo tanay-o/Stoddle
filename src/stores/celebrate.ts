@@ -18,6 +18,19 @@ export const useCelebrate = create<CelebrateState>()(() => ({
   count: 0,
 }));
 
+let quiet = 0;
+
+/** Runs `step` with nothing celebrated: the demo is being made, and the reader did none of it. */
+export async function quietly<T>(step: () => Promise<T>): Promise<T> {
+  quiet += 1;
+  try {
+    return await step();
+  } finally {
+    quiet -= 1;
+  }
+}
+
 export function celebrate(kind: CelebrationKind): void {
+  if (quiet > 0) return;
   useCelebrate.setState(state => ({ kind, count: state.count + 1 }));
 }

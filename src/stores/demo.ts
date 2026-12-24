@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Adds the demo and takes it off again (rewritten for 1.2). What it adds is in `domain/demo.ts`.
+ *
+ * Adding is quick because nothing waits for the internet: the books, circles and messages go in, and
+ * covers come afterwards in the background (`dressDemo`). As each thing is made it is written down, with
+ * what it looked like (`DemoMade`). Removing compares: what is still as the demo left it goes, and
+ * anything the reader changed or added stays.
+ */
 import { ulid } from 'ulid';
 import { create } from 'zustand';
 
-import { kvDelete, kvGet, kvSet } from '../data/kv';
+import { getCopy, putCopy } from '../data/bookCopies';
+import { bookLookup } from '../data/bookLookup';
+import { deletePage, pagesOfBook } from '../data/bookPages';
 import { markChatRead } from '../data/circles';
 import {
   insertOutboundDirect,
@@ -10,74 +20,92 @@ import {
   setBlocked,
 } from '../data/direct';
 import { upsertFriend } from '../data/friends';
+import { kvDelete, kvGet, kvSet } from '../data/kv';
 import {
   clearPageSet,
   deleteRead,
   deleteSessionRow,
-  putCover,
   putPageSet,
   setOlWork,
   updateBook,
 } from '../data/library';
-import { deleteQuote, listQuotes } from '../data/quotes';
-import { deleteWord, listWords } from '../data/words';
-import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
-import { lapsesAt } from '../domain/friends';
-import { getCopy, setCopyStory } from '../data/bookCopies';
-import { bookLookup } from '../data/bookLookup';
-import {
-  DEMO_COPY,
-  DEMO_OTHER_COVER,
-  DEMO_DOUBLE,
-  DEMO_DRAFT_MINUTES,
-  DEMO_DRAFT_THOUGHT,
-  DEMO_GOAL,
-  DEMO_PAGE_BACK,
-  DEMO_NO_PAGES,
-  demoBookUsed,
-  demoScannedQuotes,
-  isDemoQuote,
-  demoCircleNames,
-  demoCircles,
-  demoOriginal,
-  isDemoSession,
-  isDemoWord,
-  withoutDemoAnswers,
-  demoLibrary,
-  demoMessaging,
-  demoOldUnread,
-  demoNotifications,
-  demoPeople,
-  demoWords,
-  DEMO_BORROWED,
-  demoLoans,
-  demoShelfCircle,
-  demoStatsBook,
-} from '../domain/demo';
-import { DEMO_CRASH, isDemoCrash } from '../domain/feedback';
+import { deleteQuote, listQuotes } from '../data/quotes';
+import { deleteWord, listWords } from '../data/words';
 import { UNLOCK_COST } from '../domain/bloom';
+import type { BookCopy } from '../domain/bookCopy';
+import type { OwnPage } from '../domain/bookPages';
+import {
+  DEMO_BORROWED,
+  DEMO_COPY,
+  DEMO_DOUBLE_PAGES,
+  DEMO_DRAFT,
+  DEMO_FINISHED,
+  DEMO_GOAL,
+  DEMO_LIST,
+  DEMO_PAGE_BACK,
+  DEMO_QUOTES,
+  DEMO_SHOWCASE,
+  DEMO_STOPPED,
+  DEMO_STRANGER,
+  DEMO_TESSA,
+  DEMO_WAITING,
+  DEMO_WORDS,
+  demoCircles,
+  demoFriends,
+  demoLoans,
+  demoMeetup,
+  demoMessages,
+  demoNextBook,
+  demoNotifications,
+  demoOtherSessions,
+  demoPages,
+  demoPeople,
+  demoSessions,
+} from '../domain/demo';
+import type { DemoBookIds, DemoSession } from '../domain/demo';
+import { isDemoCrash } from '../domain/feedback';
+import { lapsesAt } from '../domain/friends';
+import { bookPage } from '../domain/library';
+import type { BookStatus, LibraryBook } from '../domain/library';
+import { parseDraft } from '../domain/logDraft';
+import type { LogDraft } from '../domain/logDraft';
+import {
+  isOldDemoQuote,
+  isOldDemoSession,
+  isOldDemoWord,
+  OLD_DEMO_CAME_FROM,
+  OLD_DEMO_CIRCLES,
+  OLD_DEMO_DRAFT,
+  OLD_DEMO_LIST_BOOKS,
+  oldDemoBook,
+} from '../domain/oldDemo';
+import { PICKS_CATALOG } from '../domain/picksCatalog';
+import type { ReadingTimer } from '../domain/readingTimer';
+import { NO_NOTES } from '../domain/sessionNotes';
+import type { SessionNotes } from '../domain/sessionNotes';
+import type { Session } from '../domain/types';
 import { readNumberOf } from '../domain/unlocks';
-import { shareWithCircle, useCircle } from './circle';
-import { useLists } from './lists';
-import { useLoans } from './loans';
-import { removeCircleForGood, useCircles } from './circles';
-import { useDirect } from './direct';
-import { useFriends } from './friends';
-import { useNoticeState } from './notices';
-import { askToNotify } from './notifyPermission';
-import { useProfiles } from './profiles';
 import { useBloom, withoutEarning } from './bloom';
 import { useBookCopies, wearCover } from './bookCopies';
+import { useBookPages } from './bookPages';
+import { shareWithCircle, useCircle } from './circle';
+import { removeCircleForGood, useCircles } from './circles';
+import { KV_CRASH_REPORT } from './crashReport';
+import { quietly } from './celebrate';
+import { useDirect } from './direct';
 import { useEditionCovers } from './editionCovers';
-import { useUnlocks } from './unlocks';
 import { useEvents } from './events';
+import { useFriends } from './friends';
 import { meshReady } from './identity';
 import { sweepCovers, syncBook, useLibrary } from './library';
+import { useLists } from './lists';
+import { useLoans } from './loans';
 import { KV_TIMER, useLog } from './log';
-import { useQuotes } from './quotes';
-import { useWords } from './words';
+import { KV_LOG_DRAFT, useLogDraft } from './logDraft';
+import { useLogPage } from './logPage';
+import { useNoticeState } from './notices';
 import {
   noteDemoNear,
   noteMember,
@@ -85,15 +113,12 @@ import {
   noteProfile,
   usePeople,
 } from './people';
+import { useProfiles } from './profiles';
+import { useQuotes } from './quotes';
 import { services } from './services';
-import { KV_CRASH_REPORT } from './crashReport';
 import { deviceTimeZone } from './stats';
-import { KV_LOG_DRAFT, useLogDraft } from './logDraft';
-import { useLogPage } from './logPage';
-import { bookPage } from '../domain/library';
-import { parseDraft } from '../domain/logDraft';
-import type { LogDraft } from '../domain/logDraft';
-import type { ReadingTimer } from '../domain/readingTimer';
+import { useUnlocks } from './unlocks';
+import { useWords } from './words';
 
 /** What the demo made, so Settings can remove it and nothing else (1.1). */
 export const KV_DEMO_MADE = 'demo_made';
@@ -118,7 +143,27 @@ export const OLD_DEMO_MARKS = [
 
 /** Every made-up address starts so; a real one starts `off1`. */
 const DEMO_PEOPLE = 'demo1*';
-const DEMO_LIST = 'Summer reads';
+
+/** The pictures of the demo's own copy, painted by the screen that adds it (`ui/demoPictures.ts`). */
+export interface DemoArt {
+  front: string;
+  spine: string;
+  back: string;
+  page: string;
+}
+
+/** A demo book's own answers as the demo left them. */
+interface BookLeft {
+  title: string;
+  author: string;
+  totalPages: number;
+  status: BookStatus;
+  rating: number | null;
+  review: string | null;
+  reason: string | null;
+  stoppedPage: number | null;
+  pageSet: number | null;
+}
 
 interface DemoMade {
   circles: string[];
@@ -126,6 +171,12 @@ interface DemoMade {
   list: { id: string; books: string[] } | null;
   /** The demo set the yearly goal, since there was none. */
   goal: boolean;
+  /**
+   * Since 1.2: each book as the demo left it, and a print of each session, word, quote, page and side
+   * of a copy, by id. A record without them is of an older demo (`domain/oldDemo.ts`).
+   */
+  left?: Record<string, BookLeft>;
+  prints?: Record<string, string>;
 }
 
 interface DemoState {
@@ -150,11 +201,11 @@ const busy = (phase: DemoState['phase']) =>
   phase === 'adding' || phase === 'removing';
 
 /** Counts a run's steps for the progress bar, which never goes back. */
-function counter(total: number): (steps?: number) => void {
+function counter(total: number): () => void {
   let done = 0;
   useDemo.setState({ progress: 0 });
-  return (steps = 1) => {
-    done = Math.min(total, done + steps);
+  return () => {
+    done = Math.min(total, done + 1);
     useDemo.setState({ progress: done / total });
   };
 }
@@ -168,589 +219,401 @@ async function saveMade(made: DemoMade): Promise<void> {
   await kvSet(await services().db, KV_DEMO_MADE, JSON.stringify(made));
 }
 
-/** Schedules a sample of every kind of notification, a few seconds apart, if the phone allows. */
-async function addDemoNotifications(made: DemoMade): Promise<void> {
-  const { notifier } = services();
-  await askToNotify();
-  if (!notifier || (await notifier.permission()) !== 'allowed') return;
-  const circle = useCircles
-    .getState()
-    .circles.find(
-      c => made.circles.includes(c.id) && c.name === 'Arrakis Readers',
-    );
-  const event = circle
-    ? useEvents.getState().byCircle[circle.id]?.events[0]
-    : undefined;
-  await notifier.replaceScheduled(
-    'demo:',
-    demoNotifications(
-      // From now, not from when the run began: a phone refuses a time already past.
-      Date.now(),
-      circle ? { id: circle.id, name: circle.name } : null,
-      circle && event
-        ? {
-            type: 'meetup',
-            circleId: circle.id,
-            eventId: event.id,
-            known: '',
-          }
-        : null,
-    ),
-  );
-}
-
 /** Whether the demo, or a part of it, is on this phone. */
 export async function demoAdded(): Promise<boolean> {
   const db = await services().db;
   if ((await kvGet(db, KV_DEMO_MADE)) !== null) return true;
-  for (const mark of OLD_DEMO_MARKS)
-    if ((await kvGet(db, mark)) !== null) return true;
+  for (const old of OLD_DEMO_MARKS)
+    if ((await kvGet(db, old)) !== null) return true;
   return false;
 }
 
-/** How much of the bar the covers of the demo's own books take. */
-const COVER_STEPS = 10;
-/** The words, loans, messages and so on that `makeDemo` adds after the books. */
-const PART_STEPS = 12;
+// What a thing looked like when the demo made it
+
+/** A short mark of a long text, such as a picture: enough to see that it is another. */
+function mark(text: string): string {
+  let hash = 0;
+  for (let i = 0; i < text.length; i++)
+    hash = (hash * 31 + text.charCodeAt(i)) % 4_294_967_291;
+  return `${text.length}:${hash}`;
+}
+const sessionPrint = (s: Session & { notes?: SessionNotes }) =>
+  mark(
+    JSON.stringify([
+      s.startPage,
+      s.endPage,
+      s.minutes,
+      s.endedAt,
+      Object.entries({ ...NO_NOTES, ...s.notes }).sort(),
+    ]),
+  );
+const wordPrint = (w: {
+  word: string;
+  meaning: string | null;
+  page: number | null;
+}) => mark(JSON.stringify([w.word, w.meaning, w.page]));
+const quotePrint = (q: { text: string; page: number | null }) =>
+  mark(JSON.stringify([q.text, q.page]));
+const pagePrint = (p: OwnPage) =>
+  mark(JSON.stringify([p.page, p.kind, p.text, p.marks, p.stuck, p.photo]));
+
+const leftOf = (b: LibraryBook): BookLeft => ({
+  title: b.title,
+  author: b.author,
+  totalPages: b.totalPages,
+  status: b.status,
+  rating: b.rating,
+  review: b.review,
+  reason: b.dnfReason,
+  stoppedPage: b.stoppedPage,
+  pageSet: b.pageSet ?? null,
+});
+
+const COPY_PARTS = ['front', 'spine', 'back', 'cameFrom', 'condition'] as const;
+
+/** Writes down every demo book and what is on it, as it is now. */
+async function noteMade(made: DemoMade): Promise<void> {
+  const db = await services().db;
+  await useLibrary.getState().refresh();
+  const { books, sessions } = useLibrary.getState();
+  const ours = (row: { bookId: string }) => made.books.includes(row.bookId);
+  const prints: Record<string, string> = {};
+  made.left = {};
+  for (const book of books)
+    if (made.books.includes(book.id)) made.left[book.id] = leftOf(book);
+  for (const s of sessions.filter(ours)) prints[s.id] = sessionPrint(s);
+  for (const w of (await listWords(db)).filter(ours))
+    prints[w.id] = wordPrint(w);
+  for (const q of (await listQuotes(db)).filter(ours))
+    prints[q.id] = quotePrint(q);
+  for (const id of made.books) {
+    for (const page of await pagesOfBook(db, id))
+      prints[page.id] = pagePrint(page);
+    const copy = await getCopy(db, id);
+    // A cover the app guessed is nobody's. A photographed side or a note is.
+    if (copy)
+      for (const part of COPY_PARTS)
+        if (
+          copy[part] !== null &&
+          !(part === 'front' && copy.frontSource === 'guess')
+        )
+          prints[`${id} ${part}`] = mark(copy[part] ?? '');
+  }
+  made.prints = prints;
+  await saveMade(made);
+}
+
+// Adding it
+
+/** The steps of `makeDemo`, for the bar. */
+const STEPS = 11;
 
 /**
- * Makes the demo through the same store calls the screens use, so everything is real: circles
- * (the phone owner is admin, logs and meetups sync; Arrakis Readers reads three books), a library
- * with a book on every pile, messages, people, loans and, last, sample notifications where the
- * phone allows them. With `lookups` (the Internet setting allows it, the screen asked), every
- * book's cover, details and editions come from Open Library, as a scan would fetch them, and one
- * finished book unlocks a cover. Does nothing while the demo is here. What it makes is written
- * down as it goes, so a run that fails or is stopped can be removed (`removeDemo`).
+ * Adds the demo through the same store calls the screens use, so everything in it is real. Does
+ * nothing while the demo is here. With `lookups` (the Internet setting allows it, the screen asked),
+ * covers are looked up once it is in.
  */
 export async function addDemo({
   lookups = false,
-}: { lookups?: boolean } = {}): Promise<void> {
+  paint,
+}: {
+  lookups?: boolean;
+  /** Paints its copy's pictures. Without it, or if it fails, the demo is whole but for them. */
+  paint?: () => Promise<DemoArt>;
+} = {}): Promise<void> {
   if (busy(useDemo.getState().phase)) return;
   useDemo.setState({ phase: 'adding', progress: 0 });
+  let whole = false;
   try {
     if (await demoAdded()) return;
-    // Nothing the demo does earns or costs Bloom, then or later.
-    await withoutEarning(() => makeDemo(Date.now(), lookups));
+    const art = paint
+      ? await paint().catch(error => {
+          console.warn('[demo]', error);
+          return null;
+        })
+      : null;
+    // Nothing the demo does earns or costs Bloom, then or later, or is celebrated.
+    await quietly(() => withoutEarning(() => makeDemo(Date.now(), art)));
+    whole = true;
   } catch (error) {
     const made = await readMade();
-    // Nothing was made (sync is off, say): there is nothing to remove, only to try again.
-    if (made && made.circles.length === 0 && made.books.length === 0)
-      await kvDelete(await services().db, KV_DEMO_MADE);
+    if (made) {
+      // Nothing was made (sync is off, say): there is nothing to remove, only to try again.
+      if (made.circles.length === 0 && made.books.length === 0)
+        await kvDelete(await services().db, KV_DEMO_MADE);
+      else await noteMade(made);
+    }
     throw error;
   } finally {
     useDemo.setState({ phase: (await demoAdded()) ? 'added' : 'none' });
   }
+  if (whole && lookups)
+    dressDemo().catch(error => console.warn('[demo]', error));
 }
 
-async function makeDemo(now: number, lookups: boolean): Promise<void> {
-  const made: DemoMade = { circles: [], books: [], list: null, goal: false };
+async function makeDemo(now: number, art: DemoArt | null): Promise<void> {
+  const made: DemoMade = {
+    circles: [],
+    books: [],
+    list: null,
+    goal: false,
+    left: {},
+    prints: {},
+  };
   await saveMade(made);
-  const circleInputs = demoCircles(now, deviceTimeZone());
-  const books = demoLibrary(now);
-  const step = counter(
-    circleInputs.length * 2 +
-      books.length * 2 +
-      COVER_STEPS +
-      PART_STEPS +
-      // People, the goal and list, and the finished book's other covers.
-      3,
-  );
+  const step = counter(STEPS);
   await meshReady();
-  const me = services().mesh.address() ?? '';
-  for (const demo of circleInputs) {
-    const created = await useCircles.getState().createCircle({
-      ...demo.input,
-      // A book of its own: made-up reading never lands on a book of yours (1.1).
-      libraryBookId: null,
-    });
-    if (!created.ok) throw new Error(created.errors.join(', '));
-    // Making the circle put its book in the library, linked; the reading goes there.
-    const link = useLibrary
-      .getState()
-      .links.find(l => l.circleId === created.id);
-    made.circles.push(created.id);
-    if (link) made.books.push(link.bookId);
-    await saveMade(made);
-    // A chat-only circle has no book to read or log (0.11.0).
-    if (demo.input.noBook) {
-      step(2);
-      continue;
-    }
-    if (!link) throw new Error('The demo book is not in the library');
-    for (const { endedAt, ...pages } of demo.sessions) {
-      await useLog
-        .getState()
-        .log(link.bookId, { ...pages, source: 'manual' }, endedAt);
-    }
-    if (demo.meetup) {
-      await useEvents
-        .getState()
-        .createEvent(created.id, { ...demo.meetup, hostAddress: me });
-    }
-    // The circle's own book gets its ISBN, and the admin adds the books it reads next.
-    const circle = useCircle.getState();
-    await circle.load(created.id);
-    const main = useCircle.getState().books[0];
-    if (main) {
-      await useCircle.getState().editBook(main.id, {
-        title: main.book.title,
-        author: main.book.author,
-        totalPages: main.book.totalPages,
-        startDate: main.book.startDate,
-        targetFinish: main.book.targetFinish,
-        isbn: demo.isbn,
-      });
-    }
-    for (const more of demo.more ?? [])
-      await useCircle.getState().addBook(more);
-    // The first circle has a quote shared with it, as a member would (0.11.0).
-    if (demo.input.name === 'Arrakis Readers')
-      await shareWithCircle(created.id, [
-        {
-          key: 'quote.demo',
-          item: {
-            book: 'main',
-            kind: 'quote',
-            text: 'Fear is the mind-killer.',
-            page: 8,
-            at: now,
-          },
-        },
-      ]);
-    step();
-    if (lookups)
-      await useCircle
-        .getState()
-        .fetchCovers()
-        .catch(error => console.warn('[demo]', error));
-    step();
-  }
 
-  await addDemoPeople(now);
+  const ids = await makeBooks(now, made, step);
+  await makeCopy(ids.showcase, art);
   step();
-
-  // Asked about at the next launch, as after a crash (spec F17). A real report waiting stays.
-  const db = await services().db;
-  if ((await kvGet(db, KV_CRASH_REPORT)) === null)
-    await kvSet(db, KV_CRASH_REPORT, DEMO_CRASH);
+  await makeLoans(now, ids);
+  step();
+  await noteMade(made);
+  step();
+  await makeCircles(now, made, ids.showcase);
+  step();
+  await makePeople(now, made);
+  step();
+  await makeDraft(made, ids.showcase);
 
   // A goal of your own stays.
   if (useLibrary.getState().goal === null) {
     await useLibrary.getState().setGoal(DEMO_GOAL);
     made.goal = true;
-    await saveMade(made);
   }
-  const added: string[] = [];
-  for (const book of books) {
-    const result = await useLibrary.getState().addBook({
-      title: book.title,
-      author: book.author,
-      totalPages: book.totalPages,
-      isbn: book.isbn,
-      status: book.status === 'want' ? 'want' : 'reading',
-    });
-    if (!result.ok) throw new Error(result.errors.join(', '));
-    added.push(result.id);
-    made.books.push(result.id);
+  const list = await useLists.getState().create(DEMO_LIST);
+  if (list) {
+    made.list = { id: list, books: [ids.finished, ids.stopped] };
     await saveMade(made);
-    for (const { endedAt, notes, ...pages } of book.sessions)
-      await useLog
-        .getState()
-        .log(result.id, { ...pages, source: 'manual', notes }, endedAt);
-    if (book.finish) await useLibrary.getState().finish(result.id, book.finish);
-    if (book.stopped) await useLibrary.getState().stop(result.id, book.stopped);
-    step();
+    for (const id of made.list.books) await useLists.getState().add(list, id);
   }
-
-  // A list of your own (0.10.0), so Me's wheel has one to open.
-  const listId = await useLists.getState().create(DEMO_LIST);
-  if (listId) {
-    made.list = { id: listId, books: added.slice(0, 2) };
-    await saveMade(made);
-    for (const bookId of made.list.books)
-      await useLists.getState().add(listId, bookId);
-  }
+  await noteMade(made);
+  // Shelf opens on the book with nearly everything on it.
+  useLibrary.getState().select(ids.showcase);
   step();
-
-  if (lookups) await lookUpDemoBooks(added, step);
-  else step(COVER_STEPS + added.length);
-  step();
-  await useCircles.getState().refresh();
-  for (const part of [
-    makeDemoMessages,
-    makeOldUnread,
-    makeDemoWords,
-    makeDemoLoans,
-    makeDemoLogDraft,
-    makeDemoOlWorks,
-    makeDemoShelfCircle,
-    makeDemoPageBack,
-    makeDemoStats,
-    makeDemoDouble,
-    makeDemoScans,
-    (_now: number, demo: DemoMade) => makeDemoCopies(demo, lookups),
-  ]) {
-    await part(now, made);
-    step();
-  }
-  // Shelf opens on a book whose circle has a painting, so it shows behind Reading now.
-  const dune = demoBook(made, 'Dune');
-  if (dune) useLibrary.getState().select(dune.id);
   // Only samples: the demo is whole without them.
-  await addDemoNotifications(made).catch(error =>
-    console.warn('[demo]', error),
-  );
+  await addNotifications(made).catch(error => console.warn('[demo]', error));
+  step();
 }
 
-/** The demo's own copy of a book, never one of the reader's with the same title. */
-const demoBook = (made: DemoMade, title: string) =>
-  useLibrary
+/** A book, its Open Library ID from the picks, and its reading. */
+async function makeBook(
+  made: DemoMade,
+  book: { title: string; author: string; totalPages: number; isbn?: string },
+  status: 'reading' | 'want',
+  sessions: readonly DemoSession[] = [],
+  source: 'timer' | 'manual' = 'manual',
+): Promise<string> {
+  const { title, author, totalPages, isbn } = book;
+  const added = await useLibrary
     .getState()
-    .books.find(b => made.books.includes(b.id) && b.title === title);
-
-/**
- * The book whose timed sessions fill Reading stats and its own story (1.1). A copy you already
- * have is left alone, so made-up reading never lands on it.
- */
-async function makeDemoStats(now: number, made: DemoMade): Promise<void> {
-  await useLibrary.getState().refresh();
-  const { sessions, ...book } = demoStatsBook(now, deviceTimeZone());
-  const here = useLibrary
-    .getState()
-    .books.some(b => b.isbn === book.isbn || b.title === book.title);
-  if (!here) {
-    const added = await useLibrary
-      .getState()
-      .addBook({ ...book, status: 'reading' });
-    if (!added.ok) throw new Error(added.errors.join(', '));
-    made.books.push(added.id);
-    await saveMade(made);
-    for (const { endedAt, notes, ...pages } of sessions)
-      await useLog
-        .getState()
-        .log(added.id, { ...pages, source: 'timer', notes }, endedAt);
-  }
-}
-
-/**
- * The Left Hand of Darkness typed in a second time, with another page count and a session of its
- * own (1.1): Shelf offers to merge it with the copy a circle reads. It wears the same cover. With
- * a copy of the reader's own on the shelf, there are two already.
- */
-async function makeDemoDouble(now: number, made: DemoMade): Promise<void> {
-  const db = await services().db;
-  await useLibrary.getState().refresh();
-  const { books, covers } = useLibrary.getState();
-  const copies = books.filter(b => b.title === DEMO_DOUBLE.title);
-  const book = demoBook(made, DEMO_DOUBLE.title);
-  if (!book || copies.length > 1) return;
-  const added = await useLibrary.getState().addBook({
-    title: book.title,
-    author: book.author,
-    totalPages: DEMO_DOUBLE.totalPages,
-    status: 'reading',
-  });
+    .addBook({ title, author, totalPages, isbn, status });
   if (!added.ok) throw new Error(added.errors.join(', '));
   made.books.push(added.id);
   await saveMade(made);
-  if (book.olWork) await setOlWork(db, added.id, book.olWork, true);
-  const cover = covers[book.id];
-  if (cover) await putCover(db, added.id, cover);
+  const pick = PICKS_CATALOG.find(p => p.title === title);
+  if (pick) await setOlWork(await services().db, added.id, pick.workId, true);
+  for (const { endedAt, ...session } of sessions)
+    await useLog.getState().log(added.id, { ...session, source }, endedAt);
+  // At once, so a run the phone stops here can still be taken off.
+  await noteMade(made);
+  return added.id;
+}
+
+async function makeBooks(
+  now: number,
+  made: DemoMade,
+  step: () => void,
+): Promise<DemoBookIds> {
+  const db = await services().db;
+  const day = 86_400_000;
+  const sat = demoSessions(now, deviceTimeZone());
+  const showcase = await makeBook(made, DEMO_SHOWCASE, 'reading', sat, 'timer');
+  // Read to the end of the last sitting, moved back a little, and read on.
+  const last = Math.max(...sat.map(s => s.endedAt));
+  await putPageSet(db, showcase, DEMO_PAGE_BACK.page, last + 1);
   await useLog
     .getState()
     .log(
-      added.id,
-      { ...DEMO_DOUBLE.session, source: 'manual' },
-      now - 30 * 3_600_000,
-    );
-}
-
-/**
- * What Scan a page leaves behind (1.1): quotes kept from pages of Pride and Prejudice, which is
- * marked as owned, and a book whose page count isn't known, to scan its last page in Edit book.
- */
-async function makeDemoScans(_now: number, made: DemoMade): Promise<void> {
-  const library = useLibrary.getState();
-  const read = demoBook(made, DEMO_PAGE_BACK.title);
-  if (read) {
-    if (!read.owned) await library.setOwned(read.id, true);
-    for (const quote of demoScannedQuotes())
-      await useQuotes.getState().add(read.id, quote, read.totalPages);
-  }
-  const unknown = demoBook(made, DEMO_NO_PAGES);
-  if (!unknown) return;
-  const edited = await library.editBook(unknown.id, {
-    title: unknown.title,
-    author: unknown.author,
-    totalPages: 0,
-    binding: unknown.binding,
-  });
-  if (!edited.ok) throw new Error(edited.errors.join(', '));
-}
-
-/**
- * Your copy (1.2, F27): Pride and Prejudice says where it came from and is well read. With
- * lookups on, Project Hail Mary wears another edition's cover over its copy's own, so the round
- * copy button shows.
- */
-async function makeDemoCopies(made: DemoMade, lookups: boolean): Promise<void> {
-  const worn = demoBook(made, DEMO_COPY.title);
-  if (worn)
-    await useBookCopies.getState().setStory(worn.id, {
-      cameFrom: DEMO_COPY.cameFrom,
-      condition: DEMO_COPY.condition,
-    });
-  const other = demoBook(made, DEMO_OTHER_COVER);
-  if (!other || !lookups) return;
-  const own = useLibrary.getState().covers[other.id];
-  const editions = useUnlocks.getState().editions[other.id] ?? [];
-  if (!own) return;
-  // The few after the first, which is often the cover it already has.
-  for (const { coverId } of [
-    ...editions.slice(1, 4),
-    ...editions.slice(0, 1),
-  ]) {
-    const image = await bookLookup()
-      .cover(coverId)
-      .catch(() => null);
-    if (!image || image === own) continue;
-    await wearCover(other.id, image);
-    return;
-  }
-}
-
-/** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */
-async function makeDemoShelfCircle(now: number, made: DemoMade): Promise<void> {
-  const input = demoShelfCircle(now, deviceTimeZone());
-  const book = demoBook(made, input.title);
-  if (!book) return;
-  const created = await useCircles
-    .getState()
-    .createCircle({ ...input, libraryBookId: book.id });
-  if (!created.ok) throw new Error(created.errors.join(', '));
-  made.circles.push(created.id);
-  await saveMade(made);
-}
-
-/**
- * Pride and Prejudice was logged to page 55, then its page was moved back to 30 and read on to 42
- * (1.1): History keeps all three sessions.
- */
-async function makeDemoPageBack(now: number, made: DemoMade): Promise<void> {
-  const book = demoBook(made, DEMO_PAGE_BACK.title);
-  if (!book) return;
-  const own = useLibrary.getState().sessions.filter(s => s.bookId === book.id);
-  const last = Math.max(...own.map(s => s.endedAt));
-  await putPageSet(await services().db, book.id, DEMO_PAGE_BACK.page, last + 1);
-  await useLog
-    .getState()
-    .log(
-      book.id,
-      { ...DEMO_PAGE_BACK.session, source: 'manual' },
+      showcase,
+      { ...DEMO_PAGE_BACK.session, source: 'timer' },
       Math.max(last + 2, now - 2 * 3_600_000),
     );
-}
-
-/** Each demo book the picks catalog has gets its ID, unless a lookup gave it one. */
-async function makeDemoOlWorks(_now: number, made: DemoMade): Promise<void> {
-  const db = await services().db;
-  for (const { title } of demoLibrary(0)) {
-    const book = demoBook(made, title);
-    const pick = PICKS_CATALOG.find(
-      p => p.title.toLowerCase() === title.toLowerCase(),
-    );
-    if (book && !book.olWork && pick)
-      await setOlWork(db, book.id, pick.workId, true);
-  }
-  await useLibrary.getState().refresh();
-}
-
-/**
- * A Log reading session on Project Hail Mary, paused at 18 minutes with a few pages turned and a
- * thought typed, so the dial shows it waiting (1.0.0). Never over a session or timer of your own.
- */
-async function makeDemoLogDraft(_now: number, made: DemoMade): Promise<void> {
-  const db = await services().db;
-  const yours =
-    parseDraft(await kvGet(db, KV_LOG_DRAFT)) !== null ||
-    useLog.getState().timer !== null ||
-    useLogPage.getState().open !== null;
-  const book = demoBook(made, 'Project Hail Mary');
-  if (yours || !book) return;
-  const { sessions } = useLibrary.getState();
-  const from = bookPage(
-    book,
-    sessions.filter(s => s.bookId === book.id),
+  for (const quote of DEMO_QUOTES)
+    await useQuotes.getState().add(showcase, quote, DEMO_SHOWCASE.totalPages);
+  for (const word of DEMO_WORDS)
+    await useWords.getState().add(showcase, word, DEMO_SHOWCASE.totalPages);
+  step();
+  const finished = await makeBook(
+    made,
+    DEMO_FINISHED,
+    'reading',
+    demoOtherSessions(DEMO_FINISHED, DEMO_FINISHED.totalPages, now - 50 * day),
   );
-  const timer: ReadingTimer = {
-    bookId: book.id,
-    runningSince: null,
-    accumulatedMs: DEMO_DRAFT_MINUTES * 60_000,
-  };
-  useLog.setState({ timer });
-  await kvSet(db, KV_TIMER, JSON.stringify(timer));
-  const draft: LogDraft = {
-    v: 1,
-    bookId: book.id,
-    startPage: from,
-    endPage: Math.min(book.totalPages, from + 12),
-    minutes: DEMO_DRAFT_MINUTES,
-    quote: '',
-    quotePage: '',
-    thought: DEMO_DRAFT_THOUGHT,
-    tab: 'notes',
-  };
-  await kvSet(db, KV_LOG_DRAFT, JSON.stringify(draft));
-  await useLogDraft.getState().restoreDraft();
+  await useLibrary.getState().finish(finished, DEMO_FINISHED.finish);
+  step();
+  const stopped = await makeBook(
+    made,
+    DEMO_STOPPED,
+    'reading',
+    demoOtherSessions(DEMO_STOPPED, 75, now - 15 * day),
+  );
+  await useLibrary.getState().stop(stopped, DEMO_STOPPED.stopped);
+  step();
+  const waiting = await makeBook(made, DEMO_WAITING, 'want');
+  const borrowed = await makeBook(
+    made,
+    { ...DEMO_BORROWED, isbn: undefined },
+    'reading',
+  );
+  await makeBook(
+    made,
+    { ...DEMO_SHOWCASE, isbn: undefined, totalPages: DEMO_DOUBLE_PAGES },
+    'want',
+  );
+  for (const id of [showcase, finished, stopped, waiting])
+    await useLibrary.getState().setOwned(id, true);
+  step();
+  return { showcase, finished, stopped, waiting, borrowed };
 }
 
-/**
- * A loan in every state (`demoLoans`): the lent books become owned, and the borrowed one is added
- * at Reading. Written straight to the table: demo addresses never send.
- */
-async function makeDemoLoans(now: number, made: DemoMade): Promise<void> {
-  const db = await services().db;
-  const ids: Record<string, string> = {};
-  for (const title of ['Circe', 'Piranesi', 'The Hobbit', 'Ulysses']) {
-    const book = demoBook(made, title);
-    if (!book) continue;
-    ids[title] = book.id;
-    if (!book.owned) await useLibrary.getState().setOwned(book.id, true);
+/** The reader's own copy of the first book: its sides, where it came from, and its pages. */
+async function makeCopy(bookId: string, art: DemoArt | null): Promise<void> {
+  const copies = useBookCopies.getState();
+  if (art)
+    for (const side of ['front', 'spine', 'back'] as const)
+      await copies.setSide(bookId, side, art[side]);
+  await copies.setStory(bookId, DEMO_COPY);
+  for (const { page, kind, text, marks, stuck } of demoPages()) {
+    if (kind === 'photo' && !art) continue;
+    await useBookPages.getState().add(bookId, {
+      page,
+      kind,
+      text,
+      marks,
+      stuck,
+      photo: kind === 'photo' ? art!.page : null,
+    });
   }
-  const added = await useLibrary.getState().addBook({
-    title: DEMO_BORROWED.title,
-    author: DEMO_BORROWED.author,
-    totalPages: DEMO_BORROWED.totalPages,
-    status: 'reading',
-  });
-  if (!added.ok) throw new Error(added.errors.join(', '));
-  ids.borrowed = added.id;
-  made.books.push(added.id);
-  await saveMade(made);
+}
+
+/** Written straight to the table: demo addresses never send. */
+async function makeLoans(now: number, ids: DemoBookIds): Promise<void> {
+  const db = await services().db;
   const profileId = useProfiles.getState().profiles[0]?.id ?? '';
   for (const loan of demoLoans(now, ids))
-    if (loan.bookId !== '' || loan.state === 'offered')
-      await upsertLoan(db, { ...loan, profileId });
+    await upsertLoan(db, { ...loan, profileId });
   await useLoans.getState().load();
 }
 
-/** Project Hail Mary's words; its notes came with its sessions. */
-async function makeDemoWords(_now: number, made: DemoMade): Promise<void> {
-  const book = demoBook(made, 'Project Hail Mary');
-  if (!book) return;
-  for (const word of demoWords())
-    await useWords.getState().add(book.id, word, book.totalPages);
-}
-
-/**
- * One unread message older than every read conversation, so it shows at the top of Messages all
- * the same.
- */
-async function makeOldUnread(now: number): Promise<void> {
-  const db = await services().db;
-  const { peer, text, at } = demoOldUnread(now);
-  await insertOutboundDirect(db, {
-    id: ulid(now, Math.random),
-    peer,
-    sender: peer,
-    text,
-    replyTo: null,
-    quote: null,
-    ts: at,
-    status: 'delivered',
-    spoiler: false,
+async function makeCircles(
+  now: number,
+  made: DemoMade,
+  bookId: string,
+): Promise<void> {
+  const zone = deviceTimeZone();
+  const { reading, chat } = demoCircles(now, zone);
+  for (const input of [{ ...reading, libraryBookId: bookId }, chat]) {
+    const created = await useCircles.getState().createCircle(input);
+    if (!created.ok) throw new Error(created.errors.join(', '));
+    made.circles.push(created.id);
+    await saveMade(made);
+  }
+  const [circle] = made.circles;
+  await useEvents.getState().createEvent(circle!, {
+    ...demoMeetup(now),
+    hostAddress: services().mesh.address() ?? '',
   });
-  await useDirect.getState().refresh();
+  await useCircle.getState().load(circle!);
+  await useCircle.getState().addBook(demoNextBook(now, zone));
+  await shareWithCircle(circle!, [
+    {
+      key: 'quote.demo',
+      item: {
+        book: 'main',
+        kind: 'quote',
+        text: 'Till this moment I never knew myself.',
+        page: 280,
+        at: now,
+      },
+    },
+  ]);
 }
 
-/**
- * Conversations, circle chats, friends in every state, a blocked phone and phones seen nearby
- * lately, so every part of Messages has something to show (1.0.0).
- */
-async function makeDemoMessages(now: number, made: DemoMade): Promise<void> {
+/** The made-up people, what they wrote, and their friendships. */
+async function makePeople(now: number, made: DemoMade): Promise<void> {
   const db = await services().db;
-  await meshReady();
-  const me = services().mesh.address() ?? '';
-  const demo = demoMessaging(now);
-
-  // Each person's thread: read up to the trailing unread ones, which go in after the mark.
-  const peers = [...new Set(demo.directs.map(d => d.peer))];
-  for (const peer of peers) {
-    const thread = demo.directs.filter(d => d.peer === peer);
-    const ids = thread.map(() => ulid(now, Math.random));
-    const unread = demo.unreadFrom[peer] ?? 0;
-    const write = async (i: number) => {
-      const d = thread[i];
-      const quoted = d.quoteOf === undefined ? null : thread[d.quoteOf];
-      await insertOutboundDirect(db, {
-        id: ids[i],
-        peer,
-        sender: d.fromMe ? me : peer,
-        text: d.text,
-        replyTo: quoted ? ids[d.quoteOf!] : null,
-        quote: quoted
-          ? { sender: quoted.fromMe ? me : peer, text: quoted.text }
-          : null,
-        ts: d.at,
-        status: d.status,
-        spoiler: d.spoiler === true,
-      });
-    };
-    for (let i = 0; i < thread.length - unread; i++) await write(i);
-    await markDirectRead(db, peer);
-    for (let i = thread.length - unread; i < thread.length; i++) await write(i);
+  for (const { address, name, kind, at } of demoPeople(now)) {
+    if (kind === 'member' && name) await noteMember(address, name, at);
+    if (kind === 'messaged') await noteMessage(address, at);
+    if (kind === 'nearby') await noteDemoNear(address, at);
+    if (kind !== 'member') await noteProfile(address, name, at);
   }
 
-  // Each circle's chats, the same way: everything before the last few is read.
-  const circles = useCircles
-    .getState()
-    .circles.filter(c => made.circles.includes(c.id));
-  for (const name of [...new Set(demo.circleChats.map(c => c.circle))]) {
-    const circle = circles.find(c => c.name === name);
-    if (!circle) continue;
-    const chats = demo.circleChats.filter(c => c.circle === name);
-    const ids = chats.map(() => ulid(now, Math.random));
-    const unread = demo.circleUnread[name] ?? 0;
-    const write = async (i: number) => {
-      const c = chats[i];
-      const replied = c.replyTo === undefined ? null : chats[c.replyTo];
-      await insertOutbound(db, {
-        id: ids[i],
-        circleId: circle.id,
-        sender: c.sender,
-        text: c.text,
-        page: c.page,
-        chapter: null,
-        replyTo: replied ? ids[c.replyTo!] : null,
-        quote: null,
-        ts: c.at,
-        status: 'delivered',
-        bookId: c.book,
-        spoiler: false,
-      });
-    };
-    for (let i = 0; i < chats.length - unread; i++) await write(i);
-    for (const book of [...new Set(chats.map(c => c.book))])
-      await markChatRead(db, circle.id, book);
-    for (let i = chats.length - unread; i < chats.length; i++) await write(i);
+  const me = services().mesh.address() ?? '';
+  const [reading, chat] = made.circles;
+  const messages = demoMessages(now);
+  for (const to of [...new Set(messages.map(m => m.to))]) {
+    const thread = messages.filter(m => m.to === to);
+    const circleId = to === 'reading' ? reading : to === 'chat' ? chat : null;
+    const bookId = to === 'reading' ? 'main' : null;
+    const read = () =>
+      circleId ? markChatRead(db, circleId, bookId) : markDirectRead(db, to);
+    let before: { id: string; sender: string; text: string } | null = null;
+    let allRead = true;
+    for (const m of thread) {
+      // Everything up to here is read; what follows isn't.
+      if (m.unread && allRead) {
+        allRead = false;
+        await read();
+      }
+      const id = ulid(now, Math.random);
+      const sender = m.from ?? me;
+      const shared = {
+        id,
+        sender,
+        text: m.text,
+        replyTo: m.replies && before ? before.id : null,
+        ts: m.at,
+        spoiler: m.spoiler === true,
+      };
+      if (circleId)
+        await insertOutbound(db, {
+          ...shared,
+          circleId,
+          page: m.page ?? 0,
+          chapter: null,
+          quote: null,
+          status: 'delivered',
+          bookId,
+        });
+      else
+        await insertOutboundDirect(db, {
+          ...shared,
+          peer: to,
+          quote:
+            m.replies && before
+              ? { sender: before.sender, text: before.text }
+              : null,
+          status: m.failed ? 'failed' : 'delivered',
+        });
+      before = { id, sender, text: m.text };
+    }
+    if (allRead) await read();
   }
 
   const profileId = useProfiles.getState().active()?.id ?? '';
-  for (const f of demo.friends)
+  for (const friend of demoFriends(now))
     await upsertFriend(db, {
-      address: f.address,
+      ...friend,
       profileId,
-      days: f.days,
-      since: f.since,
-      lapsesAt: lapsesAt(f.since, f.days),
-      lastReviewed: f.since,
-      state: f.state,
+      lapsesAt: lapsesAt(friend.since, friend.days),
+      lastReviewed: friend.since,
       card: null,
     });
-  for (const address of demo.blocked) await setBlocked(db, address, true, now);
-  for (const [address, at] of Object.entries(demo.nearAgo))
-    await noteDemoNear(address, at);
-
+  await setBlocked(db, DEMO_STRANGER, true, now);
+  await noteDemoNear(DEMO_TESSA, now - 86_400_000);
   await useDirect.getState().refresh();
   await useFriends.getState().load(now);
   await usePeople.getState().refresh();
@@ -758,111 +621,200 @@ async function makeDemoMessages(now: number, made: DemoMade): Promise<void> {
   await useNoticeState.getState().load(now);
 }
 
-/**
- * People for every People filter: circle mates by name, people who messaged you, and phones seen
- * nearby.
- */
-async function addDemoPeople(now: number): Promise<void> {
-  for (const person of demoPeople(now)) {
-    if (person.kind === 'member' && person.name)
-      await noteMember(person.address, person.name, person.at);
-    if (person.kind === 'messaged') {
-      await noteMessage(person.address, person.at);
-      await noteProfile(person.address, person.name, person.at);
-    }
-    if (person.kind === 'nearby') {
-      await noteDemoNear(person.address, person.at);
-      await noteProfile(person.address, person.name, person.at);
-    }
-  }
-  await usePeople.getState().refresh();
-}
-
-/**
- * Starts the cover run and waits for the demo's own books, not for every bare book the reader
- * has: the run goes on without it. The bar follows the covers as they come.
- */
-async function demoCovers(
-  ids: string[],
-  step: (steps?: number) => void,
-): Promise<void> {
-  let taken = 0;
-  const follow = () => {
-    const { covers } = useLibrary.getState();
-    const here = ids.filter(id => covers[id]).length;
-    const due = Math.floor((here / ids.length) * COVER_STEPS);
-    if (due > taken) step(due - taken);
-    taken = Math.max(taken, due);
-    return here === ids.length;
+/** A session waiting on the dial, never over one or a timer of the reader's own. */
+async function makeDraft(made: DemoMade, bookId: string): Promise<void> {
+  const db = await services().db;
+  const { books, sessions } = useLibrary.getState();
+  const book = books.find(b => b.id === bookId);
+  const yours =
+    parseDraft(await kvGet(db, KV_LOG_DRAFT)) !== null ||
+    useLog.getState().timer !== null ||
+    useLogPage.getState().open !== null;
+  if (yours || !book) return;
+  const from = bookPage(
+    book,
+    sessions.filter(s => s.bookId === bookId),
+  );
+  const timer: ReadingTimer = {
+    bookId,
+    runningSince: null,
+    accumulatedMs: DEMO_DRAFT.minutes * 60_000,
   };
-  let stop = () => {};
-  const allHere = new Promise<void>(resolve => {
-    stop = useLibrary.subscribe((state, previous) => {
-      if (state.covers !== previous.covers && follow()) resolve();
-    });
-    if (follow()) resolve();
-  });
-  const run = sweepCovers().catch(error => console.warn('[demo]', error));
-  await Promise.race([allHere, run]);
-  stop();
-  step(COVER_STEPS - taken);
+  const draft: LogDraft = {
+    v: 1,
+    bookId,
+    startPage: from,
+    endPage: Math.min(book.totalPages, from + DEMO_DRAFT.pages),
+    minutes: DEMO_DRAFT.minutes,
+    quote: '',
+    quotePage: '',
+    thought: DEMO_DRAFT.thought,
+    tab: 'notes',
+  };
+  useLog.setState({ timer });
+  await kvSet(db, KV_TIMER, JSON.stringify(timer));
+  await kvSet(db, KV_LOG_DRAFT, JSON.stringify(draft));
+  await useLogDraft.getState().restoreDraft();
+}
+
+/** One of each kind, if the reader already allows notifications: the demo never asks. */
+async function addNotifications(made: DemoMade): Promise<void> {
+  const { notifier } = services();
+  if (!notifier || (await notifier.permission()) !== 'allowed') return;
+  const [circleId] = made.circles;
+  const event = useEvents.getState().byCircle[circleId!]?.events[0];
+  await notifier.replaceScheduled(
+    'demo:',
+    demoNotifications(
+      // From now, not from when the run began: a phone refuses a time already past.
+      Date.now(),
+      event
+        ? { type: 'meetup', circleId: circleId!, eventId: event.id, known: '' }
+        : null,
+    ),
+  );
+}
+
+// Covers, once it is in
+
+/** The demo's book, while the demo is here to stay. */
+async function stillHere(id: string | undefined): Promise<LibraryBook | null> {
+  if (useDemo.getState().phase !== 'added') return null;
+  const made = await readMade();
+  if (!id || !made?.books.includes(id)) return null;
+  return useLibrary.getState().books.find(b => b.id === id) ?? null;
 }
 
 /**
- * The covers, details and editions of the demo's own books, then the first finished book's locked
- * covers found and one of them unlocked. The covers come through the one cover run (2026-12-16), so the demo shows its
- * order, Reading now first and down Shelf, each cover as it comes, and on Android the "Getting
- * covers" notification. Anything that can't be reached is left for the run's retries and the
- * book view.
+ * Covers for the demo's books, in the background: the first book wears a printed edition's, so the
+ * round button to the reader's own copy shows, the others get theirs through the app's own cover run,
+ * and the finished one finds more covers and opens one. It stops when the demo is removed, and what
+ * can't be reached is left for the cover run's own retries.
  */
-async function lookUpDemoBooks(
-  ids: string[],
-  step: (steps?: number) => void,
-): Promise<void> {
-  const lookup = bookLookup();
-  if (!(await lookup.online().catch(() => false))) {
-    step(COVER_STEPS + ids.length);
-    return;
-  }
-  await demoCovers(ids, step);
-  for (const id of ids) {
-    step();
-    const book = useLibrary.getState().books.find(b => b.id === id);
-    if (!book?.isbn) continue;
-    try {
-      await useLibrary.getState().fetchDetails(id);
-    } catch (error) {
-      console.warn('[demo]', error);
-    }
-  }
-  await useUnlocks.getState().refresh();
-  const finished = useLibrary
-    .getState()
-    .books.find(b => ids.includes(b.id) && b.status === 'finished');
-  if (!finished) return;
-  // Its covers are found as a Find more covers tap would (2026-12-16), then one is opened from
-  // the phone: the pull card shows the rest. The other books show the dotted box.
-  await useEditionCovers
-    .getState()
-    .findMore(finished.id)
-    .catch(error => console.warn('[demo]', error));
-  const coverId = useUnlocks.getState().ahead.ready[finished.id]?.[0];
+async function dressDemo(): Promise<void> {
+  const made = await readMade();
   if (
-    coverId !== undefined &&
-    useBloom.getState().balance >= UNLOCK_COST.normal
+    !(await bookLookup()
+      .online()
+      .catch(() => false))
   )
-    await useUnlocks
+    return;
+  const [first] = made?.books ?? [];
+  const printed = await bookLookup()
+    .coverByIsbn(DEMO_SHOWCASE.isbn)
+    .catch(() => null);
+  const showcase = await stillHere(first);
+  const copy = showcase && (await getCopy(await services().db, showcase.id));
+  // Only over the demo's own cover: the reader may have put another on by now.
+  if (
+    printed &&
+    showcase &&
+    copy?.front &&
+    copy.front === useLibrary.getState().covers[showcase.id]
+  )
+    await wearCover(showcase.id, printed);
+
+  await sweepCovers();
+  const [circleId] = made?.circles ?? [];
+  if (circleId && useCircle.getState().circleId === circleId)
+    await useCircle.getState().fetchCovers();
+
+  const { books } = useLibrary.getState();
+  const finished = books.find(
+    b => made?.books.includes(b.id) && b.title === DEMO_FINISHED.title,
+  );
+  if (!(await stillHere(finished?.id))) return;
+  await useEditionCovers.getState().findMore(finished!.id);
+  if (!(await stillHere(finished?.id))) return;
+  await useUnlocks.getState().refresh();
+  const coverId = useUnlocks.getState().ahead.ready[finished!.id]?.[0];
+  if (coverId === undefined || useBloom.getState().balance < UNLOCK_COST.normal)
+    return;
+  await withoutEarning(() =>
+    useUnlocks
       .getState()
       .unlock(
-        finished.id,
+        finished!.id,
         coverId,
         Math.random,
-        readNumberOf(finished.id, useLibrary.getState().reads),
-      )
-      .catch(error => console.warn('[demo]', error));
+        readNumberOf(finished!.id, useLibrary.getState().reads),
+      ),
+  );
 }
 
 // Removing it (1.1)
+
+/** What tells the demo's own things from the reader's. */
+interface Ours {
+  /** The book as the demo left it, once for each way it may be. */
+  books(book: LibraryBook): BookLeft[];
+  session(
+    book: LibraryBook,
+    session: Session & { notes?: SessionNotes },
+  ): boolean;
+  word(word: {
+    id: string;
+    word: string;
+    meaning: string | null;
+    page: number | null;
+  }): boolean;
+  quote(quote: { id: string; text: string; page: number | null }): boolean;
+  page(page: OwnPage): boolean;
+  copyPart(copy: BookCopy, part: (typeof COPY_PARTS)[number]): boolean;
+  draft: { thought: string; minutes: number };
+}
+
+/** By what was written down. */
+function byRecord({ left = {}, prints = {} }: DemoMade): Ours {
+  return {
+    // The demo's double, once merged, leaves either copy, with answers of both.
+    books: book =>
+      Object.values(left).filter(
+        l => l.title === book.title && l.author === book.author,
+      ),
+    session: (_book, s) => prints[s.id] === sessionPrint(s),
+    word: w => prints[w.id] === wordPrint(w),
+    quote: q => prints[q.id] === quotePrint(q),
+    page: p => prints[p.id] === pagePrint(p),
+    copyPart: (copy, part) => {
+      const now = mark(copy[part] ?? '');
+      return Object.entries(prints).some(
+        ([key, print]) => key.endsWith(` ${part}`) && print === now,
+      );
+    },
+    draft: DEMO_DRAFT,
+  };
+}
+
+/** For a demo from before 1.2: by what those demos always added. */
+const byOldDemo: Ours = {
+  books: book => {
+    const old = oldDemoBook(book);
+    return (old?.pages ?? []).map(totalPages => ({
+      title: book.title,
+      author: book.author,
+      totalPages,
+      status: old!.status,
+      rating: old!.rating ?? null,
+      review: old!.review ?? null,
+      reason: old!.reason ?? null,
+      stoppedPage:
+        old!.status === 'dnf'
+          ? Math.max(0, ...(old!.sessions ?? []).map(([, end]) => end))
+          : null,
+      pageSet: old!.pageSet ?? null,
+    }));
+  },
+  session: isOldDemoSession,
+  word: isOldDemoWord,
+  quote: isOldDemoQuote,
+  page: () => false,
+  copyPart: (copy, part) =>
+    copy.cameFrom === OLD_DEMO_CAME_FROM &&
+    (part === 'cameFrom' ||
+      (part === 'condition' && copy.condition === 'read')),
+  draft: OLD_DEMO_DRAFT,
+};
 
 /** How long after an old mark's time what its run made can be dated. */
 const OLD_DEMO_RUN_MS = 3_600_000;
@@ -875,25 +827,26 @@ const OLD_DEMO_RUN_MS = 3_600_000;
 async function adoptOldDemo(): Promise<DemoMade> {
   const db = await services().db;
   const runs: number[] = [];
-  for (const mark of OLD_DEMO_MARKS) {
-    const at = Number((await kvGet(db, mark)) ?? NaN);
+  for (const old of OLD_DEMO_MARKS) {
+    const at = Number((await kvGet(db, old)) ?? NaN);
     if (Number.isFinite(at)) runs.push(at);
   }
   const during = (at: number) =>
     runs.some(run => at >= run && at <= run + OLD_DEMO_RUN_MS);
-  const names = demoCircleNames();
   const rooms = await db.execute('SELECT id, name, joined_at FROM rooms');
   await useLists.getState().refresh();
   const books = useLibrary
     .getState()
-    .books.filter(b => !b.pick && demoOriginal(b) && during(b.addedAt));
+    .books.filter(b => !b.pick && oldDemoBook(b) && during(b.addedAt));
   const list = useLists
     .getState()
     .lists.find(l => l.name === DEMO_LIST && during(l.createdAt));
   return {
     circles: rooms.rows
       .filter(
-        r => names.includes(String(r.name)) && during(Number(r.joined_at)),
+        r =>
+          OLD_DEMO_CIRCLES.includes(String(r.name)) &&
+          during(Number(r.joined_at)),
       )
       .map(r => String(r.id)),
     books: books.map(b => b.id),
@@ -901,11 +854,7 @@ async function adoptOldDemo(): Promise<DemoMade> {
       ? {
           id: list.id,
           books: books
-            .filter(b =>
-              demoLibrary(0)
-                .slice(0, 2)
-                .some(d => d.title === b.title),
-            )
+            .filter(b => OLD_DEMO_LIST_BOOKS.includes(b.title))
             .map(b => b.id),
         }
       : null,
@@ -925,6 +874,7 @@ export async function removeDemo(): Promise<void> {
     await useLibrary.getState().refresh();
     const made = (await readMade()) ?? (await adoptOldDemo());
     await saveMade(made);
+    const ours = made.left ? byRecord(made) : byOldDemo;
     const step = counter(made.circles.length + made.books.length + 3);
     await services().notifier?.replaceScheduled('demo:', []);
     // While its circles are still linked: a book of one that stays is the circle's.
@@ -941,7 +891,7 @@ export async function removeDemo(): Promise<void> {
     await removeDemoList(made);
     step();
     for (const id of made.books) {
-      if (!circleBooks.has(id)) await removeDemoBook(id, made);
+      if (!circleBooks.has(id)) await removeDemoBook(id, made, ours);
       step();
     }
     await removeDemoPeople();
@@ -952,7 +902,7 @@ export async function removeDemo(): Promise<void> {
     const report = await kvGet(db, KV_CRASH_REPORT);
     if (report !== null && isDemoCrash(report))
       await kvDelete(db, KV_CRASH_REPORT);
-    for (const mark of OLD_DEMO_MARKS) await kvDelete(db, mark);
+    for (const old of OLD_DEMO_MARKS) await kvDelete(db, old);
     await kvDelete(db, KV_DEMO_MADE);
     await refreshAll();
     step();
@@ -982,7 +932,11 @@ async function removeDemoList(made: DemoMade): Promise<void> {
   if (untouched) await useLists.getState().remove(id);
 }
 
-async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
+async function removeDemoBook(
+  id: string,
+  made: DemoMade,
+  ours: Ours,
+): Promise<void> {
   const db = await services().db;
   const state = useLibrary.getState();
   const book = state.books.find(b => b.id === id);
@@ -990,7 +944,10 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
   const sessions = state.sessions.filter(s => s.bookId === id);
   const words = (await listWords(db)).filter(w => w.bookId === id);
   const quotes = (await listQuotes(db)).filter(q => q.bookId === id);
+  const pages = await pagesOfBook(db, id);
   const reads = state.reads.filter(r => r.bookId === id);
+  const copy = await getCopy(db, id);
+
   // The session the demo left waiting goes; one of the reader's own means the book is in use.
   const draft = parseDraft(await kvGet(db, KV_LOG_DRAFT));
   const { timer } = useLog.getState();
@@ -1000,10 +957,34 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
     draft?.bookId === id &&
     (!timed ||
       (timer.runningSince === null &&
-        timer.accumulatedMs === DEMO_DRAFT_MINUTES * 60_000)) &&
-    draft.thought === DEMO_DRAFT_THOUGHT &&
-    draft.minutes === DEMO_DRAFT_MINUTES &&
+        timer.accumulatedMs === ours.draft.minutes * 60_000)) &&
+    draft.thought === ours.draft.thought &&
+    draft.minutes === ours.draft.minutes &&
     draft.quote === '';
+  if (demoWaits) {
+    if (useLogPage.getState().open?.bookId === id)
+      useLogPage.getState().close();
+    await useLogDraft.getState().clear();
+    if (timed) useLog.getState().stopTimer();
+  }
+
+  /** Each answer as the demo left it, whichever of its two copies of the book this is. */
+  const left = ours.books(book);
+  const now = leftOf(book);
+  const same = (part: keyof BookLeft) => left.some(l => l[part] === now[part]);
+  const answered = (Object.keys(now) as (keyof BookLeft)[]).some(
+    part =>
+      !same(part) &&
+      !(part === 'stoppedPage' || (part === 'pageSet' && now.pageSet === null)),
+  );
+  const ownCopy =
+    copy !== null &&
+    COPY_PARTS.some(
+      part =>
+        copy[part] !== null &&
+        !(part === 'front' && copy.frontSource === 'guess') &&
+        !ours.copyPart(copy, part),
+    );
   const onOwnList = Object.entries(useLists.getState().members).some(
     ([list, members]) =>
       members.includes(id) &&
@@ -1017,55 +998,57 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
     'SELECT 1 FROM bloom_ledger WHERE key GLOB ? AND amount < 0 LIMIT 1',
     [`unlock:${id}:*`],
   );
-  // A side photographed or a note of the reader's own makes the copy theirs (1.2).
-  const copy = await getCopy(db, id);
-  const ownCopy =
-    copy !== null &&
-    (copy.frontSource === 'photo' ||
-      copy.spine !== null ||
-      copy.back !== null ||
-      (copy.cameFrom !== null && copy.cameFrom !== DEMO_COPY.cameFrom));
-  const elsewhere =
+  // Anything in doubt counts as the reader's, and the book stays.
+  const used =
+    left.length === 0 ||
+    answered ||
+    reads.length > 0 ||
+    sessions.some(s => !ours.session(book, s)) ||
+    words.some(w => !ours.word(w)) ||
+    quotes.some(q => !ours.quote(q)) ||
+    pages.some(p => !ours.page(p)) ||
     ownCopy ||
-    state.links.some(l => l.bookId === id) ||
     onOwnList ||
-    quotes.some(q => !isDemoQuote(q)) ||
+    state.links.some(l => l.bookId === id) ||
     (waits && !demoWaits) ||
     real.length > 0 ||
     bought.length > 0;
-  if (demoWaits) {
-    if (useLogPage.getState().open?.bookId === id)
-      useLogPage.getState().close();
-    await useLogDraft.getState().clear();
-    if (timed) useLog.getState().stopTimer();
-  }
-  if (
-    !demoBookUsed({ book, sessions, words, reads: reads.length, elsewhere })
-  ) {
+  if (!used) {
     await state.remove(id);
     return;
   }
-  const original = demoOriginal(book);
-  if (!original) return;
-  for (const session of sessions)
-    if (isDemoSession(original, session))
-      await deleteSessionRow(db, session.id);
-  for (const word of words) if (isDemoWord(word)) await deleteWord(db, word.id);
-  for (const quote of quotes)
-    if (isDemoQuote(quote)) await deleteQuote(db, quote.id);
-  if (copy?.cameFrom === DEMO_COPY.cameFrom)
-    await setCopyStory(db, id, { cameFrom: null, condition: null }, Date.now());
+
+  for (const s of sessions)
+    if (ours.session(book, s)) await deleteSessionRow(db, s.id);
+  for (const w of words) if (ours.word(w)) await deleteWord(db, w.id);
+  for (const q of quotes) if (ours.quote(q)) await deleteQuote(db, q.id);
+  for (const p of pages) if (ours.page(p)) await deletePage(db, p.id);
+  if (copy && COPY_PARTS.some(part => ours.copyPart(copy, part))) {
+    const kept = { ...copy, updatedAt: Date.now() };
+    for (const part of COPY_PARTS)
+      if (copy[part] !== null && ours.copyPart(copy, part)) kept[part] = null;
+    if (kept.front === null) kept.frontSource = 'guess';
+    await putCopy(db, kept);
+  }
   // The made-up finish, when the reader has since started the book again.
   for (const read of reads)
     if (
-      original.review !== null &&
-      read.rating === original.rating &&
-      read.review === original.review
+      left.some(
+        l =>
+          l.review !== null &&
+          l.review === read.review &&
+          l.rating === read.rating,
+      )
     )
       await deleteRead(db, id, read.finishedAt);
-  await updateBook(db, withoutDemoAnswers(book));
-  if (original.pageSet !== undefined && book.pageSet === original.pageSet)
-    await clearPageSet(db, id);
+  await updateBook(db, {
+    ...book,
+    rating: same('rating') ? null : book.rating,
+    review: same('review') ? null : book.review,
+    dnfReason: same('reason') ? null : book.dnfReason,
+    stoppedPage: same('stoppedPage') ? null : book.stoppedPage,
+  });
+  if (now.pageSet !== null && same('pageSet')) await clearPageSet(db, id);
   await useLibrary.getState().refresh();
   await syncBook(id);
 }
@@ -1093,6 +1076,7 @@ async function refreshAll(): Promise<void> {
   await useLists.getState().refresh();
   await useWords.getState().load();
   await useQuotes.getState().load();
+  useBookPages.setState({ pages: {} });
   await useLoans.getState().load();
   await useDirect.getState().refresh();
   await useFriends.getState().load();

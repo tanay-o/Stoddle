@@ -825,6 +825,15 @@ export const bookPaper = {
   pen: '#23395B',
   marker: 'rgba(233, 201, 90, 0.53)',
 };
+/** The demo's drawn book (1.2): its cloth and gilt, and the light over the photo of its page. */
+export const demoCloth = {
+  cloth: '#5B2333',
+  light: '#8A4A5A',
+  dark: '#2E0F18',
+  gold: '#D9B871',
+  lamp: 'rgba(255, 244, 214, 0.16)',
+  shade: 'rgba(40, 26, 12, 0.2)',
+};
 /** The highlighters on a copy's own pages (1.2), the same in both themes as the paper is. */
 export const highlighters = {
   yellow: '#E9C95A',
