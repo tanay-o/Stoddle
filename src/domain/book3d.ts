@@ -72,6 +72,19 @@ export function bookThickness(pages: number): number {
   return (mm / 180) * BOOK.height;
 }
 
+/** As thick as its photographed spine is wide for its height, or by the page count without one. */
+export function spineThickness(
+  photoWidth: number,
+  photoHeight: number,
+  pages: number,
+): number {
+  if (photoWidth <= 0 || photoHeight <= 0) return bookThickness(pages);
+  return Math.max(
+    bookThickness(1),
+    Math.min(bookThickness(9000), (photoWidth / photoHeight) * BOOK.height),
+  );
+}
+
 /** How worn a copy looks; one whose condition isn't set looks lightly used. */
 export function wearOf(condition: CopyCondition | null): number {
   if (condition === 'new') return 0.05;
