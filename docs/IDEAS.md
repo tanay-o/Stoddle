@@ -30,6 +30,7 @@ Not in the v1 spec. Do not build these without asking.
   - A "powered by Google" attribution and a link to each book's Google Books page are required.
   - Titles and authors would go to Google, which needs a new privacy entry and App Store privacy label.
   - Quota belongs to the key (reported as 1,000 a day per project by default, not confirmed), so naming the app in the User-Agent doesn't raise it.
+- **Stationery that moves a little by itself** (user, 2026-12-25, for later): the notes, tabs and strips over an open package stay in place but sway slightly. Today nothing is drawn while nothing moves, so it needs a look at battery use, and Reduce Motion must stop it.
 
 ## Sync and permissions (noted 2026-12-03, not built)
 
@@ -58,6 +59,12 @@ A particular copy of a book keeps a few things with it: doodles scanned from its
 - **Lending:** the owner picks what goes with the loan, nothing by default. On Give back the borrower can send back things of their own, and is told if they may be passed on to later borrowers.
 - **Privacy:** pictures are kept and sent only when the reader chooses, only over the nearby mesh. This is an exception to page scans being deleted and photos never travelling, so `CLAUDE.md`, `PRIVACY.md` and the spec change with it.
 - **Order:** after the page scanner (1.1, step 3).
+
+## Your copy, later
+
+- **The story of a copy:** a dated line for each thing that happened to it (added, lent, back, photographed).
+- **Giving a copy away for good**, with everything in it, to a friend.
+- **Straightening a photo taken at an angle**, for the spine above all.
 
 ## To watch in TestFlight
 

@@ -541,18 +541,20 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
       .ask({ bookId: book.id, session: saved, notes: input.notes, unlock });
   }
 
-  /** The page scanner over this page: its number turns the disc, and the timer goes on. */
-  function scanPage(mode: 'quote' | 'word', at: number) {
+  /**
+   * The page scanner over this page: its number turns the disc, and the timer goes on. `typed` is
+   * what Type it in opens instead.
+   */
+  function scanPage(typed: 'quote' | 'word', at: number) {
     if (!book) return;
     scan({
       bookId: book.id,
       what: 'page',
       page: at,
-      mode,
       overLog: true,
       onNumber: found => setScanned({ page: found, at: Date.now() }),
       onType: () =>
-        mode === 'quote'
+        typed === 'quote'
           ? setOpenNote({ field: 'quote', at: Date.now() })
           : setLookingUp(true),
     });

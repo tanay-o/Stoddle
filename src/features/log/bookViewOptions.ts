@@ -20,11 +20,16 @@ export const BOOK_VIEW_OPTIONS = {
  * Edit book opens as the book view does, from the book view and from Log alike: full screen inside
  * the stack, with the dial still drawn over it. Left to native-stack, a screen pushed after the book
  * view is a modal too: on iPhone a sheet that covered the dial and came up blank, with no way back.
- * So it draws its own title and Back (`EditBookScreen`).
+ * So it draws its own title and Back (`EditBookScreen`). Your copy (1.2) opens the same way.
  */
 export const EDIT_BOOK_OPTIONS = {
   title: 'Edit book',
   headerShown: false,
   presentation: 'containedTransparentModal',
   animation: 'fade',
+} as const satisfies NativeStackNavigationOptions;
+
+export const COPY_OPTIONS = {
+  ...EDIT_BOOK_OPTIONS,
+  title: 'Your copy',
 } as const satisfies NativeStackNavigationOptions;

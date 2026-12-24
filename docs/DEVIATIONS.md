@@ -784,3 +784,36 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A book you have is matched by Open Library ID, then by title and author, whatever its page count.** Open Library gives the middle page count of all editions, so it seldom equals yours. To add another edition, use Add a book, which still asks.
 - **Words too vague to search**, such as "the", are refused by Open Library (422) and show as No books found.
 - **A book added to a shelf other than Reading now leaves the middle book of Reading now where it is.** Before, every added book was chosen, because all went on Reading now.
+
+## Your copy (1.2, F27, user-approved mock-up 2026-12-24)
+
+- **Which cover is the copy's was never written down**, so migration 033 guesses: the cover the book wears, unless that is an unlocked edition; then the earliest cover kept as its own; else the edition after all. A photo of the front corrects it. New camera covers are recorded as they are taken.
+- **The copy's cover is stored again beside the worn one.** They are often the same picture, so an owned book takes a little more room. In return no change of cover can lose the copy's.
+- **Lending sent the wrong cover.** The 2026-12-02 decision was that only the lent copy's cover travels, but the code sent the one the book was wearing. It now sends the copy's front. A lent book not marked as owned has no copy on record, so its worn cover still goes.
+- **Retaking the front** replaces the photo. The cover first guessed stays among the book's covers.
+- **Merging doubled books or restoring an export** joins two copies: a photo wins over a guess, what one lacks comes from the other, and two different notes are both kept.
+
+## Photographing a book (1.2, F27, user-approved mock-up 2026-12-24)
+
+- The photo library's own crop is gone from book photos: its shape was fixed, so a spine of another width or a photo taken at an angle didn't fit. `react-native-image-crop-picker` now only opens the photo library; the camera is the app's own, as in Scan a page.
+- **Finding the corners** is our own code (`domain/bookCorners.ts`), the same on both phones. iPhone has a rectangle finder built in, but on Android the usual one is ML Kit, which sends usage data to Google (see "No ML Kit"). Ours looks only near the frame, for straight edges that stop at the corners, and gives up when it isn't sure. It runs once after the photo, not live.
+- The photo is held in memory and never written to a file by the app. Only the straightened JPEG is kept, 600 × 900 at most.
+- Each side of a copy is saved as soon as its corners are confirmed, so leaving part way loses nothing.
+- A photographed spine sets the 3D book's thickness (`spineThickness`), within what 6 to 70 mm of pages would be. Without one it still comes from the page count.
+- **Inside your copy** shows only what this phone already has: the copy's note and what borrowers sent back with their loans. Nothing new is sent. Its words are in the phone's own serif (Georgia, or Android's), like the drawn spine, because Skia can't use the app's fonts by name on Android.
+
+## Scanned text as plain text (1.2, F23, user-approved mock-up 2026-12-24)
+
+- **The clean-up is in `domain/paragraphs.ts`**, not in `pageText.ts` as the plan had it.
+- **It removes only the page number and the running title** (user's decision). Pen notes that were read stay, without a page number that ran into them. When it can't tell a running title from a chapter's, it keeps the line.
+- **Paragraphs start on a new line, with no blank line between them** (user's decision). They are found from indents, larger gaps and short last lines, measured against a margin that follows the page's curve. When unsure, lines are joined.
+- **The Quote and Words switch and the Edit button are gone.** What is selected decides the buttons.
+- **Known limits:** when the reader misses the hyphen at a line's end, the word stays split ("destruc tion"), and a dash read as a hyphen there joins two words. Both are corrected by typing.
+
+## Your own pages (1.2, step 7a, user-approved mock-up 2026-12-25)
+
+- **The words are edited in our own small native field** (`modules/page-field`), not React Native's `TextInput`, so highlights move with their words and sit in the phone's own menu at the selection. Its README says why.
+- **The pages have their own fonts:** EB Garamond Italic for printed words and Caveat for handwriting, with Tiro Devanagari Hindi and Kalam behind them. With these the app's fonts take 2.1 MB; the plan was under 1 MB.
+- **A trial comes first.** The + in Inside your copy opens two sample pages that save nothing (`PageTrial.tsx`). It goes when pages can be added.
+- **Notes, tabs and strips come in two packages** (user's decision, 2026-12-25), instead of the mock-up's bound pads: a snap pouch of sticky notes and page tabs, and a see-through paper bag of strips. Stickers and bookmarks are left out for now. Skia draws them, as it draws the 3D book: no new library, no depth buffer, so what hides what is decided by the order of drawing.
+- **The + on the page being edited** opens them, and what is picked is stuck on the page. A note goes anywhere; a tab or a strip keeps to the top, right or bottom edge. On the trial's pages none of it is saved, and notes can't be written on yet.

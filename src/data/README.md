@@ -15,6 +15,9 @@ as its first argument; stores pass `services().db`.
   everything that belongs to a book (add new per-book tables there too).
   `mergeBooks` (1.1) moves every row of one copy to another: a new table with a library `book_id`
   must be added to it and to `deleteBook` (a test fails until it is).
+- `bookCopies.ts` (1.2): your copy of an owned book (`book_copies`). `setOwned` and `putCover` call
+  `noteCopyFront`, so the copy's cover is written down before another goes on. Read one at a time: rows
+  hold pictures.
 - `lists.ts`: your own lists (`lists`, `list_books`).
 - `messages.ts`: circle chat rows and SDK delivery statuses (`outbound_ids`).
 - `direct.ts`: direct messages (rows of `messages` with `peer` set and an empty `room_id`),

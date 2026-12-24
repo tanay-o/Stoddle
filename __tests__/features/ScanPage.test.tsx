@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { AppState, Keyboard } from 'react-native';
+import { AppState } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -96,74 +96,78 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-test('a photo gives the page number, and the lines tapped are kept as one quote', async () => {
+const TEXT =
+  'The rain had stopped before the ferry left, and nobody on the quay looked up to see it go.';
+const field = () => screen.getByLabelText('Page text');
+/** Selects the words, as the phone's own handles do. */
+async function select(words: string) {
+  const start = field().props.value.indexOf(words);
+  await fireEvent(field(), 'focus');
+  await fireEvent(field(), 'selectionChange', {
+    nativeEvent: { selection: { start, end: start + words.length } },
+  });
+}
+/** The row over the keyboard comes after the dial, which has the same buttons behind it. */
+const press = async (label: string) =>
+  fireEvent.press(screen.getAllByText(label).pop()!);
+
+test('a photo gives the page number, and its lines as one text to keep a quote from', async () => {
   await open();
   await take();
   expect(mockPhoto.saveToFileAsync).toHaveBeenCalledWith('/cache/page.jpg');
   expect(mockPhoto.dispose).toHaveBeenCalled();
   expect(screen.getByLabelText('Type the page, 57')).toBeTruthy();
   expect(screen.getByText('of 200')).toBeTruthy();
-  expect(screen.getByText('Tap the lines to keep')).toBeTruthy();
-  await fireEvent.press(screen.getByText(/^The rain/));
-  await fireEvent.press(screen.getByText(/^ferry left/));
+  expect(field().props.value).toBe(TEXT);
+  expect(screen.queryByText('Keep Quote')).toBeNull();
+  await select('before the ferry left');
+  expect(screen.queryByText('Save Word')).toBeNull();
   expect(add).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText('Keep Quote · 2 lines'));
+  await press('Keep Quote');
   expect(add).toHaveBeenCalledTimes(1);
   expect(add).toHaveBeenCalledWith(
     'b1',
-    {
-      text: 'The rain had stopped before the ferry left, and nobody on the',
-      page: 57,
-    },
+    { text: 'before the ferry left', page: 57 },
     200,
   );
-  expect(screen.getByText('Quote kept')).toBeTruthy();
+  expect(screen.getAllByText('Quote kept').length).toBeGreaterThan(0);
+  // Nothing is selected any more, so it can't be kept twice.
+  expect(screen.queryByText('Keep Quote')).toBeNull();
 });
 
-test('Edit changes the lines in their place, and Cancel puts them back', async () => {
+test('the text is typed in as it is, and kept as typed', async () => {
   await open();
   await take();
-  await fireEvent.press(screen.getByText(/^The rain/));
-  await fireEvent.press(screen.getByLabelText('Edit'));
-  await fireEvent.changeText(screen.getByLabelText('Line 1'), 'Wrong');
-  // Only the keyboard has a Cancel: the scanner's own way out is Back.
-  await fireEvent.press(screen.getByText('Cancel'));
-  expect(screen.getByText('The rain had stopped before the')).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('Edit'));
-  await fireEvent.changeText(screen.getByLabelText('Line 1'), 'The snow had');
-  await fireEvent.press(screen.getAllByText('Done').pop()!);
-  await fireEvent.press(screen.getByText('Keep Quote · 1 line'));
+  await fireEvent.changeText(field(), TEXT.replace('rain', 'snow'));
+  await select('The snow had stopped');
+  await press('Keep Quote');
   expect(add).toHaveBeenCalledWith(
     'b1',
-    { text: 'The snow had', page: 57 },
+    { text: 'The snow had stopped', page: 57 },
     200,
   );
 });
 
-test('the keyboard closing by itself keeps what was typed', async () => {
-  const listen = jest.spyOn(Keyboard, 'addListener');
+test('one word can be saved, once, without the marks round it', async () => {
   await open();
   await take();
-  await fireEvent.press(screen.getByText(/^The rain/));
-  await fireEvent.press(screen.getByLabelText('Edit'));
-  await fireEvent.changeText(screen.getByLabelText('Line 1'), 'The snow');
-  const hide = listen.mock.calls.filter(c => c[0] === 'keyboardDidHide');
-  await act(async () => hide.forEach(c => c[1]({} as any)));
-  expect(screen.getByText('The snow')).toBeTruthy();
-  listen.mockRestore();
-});
-
-test('a tapped word is saved with its page, once', async () => {
-  await open({ mode: 'word' });
-  await take();
-  expect(screen.getByText('Tap a word')).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText('left,'));
-  await fireEvent.press(screen.getByText('Save Word'));
+  await select('left,');
+  await press('Save Word');
+  expect(addWord).toHaveBeenCalledTimes(1);
   expect(addWord).toHaveBeenCalledWith(
     'b1',
     { word: 'left', meaning: null, page: 57 },
     200,
   );
+});
+
+test('a quote that can’t be kept says why over the keyboard', async () => {
+  add.mockResolvedValueOnce('QUOTE_TOO_LONG' as any);
+  await open();
+  await take();
+  await select('The rain');
+  await press('Keep Quote');
+  expect(screen.getByText(/too long to save/)).toBeTruthy();
 });
 
 test('no page number: the dial waits on the last page, and a quote is kept without one', async () => {
@@ -175,11 +179,11 @@ test('no page number: the dial waits on the last page, and a quote is kept witho
   expect(
     screen.getByLabelText('Page, none found').props.accessibilityValue.now,
   ).toBe(40);
-  await fireEvent.press(screen.getByText(/^The rain/));
-  await fireEvent.press(screen.getByText('Keep Quote · 1 line'));
+  await select('The rain had stopped');
+  await press('Keep Quote');
   expect(add).toHaveBeenCalledWith(
     'b1',
-    { text: 'The rain had stopped before the', page: null },
+    { text: 'The rain had stopped', page: null },
     200,
   );
   await leaveBy('Done');
@@ -199,7 +203,7 @@ test('a typed number goes back with Done, never past the end', async () => {
   expect(onNumber).toHaveBeenCalledWith(200);
 });
 
-test('two pages: each has its own number and lines', async () => {
+test('two pages: each has its own number and text, and keeps its changes', async () => {
   found(PAGE, [
     line('Nobody spoke on the way home at all', 0.1),
     line('and the lamps were lit by seven.', 0.15),
@@ -207,9 +211,15 @@ test('two pages: each has its own number and lines', async () => {
   ]);
   await open();
   await take();
+  await fireEvent.changeText(field(), 'Changed');
+  await select('Changed');
   await fireEvent.press(screen.getByText('Right page'));
+  // Nothing of the left page is still selected.
+  expect(screen.queryByText('Keep Quote')).toBeNull();
   expect(screen.getByLabelText('Type the page, 58')).toBeTruthy();
-  expect(screen.queryByText(/^The rain/)).toBeNull();
+  expect(field().props.value).toMatch(/^Nobody spoke/);
+  await fireEvent.press(screen.getByText('Left page'));
+  expect(field().props.value).toBe('Changed');
 });
 
 test('the camera stays until the photo is taken, and a second tap takes no second photo', async () => {
@@ -253,7 +263,7 @@ test('a result that comes after the app was put away is dropped, its photo still
   );
   await act(async () => answer({ pages: [PAGE], aimed: 0 }));
   expect(readPage).toHaveBeenCalledWith('/cache/page.jpg');
-  expect(screen.queryByText(/^The rain/)).toBeNull();
+  expect(screen.queryByLabelText('Page text')).toBeNull();
   expect(screen.getByLabelText('Take the photo')).toBeTruthy();
 });
 
@@ -261,7 +271,7 @@ test('the last page: its number goes back with Use', async () => {
   const onNumber = jest.fn();
   await open({ what: 'total', onNumber });
   await take();
-  expect(screen.queryByText(/^The rain/)).toBeNull();
+  expect(screen.queryByLabelText('Page text')).toBeNull();
   await leaveBy('Use 57');
   expect(onNumber).toHaveBeenCalledWith(57);
 });

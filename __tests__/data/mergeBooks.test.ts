@@ -14,6 +14,7 @@ import {
   putSession,
 } from '../../src/data/library';
 import { addBloom, listBloom } from '../../src/data/bloom';
+import { getCopy, putCopy } from '../../src/data/bookCopies';
 import { addToList, createList } from '../../src/data/lists';
 import type { Db } from '../../src/data/schema';
 import { keepCover, listUnlocks, putEditions } from '../../src/data/unlocks';
@@ -130,6 +131,16 @@ async function fill(db: Db, id: string, n: number): Promise<void> {
      VALUES (?, ?, 'lender', '{}', 'p1', '{}', 'returned', 1)`,
     [`l-${id}`, id],
   );
+  await putCopy(db, {
+    bookId: id,
+    front: `data:front-${id}`,
+    frontSource: 'guess',
+    spine: null,
+    back: null,
+    cameFrom: `from ${id}`,
+    condition: null,
+    updatedAt: n,
+  });
 }
 
 const plan = (over: Partial<MergePlan> = {}): MergePlan => ({
@@ -177,8 +188,8 @@ test('every table that points at a book moves to the copy that stays', async () 
     book_words: 2,
     book_quotes: 2,
     loans: 2,
-    // Both kept covers, and the one the other copy wore.
-    cover_unlocks: 3,
+    // Both kept covers, the one the other copy wore, and the front it had.
+    cover_unlocks: 4,
     // One each, the staying copy's.
     book_covers: 1,
     book_details: 1,
@@ -186,12 +197,32 @@ test('every table that points at a book moves to the copy that stays', async () 
     unlock_tokens: 1,
     list_books: 1,
     covers_removed: 1,
+    book_copies: 1,
   });
   expect(await listBooks(db)).toMatchObject([
     { id: 'a', isbn: '9780441172719', owned: true },
   ]);
   expect(await listCovers(db)).toEqual({ a: 'data:worn-a' });
   expect((await listUnlocks(db)).map(u => u.image)).toContain('data:worn-b');
+});
+
+test('your copy keeps both notes, a photographed front, and the other front as a cover', async () => {
+  await fill(db, 'a', 1);
+  await fill(db, 'b', 2);
+  await putCopy(db, {
+    ...(await getCopy(db, 'b'))!,
+    front: 'data:photo',
+    frontSource: 'photo',
+    spine: 'data:spine',
+  });
+  await mergeBooks(db, plan(), 100);
+  expect(await getCopy(db, 'a')).toMatchObject({
+    front: 'data:photo',
+    frontSource: 'photo',
+    spine: 'data:spine',
+    cameFrom: 'from a\nfrom b',
+  });
+  expect((await listUnlocks(db)).map(u => u.image)).toContain('data:front-a');
 });
 
 test('a copy with nothing of its own takes everything the other had', async () => {

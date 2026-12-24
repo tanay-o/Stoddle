@@ -6,14 +6,22 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ### Added
 - **Search for a book** (user's request): a magnifier beside Shelf's dial, and **Find online** in Add a book. Your own shelf shows as you type. Tap Search to find any book on Open Library by title, author or ISBN: five at a time with their covers, and the next five load as you scroll. Tap a book to see its cover and what it is about, choose a shelf and add it. One you already have opens your copy.
+- **Your copy** (user's request): a book you own keeps its own cover, whichever one it wears. When another cover is on, a small round button at its corner shows your copy; tap it to put your copy's cover back on. With it on, a tap on the cover opens **Your copy**: photograph its front, spine and back, write where it came from, and set its condition. It all stays on this phone and in your export.
+- **Photograph a book** (user's request): a frame on the camera shows where the cover, spine or back goes. Stoddle looks for the book's corners in the photo, and you check them: drag a corner, or drag inside its small square, which is zoomed in, to place it exactly. The picture is then straightened. It works for photos you take and photos you choose, for your copy's sides and for any book's cover. Your copy's spine sets how thick its 3D book is.
+- **Open your copy**: tap the page edges of the 3D book, or the book on Your copy, and it opens. Its pages turn with a drag, a tap or the arrows: where it came from, what the friends who borrowed it left, by page, and an empty page for the next reader.
 
 ### Changed
+- **A scanned page reads as plain text** (user's request): flowing paragraphs without gaps between the lines, with split words joined and the page number and running title left out. Tap anywhere to type. Select a passage to keep it as a quote, or one word to save it or look it up. A kept quote opens in the same kind of field.
 - **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
 - **Log reading**: Back keeps your session waiting. **Discard**, at the top right, throws it away and asks first; it shows only when there is something to lose.
 - A screen reader's escape gesture goes back on these pages.
 - **Shelf has more depth** (user's request): a soft shadow falls under the curved line below Reading now, and every book has a little more shadow behind it, the same on iPhone and Android.
 - **A circle's painting behind Reading now** (user's request) runs crisp to both sides of the screen, without the fades, and ends at the curved line.
 - Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
+
+### Fixed
+- **Lending a book** sends your friend your own copy's cover. It used to send whichever cover the book was wearing.
+- **iPhone**: choosing or taking a photo for a book's cover crashed the app. Both now work.
 
 ## [1.1.0]: 2026-12-21 (build 38, beta 2)
 

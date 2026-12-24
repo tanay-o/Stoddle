@@ -23,6 +23,7 @@ import { Button } from '../../ui/Button';
 import { TextRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
+import { PageText } from '../scan/PageText';
 import { ScanPageRow } from '../scan/usePageScanner';
 import { SavedLines } from './SavedLines';
 import { UNDO_MS } from './WordsSection';
@@ -194,20 +195,23 @@ function QuoteEditor({
           <Text style={styles.title} accessibilityRole="header">
             Edit quote
           </Text>
-          <ScrollView style={styles.fields} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.fields}
+            contentContainerStyle={styles.fieldsContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <PageText
+              label="Quote"
+              value={text}
+              onChangeText={value => {
+                setError(null);
+                setText(value);
+              }}
+            />
             <Group
               footer={error ?? 'Quotes stay on this phone, with this book.'}
               footerTone={error ? 'danger' : 'muted'}
             >
-              <TextRow
-                label="Quote"
-                value={text}
-                onChangeText={value => {
-                  setError(null);
-                  setText(value);
-                }}
-                multiline
-              />
               <TextRow
                 label="Page"
                 value={page}
@@ -254,6 +258,7 @@ const useStyles = makeStyles((colors, type) => ({
     gap: spacing.md,
   },
   fields: { flexGrow: 0, flexShrink: 1 },
+  fieldsContent: { gap: spacing.md },
   title: { ...type.title3, color: colors.ink },
   buttons: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },

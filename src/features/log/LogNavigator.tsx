@@ -8,7 +8,12 @@ import { AddBookScreen } from './AddBookScreen';
 import { BookPreviewScreen } from './BookPreviewScreen';
 import { BookScreen } from './BookScreen';
 import { CoverPullScreen } from './CoverPullScreen';
-import { BOOK_VIEW_OPTIONS, EDIT_BOOK_OPTIONS } from './bookViewOptions';
+import {
+  BOOK_VIEW_OPTIONS,
+  COPY_OPTIONS,
+  EDIT_BOOK_OPTIONS,
+} from './bookViewOptions';
+import { CopyScreen } from './CopyScreen';
 import { EditBookScreen } from './EditBookScreen';
 import { ImportScreen } from './ImportScreen';
 import { PastedBooksScreen } from './PastedBooksScreen';
@@ -65,6 +70,8 @@ export type LogParams = BloomParams & {
    * `focus: 'pages'` puts the cursor in Pages (Log's Add the page count).
    */
   EditBook: { id: string; cover?: boolean; focus?: 'pages' };
+  /** Your copy of a book you own (1.2, F27), over the book view. */
+  Copy: { id: string };
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
@@ -131,6 +138,7 @@ export function LogNavigator() {
         component={EditBookScreen}
         options={EDIT_BOOK_OPTIONS}
       />
+      <Stack.Screen name="Copy" component={CopyScreen} options={COPY_OPTIONS} />
       <Stack.Screen name="Import" options={{ title: 'Import a library' }}>
         {({ navigation }) => (
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />

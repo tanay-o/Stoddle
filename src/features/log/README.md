@@ -56,9 +56,22 @@ Routes are typed in `LogNavigator.tsx` (`LogParams`). Lookups go through `lookup
 0.11.0: `ShareWithCircleSheet.tsx` (quotes, thoughts and a worn unlocked cover's id, to a circle the
 book is read in, via `stores/circle.shareWithCircle`), `useCoverLean.ts` (phone tilt plus drag, rule
 in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem's `off` and
-`noCover` states (photograph a cover via `features/photoPicker.ts`), the Owned tag and Edit menu
+`noCover` states (photograph a cover via `scan/openBookPhoto.ts`), the Owned tag and Edit menu
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
 
 1.1: `ShelfList.tsx` is a searchable list of library books to choose one from, shared by Lend and the circle forms.
 `DoubledBook.tsx` is Shelf's row for a book that is there twice, with its sheets (rules in
 `domain/mergeBooks.ts`, the merge in `stores/doubles.ts`). `AddBookScreen` offers your own copy before adding another.
+
+1.2: **Your copy** (F27). `CopyButton.tsx` is the round button on a cover that isn't your copy's own;
+`CopyScreen.tsx` (route `Copy`) is the copy's page, with `CameFromSheet.tsx` for its note. Rules are in
+`domain/bookCopy.ts`, state in `stores/bookCopies.ts`, whose `wearCover` puts a cover on a book.
+
+Opening the copy (1.2): `useInsideCopy.tsx` gathers its pages (`domain/copyPages.ts`) and opens
+`InsideCopy.tsx` over the book view or `CopyScreen`, from where the closed book is.
+`PageEditor.tsx` edits one page in the phone's own text field (`src/ui/PageField.tsx`). `PageTrial.tsx`,
+behind the +, is only for trying it on a phone and saves nothing; it goes when pages can be added.
+
+`StationeryStore.tsx` (1.2) is where notes, tabs and strips are picked: it gives back a `Stationery` item
+(`domain/stationery.ts`) and saves nothing. `StuckOnPage.tsx` shows and moves those on the page being
+edited; where each may go is `domain/stuck.ts`.

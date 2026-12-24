@@ -133,6 +133,24 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
+export function UndoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M8.5 5 4.5 9l4 4" />
+      <Path d="M4.5 9h9.5a5 5 0 0 1 0 10h-4" />
+    </Icon>
+  );
+}
+
+export function RedoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="m15.5 5 4 4-4 4" />
+      <Path d="M19.5 9H10a5 5 0 0 0 0 10h4" />
+    </Icon>
+  );
+}
+
 export function ChatIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -272,6 +290,17 @@ export function PencilIcon(props: IconProps) {
     <Icon {...props}>
       <Path d="M15.5 5.5 18.5 8.5" />
       <Path d="M4.5 19.5 5.5 15.5 16 5a2.1 2.1 0 0 1 3 3L8.5 18.5Z" />
+    </Icon>
+  );
+}
+
+/** A keyboard with an arrow down under it. */
+export function HideKeyboardIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5 4h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+      <Path d="M7 8h.01M12 8h.01M17 8h.01M8 11.5h8" />
+      <Path d="m9.5 19 2.5 2 2.5-2" />
     </Icon>
   );
 }

@@ -271,7 +271,10 @@ export function demoWords(): {
 /** The demo book whose page count isn't known, so Edit book can scan its last page (1.1). */
 export const DEMO_NO_PAGES = 'Frankenstein';
 
-/** Quotes kept from scanned pages of Pride and Prejudice (1.1), one from a page with no number. */
+/**
+ * Quotes kept from scanned pages of Pride and Prejudice (1.1): one from a page with no number, and
+ * one over two paragraphs (1.2).
+ */
 export function demoScannedQuotes(): { text: string; page: number | null }[] {
   return [
     { text: 'Mr. Bennet replied that he had not.', page: 3 },
@@ -279,8 +282,23 @@ export function demoScannedQuotes(): { text: string; page: number | null }[] {
       text: 'You have no compassion for my poor nerves.',
       page: null,
     },
+    {
+      text: '“Is he married or single?”\n“Oh, single, my dear, to be sure! A single man of large fortune; four or five thousand a year.”',
+      page: 4,
+    },
   ];
 }
+
+/** Where the demo's copy of Pride and Prejudice came from, and how worn it is (1.2, F27). */
+export const DEMO_COPY = {
+  title: 'Pride and Prejudice',
+  cameFrom:
+    'Second-hand, the market by the station. Someone wrote “read this twice” inside.',
+  condition: 'read',
+} as const;
+
+/** The owned demo book that wears another cover, so the round copy button shows (1.2). */
+export const DEMO_OTHER_COVER = 'Project Hail Mary';
 
 /**
  * Demo books of your own, outside any circle, one or more on every pile: one you're reading with
@@ -927,6 +945,20 @@ export function demoLoans(now: number, ids: Record<string, string>): Loan[] {
       peer: peer('demo1stilgar', 'Stilgar'),
       edition: edition('Ulysses', 'James Joyce', '9780679722762', 783),
       state: 'returned',
+      // What is inside the copy when it opens (1.2, F27).
+      extras: {
+        rating: 4,
+        review: 'Took me all winter. Worth it.',
+        quotes: [{ text: 'Yes I said yes I will Yes.', page: 783 }],
+        words: [
+          {
+            word: 'metempsychosis',
+            meaning: 'a soul moving on into another body',
+            page: 64,
+          },
+        ],
+        notes: ['Read it with a map of Dublin open beside you.'],
+      },
       createdAt: ago(150),
       closedAt: ago(90),
     },

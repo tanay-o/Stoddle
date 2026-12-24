@@ -11,6 +11,7 @@ import { ulid } from 'ulid';
 import { listFriends } from '../data/friends';
 import { kvGet, kvSet } from '../data/kv';
 import { bookLookup } from '../data/bookLookup';
+import { copyFront } from '../data/bookCopies';
 import { putCover, updateBook } from '../data/library';
 import { getLoan, listLoans, loansWithPeer, upsertLoan } from '../data/loans';
 import { listQuotes } from '../data/quotes';
@@ -432,11 +433,14 @@ const coverName = (loanId: string) => `${loanId}.jpg`;
 const JPEG_PREFIX = /^data:image\/(jpeg|png);base64,/;
 
 /**
- * The lent edition's cover goes to the borrower phone to phone. Only the scanned edition's cover
- * travels: unlocked or worn covers are display only. No cover here, nothing is sent.
+ * The lent copy's own cover goes to the borrower phone to phone, whichever cover the book wears
+ * here (1.2: it used to send the worn one). A book not marked as owned has no copy on record, so
+ * the cover it wears goes. No cover here, nothing is sent.
  */
 async function sendCover(loan: Loan): Promise<void> {
-  const image = useLibrary.getState().covers[loan.bookId];
+  const image =
+    (await copyFront(await db(), loan.bookId)) ??
+    useLibrary.getState().covers[loan.bookId];
   if (!image || !loan.peer.address || !JPEG_PREFIX.test(image)) return;
   const fileId = await services().mesh.sendFile(
     loan.peer.address,

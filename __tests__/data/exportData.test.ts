@@ -12,6 +12,7 @@ import {
   putCover,
   putSession,
 } from '../../src/data/library';
+import { getCopy, putCopy } from '../../src/data/bookCopies';
 import { addToList, createList } from '../../src/data/lists';
 import {
   activeProfileId,
@@ -120,6 +121,16 @@ async function filledPhone() {
     createdAt: 31,
   });
   await putCover(db, 'b1', 'data:image/jpeg;base64,AAAA');
+  await putCopy(db, {
+    bookId: 'b1',
+    front: 'data:image/jpeg;base64,FFFF',
+    frontSource: 'photo',
+    spine: 'data:image/jpeg;base64,SSSS',
+    back: null,
+    cameFrom: 'A gift',
+    condition: 'read',
+    updatedAt: 6,
+  });
   await createList(db, { id: 'l1', name: 'Desert', createdAt: 40 });
   await addToList(db, 'l1', 'b1', 41);
   await addBloom(db, [
@@ -157,6 +168,8 @@ test('a Stoddle export restores whole onto an empty phone, and only once', async
   expect(after.quotes).toEqual(before.quotes);
   expect(after.quotes).toHaveLength(1);
   expect(after.covers).toEqual(before.covers);
+  expect(after.copies).toEqual(before.copies);
+  expect(after.copies).toHaveLength(1);
   expect(after.lists.map(l => l.name)).toEqual(['Desert']);
   expect(after.listPlaces).toEqual(before.listPlaces);
   expect(after.bloom).toEqual(before.bloom);
@@ -194,6 +207,50 @@ test('a restore adds a book’s missing sessions and words without touching its 
   expect(after.quotes.map(q => q.bookId)).toEqual(['mine']);
   expect(after.reads.map(r => r.bookId)).toEqual(['mine']);
   expect(after.listPlaces.map(p => p.bookId)).toEqual(['mine']);
+});
+
+test('a restore fills in your copy without losing the note already there', async () => {
+  const from = await filledPhone();
+  const read = readAppExport(
+    JSON.stringify(toAppExport(await gatherExport(from, []), 100, '1.2.0')),
+  );
+  if (!read.ok) throw new Error(read.error);
+  const to = await migratedMemoryDb();
+  await insertBook(to, book);
+  await putCopy(to, {
+    ...(await getCopy(from, 'b1'))!,
+    front: 'data:image/jpeg;base64,MINE',
+    spine: null,
+    cameFrom: 'The market',
+    condition: 'good',
+  });
+  await applyRestore(to, planRestore(await readPhoneState(to), read.data));
+  expect(await getCopy(to, 'b1')).toMatchObject({
+    front: 'data:image/jpeg;base64,MINE',
+    spine: 'data:image/jpeg;base64,SSSS',
+    cameFrom: 'The market\nA gift',
+    condition: 'good',
+  });
+  expect(restoreIsEmpty(planRestore(await readPhoneState(to), read.data))).toBe(
+    true,
+  );
+});
+
+test('an older export wearing an unlocked cover gives the copy its own one', async () => {
+  const from = await filledPhone();
+  await from.execute('DELETE FROM book_copies');
+  await from.execute(
+    `INSERT INTO cover_unlocks (book_id, cover_id, tier, read_number, unlocked_at, image)
+     VALUES ('b1', NULL, NULL, 1, 5, 'data:image/jpeg;base64,OWNN'),
+            ('b1', 7, 'normal', 1, 6, 'data:image/jpeg;base64,AAAA')`,
+  );
+  const read = readAppExport(
+    JSON.stringify(toAppExport(await gatherExport(from, []), 100, '1.1.0')),
+  );
+  if (!read.ok) throw new Error(read.error);
+  const to = await migratedMemoryDb();
+  await applyRestore(to, planRestore(await readPhoneState(to), read.data));
+  expect((await getCopy(to, 'b1'))?.front).toBe('data:image/jpeg;base64,OWNN');
 });
 
 /** The old profile in a file, and a phone just set up again with a new one. */

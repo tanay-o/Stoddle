@@ -76,7 +76,8 @@ export function AboutAppScreen() {
             Book details and covers from Open Library.
           </Text>
           <Text style={styles.text}>
-            Set in Vollkorn and Young Serif.
+            Set in Vollkorn and Young Serif, with EB Garamond, Caveat, Kalam and
+            Tiro Devanagari Hindi on a copy’s pages.
           </Text>
           <Text style={styles.text}>Circle paintings:</Text>
           <Text style={styles.small}>{PAINTINGS.join('\n')}</Text>
