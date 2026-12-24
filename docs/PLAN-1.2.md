@@ -218,7 +218,24 @@ Added by the user on 2026-12-24, with its own mock-up, and built before step 7. 
 ## Inbox
 The user's next 1.2 items go here first, with the date. Each becomes a step once its decisions are agreed.
 
-- (empty)
+Noted on 2026-12-24, for the next session. Nothing here is designed or built: each needs its open questions answered, then a mock-up and a yes.
+
+**Your own pages in your copy** (joins step 7a)
+- [ ] If you own the book, you can add your own pages to it, among the ones earlier readers left.
+- [ ] An actual page of the book can be added when you have the copy with you.
+- [ ] You can scribble on the notes.
+- [ ] Bookmarks and similar things that stick out of the pages and can be placed anywhere.
+- Proposed, not agreed: the empty page at the end opens Add Page.
+- Open: do the reader's own saved quotes, words and thoughts appear inside by themselves, or only those picked? Does scribbling cover every page inside, or only the reader's own? What is there besides bookmarks (sticky notes, tabs), do they show on the closed 3D book, and do they go along when it is lent?
+
+**The book's Edit menu and Edit book**
+- [ ] The Edit menu (Log reading, Change page, Mark as finished, Edit book and so on) becomes concise and small. Its choices are too spaced out now.
+- [ ] The book's front cover sits beside its title there, so you always know which book you are editing.
+- Open: does the Edit book form get the same cover and tighter layout?
+
+**Books at their real size on Shelf**
+- [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
+- Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?
 
 ## Verification
 
