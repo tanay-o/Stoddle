@@ -857,8 +857,11 @@ export const cornerPaints = {
 };
 /** The room round the 3D book for its corners as it turns. */
 export const book3dRoom = { x: 70, y: 44 };
-/** The opened book (1.2): its size on a screen 360 points wide, and how far it sits off the middle. */
-export const openBook = { scale: 1.62, x: 18, y: -14, tilt: 3 };
+/**
+ * The opened book (1.2): its size on a screen 360 points wide, and how far it sits off the middle.
+ * Its right edge leaves room for a tab past the paper.
+ */
+export const openBook = { scale: 1.5, x: 3, y: -14, tilt: 3 };
 
 /** The packages things to stick on come in (1.2): card, foil and paper, the same in every theme. */
 export const stationeryCard = {

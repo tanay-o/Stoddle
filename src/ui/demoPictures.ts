@@ -19,7 +19,7 @@ import { DEMO_PHOTO, DEMO_SHOWCASE } from '../domain/demo';
 import { paintPage } from './bookPages';
 import { loadPageTypefaces } from './pageTypefaces';
 import { painted } from './painted';
-import { demoCloth } from './theme';
+import { bookPaper, demoCloth } from './theme';
 
 export interface DemoPictures {
   front: string;
@@ -154,6 +154,8 @@ export async function paintDemoPictures(): Promise<DemoPictures> {
     'demo photo',
   );
   const page = jpeg(printed.width(), printed.height(), 1, canvas => {
+    // Its edges are torn, and what is clear turns black in a JPEG.
+    canvas.drawColor(Skia.Color(bookPaper.page));
     canvas.drawImage(printed, 0, 0);
     const shade = Skia.Paint();
     shade.setShader(

@@ -36,6 +36,7 @@ import { PageField } from '../../ui/PageField';
 import type { FieldState, PageFieldHandle } from '../../ui/PageField';
 import {
   bookPaper,
+  pageFonts,
   makeStyles,
   sizes,
   spacing,
@@ -50,6 +51,8 @@ const WIDE = 264 / 360;
  * book; here it is large enough to read, and scrolls.
  */
 const SMALLEST = 9;
+/** The page number's size, as the book paints it. */
+const NUMBER_SIZE = 13;
 
 const ACTIONS = [
   { id: 'quote', title: 'Keep quote' },
@@ -96,6 +99,12 @@ export function PageEditor({
     const size = sizeOf(page.photo);
     return size && photoPlace(size.width, size.height);
   }, [page.photo]);
+
+  // A page with nothing on it opens ready to write on.
+  const [empty] = useState(page.kind !== 'photo' && page.text === '');
+  useEffect(() => {
+    if (empty) field.current?.focus();
+  }, [empty]);
 
   const doneNow = useRef(onDone);
   doneNow.current = onDone;
@@ -195,7 +204,10 @@ export function PageEditor({
         )}
         {page.kind === 'photo' ? null : (
           <Text
-            style={[styles.number, { bottom: 12 * scale }]}
+            style={[
+              styles.number,
+              { bottom: 12 * scale, fontSize: NUMBER_SIZE * scale },
+            ]}
             allowFontScaling={false}
           >
             {page.page}
@@ -277,11 +289,11 @@ const useStyles = makeStyles((colors, type) => ({
     paddingHorizontal: spacing.lg,
   },
   number: {
-    ...type.footnote,
     position: 'absolute',
     left: 0,
     right: 0,
     textAlign: 'center',
+    fontFamily: pageFonts.printed.family,
     color: bookPaper.smallInk,
   },
 }));

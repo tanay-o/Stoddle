@@ -23,7 +23,12 @@ jest.mock(
   () => ({
     __esModule: true,
     default: 'StoddlePageField',
-    Commands: { undo: jest.fn(), redo: jest.fn(), blurField: jest.fn() },
+    Commands: {
+      undo: jest.fn(),
+      redo: jest.fn(),
+      blurField: jest.fn(),
+      focusField: jest.fn(),
+    },
   }),
 );
 
@@ -163,4 +168,44 @@ test('what is stuck on is named, and one can be taken off without a finger', asy
     nativeEvent: { actionName: 'remove' },
   });
   expect(onStuck).toHaveBeenCalledWith([stuck[1]]);
+});
+
+test('a page with words on it waits for a tap', () => {
+  expect(Commands.focusField).not.toHaveBeenCalled();
+});
+
+test('a page with nothing on it opens ready to write on', async () => {
+  const page = {
+    id: 'p2',
+    bookId: 'b1',
+    page: 90,
+    kind: 'written' as const,
+    text: '',
+    marks: [],
+    stuck: [],
+    photo: null,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 360, height: 780 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <GestureHandlerRootView>
+        <PageEditor
+          page={page}
+          note={null}
+          onStuck={onStuck}
+          onAdd={onAdd}
+          onChange={onChange}
+          onAction={onAction}
+          onDone={onDone}
+        />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>,
+  );
+  expect(Commands.focusField).toHaveBeenCalledTimes(1);
 });

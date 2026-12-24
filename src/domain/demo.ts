@@ -227,8 +227,9 @@ export function demoPages(): DemoPage[] {
         {
           id: 'demo-strip',
           item: { kind: 'strip', colour: 'normal-Blue' },
-          side: 'top',
-          at: 0.78,
+          // Under the last line, so it hides no words.
+          side: 'bottom',
+          at: 0.93,
         },
       ],
     },

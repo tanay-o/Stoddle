@@ -536,10 +536,7 @@ async function makeBooks(
       demoOtherSessions(DEMO_STOPPED, stoppedPage, now - 15 * day),
     );
     const waiting = await put(DEMO_WAITING, { status: 'want', owned: true });
-    const borrowed = await put(
-      { ...DEMO_BORROWED, isbn: null },
-      { startedAt: now },
-    );
+    const borrowed = await put(DEMO_BORROWED, { startedAt: now });
     await put(
       { ...DEMO_SHOWCASE, isbn: null, totalPages: DEMO_DOUBLE_PAGES },
       { status: 'want' },
