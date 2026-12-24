@@ -140,6 +140,11 @@ async function choose(title: string, bookTitle = 'Book r1') {
   await act(() => new Promise<void>(done => setTimeout(done, 400)));
 }
 
+// The 3D copy's pictures are painted natively.
+jest.mock('../../src/ui/bookSkin', () => {
+  const image = { makeShaderOptions: () => ({}) };
+  return { makeSkin: () => ({ strip: image, inside: image, edges: image }) };
+});
 jest.mock('../../src/features/photoPicker', () => ({
   choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
   photoErrorCode: () => 'other',
@@ -1273,6 +1278,15 @@ describe('your copy (1.2, F27)', () => {
     });
     expect(navigate).toHaveBeenCalledWith('Copy', { id: 'r1' });
     expect(screen.queryByTestId('cover-display')).toBeNull();
+  });
+
+  test('it is drawn in 3D while it wears its own cover, and flat in any other', async () => {
+    show(MINE);
+    await renderBook('r1');
+    expect(screen.getByTestId('book-3d')).toBeTruthy();
+    await act(async () => show(OTHER));
+    expect(screen.queryByTestId('book-3d')).toBeNull();
+    expect(screen.getByLabelText('Book r1, cover')).toBeTruthy();
   });
 
   test('a book not marked as owned has neither', async () => {

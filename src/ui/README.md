@@ -48,3 +48,7 @@ bottom of Messages, Circles and About, as `LICENSE-EXCEPTION` asks; keep it on e
 cover that moves; `WheelPicker` is a sideways wheel of five slots, faded on the UI thread.
 
 0.11.1: `PaintingBackdrop.tsx` (a circle's painting placed on its focus; `foot` adds the paper wash behind Reading now and cuts the painting along the shelf's bend, 1.2), `circleBackgrounds.backgroundSize`, `theme.painting`.
+
+1.2: `Book3D.tsx` draws your copy as a worn book that turns (F27). Its shape is `domain/book3d.ts` and
+its pictures are painted once by `bookSkin.ts`. There is no depth buffer: `drawOrder` and `facing`
+decide what hides what. In a file of worklets, helpers come before their callers.

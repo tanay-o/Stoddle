@@ -456,6 +456,68 @@ const covers = (flat: number[], index: number[], x: number, y: number) => {
   return false;
 };
 
+/**
+ * The outline a sheet is cut to, as an SVG path: a slow wobble, a fine tremble, rounded corners and
+ * a few chips, always inside `wide` × `tall`. The more worn, the further in it strays.
+ */
+export function wornOutline(
+  wide: number,
+  tall: number,
+  wear: number,
+  seed: string,
+): string {
+  const random = seeded(`${seed} edge`);
+  const loose = 0.25 + 0.75 * wear;
+  const round = 2 + 5 * wear;
+  const slow = unevenWave(random, 46);
+  const fine = unevenWave(random, 5);
+  const around = 2 * (wide + tall);
+  const chips = Array.from({ length: Math.round(9 * loose) }, () => ({
+    at: random() * around,
+    half: 2 + random() * 5,
+    deep: 1 + random() * 3.4 * loose,
+  }));
+  const parts: string[] = [];
+  for (let p = 0; p < around; p += 1.5) {
+    let inset = loose * (0.9 + 0.8 * slow(p) + 0.55 * fine(p));
+    for (const { at, half, deep } of chips)
+      inset += deep * Math.max(0, 1 - Math.abs(p - at) / half);
+    inset = Math.max(0.1, inset);
+    let x: number;
+    let y: number;
+    if (p < wide) [x, y] = [p, inset];
+    else if (p < wide + tall) [x, y] = [wide - inset, p - wide];
+    else if (p < 2 * wide + tall) [x, y] = [2 * wide + tall - p, tall - inset];
+    else [x, y] = [inset, around - p];
+    // Corners are rubbed round.
+    const cx = x < wide / 2 ? round : wide - round;
+    const cy = y < tall / 2 ? round : tall - round;
+    const inCorner =
+      Math.min(x, wide - x) < round && Math.min(y, tall - y) < round;
+    const far = Math.hypot(x - cx, y - cy);
+    if (inCorner && far > round) {
+      x = cx + ((x - cx) * round) / far;
+      y = cy + ((y - cy) * round) / far;
+    }
+    parts.push(`${x.toFixed(2)} ${y.toFixed(2)}`);
+  }
+  return `M${parts.join('L')}Z`;
+}
+
+/** The colour of a side with no photo, from pixels (r, g, b, a) of the cover beside it. */
+export function sideTone(pixels: ArrayLike<number>): {
+  side: [number, number, number];
+  /** Whether words on it are pale, to show. */
+  pale: boolean;
+} {
+  const sum: [number, number, number] = [0, 0, 0];
+  const count = Math.max(1, Math.floor(pixels.length / 4));
+  for (let k = 0; k + 3 < pixels.length; k += 4)
+    for (let c = 0; c < 3; c++) sum[c] += pixels[k + c];
+  const [r, g, b] = sum.map(v => Math.round(v / count));
+  return { side: [r, g, b], pale: 0.299 * r + 0.587 * g + 0.114 * b < 140 };
+}
+
 export type BookLayer = 'inside' | 'pages' | 'outside';
 
 /** What to draw first and last, in place of a depth buffer, with the front opened by `open` degrees. */

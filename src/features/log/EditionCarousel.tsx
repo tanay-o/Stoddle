@@ -47,6 +47,8 @@ const SHRINK = 0.3;
 const DROP = 14;
 const REACH = 2;
 
+const asItIs = (flat: React.ReactNode) => flat;
+
 export function EditionCarousel({
   title,
   binding,
@@ -54,6 +56,7 @@ export function EditionCarousel({
   startKey,
   turn = 0,
   corner,
+  in3D,
   openHint,
   balance,
   onHowToEarn,
@@ -73,6 +76,8 @@ export function EditionCarousel({
   turn?: number;
   /** Sits at the corner of the cover in the middle, never of the pull card or the box. */
   corner?: React.ReactNode;
+  /** Draws the cover in the middle as the book it is (1.2), from the flat one it is given. */
+  in3D?: (flat: React.ReactNode) => React.ReactNode;
   /** What a tap on the middle cover does, for screen readers. */
   openHint?: string;
   /** The Bloom on hand: it decides the price lines and what the pull card says. */
@@ -261,19 +266,21 @@ export function EditionCarousel({
                     />
                   ) : (
                     <>
-                      <TiltCover
-                        tilt={false}
-                        onTap={onOpen}
-                        label={title}
-                        hint={openHint}
-                      >
-                        <BookCover
-                          binding={binding}
-                          size="large"
-                          title={title}
-                          image={it.kind === 'cover' ? it.image : undefined}
-                        />
-                      </TiltCover>
+                      {(in3D ?? asItIs)(
+                        <TiltCover
+                          tilt={false}
+                          onTap={onOpen}
+                          label={title}
+                          hint={openHint}
+                        >
+                          <BookCover
+                            binding={binding}
+                            size="large"
+                            title={title}
+                            image={it.kind === 'cover' ? it.image : undefined}
+                          />
+                        </TiltCover>,
+                      )}
                       {corner}
                     </>
                   )

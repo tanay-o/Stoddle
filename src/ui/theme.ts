@@ -804,6 +804,20 @@ export const MIN_TAP = sizes.minTap;
  */
 export const copyButton = { size: 50, over: 21, rim: 2, imageTop: -5 };
 
+/** The paper and rubbed card of a copy drawn in 3D (1.2): a real thing, so the same in both themes. */
+export const bookPaper = {
+  page: '#F0E4C8',
+  /** Between two pages, at the edge of the block. */
+  gap: '#B49F74',
+  age: '#A8834A',
+  /** Card showing through where the cover is worn. */
+  rubbed: '#D9C8A4',
+  paleInk: '#F3ECDC',
+  darkInk: '#2B2420',
+};
+/** The room round the 3D book for its corners as it turns. */
+export const book3dRoom = { x: 70, y: 44 };
+
 /** One side of your copy on its page: the tile, and the cover and spine drawn in it (1.2). */
 export const copySide = {
   tile: 104,

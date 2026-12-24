@@ -67,6 +67,7 @@ import { deviceLocale, deviceTimeZone } from '../../stores/stats';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { stackedButtons } from '../../ui/alerts';
 import { BackBar } from '../../ui/BackButton';
+import { Book3D } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
 import { IconButton } from '../../ui/IconButton';
 import { OwnedBadge } from '../../ui/OwnedBadge';
@@ -836,6 +837,36 @@ export function BookScreen({ route, navigation }: Props) {
     else openDisplay(image).catch(() => {});
   }
   const openHint = copyShown ? 'Opens your copy' : undefined;
+  const in3D =
+    copyShown && copyFront
+      ? (flat: React.ReactNode) => (
+          <Book3D
+            title={book.title}
+            author={book.author}
+            front={copyFront}
+            spine={copy?.spine ?? null}
+            back={copy?.back ?? null}
+            pages={book.totalPages}
+            condition={copy?.condition ?? null}
+            seed={book.id}
+            ready={landed}
+            onCover={() => openCover(copyFront)}
+            hint={openHint}
+          >
+            {flat}
+          </Book3D>
+        )
+      : undefined;
+  const flatCover = (
+    <TiltCover
+      tilt={false}
+      onTap={() => openCover(cover)}
+      label={book.title}
+      hint={openHint}
+    >
+      {coverEl}
+    </TiltCover>
+  );
 
   return (
     <View
@@ -890,16 +921,7 @@ export function BookScreen({ route, navigation }: Props) {
                 width={CARD.width}
                 height={CARD.height}
               />
-              {carousel ? null : (
-                <TiltCover
-                  tilt={false}
-                  onTap={() => openCover(cover)}
-                  label={book.title}
-                  hint={openHint}
-                >
-                  {coverEl}
-                </TiltCover>
-              )}
+              {carousel ? null : in3D ? in3D(flatCover) : flatCover}
               {carousel ? null : corner}
             </View>
           </View>
@@ -914,6 +936,7 @@ export function BookScreen({ route, navigation }: Props) {
                 onHowToEarn={() => navigation.navigate('Bloom')}
                 turn={turnToWorn}
                 corner={corner}
+                in3D={in3D}
                 openHint={openHint}
                 onOpen={() => openCover(shownCover)}
                 onIndex={index => setCentreKey(items[index]?.key ?? null)}

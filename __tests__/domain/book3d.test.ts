@@ -11,7 +11,9 @@ import {
   leafPoints,
   project,
   shade,
+  sideTone,
   wearOf,
+  wornOutline,
 } from '../../src/domain/book3d';
 import type { BookModel, Grid } from '../../src/domain/book3d';
 
@@ -185,4 +187,33 @@ test('closed, its outside is drawn over the pages; open flat, under them', () =>
   expect(drawOrder(60)).toEqual(['inside', 'pages', 'outside']);
   // Past upright the spine's outside would show through the gutter.
   expect(drawOrder(BOOK.open)).toEqual(['outside', 'inside', 'pages']);
+});
+
+test('a cut edge is ragged but stays inside the sheet, more so when worn', () => {
+  const strays = (wear: number) => {
+    const numbers = (
+      wornOutline(180, 264, wear, 'dune').match(/[\d.]+/g) ?? []
+    ).map(Number);
+    let most = 0;
+    for (let k = 0; k < numbers.length; k += 2) {
+      const [x, y] = [numbers[k], numbers[k + 1]];
+      const inset = Math.min(x, 180 - x, y, 264 - y);
+      expect(inset).toBeGreaterThanOrEqual(0);
+      most = Math.max(most, inset);
+    }
+    return most;
+  };
+  expect(strays(1)).toBeGreaterThan(strays(0.05));
+  expect(strays(0.05)).toBeGreaterThan(0);
+  expect(wornOutline(180, 264, 1, 'dune')).toMatch(/^M.*Z$/);
+});
+
+test('a side with no photo takes the cover’s colour, with words that show on it', () => {
+  const navy = [10, 20, 60, 255, 14, 24, 64, 255];
+  expect(sideTone(navy)).toEqual({ side: [12, 22, 62], pale: true });
+  expect(sideTone([240, 230, 210, 255])).toEqual({
+    side: [240, 230, 210],
+    pale: false,
+  });
+  expect(sideTone([])).toEqual({ side: [0, 0, 0], pale: true });
 });

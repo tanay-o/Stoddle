@@ -31,7 +31,18 @@ jest.mock('@shopify/react-native-skia', () => {
     Fill: pass('Fill'),
     Shader: props =>
       React.createElement(View, { testID: 'skia-shader', ...props }),
-    Skia: { RuntimeEffect: { Make: source => ({ source }) } },
+    Picture: pass('Picture'),
+    // Never drawn: there is no canvas to draw on.
+    createPicture: () => null,
+    BlendMode: {},
+    FilterMode: {},
+    MipmapMode: {},
+    TileMode: {},
+    VertexMode: {},
+    Skia: {
+      RuntimeEffect: { Make: source => ({ source }) },
+      Paint: () => ({ setAntiAlias: () => {}, setShader: () => {} }),
+    },
   };
 });
 require('react-native-gesture-handler/jestSetup');
