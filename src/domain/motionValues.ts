@@ -47,6 +47,8 @@ export const BOOK_CLOSES = {
   moveAfter: 350,
 } as const;
 export const PAGE_TURN_MS = 620;
+/** A package of things to stick opens, or closes (1.2). */
+export const PACKAGE_MS = 900;
 
 /** Exits are about 20% shorter than the matching entrance. */
 export function exitMs(entranceMs: number): number {
