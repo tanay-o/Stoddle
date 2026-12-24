@@ -768,3 +768,22 @@ export function partTapped(
     if (bookPartAt(model, pose, x + dx, y + dy) === 'pages') return 'pages';
   return bookPartAt(model, pose, x, y);
 }
+
+/** How far the closed book tips toward you when turned by `turn` degrees: flat when it faces you. */
+export function tiltAt(turn: number): number {
+  'worklet';
+  return (BOOK.tilt * Math.min(BOOK.rest, Math.abs(turn))) / BOOK.rest;
+}
+
+/** A turn as the one it looks like, from -180 to 180 degrees. */
+export function asTurned(turn: number): number {
+  'worklet';
+  return ((((turn + 180) % 360) + 360) % 360) - 180;
+}
+
+/** The scale at which its front, which is nearer than its middle, is `wide` points wide. */
+export function scaleForFront(depth: number, wide: number): number {
+  'worklet';
+  const near = wide / BOOK.width;
+  return (near * BOOK.eye) / (BOOK.eye + (near * depth) / 2);
+}

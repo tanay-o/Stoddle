@@ -13,7 +13,7 @@ const shown = () => pages().pages.b1 ?? [];
 beforeEach(async () => {
   db = await migratedMemoryDb();
   configureServices({ db: Promise.resolve(db) } as any);
-  useBookPages.setState({ pages: {} });
+  useBookPages.setState({ pages: {}, stuck: {} });
 });
 
 test('an added page is saved, and pages stay in the order of the book', async () => {
@@ -77,4 +77,41 @@ test('a change to a page that was just removed doesn’t bring it back', async (
   await pages().remove(page);
   await pages().change(page, { text: 'late' });
   expect(await pagesOfBook(db, 'b1')).toEqual([]);
+});
+
+test('what sticks out of an owned book is read without its photos, and kept up to date', async () => {
+  const cover = 'data:image/jpeg;base64,FRONT';
+  for (const id of ['b1', 'b2'])
+    await db.execute(
+      `INSERT INTO books (id, title, author, total_pages, binding, status, added_at, page_floor, owned)
+       VALUES (?, 'Dune', '', 400, 'moss', 'reading', 1, 0, ?)`,
+      [id, id === 'b1' ? 1 : 0],
+    );
+  await db.execute(
+    'INSERT INTO book_copies (book_id, front, updated_at) VALUES (?, ?, 1)',
+    ['b1', cover],
+  );
+  await db.execute('INSERT INTO book_covers (book_id, image) VALUES (?, ?)', [
+    'b1',
+    cover,
+  ]);
+  const stuck = [
+    {
+      id: 't',
+      item: { kind: 'tab' as const, colour: 'normal-Blue' as const },
+      side: 'right' as const,
+      at: 0.5,
+    },
+  ];
+  const page = await pages().add('b1', { page: 3, kind: 'written', stuck });
+  await pages().add('b1', { page: 9, kind: 'written' });
+  await pages().add('b2', { page: 3, kind: 'written', stuck });
+  expect(pages().stuck).toEqual({
+    b1: { worn: true, pages: [{ id: page.id, page: 3, stuck }] },
+  });
+  await db.execute("UPDATE book_covers SET image = 'other'");
+  await pages().loadStuck();
+  expect(pages().stuck.b1!.worn).toBe(false);
+  await pages().remove(page);
+  expect(pages().stuck).toEqual({});
 });

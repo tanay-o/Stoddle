@@ -25,10 +25,13 @@ export function CoverGlow({
   height,
   strength,
   color,
+  reach = COVER_GLOW_REACH,
 }: {
   binding: BindingName | null;
   /** A colour of its own, such as a cover's main colour, in place of the binding's. */
   color?: string;
+  /** How far it goes past the cover, as a share of the cover's size. */
+  reach?: number;
   width: number;
   height: number;
   strength?: SharedValue<number>;
@@ -40,11 +43,12 @@ export function CoverGlow({
   }));
   if (!shade) return null;
   const id = `cover-glow-${shade.replace(/[^a-zA-Z0-9]/g, '')}`;
-  const w = width * (1 + 2 * COVER_GLOW_REACH);
-  const h = height * (1 + COVER_GLOW_REACH);
+  const w = width * (1 + 2 * reach);
+  const h = height * (1 + reach);
   const peak = (dark ? GLOW_DARK : GLOW_LIGHT) * 2.2;
   return (
     <Animated.View
+      testID="cover-glow"
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"

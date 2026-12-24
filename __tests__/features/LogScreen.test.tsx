@@ -741,7 +741,8 @@ describe('the launch waits for Log’s first covers', () => {
   });
 });
 
-test('a book you own has its colour behind Reading now, and nothing else does (1.2)', async () => {
+const HIDDEN = { includeHiddenElements: true };
+test('a book you own gives off its colour in Reading now, and nothing else does (1.2)', async () => {
   useLibrary.setState({
     books: [
       book('r1', { owned: true }),
@@ -750,11 +751,11 @@ test('a book you own has its colour behind Reading now, and nothing else does (1
     ],
   });
   await renderLog();
-  expect(screen.getAllByTestId('reading-now-ground')).toHaveLength(1);
+  expect(screen.getAllByTestId('cover-glow', HIDDEN)).toHaveLength(1);
   await act(async () => {
     useLibrary.setState({ selectedId: 'r2' });
   });
   await waitFor(() =>
-    expect(screen.queryByTestId('reading-now-ground')).toBeNull(),
+    expect(screen.queryByTestId('cover-glow', HIDDEN)).toBeNull(),
   );
 });

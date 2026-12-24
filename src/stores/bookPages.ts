@@ -12,7 +12,9 @@ import {
   deletePage,
   pagesOfBook,
   putPage,
+  stuckByBook,
 } from '../data/bookPages';
+import type { PageStuck } from '../data/bookPages';
 import { LONGEST_TEXT, inBookOrder } from '../domain/bookPages';
 import type { OwnPage } from '../domain/bookPages';
 import { services } from './services';
@@ -26,6 +28,9 @@ interface BookPagesState {
   /** The pages read so far, by book id, each book's in its order. */
   pages: Record<string, OwnPage[]>;
   load(bookId: string): Promise<void>;
+  /** What is stuck on the pages of each owned book: the tabs of the closed ones. */
+  stuck: Record<string, { worn: boolean; pages: PageStuck[] }>;
+  loadStuck(): Promise<void>;
   /** Adds a page and returns it. */
   add(bookId: string, page: NewPage): Promise<OwnPage>;
   /** Keeps what was changed on a page. It shows at once, and is saved after. */
@@ -56,6 +61,15 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
     }));
   return {
     pages: {},
+    stuck: {},
+
+    loadStuck: () =>
+      inTurn(async () => {
+        const stuck = await stuckByBook(await db());
+        // The same as before draws nothing again.
+        if (JSON.stringify(stuck) !== JSON.stringify(get().stuck))
+          set({ stuck });
+      }),
 
     load: bookId =>
       inTurn(async () => {
@@ -79,6 +93,7 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
       };
       await inTurn(async () => putPage(await db(), added));
       await get().load(bookId);
+      await get().loadStuck();
       return added;
     },
 
@@ -95,16 +110,19 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
       const changed = next;
       if (changed)
         await inTurn(async () => changePage(await db(), id, changed, now));
+      if (to.stuck) await get().loadStuck();
     },
 
     async remove({ id, bookId }) {
       await inTurn(async () => deletePage(await db(), id));
       show(bookId, pages => pages.filter(page => page.id !== id));
+      await get().loadStuck();
     },
 
     async putBack(page) {
       await inTurn(async () => putPage(await db(), page));
       await get().load(page.bookId);
+      await get().loadStuck();
     },
   };
 });

@@ -39,6 +39,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { bindingForTitle } from '../../domain/bindings';
 import type { Rect } from '../../domain/coverFlight';
 import type { BindingName } from '../../domain/bindings';
+import type { BookTab } from '../../domain/bookTabs';
 import type { LibraryBook } from '../../domain/library';
 import {
   SHELF_REACH,
@@ -58,6 +59,7 @@ import { measureInWindow } from '../../ui/measure';
 import { ChevronRightIcon, PlusIcon } from '../../ui/icons';
 import { Marquee } from '../../ui/Marquee';
 import { CoverGlow } from '../../ui/CoverGlow';
+import { CoverTabs } from '../../ui/CoverTabs';
 import {
   coverSizes,
   makeStyles,
@@ -73,6 +75,8 @@ import {
 import { setShelfSlot } from './shelfSlots';
 
 const GAP = 18;
+/** The light a book you own gives off goes well past it, so it has no edge. */
+const LIGHT_REACH = 1.5;
 /** How far a swiped cover follows the thumb, as a share of the drag. */
 const SWIPE_FOLLOW = 0.3;
 /** A vertical swipe on the middle cover only starts after this much movement. */
@@ -120,9 +124,15 @@ export function BookShelf<B extends ShelfBook>({
   coverLabel,
   focus,
   glow,
+  light,
+  tabs,
 }: {
   books: B[];
   covers: Record<string, string>;
+  /** What sticks out of each book, by its id. */
+  tabs?: Record<string, readonly BookTab[]>;
+  /** A colour the middle book gives off, in place of its circle's `glow`. */
+  light?: string | null;
   /** The book in the middle, when the screen chooses it (Reading now); otherwise the pile's middle. */
   selectedId?: string | null;
   /** A book has come to rest in the middle. */
@@ -442,6 +452,8 @@ export function BookShelf<B extends ShelfBook>({
       >
         <CoverGlow
           binding={glow ?? null}
+          color={light ?? undefined}
+          reach={light ? LIGHT_REACH : undefined}
           width={box.width * glowScale}
           height={box.height * glowScale}
           strength={focus}
@@ -526,6 +538,9 @@ export function BookShelf<B extends ShelfBook>({
                     <Animated.View
                       style={isMiddle && swipeEnabled && liftStyle}
                     >
+                      {tabs?.[book.id]?.length ? (
+                        <CoverTabs tabs={tabs[book.id]} {...box} />
+                      ) : null}
                       <BookCover
                         binding={book.binding ?? bindingForTitle(book.title)}
                         size={size === 'reading' ? 'shelf' : 'title'}

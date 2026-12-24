@@ -427,12 +427,9 @@ export function paletteFor(
   accentName: BindingName,
   themeName: ThemeName = 'oldBook',
   cloth = false,
-  ground = false,
 ): Palette {
   const wearsAccent = cloth || themeName === 'oldBook';
-  const key = `${scheme}:${themeName}:${wearsAccent ? accentName : ''}${
-    ground ? ':ground' : ''
-  }`;
+  const key = `${scheme}:${themeName}:${wearsAccent ? accentName : ''}`;
   let palette = paletteCache.get(key);
   if (!palette) {
     const base = { ...palettes[scheme], ...themes[themeName][scheme] };
@@ -444,8 +441,6 @@ export function paletteFor(
           ...(themeName === 'oldBook' ? {} : { onAccent: base.onAccent }),
         }
       : base;
-    // Over a cover's colour the quiet words are in ink too: `coverGround` is made for ink.
-    if (ground) palette = { ...palette, faded: palette.ink };
     paletteCache.set(key, palette);
   }
   return palette;
@@ -457,8 +452,6 @@ export interface ThemeChoice {
   accent: BindingName;
   /** Wear `accent` in any theme: a circle's chat wears its cloth. */
   cloth?: boolean;
-  /** What is in it lies on a cover's own colour: Reading now, on a book you own (1.2). */
-  ground?: boolean;
 }
 
 const ThemeChoiceContext = createContext<ThemeChoice>({
@@ -474,14 +467,9 @@ export function useThemeChoice(): ThemeChoice {
 
 /** The palette the app is drawn in: the phone's scheme unless Me overrides it, in the chosen theme. */
 export function useColors(): Palette {
-  const {
-    theme: themeName,
-    accent: accentName,
-    cloth,
-    ground,
-  } = useThemeChoice();
+  const { theme: themeName, accent: accentName, cloth } = useThemeChoice();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  return paletteFor(scheme, accentName, themeName, cloth, ground);
+  return paletteFor(scheme, accentName, themeName, cloth);
 }
 
 /** The text styles. A hook so screens read it like the palette. */

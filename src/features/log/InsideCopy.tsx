@@ -42,6 +42,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { BOOK, drawOrder, dragPages, leafTurn } from '../../domain/book3d';
 import type { BookPose } from '../../domain/book3d';
 import { pageFits } from '../../domain/bookPages';
+import { bookTabs } from '../../domain/bookTabs';
 import type { OwnPage } from '../../domain/bookPages';
 import type { CopyPage } from '../../domain/copyPages';
 import {
@@ -52,7 +53,7 @@ import {
 import { useBookPages } from '../../stores/bookPages';
 import { usePageScan } from '../../stores/pageScan';
 import { BackButton } from '../../ui/BackButton';
-import { drawBook, drawLeaf, leafMesh } from '../../ui/bookMesh';
+import { drawBook, drawLeaf, leafMesh, tabMeshes } from '../../ui/bookMesh';
 import type { BookParts, Mesh } from '../../ui/bookMesh';
 import {
   BACK_SCALE,
@@ -185,6 +186,17 @@ export function InsideCopy({
     return near;
   }, [open, count, pages, model, seed, back]);
 
+  // The tabs of the pages that aren't painted: those still to come, and all of them once it closes.
+  const tabs = useMemo(() => {
+    const place = new Map(pages.map((each, i) => [each.own?.id, i]));
+    return tabMeshes(
+      bookTabs(
+        pages.flatMap(each => each.own ?? []),
+        totalPages,
+      ),
+    ).map(one => ({ ...one, at: place.get(one.tab.pageId) ?? 0 }));
+  }, [pages, totalPages]);
+
   const small = Math.min(
     (width / 360) * openBook.scale,
     (height * 0.62) / BOOK.height,
@@ -204,6 +216,7 @@ export function InsideCopy({
   // The front cover is over the pages until it stands upright, then under them.
   const under = useDerivedValue(() => {
     const [at3d, angle] = [pose.value, cover.value * BOOK.open];
+    const closes = fold.value < 1;
     return createPicture(canvas => {
       'worklet';
       drawBook(
@@ -212,9 +225,12 @@ export function InsideCopy({
         at3d,
         angle,
         angle < 90 ? ['inside', 'pages'] : drawOrder(angle),
+        tabs.filter(
+          ({ at: i }) => i > open + NEAR || (closes && i < open - NEAR),
+        ),
       );
     }, size);
-  }, [parts, width, height]);
+  }, [parts, tabs, open, width, height]);
   const over = useDerivedValue(() => {
     const [at3d, angle] = [pose.value, cover.value * BOOK.open];
     return createPicture(canvas => {

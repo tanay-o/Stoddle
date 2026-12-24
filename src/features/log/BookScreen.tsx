@@ -19,6 +19,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Animated, {
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -32,6 +33,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { bookLookup } from '../../data/bookLookup';
 import { openLibraryLanguage, pickEditions } from '../../domain/bookLookup';
 import { bindingForTitle } from '../../domain/bindings';
+import { BOOK, asTurned } from '../../domain/book3d';
 import {
   CONTENT_AFTER_MS,
   FLIGHT_MS,
@@ -59,6 +61,7 @@ import {
   useBookCopy,
   wearCover as putCoverOn,
 } from '../../stores/bookCopies';
+import { useBookTabs } from '../../stores/bookTabs';
 import { useEditionCovers } from '../../stores/editionCovers';
 import type { FindResult } from '../../stores/editionCovers';
 import { useUnlocks } from '../../stores/unlocks';
@@ -69,6 +72,9 @@ import { stackedButtons } from '../../ui/alerts';
 import { BackBar } from '../../ui/BackButton';
 import { Book3D } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
+import { BookFlyer } from '../../ui/BookFlyer';
+import type { BookParts } from '../../ui/bookMesh';
+import { keptParts } from '../../ui/bookPartsKept';
 import { IconButton } from '../../ui/IconButton';
 import { OwnedBadge } from '../../ui/OwnedBadge';
 import {
@@ -128,6 +134,7 @@ import { BookStoryCard } from './BookStory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
+import { lookOf } from './preparedBook';
 import { measureShelfSlot } from './shelfSlots';
 import { TiltCover } from './TiltCover';
 import { ShareWithCircleSheet } from './ShareWithCircleSheet';
@@ -139,6 +146,8 @@ import { useInsideCopy } from './useInsideCopy';
 type Props = NativeStackScreenProps<LogParams, 'Book'>;
 
 const FADE_MS = duration.standard;
+/** A drawing of the 3D book needs a frame or two before it shows. */
+const FLYER_DRAWN_MS = 48;
 
 /** What a Find more covers tap that found none says under the carousel (2026-12-16). */
 const FIND_NOTES: Record<Exclude<FindResult, 'done'>, string> = {
@@ -169,9 +178,12 @@ export function BookScreen({ route, navigation }: Props) {
   const rootRef = useRef<ComponentRef<typeof View>>(null);
   const coverRef = useRef<ComponentRef<typeof View>>(null);
   /** The flight, both in screen coordinates: from the shelf cover to the large cover's place. */
-  const [flight, setFlight] = useState<{ from: Rect | null; to: Rect } | null>(
-    null,
-  );
+  const [flight, setFlight] = useState<{
+    from: Rect | null;
+    to: Rect;
+    /** The 3D book, when it is what flies, and how far it is turned in its place. */
+    book?: { parts: BookParts; turn: number };
+  } | null>(null);
   const [landed, setLanded] = useState(false);
   /**
    * The flyer goes a frame after the cover under it shows, so there is never a frame with
@@ -186,6 +198,9 @@ export function BookScreen({ route, navigation }: Props) {
     const frame = requestAnimationFrame(() => setFlyerGone(true));
     return () => cancelAnimationFrame(frame);
   }, [landed]);
+  /** How far the 3D book is turned. */
+  const bookTurn = useSharedValue(0);
+  const tabs = useBookTabs(id);
   const measured = useRef(false);
   const leavingRef = useRef(false);
   const progress = useSharedValue(0);
@@ -292,6 +307,8 @@ export function BookScreen({ route, navigation }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnToWorn]);
   const copy = useBookCopy(id);
+  /** Its parts, when the book shows its own copy and they are painted: it then flies in 3D. */
+  const flies3D = useRef<() => BookParts | null>(() => null);
   const { copyOpen, onPages, inside } = useInsideCopy(
     id,
     copy,
@@ -488,25 +505,41 @@ export function BookScreen({ route, navigation }: Props) {
     if (measured.current) return;
     measured.current = true;
     const found = reduceMotion ? null : await measureFlight();
-    const fade = { duration: reduceMotion ? duration.quick : FADE_MS };
-    page.value = withTiming(1, fade);
-    content.value = withDelay(
-      found ? CONTENT_AFTER_MS : 0,
-      withTiming(1, fade),
-    );
+    const show = () => {
+      const fade = { duration: reduceMotion ? duration.quick : FADE_MS };
+      page.value = withTiming(1, fade);
+      content.value = withDelay(
+        found ? CONTENT_AFTER_MS : 0,
+        withTiming(1, fade),
+      );
+    };
+    const parts = flies3D.current();
+    // One that is ready is turned already when it shows: it turns on its way here.
+    if (parts && (found?.from || reduceMotion)) bookTurn.value = BOOK.rest;
     if (!found) {
+      show();
       setLanded(true);
       return;
     }
-    setFlight(found);
     progress.value = 0;
-    progress.value = withTiming(
-      1,
-      { duration: FLIGHT_MS, easing: ease.out },
-      done => {
-        if (done) scheduleOnRN(setLanded, true);
-      },
+    setFlight(
+      parts && found.from
+        ? { ...found, book: { parts, turn: BOOK.rest } }
+        : found,
     );
+    const go = () => {
+      show();
+      progress.value = withTiming(
+        1,
+        { duration: FLIGHT_MS, easing: ease.out },
+        done => {
+          if (done) scheduleOnRN(setLanded, true);
+        },
+      );
+    };
+    // The 3D book lies over its cover on Shelf before it leaves, so the page is never without it.
+    if (parts && found.from) setTimeout(go, FLYER_DRAWN_MS);
+    else go();
   }
 
   // The cover's layout starts the way in; this starts it anyway if no layout ever comes.
@@ -534,14 +567,29 @@ export function BookScreen({ route, navigation }: Props) {
             setTimeout(go, fade.duration + 120);
             return;
           }
-          setFlight(found);
-          setLanded(false);
+          const back = () => {
+            setLanded(false);
+            progress.value = withTiming(
+              0,
+              motionTiming('emphasized', 'inOut', false),
+              () => scheduleOnRN(go),
+            );
+          };
           progress.value = 1;
-          progress.value = withTiming(
-            0,
-            motionTiming('emphasized', 'inOut', false),
-            () => scheduleOnRN(go),
-          );
+          const parts = found.from ? flies3D.current() : null;
+          if (!parts) {
+            setFlight(found);
+            back();
+            return;
+          }
+          cancelAnimation(bookTurn);
+          setFlight({
+            ...found,
+            book: { parts, turn: asTurned(bookTurn.value) },
+          });
+          setFlyerGone(false);
+          // It is drawn over the one in its place before that one goes.
+          setTimeout(back, FLYER_DRAWN_MS);
         });
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -838,6 +886,10 @@ export function BookScreen({ route, navigation }: Props) {
     if (copyShown) navigation.navigate('Copy', { id });
     else openDisplay(image).catch(() => {});
   }
+  flies3D.current = () => {
+    const look = copyShown ? lookOf(book, copy) : null;
+    return look ? keptParts(look) : null;
+  };
   const openHint = copyShown ? 'Opens your copy' : undefined;
   const in3D =
     copyShown && copyFront
@@ -855,6 +907,8 @@ export function BookScreen({ route, navigation }: Props) {
             onCover={() => openCover(copyFront)}
             onPages={onPages}
             away={copyOpen}
+            tabs={tabs}
+            turned={bookTurn}
             hint={openHint}
           >
             {flat}
@@ -1092,7 +1146,19 @@ export function BookScreen({ route, navigation }: Props) {
         <BackBar top={insets.top} onPress={() => navigation.goBack()} />
       </Animated.View>
 
-      {flight && !flyerGone && (
+      {flight?.book && flight.from && !flyerGone ? (
+        <BookFlyer
+          parts={flight.book.parts}
+          turn={flight.book.turn}
+          tabs={tabs}
+          from={flight.from}
+          to={flight.to}
+          progress={progress}
+          width={window.width}
+          height={window.height}
+        />
+      ) : null}
+      {flight && !flight.book && !flyerGone && (
         <Animated.View
           pointerEvents="none"
           style={[
