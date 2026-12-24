@@ -784,3 +784,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A book you have is matched by Open Library ID, then by title and author, whatever its page count.** Open Library gives the middle page count of all editions, so it seldom equals yours. To add another edition, use Add a book, which still asks.
 - **Words too vague to search**, such as "the", are refused by Open Library (422) and show as No books found.
 - **A book added to a shelf other than Reading now leaves the middle book of Reading now where it is.** Before, every added book was chosen, because all went on Reading now.
+
+## Scanned text as plain text (1.2, F23, user-approved mock-up 2026-12-24)
+
+- **The clean-up is in `domain/paragraphs.ts`**, not in `pageText.ts` as the plan had it.
+- **It removes only the page number and the running title** (user's decision). Pen notes that were read stay, without a page number that ran into them. When it can't tell a running title from a chapter's, it keeps the line.
+- **Paragraphs start on a new line, with no blank line between them** (user's decision). They are found from indents, larger gaps and short last lines, measured against a margin that follows the page's curve. When unsure, lines are joined.
+- **The Quote and Words switch and the Edit button are gone.** What is selected decides the buttons.
+- **Known limits:** when the reader misses the hyphen at a line's end, the word stays split ("destruc tion"), and a dash read as a hyphen there joins two words. Both are corrected by typing.
