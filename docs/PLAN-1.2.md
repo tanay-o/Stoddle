@@ -176,7 +176,8 @@ Proposed, not the user's words: a page passed on to another friend says "From an
 - Reaching the pages goal gets confetti like the books goal. Daily and weekly goals just fill up. No goal notifications.
 
 ### 9. Scanned text as plain text (F23)
-- `paragraphsOf` in `src/domain/pageText.ts` turns the printed lines into paragraphs. It uses indents, gaps and short last lines, and mends split words with the existing `joinLines`. The page-number line is left out.
+Built on `feat/scan-plain-text` (2026-12-24) after the user's yes to its own mock-up, which was item 2 of step 0b. The user scanned pages on an iPhone and is happy with how they show; the Android check is pending.
+- `paragraphsOf` in `src/domain/paragraphs.ts` turns the printed lines into paragraphs. It uses indents, gaps and short last lines, and mends split words with the existing `joinLines`. The page number and the running title are left out.
 - `PageText.tsx` becomes **one text field** for the whole page: tap to place the cursor, select with the phone's own handles and menu, type, paste and undo. The line rows, Edit button and Quote/Words switch go.
 - Select a passage for **Keep Quote**; select one word for **Save Word** and **Look Up**. These buttons sit above the keyboard while it is up. Autocorrect stays off so the book's words aren't changed.
 - The page number dial, left/right page choice and last-page scan stay as they are. The editor for a kept quote uses the same field.

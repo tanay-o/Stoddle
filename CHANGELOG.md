@@ -11,6 +11,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Open your copy**: tap the page edges of the 3D book, or the book on Your copy, and it opens. Its pages turn with a drag, a tap or the arrows: where it came from, what the friends who borrowed it left, by page, and an empty page for the next reader.
 
 ### Changed
+- **A scanned page reads as plain text** (user's request): flowing paragraphs without gaps between the lines, with split words joined and the page number and running title left out. Tap anywhere to type. Select a passage to keep it as a quote, or one word to save it or look it up. A kept quote opens in the same kind of field.
 - **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
 - **Log reading**: Back keeps your session waiting. **Discard**, at the top right, throws it away and asks first; it shows only when there is something to lose.
 - A screen reader's escape gesture goes back on these pages.

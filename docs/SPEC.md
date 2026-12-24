@@ -466,7 +466,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
 - [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent.
 - [ ] The page number is on a dial like Log reading's, which can be turned or typed. It rolls up from the bottom with haptics and rolls away the same way. With two pages in view, you choose the left or the right one.
-- [ ] Chosen text can be edited in its place: the page doesn't move as the keyboard comes.
+- [ ] The page's text can be edited in its place (F23 since 1.2).
 - [ ] A book that is neither owned nor borrowed asks first, and offers Mark as Owned.
 - [ ] The reading timer goes on while a page is scanned from Log reading.
 
@@ -517,6 +517,14 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] Log reading has a sound button, off until tapped. The first sound is a ticking timer, with a few others to choose from. The pick is kept for next time.
 - [ ] A sound plays only while the timer runs, follows the silent switch and plays along with the reader's own music. Sounds are bundled in the app and never downloaded.
+
+### F23. Scanned text as plain text (1.2)
+
+- [ ] A scanned page shows as flowing paragraphs, each on a new line, with no gaps between lines. Words split at a line's end are joined, and the page number and running title are left out. Verse keeps its lines, and pen notes that were read stay.
+- [ ] The whole page is one text: tap to type, and select with the phone's own handles and menu. Autocorrect is off.
+- [ ] A selected passage can be kept as a quote; one selected word can also be saved or looked up. Nothing is saved without a tap.
+- [ ] With two pages in view, each keeps its own edits.
+- [ ] A kept quote is edited in the same field.
 
 ### F25. Search for a book (1.2)
 

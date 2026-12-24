@@ -528,7 +528,9 @@ describe('the one button (1.1)', () => {
     expect(pride.owned).toBe(true);
     await useQuotes.getState().load();
     const kept = useQuotes.getState().quotes.filter(q => q.bookId === pride.id);
-    expect(kept.map(q => q.page).sort()).toEqual([3, null]);
+    expect(kept.map(q => q.page).sort()).toEqual([3, 4, null]);
+    // One runs over two paragraphs, as a scanned passage can (1.2).
+    expect(kept.find(q => q.page === 4)!.text.split('\n')).toHaveLength(2);
     expect(book('Frankenstein')).toMatchObject({
       totalPages: 0,
       owned: true,

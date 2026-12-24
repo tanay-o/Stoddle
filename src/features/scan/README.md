@@ -19,8 +19,9 @@ circle (any circle you run, by `useCircle.invite(peer, circleId)`); a circle's c
 
 **Scan a page** (1.1): `ScanPage.tsx`, mounted once in `MainTabs` over Log reading and the dial, and
 opened with `usePageScanner.tsx`, which asks first for a book that is neither owned nor borrowed
-(`stores/pageScan.ts` holds the request). `PageText.tsx` has the lines and words with their Edit
-button, and `PageDial.tsx` the dial, with the ring and the roll from `log/DiscRing.tsx`. The photo
+(`stores/pageScan.ts` holds the request). `domain/paragraphs.ts` cleans the printed
+lines up into paragraphs. `PageText.tsx` is the one field they show in (1.2), with the row over the
+keyboard for what is selected; a kept quote's editor uses the field too. `PageDial.tsx` has the dial, with the ring and the roll from `log/DiscRing.tsx`. The photo
 goes to the path from `native/pageText.ts`, which deletes it once read; a result that comes after
 closing is dropped. Back in its bar leaves it. Simulators have no camera: development builds offer **Sample page**
 (`domain/samplePage.ts`).

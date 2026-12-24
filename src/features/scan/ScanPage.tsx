@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Scanning a page (1.1, F12; user's design 2026-12-20). One photo, read on the phone and deleted at
- * once, gives the page's number on a dial, its lines to tap for a quote, and its words. Nothing is
- * kept without a tap. It opens over whatever asked (`stores/pageScan`), Log reading included, whose
+ * once, gives the page's number on a dial and its text as paragraphs, to correct and to keep a quote
+ * or a word from (1.2, F23). Nothing is kept without a tap. It opens over whatever asked (`stores/pageScan`), Log reading included, whose
  * timer goes on. Closing it, or putting the app away while it reads, drops what comes late.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   AppState,
@@ -31,13 +31,9 @@ import {
   inReadingOrder,
   pageNumberOf,
   pagesOf,
-  printedWords,
-  quoteOf,
   readable,
-  runAt,
-  withWord,
-  wordsOf,
 } from '../../domain/pageText';
+import { paragraphsOf } from '../../domain/paragraphs';
 import { SAMPLE_PAGE } from '../../domain/samplePage';
 import { photoPath, readPage } from '../../native/pageText';
 import type { ReadPages } from '../../native/pageText';
@@ -56,7 +52,15 @@ import { keepWord } from '../log/keepWord';
 import { quoteErrorText } from '../log/QuotesSection';
 import { lookUp, wordErrorText } from '../log/WordsSection';
 import { KEYBOARD_BAR, PageDial } from './PageDial';
-import { PageLines, PageWords } from './PageText';
+import {
+  NO_RANGE,
+  PageText,
+  PickedActions,
+  TEXT_BAR,
+  TextBar,
+  picked,
+} from './PageText';
+import type { PageField, TextRange } from './PageText';
 import { CameraAccess, ScanCamera } from './ScanCamera';
 
 /** The camera starts once the page has faded in, and Log reading's disc has rolled away. */
@@ -69,7 +73,7 @@ const LONGEST_BOOK = 4000;
 const PAGE_SHAPE = 0.68;
 
 interface FoundPage {
-  lines: string[];
+  text: string;
   number: number | null;
 }
 type Step =
@@ -79,13 +83,8 @@ type Step =
   | { kind: 'reading' }
   | { kind: 'failed'; text: string }
   | { kind: 'found'; pages: FoundPage[] };
-type Editing =
-  | { what: 'lines'; from: number; to: number; focus: number; draft: string[] }
-  | { what: 'word'; draft: string }
-  | { what: 'number'; draft: string };
-type Mode = 'quote' | 'word';
 
-const NOTHING: ReadonlySet<number> = new Set();
+const HOW = 'Tap the text to edit it. Hold a word to select.';
 
 export function ScanPageHost() {
   const open = usePageScan(state => state.open);
@@ -103,11 +102,12 @@ function ScanPage({ request }: { request: PageScanRequest }) {
   const [step, setStep] = useState<Step>({ kind: 'looking' });
   const [running, setRunning] = useState(false);
   const [side, setSide] = useState(0);
-  const [mode, setMode] = useState<Mode>(request.mode ?? 'quote');
-  const [chosen, setChosen] = useState(NOTHING);
-  const [tapped, setTapped] = useState(0);
-  const [word, setWord] = useState<number | null>(null);
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [range, setRange] = useState<TextRange>(NO_RANGE);
+  /** The cursor is in the text. */
+  const [writing, setWriting] = useState(false);
+  const field = useRef<PageField>(null);
+  /** The page number as typed so far, while it is. */
+  const [typing, setTyping] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -148,16 +148,14 @@ function ScanPage({ request }: { request: PageScanRequest }) {
 
   const pages = step.kind === 'found' ? step.pages : null;
   const page = pages?.[side];
-  const lines = useMemo(() => page?.lines ?? [], [page]);
-  const words = useMemo(() => printedWords(lines), [lines]);
-  const run = runAt(chosen, tapped);
+  const { quote, word } = picked(page?.text ?? '', range);
   const waits = Math.min(max, Math.max(1, total ? 1 : request.page));
 
   /** Leaves once the dial, if it is up, has rolled away. */
   function leave(then: () => void = () => {}) {
     if (leaving) return;
     turn.current++;
-    setEditing(null);
+    setTyping(null);
     Keyboard.dismiss();
     after.current = () => {
       usePageScan.getState().close();
@@ -182,12 +180,12 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       return;
     }
     setSide(read.aimed);
-    choose(NOTHING, null);
+    setRange(NO_RANGE);
     setError(null);
     setStep({
       kind: 'found',
       pages: read.pages.map(found => ({
-        lines: found.map(l => l.text),
+        text: paragraphsOf(found),
         number: pageNumberOf(found, total ? 0 : totalPages),
       })),
     });
@@ -221,12 +219,6 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     }
   }
 
-  function choose(lineSet: ReadonlySet<number>, wordAt: number | null) {
-    setChosen(lineSet);
-    setWord(wordAt);
-    setError(null);
-  }
-
   function update(change: Partial<FoundPage>) {
     setStep(now =>
       now.kind === 'found'
@@ -240,39 +232,14 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     );
   }
 
-  /** Done, Enter or the keyboard closing keeps what was typed; only Cancel doesn't. */
+  /** Done, Enter or the keyboard closing keeps the number typed; only Cancel doesn't. */
   function finish(keep: boolean) {
-    if (!editing) return;
-    setEditing(null);
+    // Also when Android's Back closed the keyboard, which leaves the cursor in the field.
     Keyboard.dismiss();
-    if (!keep) return;
-    if (editing.what === 'number') {
-      const value = Number(editing.draft);
-      if (value > 0) update({ number: Math.min(max, value) });
-    } else if (editing.what === 'word') {
-      const target = word === null ? undefined : words[word];
-      if (target) update({ lines: withWord(lines, target, editing.draft) });
-    } else {
-      const typed = editing.draft.map(l => l.trim());
-      const kept = typed.filter(l => l !== '');
-      if (kept.length === 0) return;
-      const gone = typed.length - kept.length;
-      update({
-        lines: [
-          ...lines.slice(0, editing.from),
-          ...kept,
-          ...lines.slice(editing.to + 1),
-        ],
-      });
-      setChosen(
-        new Set(
-          [...chosen]
-            .filter(i => i <= editing.to - gone || i > editing.to)
-            .map(i => (i > editing.to ? i - gone : i)),
-        ),
-      );
-      setTapped(editing.from);
-    }
+    if (typing === null) return;
+    setTyping(null);
+    const value = Number(typing);
+    if (keep && value > 0) update({ number: Math.min(max, value) });
   }
   const finishNow = useRef(finish);
   finishNow.current = finish;
@@ -293,12 +260,6 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     return () => sub.remove();
   }, []);
 
-  function edit(next: Editing) {
-    haptics.choose();
-    setSaid(null);
-    setEditing(next);
-  }
-
   /** One save at a time, so a second tap never keeps it twice. */
   async function save(work: () => Promise<string | null>, kept: string) {
     if (saving.current) return;
@@ -309,8 +270,10 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       if (problem) return;
       haptics.logged();
       setSaid(kept);
-      setChosen(NOTHING);
-      setWord(null);
+      // Only the cursor is left, so the same words aren't kept twice.
+      const end = Math.max(range.start, range.end);
+      field.current?.setSelection?.(end, end);
+      setRange({ start: end, end });
     } catch (e) {
       console.warn('[pageScan]', e);
       setError('Unable to save it. Try again.');
@@ -325,25 +288,23 @@ function ScanPage({ request }: { request: PageScanRequest }) {
         .getState()
         .add(
           request.bookId,
-          { text: quoteOf(lines, chosen), page: page?.number ?? null },
+          { text: quote, page: page?.number ?? null },
           totalPages,
         );
       return problem ? quoteErrorText(problem, totalPages) : null;
     }, 'Quote kept');
 
-  const picked =
-    word === null ? null : wordsOf(words[word]?.text ?? '')[0] ?? null;
   const keepPicked = (thenLookUp: boolean) =>
     save(async () => {
-      if (!picked) return 'That isn’t a word.';
+      if (!word) return 'That isn’t a word.';
       const problem = await keepWord(
         request.bookId,
-        picked,
+        word,
         page?.number ?? null,
         totalPages,
       );
       if (problem) return wordErrorText(problem, totalPages);
-      if (thenLookUp) await lookUp(picked).catch(() => {});
+      if (thenLookUp) await lookUp(word).catch(() => {});
       return null;
     }, 'Word kept');
 
@@ -415,7 +376,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
             style={styles.flex}
             contentContainerStyle={styles.found}
             keyboardShouldPersistTaps="always"
-            bottomOffset={KEYBOARD_BAR + spacing.md}
+            bottomOffset={TEXT_BAR + spacing.md}
           >
             {step.pages.length > 1 ? (
               <SegmentedControl
@@ -425,9 +386,13 @@ function ScanPage({ request }: { request: PageScanRequest }) {
                 ]}
                 value={String(side)}
                 onChange={next => {
-                  if (editing) return;
+                  if (typing !== null) return;
+                  // The other page's field takes this one's place, cursor and all.
+                  Keyboard.dismiss();
+                  setWriting(false);
                   setSide(Number(next));
-                  choose(NOTHING, null);
+                  setRange(NO_RANGE);
+                  setError(null);
                 }}
               />
             ) : null}
@@ -441,88 +406,30 @@ function ScanPage({ request }: { request: PageScanRequest }) {
                 </Text>
               </View>
             ) : (
-              <>
-                <SegmentedControl
-                  options={[
-                    { value: 'quote', label: 'Quote' },
-                    { value: 'word', label: 'Words' },
-                  ]}
-                  value={mode}
-                  onChange={next => {
-                    if (editing) return;
-                    setMode(next);
-                    choose(NOTHING, null);
-                  }}
-                />
-                {mode === 'quote' ? (
-                  <PageLines
-                    key={side}
-                    lines={lines}
-                    chosen={chosen}
-                    run={
-                      editing?.what === 'lines'
-                        ? [editing.from, editing.to]
-                        : run
-                    }
-                    editing={editing?.what === 'lines' ? editing : null}
-                    onTap={i => {
-                      haptics.tick();
-                      const next = new Set(chosen);
-                      if (next.has(i)) next.delete(i);
-                      else next.add(i);
-                      setSaid(null);
-                      choose(next, null);
-                      // Untapped, Edit moves to the last line still chosen.
-                      setTapped(next.has(i) ? i : Math.max(-1, ...next));
-                    }}
-                    onEdit={() => {
-                      if (!run) return;
-                      const [from, to] = run;
-                      edit({
-                        what: 'lines',
-                        from,
-                        to,
-                        focus: tapped,
-                        draft: lines.slice(from, to + 1),
-                      });
-                    }}
-                    onChangeLine={(i, text) =>
-                      setEditing(now =>
-                        now?.what === 'lines'
-                          ? {
-                              ...now,
-                              draft: now.draft.map((l, at) =>
-                                at === i ? text : l,
-                              ),
-                            }
-                          : now,
-                      )
-                    }
-                    onSubmit={() => finish(true)}
-                  />
-                ) : (
-                  <PageWords
-                    key={side}
-                    words={words}
-                    chosen={word}
-                    editing={editing?.what === 'word' ? editing.draft : null}
-                    onTap={i => {
-                      haptics.tick();
-                      setSaid(null);
-                      choose(NOTHING, i);
-                    }}
-                    onEdit={() =>
-                      word !== null &&
-                      edit({ what: 'word', draft: words[word]?.text ?? '' })
-                    }
-                    onChangeText={draft => setEditing({ what: 'word', draft })}
-                    onSubmit={() => finish(true)}
-                  />
-                )}
-              </>
+              <PageText
+                key={side}
+                ref={field}
+                value={page?.text ?? ''}
+                onChangeText={text => {
+                  setError(null);
+                  update({ text });
+                }}
+                onSelect={next => {
+                  setRange(next);
+                  if (next.start !== next.end) {
+                    setSaid(null);
+                    setError(null);
+                  }
+                }}
+                onFocus={() => setWriting(true)}
+                onBlur={() => {
+                  setWriting(false);
+                  setRange(NO_RANGE);
+                }}
+              />
             )}
           </KeyboardAwareScrollView>
-          {error ? (
+          {error && !writing ? (
             <Text style={styles.error} accessibilityLiveRegion="polite">
               {error}
             </Text>
@@ -535,29 +442,25 @@ function ScanPage({ request }: { request: PageScanRequest }) {
             max={max}
             unit={total ? 'pages' : totalPages > 0 ? `of ${totalPages}` : null}
             typing={
-              editing?.what === 'number'
-                ? {
-                    text: editing.draft,
+              typing === null
+                ? null
+                : {
+                    text: typing,
                     onChangeText: text =>
-                      setEditing({
-                        what: 'number',
-                        draft: text.replace(/[^0-9]/g, ''),
-                      }),
+                      setTyping(text.replace(/[^0-9]/g, '')),
                     onSubmit: () => finish(true),
                   }
-                : null
             }
-            sinks={editing !== null && editing.what !== 'number'}
+            sinks={writing}
             onChange={value => {
               setError(null);
               update({ number: value });
             }}
-            onType={() =>
-              edit({
-                what: 'number',
-                draft: number === null ? '' : String(number),
-              })
-            }
+            onType={() => {
+              haptics.choose();
+              setSaid(null);
+              setTyping(number === null ? '' : String(number));
+            }}
           >
             {total ? (
               <>
@@ -576,55 +479,49 @@ function ScanPage({ request }: { request: PageScanRequest }) {
               <Half>
                 <Button title={said} disabled onPress={() => {}} />
               </Half>
-            ) : mode === 'quote' ? (
-              <Half>
-                <Button
-                  title={
-                    chosen.size === 0
-                      ? 'Tap the lines to keep'
-                      : `Keep Quote · ${chosen.size} ${
-                          chosen.size === 1 ? 'line' : 'lines'
-                        }`
-                  }
-                  disabled={chosen.size === 0}
-                  onPress={keepQuote}
-                />
-              </Half>
-            ) : word === null ? (
-              <Half>
-                <Button title="Tap a word" disabled onPress={() => {}} />
-              </Half>
+            ) : quote === '' ? (
+              <Text style={styles.how}>{HOW}</Text>
             ) : (
-              <>
-                <Half>
-                  <Button
-                    title="Save Word"
-                    variant="plain"
-                    onPress={() => keepPicked(false)}
-                  />
-                </Half>
-                <Half>
-                  <Button title="Look Up" onPress={() => keepPicked(true)} />
-                </Half>
-              </>
+              // For a keyboard that isn't on the screen: the row over it doesn't show.
+              <PickedActions
+                word={word}
+                onQuote={keepQuote}
+                onWord={keepPicked}
+              />
             )}
           </PageDial>
-          {editing ? (
+          {typing !== null ? (
             <KeyboardStickyView
               style={styles.sticky}
               offset={{ closed: KEYBOARD_BAR, opened: 0 }}
             >
               <View style={styles.keyboardBar}>
                 <BarButton label="Cancel" onPress={() => finish(false)} />
-                <Text style={styles.small}>
-                  {editing.what === 'number'
-                    ? 'Page'
-                    : editing.what === 'word'
-                    ? 'Edit word'
-                    : 'Edit text'}
-                </Text>
+                <Text style={styles.small}>Page</Text>
                 <BarButton label="Done" strong onPress={() => finish(true)} />
               </View>
+            </KeyboardStickyView>
+          ) : writing ? (
+            <KeyboardStickyView
+              style={styles.sticky}
+              offset={{ closed: TEXT_BAR, opened: 0 }}
+            >
+              <TextBar
+                says={
+                  error ??
+                  said ??
+                  (quote === '' ? 'Select words to keep them' : null)
+                }
+                wrong={error !== null}
+                onHide={() => finish(true)}
+              >
+                <PickedActions
+                  word={word}
+                  compact
+                  onQuote={keepQuote}
+                  onWord={keepPicked}
+                />
+              </TextBar>
             </KeyboardStickyView>
           ) : null}
         </>
@@ -891,6 +788,12 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   headline: { ...type.headline, color: colors.ink },
   small: { ...type.footnote, color: colors.faded },
   centred: { textAlign: 'center' },
+  how: {
+    ...type.subhead,
+    color: colors.faded,
+    flex: 1,
+    textAlign: 'center',
+  },
   pair: { flexDirection: 'row', gap: spacing.sm },
   /** A ring round the button, as on a camera. */
   shutter: {
