@@ -236,7 +236,27 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - [ ] You can scribble on the notes.
 - [ ] Bookmarks and similar things that stick out of the pages and can be placed anywhere.
 - Proposed, not agreed: the empty page at the end opens Add Page.
-- Open: do the reader's own saved quotes, words and thoughts appear inside by themselves, or only those picked? Does scribbling cover every page inside, or only the reader's own? What is there besides bookmarks (sticky notes, tabs), do they show on the closed 3D book, and do they go along when it is lent?
+- Answered on 2026-12-25: only the quotes and words the reader picks go inside, and tabs show on the closed book (next entry).
+- Open: are thoughts picked the same way? Does scribbling cover every page inside, or only the reader's own? What is there besides bookmarks (sticky notes, tabs), and do they go along when it is lent?
+
+**The 3D book, from Shelf and back, and Your copy** (user, 2026-12-25, for a future build; on top of `feat/book-pages`). The user answered the questions below. Nothing is designed or built: pictures of the turned book with tabs, Shelf, Your copy and its Edit page come first, then a yes.
+- Decided by the user:
+  - [ ] **One move from Shelf:** the book lifts off facing you, as it sits there, turns as it flies and lands with its spine showing. With no photo of the spine, it turns to the drawn one.
+  - [ ] **Back to Shelf:** from whatever angle it was left at, it turns softly to face you and settles into its place.
+  - [ ] **Page tabs** show on the closed 3D book and in flight, and stay visible on Shelf.
+  - [ ] **No hollow parts** at any angle, or while the book opens and closes.
+  - [ ] **Your copy:** the front, spine and back photos move under **Edit** at the very top. The page shows how many quotes, words and pages the book holds, counting everything saved for it.
+  - [ ] **Picking:** a tap on Quotes or Words opens the list, to pick which go in as pages. They never go in by themselves.
+  - [ ] **Photo of a page** is its own choice in Add a page, for a real page with a doodle on it, beside Scan the text and Blank page.
+- Found: the page block in `src/domain/book3d.ts` (`layPages`) is only a ring of edges, and a worn cover bends away from it, so you see through the gap from the page side (seen at a turn of -60°). The flight in `BookScreen.tsx` moves a flat cover, and `Book3D` replaces it only after it lands.
+- Proposed, not agreed:
+  - The same 3D drawing makes the whole flight, prepared while the book is in the middle of Shelf; the flat cover flies if it isn't ready. The other ways: keep the flat flight and turn sooner (the swap still shows), or draw all of Shelf in 3D (may scroll slowly, above all on Android).
+  - A solid page block, kept against the cover, with a test over every angle, condition, thickness and step of opening.
+  - A tab sits at the depth of its page. Tabs show on Shelf only while the book wears its own copy's cover.
+  - What borrowers left is counted too. A tap on Pages opens the book at the first page the reader added.
+  - Taking a quote or word out of the book never deletes it. The picks need a migration, and go in exports and restores.
+  - Reduce Motion: the book fades in already turned.
+- Order: pictures and a yes; the solid book; tabs on the closed book and Shelf; the flight both ways; Your copy, Edit and the counts; picking, and Photo of a page; the demo, the docs and checks on both phones.
 
 **The book's Edit menu and Edit book**
 - [ ] The Edit menu (Log reading, Change page, Mark as finished, Edit book and so on) becomes concise and small. Its choices are too spaced out now.
