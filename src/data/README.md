@@ -15,6 +15,9 @@ as its first argument; stores pass `services().db`.
   everything that belongs to a book (add new per-book tables there too).
   `mergeBooks` (1.1) moves every row of one copy to another: a new table with a library `book_id`
   must be added to it and to `deleteBook` (a test fails until it is).
+- `bookCopies.ts` (1.2): your copy of an owned book (`book_copies`). `setOwned` and `putCover` call
+  `noteCopyFront`, so the copy's cover is written down before another goes on. Read one at a time: rows
+  hold pictures.
 - `lists.ts`: your own lists (`lists`, `list_books`).
 - `messages.ts`: circle chat rows and SDK delivery statuses (`outbound_ids`).
 - `direct.ts`: direct messages (rows of `messages` with `peer` set and an empty `room_id`),
@@ -34,7 +37,7 @@ as its first argument; stores pass `services().db`.
   picture the phone already holds (2026-12-15), and `library.nextCover` is the one that goes on
   when the reader removes a cover (2026-12-16).
 - `bookLookup.ts`: **the only module allowed to reach the internet**, and only to Open Library, as
-  the Internet setting allows (see `CLAUDE.md`). `coverFor` finds a cover for a book that has
+  the Internet setting allows (see `CLAUDE.md`). `searchPage` and `description` serve Search (1.2). `coverFor` finds a cover for a book that has
   none (2026-12-04): by its ISBN from the covers server first (`coverByIsbn`, 2026-12-15), which
   answers even while the API server is down, then by search, then every edition's cover. A cover
   image may take 30 s and is asked for again twice; one that fails throws, and only a cover Open

@@ -10,7 +10,6 @@ import { insertBook, listBooks, listCovers } from '../../src/data/library';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 import { AddBookScreen } from '../../src/features/log/AddBookScreen';
-import { SEARCH_CONSENT } from '../../src/features/lookupConsent';
 import { useAppearance } from '../../src/stores/appearance';
 import { useLibrary } from '../../src/stores/library';
 
@@ -31,7 +30,6 @@ let lookup: {
   search: jest.Mock;
   cover: jest.Mock;
 };
-let alert: jest.SpyInstance;
 
 async function renderAdd(params?: object) {
   await render(
@@ -49,20 +47,6 @@ async function renderAdd(params?: object) {
   );
 }
 
-/** Presses the named button of the Alert the screen just showed. */
-async function answer(button: string) {
-  const buttons = alert.mock.calls.at(-1)[2] as {
-    text: string;
-    onPress?: () => void;
-  }[];
-  await act(async () => buttons.find(b => b.text === button)?.onPress?.());
-}
-
-async function typeTitleAndFind() {
-  await act(() => fireEvent.changeText(screen.getByLabelText('Title'), 'dune'));
-  await press('Look online');
-}
-
 /** Presses without waiting for the handler, which may be waiting on an Alert. */
 async function press(text: string) {
   await act(async () => {
@@ -72,7 +56,7 @@ async function press(text: string) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   useAppearance.setState({ internet: 'ask', setInternet });
   useLibrary.setState({ addBook, fetchDetails });
   lookup = {
@@ -92,37 +76,56 @@ beforeEach(() => {
   setBookLookup(lookup as unknown as BookLookup);
 });
 
-test('Find online asks first and sends nothing until you agree', async () => {
+test('Find online opens Search with what was typed, and sends nothing itself', async () => {
   await renderAdd();
-  await typeTitleAndFind();
-  expect(alert.mock.calls[0][1]).toBe(SEARCH_CONSENT.message);
-  expect(alert.mock.calls[0][0]).toBe(SEARCH_CONSENT.title);
-  expect(lookup.search).not.toHaveBeenCalled();
-  await answer("Don't allow");
+  await act(() => fireEvent.changeText(screen.getByLabelText('Title'), 'dune '));
+  await act(() =>
+    fireEvent.changeText(screen.getByLabelText('Author'), 'Herbert'),
+  );
+  await press('Look online');
+  expect(navigate).toHaveBeenCalledWith('Search', { query: 'dune Herbert' });
+  expect(lookup.online).not.toHaveBeenCalled();
   expect(lookup.search).not.toHaveBeenCalled();
 });
 
-test('picking a result fills the book and its cover, and adds it without an ISBN', async () => {
-  await renderAdd();
-  await typeTitleAndFind();
-  await answer('Allow once');
-  expect(lookup.search).toHaveBeenCalledWith('dune', '');
+test('a book from Search without its pages keeps its shelf, cover and Open Library ID', async () => {
+  await renderAdd({
+    title: 'Dune',
+    author: 'Frank Herbert',
+    cover: COVER,
+    olWork: 'OL893414W',
+    status: 'next',
+    lookedUp: true,
+  });
   await act(() =>
-    fireEvent.press(screen.getByText('Dune · Frank Herbert · 604 pages')),
+    fireEvent.changeText(screen.getByLabelText('Total pages'), '604'),
   );
-  expect(lookup.cover).toHaveBeenCalledWith(7);
-  expect(screen.getByLabelText('Title').props.value).toBe('Dune');
-  expect(screen.getByLabelText('Author').props.value).toBe('Frank Herbert');
-  expect(screen.getByLabelText('Total pages').props.value).toBe('604');
   await act(() => fireEvent.press(screen.getByText('Add to my shelf')));
   expect(addBook).toHaveBeenCalledWith({
     title: 'Dune',
     author: 'Frank Herbert',
     totalPages: 604,
     cover: COVER,
+    olWork: 'OL893414W',
+    status: 'next',
   });
-  // The pick was the lookup you agreed to: its details and editions come with it.
   expect(fetchDetails).toHaveBeenCalledWith('b1');
+});
+
+test('another title typed over it is another book: the ID is left out', async () => {
+  await renderAdd({
+    title: 'Dune',
+    author: 'Frank Herbert',
+    totalPages: 604,
+    olWork: 'OL893414W',
+  });
+  await act(() => fireEvent.changeText(screen.getByLabelText('Title'), 'Emma'));
+  await act(() => fireEvent.press(screen.getByText('Add to my shelf')));
+  expect(addBook).toHaveBeenCalledWith({
+    title: 'Emma',
+    author: 'Frank Herbert',
+    totalPages: 604,
+  });
 });
 
 test('a scanned book filled in from Open Library fetches its details and editions once added', async () => {
@@ -162,30 +165,6 @@ test('a book typed in by hand sends nothing once added', async () => {
   expect(addBook).toHaveBeenCalled();
   expect(fetchDetails).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();
-});
-
-test('Always Allow searches and stops asking', async () => {
-  await renderAdd();
-  await typeTitleAndFind();
-  await answer('Always allow');
-  expect(setInternet).toHaveBeenCalledWith('always');
-  expect(lookup.search).toHaveBeenCalled();
-});
-
-test('with lookups always allowed it searches without asking; offline it says so', async () => {
-  useAppearance.setState({ internet: 'always' });
-  await renderAdd();
-  await typeTitleAndFind();
-  expect(alert).not.toHaveBeenCalled();
-  expect(lookup.search).toHaveBeenCalled();
-
-  lookup.online.mockResolvedValue(false);
-  lookup.search.mockClear();
-  await press('Look online');
-  expect(lookup.search).not.toHaveBeenCalled();
-  expect(
-    screen.getByText("You're offline. You can fill in the details yourself."),
-  ).toBeTruthy();
 });
 
 test('Find online is not offered with lookups off, or for a scanned book', async () => {

@@ -114,6 +114,7 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
     'Go to Messages',
     'Go to Me',
     'Notifications',
+    'Search',
     'Scan a book',
     'Add a book',
   ]);

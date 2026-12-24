@@ -72,6 +72,24 @@ test('a changed quote is saved, and a bad page says why', async () => {
   expect(screen.queryByLabelText('Quote')).toBeNull();
 });
 
+test('a quote of two paragraphs is edited as one text, as on a scanned page', async () => {
+  const two = { ...quote, text: 'One paragraph.\nAnother.' };
+  useQuotes.setState({ quotes: [two] });
+  await show();
+  await act(() => fireEvent.press(screen.getByText(lines[0]!.title)));
+  const field = screen.getByLabelText('Quote');
+  expect(field.props).toMatchObject({
+    value: two.text,
+    multiline: true,
+    autoCorrect: false,
+    spellCheck: false,
+  });
+  const text = 'One paragraph.\nAnother one.';
+  await act(() => fireEvent.changeText(field, text));
+  await act(async () => fireEvent.press(screen.getByText('Save')));
+  expect(edit).toHaveBeenCalledWith('q1', { text, page: 14 }, 300);
+});
+
 test('a deleted quote can be put back', async () => {
   await show();
   await act(() => fireEvent.press(screen.getByText(lines[0]!.title)));

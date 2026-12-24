@@ -20,6 +20,7 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
     dependencyProvider = RCTAppDependencyProvider()
     reactNativeFactory = RCTReactNativeFactory(delegate: self)
     window = UIWindow(windowScene: windowScene)
+    (UIApplication.shared.delegate as? AppDelegate)?.window = window
     // The launch screen's paper (light or dark), so nothing else shows before React's first frame.
     window?.backgroundColor = UIColor(named: "LaunchPaper")
     

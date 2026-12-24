@@ -25,8 +25,11 @@ import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { upsertLoan } from '../data/loans';
 import { insertOutbound } from '../data/messages';
 import { lapsesAt } from '../domain/friends';
+import { getCopy, setCopyStory } from '../data/bookCopies';
 import { bookLookup } from '../data/bookLookup';
 import {
+  DEMO_COPY,
+  DEMO_OTHER_COVER,
   DEMO_DOUBLE,
   DEMO_DRAFT_MINUTES,
   DEMO_DRAFT_THOUGHT,
@@ -66,6 +69,7 @@ import { useNoticeState } from './notices';
 import { askToNotify } from './notifyPermission';
 import { useProfiles } from './profiles';
 import { useBloom, withoutEarning } from './bloom';
+import { useBookCopies, wearCover } from './bookCopies';
 import { useEditionCovers } from './editionCovers';
 import { useUnlocks } from './unlocks';
 import { useEvents } from './events';
@@ -207,7 +211,7 @@ export async function demoAdded(): Promise<boolean> {
 /** How much of the bar the covers of the demo's own books take. */
 const COVER_STEPS = 10;
 /** The words, loans, messages and so on that `makeDemo` adds after the books. */
-const PART_STEPS = 11;
+const PART_STEPS = 12;
 
 /**
  * Makes the demo through the same store calls the screens use, so everything is real: circles
@@ -384,6 +388,7 @@ async function makeDemo(now: number, lookups: boolean): Promise<void> {
     makeDemoStats,
     makeDemoDouble,
     makeDemoScans,
+    (_now: number, demo: DemoMade) => makeDemoCopies(demo, lookups),
   ]) {
     await part(now, made);
     step();
@@ -481,6 +486,37 @@ async function makeDemoScans(_now: number, made: DemoMade): Promise<void> {
     binding: unknown.binding,
   });
   if (!edited.ok) throw new Error(edited.errors.join(', '));
+}
+
+/**
+ * Your copy (1.2, F27): Pride and Prejudice says where it came from and is well read. With
+ * lookups on, Project Hail Mary wears another edition's cover over its copy's own, so the round
+ * copy button shows.
+ */
+async function makeDemoCopies(made: DemoMade, lookups: boolean): Promise<void> {
+  const worn = demoBook(made, DEMO_COPY.title);
+  if (worn)
+    await useBookCopies.getState().setStory(worn.id, {
+      cameFrom: DEMO_COPY.cameFrom,
+      condition: DEMO_COPY.condition,
+    });
+  const other = demoBook(made, DEMO_OTHER_COVER);
+  if (!other || !lookups) return;
+  const own = useLibrary.getState().covers[other.id];
+  const editions = useUnlocks.getState().editions[other.id] ?? [];
+  if (!own) return;
+  // The few after the first, which is often the cover it already has.
+  for (const { coverId } of [
+    ...editions.slice(1, 4),
+    ...editions.slice(0, 1),
+  ]) {
+    const image = await bookLookup()
+      .cover(coverId)
+      .catch(() => null);
+    if (!image || image === own) continue;
+    await wearCover(other.id, image);
+    return;
+  }
 }
 
 /** A circle reading the demo's own Project Hail Mary, which stays on the shelf once. */
@@ -981,7 +1017,16 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
     'SELECT 1 FROM bloom_ledger WHERE key GLOB ? AND amount < 0 LIMIT 1',
     [`unlock:${id}:*`],
   );
+  // A side photographed or a note of the reader's own makes the copy theirs (1.2).
+  const copy = await getCopy(db, id);
+  const ownCopy =
+    copy !== null &&
+    (copy.frontSource === 'photo' ||
+      copy.spine !== null ||
+      copy.back !== null ||
+      (copy.cameFrom !== null && copy.cameFrom !== DEMO_COPY.cameFrom));
   const elsewhere =
+    ownCopy ||
     state.links.some(l => l.bookId === id) ||
     onOwnList ||
     quotes.some(q => !isDemoQuote(q)) ||
@@ -1008,6 +1053,8 @@ async function removeDemoBook(id: string, made: DemoMade): Promise<void> {
   for (const word of words) if (isDemoWord(word)) await deleteWord(db, word.id);
   for (const quote of quotes)
     if (isDemoQuote(quote)) await deleteQuote(db, quote.id);
+  if (copy?.cameFrom === DEMO_COPY.cameFrom)
+    await setCopyStory(db, id, { cameFrom: null, condition: null }, Date.now());
   // The made-up finish, when the reader has since started the book again.
   for (const read of reads)
     if (

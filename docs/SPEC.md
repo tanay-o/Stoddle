@@ -326,6 +326,10 @@ CREATE TABLE circle_shared (room_id TEXT NOT NULL, by_address TEXT NOT NULL, ite
 -- 0.11.0: books you own (migration 016): scanned books start owned; never replicated, except that
 -- lending (migration 021, 2026-12-02) sends a friend the lent copy's details.
 ALTER TABLE books ADD COLUMN owned INTEGER NOT NULL DEFAULT 0;
+-- 1.2: your copy of a book you own (migration 033), apart from the cover the book wears. `front_source`
+-- is 'guess' or 'photo'; pictures are data: URIs. Only `front` leaves the phone, when the book is lent.
+CREATE TABLE book_copies (book_id TEXT PRIMARY KEY, front TEXT, front_source TEXT NOT NULL DEFAULT 'guess',
+  spine TEXT, back TEXT, came_from TEXT, condition TEXT, updated_at INTEGER NOT NULL);
 -- 0.10.0: reader profiles and timed friends (migration 015). Never replicated directly.
 CREATE TABLE profiles (id TEXT PRIMARY KEY, label TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL,
   about TEXT NOT NULL DEFAULT '', picture TEXT NOT NULL DEFAULT 'initials', symbol TEXT, colour TEXT NOT NULL,
@@ -462,7 +466,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
 - [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent.
 - [ ] The page number is on a dial like Log reading's, which can be turned or typed. It rolls up from the bottom with haptics and rolls away the same way. With two pages in view, you choose the left or the right one.
-- [ ] Chosen text can be edited in its place: the page doesn't move as the keyboard comes.
+- [ ] The page's text can be edited in its place (F23 since 1.2).
 - [ ] A book that is neither owned nor borrowed asks first, and offers Mark as Owned.
 - [ ] The reading timer goes on while a page is scanned from Log reading.
 
@@ -507,11 +511,41 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] A soft shadow under Reading now's curved line, following the curve.
 - [ ] A little more shadow behind every book cover, the same on both platforms and in dark mode.
+- [ ] A circle's painting behind Reading now runs crisp to both sides of the screen and ends at the curved line.
 
 ### F21. Reading sounds (1.2)
 
 - [ ] Log reading has a sound button, off until tapped. The first sound is a ticking timer, with a few others to choose from. The pick is kept for next time.
 - [ ] A sound plays only while the timer runs, follows the silent switch and plays along with the reader's own music. Sounds are bundled in the app and never downloaded.
+
+### F23. Scanned text as plain text (1.2)
+
+- [ ] A scanned page shows as flowing paragraphs, each on a new line, with no gaps between lines. Words split at a line's end are joined, and the page number and running title are left out. Verse keeps its lines, and pen notes that were read stay.
+- [ ] The whole page is one text: tap to type, and select with the phone's own handles and menu. Autocorrect is off.
+- [ ] A selected passage can be kept as a quote; one selected word can also be saved or looked up. Nothing is saved without a tap.
+- [ ] With two pages in view, each keeps its own edits.
+- [ ] A kept quote is edited in the same field.
+
+### F25. Search for a book (1.2)
+
+- [ ] A Search gem on Shelf, and Find online in Add a book, open Search.
+- [ ] Your own shelf is searched as you type, by title, author or ISBN, and nothing is sent.
+- [ ] Tapping Search asks Open Library, as the Internet setting allows. Books come five at a time with their covers, and the next five load near the end of the list.
+- [ ] Typing an ISBN finds that book with that edition's cover.
+- [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description, where you choose a shelf and add it.
+- [ ] A failed page keeps the books already listed and offers Try again.
+
+### F27. Your copy (1.2)
+
+- [ ] A book you own keeps its copy's own cover, whichever cover it wears. The app guesses which one it is, and a photo corrects it.
+- [ ] With another cover on, a round button at the cover's corner shows your copy. A tap puts your copy's cover on the book everywhere, and the other cover is kept.
+- [ ] With your copy's cover on, a tap opens Your copy: photos of the front, spine and back, where it came from, and its condition.
+- [ ] Photographing a cover or a side shows a frame where it goes. The app finds the book's four corners in the photo when it can, the reader moves them with a close-up of each, and the picture is straightened to the book's own shape. A photographed spine sets the 3D book's thickness.
+- [ ] With your copy's cover on, the book is drawn in 3D. Its thickness comes from its page count and its wear from its condition. A drag turns it, and a tap on its pages opens it.
+- [ ] Inside are where it came from, then what earlier readers left, as pages that turn.
+- [ ] Giving a book back, the borrower chooses whether what they leave goes on to later readers, and whether with their name.
+- [ ] Lending sends the friend your copy's sides. What earlier readers left goes only if the owner turns it on.
+- [ ] Not Owned hides the copy and deletes nothing.
 
 ## Stats engine
 

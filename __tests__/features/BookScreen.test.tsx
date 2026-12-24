@@ -22,6 +22,7 @@ import {
 import { useAppearance } from '../../src/stores/appearance';
 import { useLibrary } from '../../src/stores/library';
 import { useBloom } from '../../src/stores/bloom';
+import { useBookCopies } from '../../src/stores/bookCopies';
 import { useUnlocks } from '../../src/stores/unlocks';
 import { useEditionCovers } from '../../src/stores/editionCovers';
 import { useLists } from '../../src/stores/lists';
@@ -139,9 +140,17 @@ async function choose(title: string, bookTitle = 'Book r1') {
   await act(() => new Promise<void>(done => setTimeout(done, 400)));
 }
 
-jest.mock('../../src/features/photoPicker', () => ({
-  choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
-  photoErrorCode: () => 'other',
+// The 3D copy's pictures are painted natively.
+jest.mock('../../src/ui/bookSkin', () => {
+  const image = { makeShaderOptions: () => ({}) };
+  return { makeSkin: () => ({ strip: image, inside: image, edges: image }) };
+});
+jest.mock('../../src/ui/bookPages', () => {
+  const paper = () => ({ makeShaderOptions: () => null });
+  return { paintPage: paper, paintBack: paper };
+});
+jest.mock('../../src/features/scan/openBookPhoto', () => ({
+  photographCover: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
 }));
 
 let editBook: jest.Mock;
@@ -180,7 +189,9 @@ test('no buttons float round the cover: a book you are reading keeps its choices
     fireEvent.press(screen.getByRole('button', { name: 'Edit Book r1' })),
   );
   // Log reading is both a gem and a choice in the menu.
-  expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(2);
+  expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(
+    2,
+  );
   for (const title of [
     'Mark as finished',
     'Edit book',
@@ -285,7 +296,9 @@ test('the menu of a finished book offers a re-read and its rating, not logging',
   expect(screen.getByRole('button', { name: 'Read it again' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Your rating' })).toBeTruthy();
   // Only the gem round the dial, which is there on every shelf (1.1): not in the menu.
-  expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(
+    1,
+  );
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' })),
   );
@@ -965,8 +978,10 @@ describe('the details gem', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Take a photo' })),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 0)));
-    const { choosePhoto } = require('../../src/features/photoPicker');
-    expect(choosePhoto).toHaveBeenCalledWith('camera', 'cover');
+    const {
+      photographCover,
+    } = require('../../src/features/scan/openBookPhoto');
+    expect(photographCover).toHaveBeenCalledWith('camera', expect.any(Number));
     expect(editBook).toHaveBeenCalledWith(
       'r1',
       expect.anything(),
@@ -1224,4 +1239,119 @@ test('the story of the book sits above its numbers (1.1)', async () => {
   expect(headers.indexOf("This book's story")).toBeLessThan(
     headers.indexOf('This book'),
   );
+});
+
+describe('your copy (1.2, F27)', () => {
+  const MINE = 'data:image/jpeg;base64,/9j/MINE';
+  const OTHER = 'data:image/jpeg;base64,/9j/OTHER';
+  const own = (front: string | null) => ({
+    bookId: 'r1',
+    front,
+    frontSource: 'guess' as const,
+    spine: null,
+    back: null,
+    cameFrom: null,
+    condition: null,
+    updatedAt: 1,
+  });
+  const show = (worn: string, owned = true) => {
+    useLibrary.setState({
+      books: [book('r1', { owned })],
+      covers: { r1: worn },
+    });
+    useBookCopies.setState({
+      copies: { r1: own(MINE) },
+      load: jest.fn(async () => {}),
+    });
+  };
+  const button = () =>
+    screen.queryByRole('button', { name: "Put on your copy's cover" });
+
+  test('with another cover on, the round button puts the copy’s cover on', async () => {
+    const keepWorn = jest.fn(async () => {});
+    useUnlocks.setState({ keepWorn });
+    show(OTHER);
+    await renderBook('r1');
+    await act(async () => {
+      fireEvent.press(button()!);
+    });
+    expect(keepWorn).toHaveBeenCalledWith('r1', OTHER);
+    expect(editBook).toHaveBeenCalledWith('r1', expect.anything(), MINE);
+  });
+
+  test('with its own cover on there is no button, and a tap opens your copy', async () => {
+    show(MINE);
+    await renderBook('r1');
+    expect(button()).toBeNull();
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Book r1, cover'), 'accessibilityTap');
+    });
+    expect(navigate).toHaveBeenCalledWith('Copy', { id: 'r1' });
+    expect(screen.queryByTestId('cover-display')).toBeNull();
+  });
+
+  test('it is drawn in 3D while it wears its own cover, and flat in any other', async () => {
+    show(MINE);
+    await renderBook('r1');
+    expect(screen.getByTestId('book-3d')).toBeTruthy();
+    await act(async () => show(OTHER));
+    expect(screen.queryByTestId('book-3d')).toBeNull();
+    expect(screen.getByLabelText('Book r1, cover')).toBeTruthy();
+  });
+
+  test('its pages open over the book view, and Back closes them', async () => {
+    show(MINE);
+    await renderBook('r1');
+    expect(
+      screen.getByText('Drag to turn it. Tap the pages to open it.'),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent(
+        screen.getByLabelText('Book r1, cover'),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'pages' } },
+      );
+    });
+    expect(await screen.findByTestId('inside-copy')).toBeTruthy();
+    expect(screen.getByText('Where it came from')).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalledWith('Copy', expect.anything());
+  });
+
+  test('a book not marked as owned has neither', async () => {
+    show(OTHER, false);
+    await renderBook('r1');
+    expect(button()).toBeNull();
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Book r1, cover'), 'accessibilityTap');
+    });
+    expect(navigate).not.toHaveBeenCalledWith('Copy', expect.anything());
+  });
+
+  test('in the carousel the button sits on another cover, not on the copy’s own', async () => {
+    show(OTHER);
+    useUnlocks.setState({
+      loaded: true,
+      editions: { r1: [{ editionKey: 'e1', coverId: 1, year: 1999 }] },
+      unlocks: [
+        {
+          bookId: 'r1',
+          coverId: null,
+          tier: null,
+          readNumber: 1,
+          unlockedAt: 1,
+          image: MINE,
+        },
+      ],
+    });
+    await renderBook('r1');
+    expect(button()).toBeTruthy();
+    await act(async () => {
+      fireEvent(
+        screen.getByLabelText('Editions of Book r1'),
+        'accessibilityAction',
+        { nativeEvent: { actionName: 'decrement' } },
+      );
+    });
+    expect(button()).toBeNull();
+  });
 });

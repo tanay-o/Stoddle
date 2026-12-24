@@ -8,14 +8,14 @@ import type { BookLookup } from '../../src/data/bookLookup';
 import type { LibraryBook } from '../../src/domain/library';
 import { EditBookScreen } from '../../src/features/log/EditBookScreen';
 import { useAppearance } from '../../src/stores/appearance';
+import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
 import { usePageScan } from '../../src/stores/pageScan';
 import { useUnlocks } from '../../src/stores/unlocks';
-import { choosePhoto } from '../../src/features/photoPicker';
+import { photographCover } from '../../src/features/scan/openBookPhoto';
 
-jest.mock('../../src/features/photoPicker', () => ({
-  choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
-  photoErrorCode: () => null,
+jest.mock('../../src/features/scan/openBookPhoto', () => ({
+  photographCover: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
 }));
 
 jest.mock('react-native-keyboard-controller', () => {
@@ -28,6 +28,7 @@ const NEW = 'data:image/jpeg;base64,/9j/NEW';
 const goBack = jest.fn();
 let editBook: jest.Mock;
 const setOwned = jest.fn(async () => {});
+const setSide = jest.fn(async () => {});
 const keepWorn = jest.fn(async () => {});
 let lookup: { online: jest.Mock; search: jest.Mock; cover: jest.Mock };
 
@@ -78,6 +79,7 @@ beforeEach(() => {
     setOwned,
   });
   useUnlocks.setState({ keepWorn });
+  useBookCopies.setState({ copies: {}, setSide });
   lookup = {
     online: jest.fn(async () => true),
     search: jest.fn(async () => [
@@ -288,7 +290,7 @@ test('opened from No Cover Found, Change Cover is already open', async () => {
 test('a photo from the camera wears on save, keeps the old cover, and marks the copy owned', async () => {
   await renderEdit();
   await changeCover('Take a photo');
-  expect(choosePhoto).toHaveBeenCalledWith('camera', 'cover');
+  expect(photographCover).toHaveBeenCalledWith('camera', expect.any(Number));
   await save();
   expect(keepWorn).toHaveBeenCalledWith('b1', OLD);
   expect(editBook).toHaveBeenLastCalledWith(
@@ -297,14 +299,21 @@ test('a photo from the camera wears on save, keeps the old cover, and marks the 
     'data:image/jpeg;base64,/9j/PHOTO',
   );
   expect(setOwned).toHaveBeenCalledWith('b1', true);
+  // It is your copy's front too (1.2).
+  expect(setSide).toHaveBeenCalledWith(
+    'b1',
+    'front',
+    'data:image/jpeg;base64,/9j/PHOTO',
+  );
 });
 
 test('a photo from the library does not mark the copy owned', async () => {
   await renderEdit();
   await changeCover('Choose a photo');
-  expect(choosePhoto).toHaveBeenCalledWith('library', 'cover');
+  expect(photographCover).toHaveBeenCalledWith('library', expect.any(Number));
   await save();
   expect(setOwned).not.toHaveBeenCalled();
+  expect(setSide).not.toHaveBeenCalled();
 });
 
 test('Find Online offers only results with a cover; the pick wears on save', async () => {

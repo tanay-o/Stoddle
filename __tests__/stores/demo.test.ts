@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { listBloom } from '../../src/data/bloom';
+import { getCopy, listCopies } from '../../src/data/bookCopies';
+import { bookLookup, setBookLookup } from '../../src/data/bookLookup';
+import type { BookLookup } from '../../src/data/bookLookup';
 import type { Db } from '../../src/data/schema';
 import { memberLogFromDoc } from '../../src/domain/memberDoc';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
 import type { FakeMeshService } from '../../src/mesh/FakeMeshService';
 import { attachCircles, useCircles } from '../../src/stores/circles';
+import { useAppearance } from '../../src/stores/appearance';
 import { useBloom } from '../../src/stores/bloom';
+import { useBookCopies } from '../../src/stores/bookCopies';
 import {
   addDemo,
   demoAdded,
@@ -18,7 +23,7 @@ import {
   readingPainting,
 } from '../../src/features/log/bookCircles';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
-import { demoLibrary } from '../../src/domain/demo';
+import { DEMO_COPY, demoLibrary } from '../../src/domain/demo';
 import { doubledBooks } from '../../src/domain/circleBooks';
 import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
@@ -42,13 +47,22 @@ import { useWords } from '../../src/stores/words';
 import { useDoubles } from '../../src/stores/doubles';
 import { useQuotes } from '../../src/stores/quotes';
 import { useCircle } from '../../src/stores/circle';
-import { useLibrary } from '../../src/stores/library';
+import { stopCoverRetries, useLibrary } from '../../src/stores/library';
 import { usePeople } from '../../src/stores/people';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 
 let db: Db;
 let me: FakeMeshService;
+
+const realLookup = bookLookup();
+const { internet } = useAppearance.getState();
+afterEach(() => {
+  // One test looks covers up: nothing of it, or of its retries, outlives it.
+  setBookLookup(realLookup);
+  useAppearance.setState({ internet });
+  stopCoverRetries();
+});
 
 beforeEach(async () => {
   db = await migratedMemoryDb();
@@ -514,7 +528,9 @@ describe('the one button (1.1)', () => {
     expect(pride.owned).toBe(true);
     await useQuotes.getState().load();
     const kept = useQuotes.getState().quotes.filter(q => q.bookId === pride.id);
-    expect(kept.map(q => q.page).sort()).toEqual([3, null]);
+    expect(kept.map(q => q.page).sort()).toEqual([3, 4, null]);
+    // One runs over two paragraphs, as a scanned passage can (1.2).
+    expect(kept.find(q => q.page === 4)!.text.split('\n')).toHaveLength(2);
     expect(book('Frankenstein')).toMatchObject({
       totalPages: 0,
       owned: true,
@@ -524,6 +540,42 @@ describe('the one button (1.1)', () => {
     expect(library().books).toEqual([]);
     await useQuotes.getState().load();
     expect(useQuotes.getState().quotes).toEqual([]);
+  });
+
+  test('your copy has a story, and another owned book wears another cover (1.2)', async () => {
+    const cover = jest.fn(async (id: number) => `data:edition-${id}`);
+    setBookLookup({
+      online: async () => true,
+      cover,
+      coverFor: async () => 'data:own',
+      coverByIsbn: async () => 'data:own',
+      details: async () => null,
+      find: async () => null,
+      findMany: async () => ({}),
+      editions: async () => [{ editionKey: 'OL1M', coverId: 5, year: 2021 }],
+    } as unknown as BookLookup);
+    useAppearance.setState({ internet: 'always' });
+    await addDemo({ lookups: true });
+    const pride = book('Pride and Prejudice')!;
+    expect(await getCopy(db, pride.id)).toMatchObject({
+      cameFrom: DEMO_COPY.cameFrom,
+      condition: 'read',
+    });
+    const mary = book('Project Hail Mary')!;
+    expect(library().covers[mary.id]).toBe('data:edition-5');
+    expect((await getCopy(db, mary.id))?.front).toBe('data:own');
+    await removeDemo();
+    expect(library().books).toEqual([]);
+    expect(await listCopies(db)).toEqual([]);
+  });
+
+  test('a demo book whose copy you wrote about stays, without the made-up story', async () => {
+    await addDemo();
+    const mary = book('Project Hail Mary')!;
+    await useBookCopies.getState().setStory(mary.id, { cameFrom: 'My gift' });
+    await removeDemo();
+    expect(library().books.map(b => b.id)).toEqual([mary.id]);
+    expect((await getCopy(db, mary.id))?.cameFrom).toBe('My gift');
   });
 
   test('a demo book you kept a quote from stays, with the quote', async () => {

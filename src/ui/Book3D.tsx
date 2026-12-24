@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * Your copy as the book it is (1.2, F27): its front, spine, back and page edges, thicker with more
+ * pages and more worn with its condition. It rests turned so the spine shows; a sideways drag turns
+ * it, a tap opens your copy's page, and a tap on the page edges opens the book. The shape is `domain/book3d`, what covers it `bookSkin`, and every frame is
+ * drawn on the UI thread. Until it is ready, or if it can't be drawn, the flat cover (`children`)
+ * stands in its place.
+ */
+import React, { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Canvas, Picture, createPicture } from '@shopify/react-native-skia';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import {
+  cancelAnimation,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withDecay,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { BOOK, bookModel, drawOrder, partTapped } from '../domain/book3d';
+import type { BookPose } from '../domain/book3d';
+import type { CopyCondition } from '../domain/bookCopy';
+import { bookParts, drawBook } from './bookMesh';
+import type { BookParts } from './bookMesh';
+import { sizeOf } from './bookPhoto';
+import { makeSkin } from './bookSkin';
+import { motionTiming } from './motion';
+import { book3dRoom } from './theme';
+
+/** Degrees for each point dragged: across the cover is half a turn. */
+const PER_POINT = 0.9;
+/** A sideways drag is the book's before the carousel round it takes it; an upright one scrolls. */
+const DRAG_FROM = 6;
+const SCROLL_FROM = 12;
+const WIDE = BOOK.width + book3dRoom.x * 2;
+const TALL = BOOK.height + book3dRoom.y * 2;
+
+const SIDES = [
+  { name: 'spine', label: 'Turn to spine', shown: 'Spine', turn: 70 },
+  { name: 'back', label: 'Turn to back', shown: 'Back', turn: 152 },
+  { name: 'front', label: 'Turn to front', shown: 'Front', turn: BOOK.rest },
+];
+
+/** How the closed book lies on its canvas when turned by `turn` degrees. */
+const poseAt = (turn: number): BookPose => {
+  'worklet';
+  return {
+    turn,
+    tilt: (BOOK.tilt * Math.min(BOOK.rest, Math.abs(turn))) / BOOK.rest,
+    scale: 1,
+    x: WIDE / 2,
+    y: TALL / 2,
+  };
+};
+
+/** The book as it was when its pages were opened. */
+export interface OpenedFrom {
+  parts: BookParts;
+  /** Degrees, from -180 to 180. */
+  turn: number;
+}
+
+export function Book3D({
+  title,
+  author,
+  front,
+  spine,
+  back,
+  pages,
+  condition,
+  seed,
+  ready = true,
+  onCover,
+  onPages,
+  away = false,
+  hint,
+  children,
+}: {
+  title: string;
+  author: string;
+  /** The copy's sides, `data:` URIs; a side with no photo is drawn. */
+  front: string;
+  spine: string | null;
+  back: string | null;
+  /** The book's page count, for how thick it is. */
+  pages: number;
+  condition: CopyCondition | null;
+  /** The book's own, so its wear is always the same: its id. */
+  seed: string;
+  /** False while the cover flies into place, so nothing is painted under it. */
+  ready?: boolean;
+  onCover: (from: OpenedFrom) => void;
+  /** Its page edges were tapped: the book opens. */
+  onPages?: (from: OpenedFrom) => void;
+  /** Lifted off the page, while it is open over it. */
+  away?: boolean;
+  hint?: string;
+  /** The flat cover. */
+  children: React.ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+  const model = useMemo(
+    () => bookModel({ pages, spine: sizeOf(spine), condition, seed }),
+    [pages, spine, condition, seed],
+  );
+  const [parts, setParts] = useState<BookParts | null>(null);
+  const turn = useSharedValue(0);
+  const dragFrom = useSharedValue(0);
+  const [shown, setShown] = useState('Front');
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      const skin = makeSkin(model, { front, spine, back, title, author, seed });
+      setParts(bookParts(model, skin));
+    } catch (error) {
+      console.warn('[book3d]', error);
+      setParts(null);
+    }
+  }, [ready, model, front, spine, back, title, author, seed]);
+
+  // It lands flat, as the cover did, and turns to show its spine.
+  const drawn = parts !== null;
+  useEffect(() => {
+    if (drawn)
+      turn.value = withTiming(
+        BOOK.rest,
+        motionTiming('standard', 'inOut', reduceMotion),
+      );
+  }, [drawn, turn, reduceMotion]);
+
+  const picture = useDerivedValue(() => {
+    const pose = poseAt(turn.value);
+    return createPicture(
+      canvas => {
+        'worklet';
+        if (parts) drawBook(canvas, parts, pose, 0, drawOrder(0));
+      },
+      { width: WIDE, height: TALL },
+    );
+  }, [parts]);
+
+  if (!drawn) return <>{children}</>;
+
+  const asItLies = (at: number): OpenedFrom => ({
+    parts,
+    turn: ((((at + 180) % 360) + 360) % 360) - 180,
+  });
+  const openPages = (at: number) => onPages?.(asItLies(at));
+  const openCover = (at: number) => onCover(asItLies(at));
+  const turnTo = (name: string) => {
+    if (name === 'pages') {
+      openPages(turn.value);
+      return;
+    }
+    const side = SIDES.find(s => s.name === name);
+    if (!side) return;
+    setShown(side.shown);
+    turn.value = withTiming(
+      side.turn,
+      motionTiming('standard', 'inOut', reduceMotion),
+    );
+  };
+  const pan = Gesture.Pan()
+    .activeOffsetX([-DRAG_FROM, DRAG_FROM])
+    .failOffsetY([-SCROLL_FROM, SCROLL_FROM])
+    .onStart(() => {
+      cancelAnimation(turn);
+      dragFrom.value = turn.value;
+    })
+    .onUpdate(event => {
+      turn.value = dragFrom.value + event.translationX * PER_POINT;
+    })
+    .onEnd(event => {
+      if (!reduceMotion)
+        turn.value = withDecay({
+          velocity: event.velocityX * PER_POINT,
+          deceleration: 0.994,
+        });
+    });
+  const opens = onPages !== undefined;
+  const tap = Gesture.Tap().onEnd(event => {
+    const part = opens
+      ? partTapped(
+          parts.model,
+          poseAt(turn.value),
+          event.x + book3dRoom.x,
+          event.y + book3dRoom.y,
+        )
+      : 'cover';
+    if (part === 'pages') scheduleOnRN(openPages, turn.value);
+    else scheduleOnRN(openCover, turn.value);
+  });
+
+  return (
+    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+      <View
+        testID="book-3d"
+        style={styles.place}
+        accessible
+        accessibilityRole="imagebutton"
+        accessibilityLabel={`${title}, cover`}
+        accessibilityHint={hint}
+        accessibilityValue={{ text: shown }}
+        accessibilityActions={[
+          ...SIDES.map(({ name, label }) => ({ name, label })),
+          ...(opens ? [{ name: 'pages', label: 'Open the pages' }] : []),
+        ]}
+        onAccessibilityAction={event => turnTo(event.nativeEvent.actionName)}
+        onAccessibilityTap={() => openCover(turn.value)}
+      >
+        <Canvas
+          style={[styles.canvas, away && styles.away]}
+          pointerEvents="none"
+        >
+          <Picture picture={picture} />
+        </Canvas>
+      </View>
+    </GestureDetector>
+  );
+}
+
+const styles = StyleSheet.create({
+  place: { width: BOOK.width, height: BOOK.height },
+  away: { opacity: 0 },
+  canvas: {
+    position: 'absolute',
+    left: -book3dRoom.x,
+    top: -book3dRoom.y,
+    width: WIDE,
+    height: TALL,
+  },
+});

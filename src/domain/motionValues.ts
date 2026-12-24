@@ -29,10 +29,26 @@ export const MIST_RISE_MS = 600;
  * spring that never overshoots: it starts from still, takes about four seconds, and bends towards a
  * new height on the way without starting again.
  */
-export const MIST_LIFT_SPRING = { mass: 1, stiffness: 2.25, damping: 3 } as const;
+export const MIST_LIFT_SPRING = {
+  mass: 1,
+  stiffness: 2.25,
+  damping: 3,
+} as const;
 /** The name fading in on the open dial, and moving when a tab's own gems come out. */
 export const READOUT_IN_MS = 600;
 export const READOUT_MOVE_MS = 900;
+
+/** Your copy opening to its pages and closing again (1.2), and one page turning. */
+export const BOOK_OPENS = { move: 750, cover: 1050, coverAfter: 200 } as const;
+export const BOOK_CLOSES = {
+  pages: 450,
+  cover: 620,
+  move: 650,
+  moveAfter: 350,
+} as const;
+export const PAGE_TURN_MS = 620;
+/** A package of things to stick opens, or closes (1.2). */
+export const PACKAGE_MS = 900;
 
 /** Exits are about 20% shorter than the matching entrance. */
 export function exitMs(entranceMs: number): number {

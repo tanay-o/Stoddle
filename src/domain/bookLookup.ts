@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Reading what Open Library says about an ISBN. The request itself lives in `data/bookLookup.ts`. */
 import { isObject } from './docJson';
+import { toIsbn13 } from './isbn';
 
 export interface FoundBook {
   title: string;
@@ -279,35 +280,101 @@ export function openLibrarySearchUrl(title: string, author: string): string {
 /** The books in an Open Library search answer, best match first, at most five. */
 export function parseSearch(json: unknown): FoundBook[] {
   if (!isObject(json) || !Array.isArray(json.docs)) return [];
-  const found: FoundBook[] = [];
-  for (const doc of json.docs.slice(0, MAX_RESULTS)) {
-    if (!isObject(doc)) continue;
-    const title = clean(doc.title);
-    if (!title) continue;
-    const authors = Array.isArray(doc.author_name)
-      ? doc.author_name
-          .map(clean)
-          .filter((name): name is string => name !== null)
-      : [];
-    const pages = doc.number_of_pages_median;
-    const cover = doc.cover_i;
-    found.push({
-      title,
-      author: authors.slice(0, 3).join(', '),
-      totalPages:
-        typeof pages === 'number' &&
-        Number.isInteger(pages) &&
-        pages > 0 &&
-        pages < 100_000
-          ? pages
-          : null,
-      coverId:
-        typeof cover === 'number' && Number.isSafeInteger(cover) && cover > 0
-          ? cover
-          : null,
+  return json.docs
+    .slice(0, MAX_RESULTS)
+    .map(bookOfDoc)
+    .filter((book): book is FoundBook => book !== null);
+}
+
+/** One book of a search answer, or null without a title. */
+function bookOfDoc(doc: unknown): FoundBook | null {
+  if (!isObject(doc)) return null;
+  const title = clean(doc.title);
+  if (!title) return null;
+  const authors = Array.isArray(doc.author_name)
+    ? doc.author_name
+        .map(clean)
+        .filter((name): name is string => name !== null)
+    : [];
+  const pages = doc.number_of_pages_median;
+  const cover = doc.cover_i;
+  return {
+    title,
+    author: authors.slice(0, 3).join(', '),
+    totalPages:
+      typeof pages === 'number' &&
+      Number.isInteger(pages) &&
+      pages > 0 &&
+      pages < 100_000
+        ? pages
+        : null,
+    coverId:
+      typeof cover === 'number' && Number.isSafeInteger(cover) && cover > 0
+        ? cover
+        : null,
+  };
+}
+
+/** How many books one page of Search asks for (F25, 1.2). */
+export const SEARCH_PAGE_SIZE = 5;
+
+/** A result of Search (F25, 1.2): a book, its Open Library work ID and the year it came out. */
+export interface SearchHit extends FoundBook {
+  workId: string | null;
+  year: string | null;
+  /** The ISBN typed to find it, as an ISBN-13. It is never saved on the book. */
+  isbn?: string;
+}
+
+export interface SearchPage {
+  hits: SearchHit[];
+  /** How many books Open Library found in all. */
+  total: number;
+}
+
+/**
+ * Search's request (F25, 1.2): the words typed, matched against titles and authors, or an ISBN
+ * asked for as one. Nothing else goes, not even the phone's language (user's decision 2026-12-23).
+ * Pages count from 1.
+ */
+export function openLibraryFindUrl(query: string, page: number): string {
+  const isbn = toIsbn13(query);
+  return `https://openlibrary.org/search.json?${[
+    isbn ? `isbn=${isbn}` : `q=${encodeURIComponent(query.trim())}`,
+    'fields=key,title,author_name,number_of_pages_median,cover_i,first_publish_year',
+    `page=${page}`,
+    `limit=${SEARCH_PAGE_SIZE}`,
+  ].join('&')}`;
+}
+
+/** One page of Search's answer, best match first. */
+export function parseSearchPage(json: unknown): SearchPage {
+  if (!isObject(json) || !Array.isArray(json.docs))
+    return { hits: [], total: 0 };
+  const hits: SearchHit[] = [];
+  for (const doc of json.docs.slice(0, SEARCH_PAGE_SIZE)) {
+    const book = bookOfDoc(doc);
+    if (!book || !isObject(doc)) continue;
+    hits.push({
+      ...book,
+      workId: typeof doc.key === 'string' ? parseOlWork(doc.key) : null,
+      year: yearOf(doc.first_publish_year),
     });
   }
-  return found;
+  const total = json.numFound;
+  return {
+    hits,
+    total: typeof total === 'number' && total > 0 ? total : hits.length,
+  };
+}
+
+function yearOf(year: unknown): string | null {
+  return typeof year === 'number' &&
+    Number.isInteger(year) &&
+    year > 0 &&
+    year < 3000
+    ? String(year)
+    : null;
 }
 
 /** More about a book, from the book view's Get details. Kept on the phone only. */
@@ -652,7 +719,6 @@ export function parseWorkHit(json: unknown): WorkHit | null {
   if (!isObject(doc)) return null;
   const key =
     typeof doc.key === 'string' && WORK_KEY.test(doc.key) ? doc.key : null;
-  const year = doc.first_publish_year;
   const cover = doc.cover_i;
   return {
     workKey: key,
@@ -661,18 +727,15 @@ export function parseWorkHit(json: unknown): WorkHit | null {
         ? cover
         : null,
     publisher: texts(doc.publisher, 1)[0] ?? null,
-    published:
-      typeof year === 'number' &&
-      Number.isInteger(year) &&
-      year > 0 &&
-      year < 3000
-        ? String(year)
-        : null,
+    published: yearOf(doc.first_publish_year),
     subjects: texts(readableSubjects(doc.subject), MAX_SUBJECTS),
   };
 }
 
-/** A work's description: a string, or `{ value }`. Paragraphs stay; other spacing folds. */
+/**
+ * A work's description: a string, or `{ value }`. Paragraphs stay; other spacing folds. Open
+ * Library writes them in Markdown: its bold marks go, and a link keeps only its words.
+ */
 export function parseWorkDescription(json: unknown): string | null {
   if (!isObject(json)) return null;
   const raw = isObject(json.description)
@@ -681,6 +744,8 @@ export function parseWorkDescription(json: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const text = raw
     .replace(/\r/g, '')
+    .replace(/\*\*|__/g, '')
+    .replace(/\[([^\]]+)\]\([^)\s]*\)/g, '$1')
     .split(/\n\s*\n/)
     .map(part => part.replace(/\s+/g, ' ').trim())
     .filter(Boolean)

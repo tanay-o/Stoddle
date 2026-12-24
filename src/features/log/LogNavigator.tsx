@@ -5,9 +5,15 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { Rect } from '../../domain/coverFlight';
 import { useNavigationStyles } from '../../ui/navigation';
 import { AddBookScreen } from './AddBookScreen';
+import { BookPreviewScreen } from './BookPreviewScreen';
 import { BookScreen } from './BookScreen';
 import { CoverPullScreen } from './CoverPullScreen';
-import { BOOK_VIEW_OPTIONS, EDIT_BOOK_OPTIONS } from './bookViewOptions';
+import {
+  BOOK_VIEW_OPTIONS,
+  COPY_OPTIONS,
+  EDIT_BOOK_OPTIONS,
+} from './bookViewOptions';
+import { CopyScreen } from './CopyScreen';
 import { EditBookScreen } from './EditBookScreen';
 import { ImportScreen } from './ImportScreen';
 import { PastedBooksScreen } from './PastedBooksScreen';
@@ -18,6 +24,7 @@ import { PILE_TITLES } from './piles';
 import type { BookStatus } from '../../domain/library';
 import { useLists } from '../../stores/lists';
 import { ScanBookScreen } from './ScanBookScreen';
+import { SearchScreen } from './SearchScreen';
 import { LendScreen } from '../loans/LendScreen';
 import type { LendParams } from '../loans/LendScreen';
 import { NotificationsScreen } from '../notices/NotificationsScreen';
@@ -44,17 +51,27 @@ export interface BookDraft {
   lookedUp?: boolean;
   /** The edition's Open Library cover id, from the lookup: lending sends it with a loan. */
   coverId?: number;
+  /** Its Open Library work ID, from Search (1.2). */
+  olWork?: string;
+  /** The shelf chosen for it in Search's preview (1.2); Reading now if left out. */
+  status?: BookStatus;
 }
 
 export type LogParams = BloomParams & {
   /** `scrollTop` brings Log back to its top, where the chosen book shows. */
   LogHome: { scrollTop?: number } | undefined;
   AddBook: BookDraft | undefined;
+  /** Search (F25, 1.2), with the words already typed in Add a book. Nothing is sent until Search. */
+  Search: { query?: string } | undefined;
+  /** One of Search's results, by its `hitKey`. */
+  BookPreview: { key: string };
   /**
    * `cover` opens the Change Cover choices straight away (the book view's No Cover Found);
    * `focus: 'pages'` puts the cursor in Pages (Log's Add the page count).
    */
   EditBook: { id: string; cover?: boolean; focus?: 'pages' };
+  /** Your copy of a book you own (1.2, F27), over the book view. */
+  Copy: { id: string };
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
@@ -96,6 +113,16 @@ export function LogNavigator() {
         options={{ ...solidHeader, title: 'Add a book' }}
       />
       <Stack.Screen
+        name="Search"
+        component={SearchScreen}
+        options={{ ...solidHeader, title: 'Search' }}
+      />
+      <Stack.Screen
+        name="BookPreview"
+        component={BookPreviewScreen}
+        options={{ title: 'Book' }}
+      />
+      <Stack.Screen
         name="CoverPull"
         component={CoverPullScreen}
         // Over the book view, which stays drawn underneath while the pull's page fades in.
@@ -111,6 +138,7 @@ export function LogNavigator() {
         component={EditBookScreen}
         options={EDIT_BOOK_OPTIONS}
       />
+      <Stack.Screen name="Copy" component={CopyScreen} options={COPY_OPTIONS} />
       <Stack.Screen name="Import" options={{ title: 'Import your books' }}>
         {({ navigation }) => (
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />

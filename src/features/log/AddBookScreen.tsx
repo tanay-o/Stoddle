@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Adding a book to the library: typed in, or filled from a scan. The ISBN only ever comes from
- * the camera, so it shows locked; "Scan the barcode" fills it. Without one, Find online searches
- * Open Library by the title and author, as Settings allows, and fills in the book you pick. A book
- * you already have offers your own copy first, so the shelf holds it once (1.1).
+ * the camera, so it shows locked; "Scan the barcode" fills it. Without one, Find online opens
+ * Search (1.2) with the title and author typed here. A book you already have offers your own copy
+ * first, so the shelf holds it once (1.1).
  */
 import React, { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
@@ -14,20 +14,18 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bindingForTitle } from '../../domain/bindings';
 import { copyOnShelf } from '../../domain/circleBooks';
-import type { FoundBook } from '../../domain/bookLookup';
 import { validateLibraryBook } from '../../domain/library';
 import type { BookInputError, LibraryBook } from '../../domain/library';
 import { keepFoundCover, pagesNeeded, useLibrary } from '../../stores/library';
 import { adoptScan } from '../../stores/loans';
-import { ActionSheet } from '../../ui/ActionSheet';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
 import { TextRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
 import { CameraIcon } from '../../ui/icons';
 import { insets, makeStyles, sizes, spacing, useColors } from '../../ui/theme';
+import { useLookupConsent } from '../lookupConsent';
 import type { LogParams } from './LogNavigator';
-import { resultLine, useFindOnline } from './useFindOnline';
 import { useDialInset } from '../../ui/dialInset';
 import { useMistScroll } from '../../ui/mistScroll';
 import { useConfirm } from '../../ui/useConfirm';
@@ -67,29 +65,20 @@ export function AddBookScreen({ navigation, route }: Props) {
   const authorRef = useRef<ComponentRef<typeof TextInput>>(null);
   const pagesRef = useRef<ComponentRef<typeof TextInput>>(null);
   const isbn = draft?.isbn;
-  const online = useFindOnline();
+  const { choice } = useLookupConsent();
   const { ask, sheet } = useConfirm();
-  const [cover, setCover] = useState(draft?.cover);
-  /** Filled in by a lookup you agreed to: its details and editions come with it once added. */
-  const [lookedUp, setLookedUp] = useState(draft?.lookedUp ?? false);
-
-  async function pick(found: FoundBook) {
-    online.close();
-    setLookedUp(true);
-    setTitle(found.title);
-    if (found.author) setAuthor(found.author);
-    if (found.totalPages) setPages(String(found.totalPages));
-    online.setNote(
-      'Filled in from Open Library. Have a look before you add it.',
-    );
-    // One that fails to download comes later, with the other missing covers.
-    const image = await online.coverOf(found).catch(() => null);
-    if (image) setCover(image);
-  }
+  const cover = draft?.cover;
+  /** Its work, from Search, unless the title was changed: that is another book. */
+  const olWork = title.trim() === draft?.title ? draft?.olWork : undefined;
 
   /** Asks about a copy already on the shelf before adding another (1.1). */
   function save() {
-    const input = { title, author, totalPages: Number(pages) };
+    const input = {
+      title,
+      author,
+      totalPages: Number(pages),
+      ...(draft?.status ? { status: draft.status } : {}),
+    };
     const problems = validateLibraryBook(input);
     setErrors(problems);
     if (problems.length > 0) return;
@@ -161,9 +150,12 @@ export function AddBookScreen({ navigation, route }: Props) {
         totalPages: Number(pages),
         ...(isbn ? { isbn } : {}),
         ...(cover ? { cover } : {}),
+        ...(olWork ? { olWork } : {}),
+        ...(draft?.status ? { status: draft.status } : {}),
       });
       if (result.ok) {
-        if (lookedUp)
+        // Filled in by a lookup you agreed to: its details and editions come with it.
+        if (draft?.lookedUp)
           useLibrary
             .getState()
             .fetchDetails(result.id)
@@ -257,14 +249,16 @@ export function AddBookScreen({ navigation, route }: Props) {
         />
       </Group>
 
-      {!isbn && online.allowed && (
-        <Group footer={online.note}>
+      {!isbn && choice !== 'never' && (
+        <Group>
           <Row
-            title={online.finding ? 'Asking Open Library…' : 'Look online'}
+            title="Look online"
             tone="accent"
             centered
-            onPress={
-              online.finding ? undefined : () => online.find(title, author)
+            onPress={() =>
+              navigation.navigate('Search', {
+                query: `${title.trim()} ${author.trim()}`.trim(),
+              })
             }
           />
         </Group>
@@ -277,17 +271,6 @@ export function AddBookScreen({ navigation, route }: Props) {
 
       <Button title="Add to my shelf" busy={busy} onPress={save} />
 
-      <ActionSheet
-        visible={online.results !== null}
-        title="Which book is yours?"
-        actions={(online.results ?? []).map(found => ({
-          title: resultLine(found),
-          onPress: () => {
-            pick(found).catch(() => {});
-          },
-        }))}
-        onClose={online.close}
-      />
       {sheet}
     </KeyboardAwareScrollView>
   );

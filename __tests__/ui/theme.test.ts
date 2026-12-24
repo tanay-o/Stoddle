@@ -7,6 +7,7 @@ import {
   discRings,
   fonts,
   gradients,
+  pageFonts,
   paletteFor,
   palettes,
   themes,
@@ -121,14 +122,20 @@ test('Montserrat sets every text style but the headlines, bold ones in its semib
   expect(type.caption).toMatchObject({ fontSize: 12, lineHeight: 16 });
 });
 
-test('Montserrat and Philosopher are bundled on both platforms, and no other font is', () => {
+test('the app’s fonts and those of a copy’s pages are bundled on both platforms, and no others', () => {
   const fs = require('fs');
   const plist: string = fs.readFileSync('ios/Stoddle/Info.plist', 'utf8');
   const pbxproj: string = fs.readFileSync(
     'ios/Stoddle.xcodeproj/project.pbxproj',
     'utf8',
   );
-  for (const face of [fonts.regular, fonts.italic, fonts.semiBold, CEREMONY]) {
+  for (const face of [
+    fonts.regular,
+    fonts.italic,
+    fonts.semiBold,
+    CEREMONY,
+    ...Object.values(pageFonts).flatMap(({ family, hindi }) => [family, hindi]),
+  ]) {
     const file = `${face}.ttf`;
     expect(fs.existsSync(`assets/fonts/${file}`)).toBe(true);
     expect(fs.existsSync(`android/app/src/main/assets/fonts/${file}`)).toBe(
@@ -143,7 +150,7 @@ test('Montserrat and Philosopher are bundled on both platforms, and no other fon
     expect(pbxproj).toContain(`/* ${file} in Resources */,`);
   }
   for (const gone of [
-    'EBGaramond',
+    'EBGaramond-Regular',
     'AtkinsonHyperlegible',
     'Literata',
     'Unifraktur',

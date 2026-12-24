@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The app's internet lookups, only as Settings allows: an ISBN sent to Open Library, or a book's
- * title and author when it has no ISBN, then, if Open Library has one, that book's cover image by
+ * title and author when it has no ISBN, or the words typed in Search (1.2), then, if Open Library has one, that book's cover image by
  * its cover id, its description by its work id, or, for Other covers, its editions' cover ids by
  * its work id. A book's cover by its ISBN goes straight to the covers server first (2026-12-15).
  * Nothing else goes with them: no device, reader or mesh data. Each request names
@@ -35,17 +35,20 @@ import {
   parseOlWork,
   openLibraryEditionsUrl,
   openLibraryWorkUrl,
+  openLibraryFindUrl,
   openLibrarySearchUrl,
   openLibraryUrl,
   parseEditions,
   parseOpenLibrary,
   parseOpenLibraryBatch,
   parseSearch,
+  parseSearchPage,
   matchesBook,
   parseWorkDescription,
   parseWorkHit,
 } from '../domain/bookLookup';
 import { isPlaceholderTitle } from '../domain/importCsv';
+import { toIsbn13 } from '../domain/isbn';
 import type {
   BusyReason,
   Connection,
@@ -55,6 +58,8 @@ import type {
   BookDetails,
   EditionCover,
   FoundBook,
+  SearchHit,
+  SearchPage,
 } from '../domain/bookLookup';
 
 /** A found book, with its cover as a `data:` URI when Open Library has one. */
@@ -87,6 +92,13 @@ export interface BookLookup {
   findMany(isbns: readonly string[]): Promise<Record<string, FoundBook>>;
   /** Up to five books by title and author, best first, without covers. Throws when unreachable. */
   search(title: string, author: string): Promise<FoundBook[]>;
+  /**
+   * One page of Search (F25, 1.2), five books, for the words typed or an ISBN; pages count from 1.
+   * An ISBN gives that edition's title, page count and cover. Throws when unreachable.
+   */
+  searchPage(query: string, page: number): Promise<SearchPage>;
+  /** A work's description by its Open Library ID, or null if it has none. Throws when unreachable. */
+  description(workId: string): Promise<string | null>;
   /**
    * One cover by its Open Library id, or null when Open Library has no image there. Throws a
    * `LookupError` when it couldn't be downloaded (too slow, no network, a server error), after
@@ -519,16 +531,7 @@ export const openLibrary: BookLookup = {
   },
 
   async find(isbn, options) {
-    const found = await get(
-      openLibraryUrl(isbn),
-      'application/json',
-      async response => {
-        if (!response.ok)
-          throw new Error(`Open Library answered ${response.status}`);
-        return parseOpenLibrary(await response.json(), isbn);
-      },
-      options?.background,
-    );
+    const found = await editionBy(isbn, options?.background);
     if (!found) return null;
     const got = found.coverId ? await fetchCover(found.coverId) : null;
     return { ...found, cover: got && 'image' in got ? got.image : null };
@@ -536,6 +539,56 @@ export const openLibrary: BookLookup = {
 
   search(title, author) {
     return searchBooks(title, author);
+  },
+
+  async searchPage(query, page) {
+    const isbn = toIsbn13(query);
+    const search = () =>
+      get(openLibraryFindUrl(query, page), 'application/json', async response => {
+        // Words it finds too vague to look for, such as "the", are refused with a 422.
+        if (response.status === 422) return { hits: [], total: 0 };
+        if (!response.ok)
+          throw new Error(`Open Library answered ${response.status}`);
+        return parseSearchPage(await response.json());
+      });
+    if (!isbn) return search();
+    // The edition has the title, pages and cover; the search has its work and the year. Either
+    // alone will do.
+    const [work, edition] = await Promise.allSettled([
+      search(),
+      editionBy(isbn),
+    ]);
+    if (work.status === 'rejected' && edition.status === 'rejected')
+      throw work.reason;
+    const hit = work.status === 'fulfilled' ? work.value.hits[0] : undefined;
+    const own = edition.status === 'fulfilled' ? edition.value : null;
+    if (!hit && !own) {
+      // One failed, so this isn't "not found".
+      if (work.status === 'rejected') throw work.reason;
+      if (edition.status === 'rejected') throw edition.reason;
+      return { hits: [], total: 0 };
+    }
+    const book: SearchHit = {
+      title: own?.title ?? hit!.title,
+      author: own?.author || (hit?.author ?? ''),
+      totalPages: own?.totalPages ?? hit?.totalPages ?? null,
+      coverId: own?.coverId ?? hit?.coverId ?? null,
+      workId: hit?.workId ?? null,
+      year: hit?.year ?? null,
+      isbn,
+    };
+    return { hits: [book], total: 1 };
+  },
+
+  async description(workId) {
+    const url = openLibraryWorkUrl(`/works/${workId}`);
+    if (!url) return null;
+    return get(url, 'application/json', async response => {
+      if (response.status === 404) return null;
+      if (!response.ok)
+        throw new Error(`Open Library answered ${response.status}`);
+      return parseWorkDescription(await response.json());
+    });
   },
 
   async findMany(isbns) {
@@ -653,6 +706,23 @@ export const openLibrary: BookLookup = {
     return finish(limited);
   },
 };
+
+/** The edition with this ISBN, from the Books API, or null if Open Library doesn't know it. */
+function editionBy(
+  isbn: string,
+  background = false,
+): Promise<FoundBook | null> {
+  return get(
+    openLibraryUrl(isbn),
+    'application/json',
+    async response => {
+      if (!response.ok)
+        throw new Error(`Open Library answered ${response.status}`);
+      return parseOpenLibrary(await response.json(), isbn);
+    },
+    background,
+  );
+}
 
 /** One search by title and author, as Open Library answers it. */
 function searchBy(

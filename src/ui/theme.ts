@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createContext, useContext } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { Platform, StyleSheet, useColorScheme } from 'react-native';
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 
 import type { BindingName } from '../domain/bindings';
@@ -14,7 +14,7 @@ import type { ThemeName } from '../domain/look';
  * Screens read the palette with `useColors()` and build their styles with `makeStyles`, so they
  * redraw when the phone (or the setting on Me) switches between light and dark, and when the
  * reader picks another theme in Settings. The tokens below are Old book's; the other themes
- * lay their own over them (see `themes`). Every word is set in Vollkorn, apart from the few ceremonial
+ * lay their own over them (see `themes`). Every word is set in Montserrat, apart from the few ceremonial
  * titles in `type.ceremony`.
  */
 const light = {
@@ -86,6 +86,13 @@ const light = {
   none: 'transparent',
   /** The hairline down a cover's spine. */
   spineShade: 'rgba(0, 0, 0, 0.18)',
+
+  // Shadows: brown on paper, black in the dark, the same in every theme.
+  /** Behind every book, as a `boxShadow`: a tight edge and a soft fall (see `bookShadow`). */
+  bookShade:
+    '0px 1px 3px rgba(43, 36, 32, 0.18), 0px 6px 16px rgba(43, 36, 32, 0.3)',
+  /** Under Reading now's bend; `shelfBend.strength` is how much of it. */
+  bendShade: '#2B2420',
 };
 
 export type Palette = typeof light;
@@ -121,6 +128,8 @@ const dark: Palette = {
   onDim: '#ECE3D0',
   logo: '#FFFFFF',
   statusBar: 'light-content',
+  bookShade: '0px 1px 3px rgba(0, 0, 0, 0.5), 0px 6px 16px rgba(0, 0, 0, 0.62)',
+  bendShade: '#000000',
 };
 
 export const palettes = { light, dark };
@@ -656,7 +665,7 @@ export const discRings = {
   hub: 50,
 };
 
-/** The shadow of book covers and date tiles, which sit on the page. */
+/** The shadow of date tiles and small cards, which sit on the page. Books have `bookShadow`. */
 export const coverShadow: ViewStyle = {
   shadowColor: light.ink,
   shadowOpacity: 0.18,
@@ -664,6 +673,19 @@ export const coverShadow: ViewStyle = {
   shadowOffset: { width: 0, height: 2 },
   elevation: 2,
 };
+
+/**
+ * The shadow behind every book (1.2): deeper than `coverShadow`, and the same on both platforms.
+ * Android draws a `boxShadow` from Android 9 (API 28); before that a book keeps `coverShadow`.
+ */
+export function bookShadow(
+  colors: Palette,
+  os: string = Platform.OS,
+  version: string | number = Platform.Version,
+): ViewStyle {
+  if (os === 'android' && Number(version) < 28) return coverShadow;
+  return { boxShadow: colors.bookShade };
+}
 
 /** Sizes shared by more than one screen. */
 /** The Reading-now shelf's gentle bend (see `domain/shelf`): a slight arc, not an ellipse. */
@@ -681,8 +703,16 @@ export const shelfFoot = { reading: spacing.sm, pile: spacing.md };
  */
 export const shelfFocus = { grow: 0.2, air: 4 };
 
-/** The hairline that closes Reading now on Log: how far its middle dips, and its box's height. */
-export const shelfBend = { dip: 10, height: 24 };
+/**
+ * The hairline that closes Reading now on Log: how far its middle dips, its box's height, and its
+ * shadow (1.2): how far down it reaches, and its opacity at the line in each theme, in `bendShade`.
+ */
+export const shelfBend = {
+  dip: 10,
+  height: 24,
+  shadow: 16,
+  strength: { light: 0.18, dark: 0.55 },
+};
 
 /** A book cover's size in each place it appears (see `BookCover`). */
 export const coverSizes = {
@@ -772,6 +802,76 @@ export const sizes = {
 
 export const MIN_TAP = sizes.minTap;
 
+/**
+ * The round button at a cover's corner that puts your copy's cover on (1.2, F27): how far it sits
+ * out over the corner, its gilt rim (and the gap inside it), and how much of the cover's top is
+ * left out, so the title shows.
+ */
+export const copyButton = { size: 50, over: 21, rim: 2, imageTop: -5 };
+
+/** The paper and rubbed card of a copy drawn in 3D (1.2): a real thing, so the same in both themes. */
+export const bookPaper = {
+  page: '#F0E4C8',
+  /** Between two pages, at the edge of the block. */
+  gap: '#B49F74',
+  age: '#A8834A',
+  /** Card showing through where the cover is worn. */
+  rubbed: '#D9C8A4',
+  paleInk: '#F3ECDC',
+  darkInk: '#2B2420',
+  /** On its pages: what is printed small, what the reader wrote by hand, and a marker. */
+  smallInk: '#6B5F52',
+  pen: '#23395B',
+  marker: 'rgba(233, 201, 90, 0.53)',
+};
+/** The highlighters on a copy's own pages (1.2), the same in both themes as the paper is. */
+export const highlighters = {
+  yellow: '#E9C95A',
+  pink: '#EE9DB0',
+  blue: '#8FBCE6',
+  green: '#A5CF8E',
+} as const;
+/** The fonts on a copy's own pages (1.2), by their files' names. The second stands in for Hindi. */
+export const pageFonts = {
+  printed: { family: 'EBGaramond-Italic', hindi: 'TiroDevaHindi-Italic' },
+  written: { family: 'Caveat-Regular', hindi: 'Kalam-Regular' },
+} as const;
+/** Over a photo while its corners are placed (1.2): the same in both themes, as the photo is. */
+export const cornerPaints = {
+  /** What isn't the book. */
+  dim: 'rgba(15, 11, 8, 0.5)',
+  /** Under a line, so it shows on a pale cover too. */
+  under: 'rgba(0, 0, 0, 0.5)',
+  /** The handle moved last. */
+  held: '#9DB4DC',
+};
+/** The room round the 3D book for its corners as it turns. */
+export const book3dRoom = { x: 70, y: 44 };
+/** The opened book (1.2): its size on a screen 360 points wide, and how far it sits off the middle. */
+export const openBook = { scale: 1.62, x: 18, y: -14, tilt: 3 };
+
+/** The packages things to stick on come in (1.2): card, foil and paper, the same in every theme. */
+export const stationeryCard = {
+  back: '#5FC7AF',
+  pocket: '#E8502F',
+  foil: '#FFD9A0',
+  sheet: '#FBF8F0',
+  squares: 'rgba(224, 138, 154, 0.53)',
+  ink: '#241D1A',
+  label: '#EBB5CC',
+  seal: '#EE5A2A',
+  cream: '#F7EDD8',
+  shadow: 'rgba(30, 20, 10, 0.45)',
+};
+
+/** One side of your copy on its page: the tile, and the cover and spine drawn in it (1.2). */
+export const copySide = {
+  tile: 104,
+  cover: { width: 58, height: 86 },
+  spine: { width: 18, height: 86 },
+  edge: 1.5,
+};
+
 /** One separator inset: where a row's text starts after whatever leads the row. */
 export const insets = {
   plain: spacing.md,
@@ -791,13 +891,12 @@ export const opacity = {
 
 /**
  * A circle's painting behind Reading now (0.11.1, at the user's request): sharp, not blurred,
- * under a wash of paper so the heading and lines over it read, and fading into the paper at its
- * sides and foot over `feather` points so it never ends on a hard edge. `wash` is the paper's
- * opacity over the painting in each theme.
+ * under a wash of paper so the heading and lines over it read. It runs crisp to both sides of the
+ * screen, and its foot is cut along the bend (1.2). `wash` is the paper's opacity over the painting
+ * in each theme.
  */
 export const painting = {
   wash: { light: 0.5, dark: 0.58 },
-  feather: 36,
   /** How tall the drag-to-place previews are in the background picker. */
   preview: { reading: 220, card: 96, chat: 120 },
 };

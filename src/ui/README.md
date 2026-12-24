@@ -47,4 +47,20 @@ bottom of Messages, Circles and About, as `LICENSE-EXCEPTION` asks; keep it on e
 `circleBackgrounds.ts` (the paintings' pictures by number). `BookCover` takes `shadow={false}` for a
 cover that moves; `WheelPicker` is a sideways wheel of five slots, faded on the UI thread.
 
-0.11.1: `PaintingBackdrop.tsx` (a circle's painting placed on its focus; `feather` adds the paper wash and soft edges behind Reading now), `circleBackgrounds.backgroundSize`, `theme.painting`.
+0.11.1: `PaintingBackdrop.tsx` (a circle's painting placed on its focus; `foot` adds the paper wash behind Reading now and cuts the painting along the shelf's bend, 1.2), `circleBackgrounds.backgroundSize`, `theme.painting`.
+
+1.2: `Book3D.tsx` draws your copy as a worn book that turns (F27). Its shape is `domain/book3d.ts` and
+its pictures are painted once by `bookSkin.ts`. There is no depth buffer: `drawOrder` and `facing`
+decide what hides what. In a file of worklets, helpers come before their callers.
+
+1.2: `painted.ts` paints and reads pictures in memory with Skia, for `bookSkin.ts` and `bookPhoto.ts`
+(a photo of a book: opened, searched for its corners, straightened). Read pixels with `pixelsOf`:
+Skia's own default is blue first on iPhone.
+`bookMesh.ts` holds and draws a 3D book's parts for `Book3D.tsx` and `features/log/InsideCopy.tsx`, always
+with the shape they were made for. `bookPages.ts` paints the pages inside.
+
+1.2: `stationeryScene.ts` draws the packages in the stationery store and what comes out of them, and
+`drawStationery` paints one flat on a page. Its pictures are painted once (`stationerySkin.ts`), its shaders
+are in `stationeryMaterials.ts` (read the picture before any early return, or edges get dots), and its
+printed words are outlines made by `scripts/make-stationery-lettering.py`. `__tests__/ui/stationeryScene.test.ts`
+really draws them, with Skia's web version. Shapes and places are `domain/solids.ts` and `stationeryStore.ts`.

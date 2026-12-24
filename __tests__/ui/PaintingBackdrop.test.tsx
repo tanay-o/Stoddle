@@ -40,14 +40,21 @@ test('the painting is sharp and placed on its focus', async () => {
   expect(style.width).toBeCloseTo(494.4, 0);
 });
 
-test('feathered, it lies under a wash that fades at its sides and foot', async () => {
-  await drawn({ feather: true });
-  expect(screen.getByTestId('painting-feather', hidden)).toBeTruthy();
+test('behind Reading now it lies under a wash, crisp to both sides, its foot cut along the bend', async () => {
+  await drawn({ foot: { rise: 15, dip: 10 } });
+  expect(screen.getByTestId('painting-wash', hidden)).toBeTruthy();
+  // The page's paper covers everything below the bend: 15 up from the foot at the sides.
+  expect(screen.getByTestId('painting-foot', hidden).props.d).toMatch(
+    /^M0 385 Q 200 405 400 385 L 400 404 L 0 404 Z$/,
+  );
+  // No fades: nothing in it is a gradient.
+  expect(JSON.stringify(screen.toJSON())).not.toMatch(/gradient/i);
 });
 
-test('without feather, no wash', async () => {
+test('elsewhere, no wash and no cut', async () => {
   await drawn({});
-  expect(screen.queryByTestId('painting-feather', hidden)).toBeNull();
+  expect(screen.queryByTestId('painting-wash', hidden)).toBeNull();
+  expect(screen.queryByTestId('painting-foot', hidden)).toBeNull();
 });
 
 test('a painting this version lacks draws nothing', async () => {

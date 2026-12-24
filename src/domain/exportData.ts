@@ -4,7 +4,7 @@
  * about your reading as a Stoddle export, a JSON file that the Import screen restores.
  *
  * A Stoddle export holds the library (books, reads, sessions with their notes and quotes,
- * lists, words, quotes kept on their own, covers, details, editions and unlocked covers), the Bloom ledger, the reading
+ * lists, words, quotes kept on their own, covers, your copies (1.2), details, editions and unlocked covers), the Bloom ledger, the reading
  * goal and the profiles you pick. It never holds circles, chats, messages, friends, people seen
  * nearby or any address: Bloom rows that name a circle, a message or a person are kept under a
  * one-way hash of their key, with no reference.
@@ -19,6 +19,8 @@
  */
 import { isBindingName } from './bindings';
 import type { BloomRow } from './bloom';
+import { fillCopy, isCopyCondition } from './bookCopy';
+import type { BookCopy } from './bookCopy';
 import type { BookDetails, EditionCover } from './bookLookup';
 import { parseOlWork } from './bookLookup';
 import { importKeyOf, isbnOfImport } from './importCsv';
@@ -76,6 +78,8 @@ export interface ExportInput {
   /** Quotes kept on their own (1.1); files from before have none. */
   quotes: BookQuote[];
   covers: Record<string, string>;
+  /** Your copies of owned books (1.2); files from before have none. */
+  copies: BookCopy[];
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
   unlocks: ExportedUnlock[];
@@ -108,6 +112,7 @@ export function withoutPicks(input: ExportInput): ExportInput {
     ...input,
     books,
     covers: forBooks(input.covers, books),
+    copies: input.copies.filter(c => books.some(b => b.id === c.bookId)),
     details: forBooks(input.details, books),
     editions: forBooks(input.editions, books),
   };
@@ -591,6 +596,21 @@ function readQuote(v: unknown): BookQuote {
   };
 }
 
+function readCopy(v: unknown): BookCopy {
+  const o = obj(v);
+  const picture = (side: unknown) => (side == null ? null : image(side));
+  return {
+    bookId: str(o.bookId),
+    front: picture(o.front),
+    frontSource: o.frontSource === 'photo' ? 'photo' : 'guess',
+    spine: picture(o.spine),
+    back: picture(o.back),
+    cameFrom: strOrNull(o.cameFrom, MAX_LONG),
+    condition: isCopyCondition(o.condition) ? o.condition : null,
+    updatedAt: num(o.updatedAt),
+  };
+}
+
 function readDetails(v: unknown): BookDetails {
   const o = obj(v);
   return {
@@ -776,6 +796,7 @@ export function readAppExport(
           words: arr(lib.words ?? []).map(readWord),
           quotes: arr(lib.quotes ?? []).map(readQuote),
           covers: recordOf(lib.covers, image),
+          copies: arr(lib.copies ?? []).map(readCopy),
           details: recordOf(lib.details, readDetails),
           editions: recordOf(lib.editions, e => arr(e).map(readEdition)),
           unlocks: arr(lib.unlocks ?? []).map(readUnlock),
@@ -817,6 +838,7 @@ export interface PhoneState {
   words: { id: string }[];
   quotes: { id: string }[];
   covers: Record<string, string>;
+  copies: BookCopy[];
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
   loans: { id: string }[];
@@ -863,6 +885,8 @@ export interface RestorePlan {
   words: BookWord[];
   quotes: BookQuote[];
   covers: Record<string, string>;
+  /** Whole copies as they will be, with what the phone's own lacked filled in. */
+  copies: BookCopy[];
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
   unlocks: ExportedUnlock[];
@@ -1138,6 +1162,16 @@ export function planRestore(
       editions[bookId] = list;
   }
 
+  const copies = new Map<string, BookCopy>();
+  for (const c of lib.copies) {
+    const bookId = mapped(c.bookId);
+    if (bookId === null) continue;
+    const here =
+      copies.get(bookId) ?? phone.copies.find(p => p.bookId === bookId);
+    const next = here ? fillCopy(here, c) : { ...c, bookId };
+    if (JSON.stringify(next) !== JSON.stringify(here)) copies.set(bookId, next);
+  }
+
   const unlockKeys = new Set(
     phone.unlocks.map(u => `${u.bookId}|${u.coverId ?? u.image}`),
   );
@@ -1205,6 +1239,7 @@ export function planRestore(
     words,
     quotes,
     covers,
+    copies: [...copies.values()],
     details,
     editions,
     unlocks,
@@ -1238,6 +1273,7 @@ export function restoreIsEmpty(plan: RestorePlan): boolean {
     plan.words.length === 0 &&
     plan.quotes.length === 0 &&
     Object.keys(plan.covers).length === 0 &&
+    plan.copies.length === 0 &&
     Object.keys(plan.details).length === 0 &&
     Object.keys(plan.editions).length === 0 &&
     plan.unlocks.length === 0 &&

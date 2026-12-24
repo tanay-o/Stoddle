@@ -18,6 +18,7 @@ import type {
 } from '../domain/exportData';
 import { clearCacheFiles, writeCacheFile } from '../native/exportFile';
 import { listBloom } from './bloom';
+import { listCopies, putCopy } from './bookCopies';
 import { kvGet, kvSet } from './kv';
 import {
   insertBook,
@@ -102,6 +103,7 @@ export async function gatherExport(
   ]);
   const loans = await listLoans(db);
   const quotes = await listQuotes(db);
+  const copies = await listCopies(db);
   const picked = new Set(profileIds);
   return {
     books,
@@ -112,6 +114,7 @@ export async function gatherExport(
     words,
     quotes,
     covers,
+    copies,
     details,
     editions,
     unlocks,
@@ -148,6 +151,7 @@ export async function readPhoneState(db: Db): Promise<PhoneState> {
     words: input.words,
     quotes: input.quotes,
     covers: input.covers,
+    copies: input.copies,
     details: input.details,
     editions: input.editions,
     loans: input.loans,
@@ -211,8 +215,16 @@ export async function applyRestore(db: Db, plan: RestorePlan): Promise<void> {
     for (const word of plan.words) await saveWord(db, word);
     for (const quote of plan.quotes) await saveQuote(db, quote);
     for (const loan of plan.loans) await upsertLoan(db, loan);
+    // Before the covers: they tell an unlocked edition from the reader's own copy (1.2).
+    for (const u of plan.unlocks)
+      await db.execute(
+        `INSERT INTO cover_unlocks (book_id, cover_id, tier, read_number, unlocked_at, image)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [u.bookId, u.coverId, u.tier, u.readNumber, u.unlockedAt, u.image],
+      );
     for (const [bookId, image] of Object.entries(plan.covers))
       await putCover(db, bookId, image);
+    for (const copy of plan.copies) await putCopy(db, copy);
     for (const [bookId, details] of Object.entries(plan.details))
       await putDetails(db, bookId, details);
     for (const [bookId, editions] of Object.entries(plan.editions))
@@ -235,12 +247,6 @@ export async function applyRestore(db: Db, plan: RestorePlan): Promise<void> {
             e.isbn ?? null,
           ],
         );
-    for (const u of plan.unlocks)
-      await db.execute(
-        `INSERT INTO cover_unlocks (book_id, cover_id, tier, read_number, unlocked_at, image)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [u.bookId, u.coverId, u.tier, u.readNumber, u.unlockedAt, u.image],
-      );
     for (const list of plan.newLists)
       await db.execute(
         `INSERT OR IGNORE INTO lists (id, name, created_at, position)

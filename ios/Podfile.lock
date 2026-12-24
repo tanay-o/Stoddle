@@ -2519,6 +2519,29 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - stoddle-page-field (1.0.0):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - stoddle-page-text (1.0.0):
     - hermes-engine
     - RCTRequired
@@ -2681,6 +2704,7 @@ DEPENDENCIES:
   - RNWorklets (from `../node_modules/react-native-worklets`)
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
   - stoddle-dictionary (from `../modules/dictionary`)
+  - stoddle-page-field (from `../modules/page-field`)
   - stoddle-page-text (from `../modules/page-text`)
   - VisionCamera (from `../node_modules/react-native-vision-camera`)
   - Yoga (from `build/rncore-facades/Yoga`)
@@ -2905,6 +2929,8 @@ EXTERNAL SOURCES:
     :path: build/rndeps-facades/SocketRocket
   stoddle-dictionary:
     :path: "../modules/dictionary"
+  stoddle-page-field:
+    :path: "../modules/page-field"
   stoddle-page-text:
     :path: "../modules/page-text"
   VisionCamera:
@@ -3020,6 +3046,7 @@ SPEC CHECKSUMS:
   RNWorklets: dec1362784d8473a5c69bfc198b6d353f55427ef
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
   stoddle-dictionary: fd8eee6a3467347e84958696464566ea734abb43
+  stoddle-page-field: 338dbda2b447ab4389a82e5443db8938e92f338b
   stoddle-page-text: 9e028aeb64fe2e4ab9352e640bf8a9de8f6239b2
   TOCropViewController: 797deaf39c90e6e9ddd848d88817f6b9a8a09888
   VisionCamera: e68e6275f5e854b2b1e9ae722ab864fe1af0ec25

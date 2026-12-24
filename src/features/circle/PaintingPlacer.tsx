@@ -22,6 +22,7 @@ import type {
   PaintingPlace,
   PaintingView,
 } from '../../domain/paintingPlace';
+import { bendPath } from '../../domain/shelf';
 import { backgroundSize } from '../../ui/circleBackgrounds';
 import { haptics } from '../../ui/haptics';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
@@ -135,7 +136,7 @@ export function PaintingPlacer({
           <PaintingBackdrop
             id={id}
             focus={focus}
-            feather={view === 'reading'}
+            foot={view === 'reading' ? PREVIEW_FOOT : undefined}
             style={view === 'chat' && styles.chatFaint}
           />
           {view === 'card' && (
@@ -163,6 +164,12 @@ export function PaintingPlacer({
     </View>
   );
 }
+
+/** The preview's bend, half the size of Reading now's, over the `spacing.xs` under it. */
+const PREVIEW_FOOT = {
+  rise: shelfBend.height / 2 + spacing.xs - 1,
+  dip: shelfBend.dip / 2,
+};
 
 /** What lies over the painting in each place, drawn plainly so the painting reads. */
 function Mock({
@@ -204,7 +211,7 @@ function Mock({
       {width > 0 ? (
         <Svg width={width} height={shelfBend.height / 2}>
           <Path
-            d={`M0 1 Q ${width / 2} ${1 + shelfBend.dip} ${width} 1`}
+            d={bendPath(width, 1, PREVIEW_FOOT.dip)}
             stroke={colors.rule}
             strokeWidth={1}
             fill="none"

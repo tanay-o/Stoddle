@@ -5,7 +5,7 @@
  * edition is locked, one sealed pull card sits last and opens the cover pull (0.10.0); while none
  * of the locked covers is on the phone, the dotted Find more covers box sits there (2026-12-16). A sideways swipe turns it and settles on the kit's glide with a tick per cover; the
  * cover in the middle tilts under a resting finger and comes closer when tapped. Screen readers turn
- * it from the line under it.
+ * it from the line under it. `corner` is the round copy button (1.2) on the cover in the middle.
  */
 import React, {
   useCallback,
@@ -47,11 +47,17 @@ const SHRINK = 0.3;
 const DROP = 14;
 const REACH = 2;
 
+const asItIs = (flat: React.ReactNode) => flat;
+
 export function EditionCarousel({
   title,
   binding,
   items,
   startKey,
+  turn = 0,
+  corner,
+  in3D,
+  openHint,
   balance,
   onHowToEarn,
   onOpen,
@@ -66,6 +72,14 @@ export function EditionCarousel({
   items: CarouselItem[];
   /** The key of the item it opens on; a new key later turns it there. */
   startKey: string;
+  /** Counts up to turn to `startKey` again when it is the same key as before. */
+  turn?: number;
+  /** Sits at the corner of the cover in the middle, never of the pull card or the box. */
+  corner?: React.ReactNode;
+  /** Draws the cover in the middle as the book it is (1.2), from the flat one it is given. */
+  in3D?: (flat: React.ReactNode) => React.ReactNode;
+  /** What a tap on the middle cover does, for screen readers. */
+  openHint?: string;
   /** The Bloom on hand: it decides the price lines and what the pull card says. */
   balance: number;
   /** Where the pull card's "How to earn" goes. */
@@ -173,7 +187,7 @@ export function EditionCarousel({
     const at = itemsRef.current.findIndex(i => i.key === startKey);
     // Already in the middle: nothing turns.
     if (at >= 0 && at !== indexRef.current) goToRef.current(at);
-  }, [startKey]);
+  }, [startKey, turn]);
 
   const pan = usePanGesture({
     activeOffsetX: [-SWIPE_FROM, SWIPE_FROM],
@@ -251,14 +265,24 @@ export function EditionCarousel({
                       onFind={onFind}
                     />
                   ) : (
-                    <TiltCover tilt={false} onTap={onOpen} label={title}>
-                      <BookCover
-                        binding={binding}
-                        size="large"
-                        title={title}
-                        image={it.kind === 'cover' ? it.image : undefined}
-                      />
-                    </TiltCover>
+                    <>
+                      {(in3D ?? asItIs)(
+                        <TiltCover
+                          tilt={false}
+                          onTap={onOpen}
+                          label={title}
+                          hint={openHint}
+                        >
+                          <BookCover
+                            binding={binding}
+                            size="large"
+                            title={title}
+                            image={it.kind === 'cover' ? it.image : undefined}
+                          />
+                        </TiltCover>,
+                      )}
+                      {corner}
+                    </>
                   )
                 ) : (
                   <Pressable accessible={false} onPress={() => goTo(i)}>

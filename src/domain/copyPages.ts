@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * What is inside your copy (1.2, F27), page by page: where it came from, then what the friends who
+ * borrowed it left, in the order of the book's own pages, what has no page after that, and an empty
+ * page for the next reader. Only what is already on this phone: nothing is sent.
+ */
+import { CONDITION_NAMES } from './bookCopy';
+import type { BookCopy } from './bookCopy';
+import type { LoanExtras } from './loans';
+
+export interface CopyPage {
+  key: string;
+  kind: 'from' | 'quote' | 'word' | 'review' | 'note' | 'empty';
+  /** Under the book: whose page it is, and which. */
+  who: string;
+  sub: string;
+  /** At the top of the page, such as "Jonah kept this". */
+  heading: string | null;
+  text: string;
+  /** The word itself, with its meaning as the text. */
+  word: string | null;
+  /** The book's page it was left on. */
+  page: number | null;
+  condition: string | null;
+  /** The page's words for a screen reader. */
+  spoken: string;
+}
+
+/** What one friend left when they gave the book back. */
+export interface ReaderLeft {
+  name: string;
+  extras: LoanExtras;
+}
+
+/** How much one page holds. A wide letter, such as a Chinese one, counts as two. */
+const PAGE_HOLDS = 220;
+const FIRST_WIDE = 0x2e80;
+
+/** The text in page-sized parts, cut between words; only a word longer than a page is cut. */
+function pageParts(text: string): string[] {
+  const parts: string[] = [];
+  let part = '';
+  let held = 0;
+  let space = -1;
+  for (const letter of text.trim()) {
+    const size = (letter.codePointAt(0) ?? 0) >= FIRST_WIDE ? 2 : 1;
+    if (held + size > PAGE_HOLDS) {
+      const rest = space > 0 ? part.slice(space + 1) : '';
+      parts.push(space > 0 ? part.slice(0, space) : part);
+      part = rest;
+      held = [...rest].reduce(
+        (sum, l) => sum + ((l.codePointAt(0) ?? 0) >= FIRST_WIDE ? 2 : 1),
+        0,
+      );
+      space = -1;
+    }
+    if (/\s/.test(letter)) space = part.length;
+    part += letter;
+    held += size;
+  }
+  if (part.trim() !== '' || parts.length === 0) parts.push(part);
+  return parts;
+}
+
+type Draft = Omit<CopyPage, 'key' | 'who' | 'condition'>;
+
+function leftBy({ name, extras }: ReaderLeft): Draft[] {
+  const reader = name || 'A friend';
+  const drafts: Draft[] = [];
+  const add = (
+    draft: Pick<Draft, 'kind' | 'heading' | 'text' | 'page'> & {
+      word?: string;
+      /** What it is, for a screen reader, and its line when it has no page. */
+      as: string;
+      loose: string;
+    },
+  ) => {
+    const { as, loose, word = null, ...page } = draft;
+    const parts = pageParts(page.text);
+    parts.forEach((text, i) => {
+      const where = page.page === null ? loose : `Page ${page.page}`;
+      drafts.push({
+        ...page,
+        text,
+        word,
+        sub:
+          parts.length > 1
+            ? `${where}, part ${i + 1} of ${parts.length}`
+            : where,
+        spoken: `${as}${word ? `${word}. ` : ''}${text}`.trim(),
+      });
+    });
+  };
+  for (const quote of extras.quotes ?? [])
+    add({
+      kind: 'quote',
+      heading: `${reader} kept this`,
+      text: quote.text,
+      page: quote.page,
+      as: 'A quote: ',
+      loose: 'A quote, no page',
+    });
+  for (const word of extras.words ?? [])
+    add({
+      kind: 'word',
+      heading: `${reader} looked this up`,
+      text: word.meaning ?? '',
+      word: word.word,
+      page: word.page,
+      as: 'A word: ',
+      loose: 'A word, no page',
+    });
+  const stars = extras.rating == null ? null : `${extras.rating} of 5`;
+  if (extras.review || stars)
+    add({
+      kind: 'review',
+      heading: extras.review
+        ? `${reader} wrote${stars ? ` · ${stars}` : ''}`
+        : `${reader}'s rating`,
+      text: extras.review || stars || '',
+      page: null,
+      as: extras.review && stars ? `${stars}. ` : '',
+      loose: 'About the book',
+    });
+  for (const note of extras.notes ?? [])
+    add({
+      kind: 'note',
+      heading: `${reader} wrote`,
+      text: note,
+      page: null,
+      as: 'A note: ',
+      loose: 'A note, no page',
+    });
+  return drafts;
+}
+
+export function copyPages(
+  copy: Pick<BookCopy, 'cameFrom' | 'condition'> | null,
+  readers: readonly ReaderLeft[],
+): CopyPage[] {
+  const condition = copy?.condition ? CONDITION_NAMES[copy.condition] : null;
+  const story = pageParts(copy?.cameFrom ?? '');
+  const own = story.map(
+    (text, i): Omit<CopyPage, 'key'> => ({
+      kind: 'from',
+      who: 'Where it came from',
+      sub:
+        story.length > 1
+          ? `Only you see this page, part ${i + 1} of ${story.length}`
+          : 'Only you see this page',
+      heading: null,
+      text,
+      word: null,
+      page: null,
+      condition: i === story.length - 1 ? condition : null,
+      spoken:
+        [
+          text,
+          i === story.length - 1 && condition ? `Condition: ${condition}` : '',
+        ]
+          .filter(Boolean)
+          .join('. ') || 'Nothing noted yet',
+    }),
+  );
+  const left = readers.flatMap(reader =>
+    leftBy(reader).map(draft => ({
+      ...draft,
+      who: `Left by ${reader.name || 'a friend'}`,
+      condition: null,
+    })),
+  );
+  // Sorting keeps what is on one page in the order it was left.
+  const placed = left
+    .filter(({ page }) => page !== null)
+    .sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
+  const loose = left.filter(({ page }) => page === null);
+  const last = 'What the next reader leaves goes here.';
+  const empty: Omit<CopyPage, 'key'> = {
+    kind: 'empty',
+    who: 'An empty page',
+    sub: 'For the next reader',
+    heading: null,
+    text: last,
+    word: null,
+    page: null,
+    condition: null,
+    spoken: last,
+  };
+  return [...own, ...placed, ...loose, empty].map((page, i) => ({
+    ...page,
+    key: `${i} ${page.kind}`,
+  }));
+}

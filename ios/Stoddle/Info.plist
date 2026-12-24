@@ -70,6 +70,10 @@
 		<string>Montserrat-Regular.ttf</string>
 		<string>Montserrat-SemiBold.ttf</string>
 		<string>Philosopher-Bold.ttf</string>
+		<string>Caveat-Regular.ttf</string>
+		<string>EBGaramond-Italic.ttf</string>
+		<string>Kalam-Regular.ttf</string>
+		<string>TiroDevaHindi-Italic.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>
