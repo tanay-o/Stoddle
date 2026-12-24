@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** Picking quotes and words as pages of your copy (1.2), in the real database. */
+import React from 'react';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { listPicks } from '../../src/data/bookPicks';
+import { listQuotes } from '../../src/data/quotes';
+import type { Db } from '../../src/data/schema';
+import { CopyPicksScreen } from '../../src/features/log/CopyPicksScreen';
+import { useBookPicks } from '../../src/stores/bookPicks';
+import { useLoans } from '../../src/stores/loans';
+import { useQuotes } from '../../src/stores/quotes';
+import { configureServices } from '../../src/stores/services';
+import { useWords } from '../../src/stores/words';
+import { migratedMemoryDb } from '../../test-support/memoryDb';
+
+let db: Db;
+beforeEach(async () => {
+  db = await migratedMemoryDb();
+  configureServices({ db: Promise.resolve(db) } as any);
+  useQuotes.setState({ quotes: [], loaded: true });
+  useWords.setState({ words: [], loaded: true });
+  useBookPicks.setState({ picks: [], loaded: false });
+  await useQuotes.getState().add('b1', { text: 'Mine', page: 19 } as any, 300);
+  useLoans.setState({
+    loans: [
+      {
+        id: 'l1',
+        bookId: 'b1',
+        role: 'lender',
+        peer: { name: 'Jonah' },
+        extras: { quotes: [{ text: 'His', page: 8 }] },
+      },
+    ] as any,
+  });
+});
+
+const open = async (what: 'quotes' | 'words') => {
+  await render(
+    <CopyPicksScreen
+      navigation={{ goBack: jest.fn() } as any}
+      route={{ params: { id: 'b1', what } } as any}
+    />,
+  );
+  await act(async () => {});
+};
+
+test('a tick puts a quote in the book, and taking it out keeps the quote', async () => {
+  await open('quotes');
+  const row = () => screen.getByRole('checkbox', { name: '“Mine”, Page 19' });
+  expect(row()).not.toBeChecked();
+  await act(async () => {
+    fireEvent.press(row());
+  });
+  expect(row()).toBeChecked();
+  expect(await listPicks(db)).toHaveLength(1);
+  await act(async () => {
+    fireEvent.press(row());
+  });
+  expect(row()).not.toBeChecked();
+  expect(await listPicks(db)).toEqual([]);
+  expect(await listQuotes(db)).toHaveLength(1);
+});
+
+test('what a friend left is shown without a tick', async () => {
+  await open('quotes');
+  expect(screen.getByText('Left by Jonah')).toBeTruthy();
+  expect(screen.getByText('“His”')).toBeTruthy();
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+});
+
+test('with no words it says where they come from', async () => {
+  await open('words');
+  expect(
+    screen.getByText('No words yet. The ones you keep as you read show here.'),
+  ).toBeTruthy();
+});

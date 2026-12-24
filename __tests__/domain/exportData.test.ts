@@ -181,6 +181,7 @@ function input(over: Partial<ExportInput> = {}): ExportInput {
         updatedAt: 8,
       },
     ],
+    picks: [{ bookId: 'b1', kind: 'quote', ref: 'q1', createdAt: 9 }],
     details: {},
     editions: {},
     unlocks: [],
@@ -371,7 +372,9 @@ describe('Stoddle export', () => {
   });
 
   it('turns away a copy whose picture is a web address', () => {
-    const copies = [{ ...data.library.copies[0], spine: 'https://x.example/s' }];
+    const copies = [
+      { ...data.library.copies[0], spine: 'https://x.example/s' },
+    ];
     expect(
       readAppExport(
         JSON.stringify({ ...data, library: { ...data.library, copies } }),
@@ -425,6 +428,7 @@ const EMPTY_PHONE: PhoneState = {
   covers: {},
   copies: [],
   pages: [],
+  picks: [],
   details: {},
   editions: {},
   unlocks: [],
@@ -490,6 +494,7 @@ describe('restoring', () => {
       covers: plan.covers,
       copies: plan.copies,
       pages: plan.pages,
+      picks: plan.picks,
       details: plan.details,
       editions: plan.editions,
       unlocks: plan.unlocks,
@@ -626,9 +631,7 @@ describe('restoring', () => {
 });
 
 test('a file from before 1.1 with a profile photo restores without it (1.1)', () => {
-  const file = JSON.parse(
-    JSON.stringify(toAppExport(input({}), NOW, '1.0.0')),
-  );
+  const file = JSON.parse(JSON.stringify(toAppExport(input({}), NOW, '1.0.0')));
   const old = (id: string, symbol: string | null) => ({
     id,
     label: id,

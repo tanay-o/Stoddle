@@ -17,6 +17,7 @@ import type { OwnPage } from '../../src/domain/bookPages';
 import { copyPages } from '../../src/domain/copyPages';
 import { InsideCopy } from '../../src/features/log/InsideCopy';
 import { useBookPages } from '../../src/stores/bookPages';
+import { photographPage } from '../../src/features/scan/openBookPhoto';
 import { usePageScan } from '../../src/stores/pageScan';
 import type { BookParts } from '../../src/ui/bookMesh';
 import { paintPage } from '../../src/ui/bookPages';
@@ -35,6 +36,10 @@ jest.mock('../../src/features/log/OwnPageEditor', () => ({
       `Editing ${page.id}`,
     );
   },
+}));
+
+jest.mock('../../src/features/scan/openBookPhoto', () => ({
+  photographPage: jest.fn(),
 }));
 
 const parts = {
@@ -176,7 +181,7 @@ test('a scanned page opens the book at it, and the book stays at its page when o
   expect(screen.getByText('Page 1')).toBeTruthy();
   await press('Add a page');
   await act(async () => {
-    fireEvent.press(screen.getByText('Scan a page of the book'));
+    fireEvent.press(screen.getByText('Scan the text'));
   });
   await act(async () => {
     jest.advanceTimersByTime(2000);
@@ -269,4 +274,35 @@ test('a blank page needs a number that is in the book', async () => {
   await press('Add');
   expect(added).toHaveBeenCalledWith('b1', { page: 120, kind: 'written' });
   expect(screen.getByText('Editing blank')).toBeTruthy();
+});
+
+test('a photo of a page is taken first, then given its page', async () => {
+  jest.mocked(photographPage).mockResolvedValueOnce('data:page');
+  const add = jest.fn(async (_book: string, page: any) => {
+    const made = { ...own('photo', page.page), ...page };
+    useBookPages.setState({ pages: { b1: [made] } });
+    return made;
+  });
+  const before = useBookPages.getState().add;
+  useBookPages.setState({ add });
+  await open();
+  await press('Add a page');
+  await press('Photo of a page');
+  await act(async () => {
+    jest.advanceTimersByTime(2000);
+  });
+  await act(async () => {
+    fireEvent.changeText(screen.getByLabelText('Page'), '7');
+  });
+  await press('Add');
+  await act(async () => {});
+  expect(add).toHaveBeenCalledWith('b1', {
+    page: 7,
+    kind: 'photo',
+    photo: 'data:page',
+  });
+  expect(screen.getByText('Your photo of a page')).toBeTruthy();
+  // It already has what it was taken for, so it isn't opened to be edited.
+  expect(screen.queryByText('Editing photo')).toBeNull();
+  useBookPages.setState({ add: before });
 });

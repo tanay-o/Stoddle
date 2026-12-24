@@ -16,6 +16,8 @@ import { makeStyles, radius, spacing } from './theme';
 
 export interface SheetAction {
   title: string;
+  /** A quiet line under it, for what isn't clear from the title. */
+  detail?: string;
   onPress: () => void;
   destructive?: boolean;
 }
@@ -127,6 +129,8 @@ export function ActionSheet({
             <Pressable
               key={`${index}:${action.title}`}
               accessibilityRole="button"
+              accessibilityLabel={action.title}
+              accessibilityHint={action.detail}
               onPress={() => {
                 onClose();
                 action.onPress();
@@ -146,6 +150,9 @@ export function ActionSheet({
               >
                 {action.title}
               </Text>
+              {action.detail ? (
+                <Text style={styles.detail}>{action.detail}</Text>
+              ) : null}
             </Pressable>
           ))}
         </ScrollView>
@@ -158,9 +165,7 @@ export function ActionSheet({
             pressed && styles.pressed,
           ]}
         >
-          <Text style={[styles.actionText, styles.cancel]}>
-            {cancelTitle}
-          </Text>
+          <Text style={[styles.actionText, styles.cancel]}>{cancelTitle}</Text>
         </Pressable>
       </View>
     </Modal>
@@ -217,6 +222,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     color: colors.buckram,
     textAlign: 'center',
   },
+  detail: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   destructive: { color: colors.danger },
   cancel: { fontFamily: fonts.semiBold },
 }));

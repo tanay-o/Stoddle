@@ -8,6 +8,7 @@ import type { BookCopy } from '../../domain/bookCopy';
 import { copyPages } from '../../domain/copyPages';
 import { bookPage } from '../../domain/library';
 import { useOwnPages } from '../../stores/bookPages';
+import { usePickables } from '../../stores/bookPicks';
 import { useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
 import type { OpenedFrom } from '../../ui/Book3D';
@@ -28,10 +29,11 @@ export function useInsideCopy(
 ) {
   const window = useWindowDimensions();
   const [opened, setOpened] = useState<
-    (OpenedFrom & { x: number; y: number }) | null
+    (OpenedFrom & { x: number; y: number; startAt: 'first' | 'mine' }) | null
   >(null);
   const loans = useLoans(state => state.loans);
   const own = useOwnPages(bookId);
+  const { picked } = usePickables(bookId);
   const book = useLibrary(state => state.books.find(b => b.id === bookId));
   const sessions = useLibrary(state => state.sessions);
   const pages = useMemo(
@@ -44,11 +46,12 @@ export function useInsideCopy(
             extras ? [{ name: peer.name, extras }] : [],
           ),
         own,
+        picked,
       ),
-    [copy, loans, bookId, own],
+    [copy, loans, bookId, own, picked],
   );
 
-  async function openPages(from: OpenedFrom) {
+  async function openPages(from: OpenedFrom, startAt: 'first' | 'mine') {
     if (opened) return;
     const [page, closed] = await Promise.all([
       measureInWindow(root.current),
@@ -61,6 +64,7 @@ export function useInsideCopy(
     ]);
     setOpened({
       ...from,
+      startAt,
       x:
         page && closed
           ? closed.x - page.x + closed.width / 2
@@ -75,8 +79,8 @@ export function useInsideCopy(
   return {
     /** It is open: the closed book is lifted off the page. */
     copyOpen: opened !== null,
-    onPages: (from: OpenedFrom) => {
-      openPages(from).catch(error => console.warn('[copy]', error));
+    onPages: (from: OpenedFrom, startAt: 'first' | 'mine' = 'first') => {
+      openPages(from, startAt).catch(error => console.warn('[copy]', error));
     },
     /** Drawn last on the page, over everything. */
     inside: opened ? (
@@ -94,6 +98,7 @@ export function useInsideCopy(
         }
         parts={opened.parts}
         from={opened}
+        startAt={opened.startAt}
         onClosed={() => setOpened(null)}
       />
     ) : null,

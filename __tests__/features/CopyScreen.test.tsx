@@ -8,16 +8,24 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { BookCopy } from '../../src/domain/bookCopy';
 import type { LibraryBook } from '../../src/domain/library';
 import { CopyScreen } from '../../src/features/log/CopyScreen';
-import { photographCopy } from '../../src/features/scan/openBookPhoto';
 import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
+import { useBookPages } from '../../src/stores/bookPages';
+import { useBookPicks } from '../../src/stores/bookPicks';
 import { useLoans } from '../../src/stores/loans';
+import { useQuotes } from '../../src/stores/quotes';
+import { useWords } from '../../src/stores/words';
 
 jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => null };
   return {
     SKIN_SCALE: 1,
-    makeSkin: () => ({ strip: image, inside: image, edges: image, page: image }),
+    makeSkin: () => ({
+      strip: image,
+      inside: image,
+      edges: image,
+      page: image,
+    }),
   };
 });
 jest.mock('../../src/ui/pageTypefaces', () => ({
@@ -28,14 +36,13 @@ jest.mock('../../src/ui/bookPages', () => {
   return { paintPage: paper, paintBack: paper, pastOf: () => 0 };
 });
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
-  photographCopy: jest.fn(),
+  photographPage: jest.fn(),
 }));
 
 const FRONT = 'data:image/jpeg;base64,/9j/FRONT';
 const goBack = jest.fn();
-const setSide = jest.fn(async () => {});
+const navigate = jest.fn();
 const setStory = jest.fn(async () => {});
-const photograph = jest.mocked(photographCopy);
 
 const dune: LibraryBook = {
   id: 'b1',
@@ -80,7 +87,12 @@ async function open(over: Partial<BookCopy> = {}) {
       <GestureHandlerRootView>
         <CopyScreen
           navigation={
-            { goBack, canGoBack: () => true, getParent: () => undefined } as any
+            {
+              goBack,
+              navigate,
+              canGoBack: () => true,
+              getParent: () => undefined,
+            } as any
           }
           route={{ params: { id: 'b1' } } as any}
         />
@@ -92,71 +104,31 @@ const press = (name: string) =>
   act(async () => {
     fireEvent.press(screen.getByRole('button', { name }));
   });
-/** A sheet's choice runs once the sheet has gone. */
-const settle = () => act(() => new Promise<void>(d => setTimeout(d, 400)));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  photograph.mockReset();
-  photograph.mockResolvedValue();
   useLibrary.setState({ books: [dune], covers: { b1: FRONT } });
+  useQuotes.setState({ quotes: [], loaded: true });
+  useWords.setState({ words: [], loaded: true });
+  useBookPicks.setState({ picks: [], loaded: true });
+  useBookPages.setState({ pages: {}, stuck: {}, load: async () => {} });
+  useLoans.setState({ loans: [] });
   useBookCopies.setState({
     copies: {},
     load: jest.fn(async () => {}),
-    setSide,
     setStory,
   });
 });
 
-test('a copy just marked as owned: a front, two sides to photograph, no story yet', async () => {
+test('a copy just marked as owned: counts, Edit, no story yet', async () => {
   await open();
   expect(screen.getByRole('header', { name: 'Your copy' })).toBeTruthy();
   expect(screen.getByText('Frank Herbert · 544 pages')).toBeTruthy();
-  expect(screen.getByLabelText("Front, Stoddle's best guess")).toBeTruthy();
-  expect(screen.getByLabelText('Spine, not photographed yet')).toBeTruthy();
-  expect(screen.getByLabelText('Back, not photographed yet')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Quotes, 0' })).toBeTruthy();
+  await press('Edit your copy');
+  expect(navigate).toHaveBeenCalledWith('CopyEdit', { id: 'b1' });
   expect(screen.getByText('Not set')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Add a note' })).toBeTruthy();
-});
-
-test('Photograph my copy goes round the sides still missing, and keeps each', async () => {
-  await open();
-  await press('Photograph my copy');
-  const request = photograph.mock.calls[0]![0];
-  expect(request).toMatchObject({
-    source: 'camera',
-    take: ['front', 'spine', 'back'],
-    have: { front: FRONT },
-    pages: 544,
-  });
-  await request.onPhoto('spine', 'data:new-spine');
-  expect(setSide).toHaveBeenCalledWith('b1', 'spine', 'data:new-spine');
-});
-
-test('a photographed front is not asked for again', async () => {
-  await open({ frontSource: 'photo' });
-  await press('Photograph my copy');
-  expect(photograph.mock.calls[0]![0].take).toEqual(['spine', 'back']);
-});
-
-test('one side is retaken from the photo library', async () => {
-  await open({ back: 'data:old' });
-  await press('Back, photographed');
-  await press('Choose a photo');
-  await settle();
-  expect(photograph.mock.calls[0]![0]).toMatchObject({
-    source: 'library',
-    take: ['back'],
-  });
-});
-
-test('a refused library says what to do', async () => {
-  photograph.mockRejectedValueOnce({ code: 'E_NO_LIBRARY_PERMISSION' });
-  await open();
-  await press('Photograph my copy');
-  expect(
-    screen.getByText('To choose a photo, allow photos in Settings.'),
-  ).toBeTruthy();
 });
 
 test('where it came from is written and saved', async () => {
@@ -224,4 +196,57 @@ test('a tap on the book opens it, with what its borrowers left', async () => {
   expect(screen.getByText('Left by Jonah')).toBeTruthy();
   await press('Next page');
   expect(screen.getByText('An empty page')).toBeTruthy();
+});
+
+test('quotes, words and pages are counted with what friends left, and a tap opens each', async () => {
+  useQuotes.setState({
+    quotes: [
+      { id: 'q1', bookId: 'b1', text: 'Mine', page: 3, createdAt: 1 },
+      { id: 'q2', bookId: 'other', text: 'Not here', page: 3, createdAt: 1 },
+    ],
+  });
+  useBookPicks.setState({
+    picks: [{ bookId: 'b1', kind: 'quote', ref: 'q1', createdAt: 1 }],
+  });
+  useBookPages.setState({
+    pages: {
+      b1: [
+        {
+          id: 'p1',
+          bookId: 'b1',
+          page: 9,
+          kind: 'written',
+          text: 'Hello',
+          marks: [],
+          stuck: [],
+          photo: null,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ],
+    },
+  });
+  useLoans.setState({
+    loans: [
+      {
+        id: 'l1',
+        bookId: 'b1',
+        role: 'lender',
+        peer: { name: 'Jonah' },
+        extras: { quotes: [{ text: 'His', page: 8 }] },
+      },
+    ] as any,
+  });
+  await open({ cameFrom: 'The market' });
+  expect(screen.getByRole('button', { name: 'Words, 0' })).toBeTruthy();
+  expect(screen.getByText('1 quote is a page in the book')).toBeTruthy();
+  await press('Quotes, 2');
+  expect(navigate).toHaveBeenCalledWith('CopyPicks', {
+    id: 'b1',
+    what: 'quotes',
+  });
+  // Pages opens the book at the first of the reader's own.
+  await press('Pages, 1');
+  expect(await screen.findByTestId('inside-copy')).toBeTruthy();
+  expect(screen.getByText('Your page')).toBeTruthy();
 });

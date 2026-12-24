@@ -10,9 +10,13 @@ import { BookScreen } from './BookScreen';
 import { CoverPullScreen } from './CoverPullScreen';
 import {
   BOOK_VIEW_OPTIONS,
+  COPY_EDIT_OPTIONS,
   COPY_OPTIONS,
+  COPY_PICKS_OPTIONS,
   EDIT_BOOK_OPTIONS,
 } from './bookViewOptions';
+import { CopyEditScreen } from './CopyEditScreen';
+import { CopyPicksScreen } from './CopyPicksScreen';
 import { CopyScreen } from './CopyScreen';
 import { EditBookScreen } from './EditBookScreen';
 import { ImportScreen } from './ImportScreen';
@@ -72,6 +76,10 @@ export type LogParams = BloomParams & {
   EditBook: { id: string; cover?: boolean; focus?: 'pages' };
   /** Your copy of a book you own (1.2, F27), over the book view. */
   Copy: { id: string };
+  /** Its three sides, to photograph (1.2). */
+  CopyEdit: { id: string };
+  /** Which of its quotes or words are pages of the copy (1.2). */
+  CopyPicks: { id: string; what: 'quotes' | 'words' };
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
@@ -139,6 +147,16 @@ export function LogNavigator() {
         options={EDIT_BOOK_OPTIONS}
       />
       <Stack.Screen name="Copy" component={CopyScreen} options={COPY_OPTIONS} />
+      <Stack.Screen
+        name="CopyEdit"
+        component={CopyEditScreen}
+        options={COPY_EDIT_OPTIONS}
+      />
+      <Stack.Screen
+        name="CopyPicks"
+        component={CopyPicksScreen}
+        options={COPY_PICKS_OPTIONS}
+      />
       <Stack.Screen name="Import" options={{ title: 'Import your books' }}>
         {({ navigation }) => (
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />

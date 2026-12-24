@@ -588,6 +588,17 @@ export function historyLine(loan: Loan, timeZone: string): string | null {
     : `Borrowed from ${name}, ${span}`;
 }
 
+/** How many quotes and words friends left in a book when they gave it back. */
+export function leftInCopy(
+  loans: readonly Loan[],
+  bookId: string,
+): { quotes: number; words: number } {
+  const left = loans.filter(l => l.role === 'lender' && l.bookId === bookId);
+  const sum = (of: (x: LoanExtras) => unknown[] | undefined) =>
+    left.reduce((n, l) => n + (l.extras ? of(l.extras)?.length ?? 0 : 0), 0);
+  return { quotes: sum(x => x.quotes), words: sum(x => x.words) };
+}
+
 // The Lent shelf
 
 /**

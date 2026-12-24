@@ -16,6 +16,7 @@ import {
 import { addBloom, listBloom } from '../../src/data/bloom';
 import { getCopy, putCopy } from '../../src/data/bookCopies';
 import { putPage } from '../../src/data/bookPages';
+import { putPick } from '../../src/data/bookPicks';
 import { addToList, createList } from '../../src/data/lists';
 import type { Db } from '../../src/data/schema';
 import { keepCover, listUnlocks, putEditions } from '../../src/data/unlocks';
@@ -142,6 +143,12 @@ async function fill(db: Db, id: string, n: number): Promise<void> {
     condition: null,
     updatedAt: n,
   });
+  await putPick(db, {
+    bookId: id,
+    kind: 'word',
+    ref: `w-${id}`,
+    createdAt: n,
+  });
   await putPage(db, {
     id: `p-${id}`,
     bookId: id,
@@ -201,6 +208,7 @@ test('every table that points at a book moves to the copy that stays', async () 
     book_words: 2,
     book_quotes: 2,
     book_pages: 2,
+    book_picks: 2,
     loans: 2,
     // Both kept covers, the one the other copy wore, and the front it had.
     cover_unlocks: 4,
@@ -251,7 +259,13 @@ test('every word stays, the same cover once, and a doubled session goes', async 
   const word = { meaning: null, page: 3, createdAt: 1 };
   await saveWord(db, { ...word, id: 'w1', bookId: 'a', word: 'Melange' });
   await saveWord(db, { ...word, id: 'w2', bookId: 'b', word: 'melange' });
-  await saveWord(db, { ...word, id: 'w3', bookId: 'b', word: 'melange', page: 9 });
+  await saveWord(db, {
+    ...word,
+    id: 'w3',
+    bookId: 'b',
+    word: 'melange',
+    page: 9,
+  });
   for (const id of ['a', 'b']) {
     await keepCover(db, id, 'data:same', 1);
     await putCover(db, id, 'data:same');

@@ -12,6 +12,8 @@ export interface BookPhotoRequest {
   take: readonly CopySide[];
   /** All of a copy's sides, with tabs and a last look together; else one cover. */
   copy: boolean;
+  /** One of its pages rather than its cover. */
+  page?: boolean;
   /** The sides there are already, straight, as `data:` URIs. */
   have: Partial<Record<CopySide, string>>;
   /** The book's page count, for the width of the spine's frame. */

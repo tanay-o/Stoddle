@@ -106,6 +106,7 @@ test('a cover: the photo, the corners found, and the straightened cover', async 
   expect(straighten).toHaveBeenCalledWith(
     expect.objectContaining({ width: 1500 }),
     FOUND,
+    undefined,
   );
   expect(await done).toBe('data:straight-1');
   expect(screen.queryByTestId('photograph-book')).toBeNull();

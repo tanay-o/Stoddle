@@ -51,6 +51,7 @@ import {
   PAGE_TURN_MS,
 } from '../../domain/motionValues';
 import { useBookPages } from '../../stores/bookPages';
+import { useBookPicks } from '../../stores/bookPicks';
 import { usePageScan } from '../../stores/pageScan';
 import { BackButton } from '../../ui/BackButton';
 import { drawBook, drawLeaf, leafMesh, tabMeshes } from '../../ui/bookMesh';
@@ -78,6 +79,7 @@ import {
 import { parseWholeNumber } from '../../ui/NumberPrompt';
 import { TextPrompt } from '../../ui/TextPrompt';
 import { useConfirm } from '../../ui/useConfirm';
+import { photographPage } from '../scan/openBookPhoto';
 import { OwnPageEditor } from './OwnPageEditor';
 import { UNDO_MS } from './WordsSection';
 
@@ -106,6 +108,7 @@ export function InsideCopy({
   readAt,
   parts,
   from,
+  startAt = 'first',
   onClosed,
 }: {
   /** The book's id: its own pages are kept under it, and its paper is always the same. */
@@ -118,6 +121,8 @@ export function InsideCopy({
   parts: BookParts;
   /** Where the middle of the closed book is on the screen, and how it is turned. */
   from: { x: number; y: number; turn: number };
+  /** `mine`: it opens at the first page the reader added. */
+  startAt?: 'first' | 'mine';
   /** It is closed and back in its place. */
   onClosed: () => void;
 }) {
@@ -126,10 +131,19 @@ export function InsideCopy({
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const { width, height } = useWindowDimensions();
-  const [open, setOpen] = useState(0);
+  const [open, setOpen] = useState(() =>
+    startAt === 'mine'
+      ? Math.max(
+          0,
+          latest.findIndex(each => each.own),
+        )
+      : 0,
+  );
   const closing = useRef(false);
   const { ask, sheet } = useConfirm();
   const [numbering, setNumbering] = useState(false);
+  /** The photo waiting for its page's number; null for a blank page. */
+  const photoPage = useRef<string | null>(null);
   /** The page being edited. The book behind it waits, and is painted again once it is done. */
   const [editing, setEditing] = useState<string | null>(null);
   const held = useRef(latest);
@@ -147,7 +161,7 @@ export function InsideCopy({
   const move = useSharedValue(start);
   const cover = useSharedValue(start);
   const fold = useSharedValue(1);
-  const at = useSharedValue(0);
+  const at = useSharedValue(open);
   const words = useSharedValue(1);
   const shown = useSharedValue(reduceMotion ? 0 : 1);
 
@@ -314,9 +328,10 @@ export function InsideCopy({
     setNote(null);
     ask({
       title: 'Add a page',
-      message: 'It stays on your phone.',
+      message: 'It stays on your phone unless you lend it.',
       action: {
-        title: 'Scan a page of the book',
+        title: 'Scan the text',
+        detail: "The page's words, to read and mark",
         onPress: () =>
           usePageScan.getState().show({
             bookId: seed,
@@ -325,7 +340,32 @@ export function InsideCopy({
             toCopy: show,
           }),
       },
-      more: [{ title: 'Blank page', onPress: () => setNumbering(true) }],
+      more: [
+        {
+          title: 'Photo of a page',
+          detail: 'For a page with a doodle on it',
+          onPress: () => {
+            photographPage()
+              .then(photo => {
+                if (!photo) return;
+                photoPage.current = photo;
+                setNumbering(true);
+              })
+              .catch(error => {
+                console.warn('[bookPages]', error);
+                setNote("That photo didn't work. Try again.");
+              });
+          },
+        },
+        {
+          title: 'Blank page',
+          detail: 'To write and draw on',
+          onPress: () => {
+            photoPage.current = null;
+            setNumbering(true);
+          },
+        },
+      ],
       afterClose: true,
     });
   }
@@ -341,6 +381,22 @@ export function InsideCopy({
       .catch(error => {
         console.warn('[bookPages]', error);
         setNote("That didn't delete. Try again.");
+      });
+  }
+
+  /** The quote or word itself stays in its list. */
+  function takeOut({ pick }: CopyPage) {
+    if (!pick) return;
+    haptics.swipe();
+    useBookPicks
+      .getState()
+      .pick(seed, pick, false)
+      .then(() =>
+        AccessibilityInfo.announceForAccessibility('Taken out of the book'),
+      )
+      .catch(error => {
+        console.warn('[bookPicks]', error);
+        setNote("That didn't save. Try again.");
       });
   }
 
@@ -537,6 +593,13 @@ export function InsideCopy({
               onPress={() => removePage(own)}
             />
           </>
+        ) : page.pick ? (
+          <Button
+            title="Take out of the book"
+            compact
+            variant="plain"
+            onPress={() => takeOut(page)}
+          />
         ) : page.kind === 'empty' ? (
           <Button title="Add a page" compact onPress={addPage} />
         ) : null}
@@ -593,10 +656,17 @@ export function InsideCopy({
         onSave={async value => {
           const added = await useBookPages
             .getState()
-            .add(seed, { page: value, kind: 'written' });
+            .add(
+              seed,
+              photoPage.current
+                ? { page: value, kind: 'photo', photo: photoPage.current }
+                : { page: value, kind: 'written' },
+            );
           show(added);
           setNumbering(false);
-          setEditing(added.id);
+          // A blank page is for writing on; a photo already has what it was taken for.
+          if (!photoPage.current) setEditing(added.id);
+          photoPage.current = null;
         }}
       />
       {sheet}

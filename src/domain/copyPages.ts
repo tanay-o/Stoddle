@@ -7,6 +7,8 @@
 import { CONDITION_NAMES } from './bookCopy';
 import type { BookCopy } from './bookCopy';
 import type { OwnPage } from './bookPages';
+import { pickKey } from './bookPicks';
+import type { BookPick, Pickable } from './bookPicks';
 import type { LoanExtras } from './loans';
 
 export interface CopyPage {
@@ -25,6 +27,8 @@ export interface CopyPage {
   condition: string | null;
   /** The reader's own page, which can be edited. */
   own?: OwnPage;
+  /** One of the reader's own quotes or words, which can be taken out of the book. */
+  pick?: Pick<BookPick, 'kind' | 'ref'>;
   /** The page's words for a screen reader. */
   spoken: string;
 }
@@ -169,13 +173,35 @@ const ownPage = (own: OwnPage): CopyPage => ({
   spoken: ownSpoken(own),
 });
 
-/** Only the reader's own pages come with a key. */
+function pickedPages(one: Pickable): Unkeyed[] {
+  const { kind, ref, text, meaning, page } = one;
+  const word = kind === 'word';
+  const where = page === null ? 'No page' : `Page ${page}`;
+  const parts = pageParts(word ? meaning ?? '' : text);
+  return parts.map((part, i) => ({
+    key: `${pickKey(one)}${i > 0 ? ` ${i}` : ''}`,
+    kind: word ? 'word' : 'quote',
+    who: word ? 'A word you picked' : 'A quote you picked',
+    sub:
+      parts.length > 1 ? `${where}, part ${i + 1} of ${parts.length}` : where,
+    heading: word ? 'You looked this up' : 'You kept this',
+    text: part,
+    word: word ? text : null,
+    page,
+    condition: null,
+    pick: { kind, ref },
+    spoken: word ? `${text}. ${part}`.trim() : part,
+  }));
+}
+
+/** The reader's own pages come with a key, and so do their quotes and words. */
 type Unkeyed = Omit<CopyPage, 'key'> & { key?: string };
 
 export function copyPages(
   copy: Pick<BookCopy, 'cameFrom' | 'condition'> | null,
   readers: readonly ReaderLeft[],
   mine: readonly OwnPage[] = [],
+  picked: readonly Pickable[] = [],
 ): CopyPage[] {
   const condition = copy?.condition ? CONDITION_NAMES[copy.condition] : null;
   const story = pageParts(copy?.cameFrom ?? '');
@@ -209,10 +235,15 @@ export function copyPages(
     })),
   );
   // Sorting keeps what is on one page in the order it was left.
-  const placed = [...mine.map((page): Unkeyed => ownPage(page)), ...left]
+  const chosen = picked.flatMap(pickedPages);
+  const placed = [
+    ...mine.map((page): Unkeyed => ownPage(page)),
+    ...chosen,
+    ...left,
+  ]
     .filter(({ page }) => page !== null)
     .sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
-  const loose = left.filter(({ page }) => page === null);
+  const loose = [...chosen, ...left].filter(({ page }) => page === null);
   const last = 'What the next reader leaves goes here.';
   const empty: Omit<CopyPage, 'key'> = {
     kind: 'empty',

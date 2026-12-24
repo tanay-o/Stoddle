@@ -87,6 +87,7 @@ export function Book3D({
   away = false,
   tabs = NO_TABS,
   turned,
+  opener,
   hint,
   children,
 }: {
@@ -112,6 +113,8 @@ export function Book3D({
   tabs?: readonly BookTab[];
   /** How far it is turned, when the page round it needs to know: for its flight. */
   turned?: SharedValue<number>;
+  /** Filled with how the book lies now, for a button on the page that opens it; null until drawn. */
+  opener?: React.RefObject<(() => OpenedFrom | null) | null>;
   hint?: string;
   /** The flat cover. */
   children: React.ReactNode;
@@ -158,6 +161,15 @@ export function Book3D({
       { width: WIDE, height: TALL },
     );
   }, [parts, stuck]);
+
+  useEffect(() => {
+    if (!opener) return;
+    opener.current = () =>
+      parts ? { parts, turn: asTurned(turn.value) } : null;
+    return () => {
+      opener.current = null;
+    };
+  }, [opener, parts, turn]);
 
   if (!drawn) return <>{children}</>;
 

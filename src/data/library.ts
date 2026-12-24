@@ -334,6 +334,7 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
     'covers_removed',
     'book_copies',
     'book_pages',
+    'book_picks',
   ])
     await db.execute(`DELETE FROM ${table} WHERE book_id = ?`, [id]);
   await db.execute('DELETE FROM book_sessions WHERE book_id = ?', [id]);
@@ -410,6 +411,7 @@ export async function mergeBooks(
       'loans',
       'book_copies',
       'book_pages',
+      'book_picks',
     ])
       await db.execute(
         `UPDATE OR IGNORE ${table} SET book_id = ? WHERE book_id = ?`,
