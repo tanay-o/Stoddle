@@ -16,7 +16,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ### Fixed
-- **iPhone**: choosing or taking a photo, for a book's cover or a circle's background, crashed the app. Both now work.
+- **iPhone**: choosing or taking a photo for a book's cover crashed the app. Both now work.
 
 ## [1.1.0]: 2026-12-21 (build 38, beta 2)
 
