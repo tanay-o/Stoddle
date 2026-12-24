@@ -58,3 +58,9 @@ decide what hides what. In a file of worklets, helpers come before their callers
 Skia's own default is blue first on iPhone.
 `bookMesh.ts` holds and draws a 3D book's parts for `Book3D.tsx` and `features/log/InsideCopy.tsx`, always
 with the shape they were made for. `bookPages.ts` paints the pages inside.
+
+1.2: `productScene.ts` draws the packages in the product store and what comes out of them, and
+`drawProduct` paints one flat on a page. Its pictures are painted once (`productSkin.ts`), its shaders
+are in `productMaterials.ts` (read the picture before any early return, or edges get dots), and its
+printed words are outlines made by `scripts/make-product-lettering.py`. `__tests__/ui/productScene.test.ts`
+really draws them, with Skia's web version. Shapes and places are `domain/solids.ts` and `productStore.ts`.
