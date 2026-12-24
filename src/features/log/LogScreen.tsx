@@ -18,8 +18,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { coverColoursLater } from '../../data/coverColours';
+import { coverColoursLater, knownCoverColours } from '../../data/coverColours';
 import { bindingForTitle } from '../../domain/bindings';
+import { coverGround } from '../../domain/coverGround';
 import {
   bookStats,
   finishedInYear,
@@ -37,12 +38,21 @@ import { useLaunch } from '../../stores/launch';
 import { deviceTimeZone } from '../../stores/stats';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { Button } from '../../ui/Button';
+import { CoverGround } from '../../ui/CoverGround';
 import { EmptyState } from '../../ui/EmptyState';
 import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
 import { GoalPrompt } from '../GoalPrompt';
-import { makeStyles, shelfBend, spacing } from '../../ui/theme';
+import {
+  ThemeChoiceProvider,
+  bindings,
+  makeStyles,
+  shelfBend,
+  spacing,
+  useColors,
+  useThemeChoice,
+} from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
 import { useLookupConsent } from '../lookupConsent';
@@ -124,13 +134,30 @@ export function LogScreen({ route, navigation }: Props) {
   });
   // Read the middle book's cover colours while Log rests, so its book view opens with them.
   const selectedCover = selectedId ? covers[selectedId] : undefined;
+  const ownedInFront = book?.status === 'reading' && book.owned === true;
+  const [, setColoursRead] = useState(0);
   useEffect(() => {
     if (!selectedCover) return;
-    const idle = setTimeout(() => {
-      coverColoursLater(selectedCover).catch(() => {});
-    }, WARM_COLOURS_AFTER_MS);
-    return () => clearTimeout(idle);
-  }, [selectedCover]);
+    let live = true;
+    // One you own shows its colour behind it, so that is read without waiting.
+    const idle = setTimeout(
+      () => {
+        const before = knownCoverColours(selectedCover);
+        coverColoursLater(selectedCover)
+          .then(() => {
+            if (live && before === null) setColoursRead(n => n + 1);
+          })
+          .catch(() => {});
+      },
+      ownedInFront ? 0 : WARM_COLOURS_AFTER_MS,
+    );
+    return () => {
+      live = false;
+      clearTimeout(idle);
+    };
+  }, [selectedCover, ownedInFront]);
+  const colors = useColors();
+  const look = useThemeChoice();
   const reading = useMemo(() => pileOf(books, 'reading'), [books]);
   const readingCount = reading.length;
   const markCoversReady = useLaunch(state => state.markCoversReady);
@@ -275,7 +302,17 @@ export function LogScreen({ route, navigation }: Props) {
   const isReading = book.status === 'reading';
   // The painting of a circle the middle book is read in, behind all of Reading now (0.11.0;
   // sharp, placed since 0.11.1, crisp and cut along the bend since 1.2).
-  const painting = isReading ? readingPainting(sharedWith) : null;
+  const painting =
+    isReading && !book.owned ? readingPainting(sharedWith) : null;
+  // A book you own has its cover's colour there instead (1.2), or its cloth's with no cover. While
+  // the cover is still being read, the paper shows.
+  const coverColours = selectedCover ? knownCoverColours(selectedCover) : null;
+  const ground = ownedInFront
+    ? coverGround(
+        selectedCover ? coverColours ?? [] : [bindings[coverOf(book)].light],
+        { paper: colors.paper, ink: colors.ink, accent: colors.buckram },
+      )
+    : null;
 
   /** Opens Log reading for a book, from its cover when it is on screen. */
   function openLogFor(id: string, from: Rect | null = null) {
@@ -357,138 +394,165 @@ export function LogScreen({ route, navigation }: Props) {
               />
             </Animated.View>
           ) : null}
-          <LogoEgg />
-          <MoreCoversLine />
-          <View
-            ref={coverTarget.ref}
-            onLayout={coverTarget.onLayout}
-            style={styles.shelfBand}
-          >
-            <ShelfHeading shelf="reading" title={PILE_TITLES.reading} />
-            <BookShelf
-              label={PILE_TITLES.reading}
-              covers={covers}
-              books={reading}
-              selectedId={book.id}
-              onSelect={select}
-              onOpen={openBook}
-              onHold={holdBook}
-              end={{ kind: 'add', label: 'Add a book', onPress: addBook }}
-              onCoversReady={markCoversReady}
-              size="reading"
-              onSwipe={swipe}
-              moreOpen={moreOpen}
-              focus={shelfFocus}
-              glow={isReading ? sharedWith[0]?.binding ?? null : null}
-            />
-          </View>
+          {ground !== null ? (
+            <Animated.View
+              key={`${book.id} ${ground}`}
+              testID="reading-now-ground"
+              pointerEvents="none"
+              entering={
+                reduceMotion ? undefined : FadeIn.duration(PAINTING_FADE_MS)
+              }
+              exiting={
+                reduceMotion ? undefined : FadeOut.duration(PAINTING_FADE_MS)
+              }
+              style={[
+                styles.painting,
+                { top: -(insets.top + spacing.sm) },
+                closedHeight > 0 && [
+                  styles.paintingHeld,
+                  { height: closedHeight + insets.top + spacing.sm },
+                ],
+              ]}
+            >
+              <CoverGround colour={ground} foot={PAINTING_FOOT} />
+            </Animated.View>
+          ) : null}
+          <ThemeChoiceProvider value={{ ...look, ground: ground !== null }}>
+            <LogoEgg />
+            <MoreCoversLine />
+            <View
+              ref={coverTarget.ref}
+              onLayout={coverTarget.onLayout}
+              style={styles.shelfBand}
+            >
+              <ShelfHeading shelf="reading" title={PILE_TITLES.reading} />
+              <BookShelf
+                label={PILE_TITLES.reading}
+                covers={covers}
+                books={reading}
+                selectedId={book.id}
+                onSelect={select}
+                onOpen={openBook}
+                onHold={holdBook}
+                end={{ kind: 'add', label: 'Add a book', onPress: addBook }}
+                onCoversReady={markCoversReady}
+                size="reading"
+                onSwipe={swipe}
+                moreOpen={moreOpen}
+                focus={shelfFocus}
+                glow={isReading ? sharedWith[0]?.binding ?? null : null}
+              />
+            </View>
 
-          <BookTiles
-            expanded={moreOpen}
-            onExpand={setMoreOpen}
-            history={
-              <View style={styles.historyBlock}>
-                {(isReading || history.length > 0 || error) && (
-                  <SessionHistory
-                    sessions={history}
-                    error={error}
-                    onOpen={session => {
-                      setError(null);
-                      openLogPage(book.id, { as: { mode: 'edit', session } });
-                    }}
+            <BookTiles
+              expanded={moreOpen}
+              onExpand={setMoreOpen}
+              history={
+                <View style={styles.historyBlock}>
+                  {(isReading || history.length > 0 || error) && (
+                    <SessionHistory
+                      sessions={history}
+                      error={error}
+                      onOpen={session => {
+                        setError(null);
+                        openLogPage(book.id, { as: { mode: 'edit', session } });
+                      }}
+                    />
+                  )}
+
+                  {earlierReads.length > 0 && (
+                    <Group header="Earlier reads">
+                      {earlierReads.map(read => (
+                        <Row
+                          key={read.finishedAt}
+                          title={
+                            read.stoppedPage === null
+                              ? `Finished ${formatDate(
+                                  localDate(read.finishedAt, timeZone),
+                                )}`
+                              : `Stopped on page ${
+                                  read.stoppedPage
+                                }, ${formatDate(
+                                  localDate(read.finishedAt, timeZone),
+                                )}`
+                          }
+                          subtitle={[
+                            ratingText(read.rating),
+                            read.reason,
+                            read.review,
+                          ]}
+                        />
+                      ))}
+                    </Group>
+                  )}
+                </View>
+              }
+              book={book}
+              page={stats.page}
+              progress={stats.progress}
+              binding={coverOf(book)}
+              details={details[book.id]}
+              sharedWith={sharedWith}
+              lastRead={last}
+              onOpenCircle={id => openCircleFrom(navigation, id)}
+              fade={shelfFocus}
+              timeZone={timeZone}
+              extra={
+                book.totalPages === 0 && isReading ? (
+                  <Button
+                    title="Add the page count"
+                    variant="plain"
+                    onPress={() =>
+                      navigation.navigate('EditBook', {
+                        id: book.id,
+                        focus: 'pages',
+                      })
+                    }
                   />
-                )}
+                ) : undefined
+              }
+              more={
+                <>
+                  {(isReading || history.length > 0) && (
+                    <BookStatsGrid stats={stats} />
+                  )}
+                  <ReadingStatsGrid
+                    minutesThisWeek={totals.minutesThisWeek}
+                    streak={totals.streak}
+                    weekly={totals.weekly}
+                    year={year}
+                    finishedThisYear={finishedThisYear}
+                    goal={goal}
+                    onGoal={() => setEditingGoal(true)}
+                  />
+                </>
+              }
+            />
 
-                {earlierReads.length > 0 && (
-                  <Group header="Earlier reads">
-                    {earlierReads.map(read => (
-                      <Row
-                        key={read.finishedAt}
-                        title={
-                          read.stoppedPage === null
-                            ? `Finished ${formatDate(
-                                localDate(read.finishedAt, timeZone),
-                              )}`
-                            : `Stopped on page ${
-                                read.stoppedPage
-                              }, ${formatDate(
-                                localDate(read.finishedAt, timeZone),
-                              )}`
-                        }
-                        subtitle={[
-                          ratingText(read.rating),
-                          read.reason,
-                          read.review,
-                        ]}
-                      />
-                    ))}
-                  </Group>
-                )}
-              </View>
-            }
-            book={book}
-            page={stats.page}
-            progress={stats.progress}
-            binding={coverOf(book)}
-            details={details[book.id]}
-            sharedWith={sharedWith}
-            lastRead={last}
-            onOpenCircle={id => openCircleFrom(navigation, id)}
-            fade={shelfFocus}
-            timeZone={timeZone}
-            extra={
-              book.totalPages === 0 && isReading ? (
-                <Button
-                  title="Add the page count"
-                  variant="plain"
-                  onPress={() =>
-                    navigation.navigate('EditBook', {
-                      id: book.id,
-                      focus: 'pages',
-                    })
-                  }
+            {book.status === 'finished' && (
+              <Group>
+                <Row
+                  title="Your rating"
+                  subtitle={[
+                    ratingText(book.rating) ?? 'Not rated',
+                    book.review,
+                  ]}
+                  chevron
+                  onPress={() => startFinish(book, 'rate')}
                 />
-              ) : undefined
-            }
-            more={
-              <>
-                {(isReading || history.length > 0) && (
-                  <BookStatsGrid stats={stats} />
-                )}
-                <ReadingStatsGrid
-                  minutesThisWeek={totals.minutesThisWeek}
-                  streak={totals.streak}
-                  weekly={totals.weekly}
-                  year={year}
-                  finishedThisYear={finishedThisYear}
-                  goal={goal}
-                  onGoal={() => setEditingGoal(true)}
+              </Group>
+            )}
+            {book.status === 'dnf' && (
+              <Group>
+                <Row
+                  title="Why you stopped"
+                  subtitle={book.dnfReason ?? 'No reason given'}
+                  chevron
+                  onPress={() => startStop(book)}
                 />
-              </>
-            }
-          />
-
-          {book.status === 'finished' && (
-            <Group>
-              <Row
-                title="Your rating"
-                subtitle={[ratingText(book.rating) ?? 'Not rated', book.review]}
-                chevron
-                onPress={() => startFinish(book, 'rate')}
-              />
-            </Group>
-          )}
-          {book.status === 'dnf' && (
-            <Group>
-              <Row
-                title="Why you stopped"
-                subtitle={book.dnfReason ?? 'No reason given'}
-                chevron
-                onPress={() => startStop(book)}
-              />
-            </Group>
-          )}
-
+              </Group>
+            )}
+          </ThemeChoiceProvider>
           <ShelfBend />
         </View>
 
