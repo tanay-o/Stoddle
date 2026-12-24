@@ -78,7 +78,7 @@ const notice = (id: string, kind: NoticeKind): Notice => ({
   id,
   kind,
   title: 'Ana',
-  line: 'Wants to be friends',
+  line: 'Would like to be friends',
   at: null,
   actionable: true,
   people: true,
@@ -99,7 +99,7 @@ test('only new requests are posted', () => {
     id: 'a',
     channel: 'requests',
     title: 'Ana',
-    body: 'Wants to be friends',
+    body: 'Would like to be friends',
     threadId: 'requests',
     target: { type: 'person', address: 'demo1ana' },
   });

@@ -62,7 +62,7 @@ test('a changed quote is saved, and a bad page says why', async () => {
   await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '15'));
   edit.mockResolvedValueOnce('PAGE_OUT_OF_RANGE');
   await act(async () => fireEvent.press(screen.getByText('Save')));
-  expect(screen.getByText('The page must be 1 to 300.')).toBeTruthy();
+  expect(screen.getByText('The page needs to be from 1 to 300.')).toBeTruthy();
   await act(async () => fireEvent.press(screen.getByText('Save')));
   expect(edit).toHaveBeenLastCalledWith(
     'q1',

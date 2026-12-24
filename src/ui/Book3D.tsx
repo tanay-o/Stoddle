@@ -39,9 +39,9 @@ const WIDE = BOOK.width + book3dRoom.x * 2;
 const TALL = BOOK.height + book3dRoom.y * 2;
 
 const SIDES = [
-  { name: 'spine', label: 'Turn to Spine', shown: 'Spine', turn: 70 },
-  { name: 'back', label: 'Turn to Back', shown: 'Back', turn: 152 },
-  { name: 'front', label: 'Turn to Front', shown: 'Front', turn: BOOK.rest },
+  { name: 'spine', label: 'Turn to spine', shown: 'Spine', turn: 70 },
+  { name: 'back', label: 'Turn to back', shown: 'Back', turn: 152 },
+  { name: 'front', label: 'Turn to front', shown: 'Front', turn: BOOK.rest },
 ];
 
 /** How the closed book lies on its canvas when turned by `turn` degrees. */
@@ -207,7 +207,7 @@ export function Book3D({
         accessibilityValue={{ text: shown }}
         accessibilityActions={[
           ...SIDES.map(({ name, label }) => ({ name, label })),
-          ...(opens ? [{ name: 'pages', label: 'Open the Pages' }] : []),
+          ...(opens ? [{ name: 'pages', label: 'Open the pages' }] : []),
         ]}
         onAccessibilityAction={event => turnTo(event.nativeEvent.actionName)}
         onAccessibilityTap={() => openCover(turn.value)}

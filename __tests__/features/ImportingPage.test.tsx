@@ -112,7 +112,7 @@ test('only the mist at first; the way out opens once every cover Shelf shows has
 
   await come(...shelfIds());
   expect(screen.getByText('Your shelf is ready')).toBeTruthy();
-  expect(screen.getByText('2 more covers are still downloading.')).toBeTruthy();
+  expect(screen.getByText('2 more covers still on the way.')).toBeTruthy();
   await act(async () => {
     fireEvent.press(screen.getByText('Open Stoddle'));
   });
@@ -137,7 +137,7 @@ test('nothing new for a while, or no internet: it says why and lets the reader i
   await act(async () => {
     jest.advanceTimersByTime(STALLED_AFTER_MS + 2000);
   });
-  expect(screen.getByText(/Open Library is slow right now/)).toBeTruthy();
+  expect(screen.getByText(/Open Library is slow just now/)).toBeTruthy();
   expect(screen.getByText('Open Stoddle')).toBeTruthy();
   await come('now0');
   expect(screen.queryByText('Open Stoddle')).toBeNull();

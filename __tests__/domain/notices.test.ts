@@ -8,7 +8,11 @@ import {
   noticeTab,
   seenIds,
 } from '../../src/domain/notices';
-import type { NoticeFacts, NoticeKind, NoticeRef } from '../../src/domain/notices';
+import type {
+  NoticeFacts,
+  NoticeKind,
+  NoticeRef,
+} from '../../src/domain/notices';
 import type { CircleEvent } from '../../src/domain/types';
 
 const NOW = 1_800_000_000_000;
@@ -79,9 +83,9 @@ describe('buildNotices', () => {
     ]);
     expect(notices[2]).toMatchObject({
       title: 'Bo',
-      line: 'Wants to be friends',
+      line: 'Would like to be friends',
     });
-    expect(notices[1].line).toBe('Asks to join Dune');
+    expect(notices[1].line).toBe('Would like to join Dune');
   });
 
   test('a seen notice goes, an actionable one stays', () => {
@@ -179,7 +183,10 @@ describe('buildNotices', () => {
         ],
       }),
     );
-    expect(notices.map(n => n.title)).toEqual(['+15 Bloom', 'Cover unlocked']);
+    expect(notices.map(n => n.title)).toEqual([
+      '+15 Bloom',
+      'New cover opened',
+    ]);
   });
 
   test('friendships and Bloom from before notices began are not news', () => {
@@ -205,7 +212,11 @@ describe('buildNotices', () => {
 
 describe('noticeTab', () => {
   const person: NoticeRef = { type: 'person', address: 'off1bo' };
-  const direct: NoticeRef = { type: 'conversation', kind: 'direct', id: 'off1bo' };
+  const direct: NoticeRef = {
+    type: 'conversation',
+    kind: 'direct',
+    id: 'off1bo',
+  };
   const bloom: NoticeRef = { type: 'bloom' };
   const atMeetup: NoticeRef = {
     type: 'meetup',

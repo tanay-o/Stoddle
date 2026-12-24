@@ -104,8 +104,8 @@ function welcomeReason(unspent: BloomRow[]): string {
   const n = unspent.length;
   const m = balance(unspent);
   return n === 1
-    ? `welcome. Your 1 unlock token is now ${m} Bloom.`
-    : `welcome. Your ${n} unlock tokens are now ${m} Bloom.`;
+    ? `welcome. Your 1 cover token is now ${m} Bloom.`
+    : `welcome. Your ${n} cover tokens are now ${m} Bloom.`;
 }
 
 /**

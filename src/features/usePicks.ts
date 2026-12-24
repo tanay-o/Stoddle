@@ -34,7 +34,7 @@ export function usePicks(ask: ReturnType<typeof useConfirm>['ask']): {
           choosePicks(genres, PICKS_CATALOG).length,
         ),
         action: {
-          title: 'Add Books',
+          title: 'Add them',
           onPress: () => {
             (async () => {
               const { missingCovers } = await useLibrary
@@ -50,9 +50,9 @@ export function usePicks(ask: ReturnType<typeof useConfirm>['ask']): {
       ask({
         message: `${left} ${
           left === 1 ? 'pick' : 'picks'
-        } you haven't touched will be removed. Books you've read or changed stay.`,
+        } you haven't touched will go. Any you've read or changed stay.`,
         action: {
-          title: 'Remove Picks',
+          title: 'Remove picks',
           destructive: true,
           onPress: () => {
             useLibrary

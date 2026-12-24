@@ -53,7 +53,7 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
 
   expect(
     await screen.findByText(
-      'No account, no email. Your phone is your identity.',
+      'No account, no email. Your reading stays on your phone until you share it.',
     ),
   ).toBeTruthy();
   await fireEvent.press(screen.getByText('Get started'));
@@ -101,14 +101,14 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
 
   // The dial stands in for a tab bar: it opens on Log and offers the four gems a new phone has,
   // then Log's own gems.
-  const dial = await screen.findByLabelText('Tabs', {}, { timeout: 5000 });
+  const dial = await screen.findByLabelText('Pages', {}, { timeout: 5000 });
   // The Bloom earned so far may already be waiting on Shelf.
   expect(dial.props.accessibilityValue.text).toMatch(/^Shelf/);
   const labels = dial.props.accessibilityActions.map(
     (action: { label?: string }) => action.label,
   );
   expect(labels.filter(Boolean)).toEqual([
-    'Show all tabs',
+    'Show all pages',
     'Go to Shelf',
     'Go to Circles',
     'Go to Messages',
@@ -118,7 +118,7 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
     'Scan a book',
     'Add a book',
   ]);
-  expect(await screen.findByText('Your library is empty')).toBeTruthy();
+  expect(await screen.findByText('Nothing on your shelf yet')).toBeTruthy();
 });
 
 test('the tabs wait for the saved settings, so the app opens on the tab you chose', async () => {
@@ -135,6 +135,6 @@ test('the tabs wait for the saved settings, so the app opens on the tab you chos
     useAppearance.setState({ restored: true, openingTab: 'Messages' });
   });
 
-  const dial = await screen.findByLabelText('Tabs', {}, { timeout: 5000 });
+  const dial = await screen.findByLabelText('Pages', {}, { timeout: 5000 });
   expect(dial.props.accessibilityValue.text).toMatch(/^Messages/);
 });

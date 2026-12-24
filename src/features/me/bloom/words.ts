@@ -16,14 +16,14 @@ export interface Way {
 }
 
 export const READING: Way[] = [
-  { title: 'Adding a book with an ISBN scan', amount: RULES.reading.scan },
+  { title: 'Adding a book by its barcode', amount: RULES.reading.scan },
   {
     title: 'Reaching 25%, 50% and 75% of a book (each)',
     amount: RULES.reading.quarter,
   },
   { title: 'Finishing a book', amount: RULES.reading.finish },
   {
-    title: 'A 7-day reading streak, then every 7 more days',
+    title: 'Reading 7 days in a row, then every 7 more',
     amount: RULES.reading.streak,
   },
   { title: 'Checking in at a meetup', amount: RULES.reading.meetup },
@@ -48,7 +48,7 @@ export const EVERYDAY: (Way & {
     perDay: RULES.log.perDay,
   },
   {
-    title: 'Reading with the timer, every 10 minutes',
+    title: 'Every 10 minutes with the timer',
     amount: RULES.timed.amount,
     note: `up to ${RULES.timed.amountPerDay} a day`,
   },
@@ -117,10 +117,10 @@ export function wording(row: BloomRow, words: Words): string {
     case 'welcome':
       return 'Welcome';
     case 'token':
-      return `Moved from an unlock token for ${book}`;
+      return `From a cover token for ${book}`;
     case 'unlock': {
       const tier = words.unlockTier(row.key);
-      return `Unlocked ${tier ? `a ${tier} cover` : 'a cover'} of ${book}`;
+      return `Opened ${tier ? `a ${tier} cover` : 'a cover'} of ${book}`;
     }
     case 'reading': {
       const milestone = row.key.split(':').slice(3).join(':');

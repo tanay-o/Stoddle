@@ -83,28 +83,28 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'dial',
         title: 'The dial',
-        text: 'This is the dial. Tap it to see every tab, or hold and slide to one.',
+        text: 'This is how you get around. Tap it to see every page, or hold and slide to one.',
       },
       {
         target: 'fan',
         fan: true,
-        title: 'The tabs',
-        text: 'Log is your books. Circles read together. Messages, Events for meetups, and Me.',
+        title: 'Your pages',
+        text: 'Shelf holds your books. Circles are for reading together. Then Messages, Events for meetups, and Me.',
       },
       {
         target: 'gems.page',
         title: 'Gems',
-        text: "These small gems are this screen's actions. They fade after a moment; tap the dial to bring them back.",
+        text: 'Small gems show what you can do here. They fade, and a tap on the dial brings them back.',
       },
       {
         target: ['gems.scan', 'gems.add'],
-        title: 'Start here',
-        text: "Start here: scan a book's barcode, or add one by its title.",
+        title: 'Your first book',
+        text: "Scan a book's barcode, or add one by its title.",
       },
       {
         target: null,
-        title: 'Done',
-        text: "That's the basics. More tips show up as you go.",
+        title: "That's it",
+        text: "That's all you need for now. A few more tips come up as you go.",
       },
     ],
   },
@@ -117,7 +117,7 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'gems.create',
         title: 'Create a circle',
-        text: 'Start a circle to read a book together with people nearby.',
+        text: 'Start a circle to read a book with your friends.',
       },
       {
         target: 'gems.join',
@@ -135,23 +135,23 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'gems.compose',
         title: 'New message',
-        text: 'Write to a friend or anyone nearby.',
+        text: 'Write to a friend, or to someone nearby.',
       },
       {
         target: 'gems.friend',
         title: 'Add friend',
-        text: 'Add a friend who is near you.',
+        text: "Add a friend when you're together.",
       },
       {
         target: 'gems.scan',
         title: 'Scan a code',
-        text: "Scan a friend's code to add them at once.",
+        text: "Scan a friend's code to add them straight away.",
       },
       {
         // The + is in a chat's message field, where walkthroughs never go: the card says it.
         target: null,
         title: 'Lend a book',
-        text: 'In a chat, tap + and then Lend to lend a friend a book.',
+        text: 'To lend a friend a book, tap + in your chat, then Lend.',
       },
     ],
   },
@@ -164,14 +164,14 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'events.list',
         title: 'Meetups',
-        text: 'Meetups from your circles show here.',
+        text: "Your circles' meetups show here.",
       },
       {
         // Plan a meetup is the Events gem, for a circle's admins only.
         target: 'gems.plan',
         optional: true,
         title: 'Plan a meetup',
-        text: 'As an admin you can plan a meetup for your circle.',
+        text: "If you're an admin of a circle, you can plan its meetups.",
       },
     ],
   },
@@ -184,17 +184,17 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'gems.code',
         title: 'Your code',
-        text: 'Friends scan your code to add you.',
+        text: 'Friends scan this to add you.',
       },
       {
         target: 'gems.settings',
         title: 'Settings',
-        text: 'Settings has your profile, privacy, notifications and Help.',
+        text: 'Your profile, privacy, notifications and help are in Settings.',
       },
       {
         target: 'me.bloom',
         title: 'Bloom',
-        text: 'Reading earns Bloom. Spend it to unlock covers.',
+        text: 'Reading earns Bloom. Spend it to open new covers.',
       },
     ],
   },
@@ -207,13 +207,13 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'book.tabs',
         title: 'Words, quotes, notes',
-        text: 'Keep new words, quotes and notes for this book here.',
+        text: "Keep this book's new words, quotes and notes here.",
       },
       {
         target: 'gems.log',
         optional: true,
         title: 'Log reading',
-        text: 'Log reading to time a session and record your pages.',
+        text: 'Time a session here, or note the pages you read.',
       },
       {
         target: 'gems.lend',
@@ -233,12 +233,12 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
         target: 'circle.book',
         optional: true,
         title: "The circle's book",
-        text: 'The book you read together. Tap Log to log your reading.',
+        text: "The book you're reading together. Tap Log when you've read some.",
       },
       {
         target: 'circle.chat',
         title: 'The chat',
-        text: 'Talk about the book, or anything, here. Messages reach members who are nearby.',
+        text: "Talk about the book, or anything else. Messages reach people when you're near each other.",
       },
     ],
   },
@@ -251,7 +251,7 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'reading.cover',
         title: 'Log your reading',
-        text: 'Swipe a cover down to log your reading.',
+        text: "Swipe a cover down when you've read some.",
       },
     ],
   },
@@ -264,36 +264,36 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'disc.rings',
         title: 'Pages and minutes',
-        text: 'The outer ring sets pages, the inner one minutes.',
+        text: 'The outer ring is for pages, the inner one for minutes.',
       },
       {
         target: 'disc.start',
         title: 'Start reading',
-        text: 'Tap ▶ to start the timer while you read.',
+        text: 'Tap ▶ to time yourself as you read.',
       },
       {
         // The disc stands in for the dial here, so the card says where it will be.
         target: null,
-        title: 'Leave anytime',
-        text: 'Leave anytime: the dial shows ⏸, tap it to come back.',
+        title: 'Leave when you like',
+        text: 'The timer waits for you. The dial shows ⏸, and a tap brings you back.',
       },
     ],
   },
   {
     id: 'firstBloom',
-    name: 'Bloom and unlocks',
+    name: 'Bloom and covers',
     trigger: { kind: 'milestone', key: 'firstBloom' },
     shows: 'tabRoot',
     steps: [
       {
         target: 'dial',
-        title: 'You earned Bloom',
-        text: 'Reading, logging and sharing earn Bloom points.',
+        title: 'Your first Bloom',
+        text: 'You earn a little for reading, logging and sharing.',
       },
       {
         target: null,
-        title: 'Cover unlocks',
-        text: 'Spend Bloom on cover unlocks under Me → Bloom.',
+        title: 'New covers',
+        text: 'Spend it on new covers for your books. See Me → Bloom.',
       },
     ],
   },
@@ -306,7 +306,7 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: null,
         title: 'Lend a book',
-        text: 'You can lend a friend a book: in your chat, + → Lend.',
+        text: 'You can lend a friend a book. In your chat, tap +, then Lend.',
       },
     ],
   },
@@ -319,7 +319,7 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
       {
         target: 'dial',
         title: 'Hold a tab',
-        text: 'Hold a tab on the open dial to see its gems, then lift on one.',
+        text: 'With the dial open, hold a page to see its gems, then lift your finger on one.',
       },
     ],
   },

@@ -57,8 +57,8 @@ type Step =
 
 const HINTS: Record<LookingHint, string> = {
   looking: 'Point at the barcode on the back',
-  blurry: 'Blurry. Hold steady.',
-  dark: 'Too dark. Turn on the light.',
+  blurry: 'A bit blurry. Hold still.',
+  dark: "It's dark here. Turn on the light.",
   stuck: "Can't read it yet. Move back a little.",
   notBook: "That barcode isn't a book's ISBN.",
 };
@@ -72,7 +72,7 @@ const SHAPE = { width: (sizes.scanCard * 2) / 3, height: sizes.scanCard };
 export const LOOKUP_CONSENT = {
   title: allowTitle('look up this book online'),
   message:
-    'Its ISBN, then its Open Library ID, are sent to Open Library to get its cover, details and editions. Nothing else is sent.',
+    'To get its cover, details and editions, Stoddle sends Open Library its ISBN, then the ID Open Library has for it. Nothing else is sent.',
 };
 
 export function ScanBookScreen({ navigation }: Props) {
@@ -176,7 +176,7 @@ export function ScanBook({
       if (mine !== turn.current) return;
       if (!found) {
         failed(
-          "Open Library doesn't know this ISBN. Fill in the details yourself.",
+          "Open Library doesn't know this one. You can fill in the details yourself.",
         );
         return;
       }
@@ -188,7 +188,7 @@ export function ScanBook({
         ...(found.cover ? { cover: found.cover } : {}),
         ...(found.coverId ? { coverId: found.coverId } : {}),
         lookedUp: true,
-        note: 'Filled in from Open Library. Check the details before you add it.',
+        note: 'Filled in from Open Library. Have a look before you add it.',
       });
     } catch (error) {
       if (mine === turn.current) failed(lookupFailureText(error, 'fill'));
@@ -230,13 +230,13 @@ export function ScanBook({
         return (
           <>
             <Button
-              title="Allow Once"
+              title="Allow once"
               onPress={() => {
                 lookUp(step.isbn);
               }}
             />
             <Button
-              title="Always Allow"
+              title="Always allow"
               variant="plain"
               onPress={() => {
                 consent.allowAlways();
@@ -244,12 +244,12 @@ export function ScanBook({
               }}
             />
             <Button
-              title="Don't Allow"
+              title="Don't allow"
               variant="plain"
               onPress={() =>
                 leaveWith({
                   isbn: step.isbn,
-                  note: 'Fill in the details yourself.',
+                  note: 'You can fill in the details yourself.',
                 })
               }
             />
@@ -264,7 +264,7 @@ export function ScanBook({
             onPress={() =>
               leaveWith({
                 isbn: step.isbn,
-                note: 'Fill in the details yourself.',
+                note: 'You can fill in the details yourself.',
               })
             }
           />

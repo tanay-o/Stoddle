@@ -45,18 +45,18 @@ export function CrashReportScreen({
           </Text>
         </Card>
         <Text style={styles.note}>
-          Addresses, emails, file paths and quoted words are taken out.
+          Addresses, emails, file names and quoted words are taken out.
         </Text>
       </View>
       <View style={styles.part}>
         <Button
-          title="Email Report"
+          title="Email the report"
           onPress={() => {
             email().catch(warn);
           }}
         />
         <Button
-          title="Don't Send"
+          title="Don't send"
           variant="plain"
           onPress={() => navigation.goBack()}
         />

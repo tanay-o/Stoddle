@@ -191,7 +191,7 @@ test('after the reveal the cover can be admired, then Keep current leaves it off
   expect(screen.getAllByText('Legendary').length).toBeGreaterThan(0);
   expect(jest.mocked(triggerPattern)).toHaveBeenCalled();
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Keep current' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Keep the old one' })),
   );
   expect(editBook).not.toHaveBeenCalled();
   expect(goBack).toHaveBeenCalled();
@@ -262,7 +262,7 @@ test('an opening that throws goes back to the posters and says so', async () => 
   expect(screen.getByText('Choose a cover')).toBeTruthy();
   expect(screen.queryByText('Opening…')).toBeNull();
   expect(
-    screen.getByText('Unable to open this cover. Try again.'),
+    screen.getByText("This cover didn't open. No Bloom was spent. Try again."),
   ).toBeTruthy();
 });
 

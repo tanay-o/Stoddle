@@ -61,7 +61,7 @@ export function DialScreen() {
     >
       <Group
         header="Your gems"
-        footer="The dial shows the gems that are on, in this order, left to right. Me always stays. Kept on this phone only."
+        footer="The dial shows the gems you turn on, left to right in this order. Me always stays."
       >
         {order.map((id, index) => (
           <GemRow

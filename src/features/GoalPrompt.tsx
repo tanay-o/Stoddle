@@ -24,10 +24,10 @@ export function GoalPrompt({
     <NumberPrompt
       visible={visible}
       heading={`Your goal for ${year}`}
-      message="How many books do you mean to finish this year? Only this phone keeps it."
+      message="How many books would you like to finish this year? It's just for you, on this phone."
       label="Books"
       action="Save"
-      invalid="The goal must be a whole number above 0."
+      invalid="A goal needs a whole number, 1 or more."
       initial={goal}
       clear={
         goal === null

@@ -36,7 +36,7 @@ export function SessionHistory<T extends NotedSession>({
       footer={
         error ??
         (sessions.length === 0
-          ? 'Sessions you log appear here. Tap one to change or delete it.'
+          ? 'Your sessions show here. Tap one to change or delete it.'
           : null)
       }
       footerTone={error ? 'danger' : 'muted'}

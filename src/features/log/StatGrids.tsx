@@ -83,7 +83,7 @@ export function BookStatsGrid({
         <>
           <Stat label="Pace" value={`${round1(stats.pace)} pages a day`} />
           <Stat
-            label="Projected finish"
+            label="Likely finish"
             value={
               stats.projectedFinish === null
                 ? NOT_YET
@@ -130,7 +130,7 @@ export function ReadingStatsGrid({
           accessibilityRole="button"
           accessibilityLabel={
             goal === null
-              ? `Set a yearly goal. ${booksText(
+              ? `Set a goal for the year. ${booksText(
                   finishedThisYear,
                 )} finished in ${year}`
               : `${year} goal: ${finishedThisYear} of ${booksText(
@@ -143,7 +143,7 @@ export function ReadingStatsGrid({
           <Tile wide label={`${year} goal`}>
             {goal === null ? (
               <>
-                <Text style={styles.link}>Set a yearly goal</Text>
+                <Text style={styles.link}>Set a goal for the year</Text>
                 <Text style={styles.quiet}>
                   {`${booksText(finishedThisYear)} finished so far`}
                 </Text>

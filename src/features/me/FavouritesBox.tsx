@@ -111,8 +111,8 @@ export function FavouritesBox({
         onClose={() => setEditing(false)}
       >
         <Text style={styles.note}>
-          Up to {FAVOURITES_MAX}, in the order you choose them. Others see them
-          when your profile shares Favourites.
+          Up to {FAVOURITES_MAX}, in the order you choose. Others see them only
+          if your profile shows Favourites.
         </Text>
         <ScrollView style={styles.list}>
           {ordered.map(b => {

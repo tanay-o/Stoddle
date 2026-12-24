@@ -768,6 +768,15 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The arrow has no pill or bubble behind it** in the book view and on Bloom, so it looks the same everywhere.
 - **Lend a book opened from the book view** is still a sheet on iPhone, with the stack header's arrow.
 
+## The new voice and fonts (1.2, user's decisions 2026-12-23)
+
+- **Every word was rewritten** to `docs/VOICE.md`. Buttons and alerts are in sentence case, though Apple's alerts use Title Case.
+- **The welcome line stays:** "Read near the people you read with."
+- **Two lines of the brand sheet aren't used**, because the app does less: "Everything stays on your phone" (what you share leaves it) and "No servers" (Open Library is one). The app says "until you share it" and "no server of ours".
+- **Saved words are unchanged:** reasons for stopping a book, genres, interests, export headings, route names and the database's `unlock` names. Settings search still finds the old words.
+- **Reset this phone** said only that circles and messages go. It always deleted everything, and now says so.
+- **Fonts:** the brand's Loubag and Black Mango aren't free to ship, so headlines use Philosopher Bold (OFL), with Montserrat for text. Philosopher lacks letters such as ą, ł and ő, so names and book titles stay in Montserrat. Montserrat has no Greek, which Vollkorn had: the phone's own font shows it.
+
 ## Shelf shadows (1.2, user-approved mock-up 2026-12-23)
 
 - **Medium of three strengths** for both shadows, chosen by the user in light and dark. In dark mode both are faint, because the page is nearly black.

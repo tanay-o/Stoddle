@@ -149,7 +149,7 @@ function Thing({
           hitSlop={item.kind === 'note' ? 0 : 10}
           accessible
           accessibilityLabel={name}
-          accessibilityActions={[{ name: 'remove', label: 'Take Off' }]}
+          accessibilityActions={[{ name: 'remove', label: 'Take off' }]}
           onAccessibilityAction={onRemove}
         >
           <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -161,7 +161,7 @@ function Thing({
         <Animated.View style={[styles.thing, styles.over, button]}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Take Off ${name}`}
+            accessibilityLabel={`Take off ${name}`}
             onPress={onRemove}
             style={styles.remove}
           >

@@ -114,12 +114,12 @@ export function EventFormScreen({ navigation, route }: Props) {
         icon={EventsIcon}
         title={
           route.params.eventId
-            ? "This meetup isn't on this phone"
+            ? "This meetup isn't on your phone"
             : 'Only an admin can plan a meetup'
         }
         text={
           route.params.eventId
-            ? 'It may have moved or not synced yet. Stay near someone in the circle.'
+            ? "It may have moved, or not reached your phone yet. It comes when you're near someone in the circle."
             : 'Ask an admin of your circle to plan one.'
         }
       />
@@ -243,7 +243,7 @@ export function EventFormScreen({ navigation, route }: Props) {
         footer={
           whenError ??
           (movesSeries
-            ? 'Changing the time starts a new series. Past meetups keep their check-ins.'
+            ? 'A new time starts a new series. Past meetups keep their check-ins.'
             : null)
         }
         footerTone={whenError ? 'danger' : 'muted'}
@@ -280,7 +280,7 @@ export function EventFormScreen({ navigation, route }: Props) {
         footerTone={footerFor('capacity') ? 'danger' : 'muted'}
       >
         <TextRow
-          label="Capacity"
+          label="Room for"
           placeholder="No limit"
           value={capacity}
           onChangeText={text => setCapacity(text.replace(/[^0-9]/g, ''))}

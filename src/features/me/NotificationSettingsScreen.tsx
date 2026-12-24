@@ -15,7 +15,7 @@ import { useColors } from '../../ui/theme';
 import { SettingsPage } from './SettingsPage';
 
 export const LISTENING_FOOTER =
-  'Message alerts arrive while Stoddle is open or syncing in the background near your circles. Swiping the app away stops them. Reminders always arrive. Off also pauses circle sync while the app is closed.';
+  'With this on, messages reach you when your circles are near, even with Stoddle in the background. Swiping the app away stops them. Off, circles wait until you open Stoddle. Reminders come either way.';
 
 const FROM_PEOPLE: [NotificationSwitch, string][] = [
   ['messages', 'Messages'],
@@ -65,7 +65,7 @@ export function NotificationSettingsScreen() {
     <SettingsPage>
       {permission === 'denied' && (
         <Group>
-          <Row title="Notifications are off for Stoddle" />
+          <Row title="Stoddle can't send notifications" />
           <Row
             title="Open Settings"
             tone="accent"
@@ -77,7 +77,7 @@ export function NotificationSettingsScreen() {
       <Group header="From your circles and people">
         {FROM_PEOPLE.map(([key, title]) => row(key, title))}
       </Group>
-      <Group header="From you">
+      <Group header="For yourself">
         {row('readingReminder', 'Reading reminder')}
         {choices.readingReminder && (
           <TimeRow
@@ -98,7 +98,7 @@ export function NotificationSettingsScreen() {
         {row('listenInBackground', 'Listen for messages in the background')}
       </Group>
       {Platform.OS === 'android' && (
-        <Group footer="Some phones stop apps to save battery.">
+        <Group footer="Some phones close apps to save battery. This lets Stoddle keep listening.">
           <Row
             title="Allow background activity"
             tone="accent"

@@ -326,7 +326,7 @@ export function HomeScreen({ navigation }: Props) {
           <EmptyState
             icon={LogIcon}
             title="No circles yet"
-            text="Create one, scan a circle's code to join it, or show a friend the code on your Me tab."
+            text="Start one with friends, or join one by scanning its code. To be invited, show a friend your code, on Me."
           >
             <Button title="Create a circle" onPress={create} />
             <Button title="Join a circle" variant="plain" onPress={join} />
@@ -344,7 +344,7 @@ export function HomeScreen({ navigation }: Props) {
               requestKey(request),
               request.from,
               request.name,
-              'wants to add you to',
+              'would like you in',
               request.circleName,
               () => acceptRequest(request),
               () => declineRequest(request),
@@ -355,7 +355,7 @@ export function HomeScreen({ navigation }: Props) {
               joinKey(request),
               request.from,
               request.name,
-              'wants to join',
+              'would like to join',
               request.circleName,
               () => acceptJoin(request),
               () => declineJoin(request),

@@ -21,7 +21,7 @@ export function OpeningTabScreen() {
   );
   return (
     <SettingsPage>
-      <Group footer="The tab the app opens on next time. If you take it off the dial, the app opens on Shelf.">
+      <Group footer="The page Stoddle opens on. If it isn't on your dial, Stoddle opens on Shelf.">
         {tabs.map(tab => (
           <Row
             key={tab}

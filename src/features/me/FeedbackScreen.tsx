@@ -15,7 +15,7 @@ export function FeedbackScreen() {
   const look = useAppearance();
   return (
     <SettingsPage>
-      <Group footer="The taps you feel on the dial, shelves and wheels, and when something is saved.">
+      <Group footer="Small taps you feel on the dial, the shelves and when something saves.">
         <SwitchRow
           title="Haptics"
           value={look.haptics}
@@ -23,7 +23,7 @@ export function FeedbackScreen() {
           trackOn={colors.buckram}
         />
       </Group>
-      <Group footer="A little confetti when you finish a book, join a circle or reach your yearly goal.">
+      <Group footer="A little confetti when you finish a book, join a circle or reach your goal.">
         <SwitchRow
           title="Celebrations"
           value={look.celebrations}

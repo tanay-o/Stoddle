@@ -20,10 +20,10 @@ import type { BadgeBook } from './ReaderBadges';
 
 const STATUS_TEXT: Record<StoredMessage['status'], string> = {
   pending: 'Sending',
-  waiting: 'Sends when they’re nearby',
+  waiting: "Goes when they're nearby",
   sent: 'Sent',
   delivered: 'Delivered',
-  failed: 'Not delivered',
+  failed: "Didn't arrive",
 };
 
 interface Props {
@@ -153,7 +153,9 @@ export function ChatMessage({
         </Pressable>
       ) : (
         <Pressable
-          accessibilityActions={slot ? [{ name: 'reply', label: 'Reply' }] : undefined}
+          accessibilityActions={
+            slot ? [{ name: 'reply', label: 'Reply' }] : undefined
+          }
           onAccessibilityAction={event => {
             if (event.nativeEvent.actionName === 'reply') onReply(message);
           }}
@@ -202,33 +204,33 @@ export function ChatMessage({
             ]}
           >
             {message.status === 'failed'
-              ? 'Not delivered'
+              ? "Didn't arrive"
               : STATUS_TEXT[message.status]}
           </Text>
         ) : null
       ) : (
-      <View style={[styles.meta, mine && styles.metaMine]}>
-        <Text style={styles.detail}>{time}</Text>
-        {mine && (
-          <Text
-            style={[
-              styles.detail,
-              message.status === 'failed' && styles.failed,
-            ]}
-          >
-            {STATUS_TEXT[message.status]}
-          </Text>
-        )}
-        {!hidden && (
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={10}
-            onPress={() => onReply(message)}
-          >
-            <Text style={styles.reply}>Reply</Text>
-          </Pressable>
-        )}
-      </View>
+        <View style={[styles.meta, mine && styles.metaMine]}>
+          <Text style={styles.detail}>{time}</Text>
+          {mine && (
+            <Text
+              style={[
+                styles.detail,
+                message.status === 'failed' && styles.failed,
+              ]}
+            >
+              {STATUS_TEXT[message.status]}
+            </Text>
+          )}
+          {!hidden && (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={() => onReply(message)}
+            >
+              <Text style={styles.reply}>Reply</Text>
+            </Pressable>
+          )}
+        </View>
       )}
     </View>
   );

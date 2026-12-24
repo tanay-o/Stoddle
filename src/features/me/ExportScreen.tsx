@@ -31,8 +31,7 @@ export const FORMATS: {
   {
     value: 'stoddle',
     title: 'Stoddle',
-    subtitle:
-      'Everything about your reading, ready to bring back into the app on another phone.',
+    subtitle: 'All of your reading, ready to bring back on another phone.',
   },
   {
     value: 'goodreads',
@@ -103,10 +102,14 @@ export function ExportScreen() {
       }
     } catch (error) {
       console.warn('[export]', error);
-      Alert.alert('Unable to Export', "Your file wasn't saved. Try again.", [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Try Again', isPreferred: true, onPress: () => run() },
-      ]);
+      Alert.alert(
+        "Your file wasn't saved",
+        'Nothing on your shelf changed. Try again.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Try again', isPreferred: true, onPress: () => run() },
+        ],
+      );
     } finally {
       setBusy(false);
     }
@@ -159,7 +162,7 @@ export function ExportScreen() {
       {format === 'stoddle' && profiles.length > 0 && (
         <Group
           header="Profiles"
-          footer="Your books, lists, words and Bloom are on this phone for every profile, so they're always included."
+          footer="Your books, lists, words and Bloom are shared by all your profiles, so they always come along."
         >
           {profiles.map(p => (
             <SwitchRow

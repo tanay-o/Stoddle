@@ -107,8 +107,8 @@ export function CopyScreen({ navigation, route }: Props) {
     } catch (e) {
       setNote(
         photoErrorCode(e) === 'library'
-          ? 'Allow photos in Settings to choose one.'
-          : 'Unable to add that photo. Try again.',
+          ? 'To choose a photo, allow photos in Settings.'
+          : "That photo didn't work. Try again.",
       );
     }
   }
@@ -126,7 +126,7 @@ export function CopyScreen({ navigation, route }: Props) {
       .setStory(id, story)
       .catch(error => {
         console.warn('[copy]', error);
-        setNote('Unable to save that. Try again.');
+        setNote("That didn't save. Try again.");
       });
   const pick = (source: PhotoSource) => () => {
     const side = choosing;
@@ -272,7 +272,7 @@ export function CopyScreen({ navigation, route }: Props) {
             },
           })),
           {
-            title: 'Not Set',
+            title: 'Not set',
             onPress: () => {
               saveStory({ condition: null });
             },
@@ -284,8 +284,8 @@ export function CopyScreen({ navigation, route }: Props) {
         visible={choosing !== null}
         title={choosing ? SIDE_NAMES[choosing] : undefined}
         actions={[
-          { title: 'Take Photo', onPress: pick('camera') },
-          { title: 'Choose Photo', onPress: pick('library') },
+          { title: 'Take a photo', onPress: pick('camera') },
+          { title: 'Choose a photo', onPress: pick('library') },
         ]}
         onClose={() => setChoosing(null)}
         // The camera and the photo picker open only once this sheet has gone.
@@ -318,7 +318,7 @@ function Side({
   const state = photo
     ? 'photographed'
     : image
-    ? 'the app’s best guess'
+    ? "Stoddle's best guess"
     : 'not photographed yet';
   return (
     <Pressable

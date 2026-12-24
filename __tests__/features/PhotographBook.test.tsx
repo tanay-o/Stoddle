@@ -116,7 +116,7 @@ test('a book it can’t find leaves the corners on the frame, and says so', asyn
   await begin(() => photographCover('camera', 300));
   await press('Take the photo');
   expect(
-    screen.getByText('Drag each corner onto the book’s own.'),
+    screen.getByText("Drag each corner onto the book's own."),
   ).toBeTruthy();
   await press('Done');
   const quad = jest.mocked(straighten).mock.calls[0]![1];
@@ -139,7 +139,7 @@ test('a photo from the library opens on its corners, with no camera', async () =
   expect(openPhoto).toHaveBeenCalledWith('data:picked');
   expect(screen.queryByTestId('camera')).toBeNull();
   jest.mocked(choosePhoto).mockResolvedValueOnce('data:another');
-  await press('Choose Another');
+  await press('Choose another');
   expect(openPhoto).toHaveBeenLastCalledWith('data:another');
   await press('Done');
   expect(await done).toBe('data:straight-1');
@@ -231,9 +231,7 @@ test('a photo that fails says so and keeps the camera', async () => {
   mockCapture.mockRejectedValueOnce(new Error('busy'));
   await begin(() => photographCover('camera', 300));
   await press('Take the photo');
-  expect(
-    screen.getByText('Unable to take that photo. Try again.'),
-  ).toBeTruthy();
+  expect(screen.getByText("That photo didn't work. Try again.")).toBeTruthy();
   expect(screen.getByTestId('camera')).toBeTruthy();
   await press('Take the photo');
   expect(screen.getByText(/Check the corners/)).toBeTruthy();

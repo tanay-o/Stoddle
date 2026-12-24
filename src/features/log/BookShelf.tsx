@@ -503,7 +503,7 @@ export function BookShelf<B extends ShelfBook>({
                           { name: 'log', label: 'Log reading' },
                           {
                             name: 'more',
-                            label: moreOpen ? 'View less' : 'View more',
+                            label: moreOpen ? 'Show less' : 'Show more',
                           },
                         ]
                       : []),

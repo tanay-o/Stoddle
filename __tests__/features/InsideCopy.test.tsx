@@ -65,14 +65,14 @@ afterEach(() => jest.useRealTimers());
 test('it opens on where the book came from, and Next turns to what a reader left', async () => {
   await open();
   expect(screen.getByText('Where it came from')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Page Before' })).toBeDisabled();
-  await press('Next Page');
+  expect(screen.getByRole('button', { name: 'Page before' })).toBeDisabled();
+  await press('Next page');
   expect(screen.getByText('Left by Jonah')).toBeTruthy();
   expect(screen.getByText('Page 1')).toBeTruthy();
   expect(
     screen.getByLabelText('Left by Jonah, Page 1. A quote: Quote 1'),
   ).toBeTruthy();
-  await press('Page Before');
+  await press('Page before');
   expect(screen.getByText('Where it came from')).toBeTruthy();
 });
 
@@ -80,15 +80,15 @@ test('only the pages near the open one are painted', async () => {
   await open();
   expect(jest.mocked(paintPage).mock.calls.length).toBeLessThan(5);
   const painted = jest.mocked(paintPage).mock.calls.length;
-  await press('Next Page');
+  await press('Next page');
   expect(jest.mocked(paintPage).mock.calls.length).toBe(painted + 1);
 });
 
 test('the last page is empty, and there is no page after it', async () => {
   await open();
-  for (let i = 1; i < pages.length; i++) await press('Next Page');
+  for (let i = 1; i < pages.length; i++) await press('Next page');
   expect(screen.getByText('An empty page')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Next Page' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
 });
 
 test('Back closes the book, and so does Android’s', async () => {

@@ -44,7 +44,7 @@ export function PickBook({
             ? onScan
             : undefined,
       }))}
-      emptyText="You have no owned books yet. Scan one to lend it."
+      emptyText="None of your books are marked as owned yet. Scan one to lend it."
     >
       <Group>
         <Row

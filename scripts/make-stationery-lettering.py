@@ -3,6 +3,7 @@
 """Writes the words printed on the stationery packages as outlines, to src/ui/stationeryLettering.ts.
 
 Skia can't use the app's fonts by name on Android, and these few words never change. Needs fonttools.
+Its fonts, Vollkorn and Young Serif, left the app in 1.2: they are in assets/fonts at commit 9e357aa.
 Run it from the repository's folder after changing a word:  python3 scripts/make-stationery-lettering.py
 """
 from pathlib import Path

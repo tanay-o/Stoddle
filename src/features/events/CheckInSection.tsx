@@ -89,7 +89,7 @@ export function CheckInSection(props: Props) {
     ? 'Members near your phone can check in now.'
     : canOpen
     ? 'Open check-in when the meetup starts. Members near your phone can then check in.'
-    : 'You can open check-in from 30 minutes before the meetup.';
+    : 'You can open check-in 30 minutes before the meetup.';
 
   return (
     <>

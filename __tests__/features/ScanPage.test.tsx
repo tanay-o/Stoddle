@@ -119,11 +119,11 @@ test('a photo gives the page number, and its lines as one text to keep a quote f
   expect(screen.getByLabelText('Type the page, 57')).toBeTruthy();
   expect(screen.getByText('of 200')).toBeTruthy();
   expect(field().props.value).toBe(TEXT);
-  expect(screen.queryByText('Keep Quote')).toBeNull();
+  expect(screen.queryByText('Keep quote')).toBeNull();
   await select('before the ferry left');
-  expect(screen.queryByText('Save Word')).toBeNull();
+  expect(screen.queryByText('Keep word')).toBeNull();
   expect(add).not.toHaveBeenCalled();
-  await press('Keep Quote');
+  await press('Keep quote');
   expect(add).toHaveBeenCalledTimes(1);
   expect(add).toHaveBeenCalledWith(
     'b1',
@@ -132,7 +132,7 @@ test('a photo gives the page number, and its lines as one text to keep a quote f
   );
   expect(screen.getAllByText('Quote kept').length).toBeGreaterThan(0);
   // Nothing is selected any more, so it can't be kept twice.
-  expect(screen.queryByText('Keep Quote')).toBeNull();
+  expect(screen.queryByText('Keep quote')).toBeNull();
 });
 
 test('the text is typed in as it is, and kept as typed', async () => {
@@ -140,7 +140,7 @@ test('the text is typed in as it is, and kept as typed', async () => {
   await take();
   await fireEvent.changeText(field(), TEXT.replace('rain', 'snow'));
   await select('The snow had stopped');
-  await press('Keep Quote');
+  await press('Keep quote');
   expect(add).toHaveBeenCalledWith(
     'b1',
     { text: 'The snow had stopped', page: 57 },
@@ -152,7 +152,7 @@ test('one word can be saved, once, without the marks round it', async () => {
   await open();
   await take();
   await select('left,');
-  await press('Save Word');
+  await press('Keep word');
   expect(addWord).toHaveBeenCalledTimes(1);
   expect(addWord).toHaveBeenCalledWith(
     'b1',
@@ -166,8 +166,8 @@ test('a quote that can’t be kept says why over the keyboard', async () => {
   await open();
   await take();
   await select('The rain');
-  await press('Keep Quote');
-  expect(screen.getByText(/too long to save/)).toBeTruthy();
+  await press('Keep quote');
+  expect(screen.getByText(/too long for one/)).toBeTruthy();
 });
 
 test('no page number: the dial waits on the last page, and a quote is kept without one', async () => {
@@ -180,7 +180,7 @@ test('no page number: the dial waits on the last page, and a quote is kept witho
     screen.getByLabelText('Page, none found').props.accessibilityValue.now,
   ).toBe(40);
   await select('The rain had stopped');
-  await press('Keep Quote');
+  await press('Keep quote');
   expect(add).toHaveBeenCalledWith(
     'b1',
     { text: 'The rain had stopped', page: null },
@@ -215,7 +215,7 @@ test('two pages: each has its own number and text, and keeps its changes', async
   await select('Changed');
   await fireEvent.press(screen.getByText('Right page'));
   // Nothing of the left page is still selected.
-  expect(screen.queryByText('Keep Quote')).toBeNull();
+  expect(screen.queryByText('Keep quote')).toBeNull();
   expect(screen.getByLabelText('Type the page, 58')).toBeTruthy();
   expect(field().props.value).toMatch(/^Nobody spoke/);
   await fireEvent.press(screen.getByText('Left page'));
@@ -280,7 +280,7 @@ test('camera off: Settings, or type it in', async () => {
   mockAllowed = false;
   const onType = jest.fn();
   await open({ onType });
-  expect(screen.getByText('Camera Access Is Off')).toBeTruthy();
+  expect(screen.getByText("Stoddle can't use the camera")).toBeTruthy();
   expect(screen.getByText('Open Settings')).toBeTruthy();
   await fireEvent.press(screen.getByText('Type it in'));
   expect(onType).toHaveBeenCalled();

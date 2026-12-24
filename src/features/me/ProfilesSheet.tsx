@@ -67,7 +67,7 @@ export function ProfilesSheet({
       <Group
         header="Default profile"
         inset={insets.avatar}
-        footer="New circles see your default profile. Circles you’re in keep the one they see now."
+        footer="New circles see your default profile. Circles you're in keep the one they see now."
       >
         {profiles.map((p, i) => (
           <Row

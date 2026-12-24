@@ -61,12 +61,15 @@ function sittingLine(sitting: Sitting, timeZone: string): string {
 }
 
 function finishLine({ from, to, openEnded }: FinishRange): string {
-  if (openEnded) return `You may finish on ${formatDate(from)} or later.`;
-  if (from === to) return `You may finish around ${formatDate(from)}.`;
+  if (openEnded)
+    return `At this pace, you'd finish on ${formatDate(from)} or later.`;
+  if (from === to)
+    return `At this pace, you'd finish around ${formatDate(from)}.`;
   const sameYear = from.slice(0, 4) === to.slice(0, 4);
-  return `You may finish between ${formatDate(from, !sameYear)} and ${formatDate(
-    to,
-  )}.`;
+  return `At this pace, you'd finish between ${formatDate(
+    from,
+    !sameYear,
+  )} and ${formatDate(to)}.`;
 }
 
 export function BookStoryCard({
@@ -112,7 +115,7 @@ export function BookStoryCard({
               <>
                 <Text style={styles.quiet}>Not enough yet</Text>
                 <Text style={styles.small}>
-                  Shows after two sessions in this read.
+                  Comes after two sessions with this book.
                 </Text>
               </>
             )}
@@ -198,12 +201,14 @@ function Story({
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel={`This book's story: ${sittings.length} ${
-            sittings.length === 1 ? 'sitting' : 'sittings'
+            sittings.length === 1 ? 'session' : 'sessions'
           } since ${startDay}, page ${lastPage} of ${pages}`}
           accessibilityValue={{ text: [told, ...quotes].join('. ') }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={event =>
-            pick(chosen + (event.nativeEvent.actionName === 'increment' ? 1 : -1))
+            pick(
+              chosen + (event.nativeEvent.actionName === 'increment' ? 1 : -1),
+            )
           }
         >
           <Text style={styles.axis} maxFontSizeMultiplier={LABEL_SCALE}>
@@ -246,7 +251,9 @@ function Story({
                 />
                 <Path
                   d={line
-                    .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.at)} ${y(p.page)}`)
+                    .map(
+                      (p, i) => `${i === 0 ? 'M' : 'L'}${x(p.at)} ${y(p.page)}`,
+                    )
                     .join(' ')}
                   stroke={colors.buckram}
                   strokeWidth={2}

@@ -57,9 +57,7 @@ test('a failed save says so under the field, without the raw error', async () =>
   await renderAbout();
   await act(() => fireEvent.changeText(screen.getByLabelText('About'), 'x'));
   await act(() => fireEvent.press(saveButton()));
-  expect(
-    screen.getByText('Unable to save your About. Try again.'),
-  ).toBeTruthy();
+  expect(screen.getByText("Your line didn't save. Try again.")).toBeTruthy();
   expect(screen.queryByText(/Disk full/)).toBeNull();
   expect(goBack).not.toHaveBeenCalled();
 });

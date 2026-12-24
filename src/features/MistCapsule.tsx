@@ -44,7 +44,7 @@ export function MistCapsule({ tone }: { tone: SyncMistTone }) {
         accessibilityRole={fix ? 'button' : 'text'}
         accessibilityLiveRegion="polite"
         accessibilityLabel={text}
-        accessibilityHint={fix ? 'Shows how to fix it.' : undefined}
+        accessibilityHint={fix ? 'Shows what to do.' : undefined}
         disabled={!fix}
         hitSlop={{
           top: spacing.sm,

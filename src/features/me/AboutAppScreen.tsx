@@ -15,13 +15,13 @@ import { SettingsPage } from './SettingsPage';
 
 /** The same promises as the project's rules; change both together. */
 export const WHAT_LEAVES = [
-  'To your circles, nearby: what you share in them, such as chat, your pages, meetups and the profile that circle sees.',
+  'To your circles, nearby: what you share there, such as chat, your pages, meetups, covers and the profile that circle sees.',
   'To people you message or add as friends, nearby: your messages and the card you show them.',
   "With Visible nearby on: phones in range that don't know you get one profile's name, emoji and colour.",
-  "To Open Library, only if you allow lookups: a book's ISBN, or its title and author, and Open Library's numbers for it, to get its details and covers.",
+  "To Open Library, only if you allow lookups: a book's ISBN, or its title and author, and Open Library's own numbers for it. That brings back its details and covers.",
   "Search the web and Source code hand a word or this app's page to your browser only when you tap them. Export saves a file where you choose.",
   'Send feedback and a crash report open another app, such as your mail, only when you tap them. Nothing goes until you send it there.',
-  'The app sends no analytics, and keeps its data out of cloud backups and device transfers.',
+  "Nobody counts what you do here. Your reading stays out of cloud backups, and doesn't move to a new phone by itself.",
 ];
 
 const PAINTINGS = [
@@ -40,7 +40,7 @@ export function AboutAppScreen() {
   return (
     <SettingsPage>
       <Group>
-        <Row title="Stoddle" subtitle="Offline Book Club & Reading Log" />
+        <Row title="Stoddle" subtitle="Offline book club & reading log" />
         <Row title="Version" value={`${getVersion()} (${getBuildNumber()})`} />
       </Group>
 
@@ -76,8 +76,8 @@ export function AboutAppScreen() {
             Book details and covers from Open Library.
           </Text>
           <Text style={styles.text}>
-            Set in Vollkorn and Young Serif, with EB Garamond, Caveat, Kalam and
-            Tiro Devanagari Hindi on a copy’s pages.
+            Set in Montserrat and Philosopher, with EB Garamond, Caveat, Kalam
+            and Tiro Devanagari Hindi on a copy's pages.
           </Text>
           <Text style={styles.text}>Circle paintings:</Text>
           <Text style={styles.small}>{PAINTINGS.join('\n')}</Text>

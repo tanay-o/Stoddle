@@ -49,7 +49,7 @@ export function ImportSourceSheet({
       />
       <View style={styles.about}>
         <Text style={styles.heading} accessibilityRole="header">
-          What comes across
+          What comes with it
         </Text>
         {shown.across.map(text => (
           <Text key={text} style={styles.text}>

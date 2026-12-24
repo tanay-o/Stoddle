@@ -58,9 +58,9 @@ const CHOICES: { value: Choice; label: string }[] = [
 ];
 
 const ERRORS: Record<LendError, string> = {
-  NO_PAGES: 'Add its page count first, in Edit Book.',
-  NOT_FRIEND: 'You can lend only to a friend whose friendship is active.',
-  NOT_OWNED: 'Only a copy you own can be lent.',
+  NO_PAGES: 'Add its page count first, in Edit book.',
+  NOT_FRIEND: 'You can lend to friends. Renew this friendship first.',
+  NOT_OWNED: 'You can lend a copy you own. Mark this one as owned first.',
   NO_ISBN: 'Scan the copy to lend it.',
   ALREADY_LENT: 'This copy is already lent.',
   NO_BOOK: 'This book is no longer on your shelf.',
@@ -194,30 +194,30 @@ function Decide({
   switch (step) {
     case 'confirmOwned':
       title = `Lend your copy of ${book?.title ?? 'this book'}?`;
-      body = 'It will be marked as owned.';
-      action = { label: 'Lend It', run: adopt };
+      body = "It'll be marked as owned.";
+      action = { label: 'Lend it', run: adopt };
       break;
     case 'confirmSame':
       title = `Is this ${book?.title ?? 'the book'} on your shelf?`;
       body =
         'It takes the ISBN you scanned and is marked as owned. Your reading stays as it is.';
-      action = { label: 'Yes, Same Book', run: adopt };
+      action = { label: "Yes, that's it", run: adopt };
       break;
     case 'otherEdition':
       title = 'This is a different edition from the one on your shelf.';
-      body = 'Lend this one? It is added as its own copy.';
-      action = { label: 'Lend This One', run: addOwnCopy };
+      body = "Lend this one? It's added as a copy of its own.";
+      action = { label: 'Lend this one', run: addOwnCopy };
       break;
     case 'addNow':
       title = `Add ${draft.title} to your shelf to lend it?`;
-      body = 'It is added to Want to Read as a copy you own.';
-      action = { label: 'Add and Lend', run: addOwnCopy };
+      body = 'It goes on Want to read, as a copy you own.';
+      action = { label: 'Add and lend', run: addOwnCopy };
       break;
     case 'addFirst':
       title = 'Add this book first';
       body = onAddFirst
         ? 'Fill in its details, add it, then lend it from the book.'
-        : 'Add it from Log by scanning it, then lend it from the book or here.';
+        : 'Scan it on Shelf to add it, then lend it from the book or from here.';
       break;
     default:
       break;
@@ -240,7 +240,7 @@ function Decide({
             onPress={() => run(action.run)}
           />
         ) : onAddFirst ? (
-          <Button title="Add Book" onPress={() => onAddFirst(draft)} />
+          <Button title="Add book" onPress={() => onAddFirst(draft)} />
         ) : null}
         <Button title="Cancel" variant="plain" onPress={onCancel} />
       </View>
@@ -299,7 +299,7 @@ function SendForm({
         .getState()
         .lend({ bookId, friend, returnBy: returnBy(), coverId });
       if (result.ok) onDone();
-      else Alert.alert('Unable to Lend', ERRORS[result.error]);
+      else Alert.alert("That book can't be lent yet", ERRORS[result.error]);
     } finally {
       setBusy(false);
     }
@@ -323,7 +323,7 @@ function SendForm({
         Date.now(),
         timeZone,
       ).toLowerCase()}.`,
-      'Extend it to cover this loan?',
+      'Would you like to extend it to cover the loan?',
       stackedButtons(
         {
           text: 'Extend',
@@ -336,7 +336,7 @@ function SendForm({
               .catch(() => lend());
           },
         },
-        { text: 'Not Now', onPress: () => lend() },
+        { text: 'Not now', onPress: () => lend() },
         { text: 'Cancel', style: 'cancel' },
       ),
     );
@@ -355,7 +355,7 @@ function SendForm({
           header="Lend to"
           footer={
             active.length === 0
-              ? 'Add a friend first: lending is for friends only.'
+              ? 'Add a friend first. Lending is just for friends.'
               : null
           }
         >
@@ -369,7 +369,7 @@ function SendForm({
           ))}
         </Group>
       )}
-      <Group header="Return by">
+      <Group header="Due back">
         <View style={styles.segment}>
           <SegmentedControl
             options={CHOICES}

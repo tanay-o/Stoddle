@@ -75,14 +75,28 @@ beforeEach(() => {
 
 test('a new conversation says how its messages travel', async () => {
   await renderThread([]);
-  expect(screen.getByText(/Nearby now\. Your messages reach them/)).toBeTruthy();
+  expect(
+    screen.getByText(/They're nearby\. Your messages go straight to their phone/),
+  ).toBeTruthy();
 });
 
 test('one time line opens the thread, and the status shows under your newest message only', async () => {
   await renderThread([
     msg({ id: 'a', text: 'Hi', ts: T0 }),
-    msg({ id: 'b', sender: 'off1me', text: 'Hey', ts: T0 + 60_000, status: 'delivered' }),
-    msg({ id: 'c', sender: 'off1me', text: 'Chapter 9?', ts: T0 + 120_000, status: 'sent' }),
+    msg({
+      id: 'b',
+      sender: 'off1me',
+      text: 'Hey',
+      ts: T0 + 60_000,
+      status: 'delivered',
+    }),
+    msg({
+      id: 'c',
+      sender: 'off1me',
+      text: 'Chapter 9?',
+      ts: T0 + 120_000,
+      status: 'sent',
+    }),
   ]);
   expect(screen.getAllByRole('header')).toHaveLength(1);
   expect(screen.getByText('Sent')).toBeTruthy();
@@ -90,8 +104,10 @@ test('one time line opens the thread, and the status shows under your newest mes
 });
 
 test('a message that could not go says so', async () => {
-  await renderThread([msg({ id: 'a', sender: 'off1me', text: 'Hi', status: 'failed' })]);
-  expect(screen.getByText('Not delivered')).toBeTruthy();
+  await renderThread([
+    msg({ id: 'a', sender: 'off1me', text: 'Hi', status: 'failed' }),
+  ]);
+  expect(screen.getByText("Didn't arrive")).toBeTruthy();
 });
 
 test('sending goes to the store; a long press on a bubble replies to it', async () => {
@@ -101,7 +117,9 @@ test('sending goes to the store; a long press on a bubble replies to it', async 
   await act(() =>
     fireEvent.changeText(screen.getByLabelText('Message'), 'Penguin'),
   );
-  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Send' })));
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Send' })),
+  );
   expect(send).toHaveBeenCalledWith('Penguin', {
     replyTo: expect.objectContaining({ id: 'a' }),
     spoiler: false,

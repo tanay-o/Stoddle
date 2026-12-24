@@ -26,7 +26,7 @@ export const GEMS: readonly Gem[] = [
     id: 'events',
     route: 'Events',
     always: false,
-    hint: 'Earned once you are in a circle with someone else, or someone invites you to a meetup.',
+    hint: "Yours once you're in a circle with someone, or invited to a meetup.",
   },
   { id: 'me', route: 'Me', always: true, hint: '' },
 ];

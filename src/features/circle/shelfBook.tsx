@@ -40,7 +40,7 @@ export function ShelfBookGroup({
       footer={[
         'The circle sees your pages and reading times in this book. Your notes and quotes stay on your phone unless you share them.',
         book.totalPages === 0
-          ? 'Your copy has no page count yet: the one you type below is saved to it too.'
+          ? 'Your copy has no page count yet. The one you type below goes on it too.'
           : null,
       ]
         .filter(Boolean)
@@ -104,14 +104,14 @@ export function useShelfMatch(): {
         return then({ libraryBookId: mine.id });
       ask({
         title: 'Reading it again?',
-        message: `“${mine.title}” is on Finished. Reading it again moves it to Reading now and keeps your earlier dates and rating.`,
+        message: `“${mine.title}” is on Finished. It moves to Reading now, and your earlier dates and rating stay.`,
         action: {
-          title: 'Read Again',
+          title: 'Read it again',
           onPress: () => then({ libraryBookId: mine.id }),
         },
         more: [
           {
-            title: 'Keep on Finished',
+            title: 'Leave it on Finished',
             onPress: () => then({ libraryBookId: mine.id, keepPile: true }),
           },
         ],
@@ -131,10 +131,10 @@ export function useShelfMatch(): {
       } on your shelf has ${pagesOf(found.book)}. The circle's book has ${
         book.totalPages
       }.`,
-      action: { title: 'Use My Copy', onPress: () => settle(found.book) },
+      action: { title: 'Use my copy', onPress: () => settle(found.book) },
       more: [
         {
-          title: 'Add as a New Book',
+          title: 'Add as a new book',
           onPress: () => then({ libraryBookId: null }),
         },
       ],

@@ -17,8 +17,9 @@ import { makeStyles, spacing, useColors } from '../../ui/theme';
 export const RESTORE_ERRORS: Record<AppExportError, string> = {
   NOT_STODDLE: "That file isn't a Stoddle export.",
   NEWER_VERSION:
-    'That export comes from a newer version of the app. Update the app, then try again.',
-  DAMAGED: "That export is damaged and can't be restored. Nothing was added.",
+    'That export was made by a newer Stoddle. Update the app, then try again.',
+  DAMAGED:
+    "Part of that export is missing or broken, so Stoddle can't use it. Nothing was added.",
 };
 
 const plural = (count: number, one: string, many: string) =>
@@ -59,7 +60,7 @@ export function RestorePreview({
       <Group
         header="From a Stoddle export"
         footer={[
-          'Books already here keep everything they have and get only what they are missing, such as sessions, quotes and words. Nothing is overwritten or deleted.',
+          "Books already here keep all they have, and get only what they're missing, such as sessions, quotes and words. Nothing is replaced or deleted.",
           c.profilesSkipped > 0
             ? `${plural(
                 c.profilesSkipped,
@@ -80,7 +81,7 @@ export function RestorePreview({
       {plan.mainChoices.length > 0 && (
         <Group
           header="Main profile"
-          footer="You'll be on this profile after restoring, and it can't be deleted. All profiles are kept, and any with the same name gets a number. You can delete the others in Profiles, from your profile in Settings."
+          footer="You'll be on this profile afterwards, and the main one can't be deleted. All the others are kept too, and two with the same name get a number. You can delete those in Settings, under Profiles."
         >
           {plan.mainChoices.map(p => {
             const title =

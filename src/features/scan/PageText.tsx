@@ -94,20 +94,20 @@ export function PickedActions({
       {word ? (
         <>
           <Button
-            title="Save Word"
+            title="Keep word"
             variant="plain"
             compact={compact}
             onPress={() => onWord(false)}
           />
           <Button
-            title="Look Up"
+            title="Look up"
             variant="plain"
             compact={compact}
             onPress={() => onWord(true)}
           />
         </>
       ) : null}
-      <Button title="Keep Quote" compact={compact} onPress={onQuote} />
+      <Button title="Keep quote" compact={compact} onPress={onQuote} />
     </>
   );
 }

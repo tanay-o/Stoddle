@@ -352,11 +352,11 @@ export function carouselCaption(
   if (!anyLocked)
     return {
       line,
-      waiting: count > 1 ? 'Every cover unlocked' : null,
+      waiting: count > 1 ? "You've opened every cover" : null,
     };
   return {
     line,
-    waiting: `Unlock for ${UNLOCK_COST.normal} Bloom`,
+    waiting: `Open for ${UNLOCK_COST.normal} Bloom`,
   };
 }
 

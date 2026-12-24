@@ -127,7 +127,7 @@ test('recent history shows four rows, with View more for the rest', async () => 
   await render_();
   expect(screen.getAllByTestId('history-row')).toHaveLength(4);
   await act(async () =>
-    fireEvent.press(screen.getByRole('button', { name: 'View more history' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Show more history' })),
   );
   expect(navigate).toHaveBeenCalledWith('BloomList', { list: 'history' });
 });
@@ -137,14 +137,14 @@ test('with four rows there is nothing more to view', async () => {
   await render_();
   expect(screen.getAllByTestId('history-row')).toHaveLength(4);
   expect(
-    screen.queryByRole('button', { name: 'View more history' }),
+    screen.queryByRole('button', { name: 'Show more history' }),
   ).toBeNull();
 });
 
 test('an empty ledger says so', async () => {
   setRows([]);
   await render_();
-  expect(screen.getByText('Nothing yet.')).toBeTruthy();
+  expect(screen.getByText('Nothing yet. Read a little and it starts to grow.')).toBeTruthy();
 });
 
 test('the four ways that pay most, with View more for the rest', async () => {
@@ -156,7 +156,7 @@ test('the four ways that pay most, with View more for the rest', async () => {
   expect(within(ways[0]!).getByText('+30')).toBeTruthy();
   await act(async () =>
     fireEvent.press(
-      screen.getByRole('button', { name: 'View more ways to earn' }),
+      screen.getByRole('button', { name: 'Show more ways to earn' }),
     ),
   );
   expect(navigate).toHaveBeenCalledWith('BloomList', { list: 'earn' });
@@ -182,7 +182,7 @@ test('recent history has the newest row first, worded by kind', async () => {
   await render_();
   const lines = screen.getAllByTestId('history-row');
   expect(lines).toHaveLength(2);
-  expect(screen.getByText('−20 Unlocked a Rare cover of Emma')).toBeTruthy();
+  expect(screen.getByText('−20 Opened a Rare cover of Emma')).toBeTruthy();
   expect(screen.getByText('+10 Started Middlemarch')).toBeTruthy();
   expect(within(lines[0]!).getByText(/Emma/)).toBeTruthy();
   expect(within(lines[1]!).getByText(/Middlemarch/)).toBeTruthy();
@@ -210,7 +210,7 @@ test('the ways page shows how many everyday actions are left today', async () =>
     screen.getByText('Saving a reading session: 3 of 3 today'),
   ).toBeTruthy();
   expect(
-    screen.getByText('Everyday use: 36 of 40 Bloom left today'),
+    screen.getByText('Everyday things: 36 of 40 Bloom left today'),
   ).toBeTruthy();
 });
 

@@ -32,8 +32,8 @@ export function ReviewScreen() {
         inset={insets.avatar}
         footer={
           due.length === 0
-            ? 'All reviewed.'
-            : 'Keep a friend for now, or remove them. Removing tells them.'
+            ? "That's everyone for now."
+            : "Keep a friend, or let the friendship end. They'll be told if you remove them."
         }
       >
         {due.map(f => (

@@ -33,11 +33,11 @@ export function quoteErrorText(error: QuoteError, totalPages: number): string {
     case 'QUOTE_REQUIRED':
       return 'Type the quote first.';
     case 'QUOTE_TOO_LONG':
-      return 'That quote is too long to save. Save it in parts.';
+      return 'That quote is too long for one. Save it in parts.';
     case 'PAGE_OUT_OF_RANGE':
       return totalPages > 0
-        ? `The page must be 1 to ${totalPages}.`
-        : 'The page must be 1 or more.';
+        ? `The page needs to be from 1 to ${totalPages}.`
+        : 'The page needs to be 1 or more.';
   }
 }
 
@@ -169,7 +169,7 @@ function QuoteEditor({
       else onClose();
     } catch (e) {
       console.warn('[quotes]', e);
-      setError('Unable to save the quote. Try again.');
+      setError("The quote didn't save. Try again.");
     }
   }
 

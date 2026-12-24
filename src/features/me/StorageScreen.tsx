@@ -44,9 +44,9 @@ export function StorageScreen() {
 
   return (
     <SettingsPage>
-      <Group footer="All of it stays on this phone, out of cloud backups. To keep a copy of your reading, use Export your data under Reading.">
+      <Group footer="All of this is on your phone and in no cloud backup. To keep a copy of your reading, use Export your data, under Reading.">
         <Row
-          title="Used by your data"
+          title="Space used"
           value={summary ? formatBytes(summary.bytes) : '…'}
         />
       </Group>

@@ -384,7 +384,7 @@ export function StationeryStore({
           </>
         )}
         <Button
-          title={open ? 'Add to Page' : 'Open'}
+          title={open ? 'Add to page' : 'Open'}
           onPress={() =>
             open ? onPick(itemOf(kind, colour, shape)) : openPackage()
           }

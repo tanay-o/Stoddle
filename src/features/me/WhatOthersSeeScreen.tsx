@@ -45,7 +45,7 @@ export function WhatOthersSeeScreen() {
       />
       <Group
         header={`Shown in ${profile.label}`}
-        footer="Circles and friends who see this profile see this card. Your name, @handle and look are always shown."
+        footer="Circles and friends on this profile see this card. Your name, @handle and look always show."
       >
         {fields.map(field => (
           <SwitchRow
@@ -63,7 +63,10 @@ export function WhatOthersSeeScreen() {
         ))}
       </Group>
       {versions.length > 0 && profile.shares.pastVersions && (
-        <Group header="Past names" footer="Each one shows only when it is on.">
+        <Group
+          header="Past names"
+          footer="Each one shows only if you turn it on."
+        >
           {versions.map(v => (
             <SwitchRow
               key={v.until}

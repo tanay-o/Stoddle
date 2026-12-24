@@ -91,7 +91,7 @@ async function createForm(shelfBookId?: string) {
   );
   await type('Thursday book club', 'Readers');
   // Opening the finish date chooses the day it starts on.
-  await act(() => fireEvent.press(screen.getByText('Target finish')));
+  await act(() => fireEvent.press(screen.getByText('Finish by')));
 }
 
 test('a picked book fills the form and is the one the circle reads', async () => {
@@ -118,8 +118,8 @@ test('the same book typed in is the one on the shelf, without asking', async () 
 });
 
 test.each([
-  ['Use My Copy', 'b1'],
-  ['Add as a New Book', null],
+  ['Use my copy', 'b1'],
+  ['Add as a new book', null],
 ])('another page count asks: %s', async (choice, libraryBookId) => {
   await createForm();
   await type('Title', 'Dune');
@@ -150,9 +150,9 @@ test('your copy with another page count, finished: both questions, one after the
   await type('Author', 'Frank Herbert');
   await type('320', '412');
   await press('Create circle');
-  await press('Use My Copy');
+  await press('Use my copy');
   await soon(() => expect(screen.getByText('Reading it again?')).toBeTruthy());
-  await press('Keep on Finished');
+  await press('Leave it on Finished');
   await soon(() =>
     expect(createCircle.mock.calls[0][0]).toMatchObject({
       libraryBookId: 'b1',
@@ -177,10 +177,10 @@ test('adding a finished book to a circle asks about a re-read only once the circ
       route={{ params: { shelfBookId: 'b1' } } as any}
     />,
   );
-  await act(() => fireEvent.press(screen.getByText('Target finish')));
+  await act(() => fireEvent.press(screen.getByText('Finish by')));
   await press('Add book');
   expect(addBook).not.toHaveBeenCalled();
-  await press('Read Again');
+  await press('Read it again');
   await soon(() =>
     expect(addBook.mock.calls[0][0]).toMatchObject({
       libraryBookId: 'b1',

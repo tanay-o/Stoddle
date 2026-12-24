@@ -191,10 +191,10 @@ describe('Search', () => {
       FIND_CONSENT.title,
       FIND_CONSENT.message,
     ]);
-    await answer("Don't Allow");
+    await answer("Don't allow");
     expect(searchPage).not.toHaveBeenCalled();
     await press('Search');
-    await answer('Allow Once');
+    await answer('Allow once');
     await nearEnd();
     expect(searchPage).toHaveBeenCalledTimes(2);
     expect(alert).toHaveBeenCalledTimes(2);
@@ -284,7 +284,7 @@ describe('the preview', () => {
     await openPreview();
     expect(description).toHaveBeenCalledWith('OL1W');
     expect(screen.getByText('What it is about.')).toBeTruthy();
-    await press('Add to my library');
+    await press('Add to my shelf');
     expect(addBook).toHaveBeenCalledWith({
       title: 'Found 1',
       author: 'Someone',
@@ -302,7 +302,7 @@ describe('the preview', () => {
     await act(async () => {
       fireEvent.press(screen.getByRole('radio', { name: 'Finished' }));
     });
-    await press('Add to my library');
+    await press('Add to my shelf');
     expect(addBook).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'finished' }),
     );
@@ -310,7 +310,7 @@ describe('the preview', () => {
 
   test('a typed ISBN is never saved on the book', async () => {
     await openPreview({ isbn: '9780441172719' });
-    await press('Add to my library');
+    await press('Add to my shelf');
     expect(addBook.mock.calls[0][0]).not.toHaveProperty('isbn');
   });
 
@@ -322,7 +322,7 @@ describe('the preview', () => {
       fireEvent.press(screen.getByRole('radio', { name: 'Reading now' }));
     });
     expect(screen.getByText(/doesn't know its page count/)).toBeTruthy();
-    await press('Add to my library');
+    await press('Add to my shelf');
     expect(addBook).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('AddBook', {
       title: 'Found 1',
@@ -340,9 +340,9 @@ describe('the preview', () => {
       return { ok: true, id: 'new' };
     });
     await openPreview();
-    await press('Add to my library');
+    await press('Add to my shelf');
     expect(screen.getByText('Added to Want to read')).toBeTruthy();
-    expect(screen.queryByText('Add to my library')).toBeNull();
+    expect(screen.queryByText('Add to my shelf')).toBeNull();
     await press('Open my copy');
     expect(navigate).toHaveBeenCalledWith('Book', { id: 'new' });
   });

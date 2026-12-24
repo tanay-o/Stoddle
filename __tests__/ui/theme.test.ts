@@ -92,13 +92,20 @@ test('palettes are the same objects each time, so sheets cache on them', () => {
   expect(paletteFor('dark', 'plum')).toBe(paletteFor('dark', 'plum'));
 });
 
-test('Vollkorn sets every text style, bold ones in its semibold face', () => {
-  const { ceremony, ceremonySmall, ...vollkorn } = type;
-  for (const style of [ceremony, ceremonySmall]) {
+test('Montserrat sets every text style but the headlines, bold ones in its semibold face', () => {
+  const { ceremony, ceremonySmall, display, headline1, headline2, ...text } =
+    type;
+  for (const style of [
+    ceremony,
+    ceremonySmall,
+    display,
+    headline1,
+    headline2,
+  ]) {
     expect(style.fontFamily).toBe(CEREMONY);
     expect(style).not.toHaveProperty('fontWeight');
   }
-  for (const style of Object.values(vollkorn)) {
+  for (const style of Object.values(text)) {
     expect([fonts.regular, fonts.italic, fonts.semiBold]).toContain(
       style.fontFamily,
     );
@@ -108,11 +115,11 @@ test('Vollkorn sets every text style, bold ones in its semibold face', () => {
   expect(type.headline.fontFamily).toBe(fonts.semiBold);
   expect(type.body.fontFamily).toBe(fonts.regular);
   expect(type.quote.fontFamily).toBe(fonts.italic);
-  expect(fonts.regular).toBe('Vollkorn-Regular');
-  expect(CEREMONY).toBe('YoungSerif-Regular');
-  // Vollkorn's small letters are shorter than Literata's were, so it is set larger on the same lines.
-  expect(type.title2).toMatchObject({ fontSize: 24, lineHeight: 29 });
-  expect(type.caption).toMatchObject({ fontSize: 13, lineHeight: 16 });
+  expect(fonts.regular).toBe('Montserrat-Regular');
+  expect(CEREMONY).toBe('Philosopher-Bold');
+  // Montserrat's letters are taller and wider than Vollkorn's were, so it is set smaller on the same lines.
+  expect(type.title2).toMatchObject({ fontSize: 21, lineHeight: 29 });
+  expect(type.caption).toMatchObject({ fontSize: 12, lineHeight: 16 });
 });
 
 test('the app’s fonts and those of a copy’s pages are bundled on both platforms, and no others', () => {
@@ -147,6 +154,8 @@ test('the app’s fonts and those of a copy’s pages are bundled on both platfo
     'AtkinsonHyperlegible',
     'Literata',
     'Unifraktur',
+    'Vollkorn',
+    'YoungSerif',
   ]) {
     expect(plist).not.toContain(gone);
     expect(pbxproj).not.toContain(gone);

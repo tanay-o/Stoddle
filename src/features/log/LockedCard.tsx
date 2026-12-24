@@ -196,8 +196,8 @@ export function LockedCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityHint={`Tap ${UNLOCK_TAPS} times to unlock`}
-          accessibilityActions={[{ name: 'unlock', label: 'Unlock' }]}
+          accessibilityHint={`Tap ${UNLOCK_TAPS} times to open it`}
+          accessibilityActions={[{ name: 'unlock', label: 'Open' }]}
           onAccessibilityAction={event => {
             if (event.nativeEvent.actionName !== 'unlock') return;
             if (short) haptics.notEnough();

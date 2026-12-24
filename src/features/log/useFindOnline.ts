@@ -27,7 +27,7 @@ export function useFindOnline() {
   async function find(title: string, author: string): Promise<void> {
     setNote(null);
     if (title.trim() === '') {
-      setNote('Enter the title first.');
+      setNote('Add the title first.');
       return;
     }
     const online = await bookLookup()
@@ -48,7 +48,7 @@ export function useFindOnline() {
       const found = await bookLookup().search(title, author);
       if (found.length === 0)
         setNote(
-          "Open Library didn't find that title. Check the spelling, or fill it in yourself.",
+          "Open Library doesn't know that title. Check the spelling, or fill it in yourself.",
         );
       else setResults(found);
     } catch (error) {

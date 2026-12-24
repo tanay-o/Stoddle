@@ -257,7 +257,7 @@ describe('Messages', () => {
     await act(() =>
       fireEvent(screen.getByTestId('inbox-off1ada'), 'longPress'),
     );
-    await act(() => fireEvent.press(screen.getByText('Delete Conversation')));
+    await act(() => fireEvent.press(screen.getByText('Delete conversation')));
     expect(remove).not.toHaveBeenCalled();
     await act(async () => {
       jest.advanceTimersByTime(400);
@@ -268,7 +268,7 @@ describe('Messages', () => {
       ),
     ).toBeTruthy();
     expect(remove).not.toHaveBeenCalled();
-    await act(() => fireEvent.press(screen.getByText('Delete Conversation')));
+    await act(() => fireEvent.press(screen.getByText('Delete conversation')));
     expect(remove).toHaveBeenCalledWith('off1ada');
     jest.useRealTimers();
   });
@@ -398,7 +398,7 @@ describe('Messages home (1.0.0)', () => {
     await act(() =>
       fireEvent.press(screen.getByRole('radio', { name: 'Unread' })),
     );
-    expect(screen.getByText('No unread messages.')).toBeTruthy();
+    expect(screen.getByText('Nothing unread.')).toBeTruthy();
   });
 
   test('strip ends with Add friend, which opens AddFriendSheet', async () => {
@@ -439,7 +439,7 @@ describe('Messages home (1.0.0)', () => {
 
   test('nobody nearby still shows the strip with "Nobody nearby right now"', async () => {
     await renderInbox();
-    expect(screen.getByText('Nobody nearby right now')).toBeTruthy();
+    expect(screen.getByText('Nobody nearby just now')).toBeTruthy();
     expect(screen.getByTestId('strip-add-friend')).toBeTruthy();
   });
 });

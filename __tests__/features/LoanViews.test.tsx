@@ -80,7 +80,7 @@ test('a borrowed book shows its lender and Give back, with only the rating to se
   useLoans.setState({ loans: [loan({})], afterDone: {} });
   await render(<BookLoans bookId="b1" />);
   expect(screen.getByText('Borrowed from Dev')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Give Back'));
+  await fireEvent.press(screen.getByText('Give back'));
   expect(screen.getByText('Rating')).toBeTruthy();
   expect(screen.queryByText('Quotes')).toBeNull();
 });
@@ -91,7 +91,7 @@ test('a returned unfinished book asks where it goes', async () => {
     afterDone: {},
   });
   await render(<BookLoans bookId="b1" />);
-  expect(screen.getByText('Keep It Where It Is')).toBeTruthy();
+  expect(screen.getByText('Leave it where it is')).toBeTruthy();
 });
 
 test('requests list offers to me, and books given back to me', async () => {
@@ -113,6 +113,6 @@ test('requests list offers to me, and books given back to me', async () => {
     screen.getByText('Dev wants to lend you Middlemarch (Penguin, 2003)'),
   ).toBeTruthy();
   expect(screen.getByText('Ana is giving back Middlemarch')).toBeTruthy();
-  expect(screen.getByText('Got It Back')).toBeTruthy();
+  expect(screen.getByText('I have it back')).toBeTruthy();
   expect(screen.queryByText('Borrowed from Dev')).toBeNull();
 });

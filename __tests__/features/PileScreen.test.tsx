@@ -73,7 +73,9 @@ test('an empty list says how to add a book', async () => {
   useLists.setState({ members: {} });
   await renderList('l1');
   expect(
-    screen.getByText('No books on this list yet. Add one from its Edit menu.'),
+    screen.getByText(
+      "Nothing on this list yet. Add a book from the book's Edit menu.",
+    ),
   ).toBeTruthy();
 });
 
@@ -101,14 +103,14 @@ test('Delete list asks first, then deletes the list only', async () => {
     fireEvent.press(screen.getByRole('button', { name: 'List options' })),
   );
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Delete List' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Delete list' })),
   );
   await act(() => new Promise<void>(done => setTimeout(done, 400)));
   expect(screen.getByText('Delete Summer?')).toBeTruthy();
-  expect(screen.getByText('Its books stay in your library.')).toBeTruthy();
+  expect(screen.getByText('Its books stay on your shelf.')).toBeTruthy();
   expect(remove).not.toHaveBeenCalled();
   // The sheet's own "Delete List"; the menu has closed by now.
-  await act(() => fireEvent.press(screen.getByText('Delete List')));
+  await act(() => fireEvent.press(screen.getByText('Delete list')));
   expect(remove).toHaveBeenCalledWith('l1');
   expect(goBack).toHaveBeenCalled();
 });

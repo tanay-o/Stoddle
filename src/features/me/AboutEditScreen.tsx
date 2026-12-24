@@ -19,7 +19,7 @@ type Props = NativeStackScreenProps<MeParams, 'About'>;
 const COUNTER_FROM = 10;
 
 export const ABOUT_FOOTER =
-  'One line about you, such as "Slow reader, loves Russian novels". Your circles see it when they next sync with you.';
+  "One line about you. Your circles see it the next time you're near each other.";
 
 /** Change your About line, like Name: circles get it when they next sync with this phone. */
 export function AboutEditScreen({ navigation }: Props) {
@@ -57,7 +57,7 @@ export function AboutEditScreen({ navigation }: Props) {
       <Group
         footer={
           failed
-            ? 'Unable to save your About. Try again.'
+            ? "Your line didn't save. Try again."
             : left <= COUNTER_FROM
             ? `${Math.max(left, 0)} left`
             : ABOUT_FOOTER

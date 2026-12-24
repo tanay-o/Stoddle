@@ -27,7 +27,7 @@ type Step =
   | { kind: 'start'; error: string | null }
   | { kind: 'restore'; plan: RestorePlan; text: string };
 
-const UNREADABLE = 'Unable to read that file.';
+const UNREADABLE = "Stoddle couldn't read that file.";
 
 export function RestoreScreen({ navigation }: Props) {
   const styles = useStyles();
@@ -74,7 +74,7 @@ export function RestoreScreen({ navigation }: Props) {
       await restore(plan);
       const main = useProfiles.getState().active();
       if (!main) {
-        setStep({ kind: 'start', error: 'That export holds no profile to restore.' });
+        setStep({ kind: 'start', error: 'That export has no profile in it.' });
         return;
       }
       // Onboarding finishes on the restored main profile; no new profile is made.
@@ -84,7 +84,8 @@ export function RestoreScreen({ navigation }: Props) {
     } catch {
       setStep({
         kind: 'start',
-        error: 'Unable to restore. Nothing was added. Try again.',
+        error:
+          "The restore didn't work. Nothing was added, so you can try again.",
       });
     } finally {
       setBusy(false);
@@ -98,7 +99,11 @@ export function RestoreScreen({ navigation }: Props) {
       footer={
         step.kind === 'start' ? (
           <>
-            <Button title="Choose a file" busy={busy} onPress={() => choose()} />
+            <Button
+              title="Choose a file"
+              busy={busy}
+              onPress={() => choose()}
+            />
             <Button
               title="Start fresh instead"
               variant="plain"
@@ -109,14 +114,14 @@ export function RestoreScreen({ navigation }: Props) {
       }
     >
       <Text style={styles.title} accessibilityRole="header">
-        Restore your reading.
+        Bring back your reading.
       </Text>
       {step.kind === 'start' && (
         <>
           <Text style={styles.hint}>
-            Pick a Stoddle export, made in Settings → Export your data on this
-            or another phone. It brings back your profiles, books, sessions and
-            words. The file is read on this phone.
+            Choose a file you made with Export your data, on this phone or
+            another. It brings back your profiles, books, sessions and words.
+            The file is read on your phone and sent nowhere.
           </Text>
           {step.error && <Text style={styles.error}>{step.error}</Text>}
         </>

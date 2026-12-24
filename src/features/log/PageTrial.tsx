@@ -21,7 +21,7 @@ const SAMPLES: readonly (EditedPage & { name: string })[] = [
     page: 84,
     heading: 'You thought',
     hand: 'written',
-    text: 'The first worm! Read this bit aloud to Theo.\nयह पन्ना दोबारा पढ़ना है।',
+    text: 'The first worm. Read this bit aloud to Theo.\nयह पन्ना दोबारा पढ़ना है।',
     marks: [{ start: 4, end: 15, colour: 'pink' }],
   },
   {
@@ -61,7 +61,7 @@ export function PageTrial({
         onAdd={() => setAdding(true)}
         onChange={() => {}}
         onAction={(id, words) =>
-          Alert.alert(id === 'quote' ? 'Keep Quote' : 'Save Word', words)
+          Alert.alert(id === 'quote' ? 'Keep quote' : 'Keep word', words)
         }
         onDone={onDone}
       />

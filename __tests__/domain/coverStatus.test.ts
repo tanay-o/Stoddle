@@ -34,15 +34,15 @@ test('every book without a cover is a binding, with why', () => {
 
 test('"not found" never blames the ISBN, and a slow cover is not "not found" (2026-12-16)', () => {
   expect(bindingReasonText('notFound', false)).toBe(
-    'Open Library has no cover for this book yet. Stoddle looks again tomorrow.',
+    'Open Library has no cover for this one yet. Stoddle looks again tomorrow.',
   );
   expect(bindingReasonText('unreachable', false)).toBe(
-    "Open Library was slow or couldn't be reached. Stoddle keeps trying.",
+    "Open Library didn't answer. Stoddle keeps trying.",
   );
 });
 
 test('waiting says Never when lookups are off', () => {
-  expect(bindingReasonText('waiting', false)).toBe('Waiting to be looked up.');
+  expect(bindingReasonText('waiting', false)).toBe('Waiting its turn.');
   expect(bindingReasonText('waiting', true)).toBe(
     'Internet lookups is set to Never.',
   );
@@ -50,10 +50,10 @@ test('waiting says Never when lookups are off', () => {
 
 test('a reached limit says which one, and that Stoddle tries again (2026-12-16)', () => {
   expect(bindingReasonText('limited', false)).toBe(
-    "Open Library's request limit was reached. Stoddle tries again in a few minutes.",
+    'Open Library asked for a short break. Stoddle tries again in a few minutes.',
   );
   expect(bindingReasonText('isbnLimited', false)).toBe(
-    "Open Library's limit for covers by ISBN was reached. Stoddle tries again in a few minutes.",
+    'Open Library asked for a short break. Stoddle tries again in a few minutes.',
   );
 });
 
@@ -127,6 +127,6 @@ test('a book with no ISBN that found nothing says to add one (2026-12-16)', () =
   // An ISBN that came with an import counts.
   expect(imported.reason).toBe('notFound');
   expect(bindingReasonText('noIsbn', false)).toBe(
-    'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.',
+    'Open Library has no cover under this title. Adding the ISBN in Edit book may help.',
   );
 });

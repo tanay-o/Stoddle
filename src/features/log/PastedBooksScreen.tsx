@@ -97,7 +97,7 @@ export function PastedBooksScreen() {
       setAdded(await add());
       haptics.saved();
     } catch {
-      setError('Unable to add your books. Nothing was added. Try again.');
+      setError("That didn't work. Nothing was added, so you can try again.");
       return;
     } finally {
       setAdding(false);
@@ -115,7 +115,7 @@ export function PastedBooksScreen() {
         <Text style={styles.title} accessibilityRole="header">
           {`Added ${plural(added)}`}
         </Text>
-        <Button title="Open Shelf" onPress={openShelf} />
+        <Button title="Go to Shelf" onPress={openShelf} />
       </View>
     );
 
@@ -167,7 +167,7 @@ export function PastedBooksScreen() {
             {error && <Text style={[styles.quiet, styles.error]}>{error}</Text>}
             {stopped && !finding && (
               <Button
-                title="Try Again"
+                title="Try again"
                 variant="plain"
                 onPress={() =>
                   retry().catch(failure => console.warn('[paste]', failure))
@@ -185,7 +185,7 @@ export function PastedBooksScreen() {
                 <Text style={styles.quiet}>
                   {books.some(book => book.out)
                     ? 'No books left to add.'
-                    : 'Every book in your list is already in your library.'}
+                    : 'Every book in your list is already on your shelf.'}
                 </Text>
               ))}
           </View>
@@ -258,8 +258,8 @@ const BookRow = memo(function BookRowInner({
     ? 'Looking it up…'
     : book.state === 'here'
     ? here
-      ? `Already in your library, on ${PILE_TITLES[here]}`
-      : 'Already in your library'
+      ? `Already on your shelf, under ${PILE_TITLES[here]}`
+      : 'Already on your shelf'
     : book.state === 'notFound'
     ? "Not found. It's added as you typed it."
     : null;
@@ -387,7 +387,7 @@ function ShelfSheet({
 const useStyles = makeStyles((colors, type, fonts) => ({
   page: { flex: 1, backgroundColor: colors.paper },
   done: { padding: spacing.md, gap: spacing.lg, justifyContent: 'center' },
-  title: { ...type.title2, color: colors.ink, textAlign: 'center' },
+  title: { ...type.headline2, color: colors.ink, textAlign: 'center' },
   content: { padding: spacing.md },
   head: {
     gap: spacing.sm,

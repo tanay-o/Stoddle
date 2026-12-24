@@ -40,8 +40,8 @@ const WORDS = 17;
 const LINE = 1.36;
 
 const ACTIONS = [
-  { id: 'quote', title: 'Keep Quote' },
-  { id: 'word', title: 'Save Word' },
+  { id: 'quote', title: 'Keep quote' },
+  { id: 'word', title: 'Keep word' },
 ] as const;
 
 export interface EditedPage {
@@ -116,7 +116,7 @@ export function PageEditor({
           {`Page ${page.page}`}
         </Text>
         <Step
-          label="Add to Page"
+          label="Add to page"
           onPress={() => {
             field.current?.blur();
             onAdd();
@@ -180,7 +180,7 @@ export function PageEditor({
   );
 }
 
-const STEPS = { 'Add to Page': PlusIcon, Undo: UndoIcon, Redo: RedoIcon };
+const STEPS = { 'Add to page': PlusIcon, Undo: UndoIcon, Redo: RedoIcon };
 
 function Step({
   label,

@@ -169,7 +169,7 @@ export function paintPage(page: CopyPage, seed: string): SkImage {
       canvas.save();
       canvas.translate(MARGIN + 2, TOP);
       canvas.rotate(-1.7, 0, 0);
-      const words = page.text || 'Add a note on your copy’s page.';
+      const words = page.text || "Add a note on your copy's page.";
       fitted(
         words,
         [17, 15, 13, 11.5],

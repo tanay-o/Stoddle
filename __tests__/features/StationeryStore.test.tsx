@@ -41,7 +41,7 @@ test('the pouch opens on sticky notes, and gives back the one in front', async (
   await fireEvent.press(screen.getByText('Open'));
   expect(stage().props.accessibilityLabel).toBe('Sticky notes');
   await fireEvent.press(screen.getByLabelText('Heart'));
-  await fireEvent.press(screen.getByText('Add to Page'));
+  await fireEvent.press(screen.getByText('Add to page'));
   expect(onPick).toHaveBeenCalledWith({
     kind: 'note',
     colour: 'normal-Yellow',
@@ -64,7 +64,7 @@ test('a page tab has no shape to choose', async () => {
   await fireEvent.press(screen.getByText('Open'));
   await fireEvent.press(screen.getByRole('tab', { name: 'Page tabs' }));
   expect(screen.queryByLabelText('Heart')).toBeNull();
-  await fireEvent.press(screen.getByText('Add to Page'));
+  await fireEvent.press(screen.getByText('Add to page'));
   expect(onPick).toHaveBeenCalledWith({ kind: 'tab', colour: 'normal-Yellow' });
 });
 
@@ -73,7 +73,7 @@ test('the bag is reached without a swipe, and holds strips only', async () => {
   expect(screen.getByText('See-through bag')).toBeTruthy();
   await act('activate');
   expect(screen.queryByRole('tab', { name: 'Page tabs' })).toBeNull();
-  await fireEvent.press(screen.getByText('Add to Page'));
+  await fireEvent.press(screen.getByText('Add to page'));
   expect(onPick).toHaveBeenCalledWith({
     kind: 'strip',
     colour: 'normal-Yellow',

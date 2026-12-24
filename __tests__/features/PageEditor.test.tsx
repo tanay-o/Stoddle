@@ -108,7 +108,7 @@ test('the field starts with the page’s words, highlights and handwriting', () 
     fontFamily: 'Caveat-Regular',
     hindiFamily: 'Kalam-Regular',
     colourTitles: ['Yellow', 'Pink', 'Blue', 'Green'],
-    actionTitles: ['Keep Quote', 'Save Word'],
+    actionTitles: ['Keep quote', 'Keep word'],
   });
 });
 
@@ -146,7 +146,7 @@ test('Back on Android leaves the page', () => {
 });
 
 test('+ opens the things to stick on the page', async () => {
-  await fireEvent.press(screen.getByRole('button', { name: 'Add to Page' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add to page' }));
   expect(onAdd).toHaveBeenCalledTimes(1);
   expect(Commands.blurField).toHaveBeenCalledTimes(1);
 });

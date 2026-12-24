@@ -51,7 +51,7 @@ const useStyles = makeStyles((colors, type) => ({
     backgroundColor: colors.paper,
   },
   icon: { marginBottom: spacing.sm },
-  title: { ...type.title2, color: colors.ink, textAlign: 'center' },
+  title: { ...type.headline2, color: colors.ink, textAlign: 'center' },
   text: {
     ...type.body,
     color: colors.faded,

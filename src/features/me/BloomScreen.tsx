@@ -68,14 +68,16 @@ export function BloomScreen({
 
         <BloomBubble title="Recent">
           {history.length === 0 ? (
-            <Text style={styles.text}>Nothing yet.</Text>
+            <Text style={styles.text}>
+              Nothing yet. Read a little and it starts to grow.
+            </Text>
           ) : null}
           {history.slice(0, PREVIEW_ROWS).map(row => (
             <HistoryLine key={row.key} row={row} words={words} now={now} />
           ))}
           {history.length > PREVIEW_ROWS ? (
             <ViewMore
-              label="View more history"
+              label="Show more history"
               onPress={() =>
                 navigation.navigate('BloomList', { list: 'history' })
               }
@@ -93,7 +95,7 @@ export function BloomScreen({
             />
           ))}
           <ViewMore
-            label="View more ways to earn"
+            label="Show more ways to earn"
             onPress={() => navigation.navigate('BloomList', { list: 'earn' })}
           />
         </BloomBubble>
@@ -101,7 +103,7 @@ export function BloomScreen({
         <BloomBubble title="What it opens">
           <Text style={styles.text}>
             Open a new cover for {UNLOCK_COST.normal} Bloom. Each is a real
-            edition of your book, with a rarity of its own.
+            edition of your book, some rarer than others.
           </Text>
           <Text style={styles.footer}>{BLOOM_FOOTER}</Text>
         </BloomBubble>

@@ -13,13 +13,7 @@ import { SwitchRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
 import { MeTabIcon } from '../../ui/TabIcons';
 import { ThemePicker } from '../../ui/ThemePicker';
-import {
-  makeStyles,
-  radius,
-  sizes,
-  spacing,
-  useColors,
-} from '../../ui/theme';
+import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 import type { MeParams } from './MeNavigator';
 import { SettingsPage } from './SettingsPage';
 
@@ -48,7 +42,7 @@ export function AppearanceScreen({
         />
       </Group>
 
-      <Group footer="After you first set up, the dial fans out once to show it holds the tabs.">
+      <Group footer="The dial opens once after setup, to show you where things are.">
         <SwitchRow
           title="Intro animations"
           value={look.dialIntro}
@@ -60,7 +54,7 @@ export function AppearanceScreen({
   );
 }
 
-/** A small sample of the look: the dial in the accent, and a title and a line in Vollkorn. */
+/** A small sample of the look: the dial in the accent, and a title and a line in the app's font. */
 function Preview() {
   const styles = useStyles();
   const colors = useColors();

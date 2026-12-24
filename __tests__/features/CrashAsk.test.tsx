@@ -19,7 +19,7 @@ jest.mock(
 );
 jest.mock('../../src/features/navigationRef', () => ({ goTo: jest.fn() }));
 
-const QUESTION = 'Stoddle closed unexpectedly';
+const QUESTION = 'Stoddle closed by itself last time';
 let db: Db;
 
 beforeEach(async () => {
@@ -49,7 +49,7 @@ test('See Report opens the report, and the saved copy is already gone', async ()
   await pass();
   expect(screen.getByText(QUESTION)).toBeTruthy();
   expect(await kvGet(db, KV_CRASH_REPORT)).toBeNull();
-  await press('See Report');
+  await press('See the report');
   expect(goTo).toHaveBeenCalledWith('Me', 'CrashReport');
   expect(useCrashReport.getState().report).toBe('the report');
 });
@@ -57,7 +57,7 @@ test('See Report opens the report, and the saved copy is already gone', async ()
 test('Not Now forgets it, and it is not asked again', async () => {
   const view = await render(<CrashAsk wait={false} />);
   await pass();
-  await press('Not Now');
+  await press('Not now');
   expect(goTo).not.toHaveBeenCalled();
   expect(useCrashReport.getState().report).toBeNull();
   await act(() => useCrashReport.getState().load());

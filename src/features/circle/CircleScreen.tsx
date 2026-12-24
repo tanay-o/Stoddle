@@ -83,7 +83,7 @@ export function scheduleLine(
   }
   if (window.phase === 'after') {
     return {
-      label: 'Schedule finished',
+      label: 'Past the finish date',
       detail: `Ended ${formatDate(book.targetFinish, false)}`,
       elapsed: 1,
     };
@@ -224,7 +224,7 @@ export function CircleScreen({ navigation }: Props) {
       <EmptyState
         icon={CircleIcon}
         title="No circle open"
-        text="Choose one of your circles."
+        text="Pick one of your circles."
       />
     );
   }
@@ -275,9 +275,10 @@ export function CircleScreen({ navigation }: Props) {
 
   function confirmLeave() {
     ask({
-      message: "You'll stop syncing with this circle.",
+      message:
+        "You won't get this circle's news any more. What you shared stays with them.",
       action: {
-        title: 'Leave Circle',
+        title: 'Leave circle',
         destructive: true,
         onPress: () => {
           leave().catch(e => setError(meshErrorText(e)));
@@ -291,7 +292,7 @@ export function CircleScreen({ navigation }: Props) {
       <SyncLine />
       {tooBig ? (
         <StatusLine
-          text="Part of this circle has grown too big to sync."
+          text="Part of this circle has grown too big to pass between phones."
           tone="danger"
         />
       ) : null}
@@ -302,7 +303,7 @@ export function CircleScreen({ navigation }: Props) {
         {isAdmin && alarmActor && (
           <View style={styles.alarm} accessibilityRole="alert">
             <Text style={styles.alarmText}>
-              {actorName} changed membership without admin rights.
+              {actorName} changed who's in the circle, but isn't an admin.
             </Text>
           </View>
         )}
@@ -393,8 +394,8 @@ export function CircleScreen({ navigation }: Props) {
                   <SkeletonLine width="80%" />
                   <SkeletonLine width="50%" />
                   <Text style={styles.waitingNote}>
-                    Waiting for the book details to sync. Stay near someone in
-                    the circle.
+                    The book's details aren't here yet. They come when you're
+                    near someone in the circle.
                   </Text>
                 </View>
               </View>
@@ -409,7 +410,7 @@ export function CircleScreen({ navigation }: Props) {
                 <ProgressBar
                   value={schedule.elapsed}
                   binding={binding}
-                  label="Schedule"
+                  label="Reading dates"
                 />
               </View>
             )}
@@ -427,9 +428,7 @@ export function CircleScreen({ navigation }: Props) {
                 />
               ) : (
                 <Row
-                  title={
-                    joining ? 'Adding to your library…' : "I'm reading this"
-                  }
+                  title={joining ? 'Adding to your shelf…' : "I'm reading this"}
                   tone="accent"
                   disabled={joining}
                   left={<LogIcon {...icon} />}
@@ -470,7 +469,7 @@ export function CircleScreen({ navigation }: Props) {
         {book && (
           <Group header="Details">
             <Row title="Started" value={formatDate(book.startDate)} />
-            <Row title="Target finish" value={formatDate(book.targetFinish)} />
+            <Row title="Finish by" value={formatDate(book.targetFinish)} />
             <Row title="Your role" value={isAdmin ? 'Admin' : 'Member'} />
             {isAdmin && bookId && (
               <Row
@@ -555,7 +554,7 @@ export function CircleScreen({ navigation }: Props) {
           footer={
             error ??
             (isLastAdmin
-              ? "You're the only admin. Make someone else an admin before you can leave."
+              ? "You're the only admin. Make someone else an admin, then you can leave."
               : null)
           }
           footerTone={error ? 'danger' : 'muted'}

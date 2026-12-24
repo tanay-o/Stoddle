@@ -24,7 +24,7 @@ export function SyncLine() {
     <StatusLine
       text={text.line}
       tone="danger"
-      hint="Shows how to fix it."
+      hint="Shows what to do."
       onPress={() => {
         showSyncProblem(problem).catch(warn);
       }}

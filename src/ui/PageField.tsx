@@ -105,7 +105,7 @@ export function PageField({
       colourTitles={TITLES}
       colourValues={VALUES}
       highlightTitle="Highlight"
-      removeTitle="Remove Highlight"
+      removeTitle="Remove highlight"
       actionIds={actions.map(({ id }) => id)}
       actionTitles={actions.map(({ title }) => title)}
       onFieldChange={({ nativeEvent }) =>

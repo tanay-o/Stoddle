@@ -30,10 +30,12 @@ export function PermissionsScreen({ navigation }: Props) {
     // nearby action and Settings → Permissions & Sync lead back to it.
     const denied = useIdentity.getState().meshStatus === 'bluetooth_denied';
     Alert.alert(
-      denied ? 'Bluetooth Is Off for Stoddle' : "Sync Didn't Start",
       denied
-        ? 'Your library works without it. To meet readers nearby, allow Bluetooth later in Settings → Permissions & Sync.'
-        : 'Your library works without it. Stoddle will keep trying, and Settings → Permissions & Sync shows how it is going.',
+        ? 'Stoddle has no Bluetooth yet'
+        : "Stoddle can't look for phones yet",
+      denied
+        ? "Your shelf works without it. When you'd like to read with others, allow Bluetooth in Settings → Permissions & sync."
+        : "Your shelf works without it. Stoddle keeps trying, and Settings → Permissions & sync shows how it's going.",
       [{ text: 'OK', onPress: () => navigation.navigate('Done') }],
       { cancelable: false },
     );
@@ -45,7 +47,7 @@ export function PermissionsScreen({ navigation }: Props) {
       backDisabled={starting}
       footer={
         <>
-          {starting && <StatusLine text="Starting sync…" bare />}
+          {starting && <StatusLine text="Looking for phones nearby…" bare />}
           <Button title="Continue" busy={starting} onPress={() => next()} />
         </>
       }
@@ -55,16 +57,16 @@ export function PermissionsScreen({ navigation }: Props) {
       </Text>
       <Group
         inset={insets.icon}
-        footer="You can change these any time in Settings → Permissions & Sync."
+        footer="You can change your mind in Settings → Permissions & sync."
       >
         <Row
           title="Bluetooth"
-          subtitle="To sync with your circle nearby, with no internet."
+          subtitle="To find your friends' phones nearby. No internet needed."
           left={<BluetoothIcon color={colors.buckram} size={sizes.rowIcon} />}
         />
         <Row
           title="Camera"
-          subtitle="To scan a friend's code and invite them."
+          subtitle="To scan friends' codes and your books."
           left={<CameraIcon color={colors.buckram} size={sizes.rowIcon} />}
         />
       </Group>
@@ -73,5 +75,5 @@ export function PermissionsScreen({ navigation }: Props) {
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  title: { ...type.title1, color: colors.ink, marginTop: spacing.lg },
+  title: { ...type.headline1, color: colors.ink, marginTop: spacing.lg },
 }));

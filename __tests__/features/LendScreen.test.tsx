@@ -65,7 +65,7 @@ beforeEach(() => {
       book({}),
       book({ id: 'b2', title: 'Dune', author: 'Frank Herbert' }),
       book({ id: 'b3', title: 'Emma', author: 'Jane Austen', isbn: null }),
-      book({ id: 'b4', title: 'Not Owned', owned: false }),
+      book({ id: 'b4', title: "I don't own it", owned: false }),
     ],
     covers: {},
     sessions: [],
@@ -82,20 +82,20 @@ test('opens on the list of owned books, never the camera', async () => {
   expect(screen.getByText('Middlemarch')).toBeTruthy();
   expect(screen.getByText('Lent to Ana')).toBeTruthy();
   expect(screen.getByText('Scan this book to lend it')).toBeTruthy();
-  expect(screen.queryByText('Not Owned')).toBeNull();
+  expect(screen.queryByText("I don't own it")).toBeNull();
 });
 
 test('picking a ready book goes to the send form', async () => {
   await open();
   await fireEvent.press(screen.getByText('Middlemarch'));
-  expect(screen.getByText(/Return by/i)).toBeTruthy();
+  expect(screen.getByText(/Due back/i)).toBeTruthy();
   expect(screen.queryByText('SCANNER')).toBeNull();
 });
 
 test('a lent book does nothing when pressed', async () => {
   await open();
   await fireEvent.press(screen.getByText('Dune'));
-  expect(screen.queryByText(/Return by/i)).toBeNull();
+  expect(screen.queryByText(/Due back/i)).toBeNull();
 });
 
 test('a book needing a scan opens the scanner', async () => {
@@ -119,5 +119,5 @@ test('search filters the list', async () => {
 
 test('the Lend gem on a ready book skips the list', async () => {
   await open({ bookId: 'b1' } as any);
-  expect(screen.getByText(/Return by/i)).toBeTruthy();
+  expect(screen.getByText(/Due back/i)).toBeTruthy();
 });

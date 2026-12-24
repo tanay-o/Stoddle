@@ -13,7 +13,7 @@ const notReady = new MeshError('SESSION_NOT_READY', 'no session');
 
 test('with sync running, a missing session is about the other phone', () => {
   useIdentity.setState({ meshStatus: 'running' });
-  expect(meshErrorText(notReady)).toMatch(/Not connected to them yet/);
+  expect(meshErrorText(notReady)).toMatch(/haven't found each other yet/);
 });
 
 test('with sync down, it says sync is not running instead', () => {
@@ -24,7 +24,7 @@ test('with sync down, it says sync is not running instead', () => {
 test('the messages never say please', () => {
   useIdentity.setState({ meshStatus: 'running' });
   expect(meshErrorText(new MeshError('UNKNOWN', 'x'))).toBe(
-    'Something went wrong. Try again.',
+    "That didn't work. Try again.",
   );
 });
 
@@ -47,6 +47,6 @@ test('with access off, it points to Settings', () => {
   useIdentity.setState({ meshStatus: 'bluetooth_denied' });
   useSyncHealth.setState({ access: 'blocked' });
   expect(meshErrorText(new MeshError('BLUETOOTH_DENIED', 'x'))).toMatch(
-    /Allow it in Settings/,
+    /Allow Bluetooth for Stoddle in Settings/,
   );
 });

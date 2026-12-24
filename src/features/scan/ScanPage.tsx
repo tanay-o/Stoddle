@@ -276,7 +276,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
       setRange({ start: end, end });
     } catch (e) {
       console.warn('[pageScan]', e);
-      setError('Unable to save it. Try again.');
+      setError("That didn't save. Try again.");
     } finally {
       saving.current = false;
     }
@@ -296,7 +296,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
 
   const keepPicked = (thenLookUp: boolean) =>
     save(async () => {
-      if (!word) return 'That isn’t a word.';
+      if (!word) return "That isn't a word.";
       const problem = await keepWord(
         request.bookId,
         word,
@@ -401,8 +401,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
                 <Text style={styles.small}>Last page</Text>
                 <Text style={styles.big}>{number ?? '?'}</Text>
                 <Text style={[styles.small, styles.centred]}>
-                  Check this is the last numbered page. Turn the dial if it
-                  isn’t.
+                  Is this the last numbered page? Turn the dial if it isn't.
                 </Text>
               </View>
             ) : (
@@ -596,7 +595,7 @@ function Aim({
   );
   return (
     <CameraAccess
-      why="Stoddle uses the camera to read a page's number, quotes and words. The photo is read on this phone and deleted."
+      why="Stoddle uses the camera to read a page's number, quotes and words. The photo is read on your phone, then deleted."
       closeUp
       extra={
         <>
@@ -646,7 +645,7 @@ function Aim({
                 </Text>
                 {failed ? (
                   <Text style={styles.small}>
-                    Lay the page flatter, or turn on the light.
+                    Try laying the page flatter, or turn on the light.
                   </Text>
                 ) : null}
               </View>
@@ -719,7 +718,7 @@ function Reading() {
           <View style={styles.flex}>
             <Text style={styles.headline}>Reading the page…</Text>
             <Text style={styles.small}>
-              On this phone. The photo is deleted straight after.
+              On your phone. The photo is deleted straight after.
             </Text>
           </View>
         </View>

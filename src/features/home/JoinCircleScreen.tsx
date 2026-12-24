@@ -42,7 +42,7 @@ export function JoinCircleScreen({ navigation }: Props) {
       setStep({
         kind: 'error',
         text: parseInviteCode(text)
-          ? "That's a person's code. Ask them to show the circle's code: Show circle code, on the circle's page."
+          ? "That's a person's code. Ask them for the circle's: it's under Show circle code, on the circle's page."
           : "That isn't a Stoddle code.",
       });
       return;
@@ -83,7 +83,7 @@ export function JoinCircleScreen({ navigation }: Props) {
                 ? "You're in"
                 : 'Already a member'
             }
-            line={`${scanned.name} is on your Home now.`}
+            line={`${scanned.name} is on Circles now.`}
           />
           <Button
             compact
@@ -101,9 +101,7 @@ export function JoinCircleScreen({ navigation }: Props) {
               Ask to join{' '}
               <Text style={styles.circleName}>{step.code.name}</Text>?
             </Text>
-            <Text style={styles.line}>
-              An admin of the circle adds you once they accept.
-            </Text>
+            <Text style={styles.line}>An admin of the circle lets you in.</Text>
             <View style={styles.actions}>
               <Button
                 compact
@@ -126,7 +124,7 @@ export function JoinCircleScreen({ navigation }: Props) {
           <ScanOutcome
             waiting
             title="Request sent"
-            line="An admin adds you when your phones are near each other with the app open."
+            line="An admin can let you in when you're near each other with Stoddle open."
           />
         );
       case 'error':

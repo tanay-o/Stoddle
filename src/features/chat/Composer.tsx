@@ -96,7 +96,7 @@ export function Composer({
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel="Spoiler"
-          accessibilityHint="Hides the message until each reader taps it"
+          accessibilityHint="Hides the message until a reader taps it"
           accessibilityState={{ checked: spoiler }}
           hitSlop={8}
           onPress={() => setSpoiler(on => !on)}

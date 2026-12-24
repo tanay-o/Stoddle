@@ -101,7 +101,7 @@ const save = () =>
 
 /** Opens Change Cover and picks one of its choices. */
 async function changeCover(choice: string) {
-  await act(() => fireEvent.press(screen.getByText('Change Cover')));
+  await act(() => fireEvent.press(screen.getByText('Change cover')));
   await act(() => fireEvent.press(screen.getByText(choice)));
 }
 
@@ -150,11 +150,13 @@ describe('changing the ISBN asks first (2026-12-16)', () => {
     expect(screen.getByText('Change the ISBN?')).toBeTruthy();
     expect(
       screen.getByText(
-        'Stoddle looks this book up by its ISBN, so its cover and details may change. Your reading, dates and notes stay as they are.',
+        'Stoddle finds this book by its ISBN, so its cover and details may change. Your reading, dates and notes stay as they are.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Change, Keep Cover')).toBeTruthy();
-    await act(() => fireEvent.press(screen.getByText('Change and Find Cover')));
+    expect(screen.getByText('Change, keep the cover')).toBeTruthy();
+    await act(() =>
+      fireEvent.press(screen.getByText('Change and find a cover')),
+    );
     expect(editBook).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ isbn: '0441013597' }),
@@ -170,7 +172,9 @@ describe('changing the ISBN asks first (2026-12-16)', () => {
       fireEvent.changeText(screen.getByLabelText('ISBN'), '0441013597'),
     );
     await save();
-    await act(() => fireEvent.press(screen.getByText('Change, Keep Cover')));
+    await act(() =>
+      fireEvent.press(screen.getByText('Change, keep the cover')),
+    );
     expect(isbnChanged).toHaveBeenCalledWith('b1', false, false);
   });
 
@@ -180,7 +184,7 @@ describe('changing the ISBN asks first (2026-12-16)', () => {
     await act(() => fireEvent.changeText(screen.getByLabelText('ISBN'), ''));
     await save();
     expect(screen.getByText('Remove the ISBN?')).toBeTruthy();
-    expect(screen.queryByText('Change, Keep Cover')).toBeNull();
+    expect(screen.queryByText('Change, keep the cover')).toBeNull();
     await act(() => fireEvent.press(screen.getByText('Remove ISBN')));
     expect(editBook).toHaveBeenCalledWith(
       'b1',
@@ -201,7 +205,7 @@ describe('changing the ISBN asks first (2026-12-16)', () => {
       fireEvent.changeText(screen.getByLabelText('ISBN'), '978-0-441-01359-3'),
     );
     expect(
-      screen.getByText('Another book in your library has this ISBN.'),
+      screen.getByText('Another book on your shelf has this ISBN.'),
     ).toBeTruthy();
   });
 });
@@ -235,7 +239,7 @@ test('a refused edit says why and stays', async () => {
   await save();
   expect(
     screen.getByText(
-      "Total pages can't be below the furthest page you've logged.",
+      "Total pages can't be lower than the furthest page you've read.",
     ),
   ).toBeTruthy();
   expect(goBack).not.toHaveBeenCalled();
@@ -256,14 +260,14 @@ test('Back with changes asks first: Keep Editing stays, Discard Changes goes', a
     fireEvent.press(screen.getByRole('button', { name: 'Back' })),
   );
   expect(
-    screen.getByText('Your changes to this book will be lost.'),
+    screen.getByText("The changes you made to this book won't be saved."),
   ).toBeTruthy();
-  await act(() => fireEvent.press(screen.getByText('Keep Editing')));
+  await act(() => fireEvent.press(screen.getByText('Keep editing')));
   expect(goBack).not.toHaveBeenCalled();
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Back' })),
   );
-  await act(() => fireEvent.press(screen.getByText('Discard Changes')));
+  await act(() => fireEvent.press(screen.getByText('Discard changes')));
   expect(goBack).toHaveBeenCalled();
   expect(editBook).not.toHaveBeenCalled();
 });
@@ -271,21 +275,21 @@ test('Back with changes asks first: Keep Editing stays, Discard Changes goes', a
 test('the cover itself opens Change Cover', async () => {
   await renderEdit();
   await act(() => fireEvent.press(screen.getByTestId('edit-cover')));
-  expect(screen.getByText('Take Photo')).toBeTruthy();
-  expect(screen.getByText('Choose Photo')).toBeTruthy();
-  expect(screen.getByText('Find Online')).toBeTruthy();
-  expect(screen.getByText('Choose Binding')).toBeTruthy();
-  expect(screen.getByText('Remove Cover')).toBeTruthy();
+  expect(screen.getByText('Take a photo')).toBeTruthy();
+  expect(screen.getByText('Choose a photo')).toBeTruthy();
+  expect(screen.getByText('Look online')).toBeTruthy();
+  expect(screen.getByText('Choose a binding')).toBeTruthy();
+  expect(screen.getByText('Remove cover')).toBeTruthy();
 });
 
 test('opened from No Cover Found, Change Cover is already open', async () => {
   await renderEdit({ cover: true });
-  expect(screen.getByText('Take Photo')).toBeTruthy();
+  expect(screen.getByText('Take a photo')).toBeTruthy();
 });
 
 test('a photo from the camera wears on save, keeps the old cover, and marks the copy owned', async () => {
   await renderEdit();
-  await changeCover('Take Photo');
+  await changeCover('Take a photo');
   expect(photographCover).toHaveBeenCalledWith('camera', expect.any(Number));
   await save();
   expect(keepWorn).toHaveBeenCalledWith('b1', OLD);
@@ -305,7 +309,7 @@ test('a photo from the camera wears on save, keeps the old cover, and marks the 
 
 test('a photo from the library does not mark the copy owned', async () => {
   await renderEdit();
-  await changeCover('Choose Photo');
+  await changeCover('Choose a photo');
   expect(photographCover).toHaveBeenCalledWith('library', expect.any(Number));
   await save();
   expect(setOwned).not.toHaveBeenCalled();
@@ -314,7 +318,7 @@ test('a photo from the library does not mark the copy owned', async () => {
 
 test('Find Online offers only results with a cover; the pick wears on save', async () => {
   await renderEdit();
-  await changeCover('Find Online');
+  await changeCover('Look online');
   expect(lookup.search).toHaveBeenCalledWith('Dune', 'Frank Herbert');
   expect(screen.getAllByText(/^Dune · Frank Herbert/)).toHaveLength(1);
   await act(() =>
@@ -327,9 +331,9 @@ test('Find Online offers only results with a cover; the pick wears on save', asy
 
 test('Remove Cover takes it off on save; the next cover goes on, never the binding (2026-12-16)', async () => {
   await renderEdit();
-  await changeCover('Remove Cover');
+  await changeCover('Remove cover');
   expect(
-    screen.getByText('Another cover goes on. Save to keep it.'),
+    screen.getByText('Another cover takes its place. Save to keep it.'),
   ).toBeTruthy();
   await save();
   expect(keepWorn).toHaveBeenCalledWith('b1', OLD);
@@ -340,7 +344,7 @@ test('Remove Cover takes it off on save; the next cover goes on, never the bindi
 test('with no other cover anywhere, Remove Cover keeps it on and says so', async () => {
   editBook.mockResolvedValueOnce({ ok: true, coverKept: true });
   await renderEdit();
-  await changeCover('Remove Cover');
+  await changeCover('Remove cover');
   await save();
   expect(goBack).not.toHaveBeenCalled();
   expect(
@@ -350,7 +354,7 @@ test('with no other cover anywhere, Remove Cover keeps it on and says so', async
 
 test('Choose Binding shows the bindings; a pick saves it', async () => {
   await renderEdit();
-  await changeCover('Choose Binding');
+  await changeCover('Choose a binding');
   await act(() => fireEvent.press(screen.getByRole('radio', { name: 'Moss' })));
   await save();
   expect(editBook).toHaveBeenCalledWith(
@@ -363,8 +367,8 @@ test('Choose Binding shows the bindings; a pick saves it', async () => {
 test('with lookups off, Find Online is not offered', async () => {
   useAppearance.setState({ internet: 'never' });
   await renderEdit();
-  await act(() => fireEvent.press(screen.getByText('Change Cover')));
-  expect(screen.queryByText('Find Online')).toBeNull();
+  await act(() => fireEvent.press(screen.getByText('Change cover')));
+  expect(screen.queryByText('Look online')).toBeNull();
 });
 
 test('Edit book draws its own title', async () => {
@@ -407,10 +411,12 @@ describe('the Open Library ID (2026-12-16)', () => {
     expect(screen.getByText('Change the Open Library ID?')).toBeTruthy();
     expect(
       screen.getByText(
-        'Stoddle looks this book up by its Open Library ID, so its cover and details may change. Your reading, dates and notes stay as they are.',
+        'Stoddle finds this book by its Open Library ID, so its cover and details may change. Your reading, dates and notes stay as they are.',
       ),
     ).toBeTruthy();
-    await act(() => fireEvent.press(screen.getByText('Change and Find Cover')));
+    await act(() =>
+      fireEvent.press(screen.getByText('Change and find a cover')),
+    );
     expect(editBook).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ olWork: 'OL45804W' }),
@@ -432,7 +438,7 @@ describe('the Open Library ID (2026-12-16)', () => {
     await act(() => fireEvent.press(screen.getByText('Change ID')));
     expect(
       screen.getByText(
-        'Enter an Open Library work ID like OL45804W, or leave it empty.',
+        'An Open Library ID looks like OL45804W. You can also leave it empty.',
       ),
     ).toBeTruthy();
   });

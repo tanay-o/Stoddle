@@ -63,12 +63,12 @@ test('any other asks first, and Cancel changes nothing', async () => {
   withBook(false);
   await render(<Opener />);
   await fireEvent.press(screen.getByText('Scan a page'));
-  expect(screen.getByText('Do You Have This Book?')).toBeTruthy();
+  expect(screen.getByText('Do you have this book?')).toBeTruthy();
   await fireEvent.press(screen.getByText('Cancel'));
   expect(setOwned).not.toHaveBeenCalled();
   expect(usePageScan.getState().open).toBeNull();
   await fireEvent.press(screen.getByText('Scan a page'));
-  await fireEvent.press(screen.getByText('Mark as Owned'));
+  await fireEvent.press(screen.getByText('Mark as owned'));
   await waitFor(() => expect(usePageScan.getState().open).not.toBeNull());
   expect(setOwned).toHaveBeenCalledWith('b1', true);
 });

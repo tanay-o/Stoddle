@@ -181,16 +181,16 @@ test('tapping a side book on a pile brings it to the middle; tapping the middle 
 
 test('Move to… offers the other piles', async () => {
   await renderLog();
-  await choose('Move To…');
+  await choose('Move to…');
   await act(() => fireEvent.press(screen.getByText('Want to read')));
   expect(move).toHaveBeenCalledWith('r1', 'want');
 });
 
 test('Didn’t finish asks why: a quick pick fills the reason, Skip keeps none', async () => {
   await renderLog();
-  await choose('Move To…');
+  await choose('Move to…');
   await act(() => fireEvent.press(screen.getByText("Didn't finish")));
-  expect(screen.getByText('Why did you stop?')).toBeTruthy();
+  expect(screen.getByText('What made you stop?')).toBeTruthy();
   await act(() => fireEvent.press(screen.getByText('Too slow')));
   expect(screen.getByLabelText('Reason').props.value).toBe('Too slow');
   await act(() =>
@@ -199,7 +199,7 @@ test('Didn’t finish asks why: a quick pick fills the reason, Skip keeps none',
   expect(stop).toHaveBeenCalledWith('r1', 'Too slow');
   expect(move).not.toHaveBeenCalled();
 
-  await choose('Move To…');
+  await choose('Move to…');
   await act(() => fireEvent.press(screen.getByText("Didn't finish")));
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Skip' })),
@@ -237,8 +237,8 @@ test('a book with no page count asks for it before it goes to Reading', async ()
   move.mockResolvedValueOnce({ ok: false, error: 'PAGES_NEEDED' });
   useLibrary.setState({ selectedId: 'w3' });
   await renderLog();
-  expect(screen.getByText('Page count not known yet')).toBeTruthy();
-  await choose('Start Reading');
+  expect(screen.getByText('No page count yet')).toBeTruthy();
+  await choose('Start reading');
   expect(screen.getByText('How many pages?')).toBeTruthy();
   await act(() => fireEvent.changeText(screen.getByLabelText('Pages'), '320'));
   await act(() =>
@@ -252,7 +252,7 @@ test('a book with no page count asks for it before it goes to Reading', async ()
 
 test('finishing asks for a rating and review, then shows the summary', async () => {
   await renderLog();
-  await choose('Mark as Finished');
+  await choose('Mark as finished');
   expect(screen.getByText('You finished it')).toBeTruthy();
   await act(() => fireEvent.press(screen.getByTestId('star-4')));
   await act(() => fireEvent.press(screen.getByTestId('star-4')));
@@ -279,7 +279,7 @@ test('Move to… Finished asks the same, and Skip keeps what the book had', asyn
     ),
   }));
   await renderLog();
-  await choose('Move To…');
+  await choose('Move to…');
   await act(() => fireEvent.press(screen.getByText('Finished')));
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Skip' })),
@@ -314,10 +314,10 @@ test('View more holds this book’s stats and your reading as two grids', async 
   await renderLog();
   expect(screen.queryByText('Speed')).toBeNull();
   expect(screen.queryByText('Streak')).toBeNull();
-  await act(() => fireEvent.press(screen.getByLabelText('View more')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show more')));
   expect(screen.getByText('This book')).toBeTruthy();
   expect(screen.getByText('Speed')).toBeTruthy();
-  expect(screen.getByText('Projected finish')).toBeTruthy();
+  expect(screen.getByText('Likely finish')).toBeTruthy();
   expect(screen.getByText('Your reading')).toBeTruthy();
   expect(screen.getByText('Streak')).toBeTruthy();
   expect(screen.getByText('Minutes per week, every book')).toBeTruthy();
@@ -343,9 +343,9 @@ test('the yearly goal counts this year’s finished books', async () => {
     ],
   }));
   await renderLog();
-  await act(() => fireEvent.press(screen.getByLabelText('View more')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show more')));
   expect(screen.getByText('2 books finished so far')).toBeTruthy();
-  await act(() => fireEvent.press(screen.getByText('Set a yearly goal')));
+  await act(() => fireEvent.press(screen.getByText('Set a goal for the year')));
   await act(() => fireEvent.changeText(screen.getByLabelText('Books'), '24'));
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Save' })),
@@ -362,7 +362,7 @@ test('the yearly goal counts this year’s finished books', async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Remove goal' })),
   );
   expect(setGoal).toHaveBeenLastCalledWith(null);
-  expect(screen.getByText('Set a yearly goal')).toBeTruthy();
+  expect(screen.getByText('Set a goal for the year')).toBeTruthy();
 });
 
 test('a book lists its earlier reads, newest first, with their rating and reason', async () => {
@@ -401,7 +401,7 @@ test('a book lists its earlier reads, newest first, with their rating and reason
   });
   await renderLog();
   expect(screen.queryByText(/^Finished .*2025$/)).toBeNull();
-  await act(() => fireEvent.press(screen.getByLabelText('View more')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show more')));
   const finished = screen.getByText(/^Finished .*2025$/);
   const stopped = screen.getByText(/^Stopped on page 80, .*2025$/);
   expect(screen.getAllByText(/2025$/)).toEqual([finished, stopped]);
@@ -411,7 +411,7 @@ test('a book lists its earlier reads, newest first, with their rating and reason
 
 test('Edit book opens the book’s edit screen', async () => {
   await renderLog();
-  await choose('Edit Book');
+  await choose('Edit book');
   expect(navigate).toHaveBeenCalledWith('EditBook', { id: 'r1' });
 });
 
@@ -421,7 +421,7 @@ test('a book you read with no page count asks for it before you log', async () =
   }));
   await renderLog();
   expect(screen.queryByText('Log reading')).toBeNull();
-  await act(() => fireEvent.press(screen.getByLabelText('View more')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show more')));
   await act(() => fireEvent.press(screen.getByText('Add the page count')));
   expect(navigate).toHaveBeenCalledWith('EditBook', {
     id: 'r1',
@@ -436,9 +436,9 @@ test('holding a book on a shelf opens its Edit menu; no buttons float round it',
     screen.queryByRole('button', { name: 'Put the book back' }),
   ).toBeNull();
   expect(screen.getByText('Book w9')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Start Reading' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Start reading' })).toBeTruthy();
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Edit Book' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Edit book' })),
   );
   await act(() => new Promise<void>(done => setTimeout(done, 400)));
   expect(navigate).toHaveBeenCalledWith('EditBook', { id: 'w9' });
@@ -446,15 +446,15 @@ test('holding a book on a shelf opens its Edit menu; no buttons float round it',
 
 test('Log keeps the book’s choices in one Edit menu, not a list of rows', async () => {
   await renderLog();
-  expect(screen.queryByText('Mark as Finished')).toBeNull();
-  expect(screen.queryByText('Remove from Library')).toBeNull();
+  expect(screen.queryByText('Mark as finished')).toBeNull();
+  expect(screen.queryByText('Remove from shelf')).toBeNull();
   await holdShown();
   for (const title of [
-    'Log Reading',
-    'Mark as Finished',
-    'Edit Book',
-    'Move To…',
-    'Remove from Library',
+    'Log reading',
+    'Mark as finished',
+    'Edit book',
+    'Move to…',
+    'Remove from shelf',
   ])
     expect(
       screen.getAllByRole('button', { name: title }).length,
@@ -514,12 +514,12 @@ test('View more leaves the painting as it was', async () => {
   const closed = 400 + spacing.sm;
   expect(tall()).toBe(closed);
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'View more' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Show more' })),
   );
   await resize(900);
   expect(tall()).toBe(closed);
   await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'View less' })),
+    fireEvent.press(screen.getByRole('button', { name: 'Show less' })),
   );
   await resize(420);
   expect(tall()).toBe(closed + 20);
@@ -607,7 +607,7 @@ describe('Reading now (0.9.2)', () => {
   test('the history waits inside View more', async () => {
     await renderLog();
     expect(screen.queryByText('Pages 30–58')).toBeNull();
-    await act(() => fireEvent.press(screen.getByLabelText('View more')));
+    await act(() => fireEvent.press(screen.getByLabelText('Show more')));
     expect(screen.getByText('Pages 30–58')).toBeTruthy();
   });
 
@@ -615,7 +615,7 @@ describe('Reading now (0.9.2)', () => {
     await renderLog();
     await swipe('more');
     expect(screen.getByText('Pages 30–58')).toBeTruthy();
-    expect(screen.getByLabelText('View less')).toBeTruthy();
+    expect(screen.getByLabelText('Show less')).toBeTruthy();
   });
 
   test('swiping the middle cover down opens Log reading', async () => {

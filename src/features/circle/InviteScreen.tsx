@@ -31,7 +31,7 @@ export function InviteScreen() {
       setResult({
         kind: 'error',
         text: parseCircleCode(code)
-          ? "That's a circle's code. To join a circle, use Join a circle on Home."
+          ? "That's a circle's code. To join it, use Join a circle, on Circles."
           : "That isn't a Stoddle code.",
       });
       return;
@@ -64,11 +64,11 @@ export function InviteScreen() {
         <>
           <ScanOutcome
             waiting={waiting}
-            title={waiting ? 'Invite not delivered yet' : 'Invite sent'}
+            title={waiting ? 'Your invite is waiting' : 'Invite sent'}
             line={
               waiting
-                ? 'It goes out when your phones are near each other. Stay close with the app open on both.'
-                : "They'll join once they accept on their phone."
+                ? 'It goes when your phones are near each other. Stay close, with Stoddle open on both.'
+                : "They're in once they accept on their phone."
             }
           />
           <Button

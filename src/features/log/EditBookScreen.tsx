@@ -57,14 +57,14 @@ import { useConfirm } from '../../ui/useConfirm';
 type Props = NativeStackScreenProps<LogParams, 'EditBook'>;
 
 const ERROR_TEXT: Record<BookEditError, string> = {
-  TITLE_REQUIRED: 'Enter the book title.',
-  AUTHOR_REQUIRED: 'Enter the author.',
-  PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
+  TITLE_REQUIRED: 'Add the title first.',
+  AUTHOR_REQUIRED: 'Add the author first.',
+  PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
   PAGES_BELOW_REACHED:
-    "Total pages can't be below the furthest page you've logged.",
-  ISBN_INVALID: 'Enter a 10- or 13-digit ISBN, or leave it empty.',
+    "Total pages can't be lower than the furthest page you've read.",
+  ISBN_INVALID: 'An ISBN has 10 or 13 digits. You can also leave it empty.',
   OL_WORK_INVALID:
-    'Enter an Open Library work ID like OL45804W, or leave it empty.',
+    'An Open Library ID looks like OL45804W. You can also leave it empty.',
 };
 
 /** The page's own bar: Back, the title in the book font, and Save. */
@@ -180,13 +180,13 @@ export function EditBookScreen({ navigation, route }: Props) {
       return;
     }
     ask({
-      message: 'Your changes to this book will be lost.',
+      message: "The changes you made to this book won't be saved.",
       action: {
-        title: 'Discard Changes',
+        title: 'Discard changes',
         destructive: true,
         onPress: () => navigation.goBack(),
       },
-      cancelTitle: 'Keep Editing',
+      cancelTitle: 'Keep editing',
       afterClose: true,
     });
   }
@@ -215,7 +215,7 @@ export function EditBookScreen({ navigation, route }: Props) {
     try {
       image = await online.coverOf(found);
     } catch {
-      online.setNote("That cover didn't download. Try again.");
+      online.setNote("That cover didn't come through. Try again.");
       return;
     }
     if (image) {
@@ -234,15 +234,15 @@ export function EditBookScreen({ navigation, route }: Props) {
     } catch (e) {
       online.setNote(
         photoErrorCode(e) === 'library'
-          ? 'Allow photos in Settings to choose a cover.'
-          : 'Unable to add that photo. Try again.',
+          ? 'To choose a cover, allow photos in Settings.'
+          : "That photo didn't work. Try again.",
       );
     }
   }
 
   const coverChoices: SheetAction[] = [
     {
-      title: 'Take Photo',
+      title: 'Take a photo',
       onPress: () => {
         afterChoose.current = () => {
           photograph('camera').catch(() => {});
@@ -250,7 +250,7 @@ export function EditBookScreen({ navigation, route }: Props) {
       },
     },
     {
-      title: 'Choose Photo',
+      title: 'Choose a photo',
       onPress: () => {
         afterChoose.current = () => {
           photograph('library').catch(() => {});
@@ -260,7 +260,7 @@ export function EditBookScreen({ navigation, route }: Props) {
     ...(online.allowed
       ? [
           {
-            title: 'Find Online',
+            title: 'Look online',
             onPress: () => {
               afterChoose.current = () => {
                 online.find(title, author).catch(() => {});
@@ -270,17 +270,17 @@ export function EditBookScreen({ navigation, route }: Props) {
         ]
       : []),
     {
-      title: 'Choose Binding',
+      title: 'Choose a binding',
       onPress: () => setShowBindings(true),
     },
     ...(shownCover
       ? [
           {
-            title: 'Remove Cover',
+            title: 'Remove cover',
             destructive: true,
             onPress: () => {
               setCover(null);
-              online.setNote('Another cover goes on. Save to keep it.');
+              online.setNote('Another cover takes its place. Save to keep it.');
             },
           },
         ]
@@ -310,17 +310,17 @@ export function EditBookScreen({ navigation, route }: Props) {
     const byWhat = isbnChanged ? 'its ISBN' : 'its Open Library ID';
     ask({
       title: `${removing ? 'Remove' : 'Change'} ${what}?`,
-      message: `Stoddle looks this book up by ${byWhat}, so its cover and details may change. Your reading, dates and notes stay as they are.`,
+      message: `Stoddle finds this book by ${byWhat}, so its cover and details may change. Your reading, dates and notes stay as they are.`,
       action: wearsCover
         ? {
-            title: 'Change and Find Cover',
+            title: 'Change and find a cover',
             onPress: () => {
               save(true).catch(() => {});
             },
           }
         : {
             title: `${removing ? 'Remove' : 'Change'} ${
-              isbnChanged && !workChanged ? 'ISBN' : isbnChanged ? 'Both' : 'ID'
+              isbnChanged && !workChanged ? 'ISBN' : isbnChanged ? 'both' : 'ID'
             }`,
             onPress: () => {
               save(false).catch(() => {});
@@ -329,7 +329,7 @@ export function EditBookScreen({ navigation, route }: Props) {
       more: wearsCover
         ? [
             {
-              title: 'Change, Keep Cover',
+              title: 'Change, keep the cover',
               onPress: () => {
                 save(false).catch(() => {});
               },
@@ -394,9 +394,9 @@ export function EditBookScreen({ navigation, route }: Props) {
     [
       ...errors.map(e => ERROR_TEXT[e]),
       linked
-        ? 'Changes stay in your library. Your circles keep the book as their admins set it.'
+        ? 'Changes are for your copy. Your circles keep the book as their admins set it.'
         : null,
-      sharedIsbn ? 'Another book in your library has this ISBN.' : null,
+      sharedIsbn ? 'Another book on your shelf has this ISBN.' : null,
     ]
       .filter(Boolean)
       .join('\n') || null;
@@ -421,7 +421,7 @@ export function EditBookScreen({ navigation, route }: Props) {
         <View style={styles.preview}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Change Cover"
+            accessibilityLabel="Change cover"
             onPress={() => setChoosing(true)}
             testID="edit-cover"
           >
@@ -439,7 +439,7 @@ export function EditBookScreen({ navigation, route }: Props) {
             style={styles.changeCover}
           >
             <Text style={styles.changeCoverText}>
-              {online.finding ? 'Searching Open Library…' : 'Change Cover'}
+              {online.finding ? 'Asking Open Library…' : 'Change cover'}
             </Text>
           </Pressable>
           {(noCovers || online.note) && (
@@ -523,7 +523,7 @@ export function EditBookScreen({ navigation, route }: Props) {
 
         <ActionSheet
           visible={choosing}
-          title="Change Cover"
+          title="Change cover"
           actions={coverChoices}
           onClose={() => setChoosing(false)}
           // The camera, the photo picker and Open Library's list each open once this sheet has gone.
@@ -536,7 +536,7 @@ export function EditBookScreen({ navigation, route }: Props) {
 
         <ActionSheet
           visible={withCovers.length > 0}
-          title="Pick a Cover"
+          title="Pick a cover"
           actions={withCovers.map(found => ({
             title: resultLine(found),
             onPress: () => {

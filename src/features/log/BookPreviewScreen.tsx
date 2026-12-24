@@ -158,7 +158,7 @@ function Preview({
             />
           </Group>
           <Button
-            title="Add to my library"
+            title="Add to my shelf"
             busy={busy}
             onPress={() => {
               add().catch(error => console.warn('[library]', error));

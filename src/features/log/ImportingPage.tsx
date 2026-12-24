@@ -93,14 +93,12 @@ function Page({ now }: { now: Importing }) {
     : `${timeLeftText(left)} left`;
   const detail = ready
     ? restLeft > 0
-      ? `${moreCovers(restLeft)} ${
-          restLeft === 1 ? 'is' : 'are'
-        } still downloading.`
-      : 'Every cover has been looked for.'
+      ? `${moreCovers(restLeft)} still on the way.`
+      : 'Stoddle has looked for every cover.'
     : stalled
     ? offline
-      ? "You're offline. Covers download once you're back online."
-      : 'Open Library is slow right now. Covers keep downloading while you use the app.'
+      ? "You're offline. The covers come when you're back online."
+      : 'Open Library is slow just now. Covers keep coming while you use Stoddle.'
     : left === null
     ? 'Working out the time left…'
     : `Getting your shelf ready. ${shelfDone} of ${shelfTotal} covers.`;
@@ -198,7 +196,7 @@ const useStyles = makeStyles((colors, type) => ({
     paddingTop: spacing.lg,
   },
   words: { gap: spacing.xs },
-  title: { ...type.title1, color: colors.ink },
+  title: { ...type.headline1, color: colors.ink },
   detail: { ...type.sheetMessage, color: colors.faded },
   button: { minHeight: sizes.button },
 }));

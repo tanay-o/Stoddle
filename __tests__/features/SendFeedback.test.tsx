@@ -96,9 +96,11 @@ describe('Send feedback', () => {
     await render(<SendFeedbackScreen />);
     await press('Email');
     const [title, message, buttons] = alert.mock.calls[0];
-    expect(title).toBe('No Mail App Found');
-    expect(message).toBe('Write to feedback@getdankat.com from any device.');
-    (buttons as AlertButton[]).find(b => b.text === 'Copy Address')!.onPress!();
+    expect(title).toBe('No mail app');
+    expect(message).toBe(
+      'You can write to feedback@getdankat.com from anywhere.',
+    );
+    (buttons as AlertButton[]).find(b => b.text === 'Copy address')!.onPress!();
     expect(Clipboard.setString).toHaveBeenCalledWith('feedback@getdankat.com');
   });
 });
@@ -118,14 +120,14 @@ describe('Crash report', () => {
     await show();
     expect(screen.getByText('Error: & all')).toBeTruthy();
     expect(openURL).not.toHaveBeenCalled();
-    await press('Email Report');
+    await press('Email the report');
     expect(bodyOf(openURL.mock.calls[0][0])).toMatch(/\n\nError: & all$/);
     expect(goBack).toHaveBeenCalledTimes(1);
   });
 
   test("Don't Send opens nothing, and leaving forgets the report", async () => {
     const view = await show();
-    await press("Don't Send");
+    await press("Don't send");
     expect(openURL).not.toHaveBeenCalled();
     expect(goBack).toHaveBeenCalledTimes(1);
     await view.unmount();
@@ -135,7 +137,7 @@ describe('Crash report', () => {
   test('with no mail app the page stays, so the words can be copied', async () => {
     openURL.mockRejectedValue(new Error('no mail app'));
     await show();
-    await press('Email Report');
+    await press('Email the report');
     expect(alert).toHaveBeenCalledTimes(1);
     expect(goBack).not.toHaveBeenCalled();
     expect(useCrashReport.getState().report).toBe('Error: & all');

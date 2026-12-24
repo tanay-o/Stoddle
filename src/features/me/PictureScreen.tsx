@@ -35,7 +35,7 @@ export const PICTURE_FOOTER = 'Your circles see your emoji, or your initials.';
 const TILE = sizes.minTap;
 const RING = 3;
 
-export const SAVE_FAILED = 'Unable to save your picture. Try again.';
+export const SAVE_FAILED = "Your picture didn't save. Try again.";
 type Section = 'emoji' | 'colour';
 
 export function PictureScreen(_props: Props) {

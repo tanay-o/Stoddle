@@ -154,7 +154,7 @@ export const IMPORT_SOURCES: ImportSourceGuide[] = [
       { text: 'Check what it adds, then tap *Restore*.' },
     ],
     across: [
-      'Your books, sessions, quotes, words, lists and profiles. Nothing on this phone is overwritten or deleted.',
+      'Your books, sessions, quotes, words, lists and profiles. Nothing on this phone is replaced or deleted.',
     ],
     stays: {
       title: 'What stays on the other phone',

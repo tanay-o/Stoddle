@@ -50,10 +50,10 @@ const NAMES = [
 /** One step for a screen reader, as a part of the photo. */
 const STEP = 0.004;
 const MOVES = [
-  { name: 'left', label: 'Move Left', dx: -STEP, dy: 0 },
-  { name: 'right', label: 'Move Right', dx: STEP, dy: 0 },
-  { name: 'up', label: 'Move Up', dx: 0, dy: -STEP },
-  { name: 'down', label: 'Move Down', dx: 0, dy: STEP },
+  { name: 'left', label: 'Move left', dx: -STEP, dy: 0 },
+  { name: 'right', label: 'Move right', dx: STEP, dy: 0 },
+  { name: 'up', label: 'Move up', dx: 0, dy: -STEP },
+  { name: 'down', label: 'Move down', dx: 0, dy: STEP },
 ];
 /** The larger close-up while a handle is dragged. */
 const LARGE = 124;

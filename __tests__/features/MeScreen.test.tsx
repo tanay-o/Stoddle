@@ -225,15 +225,15 @@ describe('the calendar, the stats and the current reads (1.1)', () => {
     const tap = (daysAgo: number) =>
       act(() => fireEvent.press(screen.getByTestId(`day-${iso(daysAgo)}`)));
     await tap(2);
-    expect(screen.getByText('No reading logged.')).toBeTruthy();
+    expect(screen.getByText('No reading that day.')).toBeTruthy();
     await act(() =>
       fireEvent.press(
         screen.getByTestId(`day-${iso(-1)}`, { includeHiddenElements: true }),
       ),
     );
-    expect(screen.getByText('No reading logged.')).toBeTruthy();
+    expect(screen.getByText('No reading that day.')).toBeTruthy();
     await tap(2);
-    expect(screen.queryByText('No reading logged.')).toBeNull();
+    expect(screen.queryByText('No reading that day.')).toBeNull();
   });
 
   test('the arrows stop at this month and at the first one with reading', async () => {
@@ -250,14 +250,14 @@ describe('the calendar, the stats and the current reads (1.1)', () => {
     useLibrary.setState({ books: [], sessions: [] });
     await renderMe();
     expect(screen.getByLabelText('Streak: 0 days')).toBeTruthy();
-    expect(screen.queryByText('No reading logged.')).toBeNull();
+    expect(screen.queryByText('No reading that day.')).toBeNull();
     expect(screen.queryByText('Current reads')).toBeNull();
   });
 
   test('View more stats opens them in place, and closes them', async () => {
     await renderMe();
     expect(screen.queryByText('Rhythm')).toBeNull();
-    await press('View more stats');
+    await press('Show more stats');
     expect(screen.getByText('Rhythm')).toBeTruthy();
     expect(screen.getByLabelText('Reviews written, all time: 1')).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();

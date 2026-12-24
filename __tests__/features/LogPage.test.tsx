@@ -159,7 +159,7 @@ test('opens for the book, from your page, with its edition, timer and words', as
   expect(screen.getByText(/From page 50/)).toBeTruthy();
   expect(screen.getByText('Ace · 1965 · ISBN 9780441013593')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Start reading' })).toBeTruthy();
-  expect(screen.getByText('Words you look up land here.')).toBeTruthy();
+  expect(screen.getByText('Words you look up are kept here.')).toBeTruthy();
 });
 
 test('Save logs the session and closes the page', async () => {
@@ -204,7 +204,7 @@ test('a new page count goes through the book edit, which keeps your pages', asyn
   );
   expect(
     screen.getByText(
-      "The book can't be shorter than page 50, the furthest you've logged.",
+      "The book can't be shorter than page 50, the furthest you've read.",
     ),
   ).toBeTruthy();
   expect(log).not.toHaveBeenCalled();
@@ -216,12 +216,12 @@ test('Discard with something typed asks before it discards', async () => {
   await turnTo(80);
   await act(() => fireEvent.press(screen.getByText('Discard')));
   expect(
-    screen.getByText('What you typed and the timer will be lost.'),
+    screen.getByText("What you typed and the time won't be saved."),
   ).toBeTruthy();
   expect(useLogPage.getState().open).not.toBeNull();
   // The sheet's Cancel: the log stays as it was.
   await act(() => fireEvent.press(screen.getByText('Cancel')));
-  expect(screen.queryByText('Discard Log')).toBeNull();
+  expect(screen.queryByText('Discard log')).toBeNull();
   expect(useLogPage.getState().open).not.toBeNull();
   expect(pageOnDisc()).toBe(80);
 });
@@ -241,18 +241,23 @@ test.each([
   [
     'escape',
     () =>
-      act(() => fireEvent(screen.getByTestId('log-page'), 'accessibilityEscape')),
+      act(() =>
+        fireEvent(screen.getByTestId('log-page'), 'accessibilityEscape'),
+      ),
   ],
-])('%s with something typed keeps the page waiting, unasked', async (_name, leave) => {
-  await renderPage();
-  await act(() => openLogFor('b1'));
-  await turnTo(80);
-  await leave();
-  expect(screen.queryByText('Discard Log')).toBeNull();
-  expect(useLogPage.getState().minimized).toBe(true);
-  await act(() => openLogFor('b1'));
-  expect(pageOnDisc()).toBe(80);
-});
+])(
+  '%s with something typed keeps the page waiting, unasked',
+  async (_name, leave) => {
+    await renderPage();
+    await act(() => openLogFor('b1'));
+    await turnTo(80);
+    await leave();
+    expect(screen.queryByText('Discard log')).toBeNull();
+    expect(useLogPage.getState().minimized).toBe(true);
+    await act(() => openLogFor('b1'));
+    expect(pageOnDisc()).toBe(80);
+  },
+);
 
 test('editing a session saves the edit, with no timer', async () => {
   const edit = jest.fn(async () => {});
@@ -340,7 +345,7 @@ test('the timer waits while you are on another screen, runs when you are back, a
   await act(() => openLogFor('b1'));
   expect(useLog.getState().timer?.runningSince).not.toBeNull();
   await act(() => fireEvent.press(screen.getByText('Discard')));
-  await act(() => fireEvent.press(screen.getByText('Discard Log')));
+  await act(() => fireEvent.press(screen.getByText('Discard log')));
   expect(useLog.getState().timer).toBeNull();
 });
 
@@ -378,17 +383,19 @@ test('opening another book while a log waits asks first', async () => {
   await goToTab();
   await act(() => openLogFor('b2'));
   expect(alert).toHaveBeenCalledWith(
-    'A Log Is Already Open',
-    'Starting another discards what you typed for Dune and stops its timer.',
+    "You're already logging a book",
+    "If you start this one, what you typed for Dune isn't saved and its timer stops.",
     expect.any(Array),
   );
   const buttons = alert.mock.calls[0]![2]!;
-  await act(() => buttons.find(b => b.text === 'Go to Log')!.onPress!());
+  await act(() => buttons.find(b => b.text === 'Go back to it')!.onPress!());
   expect(useLogPage.getState().open?.bookId).toBe('b1');
   expect(useLogPage.getState().minimized).toBe(false);
   await act(() => openLogFor('b2'));
   const again = alert.mock.calls[1]![2]!;
-  await act(() => again.find(b => b.text === 'Discard and Start')!.onPress!());
+  await act(() =>
+    again.find(b => b.text === 'Discard and start this')!.onPress!(),
+  );
   expect(useLogPage.getState().open?.bookId).toBe('b2');
   alert.mockRestore();
 });
@@ -460,9 +467,9 @@ describe('the disc (1.0.0)', () => {
     await renderPage();
     await act(() => openLogFor('b1'));
     expect(useLog.getState().timer).toBeNull();
-    expect(screen.queryByText('Discard')).toBeNull();
+    expect(screen.queryByText('Discard log')).toBeNull();
     await pressBack();
-    expect(screen.queryByText('Discard Log')).toBeNull();
+    expect(screen.queryByText('Discard log')).toBeNull();
     await waitFor(() => expect(useLogPage.getState().open).toBeNull());
   });
 
@@ -497,15 +504,15 @@ describe('the disc (1.0.0)', () => {
     );
     expect(useLog.getState().timer).toEqual(emma);
     expect(alert).toHaveBeenCalledWith(
-      'Stop the Timer for Emma?',
-      'Its 30 minutes are not logged. To keep them, tap Stop it and log that book.',
+      'Stop the timer for Emma?',
+      "Its 30 minutes aren't saved yet. To keep them, tap Stop it and log that book.",
       expect.any(Array),
     );
     const buttons = alert.mock.calls[0]![2]!;
     await act(() => buttons.find(b => b.text === 'Cancel')!.onPress?.());
     expect(useLog.getState().timer).toEqual(emma);
     await act(() =>
-      buttons.find(b => b.text === 'Stop It and Start')!.onPress!(),
+      buttons.find(b => b.text === 'Stop it and start this')!.onPress!(),
     );
     expect(useLog.getState().timer?.bookId).toBe('b1');
     alert.mockRestore();
@@ -530,7 +537,7 @@ describe('the disc (1.0.0)', () => {
       expect.anything(),
     );
     const buttons = alert.mock.calls[0]![2]!;
-    await act(() => buttons.find(b => b.text === 'Stop Timer')!.onPress!());
+    await act(() => buttons.find(b => b.text === 'Stop the timer')!.onPress!());
     expect(useLog.getState().timer).toBeNull();
     expect(
       screen.getByLabelText(/^Minutes, /).props.accessibilityValue.now,
@@ -692,7 +699,7 @@ describe('logging from an earlier page (1.1)', () => {
     await turnTo(15);
     await done();
     const [title, , buttons] = alert.mock.calls.at(-1)!;
-    expect(title).toBe('Move Your Page Back to 15?');
+    expect(title).toBe('Move your page back to 15?');
     expect(log).not.toHaveBeenCalled();
     return (text: string) =>
       act(async () => buttons!.find(b => b.text === text)!.onPress?.());

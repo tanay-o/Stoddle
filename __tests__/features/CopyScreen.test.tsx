@@ -109,7 +109,7 @@ test('a copy just marked as owned: a front, two sides to photograph, no story ye
   await open();
   expect(screen.getByRole('header', { name: 'Your copy' })).toBeTruthy();
   expect(screen.getByText('Frank Herbert · 544 pages')).toBeTruthy();
-  expect(screen.getByLabelText('Front, the app’s best guess')).toBeTruthy();
+  expect(screen.getByLabelText("Front, Stoddle's best guess")).toBeTruthy();
   expect(screen.getByLabelText('Spine, not photographed yet')).toBeTruthy();
   expect(screen.getByLabelText('Back, not photographed yet')).toBeTruthy();
   expect(screen.getByText('Not set')).toBeTruthy();
@@ -139,7 +139,7 @@ test('a photographed front is not asked for again', async () => {
 test('one side is retaken from the photo library', async () => {
   await open({ back: 'data:old' });
   await press('Back, photographed');
-  await press('Choose Photo');
+  await press('Choose a photo');
   await settle();
   expect(photograph.mock.calls[0]![0]).toMatchObject({
     source: 'library',
@@ -152,7 +152,7 @@ test('a refused library says what to do', async () => {
   await open();
   await press('Photograph my copy');
   expect(
-    screen.getByText('Allow photos in Settings to choose one.'),
+    screen.getByText('To choose a photo, allow photos in Settings.'),
   ).toBeTruthy();
 });
 
@@ -178,7 +178,7 @@ test('its condition is chosen, and taken off again', async () => {
   await press('Well read');
   expect(setStory).toHaveBeenLastCalledWith('b1', { condition: 'read' });
   await press('Condition, Good');
-  await press('Not Set');
+  await press('Not set');
   expect(setStory).toHaveBeenLastCalledWith('b1', { condition: null });
 });
 
@@ -217,8 +217,8 @@ test('a tap on the book opens it, with what its borrowers left', async () => {
       'Where it came from, Only you see this page. The market',
     ),
   ).toBeTruthy();
-  await press('Next Page');
+  await press('Next page');
   expect(screen.getByText('Left by Jonah')).toBeTruthy();
-  await press('Next Page');
+  await press('Next page');
   expect(screen.getByText('An empty page')).toBeTruthy();
 });

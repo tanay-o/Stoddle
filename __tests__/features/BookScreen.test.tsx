@@ -183,20 +183,21 @@ beforeEach(() => {
 
 test('no buttons float round the cover: a book you are reading keeps its choices in Edit', async () => {
   await renderBook('r1');
-  expect(screen.queryByRole('button', { name: 'Mark as Finished' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Mark as finished' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Other covers' })).toBeNull();
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Edit Book r1' })),
   );
-  // Log reading is both a gem and, in a menu's Title Case, a choice in the menu.
-  expect(screen.getByRole('button', { name: 'Log reading' })).toBeTruthy();
+  // Log reading is both a gem and a choice in the menu.
+  expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(
+    2,
+  );
   for (const title of [
-    'Log Reading',
-    'Mark as Finished',
-    'Edit Book',
-    'Move To…',
-    'Add to List…',
-    'Remove from Library',
+    'Mark as finished',
+    'Edit book',
+    'Move to…',
+    'Add to a list…',
+    'Remove from shelf',
   ])
     expect(screen.getByRole('button', { name: title })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Get details' })).toBeNull();
@@ -205,13 +206,13 @@ test('no buttons float round the cover: a book you are reading keeps its choices
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' })),
   );
 
-  await choose('Log Reading');
+  await choose('Log reading');
   expect(useLibrary.getState().selectedId).toBe('r1');
   // Log reading opens in place over the book view, with no trip back to Log.
   expect(useLogPage.getState().open?.bookId).toBe('r1');
   expect(popTo).not.toHaveBeenCalled();
   useLogPage.setState({ open: null });
-  await choose('Edit Book');
+  await choose('Edit book');
   expect(navigate).toHaveBeenCalledWith('EditBook', { id: 'r1' });
 });
 
@@ -219,9 +220,9 @@ test('Fetch Details Again sits in the Edit menu, as the Internet setting allows'
   setBookLookup({ online: async () => true } as unknown as BookLookup);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await renderBook('r1');
-  await choose('Fetch Details Again');
+  await choose('Look up details again');
   expect(fetchDetails).toHaveBeenCalledWith('r1');
-  expect(alert).toHaveBeenCalledWith('Details Updated');
+  expect(alert).toHaveBeenCalledWith('Details updated');
   alert.mockRestore();
 });
 
@@ -232,7 +233,7 @@ test('with lookups off, the Edit menu has no Fetch Details Again', async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Edit Book r1' })),
   );
   expect(
-    screen.queryByRole('button', { name: 'Fetch Details Again' }),
+    screen.queryByRole('button', { name: 'Look up details again' }),
   ).toBeNull();
 });
 
@@ -271,7 +272,7 @@ test('tapping the cover shows it on its own, as large as fits, and opens no menu
     height: fit.height,
   });
   expect(fit.width).toBeGreaterThan(coverSizes.large.width);
-  expect(screen.queryByRole('button', { name: 'Edit Book' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Edit book' })).toBeNull();
 });
 
 test('tapping the full-size cover again puts it back', async () => {
@@ -292,10 +293,12 @@ test('the menu of a finished book offers a re-read and its rating, not logging',
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Edit Book f1' })),
   );
-  expect(screen.getByRole('button', { name: 'Read It Again' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Your Rating' })).toBeTruthy();
-  // The menu's choice; the gem round the dial is there on every pile (1.1).
-  expect(screen.queryByRole('button', { name: 'Log Reading' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Read it again' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Your rating' })).toBeTruthy();
+  // Only the gem round the dial, which is there on every shelf (1.1): not in the menu.
+  expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(
+    1,
+  );
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Cancel' })),
   );
@@ -454,7 +457,7 @@ describe('the editions carousel', () => {
   test('it opens on the cover the book wears, in the middle, says which edition, and what an unlock costs', async () => {
     await renderBook('r1');
     expect(screen.getByText('Edition 2 of 3')).toBeTruthy();
-    expect(screen.getByText('Unlock for 20 Bloom')).toBeTruthy();
+    expect(screen.getByText('Open for 20 Bloom')).toBeTruthy();
     expect(screen.queryByText('or 40 for better odds')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
   });
@@ -492,7 +495,7 @@ describe('the editions carousel', () => {
     expect(screen.getByText('Came with the book')).toBeTruthy();
     await turn('decrement');
     expect(screen.getByText('Rare')).toBeTruthy();
-    expect(screen.getByText('Unlocked, not in use')).toBeTruthy();
+    expect(screen.getByText('Opened, not in use')).toBeTruthy();
   });
 
   test('an unlocked cover sits on the left, shows its tier and can go on, keeping the old one', async () => {
@@ -576,8 +579,8 @@ describe("the book's gems", () => {
   );
 
   test.each([
-    ['Read Again', 'reread'],
-    ['Keep on Finished', 'keep'],
+    ['Read it again', 'reread'],
+    ['Leave it on Finished', 'keep'],
   ])('a finished book asks first: %s (1.1)', async (choice, finished) => {
     useLogPage.setState({ open: null });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -588,8 +591,8 @@ describe("the book's gems", () => {
     const buttons = alert.mock.calls[0][2]!;
     expect(buttons.map(b => b.text).sort()).toEqual([
       'Cancel',
-      'Keep on Finished',
-      'Read Again',
+      'Leave it on Finished',
+      'Read it again',
     ]);
     await act(() => buttons.find(b => b.text === choice)!.onPress!());
     await waitFor(() =>
@@ -703,7 +706,7 @@ describe('the pull card', () => {
     expect(screen.getByTestId('find-more-bar')).toBeTruthy();
     expect(
       screen.getAllByTestId('page-gem').map(g => g.props.accessibilityLabel),
-    ).toContain('Downloading details and covers');
+    ).toContain('Getting details and covers');
     useEditionCovers.setState({ finding: {} });
   });
 
@@ -719,7 +722,9 @@ describe('the pull card', () => {
       fireEvent.press(screen.getByLabelText(/^Find more covers/)),
     );
     expect(
-      screen.getByText("You're offline. Find more covers when you're online."),
+      screen.getByText(
+        "You're offline. You can look for more covers when you're back online.",
+      ),
     ).toBeTruthy();
   });
 
@@ -737,7 +742,7 @@ describe('the pull card', () => {
     // The sealed card tells nothing about itself.
     await openTab('Cover');
     expect(
-      screen.getByText('Unlock this cover to see its details.'),
+      screen.getByText('Open this cover to see its details.'),
     ).toBeTruthy();
     await act(() => fireEvent.press(screen.getByLabelText(/Open a cover/)));
     await act(
@@ -764,9 +769,9 @@ describe('lists', () => {
     const add = jest.fn(async () => {});
     useLists.setState({ lists: [], members: {}, create, add });
     await renderBook('r1');
-    await choose('Add to List…');
+    await choose('Add to a list…');
     await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: 'New List…' })),
+      fireEvent.press(screen.getByRole('button', { name: 'New list…' })),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 400)));
     await act(() =>
@@ -787,7 +792,7 @@ describe('lists', () => {
       drop,
     });
     await renderBook('r1');
-    await choose('Add to List…');
+    await choose('Add to a list…');
     await act(() =>
       fireEvent.press(screen.getByRole('button', { name: '✓ Summer' })),
     );
@@ -799,9 +804,9 @@ describe('lists', () => {
     const create = jest.fn(async () => 'l1');
     useLists.setState({ lists: [], members: {}, create });
     await renderBook('r1');
-    await choose('Add to List…');
+    await choose('Add to a list…');
     await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: 'New List…' })),
+      fireEvent.press(screen.getByRole('button', { name: 'New list…' })),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 400)));
     await act(() =>
@@ -809,7 +814,7 @@ describe('lists', () => {
     );
     expect(create).not.toHaveBeenCalled();
     expect(
-      screen.getByText('A list needs a name of 1 to 40 characters.'),
+      screen.getByText('Give the list a name, up to 40 characters.'),
     ).toBeTruthy();
   });
 });
@@ -856,7 +861,7 @@ describe('share with circle (0.11.0)', () => {
       ],
     } as never);
     await renderBook('r1');
-    await choose('Share with Circle…');
+    await choose('Share with a circle…');
     await act(() =>
       fireEvent.press(
         screen.getByRole('checkbox', {
@@ -893,7 +898,7 @@ describe('owned (0.11.0)', () => {
     }));
     await renderBook('r1');
     expect(screen.getByLabelText('Owned')).toBeTruthy();
-    await choose('Not Owned');
+    await choose("I don't own it");
     expect(setOwned).toHaveBeenCalledWith('r1', false);
   });
 });
@@ -905,7 +910,7 @@ describe('the details gem', () => {
   test('offline, a book without details shows that they will download', async () => {
     setBookLookup({ online: async () => false } as unknown as BookLookup);
     await renderBook('r1');
-    expect(gemLabels()).toContain('Details will download. Download now');
+    expect(gemLabels()).toContain('Details are on their way. Get them now');
     expect(fetchDetails).not.toHaveBeenCalled();
   });
 
@@ -913,7 +918,7 @@ describe('the details gem', () => {
     setBookLookup({ online: async () => true } as unknown as BookLookup);
     useLibrary.setState({ detailsFetching: { r1: true } });
     await renderBook('r1');
-    expect(gemLabels()).toContain('Downloading details and covers');
+    expect(gemLabels()).toContain('Getting details and covers');
     await act(() =>
       useLibrary.setState({
         detailsFetching: { r1: false },
@@ -931,7 +936,7 @@ describe('the details gem', () => {
     await act(() =>
       useUnlocks.setState({ loaded: true, editions: { r1: [] } }),
     );
-    expect(gemLabels()).not.toContain('Downloading details and covers');
+    expect(gemLabels()).not.toContain('Getting details and covers');
   });
 
   test('a failed lookup says so, and a tap tries again', async () => {
@@ -941,7 +946,7 @@ describe('the details gem', () => {
     fetchDetails.mockClear();
     await act(() =>
       fireEvent.press(
-        screen.getByLabelText('Unable to download details. Try again'),
+        screen.getByLabelText("The details didn't come through. Try again"),
       ),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 0)));
@@ -970,7 +975,7 @@ describe('the details gem', () => {
       ),
     );
     await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: 'Take Photo' })),
+      fireEvent.press(screen.getByRole('button', { name: 'Take a photo' })),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 0)));
     const {
@@ -988,7 +993,7 @@ describe('the details gem', () => {
     useAppearance.setState({ internet: 'never' });
     await renderBook('r1');
     expect(gemLabels()).toContain(
-      'Internet lookups are off. Details and covers stay as they are',
+      'Internet lookups are off, so details and covers stay as they are',
     );
   });
 
@@ -1001,14 +1006,14 @@ describe('the details gem', () => {
     await act(() =>
       fireEvent.press(
         screen.getByLabelText(
-          'Internet lookups are off. Details and covers stay as they are',
+          'Internet lookups are off, so details and covers stay as they are',
         ),
       ),
     );
-    expect(alert.mock.calls[0]![0]).toBe('Internet Lookups Are Off');
+    expect(alert.mock.calls[0]![0]).toBe('Internet lookups are off');
     expect(
       (alert.mock.calls[0]![2] as { text: string }[]).map(b => b.text),
-    ).toEqual(['Settings', 'Take Photo', 'Cancel']);
+    ).toEqual(['Settings', 'Take a photo', 'Cancel']);
   });
 
   test('with Ask each time, a tap asks first', async () => {
@@ -1020,7 +1025,7 @@ describe('the details gem', () => {
     await renderBook('r1');
     await act(() =>
       fireEvent.press(
-        screen.getByLabelText('Details will download. Download now'),
+        screen.getByLabelText('Details are on their way. Get them now'),
       ),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 0)));
@@ -1106,11 +1111,11 @@ test('with nothing saved, each tab says so', async () => {
   await renderBook('r1');
   await openTab('Quotes');
   expect(
-    screen.getByText('Quotes you save from this book appear here.'),
+    screen.getByText('Quotes you keep from this book show here.'),
   ).toBeTruthy();
   await openTab('Notes');
   expect(
-    screen.getByText('Notes you save while logging appear here.'),
+    screen.getByText('Notes you make as you read show here.'),
   ).toBeTruthy();
   await openTab('Cover');
   expect(screen.getByText('No cover details for this book yet.')).toBeTruthy();
@@ -1154,7 +1159,7 @@ test('a book on its binding says why, under its title (2026-12-16)', async () =>
   useLibrary.setState({ coverOutcomes: { f1: 'notFound' } });
   await renderBook('f1');
   expect(screen.getByTestId('binding-why')).toHaveTextContent(
-    'No ISBN, and Open Library has no cover under this title. Add the ISBN in Edit Book.',
+    'Open Library has no cover under this title. Adding the ISBN in Edit book may help.',
   );
 });
 
@@ -1188,7 +1193,7 @@ test('Change Page… sets the page you are on, and History opens a session (1.1)
     ],
   });
   await renderBook('r1');
-  await choose('Change Page…');
+  await choose('Change page…');
   await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '301'));
   await act(() => fireEvent.press(screen.getByText('Save')));
   expect(screen.getByText('Type a page from 0 to 300.')).toBeTruthy();
@@ -1260,7 +1265,7 @@ describe('your copy (1.2, F27)', () => {
     });
   };
   const button = () =>
-    screen.queryByRole('button', { name: 'Put on your copy’s cover' });
+    screen.queryByRole('button', { name: "Put on your copy's cover" });
 
   test('with another cover on, the round button puts the copy’s cover on', async () => {
     const keepWorn = jest.fn(async () => {});

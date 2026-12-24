@@ -351,7 +351,7 @@ export function InsideCopy({
         <View style={styles.space} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Try Editing a Page"
+          accessibilityLabel="Try editing a page"
           onPress={() => setTrying(true)}
           style={styles.turn}
         >
@@ -366,7 +366,7 @@ export function InsideCopy({
         ]}
       >
         <Turn
-          label="Page Before"
+          label="Page before"
           back
           disabled={open === 0}
           onPress={() => turnTo(open - 1)}
@@ -384,7 +384,7 @@ export function InsideCopy({
           </Text>
         </View>
         <Turn
-          label="Next Page"
+          label="Next page"
           disabled={open === count - 1}
           onPress={() => turnTo(open + 1)}
         />

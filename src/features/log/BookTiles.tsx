@@ -172,13 +172,13 @@ export function BookTiles({
                 style={published ? styles.value : styles.quiet}
                 numberOfLines={always ? 3 : 2}
               >
-                {published || 'Details not fetched'}
+                {published || 'Not looked up yet'}
               </Text>
             </Tile>
           </View>
 
           <View style={styles.row}>
-            <Tile label={isReading ? 'Started' : 'Pile'} bento={!always}>
+            <Tile label={isReading ? 'Started' : 'Shelf'} bento={!always}>
               <Text style={styles.value} numberOfLines={2}>
                 {isReading
                   ? book.startedAt
@@ -248,7 +248,7 @@ export function BookTiles({
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
             onPress={() => setOpen(!open)}
-            accessibilityLabel={open ? 'View less' : 'View more'}
+            accessibilityLabel={open ? 'Show less' : 'Show more'}
             style={({ pressed }) => [styles.more, pressed && styles.pressed]}
             hitSlop={(sizes.minTap - sizes.rowIcon) / 2}
           >
@@ -294,7 +294,7 @@ export function PageLine({
 }) {
   const styles = useStyles();
   if (totalPages <= 0)
-    return <Text style={styles.pageNote}>Page count not known yet</Text>;
+    return <Text style={styles.pageNote}>No page count yet</Text>;
   return (
     <View
       style={styles.pageLine}

@@ -131,7 +131,7 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
       showCorners(chosenShot(uri, side, pages), side);
     } catch (e) {
       console.warn('[bookPhoto]', e);
-      setNote('Unable to open that photo. Try another.');
+      setNote("That photo didn't open. Try another.");
     }
   }
   const openChosen = useRef(showChosen);
@@ -156,7 +156,7 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
     } catch (e) {
       console.warn('[bookPhoto]', e);
       if (!gone.current)
-        setNote('Unable to open your photos. Allow them in Settings.');
+        setNote('To choose a photo, allow photos in Settings.');
     } finally {
       working.current = false;
     }
@@ -188,7 +188,7 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
     } catch (e) {
       console.warn('[bookPhoto]', e);
       if (gone.current) return;
-      setNote('Unable to take that photo. Try again.');
+      setNote("That photo didn't work. Try again.");
       setStep('camera');
     }
   }
@@ -231,7 +231,7 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
     } catch (e) {
       console.warn('[bookPhoto]', e);
       if (!gone.current)
-        setNote('Unable to straighten that. Move the corners and try again.');
+        setNote("That didn't straighten. Move the corners and try again.");
     } finally {
       working.current = false;
       if (!gone.current) setBusy(false);
@@ -326,12 +326,12 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
             {note ??
               (shot.found
                 ? 'Check the corners. Drag any that are off.'
-                : 'Drag each corner onto the book’s own.')}
+                : "Drag each corner onto the book's own.")}
           </Text>
           <View style={styles.pair}>
             <View style={styles.flex}>
               <Button
-                title={library ? 'Choose Another' : 'Retake'}
+                title={library ? 'Choose another' : 'Retake'}
                 variant="plain"
                 onPress={() => {
                   if (library) pickAnother().catch(() => {});
@@ -355,7 +355,7 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
         <View style={styles.sorry}>
           {note ? <Text style={styles.hint}>{note}</Text> : null}
           <Button
-            title="Choose Another"
+            title="Choose another"
             onPress={() => {
               pickAnother().catch(() => {});
             }}
@@ -432,7 +432,9 @@ function Aim({
     <CameraAccess
       why="Stoddle uses the camera to photograph your book. Only the straightened picture is kept, on this phone."
       closeUp
-      extra={<Button title="Choose Photo" variant="plain" onPress={onPhotos} />}
+      extra={
+        <Button title="Choose a photo" variant="plain" onPress={onPhotos} />
+      }
     >
       {device => (
         <View style={styles.body}>

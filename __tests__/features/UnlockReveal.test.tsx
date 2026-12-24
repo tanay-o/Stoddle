@@ -83,7 +83,7 @@ test('Use this cover and Keep current show when nothing hands over', async () =>
     jest.advanceTimersByTime(CHARGE_MS + 250);
   });
   expect(screen.getByRole('button', { name: 'Use this cover' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Keep current' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Keep the old one' })).toBeTruthy();
 });
 
 describe('with Reduce Motion', () => {

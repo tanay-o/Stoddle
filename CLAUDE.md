@@ -35,6 +35,7 @@ Imports point downward: `features/` to `stores/` to `domain/`, `data/` and `mesh
 
 ## Look and name
 
+- Every word a reader sees or hears follows `docs/VOICE.md`.
 - The layout follows Apple's design on both platforms. Every colour, radius, padding and text style comes from `src/ui/theme.ts`.
 - The app is Stoddle, app ID `com.dankat.stoddle`. The name and the logo are reserved (`TRADEMARKS.md`). `scripts/make-icons.sh` makes every icon from `assets/brand/logo.png`.
 
@@ -62,14 +63,14 @@ Always:
 
 ### Over the nearby mesh
 
-- Circle data goes to the circle's members. A circle book's cover, whatever its source (Open Library, an unlocked edition, a photo), goes to them as an SDK data attachment, late joiners included.
+- Circle data goes to the circle's members. A circle book's cover, whatever its source (Open Library, an opened edition, a photo), goes to them as an SDK data attachment, late joiners included.
 - Messages and friend data go only to the nearby people you message or add as friends.
 - Visible nearby is off by default. When on, it sends phones in range that don't know you yet a hello with one profile's name, emoji and colour. Nothing else goes to strangers.
 - Lending sends the friend the book's details, the loan's state and the lent edition's cover image. The borrower sends back their progress and only the extras they tick on Give back.
 
 ### Open Library
 
-The only internet service. It is reached only through `src/data/bookLookup.ts`, only when the phone is online, and only as the Internet setting allows: Ask Each Time, Always Allow or Never. Never sends nothing.
+The only internet service. It is reached only through `src/data/bookLookup.ts`, only when the phone is online, and only as the Internet setting allows: Ask each time, Always allow or Never. Never sends nothing.
 
 It may receive:
 
@@ -82,14 +83,14 @@ It may receive:
 
 When it is called:
 
-- Missing covers, for library and circle books, run on their own under Always Allow and Ask Each Time, with no question: at launch, when Shelf opens, when the phone comes back online, when the app comes to the front, and again while the app is open after Open Library couldn't be reached. A book view lookup fills a missing cover the same way. Imports use the same calls.
-- Search (F25): only when the reader taps Search, never while typing. Ask Each Time asks once a search, which covers its further pages (five books each, the next as the list nears its end, at most 100), their covers, and the description of each book previewed. Covers go by cover id; by ISBN only for a typed ISBN with no cover id. Results are dropped when Search closes.
-- Paste a list: **Find books** looks each pasted line up by its ISBN, or its title and author, and downloads the matches' covers. Ask Each Time asks once for the whole list. Nothing is sent while typing.
-- After an import or a restore, covers start by themselves, Shelf's first; titles and page counts ask first under Ask Each Time, then go on at the next launch without asking again.
-- Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Unlocking sends nothing, and nothing downloads on its own.
+- Missing covers, for library and circle books, run on their own under Always allow and Ask each time, with no question: at launch, when Shelf opens, when the phone comes back online, when the app comes to the front, and again while the app is open after Open Library couldn't be reached. A book view lookup fills a missing cover the same way. Imports use the same calls.
+- Search (F25): only when the reader taps Search, never while typing. Ask each time asks once a search, which covers its further pages (five books each, the next as the list nears its end, at most 100), their covers, and the description of each book previewed. Covers go by cover id; by ISBN only for a typed ISBN with no cover id. Results are dropped when Search closes.
+- Paste a list: **Find books** looks each pasted line up by its ISBN, or its title and author, and downloads the matches' covers. Ask each time asks once for the whole list. Nothing is sent while typing.
+- After an import or a restore, covers start by themselves, Shelf's first; titles and page counts ask first under Ask each time, then go on at the next launch without asking again.
+- Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Opening one sends nothing, and nothing downloads on its own.
 - A cover a circle member shared by its id is downloaded by that id.
-- A lent cover that didn't arrive over the mesh is downloaded by its id only under Always Allow.
-- Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks and the Internet question, each is downloaded once and kept. Under Always Allow, a missing one is tried again when Shelf opens.
+- A lent cover that didn't arrive over the mesh is downloaded by its id only under Always allow.
+- Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks and the Internet question, each is downloaded once and kept. Under Always allow, a missing one is tried again when Shelf opens.
 
 Covers:
 
@@ -106,7 +107,7 @@ The app itself sends nothing. Each of these happens only when the reader taps it
 - Settings → About → Source code hands `SOURCE_URL` (`src/config.ts`) to the browser.
 - Report blocks the person and, when `REPORT_EMAIL` is set, opens a draft in the reader's mail app. The draft names the person only as this phone calls them, never by their address, and goes only if the reader sends it.
 - Settings → General → Send feedback opens Stoddle's Google Play page (Android), an email draft to `FEEDBACK_EMAIL`, or the repository's issues page. The draft holds the app version, phone model and system version.
-- After a crash, the next launch asks once about a report kept on the phone. The reader sees all of it first, and **Email Report** opens it as a draft. It holds the cleaned error, places in the app's bundle, the time, and the app, phone and system versions: no addresses, file paths or quoted words (`src/domain/feedback.ts`). Either answer deletes it. Exports never hold it.
+- After a crash, the next launch asks once about a report kept on the phone. The reader sees all of it first, and **Email the report** opens it as a draft. It holds the cleaned error, places in the app's bundle, the time, and the app, phone and system versions: no addresses, file paths or quoted words (`src/domain/feedback.ts`). Either answer deletes it. Exports never hold it.
 - Export your data saves a file of the reader's own reading where they pick in the system's Save dialog. It holds no circle data and no addresses; loans are kept without addresses.
 
 ### Notifications

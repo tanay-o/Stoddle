@@ -36,14 +36,14 @@ type Props = NativeStackScreenProps<CirclesParams, 'CreateCircle'>;
 
 const ERROR_TEXT: Record<CircleInputError, string> = {
   NAME_REQUIRED: 'Give the circle a name.',
-  TITLE_REQUIRED: 'Enter the book title.',
-  AUTHOR_REQUIRED: 'Enter the author.',
-  PAGES_NOT_POSITIVE: 'Total pages must be a whole number above 0.',
-  ISBN_INVALID: "That ISBN isn't right. Check it, or leave it empty.",
+  TITLE_REQUIRED: 'Add the title first.',
+  AUTHOR_REQUIRED: 'Add the author first.',
+  PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
+  ISBN_INVALID: "That ISBN doesn't look right. Check it, or leave it empty.",
   PAGES_BELOW_LOGGED:
-    "You've already read further than that in your copy. Total pages can't be lower.",
-  DATE_INVALID: 'Choose a start date and a target finish.',
-  FINISH_BEFORE_START: 'The target finish must be on or after the start date.',
+    "You've read further than that in your copy, so the total can't be lower.",
+  DATE_INVALID: 'Pick a start date and a finish date.',
+  FINISH_BEFORE_START: "The finish date can't be before the start date.",
 };
 
 const SECTION: Record<CircleInputError, 'circle' | 'book' | 'schedule'> = {
@@ -295,7 +295,7 @@ export function CreateCircleScreen({ navigation, route }: Props) {
           </Group>
 
           <Group
-            header="Schedule"
+            header="Reading dates"
             footer={scheduleErrors ?? scheduleNote}
             footerTone={scheduleErrors ? 'danger' : 'muted'}
           >
@@ -308,7 +308,7 @@ export function CreateCircleScreen({ navigation, route }: Props) {
               onToggle={() => toggle('start')}
             />
             <DateRow
-              label="Target finish"
+              label="Finish by"
               value={targetFinish}
               onChange={setTargetFinish}
               minimumDate={startDate || undefined}

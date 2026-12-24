@@ -114,7 +114,7 @@ async function renderBookUnderDial() {
 test("the book's gems rest round the dial as soon as the book opens, with the dial at rest", async () => {
   await renderBookUnderDial();
   // The dial is there, closed: nothing is held and the tabs are not out.
-  expect(screen.getByLabelText('Tabs')).toBeTruthy();
+  expect(screen.getByLabelText('Pages')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Circles' })).toBeNull();
   for (const label of ['Log reading', 'Edit Dune', 'Move Dune to…']) {
     expect(screen.getByRole('button', { name: label })).toBeTruthy();

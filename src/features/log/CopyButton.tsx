@@ -26,7 +26,7 @@ export function CopyButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Put on your copy’s cover"
+      accessibilityLabel="Put on your copy's cover"
       onPress={onPress}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >

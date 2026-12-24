@@ -83,9 +83,9 @@ export function PersonScreen({ route, navigation }: Props) {
     ask({
       message: `${personTitle(
         person!,
-      )} will be removed from your people on this phone. Your circles and messages stay, and they return if you meet again.`,
+      )} will go from your people on this phone. Your circles and messages stay, and they're back if you meet again.`,
       action: {
-        title: 'Forget Person',
+        title: 'Forget this person',
         destructive: true,
         onPress: () => {
           usePeople

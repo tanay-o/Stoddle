@@ -80,12 +80,12 @@ export function HelpScreen(_: NativeStackScreenProps<MeParams, 'Help'>) {
       style={styles.scroll}
       contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
     >
-      <Group footer="Tips show the first time you reach each part of the app.">
+      <Group footer="Tips show once, the first time you reach a part of the app.">
         <Row
-          title="Start walkthrough"
+          title="Show me around"
           tone="accent"
           left={<PlayIcon color={colors.buckram} size={sizes.rowIcon} />}
-          accessibilityLabel="Start walkthrough"
+          accessibilityLabel="Show me around"
           onPress={() => replayWalkthrough('basics')}
         />
         <SwitchRow
@@ -98,7 +98,7 @@ export function HelpScreen(_: NativeStackScreenProps<MeParams, 'Help'>) {
         />
       </Group>
 
-      <Group header="Walkthroughs">
+      <Group header="Tips by page">
         {WALKTHROUGHS.map(w => {
           const done = seen.includes(w.id);
           return (

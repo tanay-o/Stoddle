@@ -109,7 +109,7 @@ test('says when you may finish', async () => {
   expect(
     screen.getByText(
       // One year, said once.
-      `You may finish between ${formatDate('2027-01-15', false)} and ${formatDate(
+      `At this pace, you'd finish between ${formatDate('2027-01-15', false)} and ${formatDate(
         '2027-02-13',
       )}.`,
     ),
@@ -119,7 +119,7 @@ test('says when you may finish', async () => {
 test('a screen reader steps through the sittings, quotes too', async () => {
   await show(THREE);
   expect(chart().props.accessibilityLabel).toBe(
-    `This book's story: 3 sittings since ${day(10)}, page 105 of 400`,
+    `This book's story: 3 sessions since ${day(10)}, page 105 of 400`,
   );
   const step = (actionName: string) =>
     act(() =>

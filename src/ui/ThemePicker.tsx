@@ -42,7 +42,7 @@ export function ThemePicker() {
 
       <Group
         header="Appearance"
-        footer="System follows your phone's light or dark setting."
+        footer="System goes light or dark with your phone."
       >
         <View style={styles.padded}>
           <SegmentedControl

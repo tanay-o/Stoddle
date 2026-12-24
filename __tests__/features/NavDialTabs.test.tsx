@@ -153,7 +153,7 @@ const go = (tab: string, params?: object) =>
 
 const dialAction = (actionName: string) =>
   act(async () => {
-    fireEvent(screen.getByLabelText('Tabs'), 'accessibilityAction', {
+    fireEvent(screen.getByLabelText('Pages'), 'accessibilityAction', {
       nativeEvent: { actionName },
     });
   });
@@ -250,7 +250,7 @@ test('the screen-reader actions go to a tab and then run its gem', async () => {
   expectRan('Messages', 'compose');
 });
 
-const dial = () => screen.queryByLabelText('Tabs');
+const dial = () => screen.queryByLabelText('Pages');
 
 test('the dial stays on the Messages list, and is hidden in a conversation', async () => {
   await start();

@@ -155,8 +155,10 @@ export function ChatThread({
           ) : messages.length === 0 ? (
             <Text style={styles.empty}>
               {bookId
-                ? `No messages yet. Talk about ${bookTitle ?? 'the book'} here.`
-                : 'No messages yet. Say hello to your circle.'}
+                ? `Nobody has said anything yet. What do you think of ${
+                    bookTitle ?? 'the book'
+                  } so far?`
+                : 'Nobody has said anything yet. Say hello.'}
             </Text>
           ) : undefined
         }

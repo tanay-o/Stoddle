@@ -116,7 +116,7 @@ function leftBy({ name, extras }: ReaderLeft): Draft[] {
       kind: 'review',
       heading: extras.review
         ? `${reader} wrote${stars ? ` · ${stars}` : ''}`
-        : `${reader}’s rating`,
+        : `${reader}'s rating`,
       text: extras.review || stars || '',
       page: null,
       as: extras.review && stars ? `${stars}. ` : '',

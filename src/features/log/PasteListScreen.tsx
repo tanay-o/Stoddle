@@ -20,7 +20,7 @@ import {
 } from '../lookupConsent';
 
 const ERRORS: Record<PasteError, string> = {
-  EMPTY: 'Type or paste at least one title or ISBN.',
+  EMPTY: 'Type or paste a title or an ISBN first.',
   STODDLE_EXPORT:
     'This is a Stoddle export. Save it as a file, then use Choose files.',
 };
@@ -95,7 +95,7 @@ export function PasteListScreen({ onFound }: { onFound: () => void }) {
         <Button title="Find books" busy={busy} onPress={find} />
         <Text style={[styles.label, styles.centred]}>
           {consent.choice === 'never'
-            ? 'Internet lookups are off, so your books stay as you type them. You then choose a shelf for each.'
+            ? 'Internet lookups are off, so your books stay as you type them. Next, you choose a shelf for each.'
             : 'Stoddle looks each one up on Open Library, then you choose its shelf.'}
         </Text>
       </View>

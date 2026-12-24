@@ -14,7 +14,7 @@ test('nothing typed finds nothing', () => {
 test('a setting is found by its name, whatever the case', () => {
   expect(searchSettings('HAPTIC')[0]).toMatchObject({
     title: 'Haptics',
-    page: 'Haptics & Celebrations',
+    page: 'Haptics & celebrations',
     route: 'Feedback',
   });
 });
@@ -54,7 +54,7 @@ test('the newer notification settings are found', () => {
 
 test('search for "tutorial" finds Help', () => {
   expect(searchSettings('tutorial').map(e => e.route)).toContain('Help');
-  expect(titles('start walk')).toContain('Start walkthrough');
+  expect(titles('start walk')).toContain('Show me around');
   expect(titles('tips')).toContain('Show tips');
 });
 

@@ -75,68 +75,71 @@ export function syncProblemText(
   switch (problem) {
     case 'access_askable':
       return {
-        line: 'Bluetooth access is off. Tap to fix.',
+        line: "Stoddle can't use Bluetooth yet. Tap to allow it.",
         title: 'Allow Bluetooth?',
         message:
-          'Stoddle uses Bluetooth to reach readers nearby, without the internet.',
+          "Stoddle uses Bluetooth to find your friends' phones nearby. No internet needed.",
         action: 'ask',
         actionLabel: 'Continue',
-        error: 'Stoddle needs Bluetooth access to reach readers nearby.',
-        nearby: "Bluetooth access is off, so phones nearby can't be seen.",
+        error: 'Stoddle needs Bluetooth to find readers nearby.',
+        nearby: "Stoddle can't use Bluetooth, so it can't see phones nearby.",
       };
     case 'access_blocked':
       return {
-        line: 'Bluetooth access is off. Tap to fix.',
-        title: 'Bluetooth Access Is Off',
+        line: "Stoddle can't use Bluetooth yet. Tap to allow it.",
+        title: "Stoddle can't use Bluetooth",
         message:
-          'Allow Bluetooth for Stoddle in Settings to reach readers nearby.',
+          'To find readers nearby, allow Bluetooth for Stoddle in Settings.',
         action: 'settings',
         actionLabel: 'Open Settings',
-        error:
-          'Bluetooth access is off for Stoddle. Allow it in Settings, then try again.',
-        nearby: "Bluetooth access is off, so phones nearby can't be seen.",
+        error: 'Allow Bluetooth for Stoddle in Settings, then try again.',
+        nearby: "Stoddle can't use Bluetooth, so it can't see phones nearby.",
       };
     case 'bluetooth_off':
       // iOS has no public way to open its Bluetooth page or turn the radio on.
       return os === 'ios'
         ? {
             line: 'Bluetooth is off. Turn it on in Control Centre.',
-            title: 'Bluetooth Is Off',
+            title: 'Bluetooth is off',
             message:
-              'Turn on Bluetooth in Control Centre to reach readers nearby.',
+              'To find readers nearby, turn on Bluetooth in Control Centre.',
             action: null,
             actionLabel: null,
             error: 'Bluetooth is off. Turn it on, then try again.',
-            nearby: "Bluetooth is off, so phones nearby can't be seen.",
+            nearby: "Bluetooth is off, so Stoddle can't see phones nearby.",
           }
         : {
-            line: 'Bluetooth is off. Tap to turn on.',
-            title: 'Bluetooth Is Off',
-            message: 'Turn on Bluetooth to reach readers nearby.',
+            line: 'Bluetooth is off. Tap to turn it on.',
+            title: 'Bluetooth is off',
+            message: 'To find readers nearby, turn on Bluetooth.',
             action: 'turnOn',
-            actionLabel: 'Turn On',
+            actionLabel: 'Turn on',
             error: 'Bluetooth is off. Turn it on, then try again.',
-            nearby: "Bluetooth is off, so phones nearby can't be seen.",
+            nearby: "Bluetooth is off, so Stoddle can't see phones nearby.",
           };
     case 'not_running':
       return {
-        line: "Sync isn't running. Tap to try again.",
-        title: "Sync Isn't Running",
-        message: "Stoddle couldn't start nearby sync.",
+        line: "Your phone isn't looking for others right now. Tap to try again.",
+        title: 'Not looking for phones nearby',
+        message:
+          "Stoddle couldn't start looking for phones nearby. Your books are fine.",
         action: 'retry',
-        actionLabel: 'Try Again',
-        error: "Sync isn't running. Make sure Bluetooth is on, then try again.",
-        nearby: "Sync isn't running, so phones nearby can't be seen.",
+        actionLabel: 'Try again',
+        error:
+          "Your phone isn't looking for others right now. Check that Bluetooth is on, then try again.",
+        nearby: "Your phone isn't looking for others right now.",
       };
     case 'starting':
       return {
-        line: 'Starting sync…',
-        title: 'Starting Sync',
-        message: 'Nearby sync is starting. Try again in a moment.',
+        line: 'Looking for phones nearby…',
+        title: 'Just a moment',
+        message:
+          'Stoddle is starting to look for phones nearby. Try again in a moment.',
         action: null,
         actionLabel: null,
-        error: 'Sync is still starting. Try again in a moment.',
-        nearby: 'Sync is starting…',
+        error:
+          'Stoddle is still starting to look for phones. Try again in a moment.',
+        nearby: 'Looking for phones nearby…',
       };
   }
 }
@@ -210,11 +213,11 @@ export function mistCapsule(
   switch (problem) {
     case 'access_askable':
     case 'access_blocked':
-      return { text: 'Bluetooth access is off', fix: problem };
+      return { text: "Stoddle can't use Bluetooth", fix: problem };
     case 'bluetooth_off':
       return { text: 'Bluetooth is off', fix: problem };
     case 'not_running':
-      return { text: "Sync isn't running", fix: problem };
+      return { text: 'Not looking for phones', fix: problem };
     default:
       return { text: 'Trying again…', fix: null };
   }

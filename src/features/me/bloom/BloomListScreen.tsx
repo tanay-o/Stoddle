@@ -115,11 +115,11 @@ function Ways({ rows }: { rows: BloomRow[] }) {
           />
         ))}
         <BloomLine
-          title={`Everyday use: ${left} of ${EVERYDAY_DAILY_CAP} Bloom left today`}
+          title={`Everyday things: ${left} of ${EVERYDAY_DAILY_CAP} Bloom left today`}
         />
         <Text style={styles.footer}>
-          Everyday use pays at most {EVERYDAY_DAILY_CAP} Bloom a day in all.
-          Reading doesn't count toward that.
+          Everyday things give up to {EVERYDAY_DAILY_CAP} Bloom a day. Reading
+          is on top of that.
         </Text>
       </BloomBubble>
     </ScrollView>

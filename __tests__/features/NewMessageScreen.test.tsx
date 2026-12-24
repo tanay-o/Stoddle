@@ -102,11 +102,11 @@ test('To: field filters', async () => {
   expect(screen.getByText('Ada')).toBeTruthy();
 });
 
-test('Nearby empty shows "Nobody nearby right now." and, with Visible nearby off, "Let nearby phones see your name"', async () => {
+test('Nearby empty shows "Nobody nearby just now." and, with Visible nearby off, "Let nearby phones see your name"', async () => {
   useNearby.setState({ present: [], lostAt: {} });
   usePeople.setState({ people: [person('off1ada', { name: 'Ada' })] });
   await renderScreen({ show: 'nearby' });
-  expect(screen.getByText(/^Nobody nearby right now\./)).toBeTruthy();
+  expect(screen.getByText(/^Nobody nearby just now\./)).toBeTruthy();
   await act(() =>
     fireEvent.press(screen.getByText('Let nearby phones see your name')),
   );

@@ -20,7 +20,7 @@ export function ThemeScreen({ navigation, route }: Props) {
     <StepLayout
       step={restored ? undefined : THEME_STEP}
       title="Pick a theme."
-      hint="You can change it any time in Settings."
+      hint="You can change it in Settings."
       onBack={() => navigation.goBack()}
       onNext={next}
       onSkip={restored ? undefined : next}

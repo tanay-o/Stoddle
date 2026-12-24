@@ -34,7 +34,7 @@ const DISC = TILE - 2 * (RING + GAP);
 const FIELD_MAX = 40;
 
 export const EMOJI_HELP = 'Use the emoji key on your keyboard.';
-export const EMOJI_WRONG = 'That isn’t one emoji. Try another.';
+export const EMOJI_WRONG = "That isn't a single emoji. Try another.";
 
 export function EmojiPicker({
   symbol,

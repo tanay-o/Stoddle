@@ -85,8 +85,8 @@ export function EventsListScreen({ navigation }: Props) {
       >
         <EmptyState
           icon={EventsIcon}
-          title="No meetups planned"
-          text="When an admin plans one, it shows up here."
+          title="No meetups yet"
+          text="When a circle plans one, it shows here."
         >
           {isAdminSomewhere ? (
             <Button
@@ -171,7 +171,7 @@ export function EventsListScreen({ navigation }: Props) {
               ? 'Keep the app open during the meetup. Tap to check in near the host.'
               : `${meetup.event.title}, ${formatTime(
                   meetup.occurrence.startsAt,
-                )}. Phones at the meetup sync with each other.`}
+                )}. Phones at the meetup catch each other up.`}
           </Text>
         </Pressable>
       ))}

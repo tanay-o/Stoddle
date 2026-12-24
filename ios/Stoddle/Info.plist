@@ -34,17 +34,17 @@
 		<true/>
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Bluetooth syncs your circles with phones nearby, without the internet.</string>
+	<string>Stoddle uses Bluetooth to find your friends' phones nearby. No internet needed.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_offlineprotocol._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera scans circle codes, friend codes and book barcodes, reads pages of your books, and takes photos of book covers.</string>
+	<string>Stoddle uses the camera to scan friends' codes, circle codes and book barcodes, to read pages of your books, and to photograph covers.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Your local network syncs your circles with phones nearby.</string>
+	<string>Stoddle uses your Wi-Fi network to catch up with your circles' phones nearby.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>A photo you choose becomes a book's cover.</string>
+	<string>Stoddle uses the photo you choose as a book's cover.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -66,10 +66,10 @@
 	</dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Vollkorn-Italic.ttf</string>
-		<string>Vollkorn-Regular.ttf</string>
-		<string>Vollkorn-SemiBold.ttf</string>
-		<string>YoungSerif-Regular.ttf</string>
+		<string>Montserrat-Italic.ttf</string>
+		<string>Montserrat-Regular.ttf</string>
+		<string>Montserrat-SemiBold.ttf</string>
+		<string>Philosopher-Bold.ttf</string>
 		<string>Caveat-Regular.ttf</string>
 		<string>EBGaramond-Italic.ttf</string>
 		<string>Kalam-Regular.ttf</string>

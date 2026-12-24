@@ -10,10 +10,10 @@ const TEXT: Record<MeshErrorCode, string> = {
   NOT_ADMIN: 'Only an admin of this circle can do that.',
   CIRCLE_FULL: 'This circle already has 50 members.',
   SESSION_NOT_READY:
-    'Not connected to them yet. Stay close together and try again.',
-  DOC_TOO_LARGE: 'This circle has too much data to sync.',
-  BLUETOOTH_DENIED: 'Stoddle needs Bluetooth access to sync.',
-  UNKNOWN: 'Something went wrong. Try again.',
+    "Your phones haven't found each other yet. Stay close and try again.",
+  DOC_TOO_LARGE: 'This circle has grown too big to pass between phones.',
+  BLUETOOTH_DENIED: 'Stoddle needs Bluetooth to find phones nearby.',
+  UNKNOWN: "That didn't work. Try again.",
 };
 
 /** SESSION_NOT_READY while sync itself is down: it isn't about the other phone. */

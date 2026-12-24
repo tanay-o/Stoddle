@@ -49,10 +49,10 @@ test('closed, only the title, the author and the page line show; View more opens
   expect(screen.getByText('Frank Herbert')).toBeTruthy();
   expect(screen.getByLabelText('Page 150 of 600')).toBeTruthy();
   expect(screen.queryAllByTestId('bento-tile')).toHaveLength(0);
-  await act(() => fireEvent.press(screen.getByLabelText('View more')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show more')));
   expect(screen.getAllByTestId('bento-tile')).toHaveLength(4);
   expect(screen.getByText('3 days ago')).toBeTruthy();
-  expect(screen.getByText('Details not fetched')).toBeTruthy();
+  expect(screen.getByText('Not looked up yet')).toBeTruthy();
   expect(screen.getByText(/2 Nov|Nov 2/)).toBeTruthy();
 });
 
@@ -77,7 +77,7 @@ test('counts in reads only this phone when no circle reads it', async () => {
 
 test('a book with no page count says so under its title', async () => {
   await tiles({ book: { ...book, totalPages: 0 } });
-  expect(screen.getByText('Page count not known yet')).toBeTruthy();
+  expect(screen.getByText('No page count yet')).toBeTruthy();
 });
 
 test('View more names the circles and ends with the history', async () => {
@@ -86,7 +86,7 @@ test('View more names the circles and ends with the history', async () => {
     history: <Text>Pages 30–58</Text>,
   });
   expect(screen.queryByText('Pages 30–58')).toBeNull();
-  await act(() => fireEvent.press(screen.getByLabelText('View more')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show more')));
   expect(screen.getByText('Sunday Readers, Night Owls')).toBeTruthy();
   expect(screen.getByText('Pages 30–58')).toBeTruthy();
 });
@@ -95,7 +95,7 @@ test('View more can be opened from outside, as a swipe up does', async () => {
   const onExpand = jest.fn();
   await tiles({ expanded: true, onExpand, history: <Text>Pages 30–58</Text> });
   expect(screen.getByText('Pages 30–58')).toBeTruthy();
-  await act(() => fireEvent.press(screen.getByLabelText('View less')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show less')));
   expect(onExpand).toHaveBeenCalledWith(false);
 });
 
@@ -110,7 +110,7 @@ test('View more shows the rating, ISBN, subjects and the description, three line
     },
   });
   expect(screen.queryByText('Chilton Books, 1965')).toBeNull();
-  await act(() => fireEvent.press(screen.getByLabelText('View more')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show more')));
   expect(screen.getByText('Chilton Books, 1965')).toBeTruthy();
   expect(screen.getByText('4.5 stars')).toBeTruthy();
   expect(screen.getByText('9780441172719')).toBeTruthy();
@@ -120,7 +120,7 @@ test('View more shows the rating, ISBN, subjects and the description, three line
   expect(
     screen.getByText('A desert planet.').props.numberOfLines,
   ).toBeUndefined();
-  await act(() => fireEvent.press(screen.getByLabelText('View less')));
+  await act(() => fireEvent.press(screen.getByLabelText('Show less')));
   expect(screen.queryByText('4.5 stars')).toBeNull();
 });
 

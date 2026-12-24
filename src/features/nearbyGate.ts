@@ -45,7 +45,7 @@ export function showSyncProblem(problem: SyncProblem): Promise<boolean> {
       text.title,
       text.message,
       [
-        { text: 'Not Now', style: 'cancel', onPress: notNow },
+        { text: 'Not now', style: 'cancel', onPress: notNow },
         {
           text: text.actionLabel,
           isPreferred: true,

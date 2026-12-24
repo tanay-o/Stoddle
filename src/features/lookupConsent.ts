@@ -18,7 +18,7 @@ import { stackedButtons } from '../ui/alerts';
 import { goTo } from './navigationRef';
 
 export const LOOKUPS_OFF =
-  'Internet lookups are off in Settings, so fill in the details yourself.';
+  'Internet lookups are off in Settings. You can fill in the details yourself.';
 
 export function useLookupConsent(): {
   choice: InternetChoice;
@@ -49,7 +49,7 @@ export const allowTitle = (to: string) => `Allow “Stoddle” to ${to}?`;
 export const SEARCH_CONSENT: ConsentPrompt = {
   title: allowTitle('look up this book online'),
   message:
-    'Its title and author, then its Open Library ID, are sent to Open Library to get its cover, details and editions. Nothing else is sent.',
+    'To get its cover, details and editions, Stoddle sends Open Library the title and author, then the ID Open Library has for it. Nothing else is sent.',
 };
 
 /** What Search sends (F25, 1.2), said once for a whole search before it is sent. */
@@ -63,7 +63,7 @@ export const FIND_CONSENT: ConsentPrompt = {
 export const BOOK_VIEW_CONSENT: ConsentPrompt = {
   title: allowTitle('look up this book online'),
   message:
-    'Its ISBN, or title and author, then its Open Library ID, are sent to Open Library to get its details and edition covers. Nothing else is sent.',
+    'To get its details and covers, Stoddle sends Open Library its ISBN, or its title and author, then the ID Open Library has for it. Nothing else is sent.',
 };
 
 /** What filling in imported books sends, said before it is sent. */
@@ -74,8 +74,8 @@ export function detailsConsent(count: number): ConsentPrompt {
     ),
     message:
       count === 1
-        ? 'Its ISBN is sent to Open Library to fill in its cover and page count. Nothing else is sent.'
-        : 'Their ISBNs are sent to Open Library to fill in covers and page counts. Nothing else is sent.',
+        ? 'To get its cover and page count, Stoddle sends Open Library its ISBN. Nothing else is sent.'
+        : 'To get covers and page counts, Stoddle sends Open Library their ISBNs. Nothing else is sent.',
   };
 }
 
@@ -87,20 +87,20 @@ export function pastedConsent(count: number): ConsentPrompt {
     ),
     message:
       count === 1
-        ? 'Its title and author, or its ISBN, are sent to Open Library to find the book and its cover. Nothing else is sent.'
-        : 'Their titles and authors, or ISBNs, are sent to Open Library to find the books and their covers. Nothing else is sent.',
+        ? 'To find the book and its cover, Stoddle sends Open Library its title and author, or its ISBN. Nothing else is sent.'
+        : 'To find the books and their covers, Stoddle sends Open Library their titles and authors, or ISBNs. Nothing else is sent.',
   };
 }
 
 /** Find more covers while Internet is Never (2026-12-16): nothing is sent. */
 export const LOOKUPS_OFF_FIND =
-  "Internet lookups are off in Settings, so more covers can't be found.";
+  "Internet lookups are off in Settings, so Stoddle can't look for more covers.";
 
 /** Why an unlock didn't happen; no Bloom is spent either way. */
 export const UNLOCK_FAILED: Record<'short' | 'missing' | 'taken', string> = {
-  short: 'You need more Bloom to unlock this cover.',
+  short: 'You need a little more Bloom to open this cover.',
   missing: "This cover isn't on your phone yet. Choose another.",
-  taken: 'This cover is already unlocked.',
+  taken: "You've already opened this cover.",
 };
 
 /**
@@ -118,15 +118,15 @@ export function confirmLookup(
       prompt.title,
       prompt.message,
       stackedButtons(
-        { text: 'Allow Once', onPress: () => resolve(true) },
+        { text: 'Allow once', onPress: () => resolve(true) },
         {
-          text: 'Always Allow',
+          text: 'Always allow',
           onPress: () => {
             consent.allowAlways();
             resolve(true);
           },
         },
-        { text: "Don't Allow", style: 'cancel', onPress: () => resolve(false) },
+        { text: "Don't allow", style: 'cancel', onPress: () => resolve(false) },
       ),
       { cancelable: true, onDismiss: () => resolve(false) },
     );
@@ -139,10 +139,10 @@ export function confirmLookup(
  */
 export function explainLookupsOff(): void {
   Alert.alert(
-    'Internet Lookups Are Off',
-    'Turn them on in Settings → Privacy & Security to look up books on Open Library.',
+    'Internet lookups are off',
+    'To look up books on Open Library, turn them on in Settings → Privacy & security.',
     [
-      { text: 'Not Now', style: 'cancel' },
+      { text: 'Not now', style: 'cancel' },
       {
         text: 'Settings',
         isPreferred: true,
@@ -168,8 +168,8 @@ export function lookupFailureText(error: unknown, tail: LookupTail): string {
   const { connection } = useSyncHealth.getState();
   const said = lookupErrorText(kind, tail, connection, Platform.OS, busy);
   if (said.settings) {
-    Alert.alert('Unable to Go Online', said.text, [
-      { text: 'Not Now', style: 'cancel' },
+    Alert.alert("Stoddle couldn't go online", said.text, [
+      { text: 'Not now', style: 'cancel' },
       {
         text: 'Open Settings',
         isPreferred: true,

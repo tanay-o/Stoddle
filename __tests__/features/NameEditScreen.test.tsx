@@ -27,7 +27,7 @@ test('a failed save says so under the field, without the raw error', async () =>
   await act(async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   });
-  expect(screen.getByText('Unable to save your name. Try again.')).toBeTruthy();
+  expect(screen.getByText("Your name didn't save. Try again.")).toBeTruthy();
   expect(screen.queryByText(/Disk full/)).toBeNull();
   expect(goBack).not.toHaveBeenCalled();
 });

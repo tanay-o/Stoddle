@@ -174,7 +174,7 @@ test('a hello posts nothing, and a friend signal is never a message', async () =
   expect(notifier.posted).toEqual([
     expect.objectContaining({
       channel: 'requests',
-      body: 'Wants to be friends',
+      body: 'Would like to be friends',
     }),
   ]);
 });
@@ -242,7 +242,7 @@ test('an invite and a join request each post once', async () => {
   await settle();
   expect(notifier.posted.map(p => p.body)).toEqual([
     'Bo invited you',
-    'Asks to join Club',
+    'Would like to join Club',
   ]);
 });
 
@@ -322,9 +322,9 @@ test('a friend saying yes, and each loan step, post once under Requests (2026-12
   });
   await settle();
   expect(notifier.posted.map(p => `${p.title}: ${p.body}`)).toEqual([
-    'off1ana: You are friends now',
-    'Ana: Wants to lend you Dune',
-    'Ana: Took Dune',
+    "off1ana: You're friends now",
+    'Ana: Would like to lend you Dune',
+    'Ana: Has your copy of Dune',
     'Ana: Is giving back Dune',
     'Ana: Has Dune back',
   ]);

@@ -128,7 +128,7 @@ export function NewMessageScreen({ navigation, route }: Props) {
           <View style={styles.empty}>
             <Text style={styles.emptyText}>
               {nearbyProblem ??
-                "Nobody nearby right now. Phones show here when they're in Bluetooth range."}
+                'Nobody nearby just now. Phones show here when they come close.'}
             </Text>
             <NearbyFix />
             {!visibleNearby && (
@@ -144,8 +144,8 @@ export function NewMessageScreen({ navigation, route }: Props) {
           </View>
         ) : (
           <Text style={styles.emptyText}>
-            Nobody yet. People from your circles, people who message you, and
-            phones that come near yours appear here. They stay on this phone.
+            Nobody yet. People from your circles, people who write to you and
+            phones that come near yours show here. The list stays on this phone.
           </Text>
         )
       ) : (

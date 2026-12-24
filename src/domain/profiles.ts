@@ -255,8 +255,10 @@ export function cleanHandle(input: string): string {
 const HANDLE_RULE = /^[a-z0-9_]{3,20}$/;
 
 export function handleProblem(handle: string, taken: string[]): string | null {
-  if (!HANDLE_RULE.test(handle)) return 'Use 3 to 20 letters, numbers or _.';
-  if (taken.includes(handle)) return 'You already use this handle.';
+  if (!HANDLE_RULE.test(handle))
+    return 'A handle has 3 to 20 letters, numbers or _.';
+  if (taken.includes(handle))
+    return 'Another of your profiles has this handle.';
   return null;
 }
 

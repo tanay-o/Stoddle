@@ -40,14 +40,14 @@ export function openLogFor(
     .getState()
     .books.find(b => b.id === open.bookId)?.title;
   Alert.alert(
-    'A Log Is Already Open',
-    `Starting another discards what you typed for ${
+    "You're already logging a book",
+    `If you start this one, what you typed for ${
       title ?? 'another book'
-    } and stops its timer.`,
+    } isn't saved and its timer stops.`,
     stackedButtons(
-      { text: 'Go to Log', onPress: restore },
+      { text: 'Go back to it', onPress: restore },
       {
-        text: 'Discard and Start',
+        text: 'Discard and start this',
         style: 'destructive',
         onPress: () => {
           discardTimer(open.bookId);

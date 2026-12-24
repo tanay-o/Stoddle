@@ -31,7 +31,9 @@ export function PullCard({
 }) {
   const styles = useStyles();
   const short = balance !== undefined && balance < UNLOCK_COST.normal;
-  const covers = `${lockedCount} ${lockedCount === 1 ? 'cover' : 'covers'} to find`;
+  const covers = `${lockedCount} ${
+    lockedCount === 1 ? 'cover' : 'covers'
+  } to find`;
   return (
     <Pressable
       testID="pull-card"
@@ -58,12 +60,8 @@ export function PullCard({
           <Text style={styles.priceText}>{UNLOCK_COST.normal} Bloom</Text>
         </View>
         {short && !quiet ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={onHowToEarn}
-            hitSlop={8}
-          >
-            <Text style={styles.short}>Not enough Bloom · How to earn</Text>
+          <Pressable accessibilityRole="link" onPress={onHowToEarn} hitSlop={8}>
+            <Text style={styles.short}>Not enough Bloom yet · How to earn</Text>
           </Pressable>
         ) : null}
       </View>

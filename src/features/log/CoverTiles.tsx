@@ -39,7 +39,7 @@ export function CoverTiles({
       : item.tier
       ? TIER_NAMES[item.tier]
       : 'Your cover';
-  const status = item.current ? 'On your book now' : 'Unlocked, not in use';
+  const status = item.current ? 'On your book now' : 'Opened, not in use';
   const published = [edition?.publisher, edition?.year]
     .filter(Boolean)
     .join(', ');
@@ -51,7 +51,7 @@ export function CoverTiles({
           <Text style={styles.value}>{kind}</Text>
           <Text style={styles.quiet}>{status}</Text>
         </Tile>
-        <Tile label="Unlocked">
+        <Tile label="Opened">
           <Text style={unlockedAt ? styles.value : styles.quiet}>
             {unlockedAt && unlockedAt > 0
               ? formatDate(localDate(unlockedAt, timeZone))

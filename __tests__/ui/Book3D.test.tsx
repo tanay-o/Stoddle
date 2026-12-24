@@ -69,7 +69,7 @@ test('a screen reader opens it and turns it to each side', async () => {
   expect(onCover).toHaveBeenCalledTimes(1);
   expect(
     book().props.accessibilityActions.map((a: { label: string }) => a.label),
-  ).toEqual(['Turn to Spine', 'Turn to Back', 'Turn to Front']);
+  ).toEqual(['Turn to spine', 'Turn to back', 'Turn to front']);
   await fireEvent(book(), 'accessibilityAction', {
     nativeEvent: { actionName: 'back' },
   });
@@ -81,7 +81,7 @@ test('a screen reader can open its pages, where they can be opened', async () =>
   await show(undefined, true, onPages);
   expect(book().props.accessibilityActions).toContainEqual({
     name: 'pages',
-    label: 'Open the Pages',
+    label: 'Open the pages',
   });
   await fireEvent(book(), 'accessibilityAction', {
     nativeEvent: { actionName: 'pages' },

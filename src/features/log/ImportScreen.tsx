@@ -114,8 +114,8 @@ export function alreadyLine(already: number, fills: BookFill[]): string {
   if (already === 0) return '';
   if (fills.length === 0)
     return already === 1
-      ? '1 book is already in your library and stays as it is.'
-      : `${already} books are already in your library and stay as they are.`;
+      ? '1 book is already on your shelf and stays as it is.'
+      : `${already} books are already on your shelf and stay as they are.`;
   const gained = new Set(fills.flatMap(fill => fill.fields));
   const words = FILL_ORDER.filter(field => gained.has(field)).map(
     field => FILL_WORDS[field],
@@ -132,10 +132,10 @@ export function alreadyLine(already: number, fills: BookFill[]): string {
     already,
     'book is',
     'books are',
-  )} already in your library. ${who} ${missing}: ${listOf(
+  )} already on your shelf. ${who} ${missing}: ${listOf(
     words,
     'and',
-  )}. Nothing you have is changed.`;
+  )}. Nothing you have changes.`;
 }
 
 /** What the files held, for the preview: "Found titles and ISBNs. No authors or dates." */
@@ -157,16 +157,16 @@ export function foundLine(found: Found, books: number): string {
           found.isbnOnly,
           'book has',
           'books have',
-        )} only an ISBN: after the import, Stoddle can look up ${
+        )} only an ISBN. After the import, Stoddle can ask Open Library for ${
           found.isbnOnly === 1 ? 'its title' : 'their titles'
-        } on Open Library.`
+        }.`
       : '',
   ];
   return line.filter(Boolean).join(' ');
 }
 
 const UNREADABLE =
-  "Stoddle can't read this kind of file. Save it as a CSV or text file, then choose it here.";
+  "Stoddle can't read this kind of file. Save it as a CSV or a text file, then choose it again.";
 
 export function ImportScreen({ onPaste }: { onPaste: () => void }) {
   const styles = useStyles();
@@ -202,7 +202,7 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
         if (files.length > 1) {
           setStep({
             kind: 'start',
-            error: 'Choose a Stoddle export on its own.',
+            error: 'Choose a Stoddle export by itself, without other files.',
           });
           return;
         }
@@ -224,8 +224,8 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
             read.error === 'UNREADABLE'
               ? UNREADABLE
               : picked > 1
-              ? 'No books found in those files.'
-              : 'No books found in that file.',
+              ? 'There are no books in those files.'
+              : 'There are no books in that file.',
         });
         return;
       }
@@ -244,7 +244,7 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
         ...plan,
       });
     } catch {
-      setStep({ kind: 'start', error: 'Unable to read that file.' });
+      setStep({ kind: 'start', error: "Stoddle couldn't read that file." });
     } finally {
       setBusy(false);
     }
@@ -259,7 +259,8 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
     } catch {
       setStep({
         kind: 'start',
-        error: 'Unable to import. Nothing was added. Try again.',
+        error:
+          "The import didn't work. Nothing was added, so you can try again.",
       });
     } finally {
       setBusy(false);
@@ -272,7 +273,7 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
       const planned = await planRestoreFrom(text, mainId);
       if (planned.ok) setStep({ kind: 'restore', plan: planned.plan, text });
     } catch {
-      setStep({ kind: 'start', error: 'Unable to read that file.' });
+      setStep({ kind: 'start', error: "Stoddle couldn't read that file." });
     } finally {
       setBusy(false);
     }
@@ -293,7 +294,8 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
     } catch {
       setStep({
         kind: 'start',
-        error: 'Unable to restore. Nothing was added. Try again.',
+        error:
+          "The restore didn't work. Nothing was added, so you can try again.",
       });
     } finally {
       setBusy(false);
@@ -321,7 +323,7 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
         <>
           <Group
             header="Where are your books?"
-            footer="Tap one to see how to get your file and what comes across."
+            footer="Tap one to see how to get your file, and what comes with it."
           >
             {IMPORT_SOURCES.map(guide => (
               <Row
@@ -346,7 +348,7 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
             {step.error && <Text style={styles.error}>{step.error}</Text>}
             <Button title="Choose files" busy={busy} onPress={choose} />
             <Text style={styles.hint}>
-              Already have your file? Pick one or several. They are read on this
+              Have your file already? Choose one or more. They're read on your
               phone, and nothing is sent.
             </Text>
           </View>
@@ -396,8 +398,8 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
           ) : (
             <Text style={styles.note}>
               {step.files > 1
-                ? 'Every book in these files is already in your library.'
-                : 'Every book in this file is already in your library.'}
+                ? 'Every book in these files is already on your shelf.'
+                : 'Every book in this file is already on your shelf.'}
             </Text>
           )}
         </>
@@ -445,7 +447,7 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
                       step.already - (step.filled ?? 0),
                       'book was',
                       'books were',
-                    )} already in your library.`}
+                    )} already on your shelf.`}
               </Text>
             )}
           </View>
@@ -487,7 +489,7 @@ const useStyles = makeStyles((colors, type) => ({
     paddingHorizontal: spacing.md,
   },
   done: { gap: spacing.sm, paddingHorizontal: spacing.md },
-  title: { ...type.title2, color: colors.ink },
+  title: { ...type.headline2, color: colors.ink },
   note: {
     ...type.subhead,
     color: colors.faded,

@@ -85,9 +85,7 @@ test('a failed save says so on the screen, without the raw error', async () => {
   await act(async () => {
     fireEvent.press(screen.getByLabelText('Moon'));
   });
-  expect(
-    screen.getByText('Unable to save your picture. Try again.'),
-  ).toBeTruthy();
+  expect(screen.getByText("Your picture didn't save. Try again.")).toBeTruthy();
   expect(screen.queryByText(/Disk full/)).toBeNull();
 });
 
@@ -96,7 +94,7 @@ const placed = () => {
   const tree = JSON.stringify(screen.toJSON());
   const at = (text: string) => tree.indexOf(JSON.stringify(text).slice(1, -1));
   return {
-    failure: at('Unable to save your picture. Try again.'),
+    failure: at("Your picture didn't save. Try again."),
     colour: at('"Colour"'.slice(1, -1)),
   };
 };
@@ -150,7 +148,9 @@ describe('your own emoji (1.1)', () => {
   test('anything else is refused, in words', async () => {
     await renderPicture();
     await type('hi');
-    expect(screen.getByText('That isn’t one emoji. Try another.')).toBeTruthy();
+    expect(
+      screen.getByText("That isn't a single emoji. Try another."),
+    ).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
   });
 

@@ -63,7 +63,7 @@ test('the list marks the main profile and says it stays', async () => {
     />,
   );
   expect(screen.getAllByText('Main')).toHaveLength(1);
-  expect(screen.getByText(/The main profile can't be deleted\./)).toBeTruthy();
+  expect(screen.getByText(/The main one can't be deleted\./)).toBeTruthy();
 });
 
 test('another profile can be made the main one, from its own page', async () => {
@@ -72,7 +72,7 @@ test('another profile can be made the main one, from its own page', async () => 
   await edit(id);
   expect(
     screen.getByText(
-      "It also becomes the profile you're on. Circles and friends keep seeing the one they see now.",
+      "You'll be on this profile too. Circles and friends keep seeing the one they see now.",
     ),
   ).toBeTruthy();
   await act(async () => {
@@ -91,7 +91,7 @@ test('the main profile says why it has no delete', async () => {
   await useProfiles.getState().add('Work');
   await edit(ids()[0]);
   expect(
-    screen.getByText('To delete this profile, make another one main first.'),
+    screen.getByText('To delete this one, make another profile main first.'),
   ).toBeTruthy();
   expect(screen.queryByText('Delete profile')).toBeNull();
 });

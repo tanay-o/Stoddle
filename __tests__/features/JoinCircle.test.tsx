@@ -135,7 +135,7 @@ describe('Circle code', () => {
         admins: ['off1me', 'off1other'],
       }),
     );
-    expect(screen.getByText(/Accept it to add them/)).toBeTruthy();
+    expect(screen.getByText(/Accept it to let them in/)).toBeTruthy();
   });
 
   test('waits for members to sync before showing a code', async () => {

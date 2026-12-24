@@ -18,6 +18,7 @@
 - **A page:** always has a page number. It starts from blank paper or a photo of the real page the reader chooses to keep. It can hold a quote and highlights, and the reader can doodle on it.
 - **3D:** only books with pages. The book view shows them slightly tilted with the page edges visible, and they open from the cover. A book without pages stays as it is today.
 - **Lending:** the reader picks which pages, quotes and highlights go with the book. The borrower can send pages back, and they can be passed on in later loans.
+- **Voice and fonts:** every word follows `docs/VOICE.md`, and new steps are written that way (branch `feat/brand-voice`). Colours come later: see the Inbox.
 - **Scanned text:** flows as plain text and is edited freely, as in Apple's apps.
 - Books with pages (step 7) takes the place of Doodled pages.
 
@@ -218,6 +219,14 @@ Added by the user on 2026-12-24, with its own mock-up, and built before step 7. 
 
 ## Inbox
 The user's next 1.2 items go here first, with the date. Each becomes a step once its decisions are agreed.
+
+- **Two new themes in place of Old book** (2026-12-23), to be worked out later, in the design stage. No code before the user's clear yes.
+  - **Decided by the user:** Old book goes. A yellow theme and a blue theme take its place, made from the user's two palettes. Sky, Mauve, Sage and Lavender stay as they are. Each theme has one bright colour for buttons and the like.
+  - **The user's colours:** yellow `#F3BE21` or navy `#202D5C`, each with `#D6C6B3` (Seed), `#756F6C` (grey) and `#2E2A26` (Ink). Sampled from the pictures: the cream background `#EBE6D4` and the brighter blue of the paint circle, about `#4A5EAA`.
+  - **Proposed, not chosen yet:** Sunflower (yellow buttons with Ink text, cream page, Ink dark page) and Inkwell (paint blue buttons with cream text, cream page, navy dark page).
+  - **Still to choose:** the page and button colours, the blue theme's buttons in dark mode (neither blue stands out on Ink or navy), both names, and which theme new readers start with.
+  - **To watch:** yellow is too faint for words and icons on cream (1.4:1), so buttons need a colour of their own, apart from today's one accent. Readers on Old book need moving to a new theme. Every text pair must still meet AA.
+  - The Figma screens file is made again with the new themes, after telling the user first.
 
 Noted on 2026-12-24, for the next session. Nothing here is designed or built: each needs its open questions answered, then a mock-up and a yes.
 

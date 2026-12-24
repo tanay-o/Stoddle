@@ -70,7 +70,7 @@ test('what readers left is in page order, and what has no page comes after', () 
 test('a reader with no name is a friend, and a rating alone still has its page', () => {
   expect(copyPages(none, [from('', { rating: 5 })])[1]).toMatchObject({
     who: 'Left by a friend',
-    heading: 'A friend’s rating',
+    heading: "A friend's rating",
     text: '5 of 5',
   });
 });
