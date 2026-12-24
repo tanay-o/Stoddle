@@ -27,7 +27,7 @@ export interface PageLine {
 }
 
 /** The line's own thickness: its box is taller when it leans. */
-const thickness = (l: PageLine) =>
+export const thickness = (l: PageLine) =>
   Math.max(l.height * 0.25, l.height - Math.abs(l.lean ?? 0) * l.width);
 
 /** How far down the middle of the line would be at `x`. */
@@ -39,9 +39,9 @@ const SURE = 0.5;
 /** Page numbers are printed this close to the top or bottom of the photo. */
 const EDGE = 0.2;
 /** With this many lines, the first and last of them are the page's edges, however it was framed. */
-const FULL_PAGE = 8;
+export const FULL_PAGE = 8;
 /** A running head is short; a line of the book's own text is longer. */
-const HEAD_WORDS = 6;
+export const HEAD_WORDS = 6;
 /** A note in pen may run into a number printed at the middle of the page, this near to it. */
 const NOTE_WORDS = 9;
 const MIDDLE = 0.06;
@@ -50,22 +50,22 @@ const FEWEST_LETTERS = 12;
 
 const YEARS = { from: 1500, to: 2099 };
 const DIGITS = '(\\d{1,4}|[०-९]{1,4})';
-const ALONE = new RegExp(
+export const ALONE = new RegExp(
   `^[^\\p{L}\\p{N}]*(?:(?:page|p|पृष्ठ|पृ)[^\\p{L}\\p{N}]*)?${DIGITS}[^\\p{L}\\p{N}]*$`,
   'iu',
 );
 /** An ornament between the running head and the number is often read as one digit. */
 const ORNAMENT = '(?:[\\d०-९][^\\p{L}\\p{N}]+)?';
-const AT_START = new RegExp(
+export const AT_START = new RegExp(
   `^${DIGITS}[^\\p{L}\\p{N}]+${ORNAMENT}(?=\\p{L})`,
   'u',
 );
-const AT_END = new RegExp(
+export const AT_END = new RegExp(
   `[\\p{L}\\p{M}][^\\p{L}\\p{N}]+${ORNAMENT}${DIGITS}$`,
   'u',
 );
 /** A number after one of these counts chapters or parts, not pages. */
-const PARTS =
+export const PARTS =
   /(^|[^\p{L}])(chapter|part|book|section|volume|vol|no|अध्याय|भाग|खंड|खण्ड)(?![\p{L}\p{M}])/iu;
 
 /** Latin or Devanagari digits as a number; null for anything else, and for nought. */
@@ -100,12 +100,29 @@ function joined(before: PageLine, part: PageLine): PageLine {
 }
 
 /** Whether two lines are level where they meet. */
-function level(before: PageLine, part: PageLine): boolean {
+export function level(before: PageLine, part: PageLine): boolean {
   const meet = (before.x + before.width + part.x) / 2;
   return (
     Math.abs(middleAt(before, meet) - middleAt(part, meet)) <
     Math.min(thickness(before), thickness(part)) / 2
   );
+}
+
+/**
+ * How far down the page a line is, compared at the middle of the page, as the lines of a leaning
+ * one start at different heights.
+ */
+export function downPage(lines: PageLine[]): (l: PageLine) => number {
+  const centre =
+    (Math.min(...lines.map(l => l.x)) +
+      Math.max(...lines.map(l => l.x + l.width))) /
+    2;
+  const leans = lines
+    .filter(l => l.width > 0.1)
+    .map(l => l.lean ?? 0)
+    .sort((a, b) => a - b);
+  const lean = leans[Math.floor(leans.length / 2)] ?? 0;
+  return l => l.y + l.height / 2 + lean * (centre - (l.x + l.width / 2));
 }
 
 /**
@@ -124,18 +141,7 @@ export function inReadingOrder(lines: PageLine[]): PageLine[] {
     if (at >= 0) whole[at] = joined(whole[at]!, part);
     else whole.push(part);
   }
-  // Compared at the middle of the page, as the lines of a leaning one start at different heights.
-  const centre =
-    (Math.min(...whole.map(l => l.x)) +
-      Math.max(...whole.map(l => l.x + l.width))) /
-    2;
-  const leans = whole
-    .filter(l => l.width > 0.1)
-    .map(l => l.lean ?? 0)
-    .sort((a, b) => a - b);
-  const lean = leans[Math.floor(leans.length / 2)] ?? 0;
-  const down = (l: PageLine) =>
-    l.y + l.height / 2 + lean * (centre - (l.x + l.width / 2));
+  const down = downPage(whole);
   const sorted = whole.sort((a, b) => down(a) - down(b));
   // A running head and its number are on one line, read from the left.
   for (let i = 1; i < sorted.length; i++) {
@@ -305,7 +311,7 @@ export function aimedAt(pages: PageLine[][]): number {
  * The lines where a page number is printed: near the photo's edges, or the page's own. Two at each
  * end of the page, as a note in pen may be under the number.
  */
-function edgeLines(lines: PageLine[]): PageLine[] {
+export function edgeLines(lines: PageLine[]): PageLine[] {
   const middle = (l: PageLine) => l.y + l.height / 2;
   const sorted = [...lines].sort((a, b) => middle(a) - middle(b));
   const ends = new Set([...sorted.slice(0, 2), ...sorted.slice(-2)]);
