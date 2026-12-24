@@ -815,6 +815,15 @@ export const bookPaper = {
   paleInk: '#F3ECDC',
   darkInk: '#2B2420',
 };
+/** Over a photo while its corners are placed (1.2): the same in both themes, as the photo is. */
+export const cornerPaints = {
+  /** What isn't the book. */
+  dim: 'rgba(15, 11, 8, 0.5)',
+  /** Under a line, so it shows on a pale cover too. */
+  under: 'rgba(0, 0, 0, 0.5)',
+  /** The handle moved last. */
+  held: '#9DB4DC',
+};
 /** The room round the 3D book for its corners as it turns. */
 export const book3dRoom = { x: 70, y: 44 };
 

@@ -44,8 +44,9 @@ import {
   useColors,
 } from '../../ui/theme';
 import { usePageScanner } from '../scan/usePageScanner';
-import { choosePhoto, photoErrorCode } from '../photoPicker';
-import type { PhotoSource } from '../photoPicker';
+import { photoErrorCode } from '../photoPicker';
+import { photographCover } from '../scan/openBookPhoto';
+import type { PhotoSource } from '../scan/openBookPhoto';
 import { meshErrorText } from '../meshErrorText';
 import type { LogParams } from './LogNavigator';
 import { resultLine, useFindOnline } from './useFindOnline';
@@ -225,17 +226,14 @@ export function EditBookScreen({ navigation, route }: Props) {
 
   async function photograph(source: PhotoSource) {
     try {
-      const image = await choosePhoto(source, 'cover');
+      const image = await photographCover(source, Number(pages) || 0);
       if (!image) return;
       setCover(image);
       if (source === 'camera') setPhotographed(true);
       online.setNote('Save to keep this photo.');
     } catch (e) {
-      const code = photoErrorCode(e);
       online.setNote(
-        code === 'camera'
-          ? 'Allow the camera in Settings to photograph the cover.'
-          : code === 'library'
+        photoErrorCode(e) === 'library'
           ? 'Allow photos in Settings to choose a cover.'
           : 'Unable to add that photo. Try again.',
       );

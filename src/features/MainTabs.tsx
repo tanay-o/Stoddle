@@ -14,6 +14,7 @@ import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
 import { LogPage } from './log/LogPage';
 import { ImportingPage } from './log/ImportingPage';
+import { PhotographBookHost } from './scan/PhotographBook';
 import { ScanPageHost } from './scan/ScanPage';
 import { ProfileSheet } from './people/ProfileSheet';
 import { NavDial, dialSceneStyle } from './NavDial';
@@ -100,6 +101,8 @@ export function MainTabs() {
         <ImportingPage />
         {/* Over the dial and Log reading: the scanner has a dial of its own (1.1). */}
         <ScanPageHost />
+        {/* The same for the camera and corners of a book's own photos (1.2). */}
+        <PhotographBookHost />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>

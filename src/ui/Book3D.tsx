@@ -48,6 +48,7 @@ import {
 } from '../domain/book3d';
 import type { BookModel, Grid } from '../domain/book3d';
 import type { CopyCondition } from '../domain/bookCopy';
+import { sizeOf } from './bookPhoto';
 import { SKIN_SCALE, makeSkin } from './bookSkin';
 import type { BookSkin } from './bookSkin';
 import { motionTiming } from './motion';
@@ -172,8 +173,8 @@ export function Book3D({
 }) {
   const reduceMotion = useReducedMotion();
   const model = useMemo(
-    () => bookModel({ pages, condition, seed }),
-    [pages, condition, seed],
+    () => bookModel({ pages, spine: sizeOf(spine), condition, seed }),
+    [pages, spine, condition, seed],
   );
   const [parts, setParts] = useState<ReturnType<typeof meshes> | null>(null);
   const turn = useSharedValue(0);

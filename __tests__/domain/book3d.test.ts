@@ -217,3 +217,12 @@ test('a side with no photo takes the cover’s colour, with words that show on i
   });
   expect(sideTone([])).toEqual({ side: [0, 0, 0], pale: true });
 });
+
+test('a photographed spine makes the book as thick as it really is', () => {
+  const make = (spine: { width: number; height: number } | null) =>
+    bookModel({ pages: 300, spine, condition: null, seed: 'emma' }).depth;
+  expect(make(null)).toBe(bookThickness(300));
+  expect(make({ width: 150, height: 900 })).toBeCloseTo(
+    (150 / 900) * BOOK.height,
+  );
+});

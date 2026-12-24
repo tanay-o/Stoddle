@@ -23,6 +23,7 @@ import {
   wornOutline,
 } from '../domain/book3d';
 import type { BookModel } from '../domain/book3d';
+import { decoded, painted, pixelsOf } from './painted';
 import { bookPaper } from './theme';
 
 /** Pixels to a point: sharp on a phone, without filling its memory. */
@@ -41,32 +42,6 @@ export interface SkinSides {
   title: string;
   author: string;
   seed: string;
-}
-
-/** Paints a picture `wide` × `tall` points, `scale` pixels to a point. */
-function painted(
-  wide: number,
-  tall: number,
-  scale: number,
-  paint: (canvas: SkCanvas) => void,
-): SkImage {
-  const surface = Skia.Surface.Make(
-    Math.ceil(wide * scale),
-    Math.ceil(tall * scale),
-  );
-  if (!surface) throw new Error('no surface to paint the book on');
-  const canvas = surface.getCanvas();
-  canvas.scale(scale, scale);
-  paint(canvas);
-  surface.flush();
-  return surface.makeImageSnapshot();
-}
-
-/** The picture in a `data:` URI, or null when it can't be read. */
-function decoded(uri: string | null): SkImage | null {
-  if (!uri) return null;
-  const data = Skia.Data.fromBase64(uri.slice(uri.indexOf(',') + 1));
-  return Skia.Image.MakeImageFromEncoded(data);
 }
 
 const filled = (colour: string, alpha = 1) => {
@@ -119,7 +94,7 @@ export function makeSkin(model: BookModel, sides: SkinSides): BookSkin {
       filled('#000'),
     ),
   );
-  const { side, pale } = sideTone(swatch.readPixels() ?? []);
+  const { side, pale } = sideTone(pixelsOf(swatch));
   const ink = pale ? bookPaper.paleInk : bookPaper.darkInk;
 
   const strip = painted(wide, height, SKIN_SCALE, canvas => {

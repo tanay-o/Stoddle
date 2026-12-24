@@ -145,9 +145,8 @@ jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => ({}) };
   return { makeSkin: () => ({ strip: image, inside: image, edges: image }) };
 });
-jest.mock('../../src/features/photoPicker', () => ({
-  choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
-  photoErrorCode: () => 'other',
+jest.mock('../../src/features/scan/openBookPhoto', () => ({
+  photographCover: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
 }));
 
 let editBook: jest.Mock;
@@ -970,8 +969,10 @@ describe('the details gem', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Take Photo' })),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 0)));
-    const { choosePhoto } = require('../../src/features/photoPicker');
-    expect(choosePhoto).toHaveBeenCalledWith('camera', 'cover');
+    const {
+      photographCover,
+    } = require('../../src/features/scan/openBookPhoto');
+    expect(photographCover).toHaveBeenCalledWith('camera', expect.any(Number));
     expect(editBook).toHaveBeenCalledWith(
       'r1',
       expect.anything(),

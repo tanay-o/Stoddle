@@ -12,11 +12,10 @@ import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
 import { usePageScan } from '../../src/stores/pageScan';
 import { useUnlocks } from '../../src/stores/unlocks';
-import { choosePhoto } from '../../src/features/photoPicker';
+import { photographCover } from '../../src/features/scan/openBookPhoto';
 
-jest.mock('../../src/features/photoPicker', () => ({
-  choosePhoto: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
-  photoErrorCode: () => null,
+jest.mock('../../src/features/scan/openBookPhoto', () => ({
+  photographCover: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
 }));
 
 jest.mock('react-native-keyboard-controller', () => {
@@ -287,7 +286,7 @@ test('opened from No Cover Found, Change Cover is already open', async () => {
 test('a photo from the camera wears on save, keeps the old cover, and marks the copy owned', async () => {
   await renderEdit();
   await changeCover('Take Photo');
-  expect(choosePhoto).toHaveBeenCalledWith('camera', 'cover');
+  expect(photographCover).toHaveBeenCalledWith('camera', expect.any(Number));
   await save();
   expect(keepWorn).toHaveBeenCalledWith('b1', OLD);
   expect(editBook).toHaveBeenLastCalledWith(
@@ -307,7 +306,7 @@ test('a photo from the camera wears on save, keeps the old cover, and marks the 
 test('a photo from the library does not mark the copy owned', async () => {
   await renderEdit();
   await changeCover('Choose Photo');
-  expect(choosePhoto).toHaveBeenCalledWith('library', 'cover');
+  expect(photographCover).toHaveBeenCalledWith('library', expect.any(Number));
   await save();
   expect(setOwned).not.toHaveBeenCalled();
   expect(setSide).not.toHaveBeenCalled();

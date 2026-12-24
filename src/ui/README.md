@@ -52,3 +52,7 @@ cover that moves; `WheelPicker` is a sideways wheel of five slots, faded on the 
 1.2: `Book3D.tsx` draws your copy as a worn book that turns (F27). Its shape is `domain/book3d.ts` and
 its pictures are painted once by `bookSkin.ts`. There is no depth buffer: `drawOrder` and `facing`
 decide what hides what. In a file of worklets, helpers come before their callers.
+
+1.2: `painted.ts` paints and reads pictures in memory with Skia, for `bookSkin.ts` and `bookPhoto.ts`
+(a photo of a book: opened, searched for its corners, straightened). Read pixels with `pixelsOf`:
+Skia's own default is blue first on iPhone.

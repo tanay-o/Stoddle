@@ -116,8 +116,9 @@ import { CopyButton } from './CopyButton';
 import { CoverDisplay } from './CoverDisplay';
 import { useAppearance } from '../../stores/appearance';
 import { bindingReason, bindingReasonText } from '../../domain/coverStatus';
-import { choosePhoto, photoErrorCode } from '../photoPicker';
-import type { PhotoSource } from '../photoPicker';
+import { photoErrorCode } from '../photoPicker';
+import { photographCover } from '../scan/openBookPhoto';
+import type { PhotoSource } from '../scan/openBookPhoto';
 import { DETAILS_DONE_MS, DETAILS_ICONS, DETAILS_LABELS } from './DetailsGem';
 import { CoverTiles } from './CoverTiles';
 import { EditionCarousel } from './EditionCarousel';
@@ -382,9 +383,9 @@ export function BookScreen({ route, navigation }: Props) {
   const [fixingCover, setFixingCover] = useState(false);
 
   /** A photo of the book's own cover, or one from the library, worn as its cover. */
-  async function photographCover(source: PhotoSource): Promise<void> {
+  async function addCover(source: PhotoSource): Promise<void> {
     try {
-      const image = await choosePhoto(source, 'cover');
+      const image = await photographCover(source, book?.totalPages ?? 0);
       if (!image) return;
       await wearCover(image);
       // A cover you photographed is your own copy's (0.11.0).
@@ -393,11 +394,8 @@ export function BookScreen({ route, navigation }: Props) {
         await useBookCopies.getState().setSide(id, 'front', image);
       }
     } catch (e) {
-      const code = photoErrorCode(e);
       actions.setError(
-        code === 'camera'
-          ? 'Allow the camera in Settings to photograph the cover.'
-          : code === 'library'
+        photoErrorCode(e) === 'library'
           ? 'Allow photos in Settings to choose a cover.'
           : 'Unable to add that photo. Try again.',
       );
@@ -719,7 +717,7 @@ export function BookScreen({ route, navigation }: Props) {
                             {
                               text: 'Take Photo',
                               onPress: () => {
-                                photographCover('camera').catch(() => {});
+                                addCover('camera').catch(() => {});
                               },
                             },
                             { text: 'Cancel', style: 'cancel' },
@@ -1143,7 +1141,7 @@ export function BookScreen({ route, navigation }: Props) {
             title: 'Take Photo',
             onPress: () => {
               afterFix.current = () => {
-                photographCover('camera').catch(() => {});
+                addCover('camera').catch(() => {});
               };
             },
           },
@@ -1151,7 +1149,7 @@ export function BookScreen({ route, navigation }: Props) {
             title: 'Choose Photo',
             onPress: () => {
               afterFix.current = () => {
-                photographCover('library').catch(() => {});
+                addCover('library').catch(() => {});
               };
             },
           },

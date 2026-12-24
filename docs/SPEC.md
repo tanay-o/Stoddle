@@ -532,6 +532,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] A book you own keeps its copy's own cover, whichever cover it wears. The app guesses which one it is, and a photo corrects it.
 - [ ] With another cover on, a round button at the cover's corner shows your copy. A tap puts your copy's cover on the book everywhere, and the other cover is kept.
 - [ ] With your copy's cover on, a tap opens Your copy: photos of the front, spine and back, where it came from, and its condition.
+- [ ] Photographing a cover or a side shows a frame where it goes. The app finds the book's four corners in the photo when it can, the reader moves them with a close-up of each, and the picture is straightened to the book's own shape. A photographed spine sets the 3D book's thickness.
 - [ ] With your copy's cover on, the book is drawn in 3D. Its thickness comes from its page count and its wear from its condition. A drag turns it, and a tap on its pages opens it.
 - [ ] Inside are where it came from, then what earlier readers left, as pages that turn.
 - [ ] Giving a book back, the borrower chooses whether what they leave goes on to later readers, and whether with their name.

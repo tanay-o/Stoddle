@@ -35,8 +35,9 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
-import { choosePhoto, photoErrorCode } from '../photoPicker';
-import type { PhotoSource } from '../photoPicker';
+import { photoErrorCode } from '../photoPicker';
+import { photographCopy } from '../scan/openBookPhoto';
+import type { PhotoSource } from '../scan/openBookPhoto';
 import { CameFromSheet } from './CameFromSheet';
 import type { LogParams } from './LogNavigator';
 
@@ -74,25 +75,26 @@ export function CopyScreen({ navigation, route }: Props) {
   }, [gone, navigation]);
   if (!book) return <View style={styles.page} />;
 
-  /** Takes or picks a photo of each side in turn; Cancel stops there. */
-  async function photograph(source: PhotoSource, sides: readonly CopySide[]) {
+  /** Photographs or chooses each side in turn. Each is kept as it is done. */
+  async function photograph(source: PhotoSource, take: readonly CopySide[]) {
     setNote(null);
     try {
-      for (const side of sides) {
-        const image = await choosePhoto(
-          source,
-          side === 'spine' ? 'spine' : 'cover',
-          `Crop to the ${SIDE_NAMES[side].toLowerCase()}`,
-        );
-        if (!image) return;
-        await useBookCopies.getState().setSide(id, side, image);
+      const have: Partial<Record<CopySide, string>> = {};
+      for (const side of COPY_SIDES) {
+        const image = copy?.[side];
+        if (image) have[side] = image;
       }
+      await photographCopy({
+        source,
+        take,
+        have,
+        pages: book?.totalPages ?? 0,
+        onPhoto: (side, image) =>
+          useBookCopies.getState().setSide(id, side, image),
+      });
     } catch (e) {
-      const code = photoErrorCode(e);
       setNote(
-        code === 'camera'
-          ? 'Allow the camera in Settings to photograph your copy.'
-          : code === 'library'
+        photoErrorCode(e) === 'library'
           ? 'Allow photos in Settings to choose one.'
           : 'Unable to add that photo. Try again.',
       );

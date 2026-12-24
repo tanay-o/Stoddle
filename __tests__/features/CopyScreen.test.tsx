@@ -7,20 +7,19 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { BookCopy } from '../../src/domain/bookCopy';
 import type { LibraryBook } from '../../src/domain/library';
 import { CopyScreen } from '../../src/features/log/CopyScreen';
-import { choosePhoto } from '../../src/features/photoPicker';
+import { photographCopy } from '../../src/features/scan/openBookPhoto';
 import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
 
-jest.mock('../../src/features/photoPicker', () => ({
-  choosePhoto: jest.fn(),
-  photoErrorCode: () => 'camera',
+jest.mock('../../src/features/scan/openBookPhoto', () => ({
+  photographCopy: jest.fn(),
 }));
 
 const FRONT = 'data:image/jpeg;base64,/9j/FRONT';
 const goBack = jest.fn();
 const setSide = jest.fn(async () => {});
 const setStory = jest.fn(async () => {});
-const choose = choosePhoto as jest.Mock;
+const photograph = jest.mocked(photographCopy);
 
 const dune: LibraryBook = {
   id: 'b1',
@@ -78,7 +77,8 @@ const settle = () => act(() => new Promise<void>(d => setTimeout(d, 400)));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  choose.mockReset();
+  photograph.mockReset();
+  photograph.mockResolvedValue();
   useLibrary.setState({ books: [dune], covers: { b1: FRONT } });
   useBookCopies.setState({
     copies: {},
@@ -99,47 +99,43 @@ test('a copy just marked as owned: a front, two sides to photograph, no story ye
   expect(screen.getByRole('button', { name: 'Add a note' })).toBeTruthy();
 });
 
-test('Photograph my copy goes round the sides still missing, and stops on Cancel', async () => {
-  choose
-    .mockResolvedValueOnce('data:new-front')
-    .mockResolvedValueOnce('data:new-spine')
-    .mockResolvedValueOnce(null);
+test('Photograph my copy goes round the sides still missing, and keeps each', async () => {
   await open();
   await press('Photograph my copy');
-  expect(choose.mock.calls.map(call => [call[0], call[1]])).toEqual([
-    ['camera', 'cover'],
-    ['camera', 'spine'],
-    ['camera', 'cover'],
-  ]);
-  expect(setSide.mock.calls).toEqual([
-    ['b1', 'front', 'data:new-front'],
-    ['b1', 'spine', 'data:new-spine'],
-  ]);
+  const request = photograph.mock.calls[0]![0];
+  expect(request).toMatchObject({
+    source: 'camera',
+    take: ['front', 'spine', 'back'],
+    have: { front: FRONT },
+    pages: 544,
+  });
+  await request.onPhoto('spine', 'data:new-spine');
+  expect(setSide).toHaveBeenCalledWith('b1', 'spine', 'data:new-spine');
 });
 
 test('a photographed front is not asked for again', async () => {
-  choose.mockResolvedValue(null);
   await open({ frontSource: 'photo' });
   await press('Photograph my copy');
-  expect(choose.mock.calls[0]!.slice(0, 2)).toEqual(['camera', 'spine']);
+  expect(photograph.mock.calls[0]![0].take).toEqual(['spine', 'back']);
 });
 
 test('one side is retaken from the photo library', async () => {
-  choose.mockResolvedValueOnce('data:back');
   await open({ back: 'data:old' });
   await press('Back, photographed');
   await press('Choose Photo');
   await settle();
-  expect(choose.mock.calls[0]!.slice(0, 2)).toEqual(['library', 'cover']);
-  expect(setSide).toHaveBeenCalledWith('b1', 'back', 'data:back');
+  expect(photograph.mock.calls[0]![0]).toMatchObject({
+    source: 'library',
+    take: ['back'],
+  });
 });
 
-test('a refused camera says what to do', async () => {
-  choose.mockRejectedValueOnce(new Error('no'));
+test('a refused library says what to do', async () => {
+  photograph.mockRejectedValueOnce({ code: 'E_NO_LIBRARY_PERMISSION' });
   await open();
   await press('Photograph my copy');
   expect(
-    screen.getByText('Allow the camera in Settings to photograph your copy.'),
+    screen.getByText('Allow photos in Settings to choose one.'),
   ).toBeTruthy();
 });
 

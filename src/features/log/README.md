@@ -56,7 +56,7 @@ Routes are typed in `LogNavigator.tsx` (`LogParams`). Lookups go through `lookup
 0.11.0: `ShareWithCircleSheet.tsx` (quotes, thoughts and a worn unlocked cover's id, to a circle the
 book is read in, via `stores/circle.shareWithCircle`), `useCoverLean.ts` (phone tilt plus drag, rule
 in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem's `off` and
-`noCover` states (photograph a cover via `features/photoPicker.ts`), the Owned tag and Edit menu
+`noCover` states (photograph a cover via `scan/openBookPhoto.ts`), the Owned tag and Edit menu
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
 
 1.1: `ShelfList.tsx` is a searchable list of library books to choose one from, shared by Lend and the circle forms.

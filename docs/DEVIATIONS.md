@@ -790,6 +790,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Which cover is the copy's was never written down**, so migration 033 guesses: the cover the book wears, unless that is an unlocked edition; then the earliest cover kept as its own; else the edition after all. A photo of the front corrects it. New camera covers are recorded as they are taken.
 - **The copy's cover is stored again beside the worn one.** They are often the same picture, so an owned book takes a little more room. In return no change of cover can lose the copy's.
 - **Lending sent the wrong cover.** The 2026-12-02 decision was that only the lent copy's cover travels, but the code sent the one the book was wearing. It now sends the copy's front. A lent book not marked as owned has no copy on record, so its worn cover still goes.
-- **Photos are taken with the phone's own camera and crop screen**, one side after another, not with a camera page of the app's own as in the mock-up.
 - **Retaking the front** replaces the photo. The cover first guessed stays among the book's covers.
 - **Merging doubled books or restoring an export** joins two copies: a photo wins over a guess, what one lacks comes from the other, and two different notes are both kept.
+
+## Photographing a book (1.2, F27, user-approved mock-up 2026-12-24)
+
+- The photo library's own crop is gone from book photos: its shape was fixed, so a spine of another width or a photo taken at an angle didn't fit. `react-native-image-crop-picker` now only opens the photo library; the camera is the app's own, as in Scan a page.
+- **Finding the corners** is our own code (`domain/bookCorners.ts`), the same on both phones. iPhone has a rectangle finder built in, but on Android the usual one is ML Kit, which sends usage data to Google (see "No ML Kit"). Ours looks only near the frame, for straight edges that stop at the corners, and gives up when it isn't sure. It runs once after the photo, not live.
+- The photo is held in memory and never written to a file by the app. Only the straightened JPEG is kept, 600 × 900 at most.
+- Each side of a copy is saved as soon as its corners are confirmed, so leaving part way loses nothing.
+- A photographed spine sets the 3D book's thickness (`spineThickness`), within what 6 to 70 mm of pages would be. Without one it still comes from the page count.

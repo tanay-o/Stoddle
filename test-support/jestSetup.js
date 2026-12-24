@@ -34,14 +34,26 @@ jest.mock('@shopify/react-native-skia', () => {
     Picture: pass('Picture'),
     // Never drawn: there is no canvas to draw on.
     createPicture: () => null,
+    AlphaType: {},
     BlendMode: {},
+    ClipOp: {},
+    ColorType: {},
+    ImageFormat: {},
+    PaintStyle: {},
     FilterMode: {},
     MipmapMode: {},
     TileMode: {},
     VertexMode: {},
     Skia: {
       RuntimeEffect: { Make: source => ({ source }) },
-      Paint: () => ({ setAntiAlias: () => {}, setShader: () => {} }),
+      Color: colour => colour,
+      Paint: () => ({
+        setAntiAlias: () => {},
+        setColor: () => {},
+        setShader: () => {},
+        setStrokeWidth: () => {},
+        setStyle: () => {},
+      }),
     },
   };
 });

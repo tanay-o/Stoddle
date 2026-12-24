@@ -206,6 +206,10 @@ Added by the user on 2026-12-24, with its own mock-up, and built before step 7. 
 - Spike it on the Android phone first, inside the scrolling book view. If it isn't smooth, stop and bring options.
 - Reduce Motion: no flight and no page bend. Screen readers get Turn to Spine, Turn to Back, Open, Next Page and Previous Page.
 
+**Photographing a book** (`feat/photograph-a-book`, on 14b; added by the user on 2026-12-24, with its own mock-up)
+- A frame on the camera, the app's best guess at the four corners, handles and close-ups to correct them, and the picture straightened. For the copy's sides and any book's cover.
+- The spine's photo sets the 3D book's thickness.
+
 **14c. What earlier readers left** (`feat/copy-readers`)
 - Give back gets two switches, both off: **Let later readers see these**, then **With my name**. The `giveback` signal gains an optional `pass: { later, name }`. What came back before this stays with the owner alone.
 - Lend gets **What earlier readers left**, off. Once accepted, the spine, the back and what was chosen go as files through `sendFile`. The borrower's signals say which files it has, and the lender sends the rest again when they next meet.

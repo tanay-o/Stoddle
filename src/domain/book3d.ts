@@ -131,16 +131,21 @@ const smooth = (x: number) => {
 
 export function bookModel({
   pages,
+  spine = null,
   condition,
   seed,
 }: {
   pages: number;
+  /** The size of the spine's photo, which says how thick the book really is. */
+  spine?: { width: number; height: number } | null;
   condition: CopyCondition | null;
   /** The book's own: two books bend differently, one always the same. */
   seed: string;
 }): BookModel {
   const { width, height } = BOOK;
-  const depth = bookThickness(pages);
+  const depth = spine
+    ? spineThickness(spine.width, spine.height, pages)
+    : bookThickness(pages);
   const wear = wearOf(condition);
   const random = seeded(seed);
   const cover = { cols: 30, rows: 10 };

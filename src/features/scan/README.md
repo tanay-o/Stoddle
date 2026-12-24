@@ -24,3 +24,10 @@ button, and `PageDial.tsx` the dial, with the ring and the roll from `log/DiscRi
 goes to the path from `native/pageText.ts`, which deletes it once read; a result that comes after
 closing is dropped. Back in its bar leaves it. Simulators have no camera: development builds offer **Sample page**
 (`domain/samplePage.ts`).
+
+**Photograph a book** (1.2, F27): `PhotographBook.tsx`, mounted once in `MainTabs` like Scan a page and
+opened with `openBookPhoto.ts` (`photographCover`, `photographCopy`); `stores/bookPhoto.ts` holds the
+request. `CornerStage.tsx` draws the corner page on one Skia canvas; where things are and what a
+finger takes hold of is `domain/cornerStage.ts`. `domain/bookCorners.ts` has the frame, the corner
+finder and the straightening, and `ui/bookPhoto.ts` runs them on the photo. This Mac's disk ignores
+capitals: never name two files here alike but for one.
