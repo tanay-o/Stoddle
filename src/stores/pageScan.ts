@@ -12,8 +12,6 @@ export interface PageScanRequest {
   what: 'page' | 'total';
   /** The page the dial waits on until a number is read; 0 when there is none. */
   page: number;
-  /** What a tap takes first. */
-  mode?: 'quote' | 'word';
   /** Opened from Log reading, whose disc rolls away for it. */
   overLog?: boolean;
   /** Done, or Use 435: the number on the dial. Not called when there is none. */

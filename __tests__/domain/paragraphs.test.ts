@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { paragraphsOf } from '../../src/domain/paragraphs';
+import { SAMPLE_PAGE } from '../../src/domain/samplePage';
 import type { PageLine } from '../../src/domain/pageText';
 
 interface Row {
@@ -26,7 +27,7 @@ function set(
     width = 0.6,
     top = 0.12,
     step = 0.02,
-    drift = (_y: number) => 0,
+    drift = (_y: number): number => 0,
   } = {},
 ): PageLine[] {
   let y = top;
@@ -184,6 +185,17 @@ describe('a page as paragraphs', () => {
         'मग सगळे शांत झाले आणि दिवे दिसेनासे झाले.',
       ].join('\n'),
     );
+  });
+
+  test('the simulators’ sample page', () => {
+    const text = paragraphsOf(SAMPLE_PAGE).split('\n');
+    expect(text.map(p => p.split(' ')[0])).toEqual([
+      'However',
+      '“My',
+      'Mr.',
+      '“But',
+    ]);
+    expect(text[0]).toMatch(/entering a neighbourhood.*their daughters\.$/);
   });
 
   test('nothing read is nothing', () => {

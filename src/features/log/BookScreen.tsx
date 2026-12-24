@@ -737,8 +737,8 @@ export function BookScreen({ route, navigation }: Props) {
     timeZone,
   );
 
-  const scanPage = (mode: 'quote' | 'word') => {
-    if (book) scan({ bookId: book.id, what: 'page', page: stats.page, mode });
+  const scanPage = () => {
+    if (book) scan({ bookId: book.id, what: 'page', page: stats.page });
   };
   const openSession = (sessionId: string) => {
     const session = ownSessions.find(s => s.id === sessionId);
@@ -969,7 +969,7 @@ export function BookScreen({ route, navigation }: Props) {
                 bookId={book.id}
                 totalPages={book.totalPages}
                 page={stats.page > 0 ? stats.page : null}
-                onScan={() => scanPage('word')}
+                onScan={scanPage}
               />
             }
             quotes={
@@ -978,7 +978,7 @@ export function BookScreen({ route, navigation }: Props) {
                 totalPages={book.totalPages}
                 empty="Quotes you save from this book appear here."
                 onOpenSession={openSession}
-                onScan={() => scanPage('quote')}
+                onScan={scanPage}
               />
             }
             notes={savedThoughts(ownSessions)}

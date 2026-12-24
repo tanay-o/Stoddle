@@ -276,6 +276,17 @@ export function PencilIcon(props: IconProps) {
   );
 }
 
+/** A keyboard with an arrow down under it. */
+export function HideKeyboardIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5 4h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+      <Path d="M7 8h.01M12 8h.01M17 8h.01M8 11.5h8" />
+      <Path d="m9.5 19 2.5 2 2.5-2" />
+    </Icon>
+  );
+}
+
 export function MoveIcon(props: IconProps) {
   return (
     <Icon {...props}>
