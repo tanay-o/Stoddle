@@ -21,6 +21,11 @@
 - **Scanned text:** flows as plain text and is edited freely, as in Apple's apps.
 - Books with pages (step 7) takes the place of Doodled pages.
 
+**Decided by the user (2026-12-24)**
+- **Your copy (step 14):** an owned book keeps its own cover. A small round button on the cover shows it while another cover is on, and a tap puts it on everywhere.
+- **3D:** any owned book wearing its own copy's cover, from photos of its front, spine and back. This replaces "only books with pages" above. Its edges are worn, not straight, and its pages open and turn.
+- **Give back:** the borrower chooses what goes on to later readers, and whether with their name.
+
 **Not in 1.2 yet:** anything else in `docs/IDEAS.md`, until the user adds it here.
 
 ## How the work runs
@@ -53,6 +58,9 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 8 Goals | `feat/goals` | 0b | `stores/library.ts`, `StatGrids.tsx`, `OnboardingNavigator.tsx`, `MainTabs.tsx` |
 | 9 Scanned text as plain text | `feat/scan-plain-text` | 0b, 1 | `ScanPage.tsx`, `PageText.tsx`, `domain/pageText.ts` |
 | 10 Demo and release | `chore/demo-1.2` | all | `demo.ts`, `CLAUDE.md` |
+| 14a Your copy | `feat/your-copy` | its own mock-up | `BookScreen.tsx`, `EditionCarousel.tsx`, `stores/loans.ts`, migration 033 |
+| 14b The 3D book | `feat/copy-3d` | 14a | `CopyScreen.tsx`, `BookScreen.tsx`, `EditionCarousel.tsx` |
+| 14c What earlier readers left | `feat/copy-readers` | 14b | `domain/loans.ts`, `stores/loans.ts`, `LendScreen.tsx`, `GiveBackSheet.tsx` |
 | 11 Search for a book | `feat/shelf-shadows` (user's choice) | its own mock-up | `LogScreen.tsx`, `AddBookScreen.tsx`, `bookLookup.ts` |
 
 - Steps 1, 3, 4 and 5 can run side by side. Steps 7 to 9 are built in the order 9, 8, 7a, 7b, 7c. A step that needs an unmerged one branches from that branch and says so in its PR.
@@ -142,14 +150,12 @@ Replaces 1.1's Doodled pages. No library card, no list of past readers and no si
 - Deleting a page offers Undo. Merging doubled books moves its pages. Export and restore include them; Reset clears them.
 
 **7b. The 3D book**
-- In the book view, a book with pages rests at a slight tilt with its page edges showing, thicker with more pages. Build on `TiltCover.tsx`, `useCoverLean.ts` and `CoverDisplay.tsx`. Shelf stays flat.
-- Tapping the cover grows it, opens it, and a swipe turns the pages. Back closes it the same way.
-- Spike the page turn on the Android phone first. Reduce Motion fades instead. Screen readers get Next page and Previous page, the page number and the quote.
+- Step 14b draws the 3D book, opens it and turns its pages (2026-12-24, user's decision: any owned book wearing its own copy's cover is 3D, not only books with pages). This step puts the pages you add among the ones inside.
 
 **7c. Lending pages**
 - `LendScreen.tsx` gains **Send with the book**: pages (highlights go with them), quotes, notes and words, all off at first.
 - `GiveBackSheet.tsx` gains the borrower's pages, off at first, and says **"<name> can pass these on when they lend the book again."**
-- New loan signals in `src/domain/loans.ts` list what is sent; each page then goes as its own file through the existing `sendFile`. The borrower asks again for any page that didn't arrive when the two phones next meet. 1.1 ignores the new signals, so lending to it works as today.
+- New loan signals in `src/domain/loans.ts` list what is sent; each page then goes as its own file through the existing `sendFile`. The borrower asks again for any page that didn't arrive when the two phones next meet. A phone on 1.1 saves a loan signal it can't read as a chat message, so new data goes as extra fields on today's signals or as files, which 1.1 ignores.
 - A page sent back shows "From <name>". The owner can remove any page.
 - Read the SDK types, the Offline Protocol skill and "SDK gotchas" first. Needs a two-phone check, plus one with a phone still on 1.1.
 
@@ -186,6 +192,24 @@ Added by the user on 2026-12-23, with its own mock-up. Built on step 3's branch 
 - Your shelf shows as you type and sends nothing. Open Library is asked only on Search, five books a page with their covers, and the next five near the end of the list, up to 100 (`stores/bookSearch.ts`, rules in `domain/bookSearch.ts`).
 - A result opens `BookPreviewScreen.tsx`: cover, description, the shelf to put it on (Want to read first) and Add to my library.
 - The phone's language is not sent, so some covers are of foreign editions (user's decision).
+
+### 14. Your copy (F27)
+Added by the user on 2026-12-24, with its own mock-up, and built before step 7. Numbers 12, 13 and F26 are used on `docs/sdk-0.35-plan`.
+
+**14a. The copy and its button** (`feat/your-copy`)
+- `book_copies` (migration 033), `src/domain/bookCopy.ts`, `src/data/bookCopies.ts`, `src/stores/bookCopies.ts`; `CopyButton.tsx` and `CopyScreen.tsx` in `src/features/log/`.
+- Lending sends the copy's front.
+
+**14b. The 3D book** (`feat/copy-3d`)
+- A book wearing its copy's cover is drawn with Skia: front, spine, back and page edges, thicker with more pages. No edge is straight: chips, creases and uneven pages, more of them the more worn its Condition says it is.
+- A drag that starts on the book turns it; one on a neighbouring cover turns the carousel. A tap on the pages opens the book from its cover, and a swipe turns a page. A tap on the cover opens Your copy.
+- Spike it on the Android phone first, inside the scrolling book view. If it isn't smooth, stop and bring options.
+- Reduce Motion: no flight and no page bend. Screen readers get Turn to Spine, Turn to Back, Open, Next Page and Previous Page.
+
+**14c. What earlier readers left** (`feat/copy-readers`)
+- Give back gets two switches, both off: **Let later readers see these**, then **With my name**. The `giveback` signal gains an optional `pass: { later, name }`. What came back before this stays with the owner alone.
+- Lend gets **What earlier readers left**, off. Once accepted, the spine, the back and what was chosen go as files through `sendFile`. The borrower's signals say which files it has, and the lender sends the rest again when they next meet.
+- Privacy rule change in the same PR as the code: `CLAUDE.md`, `PRIVACY.md`, the spec and `docs/DEVIATIONS.md`.
 
 ## Inbox
 The user's next 1.2 items go here first, with the date. Each becomes a step once its decisions are agreed.

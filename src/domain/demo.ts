@@ -282,6 +282,17 @@ export function demoScannedQuotes(): { text: string; page: number | null }[] {
   ];
 }
 
+/** Where the demo's copy of Pride and Prejudice came from, and how worn it is (1.2, F27). */
+export const DEMO_COPY = {
+  title: 'Pride and Prejudice',
+  cameFrom:
+    'Second-hand, the market by the station. Someone wrote “read this twice” inside.',
+  condition: 'read',
+} as const;
+
+/** The owned demo book that wears another cover, so the round copy button shows (1.2). */
+export const DEMO_OTHER_COVER = 'Project Hail Mary';
+
 /**
  * Demo books of your own, outside any circle, one or more on every pile: one you're reading with
  * notes on its sessions, two finished with a rating and a review, one put down with why, and one

@@ -59,6 +59,12 @@ A particular copy of a book keeps a few things with it: doodles scanned from its
 - **Privacy:** pictures are kept and sent only when the reader chooses, only over the nearby mesh. This is an exception to page scans being deleted and photos never travelling, so `CLAUDE.md`, `PRIVACY.md` and the spec change with it.
 - **Order:** after the page scanner (1.1, step 3).
 
+## Your copy, later
+
+- **The story of a copy:** a dated line for each thing that happened to it (added, lent, back, photographed).
+- **Giving a copy away for good**, with everything in it, to a friend.
+- **Straightening a photo taken at an angle**, for the spine above all.
+
 ## To watch in TestFlight
 
 - **Chat to a member out of range.** After 15 s a circle message reads "Sends when they're nearby", and a group delivery report counts as Delivered. Watch whether `meshSendGroupMessage` resolves at all with nobody in range, using the Debug screen's events, before changing code.

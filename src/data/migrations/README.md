@@ -30,3 +30,4 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 030 | `books.page_set`, `books.page_set_at`: the page the reader says they are on, and since when (1.1) |
 | 031 | `book_quotes`: quotes kept from a book on their own, such as from a scanned page (1.1) |
 | 032 | No profile photos: a profile that showed one goes back to its emoji or initials, and every photo is deleted (1.1) |
+| 033 | `book_copies`: your copy of a book you own, its sides, where it came from and its condition (1.2) |

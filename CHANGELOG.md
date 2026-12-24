@@ -6,6 +6,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ### Added
 - **Search for a book** (user's request): a magnifier beside Shelf's dial, and **Find online** in Add a book. Your own shelf shows as you type. Tap Search to find any book on Open Library by title, author or ISBN: five at a time with their covers, and the next five load as you scroll. Tap a book to see its cover and what it is about, choose a shelf and add it. One you already have opens your copy.
+- **Your copy** (user's request): a book you own keeps its own cover, whichever one it wears. When another cover is on, a small round button at its corner shows your copy; tap it to put your copy's cover back on. With it on, a tap on the cover opens **Your copy**: photograph its front, spine and back, write where it came from, and set its condition. It all stays on this phone and in your export.
 
 ### Changed
 - **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
@@ -14,6 +15,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Shelf has more depth** (user's request): a soft shadow falls under the curved line below Reading now, and every book has a little more shadow behind it, the same on iPhone and Android.
 - **A circle's painting behind Reading now** (user's request) runs crisp to both sides of the screen, without the fades, and ends at the curved line.
 - Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
+
+### Fixed
+- **Lending a book** sends your friend your own copy's cover. It used to send whichever cover the book was wearing.
 
 ## [1.1.0]: 2026-12-21 (build 38, beta 2)
 

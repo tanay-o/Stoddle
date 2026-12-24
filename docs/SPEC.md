@@ -326,6 +326,10 @@ CREATE TABLE circle_shared (room_id TEXT NOT NULL, by_address TEXT NOT NULL, ite
 -- 0.11.0: books you own (migration 016): scanned books start owned; never replicated, except that
 -- lending (migration 021, 2026-12-02) sends a friend the lent copy's details.
 ALTER TABLE books ADD COLUMN owned INTEGER NOT NULL DEFAULT 0;
+-- 1.2: your copy of a book you own (migration 033), apart from the cover the book wears. `front_source`
+-- is 'guess' or 'photo'; pictures are data: URIs. Only `front` leaves the phone, when the book is lent.
+CREATE TABLE book_copies (book_id TEXT PRIMARY KEY, front TEXT, front_source TEXT NOT NULL DEFAULT 'guess',
+  spine TEXT, back TEXT, came_from TEXT, condition TEXT, updated_at INTEGER NOT NULL);
 -- 0.10.0: reader profiles and timed friends (migration 015). Never replicated directly.
 CREATE TABLE profiles (id TEXT PRIMARY KEY, label TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL,
   about TEXT NOT NULL DEFAULT '', picture TEXT NOT NULL DEFAULT 'initials', symbol TEXT, colour TEXT NOT NULL,
@@ -522,6 +526,17 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] Typing an ISBN finds that book with that edition's cover.
 - [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description, where you choose a shelf and add it.
 - [ ] A failed page keeps the books already listed and offers Try again.
+
+### F27. Your copy (1.2)
+
+- [ ] A book you own keeps its copy's own cover, whichever cover it wears. The app guesses which one it is, and a photo corrects it.
+- [ ] With another cover on, a round button at the cover's corner shows your copy. A tap puts your copy's cover on the book everywhere, and the other cover is kept.
+- [ ] With your copy's cover on, a tap opens Your copy: photos of the front, spine and back, where it came from, and its condition.
+- [ ] With your copy's cover on, the book is drawn in 3D. Its thickness comes from its page count and its wear from its condition. A drag turns it, and a tap on its pages opens it.
+- [ ] Inside are where it came from, then what earlier readers left, as pages that turn.
+- [ ] Giving a book back, the borrower chooses whether what they leave goes on to later readers, and whether with their name.
+- [ ] Lending sends the friend your copy's sides. What earlier readers left goes only if the owner turns it on.
+- [ ] Not Owned hides the copy and deletes nothing.
 
 ## Stats engine
 
