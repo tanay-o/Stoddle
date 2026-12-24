@@ -4,10 +4,15 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Added
+- **Search for a book** (user's request): a magnifier beside Shelf's dial, and **Find online** in Add a book. Your own shelf shows as you type. Tap Search to find any book on Open Library by title, author or ISBN: five at a time with their covers, and the next five load as you scroll. Tap a book to see its cover and what it is about, choose a shelf and add it. One you already have opens your copy.
+
 ### Changed
 - **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
 - **Log reading**: Back keeps your session waiting. **Discard**, at the top right, throws it away and asks first; it shows only when there is something to lose.
 - A screen reader's escape gesture goes back on these pages.
+- **Shelf has more depth** (user's request): a soft shadow falls under the curved line below Reading now, and every book has a little more shadow behind it, the same on iPhone and Android.
+- **A circle's painting behind Reading now** (user's request) runs crisp to both sides of the screen, without the fades, and ends at the curved line.
 - Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ## [1.1.0]: 2026-12-21 (build 38, beta 2)

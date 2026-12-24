@@ -7,7 +7,7 @@ import type { BindingName } from '../domain/bindings';
 import { BindingFill } from './BindingFill';
 import { coverTitleScale } from './coverTitle';
 import { Skeleton } from './Skeleton';
-import { bindings, coverShadow, coverSizes, makeStyles, radius } from './theme';
+import { bindings, bookShadow, coverSizes, makeStyles, radius } from './theme';
 
 const SIZES = coverSizes;
 
@@ -63,7 +63,7 @@ export function BookCover({
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      // Android only casts a shadow from a view with a background.
+      // Before Android 9 a shadow is only cast from a view with a background.
       style={[
         shadow && styles.shadow,
         styles.shape,
@@ -136,7 +136,7 @@ function fitted(
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  shadow: { ...coverShadow },
+  shadow: bookShadow(colors),
   shape: {
     borderTopLeftRadius: radius.spine,
     borderBottomLeftRadius: radius.spine,

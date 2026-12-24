@@ -42,7 +42,7 @@ import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
 import { GoalPrompt } from '../GoalPrompt';
-import { makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, shelfBend, spacing } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
 import { useLookupConsent } from '../lookupConsent';
@@ -221,7 +221,7 @@ export function LogScreen({ route, navigation }: Props) {
     };
   }, [navigation]);
   useMissingCovers(shelfInFront);
-  // Log's own gems (0.12.0): the bell, with Shelf's number, then adding a book.
+  // Log's own gems (0.12.0): the bell, with Shelf's number, Search (1.2), then adding a book.
   const waiting = useTabBadges().Log?.gems?.notifications ?? 0;
   const dialScrollAt = useDialScrollAt();
   const mistAt = useMistScrollAt();
@@ -235,6 +235,7 @@ export function LogScreen({ route, navigation }: Props) {
       'Log',
       {
         notifications: () => navigation.navigate('Notifications'),
+        search: () => navigation.navigate('Search'),
         scan: scanBook,
         add: addBook,
       },
@@ -273,7 +274,7 @@ export function LogScreen({ route, navigation }: Props) {
 
   const isReading = book.status === 'reading';
   // The painting of a circle the middle book is read in, behind all of Reading now (0.11.0;
-  // sharp, placed and feathered since 0.11.1).
+  // sharp, placed since 0.11.1, crisp and cut along the bend since 1.2).
   const painting = isReading ? readingPainting(sharedWith) : null;
 
   /** Opens Log reading for a book, from its cover when it is on screen. */
@@ -352,7 +353,7 @@ export function LogScreen({ route, navigation }: Props) {
               <PaintingBackdrop
                 id={painting.id}
                 focus={painting.focus}
-                feather
+                foot={PAINTING_FOOT}
               />
             </Animated.View>
           ) : null}
@@ -541,6 +542,15 @@ export function LogScreen({ route, navigation }: Props) {
     </View>
   );
 }
+
+/**
+ * Where the bend's ends lie above the painting's foot: the painting ends with Reading now, whose
+ * last line is the bend's box, hanging `spacing.sm` past it, with the line 1 pt from its top.
+ */
+const PAINTING_FOOT = {
+  rise: shelfBend.height - spacing.sm - 1,
+  dip: shelfBend.dip,
+};
 
 const useStyles = makeStyles((colors, type) => ({
   typeIt: { alignSelf: 'center', paddingVertical: spacing.xs },

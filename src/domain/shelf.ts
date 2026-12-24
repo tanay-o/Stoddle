@@ -68,6 +68,11 @@ export function coverPose(
   };
 }
 
+/** The shelf's bend across `width`, as an SVG path: its ends at `y`, its middle `dip` lower. */
+export function bendPath(width: number, y: number, dip: number): string {
+  return `M0 ${y} Q ${width / 2} ${y + 2 * dip} ${width} ${y}`;
+}
+
 /** The cover in the middle of the shelf, from how far it has scrolled. */
 export function centredIndex(
   scrollX: number,

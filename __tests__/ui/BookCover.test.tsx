@@ -1,8 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
+import * as RN from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { BookCover } from '../../src/ui/BookCover';
+import { bookShadow, coverShadow, palettes } from '../../src/ui/theme';
+
+/** The shadow the cover on screen is drawn with. */
+function shadowOf() {
+  const cover = screen.toJSON() as unknown as { props: { style: unknown } };
+  return (RN.StyleSheet.flatten(cover.props.style as RN.ViewStyle) ?? {})
+    .boxShadow;
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+test.each(['light', 'dark'] as const)(
+  'a book wears its shadow in %s mode (1.2)',
+  async scheme => {
+    jest.spyOn(RN, 'useColorScheme').mockReturnValue(scheme);
+    await render(<BookCover binding="buckram" title="Dune" />);
+    expect(shadowOf()).toBe(palettes[scheme].bookShade);
+  },
+);
+
+test('a cover in flight has no shadow', async () => {
+  await render(<BookCover binding="buckram" title="Dune" shadow={false} />);
+  expect(shadowOf()).toBeUndefined();
+});
+
+test('Android before 9 cannot draw it, so it keeps the older shadow', () => {
+  const { light } = palettes;
+  expect(bookShadow(light, 'android', 27)).toBe(coverShadow);
+  expect(bookShadow(light, 'android', 28)).toEqual({
+    boxShadow: light.bookShade,
+  });
+  expect(bookShadow(light, 'ios', '17.0')).toEqual({
+    boxShadow: light.bookShade,
+  });
+});
 
 test('a cloth cover with no picture counts as drawn at once', async () => {
   const onLoad = jest.fn();

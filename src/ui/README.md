@@ -47,4 +47,4 @@ bottom of Messages, Circles and About, as `LICENSE-EXCEPTION` asks; keep it on e
 `circleBackgrounds.ts` (the paintings' pictures by number). `BookCover` takes `shadow={false}` for a
 cover that moves; `WheelPicker` is a sideways wheel of five slots, faded on the UI thread.
 
-0.11.1: `PaintingBackdrop.tsx` (a circle's painting placed on its focus; `feather` adds the paper wash and soft edges behind Reading now), `circleBackgrounds.backgroundSize`, `theme.painting`.
+0.11.1: `PaintingBackdrop.tsx` (a circle's painting placed on its focus; `foot` adds the paper wash behind Reading now and cuts the painting along the shelf's bend, 1.2), `circleBackgrounds.backgroundSize`, `theme.painting`.
