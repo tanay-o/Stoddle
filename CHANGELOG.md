@@ -41,6 +41,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Pages that come back with a book**: both phones say how many are still on their way, also once the book is back, so you don't part too soon.
 - **Show the page I'm on**: a switch on a borrowed book, on at first. Off, your friend no longer sees how far you are.
 - **Lending a book** always lists the pages, quotes and words you can send with it, also when the book has none yet.
+- **Setting up Stoddle asks two more things**: whether it may look books up online, and whether people nearby see your name, emoji and colour (on at first). If you already use Stoddle, nothing changes.
 - **What came back**: after you tap I have it back, you see what your friend left in the book and tick what to keep. Nothing goes in the book until you say so, and what you untick is deleted from your phone. Your friend keeps theirs.
 - **Borrowed, a new shelf** just above Lent: the books friends have lent you, and who each is from. They stay on Reading now too.
 - **A borrowed book is your friend's own copy in 3D**, with their tabs and pages, and says whose it is. Its cover can't be changed.

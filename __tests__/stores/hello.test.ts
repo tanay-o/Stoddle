@@ -111,7 +111,9 @@ test('on: a fresh hello names them in People; a stale one is ignored; off forget
   await useHello.getState().setVisible(true);
   expect(await takeHello(incoming('off1bo', hello('Bo')))).toBe(true);
   expect(
-    await takeHello(incoming('off1old', hello('Old', Date.now() - 2 * 3_600_000))),
+    await takeHello(
+      incoming('off1old', hello('Old', Date.now() - 2 * 3_600_000)),
+    ),
   ).toBe(true);
   const names = () =>
     usePeople.getState().people.map(p => [p.address, p.nearbyName]);
@@ -139,7 +141,10 @@ test('Reset this phone switches Visible nearby off in memory too', async () => {
   await useHello.getState().setVisible(true);
   expect(useHello.getState().visible).toBe(true);
   await useIdentity.getState().reset();
-  expect(useHello.getState()).toMatchObject({ visible: false, profileId: null });
+  expect(useHello.getState()).toMatchObject({
+    visible: false,
+    profileId: null,
+  });
 });
 
 test('a hello that didn’t go is tried again at once, not in ten minutes', async () => {
@@ -180,4 +185,27 @@ test('no answer to a blocked phone or a friend', async () => {
   for (const who of ['off1bad', 'off1fr'])
     await takeHello(incoming(who, hello('X')));
   expect(sent).toEqual([]);
+});
+
+test('switched on in setup, before there is a profile: whoever is in range hears it once setup ends', async () => {
+  await useIdentity.getState().reset();
+  attachHello();
+  // As at launch: what was saved is read long before setup gets to the switch.
+  await useHello.getState().load();
+  await useHello.getState().setVisible(true);
+  useNearby.setState({ present: ['off1bo'] });
+  await sayHello('off1bo');
+  expect(sent).toEqual([]);
+  await useIdentity.getState().completeOnboarding(emptyDraft('Tara'));
+  await new Promise<void>(resolve => {
+    setImmediate(() => resolve());
+  });
+  expect(
+    sent.map(({ peer, body }) => [peer, decodeHello(body, Date.now())?.name]),
+  ).toEqual([['off1bo', 'Tara']]);
+});
+
+test('a phone set up before 1.2, with nothing saved, stays off', async () => {
+  await useHello.getState().load();
+  expect(useHello.getState().visible).toBe(false);
 });

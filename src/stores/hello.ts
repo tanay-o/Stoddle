@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Visible nearby (0.12.0, off by default; see `domain/hello.ts`). While it is on, each phone that
+ * Visible nearby (0.12.0; see `domain/hello.ts`). Off until setup's switch or Settings says on, so a
+ * phone set up before 1.2 stays as it was. While it is on, each phone that
  * comes into range and doesn't know you yet (no friendship, no shared circle, not blocked) gets
  * one hello every ten minutes at most, and one in answer to theirs (1.2): the chosen profile's name,
  * emoji and colour. Hellos from
@@ -196,6 +197,10 @@ export function attachHello(): void {
   useIdentity.subscribe((state, previous) => {
     if (state.phase === 'onboarding' && previous.phase !== 'onboarding')
       useHello.getState().forget();
+    // Setup starts looking before there is a profile to show: greet whoever is here now.
+    if (state.phase === 'ready' && previous.phase === 'onboarding')
+      for (const address of useNearby.getState().present)
+        sayHello(address).catch(warn);
   });
 }
 

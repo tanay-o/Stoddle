@@ -8,6 +8,7 @@ import { duration } from '../../ui/motion';
 import { DoneScreen } from './DoneScreen';
 import { GenresScreen } from './GenresScreen';
 import { InterestsScreen } from './InterestsScreen';
+import { InternetScreen } from './InternetScreen';
 import { LookScreen } from './LookScreen';
 import { NameScreen } from './NameScreen';
 import { PermissionsScreen } from './PermissionsScreen';
@@ -23,12 +24,14 @@ export type OnboardingParams = {
   Restore: undefined;
   Name: undefined;
   Look: undefined;
-  /** restored: came from Restore, so it goes straight on to Permissions. */
+  /** restored: came from Restore, so it goes straight on to Internet. */
   Theme: { restored?: boolean } | undefined;
   Genres: undefined;
   ReadStyle: undefined;
   Interests: undefined;
   Share: undefined;
+  /** May Stoddle look books up online (1.2). */
+  Internet: undefined;
   Permissions: undefined;
   Done: undefined;
 };
@@ -54,6 +57,7 @@ export function OnboardingNavigator() {
       <Stack.Screen name="ReadStyle" component={ReadStyleScreen} />
       <Stack.Screen name="Interests" component={InterestsScreen} />
       <Stack.Screen name="Share" component={ShareScreen} />
+      <Stack.Screen name="Internet" component={InternetScreen} />
       <Stack.Screen name="Permissions" component={PermissionsScreen} />
       <Stack.Screen
         name="Done"

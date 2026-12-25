@@ -50,7 +50,7 @@ export function ShareScreen({ navigation }: Props) {
       title="Who sees what."
       hint="You can change this in Me."
       onBack={() => navigation.goBack()}
-      onNext={() => navigation.navigate('Permissions')}
+      onNext={() => navigation.navigate('Internet')}
     >
       <ShareCardView card={shareCard(profile, [])} seed={draft.handle} />
       {fields.length > 0 && (
