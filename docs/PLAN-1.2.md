@@ -309,6 +309,8 @@ Covers and the book view
 - [ ] **Holding a 3D book opens its settings:** "basically the edit book thing".
   - Open: the small Edit menu, or the Edit book page? On Shelf, in the book view, or both? What does holding a book that isn't 3D do?
 - [ ] **Your copy's Edit also has the book's condition in it,** beside the photos of its front, spine and back.
+- [ ] **The colour of the pages can be chosen,** also in Your copy's Edit, and shows on the 3D book.
+  - Open: which colours (white, cream, aged, and sprayed edges in bright ones)? Is it only the edges of the closed book, or the paper inside too? Does it go along when the book is lent?
 
 Stoddle picks
 - [ ] **No "Open the book"** on them (`BookScreen.tsx`).
