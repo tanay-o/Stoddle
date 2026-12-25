@@ -34,6 +34,7 @@ function toPage(row: Row): OwnPage {
             loanId: String(row.left_loan),
           },
         }),
+    ...(Number(row.draft) === 1 ? { draft: true as const } : {}),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
   };
@@ -116,8 +117,8 @@ export async function putPage(db: Db, page: OwnPage): Promise<void> {
   await db.execute(
     `INSERT OR REPLACE INTO book_pages
        (id, book_id, page, kind, text, marks, stuck, drawing, photo, created_at, updated_at,
-        left_by, left_loan)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        left_by, left_loan, draft)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       page.id,
       page.bookId,
@@ -132,6 +133,7 @@ export async function putPage(db: Db, page: OwnPage): Promise<void> {
       page.updatedAt,
       page.leftBy?.name ?? null,
       page.leftBy?.loanId ?? null,
+      page.draft ? 1 : 0,
     ],
   );
 }
@@ -157,6 +159,11 @@ export async function changePage(
       id,
     ],
   );
+}
+
+/** The page is put in the book: no longer a draft. */
+export async function finishPage(db: Db, id: string): Promise<void> {
+  await db.execute('UPDATE book_pages SET draft = 0 WHERE id = ?', [id]);
 }
 
 export async function deletePage(db: Db, id: string): Promise<void> {

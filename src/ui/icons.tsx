@@ -133,6 +133,16 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
+/** A note with its corner turned up: things to stick on a page. */
+export function NoteIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5 4h14v10l-5 6H5z" />
+      <Path d="M19 14h-5v6" />
+    </Icon>
+  );
+}
+
 export function UndoIcon(props: IconProps) {
   return (
     <Icon {...props}>

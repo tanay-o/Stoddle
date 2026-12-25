@@ -188,7 +188,7 @@ export const ownPage = (own: OwnPage): CopyPage => ({
     ? 'A page you scanned'
     : 'Your page',
   ...(own.leftBy ? { locked: true } : {}),
-  sub: `Page ${own.page}`,
+  sub: own.draft ? `Page ${own.page}. Only on this phone` : `Page ${own.page}`,
   heading: null,
   text: own.text,
   word: null,

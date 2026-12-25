@@ -72,7 +72,7 @@ import {
 } from '../../ui/bookPages';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
-import { ChevronRightIcon, PlusIcon } from '../../ui/icons';
+import { CheckIcon, ChevronRightIcon, PlusIcon } from '../../ui/icons';
 import { ease, motionTiming } from '../../ui/motion';
 import {
   coverShadow,
@@ -385,6 +385,19 @@ export function InsideCopy({
       afterClose: true,
     });
   }
+  function finishPage(draft: OwnPage) {
+    useBookPages
+      .getState()
+      .finish(draft)
+      .then(() => {
+        haptics.logged();
+        AccessibilityInfo.announceForAccessibility('In the book');
+      })
+      .catch(error => {
+        console.warn('[bookPages]', error);
+        setNote("That didn't save. Try again.");
+      });
+  }
   function removePage(gone: OwnPage) {
     useBookPages
       .getState()
@@ -611,9 +624,19 @@ export function InsideCopy({
           />
         ) : own && !page.locked ? (
           <>
+            {own.draft ? (
+              <Button
+                title="Put in the book"
+                compact
+                maxScale={MOST_TEXT}
+                icon={<CheckIcon color={colors.onAccent} size={16} />}
+                onPress={() => finishPage(own)}
+              />
+            ) : null}
             <Button
               title="Edit page"
               compact
+              variant={own.draft ? 'plain' : 'primary'}
               maxScale={MOST_TEXT}
               onPress={() => {
                 haptics.choose();
@@ -661,7 +684,9 @@ export function InsideCopy({
         <View
           style={styles.which}
           accessible
-          accessibilityLabel={`${page.who}, ${page.sub}. ${page.spoken}`}
+          accessibilityLabel={`${own?.draft ? 'Draft. ' : ''}${page.who}, ${
+            page.sub
+          }. ${page.spoken}`}
         >
           <Text
             maxFontSizeMultiplier={MOST_TEXT}
@@ -669,6 +694,7 @@ export function InsideCopy({
             numberOfLines={2}
           >
             {page.who}
+            {own?.draft ? <Text style={styles.draft}>{'  Draft'}</Text> : null}
           </Text>
           <Text
             maxFontSizeMultiplier={MOST_TEXT}
@@ -709,7 +735,7 @@ export function InsideCopy({
               seed,
               photoPage.current
                 ? { page: value, kind: 'photo', photo: photoPage.current }
-                : { page: value, kind: 'written' },
+                : { page: value, kind: 'written', draft: true },
             );
           show(added);
           setNumbering(false);
@@ -799,8 +825,11 @@ const useStyles = makeStyles((colors, type) => ({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    // Three buttons for a draft, which a small phone hasn't the width for.
+    flexWrap: 'wrap-reverse',
     gap: spacing.sm,
   },
+  draft: { ...type.footnote, color: colors.gilt },
   sub: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   turn: {
     width: sizes.minTap,

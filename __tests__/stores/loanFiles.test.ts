@@ -425,6 +425,30 @@ async function sayYes(id: string, notPages: number[] = [], not: string[] = []) {
   return shown;
 }
 
+test('a draft is never lent, nor given back', async () => {
+  await meet();
+  const [draft] = await addPages(tanvi, page(12, { draft: true }));
+  const id = await lend({ pages: [draft!] });
+  await ana.act().accept(id);
+  await settle();
+  expect((await inside(id)).pages).toEqual([]);
+  const [hers] = await addPages(ana, page(90, { draft: true }));
+  await ana.db.execute(
+    "INSERT INTO book_quotes (id, book_id, text, created_at, draft) VALUES ('q', ?, 'Half', 1, 1)",
+    [ana.loan().bookId],
+  );
+  await ana
+    .act()
+    .giveBack(
+      id,
+      { ...NO_PICK, quotes: true },
+      { pages: [hers!], pass: { later: false, name: false } },
+    );
+  await settle();
+  expect(waiting(ana)).toBe(0);
+  expect(tanvi.act().loans.find(l => l.id === id)!.extras).toEqual({});
+});
+
 test('what is unticked goes from the owner’s phone, and a late page asks again', async () => {
   await meet();
   const id = await lend();

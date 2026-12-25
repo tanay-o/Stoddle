@@ -611,6 +611,7 @@ function readQuote(v: unknown): BookQuote {
     text: str(o.text, MAX_LONG),
     page: numOrNull(o.page),
     createdAt: num(o.createdAt),
+    ...(o.draft === true ? { draft: true } : {}),
   };
 }
 
@@ -645,6 +646,7 @@ function readPage(v: unknown): OwnPage {
     ...(isObj(o.leftBy)
       ? { leftBy: { name: str(o.leftBy.name), loanId: str(o.leftBy.loanId) } }
       : {}),
+    ...(o.draft === true ? { draft: true } : {}),
     createdAt: num(o.createdAt),
     updatedAt: num(o.updatedAt),
   };

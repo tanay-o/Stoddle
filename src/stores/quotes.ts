@@ -11,6 +11,8 @@ import { services } from './services';
 
 interface QuotesState {
   quotes: BookQuote[];
+  /** Those still being typed (1.2): kept apart, so nothing else lists, lends or shares one. */
+  drafts: BookQuote[];
   loaded: boolean;
   load(): Promise<void>;
   /** Adds a quote to a book, or says what's wrong with it. */
@@ -25,17 +27,30 @@ interface QuotesState {
     totalPages: number,
   ): Promise<QuoteError | null>;
   remove(id: string): Promise<void>;
+  /** Keeps what is typed of a draft, a new one without `id`. One left empty goes. */
+  keepDraft(
+    bookId: string,
+    id: string | null,
+    input: QuoteInput,
+  ): Promise<string | null>;
+  /** A draft becomes a quote, or says what's wrong with it. */
+  finish(id: string, totalPages: number): Promise<QuoteError | null>;
   /** Puts back a quote just removed (Undo). */
   restore(quote: BookQuote): Promise<void>;
 }
 
 export const useQuotes = create<QuotesState>()((set, get) => ({
   quotes: [],
+  drafts: [],
   loaded: false,
 
   async load() {
-    const quotes = await listQuotes(await services().db);
-    set({ quotes, loaded: true });
+    const all = await listQuotes(await services().db);
+    set({
+      quotes: all.filter(q => !q.draft),
+      drafts: all.filter(q => q.draft),
+      loaded: true,
+    });
   },
 
   async add(bookId, input, totalPages) {
@@ -66,7 +81,46 @@ export const useQuotes = create<QuotesState>()((set, get) => ({
 
   async remove(id) {
     await deleteQuote(await services().db, id);
-    set({ quotes: get().quotes.filter(q => q.id !== id) });
+    set({
+      quotes: get().quotes.filter(q => q.id !== id),
+      drafts: get().drafts.filter(q => q.id !== id),
+    });
+  },
+
+  async keepDraft(bookId, id, { text, page }) {
+    const others = get().drafts.filter(q => q.id !== id);
+    if (text.trim() === '') {
+      if (id) await get().remove(id);
+      return null;
+    }
+    const now = Date.now();
+    const draft: BookQuote = {
+      id: id ?? ulid(now, Math.random),
+      bookId,
+      // As typed: it is tidied and checked once it is finished.
+      text,
+      page,
+      createdAt: get().drafts.find(q => q.id === id)?.createdAt ?? now,
+      draft: true,
+    };
+    await saveQuote(await services().db, draft);
+    set({ drafts: sortQuotes([...others, draft]) });
+    return draft.id;
+  },
+
+  async finish(id, totalPages) {
+    const kept = get().drafts.find(q => q.id === id);
+    if (!kept) return null;
+    const cleaned = cleanQuote(kept, totalPages);
+    if (!cleaned.ok) return cleaned.error;
+    const { bookId, createdAt } = kept;
+    const quote: BookQuote = { id, bookId, ...cleaned.quote, createdAt };
+    await saveQuote(await services().db, quote);
+    set({
+      quotes: sortQuotes([...get().quotes, quote]),
+      drafts: get().drafts.filter(q => q.id !== id),
+    });
+    return null;
   },
 
   async restore(quote) {
@@ -76,8 +130,13 @@ export const useQuotes = create<QuotesState>()((set, get) => ({
 }));
 
 /** A book's own quotes, newest first, loading them the first time. */
-export function useBookQuotes(bookId: string): BookQuote[] {
-  const quotes = useQuotes(state => state.quotes);
+export const useBookQuotes = (bookId: string) => useOfBook(bookId, 'quotes');
+
+/** Those of a book still being typed, newest first. */
+export const useDraftQuotes = (bookId: string) => useOfBook(bookId, 'drafts');
+
+function useOfBook(bookId: string, which: 'quotes' | 'drafts'): BookQuote[] {
+  const quotes = useQuotes(state => state[which]);
   const loaded = useQuotes(state => state.loaded);
   useEffect(() => {
     if (!loaded)

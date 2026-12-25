@@ -15,6 +15,8 @@ import {
 } from '../../src/data/library';
 import { getCopy, putCopy } from '../../src/data/bookCopies';
 import { addToList, createList } from '../../src/data/lists';
+import { putFile } from '../../src/data/loanFiles';
+import { upsertLoan } from '../../src/data/loans';
 import {
   activeProfileId,
   circleProfile,
@@ -30,6 +32,7 @@ import {
   restoreIsEmpty,
   toAppExport,
 } from '../../src/domain/exportData';
+import { fileNameOf, lentPage } from '../../src/domain/loanFiles';
 import type { LibraryBook } from '../../src/domain/library';
 import type { ReaderProfile } from '../../src/domain/profiles';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
@@ -250,6 +253,82 @@ test('a restore fills in your copy without losing the note already there', async
   expect(restoreIsEmpty(planRestore(await readPhoneState(to), read.data))).toBe(
     true,
   );
+});
+
+test('drafts stay drafts, and a page that waits for a yes is not lost', async () => {
+  const from = await migratedMemoryDb();
+  await insertBook(from, book);
+  const page = {
+    id: 'half',
+    bookId: 'b1',
+    page: 12,
+    kind: 'written' as const,
+    text: 'Half',
+    marks: [],
+    stuck: [],
+    drawing: [],
+    photo: null,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  await putPage(from, { ...page, draft: true });
+  await saveQuote(from, {
+    id: 'q1',
+    bookId: 'b1',
+    text: 'She is ',
+    page: null,
+    createdAt: 1,
+    draft: true,
+  });
+  await upsertLoan(from, {
+    id: 'L1',
+    bookId: 'b1',
+    role: 'lender',
+    peer: { address: 'off1ana', name: 'Ana', emoji: '', colour: '' },
+    profileId: 'p1',
+    edition: {
+      isbn: '9780441172719',
+      title: book.title,
+      author: book.author,
+      totalPages: 604,
+      published: null,
+      publisher: null,
+      coverId: null,
+    },
+    state: 'returned',
+    returnBy: null,
+    progress: null,
+    progressAt: null,
+    extras: null,
+    coverFileId: null,
+    restored: false,
+    createdAt: 1,
+    closedAt: 5,
+  });
+  await putFile(from, {
+    loanId: 'L1',
+    name: fileNameOf('L1', 'left', 'p9'),
+    way: 'in',
+    kind: 'left',
+    label: '',
+    place: 5,
+    body: JSON.stringify(
+      lentPage({ ...page, id: 'p9', page: 88, text: 'Hers' }),
+    ),
+    done: false,
+  });
+  const read = readAppExport(
+    JSON.stringify(toAppExport(await gatherExport(from, []), 100, '1.2.0')),
+  );
+  if (!read.ok) throw new Error(read.error);
+  const to = await migratedMemoryDb();
+  await applyRestore(to, planRestore(await readPhoneState(to), read.data));
+  const after = await gatherExport(to, []);
+  expect(after.pages.map(p => [p.page, p.draft, p.leftBy?.name])).toEqual([
+    [12, true, undefined],
+    [88, undefined, 'Ana'],
+  ]);
+  expect(after.quotes).toMatchObject([{ id: 'q1', draft: true }]);
 });
 
 test('an older export wearing an unlocked cover gives the copy its own one', async () => {

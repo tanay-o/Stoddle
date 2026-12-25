@@ -190,7 +190,9 @@ export async function packLoan(
   }
 
   const pages = await pagesOfBook(db, loan.bookId);
-  const chosen = pages.filter(p => !p.leftBy && pick.pages.includes(p.id));
+  const chosen = pages.filter(
+    p => !p.leftBy && !p.draft && pick.pages.includes(p.id),
+  );
   let room = MOST_PAGES;
   for (const page of chosen.slice(0, room)) {
     room -= 1;
@@ -227,7 +229,7 @@ export async function packLoan(
 export async function packLeft(loan: Loan, pageIds: string[]): Promise<number> {
   const db = await services().db;
   const pages = (await pagesOfBook(db, loan.bookId))
-    .filter(p => !p.leftBy && pageIds.includes(p.id))
+    .filter(p => !p.leftBy && !p.draft && pageIds.includes(p.id))
     .slice(0, MOST_PAGES);
   // Only what is ticked now: the app may have been closed halfway through giving back before.
   await dropFiles(db, loan.id, 'out');

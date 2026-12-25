@@ -41,6 +41,8 @@ export interface OwnPage {
   photo: string | null;
   /** The friend who left it when they gave the book back (1.2); it can't be edited. */
   leftBy?: { name: string; loanId: string };
+  /** Still being written (1.2): it is never lent or given back until it is put in the book. */
+  draft?: true;
   createdAt: number;
   updatedAt: number;
 }

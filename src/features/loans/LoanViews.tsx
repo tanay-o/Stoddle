@@ -84,7 +84,7 @@ export function LoanCard({
   const has = useHas(loan.bookId);
   const allPages = useOwnPages(loan.bookId);
   const pages = useMemo(
-    () => (loan.peerFiles ? allPages.filter(p => !p.leftBy) : []),
+    () => (loan.peerFiles ? allPages.filter(p => !p.leftBy && !p.draft) : []),
     [allPages, loan.peerFiles],
   );
   const files = useLoanFiles(s => s.files[loan.id]);

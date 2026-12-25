@@ -65,6 +65,7 @@ const stuck: Stuck[] = [
 const onChange = jest.fn();
 const onAction = jest.fn();
 const onDone = jest.fn();
+const onPutIn = jest.fn();
 const listen = jest.spyOn(BackHandler, 'addEventListener');
 
 beforeEach(async () => {
@@ -97,6 +98,7 @@ beforeEach(async () => {
           onDraw={onDraw}
           onChange={onChange}
           onAction={onAction}
+          onPutIn={onPutIn}
           onDone={onDone}
         />
       </GestureHandlerRootView>
@@ -269,4 +271,19 @@ test('each tool keeps its own colour, and the eraser has none', async () => {
   expect(screen.queryByRole('radio', { name: 'Yellow' })).toBeNull();
   await pressRole('radio', 'Pen');
   expect(screen.getByRole('radio', { name: 'Red' })).toBeChecked();
+});
+
+test('a draft can be put in the book from its page, unless it is being drawn on', async () => {
+  const putIn = () => screen.queryByRole('button', { name: 'Put in the book' });
+  expect(
+    screen.getByText('Until then it stays a draft, only on this phone.'),
+  ).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(putIn()!);
+  });
+  expect(onPutIn).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    fireEvent.press(screen.getByRole('tab', { name: 'Draw' }));
+  });
+  expect(putIn()).toBeNull();
 });

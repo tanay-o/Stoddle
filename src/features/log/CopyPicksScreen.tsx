@@ -5,21 +5,24 @@
  * takes its tick away.
  */
 import React, { useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { inQuotes } from '../../domain/quotes';
 import { pickKey } from '../../domain/bookPicks';
 import { leftKey } from '../../domain/loans';
 import { useBookPicks, usePickables } from '../../stores/bookPicks';
+import { useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
 import { useDialInset } from '../../ui/dialInset';
 import { Group } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
+import { PlusIcon } from '../../ui/icons';
 import { useMistScroll } from '../../ui/mistScroll';
-import { makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
 import { TickRow } from '../../ui/TickRow';
 import { CopyBar } from './CopyBar';
+import { DraftQuotes } from './DraftQuotes';
 import type { LogParams } from './LogNavigator';
 
 type Props = NativeStackScreenProps<LogParams, 'CopyPicks'>;
@@ -34,6 +37,11 @@ export function CopyPicksScreen({ navigation, route }: Props) {
   const mistScroll = useMistScroll();
   const all = usePickables(id);
   const loans = useLoans(state => state.loans);
+  const colors = useColors();
+  const totalPages = useLibrary(
+    state => state.books.find(b => b.id === id)?.totalPages ?? 0,
+  );
+  const [adding, setAdding] = useState(false);
   const [failed, setFailed] = useState(false);
   const list = all[what];
   const ticked = useMemo(() => new Set(all.picked.map(pickKey)), [all]);
@@ -87,7 +95,21 @@ export function CopyPicksScreen({ navigation, route }: Props) {
       <CopyBar
         title={what === 'quotes' ? 'Quotes' : 'Words'}
         onBack={() => navigation.goBack()}
-      />
+      >
+        {what === 'quotes' ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a quote"
+            onPress={() => {
+              haptics.choose();
+              setAdding(true);
+            }}
+            style={styles.add}
+          >
+            <PlusIcon color={colors.buckram} size={sizes.rowIcon} />
+          </Pressable>
+        ) : null}
+      </CopyBar>
       <ScrollView
         {...mistScroll}
         style={styles.flex}
@@ -102,6 +124,14 @@ export function CopyPicksScreen({ navigation, route }: Props) {
               : 'No words yet. The ones you keep as you read show here.'
             : `Tick the ${what} that go in your copy as pages. The others stay in your list.`}
         </Text>
+        {what === 'quotes' ? (
+          <DraftQuotes
+            bookId={id}
+            totalPages={totalPages}
+            adding={adding}
+            onClose={() => setAdding(false)}
+          />
+        ) : null}
         {list.length > 0 ? (
           <Group>
             {list.map(one => (
@@ -141,5 +171,11 @@ const useStyles = makeStyles((colors, type) => ({
   page: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.lg },
+  add: {
+    width: sizes.minTap,
+    height: sizes.minTap,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   why: { ...type.subhead, color: colors.faded, textAlign: 'center' },
 }));

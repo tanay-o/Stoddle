@@ -41,6 +41,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Pages that come back with a book**: both phones say how many are still on their way, also once the book is back, so you don't part too soon.
 - **Show the page I'm on**: a switch on a borrowed book, on at first. Off, your friend no longer sees how far you are.
 - **Lending a book** always lists the pages, quotes and words you can send with it, also when the book has none yet.
+- **Finish a page when you're ready**: a page you write is a draft until you tap Put in the book. So is a quote you type in your copy's Quotes. You can leave either halfway. Drafts are never lent or shared.
 - **Brighter profile pictures**: Sunflower, Sky, Peach, Pink, Lilac, Leaf, Aqua and Lime. Yours changes to its new shade by itself. A friend still on 1.1 sees the old one.
 - **Setting up Stoddle asks two more things**: whether it may look books up online, and whether people nearby see your name, emoji and colour (on at first). If you already use Stoddle, nothing changes.
 - **What came back**: after you tap I have it back, you see what your friend left in the book and tick what to keep. Nothing goes in the book until you say so, and what you untick is deleted from your phone. Your friend keeps theirs.

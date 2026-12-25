@@ -164,6 +164,12 @@ export const DEMO_QUOTES: readonly { text: string; page: number | null }[] = [
   },
 ];
 
+/** A quote still being typed, for the Drafts over the copy's quotes. */
+export const DEMO_DRAFT_QUOTE = {
+  text: 'She is tolerable, but not handsome',
+  page: null,
+};
+
 export const DEMO_WORDS: readonly {
   word: string;
   meaning: string;
@@ -207,6 +213,7 @@ export interface DemoPage {
   marks: TextMark[];
   stuck: Stuck[];
   drawing: Stroke[];
+  draft?: true;
 }
 
 /** A train and the stop it missed, under the words of the demo's written page. */
@@ -253,6 +260,16 @@ const DOODLE: Stroke[] = [
 /** A page of each kind, with every highlighter and everything that can be stuck on. */
 export function demoPages(): DemoPage[] {
   return [
+    {
+      // Still being written, so it shows Put in the book.
+      draft: true,
+      page: 171,
+      kind: 'written',
+      text: 'Ask Jonah what he made of the letter.',
+      marks: [],
+      stuck: [],
+      drawing: [],
+    },
     {
       drawing: [],
       page: 5,
@@ -898,12 +915,12 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'Inside it',
         subtitle:
-          'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own.',
+          'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own. Page 171 is a draft: put it in the book when it is done.',
       },
       {
         title: 'Your copy',
         subtitle:
-          'Tap the 3D book. Tap Quotes or Words to pick which are pages in it, and Edit for its photos.',
+          'Tap the 3D book. Tap Quotes or Words to pick which are pages in it, or to finish a draft quote, and Edit for its photos.',
       },
       {
         title: 'The same book twice',

@@ -269,7 +269,7 @@ function useSendWith(bookId: string) {
   const { quotes, words } = usePickables(bookId);
   const [refs, setRefs] = useState(NO_REFS);
   const [earlier, setEarlier] = useState(false);
-  const own = useMemo(() => all.filter(p => !p.leftBy), [all]);
+  const own = useMemo(() => all.filter(p => !p.leftBy && !p.draft), [all]);
   const readers = useMemo(() => passedOn(loans, bookId), [loans, bookId]);
   const hasEarlier = readers.some(
     l =>

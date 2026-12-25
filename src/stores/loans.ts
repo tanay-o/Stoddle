@@ -209,7 +209,9 @@ async function extrasFor(
   if (pick.rating && book?.rating != null) out.rating = book.rating;
   if (pick.review && book?.review) out.review = clip(book.review);
   if (pick.quotes) {
-    const own = (await listQuotes(await db())).filter(q => q.bookId === bookId);
+    const own = (await listQuotes(await db())).filter(
+      q => q.bookId === bookId && !q.draft,
+    );
     const quotes = [
       ...own.map(q => ({ text: clip(q.text), page: q.page })),
       ...notes

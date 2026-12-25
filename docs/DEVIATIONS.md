@@ -905,3 +905,10 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 
 - **Profile pictures no longer use the cloth bindings' colours.** They have eight light ones (`pictureColours` in `src/ui/theme.ts`), from the brand's yellow and the stationery, with dark initials. Circles, covers, buttons and the accent keep theirs.
 - **The saved and sent names stay** (`ochre` is Sunflower, `buckram` is Sky, and so on), so nobody chooses again and 1.1 understands them. A phone on 1.1 shows its old shade.
+
+### Finish a page (user-approved pictures 2026-12-25)
+
+- **A blank page, and a quote typed in the copy's Quotes, is a draft until its tick, Put in the book.** It is saved as it is typed, stays on the phone, and can't be ticked for lending or giving back. An export keeps it as a draft.
+- A scanned page, a photo of a page and a quote kept from a scan or a session are finished as they are added. Pages and quotes from before 1.2 count as finished, and editing a finished one doesn't make it a draft again.
+- **Quotes in the copy has a +**, to type one there. Putting it in the book also makes it a page.
+- The page editor's button for stationery is a note, not a plus. A draft keeps its Delete button, which the pictures didn't show.

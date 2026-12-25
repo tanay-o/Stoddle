@@ -38,3 +38,4 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 038 | `books.borrowed`, `books.lent_cover`: a friend's copy is a book of its own, in its owner's cover (1.2) |
 | 039 | `loans.page_hidden`: the borrower keeps the page they're on to themselves (1.2) |
 | 040 | `loans.pages_back`: how many pages come back with the book (1.2) |
+| 041 | `book_pages.draft`, `book_quotes.draft`: a page or a quote still being written (1.2) |

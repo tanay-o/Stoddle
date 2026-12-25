@@ -86,6 +86,18 @@ export function OwnPageEditor({
       setNote("That didn't save. Try again.");
     }
   }
+  async function putIn() {
+    save();
+    try {
+      await useBookPages.getState().finish(page);
+      haptics.logged();
+      AccessibilityInfo.announceForAccessibility('In the book');
+      onDone();
+    } catch (error) {
+      console.warn('[bookPages]', error);
+      setNote("That didn't save. Try again.");
+    }
+  }
   const stick = (stuck: Stuck[]) => change({ stuck });
 
   return (
@@ -105,6 +117,13 @@ export function OwnPageEditor({
         onAction={(id, words) => {
           keep(id, words).catch(() => {});
         }}
+        onPutIn={
+          page.draft
+            ? () => {
+                putIn().catch(() => {});
+              }
+            : undefined
+        }
         onDone={() => {
           save();
           onDone();
