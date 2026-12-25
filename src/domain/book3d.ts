@@ -573,14 +573,36 @@ export function facing(
 }
 
 /**
+ * The points these triangles use, each once, and the triangles by their places in that list. Handing
+ * a point to the drawing costs more than working it out, and half of a book faces away.
+ */
+export function onlySeen(index: number[]): { used: number[]; index: number[] } {
+  'worklet';
+  const used: number[] = [];
+  const places: number[] = [];
+  const again: number[] = [];
+  for (const k of index) {
+    let place = places[k];
+    if (place === undefined) {
+      place = used.length;
+      places[k] = place;
+      used.push(k);
+    }
+    again.push(place);
+  }
+  return { used, index: again };
+}
+
+/**
  * How lit each point is, 0 to 1: a warm lamp up and to the left, and plenty of light all round.
- * `outer` is the side that is seen, as in `facing`.
+ * `outer` is the side that is seen, as in `facing`. With `only`, just those points, in that order.
  */
 export function shade(
   points: number[],
   grid: Grid,
   pose: BookPose,
   outer = true,
+  only: readonly number[] | null = null,
 ): number[] {
   'worklet';
   const side = outer ? 1 : -1;
@@ -590,30 +612,33 @@ export function shade(
   const st = Math.sin(pose.tilt * RAD);
   const down = grid.rows + 1;
   const light: number[] = [];
-  for (let i = 0; i <= grid.cols; i++)
-    for (let j = 0; j <= grid.rows; j++) {
-      const l = (Math.max(0, i - 1) * down + j) * 3;
-      const r = (Math.min(grid.cols, i + 1) * down + j) * 3;
-      const t = (i * down + Math.max(0, j - 1)) * 3;
-      const b = (i * down + Math.min(grid.rows, j + 1)) * 3;
-      const ux = points[r] - points[l];
-      const uy = points[r + 1] - points[l + 1];
-      const uz = points[r + 2] - points[l + 2];
-      const vx = points[b] - points[t];
-      const vy = points[b + 1] - points[t + 1];
-      const vz = points[b + 2] - points[t + 2];
-      const nx = uy * vz - uz * vy;
-      const ny = uz * vx - ux * vz;
-      const nz = ux * vy - uy * vx;
-      const x = nx * ca + nz * sa;
-      const back = nz * ca - nx * sa;
-      const y = ny * ct + back * st;
-      const z = back * ct - ny * st;
-      const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-      // The lamp's direction is (-0.5, -0.8, 1), 1.375 long.
-      const toLamp = (side * (-0.5 * x - 0.8 * y + z)) / (1.375 * size);
-      light.push(Math.min(1, 0.7 + 0.42 * Math.max(0, toLamp)));
-    }
+  const count = only ? only.length : (grid.cols + 1) * down;
+  for (let n = 0; n < count; n++) {
+    const k = only ? only[n] : n;
+    const j = k % down;
+    const i = (k - j) / down;
+    const l = (Math.max(0, i - 1) * down + j) * 3;
+    const r = (Math.min(grid.cols, i + 1) * down + j) * 3;
+    const t = (i * down + Math.max(0, j - 1)) * 3;
+    const b = (i * down + Math.min(grid.rows, j + 1)) * 3;
+    const ux = points[r] - points[l];
+    const uy = points[r + 1] - points[l + 1];
+    const uz = points[r + 2] - points[l + 2];
+    const vx = points[b] - points[t];
+    const vy = points[b + 1] - points[t + 1];
+    const vz = points[b + 2] - points[t + 2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const x = nx * ca + nz * sa;
+    const back = nz * ca - nx * sa;
+    const y = ny * ct + back * st;
+    const z = back * ct - ny * st;
+    const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    // The lamp's direction is (-0.5, -0.8, 1), 1.375 long.
+    const toLamp = (side * (-0.5 * x - 0.8 * y + z)) / (1.375 * size);
+    light.push(Math.min(1, 0.7 + 0.42 * Math.max(0, toLamp)));
+  }
   return light;
 }
 

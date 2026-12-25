@@ -14,6 +14,7 @@ import {
   facePoints,
   facing,
   leafPoints,
+  onlySeen,
   restack,
   project,
   shade,
@@ -423,4 +424,23 @@ describe('what is worked out once for several pages is what each would get', () 
       facePoints(dune, front, 60),
     );
   });
+});
+
+test('only the points that are seen are drawn, in the same triangles with the same light', () => {
+  const pose = { turn: BOOK.rest, tilt: 6, scale: 1, x: 200, y: 400 };
+  for (const [points, grid] of [
+    [coverPoints(dune, 0), dune.cover],
+    [blockPoints(dune, 0), dune.block],
+  ] as const) {
+    const all = facing(project(points, pose), grid, true);
+    const { used, index } = onlySeen(all);
+    expect(index.map(n => used[n])).toEqual(all);
+    expect(new Set(used).size).toBe(used.length);
+    expect(used.length).toBeLessThan((grid.cols + 1) * (grid.rows + 1) * 0.8);
+    const light = shade(points, grid, pose);
+    expect(shade(points, grid, pose, true, used)).toEqual(
+      used.map(k => light[k]),
+    );
+  }
+  expect(onlySeen([])).toEqual({ used: [], index: [] });
 });

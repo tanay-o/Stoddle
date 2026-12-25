@@ -29,6 +29,7 @@ import {
   facePoints,
   facing,
   leafPoints,
+  onlySeen,
   project,
   restack,
   shade,
@@ -119,28 +120,38 @@ export function leafMesh(
   );
 }
 
+/** How many shades of light there are: finer than a screen shows. */
+const SHADES = 512;
+
+/** A shade as Skia takes it. Made once each on the UI thread: a new one for every point is slow. */
+function shadeColour(light: number): Float32Array {
+  'worklet';
+  const kept = globalThis as { stoddleShades?: Float32Array[] };
+  const shades = (kept.stoddleShades ??= []);
+  const k = Math.round(light * SHADES);
+  return (shades[k] ??= Float32Array.of(k / SHADES, k / SHADES, k / SHADES, 1));
+}
+
+/** Draws the triangles of `index`; `light` has their points in the order `onlySeen` gives. */
 function drawMesh(
   canvas: SkCanvas,
   part: Mesh,
   flat: number[],
-  index: number[],
+  { used, index }: { used: number[]; index: number[] },
   light: number[],
 ) {
   'worklet';
   const points: SkPoint[] = [];
+  const places: SkPoint[] = [];
   const colours: Float32Array[] = [];
-  for (let k = 0; k < light.length; k++) {
+  for (let n = 0; n < used.length; n++) {
+    const k = used[n];
     points.push({ x: flat[k * 2], y: flat[k * 2 + 1] });
-    colours.push(Float32Array.of(light[k], light[k], light[k], 1));
+    places.push(part.places[k]);
+    colours.push(shadeColour(light[n]));
   }
   canvas.drawVertices(
-    Skia.MakeVertices(
-      VertexMode.Triangles,
-      points,
-      part.places,
-      colours,
-      index,
-    ),
+    Skia.MakeVertices(VertexMode.Triangles, points, places, colours, index),
     BlendMode.Modulate,
     part.paint,
   );
@@ -270,39 +281,39 @@ export function drawBook(
       for (const front of [true, false]) {
         const face = facePoints(model, front, open, block);
         const faceFlat = project(face, pose);
-        const facingYou = facing(faceFlat, model.face, front);
-        if (facingYou.length > 0)
+        const facingYou = onlySeen(facing(faceFlat, model.face, front));
+        if (facingYou.used.length > 0)
           drawMesh(
             canvas,
             parts.face,
             faceFlat,
             facingYou,
-            shade(face, model.face, pose, front),
+            shade(face, model.face, pose, front, facingYou.used),
           );
       }
       const flat = project(block, pose);
-      const seen = facing(flat, model.block, true);
-      if (seen.length > 0)
+      const seen = onlySeen(facing(flat, model.block, true));
+      if (seen.used.length > 0)
         drawMesh(
           canvas,
           parts.pages,
           flat,
           seen,
-          shade(block, model.block, pose),
+          shade(block, model.block, pose, true, seen.used),
         );
       for (const one of tabs)
         if (edgeShows(one.tab.side, pose))
           drawTab(canvas, one, model, block, pose);
     } else {
       const { outer, from, to } = coverLayer(model, layer);
-      const seen = facing(coverFlat, model.cover, outer, from, to);
-      if (seen.length > 0)
+      const seen = onlySeen(facing(coverFlat, model.cover, outer, from, to));
+      if (seen.used.length > 0)
         drawMesh(
           canvas,
           outer ? parts.outside : parts.inside,
           coverFlat,
           seen,
-          shade(cover, model.cover, pose, outer),
+          shade(cover, model.cover, pose, outer, seen.used),
         );
     }
   }
@@ -357,7 +368,14 @@ export function drawLeaves(
       const side = outer ? 'outer' : 'inner';
       const lit = light[side] ?? shade(points, model.leaf, pose, outer);
       light[side] = lit;
-      drawMesh(canvas, outer ? front : back, flat, seen, lit);
+      const only = onlySeen(seen);
+      drawMesh(
+        canvas,
+        outer ? front : back,
+        flat,
+        only,
+        only.used.map(k => lit[k]),
+      );
     }
   }
 }
