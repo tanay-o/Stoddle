@@ -4,6 +4,7 @@ import {
   bindings,
   coverOrder,
   coverPaused,
+  shownOnShelf,
   NOT_FOUND_PAUSE_MS,
 } from '../../src/domain/coverStatus';
 import { PILE_PREVIEW } from '../../src/domain/library';
@@ -129,4 +130,30 @@ test('a book with no ISBN that found nothing says to add one (2026-12-16)', () =
   expect(bindingReasonText('noIsbn', false)).toBe(
     'Open Library has no cover under this title. Adding the ISBN in Edit book may help.',
   );
+});
+
+test('of the Stoddle picks shelf, only what shows without See all comes first (2026-12-26)', () => {
+  const picks = Array.from({ length: 14 }, (_, i) => ({
+    ...shelfBook(`p${String(i).padStart(2, '0')}`, 'want', 1),
+    pick: true,
+    stoddle: 'shelf' as const,
+  }));
+  const own = shelfBook('own', 'want', 1);
+  const shown = shownOnShelf([...picks, own]).map(b => b.id);
+  expect(shown).toHaveLength(11);
+  expect(shown).toContain('own');
+  expect(shown).not.toContain('p10');
+  // The other four still get theirs, after everything Shelf shows.
+  expect(
+    coverOrder([...picks, own])
+      .map(b => b.id)
+      .slice(11),
+  ).toEqual(expect.arrayContaining(['p10', 'p11', 'p12', 'p13']));
+});
+
+test('Reading now is shown whole, however long (2026-12-26)', () => {
+  const reading = Array.from({ length: PILE_PREVIEW + 5 }, (_, i) =>
+    shelfBook(`r${i}`, 'reading', 100 - i),
+  );
+  expect(shownOnShelf(reading)).toHaveLength(PILE_PREVIEW + 5);
 });

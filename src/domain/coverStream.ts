@@ -17,7 +17,7 @@ export function streamBooks(books: readonly LibraryBook[]): LibraryBook[] {
     pileOf([...books], status).slice(0, PILE_PREVIEW);
   const wanted = [
     ...pile('reading'),
-    ...picksShelf([...books]),
+    ...picksShelf([...books]).slice(0, PILE_PREVIEW),
     ...pile('next'),
     ...pile('finished'),
   ];

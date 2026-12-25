@@ -103,14 +103,14 @@ export const COVER_PILES: readonly BookStatus[] = [
 ];
 
 /**
- * The books Shelf shows without See all: all of Reading now and of the Stoddle picks shelf, then the
- * top of each pile below.
+ * The books Shelf shows without See all: all of Reading now, which has none (user's decision
+ * 2026-12-26), then the top of the Stoddle picks shelf and of each pile below.
  */
 export function shownOnShelf<B extends LibraryBook>(books: readonly B[]): B[] {
   return COVER_PILES.flatMap((status, i) => {
     const pile = pileOf([...books], status) as B[];
     return i === 0
-      ? [...pile, ...(picksShelf([...books]) as B[])]
+      ? [...pile, ...(picksShelf([...books]) as B[]).slice(0, PILE_PREVIEW)]
       : pile.slice(0, PILE_PREVIEW);
   });
 }

@@ -164,6 +164,33 @@ test('a book Open Library has no cover for counts as tried, and so does one dele
   expect(counts()).toMatchObject({ shelfDone: 2, ready: true });
 });
 
+test('picks further down a shelf are not waited for (2026-12-26)', () => {
+  const { startImport } = library();
+  const picks = Array.from({ length: 14 }, (_, i) => ({
+    id: `p${String(i).padStart(2, '0')}`,
+    title: `p${i}`,
+    author: '',
+    status: 'want',
+    addedAt: 1,
+    finishedAt: null,
+    pick: true,
+    stoddle: 'spread',
+  }));
+  useLibrary.setState({
+    books: picks,
+    covers: {},
+    coverOutcomes: {},
+    startImport: jest.fn(async () => {}),
+  } as never);
+  try {
+    importing().begin(false);
+    expect(importing().now!.shelf).toHaveLength(10);
+    expect(importing().now!.rest).toHaveLength(4);
+  } finally {
+    useLibrary.setState({ startImport });
+  }
+});
+
 test('with every cover here there is no page to wait on', async () => {
   await library().refresh();
   expect(importing().begin(false)).toBe(false);

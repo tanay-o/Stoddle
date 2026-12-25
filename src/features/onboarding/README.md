@@ -1,17 +1,21 @@
 # src/features/onboarding
 
-First launch (`0.10.0`): `WelcomeScreen.tsx` (takes the launch logo over), then the six-step (seven until 0.11.1)
-profile builder (`NameScreen.tsx`, `LookScreen.tsx`, `GenresScreen.tsx`, `ReadStyleScreen.tsx`,
-`InterestsScreen.tsx`, `ShareScreen.tsx`; the favourites step went in 0.11.1), with `ThemeScreen.tsx` after the look
-(the same `../../ui/ThemePicker.tsx` as Settings → Appearance, so seven steps), `InternetScreen.tsx` (1.2), `PermissionsScreen.tsx` (with Show my name to people nearby), `PicksScreen.tsx` (the Stoddle picks, 1.2: `DoneScreen` adds them), and
-`DoneScreen.tsx`, built on `StepLayout.tsx`, `OnboardingLayout.tsx`, `ProgressLine.tsx`, and
-`ChipGrid.tsx`. `OnboardingLayout` draws Back when given `onBack`: every page but Welcome and Done. `LanguagePicker.tsx` (languages with the rest behind an arrow) is shared with
-`../me/ProfileEditScreen.tsx`. Refused Bluetooth no longer blocks the app: `PermissionsScreen.tsx` says so once and goes on (sync comes up later, see `stores/syncHealth.ts`), and `OnboardingNavigator.tsx`
-wires the stack. Reset this phone returns here (identity phase `onboarding`), and stores reset
-themselves on it.
+Setup (redone in 1.2). `../../domain/setupFlow.ts` says which pages each reader sees; `useSetupNext.ts` goes from one to the
+next. What was answered is kept in `../../stores/onboardingDraft.ts` and saved only on the last page (`finishSetup.ts`).
 
-`GoalsScreen.tsx` (1.2, after Interests) shows the reading goals' questions from `../goals/GoalsFlow.tsx`; `DoneScreen.tsx` saves them.
+- `SetupPage.tsx` is the layout of every page after Welcome, `SetupSteps.tsx` its row of round icons.
+- `WelcomeScreen.tsx` takes the launch logo over, on `OnboardingLayout.tsx`.
+- `BringScreen.tsx` brings books in with `../log/pickBooks.ts` (shared with Import your books); `SetupPaste.tsx` wraps Paste a
+  list; `BringBackScreen.tsx` is the first page after Start over; `useBringBack.ts` restores an export.
+- `NameScreen.tsx`, `LookScreen.tsx`, `GenresScreen.tsx`, `GoalsScreen.tsx` (`../goals/GoalsFlow.tsx`), `InternetScreen.tsx`,
+  `NearbyScreen.tsx`, `PicksScreen.tsx`. `ChipGrid.tsx` and `LanguagePicker.tsx` are also used by Edit profile.
+- `FirstBookScreen.tsx`: scan, type, then the book (`FlyingBook.tsx`) and its photos. **Only one camera may be alive, and no 3D
+  book under it:** both phones have crashed there. `OnboardingNavigator.tsx` mounts `PhotographBookHost`, as `MainTabs` does; the
+  two are never mounted together.
+- `ClosingScreen.tsx` saves, then shows `../log/ImportingPage.tsx`. `Ending.tsx` plays over the whole app from `App.tsx`
+  (`../../stores/ending.ts`) and enters it while it covers everything.
+- `InvitationHost.tsx` (in `MainTabs`) offers setup to a phone that has the app already, with `StartOverPage.tsx`.
+  `../../stores/setupAgain.ts` remembers the answer.
 
-`RestoreScreen.tsx` (Welcome → Restore from an export) brings back profiles and books from a Stoddle export
-with `../log/RestorePreview.tsx`, then skips the profile builder: Theme, Internet, Permissions, Done, finishing on the
-restored main profile.
+Refused Bluetooth never blocks: `NearbyScreen` says so once and goes on. Reset this phone returns here (identity phase
+`onboarding`).

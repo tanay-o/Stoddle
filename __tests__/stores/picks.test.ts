@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { PILE_PREVIEW } from '../../src/domain/library';
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import { putSession, setOwned } from '../../src/data/library';
@@ -210,13 +211,13 @@ describe('on their own shelf', () => {
   });
 });
 
-test('the waiting page waits for every pick, also those past the top of a shelf', async () => {
-  await library().addPicks([], 'spread');
+test('the waiting page waits only for the picks Shelf shows without See all', async () => {
+  await library().addPicks([], 'shelf');
   const all = library().books.length;
   expect(useImporting.getState().begin(false)).toBe(true);
   expect(importCounts(useImporting.getState().now!)).toMatchObject({
-    shelfTotal: all,
-    restLeft: 0,
+    shelfTotal: PILE_PREVIEW,
+    restLeft: all - PILE_PREVIEW,
   });
   await library().fetchMissingCovers();
   expect(importCounts(useImporting.getState().now!).ready).toBe(true);
