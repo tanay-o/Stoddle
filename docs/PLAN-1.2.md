@@ -352,6 +352,9 @@ Adding a book
 - [ ] **Search stops at 20 books,** and more come only after a tap. Now the next five load as the list nears its end, up to 100.
   - It changes the Search rules in `CLAUDE.md` (Open Library) and F25 in the spec, in the same PR. It also sends Open Library fewer requests.
   - Open: how many more does each tap bring (20 again?), and does the limit of 100 stay?
+- [ ] **Look for the same thing elsewhere:** anything that keeps calling, loading or trying again by itself with no limit.
+  - A quick look on 2026-12-26: Search is the only list that loads more as you scroll. It does have an end, but one scroll can ask for several pages in a row, when a page brings only books already listed (`load` in `stores/bookSearch.ts`).
+  - Not checked yet, each needs its limit found and tested: missing covers, asked for at launch, on Shelf, on return and back online (`stores/library.ts`); `COVER_RETRY_WAITS_MS` (`data/bookLookup.ts`); circle covers asked for again every minute (`stores/circleCoverSync.ts`); lending's resends, every 10 and 2 minutes (`stores/loans.ts`, `stores/loanFiles.ts`); the mesh starting again (`stores/syncHealth.ts`); the events check every 30 s (`stores/events.ts`).
 
 Messages
 - [ ] **The friends bar at the top does more:** the ring round a friend shows what they are waiting for you to accept. A tap opens a page of everything pending from that person, to accept or deny quickly, such as with a swipe left or right. To be thought through together.
