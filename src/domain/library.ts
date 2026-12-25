@@ -94,6 +94,13 @@ export interface LibraryBook {
    */
   pageSet?: number;
   pageSetAt?: number;
+  /**
+   * A friend's copy, lent to you (1.2): a book of its own, also beside your own copy of the same
+   * one, and after it has gone back. Never matched, merged or lent as yours.
+   */
+  borrowed?: boolean;
+  /** It wears the cover its owner's copy has, and nothing here changes that. */
+  lentCover?: boolean;
 }
 
 /** What decides a book's page, besides its sessions. */
@@ -147,6 +154,8 @@ export interface BookInput {
   status?: BookStatus;
   /** Its Open Library work ID, from Search (1.2). */
   olWork?: string;
+  /** A friend's copy, lent to you (1.2). */
+  borrowed?: boolean;
 }
 
 export type BookInputError =

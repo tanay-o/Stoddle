@@ -10,7 +10,7 @@ import { create } from 'zustand';
 
 import { getCopy } from '../data/bookCopies';
 import { pagesOfBook, putPage } from '../data/bookPages';
-import { putCover } from '../data/library';
+import { putCover, putLentCover } from '../data/library';
 import {
   dropFiles,
   fileArrived,
@@ -384,7 +384,17 @@ export const haveOf = (loanId: string): string[] =>
 
 // Receiving
 
-/** Keeps a lent cover, unless the book already wears one of the reader's own. */
+/** Puts the lender's cover on the book they lent, over one looked up before it came (1.2). */
+async function wearLentCover(bookId: string, image: string): Promise<void> {
+  const { books, refresh } = useLibrary.getState();
+  // Lent before 1.2, it may be the reader's own book: that one keeps its cover.
+  if (!books.find(b => b.id === bookId)?.borrowed)
+    return keepCover(bookId, image);
+  await putLentCover(await services().db, bookId, image);
+  await refresh();
+}
+
+/** Keeps a cover for a lent book that has none yet. */
 export async function keepCover(bookId: string, image: string): Promise<void> {
   if (useLibrary.getState().covers[bookId]) return;
   await putCover(await services().db, bookId, image);
@@ -433,7 +443,7 @@ export async function receiveFile(
     done: true,
   });
   await loadAll();
-  if (kind === 'front' && body) await keepCover(loan.bookId, body);
+  if (kind === 'front' && body) await wearLentCover(loan.bookId, body);
   return loan;
 }
 

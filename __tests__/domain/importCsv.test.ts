@@ -165,6 +165,15 @@ describe('planning an import', () => {
     expect(plan.add.map(b => b.title)).toEqual(['Fresh']);
     expect(plan.already).toBe(4);
   });
+
+  it('fills the reader’s own copy, not the one a friend lent them', () => {
+    const one = { title: 'Dune', author: 'Frank Herbert', isbn: null, importKey: null, status: 'want' as const, rating: null, review: null, totalPages: 412 };
+    const lent = own({ ...one, id: 'lent', borrowed: true });
+    const file = [{ ...imported('Dune', 'Frank Herbert', null), rating: 4 }];
+    const plan = planImport([lent, own({ ...one, id: 'mine' })], file);
+    expect(plan.fills.map(f => f.bookId)).toEqual(['mine']);
+    expect(planImport([lent], file)).toMatchObject({ add: [], already: 1 });
+  });
 });
 
 describe('filling books already here (2026-12-16)', () => {

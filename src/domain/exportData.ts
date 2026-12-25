@@ -530,6 +530,9 @@ function readBook(v: unknown): LibraryBook {
       pageSet: Math.max(0, Math.floor(num(o.pageSet))),
       pageSetAt: num(o.pageSetAt ?? 0),
     }),
+    // A friend's copy (1.2) stays a book of its own.
+    ...(o.borrowed === true && { borrowed: true }),
+    ...(o.borrowed === true && o.lentCover === true && { lentCover: true }),
   };
 }
 
@@ -981,7 +984,8 @@ function bookKeys(book: LibraryBook): string[] {
   if (book.isbn) keys.push(book.isbn);
   const isbn = isbnOfImport(book);
   if (isbn) keys.push(isbn);
-  return keys;
+  // A friend's copy is never the reader's own of the same book (1.2).
+  return book.borrowed ? keys.map(key => `lent:${key}`) : keys;
 }
 
 const readKey = (bookId: string, finishedAt: number) =>

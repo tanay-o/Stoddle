@@ -484,15 +484,24 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const sameWork = (b: LibraryBook, title: string, author: string) =>
   norm(b.title) === norm(title) && norm(b.author) === norm(author);
 
-/** The borrower's own entry for this book: same ISBN, else same title and author. */
-export function matchShelfBook(
-  books: LibraryBook[],
-  e: LoanEdition,
-): LibraryBook | null {
+/**
+ * The book this copy was on the borrower's shelf the last time the same friend lent it, or null: a
+ * lent book is a book of its own (1.2), but the same copy borrowed again goes on where it was.
+ */
+export function borrowedBefore<
+  B extends Pick<LibraryBook, 'id' | 'borrowed'>,
+>(books: readonly B[], loans: readonly Loan[], loan: Loan): B | null {
+  const before = loans.filter(
+    l =>
+      l.id !== loan.id &&
+      l.role === 'borrower' &&
+      l.state === 'returned' &&
+      l.peer.address !== null &&
+      l.peer.address === loan.peer.address &&
+      l.edition.isbn === loan.edition.isbn,
+  );
   return (
-    books.find(b => b.isbn === e.isbn) ??
-    books.find(b => sameWork(b, e.title, e.author)) ??
-    null
+    books.find(b => b.borrowed && before.some(l => l.bookId === b.id)) ?? null
   );
 }
 
@@ -505,11 +514,13 @@ export type ScanMatch =
 
 /** What a scan at lend time finds on the lender's shelf. Title and author come from the lookup. */
 export function matchScan(
-  books: LibraryBook[],
+  all: LibraryBook[],
   isbn: string,
   title?: string,
   author?: string,
 ): ScanMatch {
+  // Someone else's copy is never the one in hand to lend (1.2).
+  const books = all.filter(b => !b.borrowed);
   const same = books.find(b => b.isbn === isbn);
   if (same)
     return same.owned

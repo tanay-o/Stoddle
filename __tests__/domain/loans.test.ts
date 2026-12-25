@@ -14,7 +14,7 @@ import {
   encodeLoanSignal,
   loanReminderTime,
   matchScan,
-  matchShelfBook,
+  borrowedBefore,
   needsFriendshipExtension,
   returnByFrom,
   snapshotFor,
@@ -324,16 +324,22 @@ describe('dates', () => {
 });
 
 describe('matching', () => {
-  test('matchShelfBook prefers the ISBN, then title and author', () => {
-    const byIsbn = book({ id: 'x', isbn: edition.isbn, title: 'Other' });
-    const byName = book({
-      id: 'y',
-      title: 'middlemarch ',
-      author: 'GEORGE ELIOT',
-    });
-    expect(matchShelfBook([byName, byIsbn], edition)?.id).toBe('x');
-    expect(matchShelfBook([byName], edition)?.id).toBe('y');
-    expect(matchShelfBook([book({ title: 'Emma' })], edition)).toBeNull();
+  test('borrowedBefore: the same copy from the same friend, once it had gone back', () => {
+    const peer = { address: 'off1ana', name: 'Ana', emoji: '', colour: '' };
+    const past = (id: string, over: object = {}) =>
+      ({ id, role: 'borrower', state: 'returned', bookId: 'x', peer, edition, ...over } as Loan);
+    const lent = [book({ id: 'x', borrowed: true })];
+    const now = past('L2', { state: 'offered', bookId: '' });
+    expect(borrowedBefore(lent, [past('L1'), now], now)?.id).toBe('x');
+    for (const other of [
+      past('L1', { state: 'active' }),
+      past('L1', { peer: { ...peer, address: 'off1ben' } }),
+      past('L1', { edition: { ...edition, isbn: '9780000000002' } }),
+      past('L1', { role: 'lender' }),
+    ])
+      expect(borrowedBefore(lent, [other, now], now)).toBeNull();
+    // Joined to the reader's own book before 1.2.
+    expect(borrowedBefore([book({ id: 'x' })], [past('L1'), now], now)).toBeNull();
   });
   test('matchScan', () => {
     const owned = book({ isbn: edition.isbn, owned: true });
@@ -353,6 +359,13 @@ describe('matching', () => {
       matchScan([book()], edition.isbn, 'Middlemarch', 'George Eliot').kind,
     ).toBe('noIsbn');
     expect(matchScan([], edition.isbn).kind).toBe('new');
+    // A friend's copy is never the one in hand.
+    expect(
+      matchScan([{ ...owned, borrowed: true }, owned], edition.isbn),
+    ).toEqual({ kind: 'owned', book: owned });
+    expect(
+      matchScan([{ ...owned, borrowed: true }], edition.isbn).kind,
+    ).toBe('new');
   });
 });
 

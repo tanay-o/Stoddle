@@ -515,6 +515,20 @@ describe('restoring', () => {
     expect(plan.bloom.map(r => r.kind)).toEqual(['circleJoin']);
   });
 
+  it('keeps a friend’s copy apart from the reader’s own of the same book', () => {
+    const [mine] = planRestore(EMPTY_PHONE, exported()).newBooks;
+    const lent = { ...mine!, id: 'lent', borrowed: true, lentCover: true };
+    const file = toAppExport(input(), NOW, '1.2.0');
+    file.library.books.push(lent);
+    const read = readAppExport(JSON.stringify(file));
+    if (!read.ok) throw new Error(read.error);
+    const plan = planRestore({ ...EMPTY_PHONE, books: [mine!] }, read.data);
+    expect(plan.newBooks.find(b => b.id === 'lent')).toMatchObject({
+      borrowed: true,
+      lentCover: true,
+    });
+  });
+
   it('merges into a book already here, by title and author, under the phone’s id', () => {
     const mine = book({
       id: 'phone-piranesi',

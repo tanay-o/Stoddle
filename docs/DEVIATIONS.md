@@ -866,3 +866,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Shelf stays under the book view while the book lifts off.** The stack's paper was painted behind the view too, so Shelf went at once and a blank page showed first. That was so for every book.
 - **Write and Draw stand over the keyboard.** An iPhone keyboard has no key of its own to put it away, so Draw couldn't be reached while writing.
 - **A quote kept with its own quotation marks** no longer gets a second pair.
+
+### A lent book is a book of its own (user's decision, 2026-12-25)
+
+- **Accepting never joins a book you have.** It used to take over your own copy when the ISBN, or the title and author, matched, and that copy kept its cover. Now the lent one is added beside it, marked `borrowed` for good.
+- **It wears its owner's cover everywhere, and keeps it once it is back.** The cover replaces one looked up before it came. After that no lookup, edit or removal changes it, and nothing is sent to look for another. With no cover from the owner, a looked-up one stands in.
+- **It is never matched with your own copy:** not when adding, importing, searching, restoring or lending, and Shelf never offers to merge the two. A circle's book, or an import, takes a lent book only when you have no copy of your own.
+- **The same copy from the same friend again** goes on in the same book.
+- Loans open before 1.2 keep the book they are joined to, so no reading history is split.

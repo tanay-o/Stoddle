@@ -344,6 +344,61 @@ test('the lender keeps the book’s own story: a stranger’s files, and files o
   expect(after.rows).toEqual(before.rows);
 });
 
+const COVER_B = 'data:image/jpeg;base64,Q09WRVJC';
+const FOUND = 'data:image/jpeg;base64,Rk9VTkQ=';
+
+test('a book lent in cover A shows cover A, beside the friend’s own copy in cover B', async () => {
+  await meet();
+  const own = await ana.library.useLibrary.getState().addBook({
+    title: 'Pride and Prejudice',
+    author: 'Jane Austen',
+    totalPages: 448,
+    isbn: '9780141439518',
+    status: 'want',
+    cover: COVER_B,
+  });
+  if (!own.ok) throw new Error('not added');
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const lentId = ana.loan().bookId;
+  const covers = () => ana.library.useLibrary.getState().covers;
+  expect(covers()).toEqual({ [own.id]: COVER_B, [lentId]: FRONT });
+  await giveBack(id, []);
+  await tanvi.act().markReturned(id);
+  await settle();
+  await ana.library.useLibrary.getState().refresh();
+  expect(covers()).toEqual({ [own.id]: COVER_B, [lentId]: FRONT });
+});
+
+test('the lender’s cover replaces one looked up, and nothing replaces it', async () => {
+  await meet();
+  const id = await lend();
+  ana.mesh.loseFiles(1);
+  await ana.act().accept(id);
+  await settle();
+  const lentId = ana.loan().bookId;
+  const { useLibrary, keepFoundCover } = ana.library;
+  const worn = () => useLibrary.getState().covers[lentId];
+  expect(await keepFoundCover(lentId, FOUND)).toBe(true);
+  expect(worn()).toBe(FOUND);
+  jest.advanceTimersByTime(tanvi.files.TRY_AGAIN_MS + 2000);
+  await settle();
+  expect(worn()).toBe(FRONT);
+  const { title, author, totalPages, binding } = useLibrary
+    .getState()
+    .books.find(b => b.id === lentId)!;
+  for (const cover of [COVER_B, null])
+    await useLibrary
+      .getState()
+      .editBook(lentId, { title, author, totalPages, binding }, cover);
+  expect(worn()).toBe(FRONT);
+  useLibrary.setState({ covers: {} });
+  expect(await keepFoundCover(lentId, FOUND)).toBe(false);
+  await useLibrary.getState().refresh();
+  expect(worn()).toBe(FRONT);
+});
+
 async function giveBack(
   id: string,
   pages: string[],

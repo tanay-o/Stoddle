@@ -22,10 +22,10 @@ import { coversAllowed } from '../domain/look';
 import type { CardFields } from '../domain/friends';
 import {
   applyLoanSignal,
+  borrowedBefore,
   encodeLoanSignal,
   isOpen,
   leftWith,
-  matchShelfBook,
   snapshotFor,
 } from '../domain/loans';
 import type {
@@ -369,10 +369,11 @@ export const useLoans = create<LoansState>()((set, get) => ({
     const library = useLibrary.getState();
     const e = loan.edition;
     let bookId: string;
-    const mine = matchShelfBook(library.books, e);
-    if (mine) {
-      bookId = mine.id;
-      if (mine.status !== 'reading') await library.move(mine.id, 'reading');
+    // A book of its own, also beside the reader's copy of the same one (1.2).
+    const before = borrowedBefore(library.books, get().loans, loan);
+    if (before) {
+      bookId = before.id;
+      if (before.status !== 'reading') await library.move(bookId, 'reading');
     } else {
       // Added without the ISBN first: an ISBN pays Bloom for a scan, and this one wasn't scanned.
       const added = await library.addBook({
@@ -380,6 +381,7 @@ export const useLoans = create<LoansState>()((set, get) => ({
         author: e.author,
         totalPages: e.totalPages,
         status: 'reading',
+        borrowed: true,
       });
       if (!added.ok) return;
       bookId = added.id;

@@ -184,7 +184,8 @@ export interface ShelfMatch<B> {
 /**
  * The library book a circle book is, when you already have it and it isn't linked to that circle
  * yet (1.1): the same ISBN, else the same title and author, whatever their case, accents and
- * punctuation. A copy with the same page count wins. Null means a new one.
+ * punctuation. Your own copy comes before one lent to you (1.2), then a copy with the same page
+ * count wins. Null means a new one.
  */
 export function matchLibraryBook<
   B extends {
@@ -193,6 +194,7 @@ export function matchLibraryBook<
     title: string;
     author: string;
     totalPages: number;
+    borrowed?: boolean;
   },
 >(
   books: B[],
@@ -220,9 +222,11 @@ export function matchLibraryBook<
         normalise(b.author) === author,
     ),
   ];
-  const same = found.find(b => b.totalPages === circleBook.totalPages);
+  const own = found.filter(b => !b.borrowed);
+  const mine = own.length > 0 ? own : found;
+  const same = mine.find(b => b.totalPages === circleBook.totalPages);
   if (same) return { kind: 'same', book: same };
-  return found[0] ? { kind: 'ask', book: found[0] } : null;
+  return mine[0] ? { kind: 'ask', book: mine[0] } : null;
 }
 
 /** What tells two shelf books apart. */
@@ -234,6 +238,8 @@ export interface ShelfCopy {
   title: string;
   author: string;
   totalPages: number;
+  /** A friend's copy, lent to you (1.2): never the same book as one of yours. */
+  borrowed?: boolean;
 }
 
 /** The title and author as compared, whatever their case, accents and punctuation; null without a title. */
@@ -273,7 +279,7 @@ export function pairKey(a: string, b: string): string {
 
 /**
  * The books on the shelf twice, to offer merging (1.1): pairs that `sameShelfBook` says are one,
- * in shelf order. Left out: pairs the reader kept (`kept`, by `pairKey`), two copies that both
+ * in shelf order. Left out: friends' copies, lent now or before (1.2), pairs the reader kept (`kept`, by `pairKey`), two copies that both
  * have an open loan (`onLoan`), and two linked to the same circle, which can't become one.
  */
 export function doubledBooks<B extends ShelfCopy>(
@@ -298,6 +304,7 @@ export function doubledBooks<B extends ShelfCopy>(
   // Only books that share a title or an ISBN are compared, so a long shelf stays quick.
   const seen = new Map<string, B[]>();
   for (const book of books) {
+    if (book.borrowed) continue;
     const title = titleKey(book);
     const keys = [...isbnsOf(book), ...(title === null ? [] : [`t:${title}`])];
     const before = new Set(keys.flatMap(key => seen.get(key) ?? []));
@@ -321,9 +328,11 @@ export function doubledBooks<B extends ShelfCopy>(
  * have it.
  */
 export function copyOnShelf<B extends ShelfCopy>(
-  books: B[],
+  all: B[],
   input: { title: string; author: string; isbn?: string; totalPages: number },
 ): ShelfMatch<B> | null {
+  // A friend's copy isn't yours: you can still add one of your own (1.2).
+  const books = all.filter(b => !b.borrowed);
   const isbn = input.isbn ? toIsbn13(input.isbn) : null;
   const byIsbn =
     isbn === null ? undefined : books.find(b => isbnsOf(b).includes(isbn));
