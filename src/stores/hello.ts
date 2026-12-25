@@ -2,7 +2,8 @@
 /**
  * Visible nearby (0.12.0, off by default; see `domain/hello.ts`). While it is on, each phone that
  * comes into range and doesn't know you yet (no friendship, no shared circle, not blocked) gets
- * one hello every ten minutes at most: the chosen profile's name, emoji and colour. Hellos from
+ * one hello every ten minutes at most, and one in answer to theirs (1.2): the chosen profile's name,
+ * emoji and colour. Hellos from
  * others are kept only while yours is on, and forgotten when you switch it off.
  */
 import { create } from 'zustand';
@@ -47,6 +48,8 @@ interface HelloState {
 
 /** When each phone was last greeted, this launch. */
 const greeted = new Map<string, number>();
+/** When each phone's hello was last answered, this launch. */
+const answered = new Map<string, number>();
 
 const db = () => services().db;
 
@@ -92,6 +95,7 @@ export const useHello = create<HelloState>()((set, get) => ({
 
   forget() {
     greeted.clear();
+    answered.clear();
     set({ visible: false, profileId: null });
   },
 }));
@@ -130,17 +134,35 @@ export async function sayHello(
   if (knowsYou(address, now)) return;
   const profile = helloProfile();
   if (!profile || profile.name.trim() === '') return;
+  // Before it is sent, so two calls at once say one hello; taken back if it didn't go.
   greeted.set(address, now);
-  await mesh.sendDirect(
-    address,
-    encodeHello({
-      name: profile.name,
-      look: { symbol: profile.symbol, colour: profile.colour },
-      at: now,
-    }),
-    undefined,
-    'low',
-  );
+  try {
+    await mesh.sendDirect(
+      address,
+      encodeHello({
+        name: profile.name,
+        look: { symbol: profile.symbol, colour: profile.colour },
+        at: now,
+      }),
+      undefined,
+      'low',
+    );
+  } catch (error) {
+    if (greeted.get(address) === now) greeted.delete(address);
+    throw error;
+  }
+}
+
+/**
+ * Answers a hello with your own (1.2), once every ten minutes at most: the one you sent may have
+ * reached their phone while Visible nearby was still off there, which drops it.
+ */
+async function answerHello(address: string): Promise<void> {
+  const now = Date.now();
+  if (!shouldSayHello(answered.get(address), now)) return;
+  answered.set(address, now);
+  greeted.delete(address);
+  await sayHello(address, now);
 }
 
 /**
@@ -156,6 +178,7 @@ export async function takeHello(direct: IncomingDirect): Promise<boolean> {
   if (!hello) return true;
   await recordHello(database, direct.sender, hello.name, hello.look, hello.at);
   await usePeople.getState().refresh();
+  await answerHello(direct.sender).catch(warn);
   return true;
 }
 
@@ -179,6 +202,7 @@ export function attachHello(): void {
 /** For tests: forget who was greeted and that listeners are attached. */
 export function resetHelloForTests(): void {
   greeted.clear();
+  answered.clear();
   attached = false;
   useHello.setState({ visible: false, profileId: null });
 }

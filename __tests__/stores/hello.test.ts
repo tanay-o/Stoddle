@@ -141,3 +141,43 @@ test('Reset this phone switches Visible nearby off in memory too', async () => {
   await useIdentity.getState().reset();
   expect(useHello.getState()).toMatchObject({ visible: false, profileId: null });
 });
+
+test('a hello that didn’t go is tried again at once, not in ten minutes', async () => {
+  await useHello.getState().setVisible(true);
+  jest
+    .spyOn(mesh, 'sendDirect')
+    .mockRejectedValueOnce(new Error('out of range'));
+  await expect(sayHello('off1bo', NOW)).rejects.toThrow('out of range');
+  await sayHello('off1bo', NOW + 1000);
+  expect(sent.map(s => s.peer)).toEqual(['off1bo']);
+});
+
+test('two calls at once send one hello', async () => {
+  await useHello.getState().setVisible(true);
+  await Promise.all([sayHello('off1bo', NOW), sayHello('off1bo', NOW)]);
+  expect(sent).toHaveLength(1);
+});
+
+test('a hello is answered, so a phone that dropped the first learns the name', async () => {
+  await useHello.getState().setVisible(true);
+  await sayHello('off1bo', Date.now() - 60_000);
+  sent = [];
+  await takeHello(incoming('off1bo', hello('Bo')));
+  expect(sent.map(s => s.peer)).toEqual(['off1bo']);
+  // Their answer to that isn't answered in turn.
+  await takeHello(incoming('off1bo', hello('Bo')));
+  await takeHello(incoming('off1bo', hello('Bo')));
+  expect(sent).toHaveLength(1);
+});
+
+test('no answer to a blocked phone or a friend', async () => {
+  await useHello.getState().setVisible(true);
+  await setBlocked(db, 'off1bad', true, Date.now());
+  await useFriends
+    .getState()
+    .ask('off1fr', useProfiles.getState().profiles[0].id, 7);
+  sent = [];
+  for (const who of ['off1bad', 'off1fr'])
+    await takeHello(incoming(who, hello('X')));
+  expect(sent).toEqual([]);
+});
