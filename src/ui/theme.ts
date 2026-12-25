@@ -728,6 +728,8 @@ export const coverSizes = {
   shelf: { width: 88, height: 128 },
   /** In a pasted list, beside its shelf (1.1). */
   list: { width: 56, height: 84 },
+  /** Rising out of the book's Edit menu (1.2). */
+  menu: { width: 92, height: 135 },
   /** On its own in the book view. */
   large: { width: 180, height: 264 },
 };
@@ -771,6 +773,9 @@ export const sizes = {
   emptyIcon: 64,
   /** An icon at the start of a row. */
   rowIcon: 24,
+  /** Beside a choice in a book's Edit menu, and the least room for its title over them (1.2). */
+  menuIcon: 21,
+  menuTop: 56,
   /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */
   headingIcon: 14,
   headingIconSmall: 12,

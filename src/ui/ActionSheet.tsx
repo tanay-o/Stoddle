@@ -10,9 +10,11 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { makeStyles, radius, spacing } from './theme';
+import type { IconProps } from './icons';
+import { makeStyles, radius, sizes, spacing, useColors } from './theme';
 
 export interface SheetAction {
   title: string;
@@ -20,12 +22,26 @@ export interface SheetAction {
   detail?: string;
   onPress: () => void;
   destructive?: boolean;
+  /** Shown only in a sheet with a `top`: its icon, what it is set to now, and a line over it. */
+  Icon?: (props: IconProps) => ReactElement;
+  value?: string;
+  startsGroup?: boolean;
+}
+
+/** What a sheet is about, over its choices, which are then a list with icons (1.2). */
+export interface SheetTop {
+  /** At the left, standing out of the box by what is taller than the title's room. */
+  picture: ReactNode;
+  size: { width: number; height: number };
+  /** Under the title. */
+  line?: string;
 }
 
 interface Props {
   visible: boolean;
   title?: string;
   message?: string;
+  top?: SheetTop;
   actions: SheetAction[];
   cancelTitle?: string;
   onClose: () => void;
@@ -39,6 +55,7 @@ interface Props {
 
 /** If iOS never reports the sheet closed, `onDismissed` runs after this. */
 export const DISMISS_FALLBACK_MS = 1000;
+const VALUE_BESIDE_UP_TO = 1.4;
 
 /**
  * An action sheet drawn the same on both platforms, after the iOS one:
@@ -48,14 +65,19 @@ export function ActionSheet({
   visible,
   title,
   message,
+  top,
   actions,
   cancelTitle = 'Cancel',
   onClose,
   onDismissed,
 }: Props) {
   const styles = useStyles();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  const rise = top ? Math.max(0, top.size.height - sizes.menuTop) : 0;
+  /** Large text has no room for both on one line. */
+  const valueUnder = fontScale > VALUE_BESIDE_UP_TO;
   const latest = useRef(onDismissed);
   latest.current = onDismissed;
   const waiting = useRef(false);
@@ -109,13 +131,40 @@ export function ActionSheet({
           styles.sheet,
           {
             paddingBottom: Math.max(insets.bottom, spacing.sm),
-            maxHeight: height - insets.top - spacing.sm,
+            maxHeight: height - insets.top - spacing.sm - rise,
           },
         ]}
       >
+        {top ? (
+          <View style={styles.top}>
+            <View style={styles.picture}>{top.picture}</View>
+            <View
+              style={[
+                styles.about,
+                { marginLeft: top.size.width + spacing.md },
+              ]}
+            >
+              <Text
+                style={styles.topTitle}
+                numberOfLines={2}
+                accessibilityRole="header"
+              >
+                {title}
+              </Text>
+              {top.line ? (
+                <Text style={styles.line} numberOfLines={1}>
+                  {top.line}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        ) : null}
         {/* Scrolls once it would pass the top of the screen, at large text sizes say. */}
-        <ScrollView style={styles.block} alwaysBounceVertical={false}>
-          {(title || message) && (
+        <ScrollView
+          style={[styles.block, top && styles.underTop]}
+          alwaysBounceVertical={false}
+        >
+          {!top && (title || message) && (
             <View style={styles.heading}>
               {title && <Text style={styles.title}>{title}</Text>}
               {message && (
@@ -131,25 +180,42 @@ export function ActionSheet({
               accessibilityRole="button"
               accessibilityLabel={action.title}
               accessibilityHint={action.detail}
+              accessibilityValue={
+                action.value ? { text: action.value } : undefined
+              }
               onPress={() => {
                 onClose();
                 action.onPress();
                 arm();
               }}
               style={({ pressed }) => [
-                styles.action,
-                (index > 0 || title || message) && styles.divider,
+                top ? styles.row : styles.action,
+                (top
+                  ? index === 0 || action.startsGroup
+                  : index > 0 || title || message) && styles.divider,
                 pressed && styles.pressed,
               ]}
             >
+              {top && action.Icon ? (
+                <action.Icon
+                  size={sizes.menuIcon}
+                  color={action.destructive ? colors.danger : colors.buckram}
+                />
+              ) : null}
               <Text
                 style={[
-                  styles.actionText,
+                  top ? styles.rowText : styles.actionText,
                   action.destructive && styles.destructive,
                 ]}
               >
                 {action.title}
+                {top && action.value && valueUnder ? (
+                  <Text style={styles.value}>{`\n${action.value}`}</Text>
+                ) : null}
               </Text>
+              {top && action.value && !valueUnder ? (
+                <Text style={styles.value}>{action.value}</Text>
+              ) : null}
               {action.detail ? (
                 <Text style={styles.detail}>{action.detail}</Text>
               ) : null}
@@ -192,6 +258,34 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     flexGrow: 0,
     flexShrink: 1,
   },
+  /** One box with the choices under it: the gap between them is taken back. */
+  top: {
+    padding: spacing.md,
+    marginBottom: -spacing.sm,
+    backgroundColor: colors.leaf,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+  },
+  picture: { position: 'absolute', left: spacing.md, bottom: spacing.md },
+  about: {
+    minHeight: sizes.menuTop,
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  topTitle: { ...type.headline, color: colors.ink },
+  line: { ...type.subhead, color: colors.faded },
+  underTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  row: {
+    minHeight: sizes.row,
+    flexShrink: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.row,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  rowText: { ...type.body, color: colors.ink, flex: 1 },
+  value: { ...type.subhead, color: colors.faded },
   heading: {
     paddingTop: spacing.lg,
     paddingBottom: spacing.card,

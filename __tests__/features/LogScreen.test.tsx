@@ -459,6 +459,15 @@ test('Log keeps the book’s choices in one Edit menu, not a list of rows', asyn
     expect(
       screen.getAllByRole('button', { name: title }).length,
     ).toBeGreaterThan(0);
+  // The book it is about, and where it is now.
+  expect(screen.getByTestId('menu-cover')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Move to…' }).props.accessibilityValue,
+  ).toEqual({ text: 'Reading now' });
+  expect(
+    screen.getByRole('button', { name: 'Change page…' }).props
+      .accessibilityValue.text,
+  ).toMatch(/^\d+ of \d+$/);
 });
 
 test('the painting of a circle the book is read in shows faintly behind Reading now (0.11.0)', async () => {

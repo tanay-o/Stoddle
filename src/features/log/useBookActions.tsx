@@ -6,8 +6,8 @@
  * menu and the sheets its choices open; a screen renders `sheets` once.
  */
 import React, { useRef, useState } from 'react';
-import { Alert } from 'react-native';
-import type { ReactNode } from 'react';
+import { Alert, View } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
 
 import { bookStats, finishSummary } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
@@ -24,9 +24,28 @@ import { useCircles } from '../../stores/circles';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { useLists } from '../../stores/lists';
 import { deviceTimeZone } from '../../stores/stats';
+import { bindingForTitle } from '../../domain/bindings';
 import { ActionSheet } from '../../ui/ActionSheet';
+import { BookCover } from '../../ui/BookCover';
+import {
+  AgainIcon,
+  FinishedIcon,
+  InfoIcon,
+  ListAddIcon,
+  LogIcon,
+  LookUpIcon,
+  MoveIcon,
+  PageIcon,
+  PencilIcon,
+  PlusIcon,
+  PrintBookIcon,
+  StarIcon,
+  TrashIcon,
+} from '../../ui/icons';
+import type { IconProps } from '../../ui/icons';
+import { coverSizes } from '../../ui/theme';
 import { TextPrompt } from '../../ui/TextPrompt';
-import type { SheetAction } from '../../ui/ActionSheet';
+import type { SheetAction, SheetTop } from '../../ui/ActionSheet';
 import { NumberPrompt } from '../../ui/NumberPrompt';
 import { bookLookup } from '../../data/bookLookup';
 import {
@@ -58,6 +77,9 @@ export interface BookAction {
     | 'details'
     | 'remove';
   title: string;
+  Icon: (props: IconProps) => ReactElement;
+  /** What it is set to now. */
+  value?: string;
   danger?: boolean;
   onPress: () => void;
 }
@@ -207,12 +229,15 @@ export function useBookActions({
         actions.push({
           key: 'log',
           title: 'Log reading',
+          Icon: PlusIcon,
           onPress: () => onLog(target),
         });
       if (target.totalPages > 0)
         actions.push({
           key: 'page',
           title: 'Change page…',
+          Icon: PageIcon,
+          value: `${pageOf(target)} of ${target.totalPages}`,
           onPress: () => {
             setError(null);
             setPaging(target);
@@ -221,12 +246,14 @@ export function useBookActions({
       actions.push({
         key: 'finish',
         title: 'Mark as finished',
+        Icon: FinishedIcon,
         onPress: () => startFinish(target, 'finish'),
       });
     } else {
       actions.push({
         key: 'start',
         title: target.status === 'finished' ? 'Read it again' : 'Start reading',
+        Icon: target.status === 'finished' ? AgainIcon : LogIcon,
         onPress: () => moveTo(target, 'reading'),
       });
     }
@@ -234,23 +261,29 @@ export function useBookActions({
       actions.push({
         key: 'rate',
         title: 'Your rating',
+        Icon: StarIcon,
+        value: target.rating ? String(target.rating) : undefined,
         onPress: () => startFinish(target, 'rate'),
       });
     if (target.status === 'dnf')
       actions.push({
         key: 'reason',
         title: 'Why you stopped',
+        Icon: InfoIcon,
         onPress: () => startStop(target),
       });
     actions.push(
       {
         key: 'edit',
         title: 'Edit book',
+        Icon: PencilIcon,
         onPress: () => onEdit(target),
       },
       {
         key: 'move',
         title: 'Move to…',
+        Icon: MoveIcon,
+        value: PILE_TITLES[target.status],
         onPress: () => {
           setError(null);
           setMoving(target);
@@ -260,6 +293,7 @@ export function useBookActions({
         key: 'owned',
         // A copy of your own (0.11.0): a scanned book starts owned.
         title: target.owned ? "I don't own it" : 'Mark as owned',
+        Icon: PrintBookIcon,
         onPress: () => {
           useLibrary
             .getState()
@@ -270,6 +304,7 @@ export function useBookActions({
       {
         key: 'list',
         title: 'Add to a list…',
+        Icon: ListAddIcon,
         onPress: () => {
           setError(null);
           setListing(target);
@@ -280,6 +315,7 @@ export function useBookActions({
             {
               key: 'details' as const,
               title: 'Look up details again',
+              Icon: LookUpIcon,
               onPress: () => {
                 fetchDetails(target).catch(() => {});
               },
@@ -289,6 +325,7 @@ export function useBookActions({
       {
         key: 'remove',
         title: 'Remove from shelf',
+        Icon: TrashIcon,
         danger: true,
         onPress: () => confirmRemove(target),
       },
@@ -309,10 +346,14 @@ export function useBookActions({
     const later = (onPress: () => void) => () => {
       chosen.current = onPress;
     };
+    const book = [...extra, ...actions.slice(at).map(toSheet)];
     return [
       ...actions.slice(0, at).map(toSheet),
-      ...extra,
-      ...actions.slice(at).map(toSheet),
+      ...book.map((action, i) => ({
+        ...action,
+        // Reading, then the book, then Remove on its own.
+        startsGroup: i === 0 || i === book.length - 1,
+      })),
     ].map(action => ({ ...action, onPress: later(action.onPress) }));
   }
 
@@ -326,6 +367,7 @@ export function useBookActions({
       <ActionSheet
         visible={menu !== null}
         title={menu?.book.title}
+        top={menu ? topOf(menu.book) : undefined}
         actions={menu ? menuFor(menu.book, menu.extra) : []}
         onClose={() => setMenu(null)}
         onDismissed={() => {
@@ -490,9 +532,29 @@ export function useBookActions({
   };
 }
 
+/** The book a menu is about: its cover, standing out of the box, and its author. */
+function topOf(book: LibraryBook): SheetTop {
+  return {
+    picture: (
+      <View testID="menu-cover">
+        <BookCover
+          size="menu"
+          binding={book.binding ?? bindingForTitle(book.title)}
+          title={book.title}
+          image={useLibrary.getState().covers[book.id]}
+        />
+      </View>
+    ),
+    size: coverSizes.menu,
+    line: book.author || undefined,
+  };
+}
+
 function toSheet(action: BookAction): SheetAction {
   return {
     title: action.title,
+    Icon: action.Icon,
+    value: action.value,
     onPress: action.onPress,
     destructive: action.danger,
   };

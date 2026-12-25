@@ -4,10 +4,11 @@
  * dropped. So a choice that opens something waits for `onDismissed`.
  */
 import React, { useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { ActionSheet, DISMISS_FALLBACK_MS } from '../../src/ui/ActionSheet';
+import { MoveIcon } from '../../src/ui/icons';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -128,4 +129,41 @@ test('a message on its own is as dark as a title', async () => {
     />,
   );
   expect(drawn('On its own').color).toBe(ink);
+});
+
+test('with a picture it is a list: its title and line at the top, then icons and what each is now', async () => {
+  const choose = jest.fn();
+  await render(
+    <ActionSheet
+      visible
+      title="Dune"
+      top={{
+        picture: <View testID="cover" />,
+        line: 'Frank Herbert',
+        size: { width: 92, height: 135 },
+      }}
+      actions={[
+        {
+          title: 'Move to…',
+          Icon: MoveIcon,
+          value: 'Reading now',
+          onPress: choose,
+        },
+        {
+          title: 'Remove',
+          destructive: true,
+          startsGroup: true,
+          onPress: () => {},
+        },
+      ]}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByTestId('cover')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Dune' })).toBeTruthy();
+  expect(screen.getByText('Frank Herbert')).toBeTruthy();
+  const move = screen.getByRole('button', { name: 'Move to…' });
+  expect(move.props.accessibilityValue).toEqual({ text: 'Reading now' });
+  await act(() => fireEvent.press(move));
+  expect(choose).toHaveBeenCalledTimes(1);
 });

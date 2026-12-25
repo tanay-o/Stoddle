@@ -554,3 +554,75 @@ export function ShieldIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** The Edit menu's own (1.2): a page, finished, read again, a rating, add to a list, look up, remove. */
+export function PageIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M6 3.5h8l4 4v13H6Z" />
+      <Path d="M14 3.5v4h4" />
+      <Path d="M9 13h6" />
+      <Path d="M9 16.5h4" />
+    </Icon>
+  );
+}
+
+export function FinishedIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="m8.5 12 2.5 2.5 4.5-5" />
+    </Icon>
+  );
+}
+
+export function AgainIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M4.5 12a7.5 7.5 0 1 0 2.700-5.800L4.5 8.5" />
+      <Path d="M4.5 4.5v4h4" />
+    </Icon>
+  );
+}
+
+export function StarIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="m12 3.5 2.600 5.300 5.900.9-4.300 4.100 1 5.800-5.200-2.700-5.200 2.700 1-5.800-4.300-4.100 5.900-.9Z" />
+    </Icon>
+  );
+}
+
+export function ListAddIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M4 6.5h12" />
+      <Path d="M4 12h12" />
+      <Path d="M4 17.5h6" />
+      <Path d="M17.5 14.5v6" />
+      <Path d="M14.5 17.5h6" />
+    </Icon>
+  );
+}
+
+export function LookUpIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M12 4v10" />
+      <Path d="m8 10.5 4 4 4-4" />
+      <Path d="M4 16v4h16v-4" />
+    </Icon>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5 7h14" />
+      <Path d="M10 4h4" />
+      <Path d="m7 7 1 13h8l1-13" />
+      <Path d="M10.5 11v5" />
+      <Path d="M13.5 11v5" />
+    </Icon>
+  );
+}

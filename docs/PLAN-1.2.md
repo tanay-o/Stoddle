@@ -257,10 +257,11 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
   - [x] **Lending** (steps 7c and 14c): a borrower only adds to the book; the owner decides what is in it. The borrower's phone deletes what was lent once the book is back. A loan carries 20 pages at most.
 - How each was built is in `docs/DEVIATIONS.md`.
 
-**The book's Edit menu and Edit book**
-- [ ] The Edit menu (Log reading, Change page, Mark as finished, Edit book and so on) becomes concise and small. Its choices are too spaced out now.
-- [ ] The book's front cover sits beside its title there, so you always know which book you are editing.
-- Open: does the Edit book form get the same cover and tighter layout?
+**The book's Edit menu and Edit book** (pictures approved 2026-12-25; the menu is built on `feat/small-edit-menu`, on `feat/closed-book-notes`). Phone checks are owed.
+- [x] The Edit menu is a list with an icon for each choice, 48 pt a row. Reading comes first, Remove from shelf is on its own at the end, and Change page, Move to and Your rating say what they are now.
+- [x] The book's front cover rises out of the box beside its title and author, so you always know which book you are editing.
+- [ ] Which choices could live somewhere else: to be brainstormed with the user. Nothing has moved.
+- Open: does the Edit book page get its cover beside the title? It was in the pictures, not answered.
 
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
