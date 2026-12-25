@@ -319,7 +319,7 @@ Stoddle picks
 - [ ] **Readers can add their own pages** to a pick. This changes "never owned or shared" for picks. The user also said "Stoddle picks are the accounts to keep", which probably means they are the reader's to keep: ask.
 - [ ] **The pick's page is redesigned again,** with some quotes, words and notes on it.
 - [ ] **More about the author,** on every pick and everywhere a pick shows.
-  - Open: who writes it, and from what source? Quotes must be out of copyright or short enough to use, so which picks can have them? Did "each book" mean the picks only, or every book on Shelf?
+  - Open: who writes it, and from what source? (Quotes are no problem: these picks are all out of copyright, and each has one checked line already, in `src/domain/quotedPicks.ts`.) Did "each book" mean the picks only, or every book on Shelf?
 - [ ] **The Stoddle picks shelf sits below Reading next** on Shelf. (The note said "Stadelbeck's", taken to mean Stoddle picks.)
 - [ ] **When a book of the reader's meets a pick** (seen with Pride and Prejudice) and they answer that it is the same copy, the book wears the cover found by its ISBN, not Stoddle's own cover for the pick.
   - When it happens (user): sometimes, after adding both Stoddle picks and the demo. To look at first: which books are in both (`src/domain/demo.ts` and the picks), and whether the order they are added in matters. The demo has one doubled book on purpose, to show the question; a pick shouldn't add another.
