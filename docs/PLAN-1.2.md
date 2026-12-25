@@ -13,8 +13,8 @@
 - Members suggest a book, Imports Part 2 and Doodled pages kept with a book move into 1.2 (steps 5 to 7).
 
 **Decided by the user (2026-12-23)**
-- **Goals:** books this year, minutes a day, pages this year, days a week.
-- **Pop-up:** a setup step for new readers; for current readers with no goal, on the first open of 1.2. After Not Now, once more a week later, then each January.
+- **Goals:** books this year, new authors this year, days a week, minutes a day (new authors took the place of pages, 2026-12-26).
+- **Pop-up:** a setup step for new readers; for current readers with no goal, on the first open of 1.2, then each January (settled 2026-12-26; also for readers with a book goal, filled in).
 - **A page:** always has a page number. It starts from blank paper or a photo of the real page the reader chooses to keep. It can hold a quote and highlights, and the reader can doodle on it.
 - **3D:** only books with pages. The book view shows them slightly tilted with the page edges visible, and they open from the cover. A book without pages stays as it is today.
 - **Lending:** the reader picks which pages, quotes and highlights go with the book. The borrower can send pages back, and they can be passed on in later loans.
@@ -165,16 +165,7 @@ Replaces 1.1's Doodled pages. No library card, no list of past readers and no si
 Proposed, not the user's words: a page passed on to another friend says "From an earlier reader", without the name.
 
 ### 8. Goals (F22)
-- **One sheet** with four rows, each optional: books this year, pages this year, minutes a day, days a week. Save needs at least one; Not Now closes it. Settings → Reading and Log open the same sheet, which replaces `GoalPrompt.tsx`.
-- **Setup:** a skippable `GoalsScreen.tsx` after Interests. Skipping counts as Not Now.
-- **When it is due:** pure rules in `src/domain/goals.ts` with `now` and `timeZone`. It waits for the launch animation, walkthroughs, Log reading and the keyboard, as `CrashAsk.tsx` does, and never shows together with that one.
-- **Progress:** Log's goal tile (`StatGrids.tsx`) shows each goal that is set. Books keep today's count; the rest come from logged sessions.
-- **Storage:** today's `reading.goal` stays, so nobody loses a goal. The other three and when we last asked go in `kv`. Goals are exported and restored, and stay on the phone.
-
-**Proposed, for the user to correct in the mock-up:**
-- Someone who already has a book goal isn't shown the pop-up on updating; they next see it in January, filled in with last year's numbers.
-- The January pop-up waits at least a week after the last time we asked.
-- Reaching the pages goal gets confetti like the books goal. Daily and weekly goals just fill up. No goal notifications.
+Built on `feat/goals` (2026-12-26) after the user's yes to its tenth draft. The rules are F22 in the spec, the look is in `docs/DESIGN.md`, and what changed from the first idea is in `docs/DEVIATIONS.md`. Phone checks pending.
 
 ### 9. Scanned text as plain text (F23)
 Built on `feat/scan-plain-text` (2026-12-24) after the user's yes to its own mock-up, which was item 2 of step 0b. The user scanned pages on an iPhone and is happy with how they show; the Android check is pending.
@@ -301,7 +292,7 @@ The notes as they were taken:
 
 ## Verification
 
-- `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: `edgeSwipe.ts`'s rules; every page in step 1's table has its arrow; when a sound plays; when the goals pop-up is due (first open, a week later, New Year, time zones) and each goal's progress; paragraphs from the scan samples in English and Devanagari; page rules; old and new loan signals; the pages migration; export and restore.
+- `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: `edgeSwipe.ts`'s rules; every page in step 1's table has its arrow; when a sound plays; when the goals are asked (first open, New Year, time zones) and each goal's progress; paragraphs from the scan samples in English and Devanagari; page rules; old and new loan signals; the pages migration; export and restore.
 - **By hand on both phones** (numbered steps in each PR): back by arrow, swipe and Android back on every page in the table; changing tabs by swipe in both directions, at both ends, with the dial in a custom order; the edge doesn't break Shelf's cover swipe or Me's months; Android with gesture navigation and with the three buttons.
 - **Sounds:** with the silent switch on and off, with music playing in another app, with headphones, locking the phone, and a call coming in.
 - **Pages, goals and scanned text:** editing and selecting a scanned page; the pop-up on a new install and on an update; adding, drawing on and turning pages; lending pages and giving them back, including walking apart midway, and with one phone still on 1.1.
