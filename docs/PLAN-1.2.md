@@ -349,6 +349,9 @@ Adding a book
   - Open: does typing use the new Paste a list way (type a title, it is looked up, tick or cross)? Where do the old page's other choices go?
 - [ ] **After scanning a book, the reader picks where it goes** (which shelf).
   - Open: when several books are scanned in a row, is it asked for each, or once for all of them?
+- [ ] **Search stops at 20 books,** and more come only after a tap. Now the next five load as the list nears its end, up to 100.
+  - It changes the Search rules in `CLAUDE.md` (Open Library) and F25 in the spec, in the same PR. It also sends Open Library fewer requests.
+  - Open: how many more does each tap bring (20 again?), and does the limit of 100 stay?
 
 Messages
 - [ ] **The friends bar at the top does more:** the ring round a friend shows what they are waiting for you to accept. A tap opens a page of everything pending from that person, to accept or deny quickly, such as with a swipe left or right. To be thought through together.
