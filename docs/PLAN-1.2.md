@@ -311,6 +311,8 @@ Covers and the book view
 - [ ] **Your copy's Edit also has the book's condition in it,** beside the photos of its front, spine and back.
 - [ ] **The colour of the pages can be chosen,** also in Your copy's Edit, and shows on the 3D book.
   - Open: which colours (white, cream, aged, and sprayed edges in bright ones)? Is it only the edges of the closed book, or the paper inside too? Does it go along when the book is lent?
+- [ ] **The guide in the camera is a dotted rectangle** when photographing a book's front, spine and back (`features/scan/PhotographBook.tsx`).
+  - Open: does Scan a page get the same guide?
 - [ ] **A book with no photo of its spine or back asks for it.** Not on the 3D book itself (user), but somewhere it is seen.
   - Proposed, not agreed: a line under the 3D book in Your copy, naming what is missing and the Bloom for all three (next note). A tap opens the camera for that side, and the line goes once all three are done.
   - Open: can it be put away for good, by a reader who doesn't want to?
