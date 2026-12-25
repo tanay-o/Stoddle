@@ -23,7 +23,7 @@ import { LookScreen } from './LookScreen';
 import { NameScreen } from './NameScreen';
 import { NearbyScreen } from './NearbyScreen';
 import { PicksScreen } from './PicksScreen';
-import { SetupPasteList, SetupPastedBooks } from './SetupPaste';
+import { SetupPasteList } from './SetupPaste';
 import { WelcomeScreen } from './WelcomeScreen';
 
 export type OnboardingParams = {
@@ -31,7 +31,6 @@ export type OnboardingParams = {
   /** Goodreads, StoryGraph, a Stoddle export, any other file, or a pasted list. */
   Bring: undefined;
   PasteList: undefined;
-  PastedBooks: undefined;
   /** After Start over: the copy saved a moment ago. */
   BringBack: undefined;
   Name: undefined;
@@ -73,7 +72,6 @@ export function OnboardingNavigator() {
         />
         <Stack.Screen name="Bring" component={BringScreen} />
         <Stack.Screen name="PasteList" component={SetupPasteList} />
-        <Stack.Screen name="PastedBooks" component={SetupPastedBooks} />
         <Stack.Screen name="BringBack" component={BringBackScreen} />
         <Stack.Screen name="Name" component={NameScreen} />
         <Stack.Screen name="Look" component={LookScreen} />

@@ -753,7 +753,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Fable and Apple Books aren't listed**, where F14 said to show them with a note. No export was found in either's help pages, and the user chose to leave them out. Their entries are commented out in `src/features/log/importSources.ts`, ready for the day one exists.
 - **Readwise, LibraryThing, Libby and Kindle** wait for real export files (Part 2).
 - **The steps on other services' pages** were checked on 2026-12-20 against Goodreads' help and several guides. Both export pages need a sign-in, so they still need following on a phone, signed in, before a release.
-- **A pasted book has a shelf of its own**, not one for the whole list. Its match is taken only when the title, and the author if typed, agree; otherwise it stays as typed. Open Library's search results carry no work ID here, so a pasted book gets one at its first details lookup, like any other.
+- **A pasted book has a shelf of its own**, not one for the whole list. Its match is taken only when the title, and the author if typed, agree; otherwise it stays as typed (since 1.2 the reader ticks or crosses each one). Open Library's search results carry no work ID here, so a pasted book gets one at its first details lookup, like any other.
 - **A comma in a pasted line belongs to the title** ("Eats, Shoots & Leaves"). Only when that finds nothing is it tried as "Title, Author".
 - **One download run.** Importing uses the same cover run as everything else, in two parts: the books Shelf shows, then the rest. Details the reader agreed to are kept in `kv` (`import.details`) until each has been asked about.
 - **A book with no cover on Open Library counts as tried**, so it never holds the page up. When nothing comes for 20 seconds, or the phone is offline, the reader can open the app anyway.
@@ -955,3 +955,5 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **One camera at a time.** The barcode camera is unmounted before the page that photographs a book opens, and the 3D book is off the screen by then. Both phones had crashed there before.
 - **Visible nearby** starts on only for a phone being set up. Taken again, setup shows the reader's own choice.
 - **The tips are as they were.** Their words wait for the separate work that explains the dial.
+- **Paste a list looks books up as they are entered** (user's decision 2026-12-26). It used to send nothing before Find books. Now each title goes when the reader goes to the next line, after the same question, asked once a list. The first idea, a page of titles and then a page of authors, was turned down: ticking or crossing comes first and typing last.
+- **A list left halfway is kept** until it is added, Stoddle closes, or Reset this phone.

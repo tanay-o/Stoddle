@@ -22,7 +22,6 @@ import { CopyScreen } from './CopyScreen';
 import { LentCopyScreen } from './LentCopyScreen';
 import { EditBookScreen } from './EditBookScreen';
 import { ImportScreen } from './ImportScreen';
-import { PastedBooksScreen } from './PastedBooksScreen';
 import { PasteListScreen } from './PasteListScreen';
 import { LogScreen } from './LogScreen';
 import { PileScreen } from './PileScreen';
@@ -87,7 +86,6 @@ export type LogParams = BloomParams & {
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
-  PastedBooks: undefined;
   ScanBook: undefined;
   /** Lend a book to a friend (2026-12-02): scan the copy, pick the friend, Return by. */
   Lend: LendParams;
@@ -172,15 +170,11 @@ export function LogNavigator() {
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
         )}
       </Stack.Screen>
-      <Stack.Screen name="PasteList" options={{ title: 'Paste a list' }}>
-        {({ navigation }) => (
-          <PasteListScreen onFound={() => navigation.navigate('PastedBooks')} />
-        )}
-      </Stack.Screen>
+      {/* The bar is solid: the list ends under it, not behind it. */}
       <Stack.Screen
-        name="PastedBooks"
-        component={PastedBooksScreen}
-        options={{ title: 'Your list' }}
+        name="PasteList"
+        component={PasteListScreen}
+        options={{ ...solidHeader, title: 'Which books?' }}
       />
       <Stack.Screen
         name="Lend"

@@ -40,8 +40,8 @@ The personal library (the Shelf tab; its route is still `Log`).
   `stores/bookSearch.ts`, rules in `domain/bookSearch.ts`. Find online in `AddBookScreen.tsx` opens it;
   Edit book's own Find online still uses `useFindOnline.ts`.
 - **Importing** (1.1): `ImportScreen.tsx` lists the sources in `importSources.ts`, whose steps open in
-  `ImportSourceSheet.tsx`. Check those steps before each release. `PasteListScreen.tsx` takes a pasted
-  list and `PastedBooksScreen.tsx` gives each book its shelf. `useImportCovers.ts` then asks if it must
+  `ImportSourceSheet.tsx`. Check those steps before each release. `PasteListScreen.tsx` looks titles up as they are
+  entered, to tick or cross, and gives each book its shelf; setup uses its `PasteList`. `useImportCovers.ts` then asks if it must
   and starts the covers. `ImportingPage.tsx` (mounted in `MainTabs.tsx`, over the dial) shows the time
   left under two `CoverRow.tsx` rows; `MoreCoversLine.tsx` is Shelf's line for the rest.
 - **See all** (`PileScreen.tsx`, route `Pile`): a pile (`{ status }`) or one of your lists

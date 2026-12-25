@@ -158,7 +158,7 @@ export function BringScreen({ navigation }: Props) {
         ))}
         <Row
           title="Paste a list"
-          subtitle="Titles or ISBNs, one per line"
+          subtitle="Or type the titles"
           chevron
           onPress={() => navigation.navigate('PasteList')}
         />

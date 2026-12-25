@@ -272,7 +272,7 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
           <Group header="No file?">
             <Row
               title="Paste a list"
-              subtitle="Titles or ISBNs, one per line"
+              subtitle="Or type the titles"
               chevron
               onPress={onPaste}
             />

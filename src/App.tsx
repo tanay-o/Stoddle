@@ -40,6 +40,7 @@ import { useNotificationPrefs } from './stores/notificationPrefs';
 import { configureDebug } from './stores/debug';
 import { attachEvents } from './stores/events';
 import { attachGems, useGems } from './stores/gems';
+import { attachPastedList } from './stores/pastedList';
 import {
   attachLibrary,
   attachMissingCovers,
@@ -118,6 +119,7 @@ attachMissingCovers();
 attachCircleCovers();
 attachLog();
 attachGems();
+attachPastedList();
 attachBloom();
 attachNotify({
   focusedRoute: () => currentRouteName(),

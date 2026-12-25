@@ -216,6 +216,14 @@ export function BookmarkIcon(props: IconProps) {
   );
 }
 
+export function CrossIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  );
+}
+
 export function CheckIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -79,18 +79,12 @@ export function detailsConsent(count: number): ConsentPrompt {
   };
 }
 
-/** What finding a pasted list sends (1.1), said once for the whole list before it is sent. */
-export function pastedConsent(count: number): ConsentPrompt {
-  return {
-    title: allowTitle(
-      `look up ${count} ${count === 1 ? 'book' : 'books'} online`,
-    ),
-    message:
-      count === 1
-        ? 'To find the book and its cover, Stoddle sends Open Library its title and author, or its ISBN. Nothing else is sent.'
-        : 'To find the books and their covers, Stoddle sends Open Library their titles and authors, or ISBNs. Nothing else is sent.',
-  };
-}
+/** What Paste a list sends (1.1), said once for the whole list before the first title is sent. */
+export const PASTED_CONSENT: ConsentPrompt = {
+  title: allowTitle('look up your books online'),
+  message:
+    'To find each book and its cover, Stoddle sends Open Library its title when you go to the next line, its author if you give one, or its ISBN. Nothing else is sent.',
+};
 
 /** Find more covers while Internet is Never (2026-12-16): nothing is sent. */
 export const LOOKUPS_OFF_FIND =

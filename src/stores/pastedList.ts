@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Paste a list (1.1): looks each pasted book up on Open Library, through the same lookups the rest
- * of the app uses, and keeps the reader's shelf for each until they are added. Books with an ISBN
- * are asked about together, the others one at a time, in order. Call `find` only once the reader
- * has agreed. Nothing is saved before Add.
+ * Paste a list (1.1; as the reader types since 1.2): looks each book up on Open Library, through the
+ * same lookups the rest of the app uses, while more are entered, and keeps the reader's answers until
+ * they are added. Books with an ISBN are asked about together, the others one at a time, in order.
+ * Call `find` only once the reader has agreed. Nothing is saved before Add, and the list is kept when
+ * its page is left.
  */
 import { create } from 'zustand';
 
@@ -16,9 +17,14 @@ import type { BookStatus } from '../domain/library';
 import {
   booksToAdd,
   copiesToJoin,
+  cross,
+  isOpen,
   pasteList,
   pickMatch,
   settle,
+  sureMatch,
+  tell,
+  tick,
   toImport,
   withoutAnswer,
 } from '../domain/pastedList';
@@ -26,6 +32,7 @@ import type { PasteError, PastedBook } from '../domain/pastedList';
 import { useAppearance } from './appearance';
 import { untilActive } from './backgroundWork';
 import { deviceTimeZone } from './device';
+import { useIdentity } from './identity';
 import { keepFoundCover, useLibrary } from './library';
 
 /** This many books in a row that can't be reached: Open Library is down, and the rest wait. */
@@ -38,14 +45,24 @@ interface PastedListState {
   finding: boolean;
   /** Why the lookups stopped before the end, or null. */
   stopped: LookupError | null;
-  /** Reads the text; nothing is looked up yet. */
-  read(text: string): PasteError | null;
-  /** Looks up every book still waiting. */
+  /** The reader's answer to the lookup question, asked once a list; null before it. */
+  agreed: boolean | null;
+  /**
+   * Puts what was typed or pasted at the end of the list; nothing is looked up yet. A book already
+   * in the list isn't put in twice.
+   */
+  enter(text: string): PasteError | 'TWICE' | null;
+  agree(yes: boolean): void;
+  /** Looks up every book still waiting, and those entered meanwhile. */
   find(): Promise<void>;
   /** Leaves the books not looked up as typed. */
   skip(): void;
-  /** Looks up again the books a failure left as typed. */
-  retry(): Promise<void>;
+  /** The match shown is the book, or isn't: then the next one is shown. */
+  answer(key: number, right: boolean): void;
+  /** The author, or an ISBN's title, as the last resort. It waits to be looked up. */
+  tell(key: number, words: string): void;
+  /** The books never looked up wait for it again. */
+  unskip(): void;
   setStatus(key: number, status: BookStatus): void;
   choose(key: number, match: FoundBook | null): void;
   setOut(key: number, out: boolean): void;
@@ -53,11 +70,13 @@ interface PastedListState {
   setJoins(key: number, joins: boolean): void;
   /** Saves the books and their covers; how many were added, and how many joined. */
   add(): Promise<{ added: number; joined: number }>;
-  /** The reader left: lookups under way stop. */
+  /** The reader left: lookups under way stop, and the list stays. */
   leave(): void;
+  /** An empty list: it was added, or Reset this phone. */
+  clear(): void;
 }
 
-/** Changes with every list, so a lookup for an old one is dropped. */
+/** Changes with every run of lookups, so an answer for an old one is dropped. */
 let run = 0;
 
 export const usePastedList = create<PastedListState>()((set, get) => {
@@ -65,6 +84,13 @@ export const usePastedList = create<PastedListState>()((set, get) => {
     set(state => ({
       books: state.books.map(book => (book.key === key ? to(book) : book)),
     }));
+
+  const dropCover = (key: number) =>
+    set(state => {
+      const covers = { ...state.covers };
+      delete covers[key];
+      return { covers };
+    });
 
   /** Shows a book's cover once it has come; without one, the cover run looks again later. */
   function getCover(key: number, mine: number): void {
@@ -81,7 +107,7 @@ export const usePastedList = create<PastedListState>()((set, get) => {
       .catch(error => console.warn('[paste]', error));
   }
 
-  function answer(
+  function settleWith(
     book: PastedBook,
     hits: readonly FoundBook[],
     mine: number,
@@ -97,46 +123,46 @@ export const usePastedList = create<PastedListState>()((set, get) => {
     const { title, author } = book.typed;
     const hits = await bookLookup().search(title, author);
     if (run !== mine) return;
-    answer(book, hits, mine);
     // "Dune, Frank Herbert": a comma is part of the title first, then what divides the two.
     const comma = title.lastIndexOf(', ');
-    if (
-      author !== '' ||
-      comma <= 0 ||
-      get().books.find(b => b.key === book.key)?.state !== 'notFound'
-    )
-      return;
-    const split = {
-      title: title.slice(0, comma),
-      author: title.slice(comma + 2),
-    };
-    const again = await bookLookup().search(split.title, split.author);
-    if (run === mine && again.length > 0) answer(book, again, mine, split);
+    if (author === '' && comma > 0 && !sureMatch(hits, title, '')) {
+      const split = {
+        title: title.slice(0, comma),
+        author: title.slice(comma + 2),
+      };
+      const again = await bookLookup().search(split.title, split.author);
+      if (run !== mine) return;
+      if (again.length > 0) return settleWith(book, again, mine, split);
+    }
+    settleWith(book, hits, mine);
   }
 
   async function lookUp(mine: number): Promise<LookupError | null> {
     const waiting = () => get().books.filter(b => b.state === 'waiting');
     const allowed = () => coversAllowed(useAppearance.getState().internet);
-    const withIsbn = waiting().filter(b => b.typed.isbn);
-    if (withIsbn.length > 0) {
-      await untilActive();
-      try {
-        const found = await bookLookup().findMany(
-          withIsbn.map(b => b.typed.isbn!),
-        );
-        if (run !== mine) return null;
-        for (const book of withIsbn) {
-          const hit = found[book.typed.isbn!];
-          answer(book, hit ? [hit] : [], mine);
-        }
-      } catch (error) {
-        return toLookupError(error);
-      }
-    }
     let failed = 0;
-    for (const book of waiting()) {
+    // The list may grow meanwhile, so what waits is read again after each answer.
+    for (;;) {
       await untilActive();
       if (run !== mine || !allowed()) return null;
+      const withIsbn = waiting().filter(b => b.typed.isbn && !b.told);
+      if (withIsbn.length > 0) {
+        try {
+          const found = await bookLookup().findMany(
+            withIsbn.map(b => b.typed.isbn!),
+          );
+          if (run !== mine) return null;
+          for (const book of withIsbn) {
+            const hit = found[book.typed.isbn!];
+            settleWith(book, hit ? [hit] : [], mine);
+          }
+        } catch (error) {
+          return toLookupError(error);
+        }
+        continue;
+      }
+      const book = waiting()[0];
+      if (!book) return null;
       try {
         await search(book, mine);
         failed = 0;
@@ -150,9 +176,7 @@ export const usePastedList = create<PastedListState>()((set, get) => {
           return failure;
         change(book.key, withoutAnswer);
       }
-      if (run !== mine) return null;
     }
-    return null;
   }
 
   return {
@@ -160,21 +184,46 @@ export const usePastedList = create<PastedListState>()((set, get) => {
     covers: {},
     finding: false,
     stopped: null,
+    agreed: null,
 
-    read(text) {
+    enter(text) {
+      const { books } = get();
       const pasted = pasteList(
         text,
         useLibrary.getState().books,
         deviceTimeZone(),
         Date.now(),
+        (books[books.length - 1]?.key ?? -1) + 1,
       );
       if (!pasted.ok) return pasted.error;
-      run++;
-      set({ books: pasted.books, covers: {}, finding: false, stopped: null });
+      const held = new Set(
+        books.filter(book => !book.out).map(book => book.typed.importKey),
+      );
+      const fresh = pasted.books.filter(b => !held.has(b.typed.importKey));
+      if (fresh.length === 0) return 'TWICE';
+      set({ books: [...books, ...fresh] });
       return null;
     },
 
+    agree: yes => set({ agreed: yes }),
+
+    answer(key, right) {
+      change(key, book =>
+        right ? tick(book) : cross(book, useLibrary.getState().books),
+      );
+      if (right) return;
+      dropCover(key);
+      getCover(key, run);
+    },
+
+    tell(key, words) {
+      change(key, book => tell(book, words));
+      dropCover(key);
+    },
+
     async find() {
+      // The run under way takes them up.
+      if (get().finding) return;
       const mine = ++run;
       set({ finding: true, stopped: null });
       const stopped = await lookUp(mine);
@@ -188,25 +237,19 @@ export const usePastedList = create<PastedListState>()((set, get) => {
 
     skip: () => set(state => ({ books: state.books.map(withoutAnswer) })),
 
-    async retry() {
+    unskip: () =>
       set(state => ({
         books: state.books.map(book =>
-          book.state === 'typed' && book.matches.length === 0
+          book.state === 'typed' && book.unasked
             ? { ...book, state: 'waiting' }
             : book,
         ),
-      }));
-      await get().find();
-    },
+      })),
 
     setStatus: (key, status) => change(key, book => ({ ...book, status })),
 
     choose(key, match) {
-      set(state => {
-        const covers = { ...state.covers };
-        delete covers[key];
-        return { covers };
-      });
+      dropCover(key);
       change(key, book => pickMatch(book, match, useLibrary.getState().books));
       getCover(key, run);
     },
@@ -225,7 +268,8 @@ export const usePastedList = create<PastedListState>()((set, get) => {
         .importBooks(booksToAdd(books));
       for (const book of books) {
         const image = covers[book.key];
-        if (!image || book.out || book.state === 'here') continue;
+        if (!image || book.out || book.state === 'here' || isOpen(book))
+          continue;
         const saved = bookHere(useLibrary.getState().books, toImport(book));
         // The book is saved: a cover that isn't is looked for again like any other.
         if (saved)
@@ -233,6 +277,7 @@ export const usePastedList = create<PastedListState>()((set, get) => {
             console.warn('[paste]', error),
           );
       }
+      get().clear();
       return { added, joined: joining.length };
     },
 
@@ -240,5 +285,24 @@ export const usePastedList = create<PastedListState>()((set, get) => {
       run++;
       set({ finding: false });
     },
+
+    clear() {
+      run++;
+      set({
+        books: [],
+        covers: {},
+        finding: false,
+        stopped: null,
+        agreed: null,
+      });
+    },
   };
 });
+
+/** Reset this phone empties the list too. */
+export function attachPastedList(): void {
+  useIdentity.subscribe((state, previous) => {
+    if (state.phase === 'onboarding' && previous.phase !== 'onboarding')
+      usePastedList.getState().clear();
+  });
+}

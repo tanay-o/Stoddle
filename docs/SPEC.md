@@ -495,7 +495,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 
 - [ ] Import your books lists its sources, each with an (i) that opens the steps and says what comes across. One Choose files button reads any of them.
 - [ ] Besides Goodreads, StoryGraph and a Stoddle export: Readwise (its highlights, kept as quotes), LibraryThing, Libby and Kindle clippings, each once checked against a real file. A service with no export, such as Fable or Apple Books, isn't listed.
-- [ ] Paste a list reads titles or ISBNs, one per line, finds each on Open Library, and gives each book a shelf of its own. Importing anything twice adds nothing.
+- [ ] Paste a list takes a title or ISBN at a time, or a whole pasted list, and looks each up on Open Library as the reader goes to the next line. Each match is ticked or crossed; a cross shows the next one, and only when none is right is the author asked for. The line being typed is always over the keyboard, however long the list. Each book has a shelf of its own. Importing anything twice adds nothing.
 - [ ] After an import, the covers Shelf shows come first, with the time left. Once they have been tried the reader can open the app, and the rest download in the background.
 
 ### F15. Reading stats (1.1)
