@@ -274,6 +274,8 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
   - Replaces "Borrowed books get no shelf" from 2026-12-02 (`domain/loans.ts`, `features/loans/LentShelf.tsx`). Lent, the shelf for books you have lent out, is the nearest thing to build from.
   - Open: does a borrowed book you are reading show on both Reading now and Borrowed, or only one? Where does the shelf sit? Can you add a book borrowed from someone without Stoddle, by typing their name? When does a returned book leave it?
   - Pictures and the user's yes come before code.
+- [ ] **A borrowed book is the lender's 3D copy:** on the borrower's phone, the 3D book is the book's main cover, and it can't be changed. Today the book view shows Give it back and "Open (name)'s copy", and the 3D book appears only after opening that.
+  - Open: what the book wears once it is given back, if it stays in the borrower's library.
 
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
