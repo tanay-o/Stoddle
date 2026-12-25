@@ -280,6 +280,12 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
   - Open: is it never shared, or a choice that is off at first?
 - [ ] **Lending offers what to share:** words, quotes and so on. `LendScreen.tsx` has this already (Pages you added, Quotes, Words), but hides each one the book has none of, and all of it when there are none. The user didn't see it, so it needs to be plain on every loan.
   - Open: did the book lent in the test have any saved words, quotes or pages? If it did, this is a bug.
+- [ ] **Bug: a chosen photo wasn't shared.** The user picked a photo page to go with a book, and it didn't reach the other phone. Cause unknown; the Android phone's log showed no error. To look at first: `stores/loanFiles.ts` (photos wait for the friend to be in range) and `domain/loanFiles.ts` (the size limit and the checks on arrival).
+  - Open: was it lending or giving back, from which phone, and did the loan's card count it as sent?
+- [ ] **A book that comes back opens a full page of what is new:** the pages, quotes and so on that the friend added. The owner confirms before anything goes into the book. Now everything comes in without being confirmed, even after tapping that the book is back.
+  - Open: is it one yes for everything, or a tick for each thing? What happens to what isn't accepted?
+- [ ] **A plus to finish a page:** when a page or a quote is being added, a plus mark confirms that it is complete and should go into the book. It can still be edited later. Now what is typed is saved as you go.
+  - Open: is an unfinished page kept as a draft?
 
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
