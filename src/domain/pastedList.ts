@@ -9,6 +9,7 @@ import type { FoundBook } from './bookLookup';
 import { looksLikeAppExport } from './exportData';
 import { readPastedList } from './importAny';
 import { bookHere, importKeyOf, normalise } from './importCsv';
+import { joinsSomething, knownIsbns } from './joined';
 import type { ImportedBook } from './importCsv';
 import type { BookStatus, LibraryBook } from './library';
 
@@ -33,6 +34,8 @@ export interface PastedBook {
   out: boolean;
   /** The library book it already is. */
   hereId: string | null;
+  /** Its ISBN and page count go on that book when the list is added (1.2). */
+  joins?: boolean;
 }
 
 export type PasteError = 'EMPTY' | 'STODDLE_EXPORT';
@@ -68,10 +71,7 @@ export function pasteList(
 }
 
 /** The book as `here` when the library has it, else as it is. */
-function placed(
-  book: PastedBook,
-  library: readonly LibraryBook[],
-): PastedBook {
+function placed(book: PastedBook, library: readonly LibraryBook[]): PastedBook {
   const here = bookHere(library, toImport(book));
   return here ? { ...book, state: 'here', hereId: here.id } : book;
 }
@@ -127,7 +127,13 @@ export function pickMatch(
   library: readonly LibraryBook[],
 ): PastedBook {
   return placed(
-    { ...book, match, state: match ? 'found' : 'typed', hereId: null },
+    {
+      ...book,
+      match,
+      state: match ? 'found' : 'typed',
+      hereId: null,
+      joins: false,
+    },
     library,
   );
 }
@@ -154,4 +160,56 @@ export function toImport(book: PastedBook): ImportedBook {
 /** The books Add saves: not those already here, nor those left out. */
 export function booksToAdd(books: readonly PastedBook[]): ImportedBook[] {
   return books.filter(b => b.state !== 'here' && !b.out).map(toImport);
+}
+
+const editionOf = (book: PastedBook) => {
+  const { isbn, totalPages } = toImport(book);
+  return { isbn, pages: totalPages };
+};
+
+/** What stands between a pasted book and the copy of it on the shelf (1.2). */
+export type JoinState =
+  /** Its ISBN or page count can go on your copy. */
+  | 'offered'
+  /** They will, once the list is added. */
+  | 'chosen'
+  /** Your copy has this ISBN from a copy joined before. */
+  | 'before'
+  | null;
+
+export function joinState(
+  book: PastedBook,
+  here: LibraryBook | undefined,
+): JoinState {
+  // A friend's copy is never made one with anything.
+  if (book.state !== 'here' || !here || here.borrowed) return null;
+  if (book.joins) return 'chosen';
+  const edition = editionOf(book);
+  if (joinsSomething(here, edition)) return 'offered';
+  return (here.joined ?? []).some(
+    copy => copy.isbn !== null && copy.isbn === edition.isbn,
+  )
+    ? 'before'
+    : null;
+}
+
+/** Whether your copy would then have an ISBN more than it has. */
+export const joinsIsbn = (book: PastedBook, here: LibraryBook): boolean => {
+  const { isbn } = editionOf(book);
+  return (
+    isbn !== null &&
+    knownIsbns(here).length > 0 &&
+    !knownIsbns(here).includes(isbn)
+  );
+};
+
+/** What Add joins with books on the shelf. */
+export function copiesToJoin(
+  books: readonly PastedBook[],
+): { bookId: string; isbn: string | null; pages: number }[] {
+  return books.flatMap(book =>
+    book.joins && book.state === 'here' && book.hereId !== null && !book.out
+      ? [{ bookId: book.hereId, ...editionOf(book) }]
+      : [],
+  );
 }

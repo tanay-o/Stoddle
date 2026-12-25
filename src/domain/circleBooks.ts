@@ -240,6 +240,8 @@ export interface ShelfCopy {
   totalPages: number;
   /** A friend's copy, lent to you (1.2): never the same book as one of yours. */
   borrowed?: boolean;
+  /** What was joined into it (1.2): it goes by their ISBNs too. */
+  joined?: { isbn: string | null }[];
 }
 
 /** The title and author as compared, whatever their case, accents and punctuation; null without a title. */
@@ -249,10 +251,13 @@ function titleKey(book: { title: string; author: string }): string | null {
 }
 
 /** Every ISBN a copy is known by: its own, and the one its import gave. */
-function isbnsOf(book: Pick<ShelfCopy, 'isbn' | 'importKey'>): string[] {
+function isbnsOf(
+  book: Pick<ShelfCopy, 'isbn' | 'importKey' | 'joined'>,
+): string[] {
   return [
     book.isbn ? toIsbn13(book.isbn) : null,
     isbnOfImport({ importKey: book.importKey ?? null }),
+    ...(book.joined ?? []).map(copy => copy.isbn),
   ].filter((isbn): isbn is string => isbn !== null);
 }
 

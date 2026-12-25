@@ -480,6 +480,16 @@ describe('removing it', () => {
     expect(library().books).toHaveLength(6);
   });
 
+  test('a demo book you joined an edition into is yours, and stays', async () => {
+    await add();
+    const { id } = pride();
+    await library().joinEditions([
+      { bookId: id, isbn: '9780340960196', pages: 604 },
+    ]);
+    await removeDemo();
+    expect(library().books.map(b => b.id)).toContain(id);
+  });
+
   test('the double goes with the demo, merged or not', async () => {
     await add();
     const [a, b] = prides();

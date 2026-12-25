@@ -8,6 +8,7 @@
 import { demoRow, reasonKey } from './bloom';
 import type { BloomAction, BloomRow } from './bloom';
 import { isPlaceholderTitle } from './importCsv';
+import { joinCopies } from './joined';
 import { bookPage, furthestLogged } from './library';
 import type { BookRead, BookStatus, LibraryBook, StoredRead } from './library';
 import { hasNotes } from './sessionNotes';
@@ -329,7 +330,7 @@ export function planMerge(
     ...keep,
     title: isPlaceholderTitle(keep.title) ? drop.title : keep.title,
     author: keep.author === '' ? drop.author : keep.author,
-    isbn: keep.isbn ?? drop.isbn,
+    ...joinCopies(keep, drop, now),
     totalPages,
     binding: keep.binding ?? drop.binding,
     status: current.status,
@@ -338,8 +339,7 @@ export function planMerge(
       ? earliest(current.startedAt, past.startedAt)
       : current.startedAt,
     finishedAt: current.finishedAt,
-    stoppedPage:
-      current.stoppedPage ?? (oneFinish ? past.stoppedPage : null),
+    stoppedPage: current.stoppedPage ?? (oneFinish ? past.stoppedPage : null),
     dnfReason: current.dnfReason ?? (oneFinish ? past.dnfReason : null),
     ...mergeAnswers(current, past, held),
     pageFloor: Math.max(keep.pageFloor, drop.pageFloor),

@@ -482,3 +482,32 @@ test('a borrowed book’s cover can’t be changed', async () => {
     screen.getByText('It keeps the cover of the copy you borrowed.'),
   ).toBeTruthy();
 });
+
+test('a book joined from two copies lists both ISBNs', async () => {
+  useLibrary.setState({
+    books: [
+      {
+        ...dune,
+        isbn: '9780441172719',
+        joined: [
+          { isbn: '9780340960196', pages: 604, joinedAt: Date.now() },
+          { isbn: null, pages: 0, joinedAt: Date.UTC(2020, 5, 5, 12) },
+        ],
+      },
+    ],
+  });
+  await renderEdit();
+  expect(screen.getByText('Joined from 3 copies')).toBeTruthy();
+  expect(screen.getByText('ISBN 9780441172719')).toBeTruthy();
+  expect(screen.getByText(`${dune.totalPages} pages · yours`)).toBeTruthy();
+  expect(screen.getByText('ISBN 9780340960196')).toBeTruthy();
+  expect(screen.getByText(/^604 pages · joined /)).toBeTruthy();
+  expect(screen.getByText('No ISBN')).toBeTruthy();
+  expect(screen.getByText(/^joined .*2020/)).toBeTruthy();
+});
+
+test('a book that was never joined shows only its own ISBN', async () => {
+  await renderEdit();
+  expect(screen.getByTestId('edit-isbn')).toBeTruthy();
+  expect(screen.queryByText(/^Joined from/)).toBeNull();
+});

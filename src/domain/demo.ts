@@ -47,6 +47,8 @@ export const DEMO_SHOWCASE = {
   isbn: '9780141439518',
   totalPages: 432,
 };
+/** Another edition, joined into it already, so Edit book lists two ISBNs. */
+export const DEMO_JOINED = { isbn: '9780199535569', pages: 333 };
 /** The same book typed in again with another page count, so Shelf offers to merge the two. */
 export const DEMO_DOUBLE_PAGES = 448;
 
@@ -925,6 +927,11 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'The same book twice',
         subtitle: 'Shelf offers to merge the two. Every session is kept.',
+      },
+      {
+        title: 'Two ISBNs, one book',
+        subtitle:
+          'Another edition is joined into Pride and Prejudice: Edit book lists both ISBNs. To join one yourself, paste a list with a book you have, tap it, then Join with my copy.',
       },
       {
         title: 'A session waiting',

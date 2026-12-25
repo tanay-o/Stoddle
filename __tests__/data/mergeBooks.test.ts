@@ -12,6 +12,7 @@ import {
   putDetails,
   putLink,
   putSession,
+  updateBook,
 } from '../../src/data/library';
 import { addBloom, listBloom } from '../../src/data/bloom';
 import { getCopy, putCopy } from '../../src/data/bookCopies';
@@ -340,4 +341,17 @@ test('a copy removed meanwhile changes nothing', async () => {
   await db.execute("DELETE FROM books WHERE id = 'b'");
   await expect(mergeBooks(db, plan(), 100)).rejects.toThrow();
   expect(await listBooks(db)).toMatchObject([{ id: 'a', isbn: null }]);
+});
+
+test('what was joined into a book is kept, through a merge and any later edit', async () => {
+  const joined = [{ isbn: '9780340960196', pages: 604, joinedAt: 9 }];
+  await mergeBooks(
+    db,
+    plan({ book: book('a', { isbn: '9780441172719', joined }) }),
+    100,
+  );
+  const [kept] = await listBooks(db);
+  expect(kept!.joined).toEqual(joined);
+  await updateBook(db, { ...kept!, title: 'Dune!' });
+  expect((await listBooks(db))[0]!.joined).toEqual(joined);
 });

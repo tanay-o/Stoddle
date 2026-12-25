@@ -22,6 +22,7 @@ import { bindingForTitle } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
 import type { FoundBook } from '../../domain/bookLookup';
 import type { BookEditError } from '../../domain/library';
+import { knownIsbns } from '../../domain/joined';
 import { isbnOfImport } from '../../domain/importCsv';
 import { toIsbn13 } from '../../domain/isbn';
 import { useBookCopies } from '../../stores/bookCopies';
@@ -33,7 +34,8 @@ import { BackButton } from '../../ui/BackButton';
 import { BindingPicker } from '../../ui/BindingPicker';
 import { BookCover } from '../../ui/BookCover';
 import { TextRow } from '../../ui/FormRows';
-import { Group } from '../../ui/Group';
+import { formatDate, isoFromDate } from '../../ui/format';
+import { Group, Row } from '../../ui/Group';
 import { HeaderButton } from '../../ui/HeaderButton';
 import {
   CameraIcon,
@@ -42,6 +44,7 @@ import {
   PhotoIcon,
   PrintBookIcon,
   TrashIcon,
+  BarcodeIcon,
 } from '../../ui/icons';
 import {
   bindings,
@@ -75,6 +78,13 @@ const ERROR_TEXT: Record<BookEditError, string> = {
   OL_WORK_INVALID:
     'An Open Library ID looks like OL45804W. You can also leave it empty.',
 };
+
+/** "26 Dec", with its year once that is over. */
+const joinedOn = (at: number) =>
+  formatDate(
+    isoFromDate(new Date(at)),
+    new Date(at).getFullYear() !== new Date().getFullYear(),
+  );
 
 /** The page's own bar: Back, the title in the book font, and Save. */
 function EditBookBar({
@@ -146,9 +156,7 @@ export function EditBookScreen({ navigation, route }: Props) {
     return (
       typed !== null &&
       isbnChanged &&
-      state.books.some(
-        b => b.id !== id && (b.isbn ?? isbnOfImport(b)) === typed,
-      )
+      state.books.some(b => b.id !== id && knownIsbns(b).includes(typed))
     );
   });
   const [picked, setPicked] = useState<BindingName | null>(
@@ -567,6 +575,37 @@ export function EditBookScreen({ navigation, route }: Props) {
             testID="edit-ol-work"
           />
         </Group>
+
+        {book.joined && book.joined.length > 0 ? (
+          <Group header={`Joined from ${book.joined.length + 1} copies`}>
+            {[
+              {
+                isbn: savedIsbn || null,
+                pages: book.totalPages,
+                which: 'yours',
+              },
+              ...book.joined.map(({ isbn: code, pages: long, joinedAt }) => ({
+                isbn: code,
+                pages: long,
+                which: `joined ${joinedOn(joinedAt)}`,
+              })),
+            ].map((copy, i) => (
+              <Row
+                key={i}
+                title={copy.isbn ? `ISBN ${copy.isbn}` : 'No ISBN'}
+                subtitle={[
+                  copy.pages > 0 ? `${copy.pages} pages` : null,
+                  copy.which,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                left={
+                  <BarcodeIcon color={colors.buckram} size={sizes.rowIcon} />
+                }
+              />
+            ))}
+          </Group>
+        ) : null}
 
         {sheet}
         {scanSheet}

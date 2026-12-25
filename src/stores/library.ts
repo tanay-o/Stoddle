@@ -64,6 +64,7 @@ import {
   planImport,
 } from '../domain/importCsv';
 import type { ImportContext, ImportedBook } from '../domain/importCsv';
+import { editionToJoin, joinCopies, joinsSomething } from '../domain/joined';
 import { choosePicks, pickKey, planPicks, spreadPicks } from '../domain/picks';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { coverOrder, coverPaused, shownOnShelf } from '../domain/coverStatus';
@@ -234,6 +235,10 @@ interface LibraryState {
   importBooks(
     books: ImportedBook[],
   ): Promise<{ added: number; already: number; filled: number }>;
+  /** Joins other editions into books on the shelf (1.2): each keeps the ISBN and page count. */
+  joinEditions(
+    editions: { bookId: string; isbn: string | null; pages: number }[],
+  ): Promise<void>;
   /**
    * Adds the Stoddle picks for `genres` (the active profile's, 2026-12-16; none means every genre)
    * that aren't here yet, each on its own shelf (2026-12-03), with any cover already downloaded.
@@ -1365,6 +1370,25 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       already: plan.already + made.length - added.length,
       filled: plan.fills.length,
     };
+  },
+
+  async joinEditions(editions) {
+    const database = await db();
+    const books = new Map(
+      (await listBooks(database)).map(book => [book.id, book]),
+    );
+    const now = Date.now();
+    for (const edition of editions) {
+      const book = books.get(edition.bookId);
+      if (!book || !joinsSomething(book, edition)) continue;
+      const one = {
+        ...book,
+        ...joinCopies(book, editionToJoin(book, edition), now),
+      };
+      await updateBook(database, one);
+      books.set(one.id, one);
+    }
+    if (editions.length > 0) await get().refresh();
   },
 
   async addPicks(genres) {

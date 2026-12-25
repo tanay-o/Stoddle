@@ -7,6 +7,8 @@ import { isBookStatus } from '../domain/library';
 import type { BookRead, LibraryBook, StoredRead } from '../domain/library';
 import { NO_NOTES, isFeeling } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
+import { parseJoined } from '../domain/joined';
+import type { JoinedCopy } from '../domain/joined';
 import type { MergePlan } from '../domain/mergeBooks';
 import type { Session } from '../domain/types';
 import { fillCopy } from '../domain/bookCopy';
@@ -60,6 +62,7 @@ function toBook(row: Row): LibraryBook {
     }),
     ...(Number(row.borrowed ?? 0) === 1 && { borrowed: true }),
     ...(Number(row.lent_cover ?? 0) === 1 && { lentCover: true }),
+    ...(row.joined != null && { joined: parseJoined(String(row.joined)) }),
   };
 }
 
@@ -136,6 +139,19 @@ export async function insertBook(db: Db, book: LibraryBook): Promise<void> {
       'UPDATE books SET borrowed = 1, lent_cover = ? WHERE id = ?',
       [book.lentCover ? 1 : 0, book.id],
     );
+  if (book.joined) await putJoined(db, book.id, book.joined);
+}
+
+/** Keeps what is known of the copies joined into a book (1.2). */
+async function putJoined(
+  db: Db,
+  id: string,
+  joined: JoinedCopy[],
+): Promise<void> {
+  await db.execute('UPDATE books SET joined = ? WHERE id = ?', [
+    joined.length > 0 ? JSON.stringify(joined) : null,
+    id,
+  ]);
 }
 
 /** Keeps the page the reader says they are on, from `at` (1.1). */
@@ -278,6 +294,7 @@ export async function updateBook(db: Db, book: LibraryBook): Promise<void> {
   if (book.olWork !== undefined) await setOlWork(db, book.id, book.olWork);
   if (book.pageSet !== undefined)
     await putPageSet(db, book.id, book.pageSet, book.pageSetAt ?? 0);
+  if (book.joined !== undefined) await putJoined(db, book.id, book.joined);
 }
 
 /** An earlier read of a book, kept when it moves off Finished or Didn't finish. */

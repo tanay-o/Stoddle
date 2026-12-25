@@ -62,7 +62,7 @@ test('looks each book up and adds each to the shelf chosen for it, with its cove
   ]);
   list().setStatus(0, 'finished');
   list().setStatus(1, 'reading');
-  expect(await list().add()).toBe(3);
+  expect(await list().add()).toEqual({ added: 3, joined: 0 });
   const { books, covers } = useLibrary.getState();
   const of = (title: string) => books.find(b => b.title === title)!;
   expect([of('Kindred').status, of('Dune').status, of('Emma').status]).toEqual([
@@ -80,7 +80,7 @@ test('looks each book up and adds each to the shelf chosen for it, with its cove
   expect(states()).toEqual(['here', 'here', 'here']);
   await list().find();
   expect(search).not.toHaveBeenCalled();
-  expect(await list().add()).toBe(0);
+  expect(await list().add()).toEqual({ added: 0, joined: 0 });
 });
 
 test('"Title, Author" is tried as both when the title alone finds nothing', async () => {
@@ -107,7 +107,7 @@ test('another match brings its own cover; a book left out is not added', async (
   await new Promise<void>(r => setImmediate(r));
   expect(list().covers[0]).toBe('data:image/jpeg;base64,2');
   list().setOut(1, true);
-  expect(await list().add()).toBe(1);
+  expect(await list().add()).toEqual({ added: 1, joined: 0 });
   expect(useLibrary.getState().books.map(b => b.author)).toEqual([
     'Kate Beaton',
   ]);
@@ -149,8 +149,32 @@ test('leaving stops the lookups; not looking up leaves every book as typed, stil
   list().skip();
   expect(states()).toEqual(['typed', 'typed']);
   list().setStatus(0, 'next');
-  expect(await list().add()).toBe(2);
+  expect(await list().add()).toEqual({ added: 2, joined: 0 });
   expect(useLibrary.getState().books.find(b => b.title === 'One')?.status).toBe(
     'next',
   );
+});
+
+test('a joined edition puts its ISBN on the book on the shelf, and adds nothing', async () => {
+  const mine = '9780441172719';
+  const other = '9780340960196';
+  list().read(mine);
+  list().skip();
+  await list().add();
+  const { id } = useLibrary.getState().books[0]!;
+  await useLibrary
+    .getState()
+    .joinEditions([{ bookId: id, isbn: other, pages: 604 }]);
+  // Twice changes nothing.
+  await useLibrary
+    .getState()
+    .joinEditions([{ bookId: id, isbn: other, pages: 604 }]);
+  const { books } = useLibrary.getState();
+  expect(books).toHaveLength(1);
+  expect(books[0]!.joined).toEqual([
+    { isbn: other, pages: 604, joinedAt: expect.any(Number) },
+  ]);
+  // Pasting that ISBN later finds the book.
+  list().read(other);
+  expect(list().books[0]).toMatchObject({ state: 'here', hereId: id });
 });

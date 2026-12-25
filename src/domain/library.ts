@@ -5,6 +5,7 @@
  */
 import { parseOlWork } from './bookLookup';
 import { toIsbn13 } from './isbn';
+import type { JoinedCopy } from './joined';
 import type { BindingName } from './bindings';
 import {
   currentPage,
@@ -101,6 +102,8 @@ export interface LibraryBook {
   borrowed?: boolean;
   /** It wears the cover its owner's copy has, and nothing here changes that. */
   lentCover?: boolean;
+  /** The copies joined into it (1.2), oldest first; left out when there are none. */
+  joined?: JoinedCopy[];
 }
 
 /** What decides a book's page, besides its sessions. */
@@ -233,8 +236,8 @@ export function editBook(
     edit.olWork === undefined
       ? book.olWork
       : typedWork === ''
-        ? null
-        : parseOlWork(typedWork);
+      ? null
+      : parseOlWork(typedWork);
   if (typedWork !== '' && olWork === null) errors.push('OL_WORK_INVALID');
   if (errors.length > 0) return { ok: false, errors };
   return {

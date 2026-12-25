@@ -15,6 +15,7 @@ import { bookHere } from '../domain/importCsv';
 import type { BookStatus } from '../domain/library';
 import {
   booksToAdd,
+  copiesToJoin,
   pasteList,
   pickMatch,
   settle,
@@ -48,8 +49,10 @@ interface PastedListState {
   setStatus(key: number, status: BookStatus): void;
   choose(key: number, match: FoundBook | null): void;
   setOut(key: number, out: boolean): void;
-  /** Saves the books and their covers; how many were added. */
-  add(): Promise<number>;
+  /** Joins a book with the copy of it on the shelf when the list is added, or takes that back. */
+  setJoins(key: number, joins: boolean): void;
+  /** Saves the books and their covers; how many were added, and how many joined. */
+  add(): Promise<{ added: number; joined: number }>;
   /** The reader left: lookups under way stop. */
   leave(): void;
 }
@@ -208,10 +211,15 @@ export const usePastedList = create<PastedListState>()((set, get) => {
       getCover(key, run);
     },
 
+    setJoins: (key, joins) => change(key, book => ({ ...book, joins })),
+
     setOut: (key, out) => change(key, book => ({ ...book, out })),
 
     async add() {
       const { books, covers } = get();
+      // First, and harmless twice: if adding fails, the list can be added again.
+      const joining = copiesToJoin(books);
+      if (joining.length > 0) await useLibrary.getState().joinEditions(joining);
       const { added } = await useLibrary
         .getState()
         .importBooks(booksToAdd(books));
@@ -225,7 +233,7 @@ export const usePastedList = create<PastedListState>()((set, get) => {
             console.warn('[paste]', error),
           );
       }
-      return added;
+      return { added, joined: joining.length };
     },
 
     leave() {

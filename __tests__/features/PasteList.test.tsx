@@ -144,8 +144,65 @@ test('Choose another match opens the other results', async () => {
   await render(<PastedBooksScreen />);
   await press('Emma');
   await press('Choose another match');
+  expect(
+    screen.getByRole('button', { name: 'Emma', selected: true }),
+  ).toBeTruthy();
   await press(/Someone Else/);
   expect(usePastedList.getState().books[0].match?.author).toBe('Someone Else');
+});
+
+describe('a book already on the shelf', () => {
+  const here = {
+    id: 'h1',
+    title: 'Emma',
+    author: 'Jane Austen',
+    isbn: '9780141439587',
+    importKey: null,
+    totalPages: 474,
+    status: 'finished',
+    binding: null,
+  };
+  const joinEditions = jest.fn(async () => {});
+  beforeEach(async () => {
+    // Not on the shelf yet as it is read, so it is looked up.
+    usePastedList.getState().read('Emma');
+    useLibrary.setState({ books: [here] as never, joinEditions });
+    await usePastedList.getState().find();
+    await render(<PastedBooksScreen />);
+  });
+
+  test('can be joined, and the join taken back', async () => {
+    expect(
+      screen.getByText('Already on your shelf, under Finished'),
+    ).toBeTruthy();
+    await press('Emma');
+    expect(screen.getByText('On Finished · 474 pages')).toBeTruthy();
+    await press('Join with my copy');
+    expect(screen.getByText('Joined with your copy, on Finished')).toBeTruthy();
+    await press('Emma');
+    expect(
+      screen.getByRole('button', {
+        name: 'Joined with my copy',
+        selected: true,
+      }),
+    ).toBeTruthy();
+    await press('Joined with my copy');
+    expect(
+      screen.getByText('Already on your shelf, under Finished'),
+    ).toBeTruthy();
+    expect(joinEditions).not.toHaveBeenCalled();
+  });
+
+  test('is joined only when the list is added', async () => {
+    await press('Emma');
+    await press('Join with my copy');
+    await press('Join 1 book');
+    expect(joinEditions).toHaveBeenCalledWith([
+      { bookId: 'h1', isbn: null, pages: 200 },
+    ]);
+    expect(importBooks).toHaveBeenCalledWith([]);
+    expect(screen.getByText('Joined 1 book')).toBeTruthy();
+  });
 });
 
 test('saving that fails says so and keeps the list', async () => {
