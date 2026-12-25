@@ -7,7 +7,7 @@ export {};
 // The demo's circles talk like people, and search words are what readers type.
 const lines = shownText('.').filter(
   l =>
-    !/domain\/(demo|exportData|importCsv)\.ts/.test(l.file) &&
+    !/domain\/(demo|oldDemo|exportData|importCsv)\.ts/.test(l.file) &&
     !(l.at === 'SETTINGS_INDEX' && /^[a-z]/.test(l.text)),
 );
 /** The words themselves, without the code in a template's `${…}`. */

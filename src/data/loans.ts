@@ -5,6 +5,7 @@ import type {
   Loan,
   LoanEdition,
   LoanExtras,
+  LoanPass,
   LoanPeer,
   LoanProgress,
   LoanRole,
@@ -40,6 +41,7 @@ function toLoan(row: Row): Loan {
     emoji: '',
     colour: '',
   };
+  const pass = json<LoanPass>(row.pass);
   return {
     id: String(row.id),
     bookId: String(row.book_id),
@@ -57,6 +59,8 @@ function toLoan(row: Row): Loan {
     progressAt: numOrNull(row.progress_at),
     extras: json<LoanExtras>(row.extras),
     coverFileId: row.cover_file_id == null ? null : String(row.cover_file_id),
+    ...(pass ? { pass } : {}),
+    ...(Number(row.peer_files) === 1 ? { peerFiles: true } : {}),
     restored: Number(row.restored) === 1,
     createdAt: Number(row.created_at),
     closedAt: numOrNull(row.closed_at),
@@ -80,8 +84,8 @@ export async function upsertLoan(db: Db, l: Loan): Promise<void> {
   await db.execute(
     `INSERT OR REPLACE INTO loans (id, book_id, role, peer_address, peer, profile_id, edition,
        state, return_by, progress, progress_at, extras, cover_file_id, restored, created_at,
-       closed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       closed_at, pass, peer_files)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       l.id,
       l.bookId,
@@ -99,6 +103,8 @@ export async function upsertLoan(db: Db, l: Loan): Promise<void> {
       l.restored ? 1 : 0,
       l.createdAt,
       l.closedAt,
+      l.pass ? JSON.stringify(l.pass) : null,
+      l.peerFiles ? 1 : 0,
     ],
   );
 }

@@ -18,8 +18,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { coverColoursLater } from '../../data/coverColours';
+import { coverColoursLater, knownCoverColours } from '../../data/coverColours';
 import { bindingForTitle } from '../../domain/bindings';
+import { coverLight } from '../../domain/coverLight';
 import {
   bookStats,
   finishedInYear,
@@ -37,12 +38,14 @@ import { useLaunch } from '../../stores/launch';
 import { deviceTimeZone } from '../../stores/stats';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { Button } from '../../ui/Button';
+import { useLoadTabs, useShelfTabs } from '../../stores/bookTabs';
+import { usePreparedBook } from './preparedBook';
 import { EmptyState } from '../../ui/EmptyState';
 import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
 import { GoalPrompt } from '../GoalPrompt';
-import { makeStyles, shelfBend, spacing } from '../../ui/theme';
+import { bindings, makeStyles, shelfBend, spacing } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
 import { useLookupConsent } from '../lookupConsent';
@@ -124,13 +127,31 @@ export function LogScreen({ route, navigation }: Props) {
   });
   // Read the middle book's cover colours while Log rests, so its book view opens with them.
   const selectedCover = selectedId ? covers[selectedId] : undefined;
+  const ownedInFront = book?.status === 'reading' && book.owned === true;
+  const [, setColoursRead] = useState(0);
   useEffect(() => {
     if (!selectedCover) return;
-    const idle = setTimeout(() => {
-      coverColoursLater(selectedCover).catch(() => {});
-    }, WARM_COLOURS_AFTER_MS);
-    return () => clearTimeout(idle);
-  }, [selectedCover]);
+    let live = true;
+    // One you own shows its colour behind it, so that is read without waiting.
+    const idle = setTimeout(
+      () => {
+        const before = knownCoverColours(selectedCover);
+        coverColoursLater(selectedCover)
+          .then(() => {
+            if (live && before === null) setColoursRead(n => n + 1);
+          })
+          .catch(() => {});
+      },
+      ownedInFront ? 0 : WARM_COLOURS_AFTER_MS,
+    );
+    return () => {
+      live = false;
+      clearTimeout(idle);
+    };
+  }, [selectedCover, ownedInFront]);
+  useLoadTabs();
+  const tabs = useShelfTabs();
+  usePreparedBook(ownedInFront ? book.id : null);
   const reading = useMemo(() => pileOf(books, 'reading'), [books]);
   const readingCount = reading.length;
   const markCoversReady = useLaunch(state => state.markCoversReady);
@@ -276,6 +297,14 @@ export function LogScreen({ route, navigation }: Props) {
   // The painting of a circle the middle book is read in, behind all of Reading now (0.11.0;
   // sharp, placed since 0.11.1, crisp and cut along the bend since 1.2).
   const painting = isReading ? readingPainting(sharedWith) : null;
+  // A book you own gives off a faint light of its cover's colour (1.2), or its cloth's with no cover.
+  const light = ownedInFront
+    ? coverLight(
+        selectedCover
+          ? knownCoverColours(selectedCover) ?? []
+          : [bindings[coverOf(book)].light],
+      )
+    : null;
 
   /** Opens Log reading for a book, from its cover when it is on screen. */
   function openLogFor(id: string, from: Rect | null = null) {
@@ -366,6 +395,7 @@ export function LogScreen({ route, navigation }: Props) {
           >
             <ShelfHeading shelf="reading" title={PILE_TITLES.reading} />
             <BookShelf
+              tabs={tabs}
               label={PILE_TITLES.reading}
               covers={covers}
               books={reading}
@@ -380,6 +410,7 @@ export function LogScreen({ route, navigation }: Props) {
               moreOpen={moreOpen}
               focus={shelfFocus}
               glow={isReading ? sharedWith[0]?.binding ?? null : null}
+              light={light}
             />
           </View>
 
@@ -488,7 +519,6 @@ export function LogScreen({ route, navigation }: Props) {
               />
             </Group>
           )}
-
           <ShelfBend />
         </View>
 
@@ -504,6 +534,7 @@ export function LogScreen({ route, navigation }: Props) {
                   count={pile.count}
                 />
                 <BookShelf
+                  tabs={tabs}
                   label={PILE_TITLES[pile.status]}
                   covers={covers}
                   books={pile.shown}

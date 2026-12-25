@@ -22,13 +22,18 @@ import {
   BOOK,
   LEAF,
   blockPoints,
+  coverLayer,
   coverPoints,
+  facePoints,
   facing,
   leafPoints,
   project,
   shade,
 } from '../domain/book3d';
-import type { BookModel, BookPose, Grid } from '../domain/book3d';
+import type { BookLayer, BookModel, BookPose, Grid } from '../domain/book3d';
+import { edgeShows, tabPoints } from '../domain/bookTabs';
+import type { BookTab } from '../domain/bookTabs';
+import { stationeryColour } from '../domain/stationery';
 import { SKIN_SCALE } from './bookSkin';
 import type { BookSkin } from './bookSkin';
 
@@ -37,12 +42,15 @@ export interface Mesh {
   grid: Grid;
   paint: SkPaint;
   places: SkPoint[];
+  /** How far a loose page's picture goes past its paper. */
+  past: number;
 }
 
 function mesh(
   grid: Grid,
   image: SkImage,
   place: (column: number, row: number) => SkPoint,
+  past = 0,
 ): Mesh {
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
@@ -57,7 +65,7 @@ function mesh(
   const places: SkPoint[] = [];
   for (let i = 0; i <= grid.cols; i++)
     for (let j = 0; j <= grid.rows; j++) places.push(place(i, j / grid.rows));
-  return { grid, paint, places };
+  return { grid, paint, places, past };
 }
 
 /**
@@ -77,20 +85,34 @@ export function bookParts(model: BookModel, skin: BookSkin) {
       y: v * BOOK.height,
     })),
     pages: mesh(block, skin.edges, i => ({ x: (i / block.cols) * 256, y: 2 })),
+    /** The first and last page of the block. */
+    face: mesh(model.face, skin.page, (i, v) => ({
+      x: (i / model.face.cols) * LEAF.width,
+      y: v * LEAF.height,
+    })),
   };
 }
 export type BookParts = ReturnType<typeof bookParts>;
 
-/** One side of a loose page, from its picture painted at `scale` pixels to a point. */
+/**
+ * One side of a loose page, from its picture painted at `scale` pixels to a point. The picture goes
+ * `past` points beyond the paper at the top, the right and the bottom.
+ */
 export function leafMesh(
   { leaf }: BookModel,
   image: SkImage,
   scale: number,
+  past = 0,
 ): Mesh {
-  return mesh(leaf, image, (i, v) => ({
-    x: (i / leaf.cols) * LEAF.width * scale,
-    y: v * LEAF.height * scale,
-  }));
+  return mesh(
+    leaf,
+    image,
+    (i, v) => ({
+      x: (i / leaf.cols) * (LEAF.width + past) * scale,
+      y: v * (LEAF.height + past * 2) * scale,
+    }),
+    past,
+  );
 }
 
 function drawMesh(
@@ -120,13 +142,76 @@ function drawMesh(
   );
 }
 
+/** A tab or strip that sticks out of the closed book, ready to draw. */
+export interface TabMesh {
+  tab: BookTab;
+  paint: SkPaint;
+}
+
+export function tabMeshes(tabs: readonly BookTab[]): TabMesh[] {
+  return tabs.map(tab => {
+    const paint = Skia.Paint();
+    paint.setAntiAlias(true);
+    paint.setColor(Skia.Color(stationeryColour(tab.item.colour).hex));
+    return { tab, paint };
+  });
+}
+const NO_TABS: readonly TabMesh[] = [];
+
+/** How much of a tab's end its round corners take, and how dark it is where it leaves the pages. */
+const ROUND = { tab: 0.34, strip: 0.1 } as const;
+const AT_EDGE = 0.8;
+
+function drawTab(
+  canvas: SkCanvas,
+  { tab, paint }: TabMesh,
+  model: BookModel,
+  block: number[],
+  pose: BookPose,
+) {
+  'worklet';
+  // The corners: where it leaves the pages and its end, first at one side, then at the other.
+  const f = project(tabPoints(model, block, tab), pose);
+  const at = (a: number, b: number, part: number): SkPoint => ({
+    x: f[a * 2] + (f[b * 2] - f[a * 2]) * part,
+    y: f[a * 2 + 1] + (f[b * 2 + 1] - f[a * 2 + 1]) * part,
+  });
+  const round = ROUND[tab.item.kind];
+  const along = Math.min(0.5, (round * tab.out) / tab.long);
+  const points = [
+    at(0, 0, 0),
+    at(0, 1, 1 - round),
+    at(0, 1, 1 - round * 0.3),
+    at(1, 3, along * 0.3),
+    at(1, 3, along),
+    at(1, 3, 1 - along),
+    at(1, 3, 1 - along * 0.3),
+    at(2, 3, 1 - round * 0.3),
+    at(2, 3, 1 - round),
+    at(2, 2, 0),
+  ];
+  const colours: Float32Array[] = [];
+  const index: number[] = [];
+  for (let k = 0; k < points.length; k++) {
+    const light = k === 0 || k === points.length - 1 ? AT_EDGE : 1;
+    colours.push(Float32Array.of(light, light, light, 1));
+    if (k > 1) index.push(0, k - 1, k);
+  }
+  canvas.drawVertices(
+    Skia.MakeVertices(VertexMode.Triangles, points, undefined, colours, index),
+    BlendMode.Modulate,
+    paint,
+  );
+}
+
 /** Draws the book's own parts, back to front, with its front opened by `open` degrees. */
 export function drawBook(
   canvas: SkCanvas,
   parts: BookParts,
   pose: BookPose,
   open: number,
-  layers: readonly ('outside' | 'inside' | 'pages')[],
+  layers: readonly BookLayer[],
+  tabs: readonly TabMesh[] = NO_TABS,
 ) {
   'worklet';
   const { model } = parts;
@@ -134,7 +219,24 @@ export function drawBook(
   const coverFlat = project(cover, pose);
   for (const layer of layers) {
     if (layer === 'pages') {
-      const block = blockPoints(model);
+      const block = blockPoints(model, open);
+      // Those on an edge that faces away stick out from behind the book.
+      for (const one of tabs)
+        if (!edgeShows(one.tab.side, pose))
+          drawTab(canvas, one, model, block, pose);
+      for (const front of [true, false]) {
+        const face = facePoints(model, front, open);
+        const faceFlat = project(face, pose);
+        const facingYou = facing(faceFlat, model.face, front);
+        if (facingYou.length > 0)
+          drawMesh(
+            canvas,
+            parts.face,
+            faceFlat,
+            facingYou,
+            shade(face, model.face, pose, front),
+          );
+      }
       const flat = project(block, pose);
       const seen = facing(flat, model.block, true);
       if (seen.length > 0)
@@ -145,13 +247,16 @@ export function drawBook(
           seen,
           shade(block, model.block, pose),
         );
+      for (const one of tabs)
+        if (edgeShows(one.tab.side, pose))
+          drawTab(canvas, one, model, block, pose);
     } else {
-      const outer = layer === 'outside';
-      const seen = facing(coverFlat, model.cover, outer);
+      const { outer, from, to } = coverLayer(model, layer);
+      const seen = facing(coverFlat, model.cover, outer, from, to);
       if (seen.length > 0)
         drawMesh(
           canvas,
-          parts[layer],
+          outer ? parts.outside : parts.inside,
           coverFlat,
           seen,
           shade(cover, model.cover, pose, outer),
@@ -160,7 +265,7 @@ export function drawBook(
   }
 }
 
-/** Draws a loose page, both sides, lying `slot` pages down and turned by `turn` degrees. */
+/** Draws a loose page, both sides (which go equally far past the paper), lying `slot` pages down and turned by `turn` degrees. */
 export function drawLeaf(
   canvas: SkCanvas,
   model: BookModel,
@@ -172,7 +277,7 @@ export function drawLeaf(
   pose: BookPose,
 ) {
   'worklet';
-  const points = leafPoints(model, slot, turn, open);
+  const points = leafPoints(model, slot, turn, open, front.past);
   const flat = project(points, pose);
   for (const outer of [true, false]) {
     const seen = facing(flat, model.leaf, outer);

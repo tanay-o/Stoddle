@@ -15,6 +15,8 @@ as its first argument; stores pass `services().db`.
   everything that belongs to a book (add new per-book tables there too).
   `mergeBooks` (1.1) moves every row of one copy to another: a new table with a library `book_id`
   must be added to it and to `deleteBook` (a test fails until it is).
+- `bookPages.ts`, `bookPicks.ts`, `loanFiles.ts` (1.2): a copy's pages, the quotes and words picked as
+  pages, and what goes with a loan.
 - `bookCopies.ts` (1.2): your copy of an owned book (`book_copies`). `setOwned` and `putCover` call
   `noteCopyFront`, so the copy's cover is written down before another goes on. Read one at a time: rows
   hold pictures.

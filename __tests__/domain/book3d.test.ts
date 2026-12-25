@@ -8,8 +8,10 @@ import {
   leafTurn,
   partTapped,
   bookThickness,
+  coverLayer,
   coverPoints,
   drawOrder,
+  facePoints,
   facing,
   leafPoints,
   project,
@@ -78,11 +80,12 @@ test('closed, the front is before the pages and the back behind them', () => {
   expect(hinge.z - back.z).toBeCloseTo(dune.depth, 0);
   const edge = at(points, dune.cover, dune.cover.cols, middle);
   expect(edge.x - hinge.x).toBeGreaterThan(BOOK.width * 0.97);
-  // Every page layer is between the two covers' hinges.
-  const block = blockPoints(dune);
-  for (let k = 2; k < block.length; k += 3) {
-    expect(block[k]).toBeLessThan(dune.depth / 2);
-    expect(block[k]).toBeGreaterThan(-dune.depth / 2);
+  // At the hinge, every page layer is between the two covers.
+  const block = blockPoints(dune, 0);
+  for (let i = 0; i <= dune.block.cols; i++) {
+    const { z } = at(block, dune.block, i, 0);
+    expect(z).toBeLessThan(dune.depth / 2);
+    expect(z).toBeGreaterThan(-dune.depth / 2);
   }
 });
 
@@ -108,11 +111,11 @@ test('a worn copy bends where a new one is nearly flat, the same way each time',
   const again = bookModel({ pages: 544, condition: 'read', seed: 'dune' });
   expect(coverPoints(again, 0)).toEqual(coverPoints(dune, 0));
   const other = bookModel({ pages: 544, condition: 'read', seed: 'emma' });
-  expect(blockPoints(other)).not.toEqual(blockPoints(dune));
+  expect(blockPoints(other, 0)).not.toEqual(blockPoints(dune, 0));
 });
 
 test('the page edges are uneven', () => {
-  const block = blockPoints(dune);
+  const block = blockPoints(dune, 0);
   const edges = new Set<number>();
   for (let i = 0; i <= dune.block.cols; i++)
     edges.add(at(block, dune.block, i, dune.block.rows / 2).x);
@@ -188,8 +191,14 @@ test('a side turned from the light is darker', () => {
 test('closed, its outside is drawn over the pages; open flat, under them', () => {
   expect(drawOrder(0)).toEqual(['inside', 'pages', 'outside']);
   expect(drawOrder(60)).toEqual(['inside', 'pages', 'outside']);
-  // Past upright the spine's outside would show through the gutter.
-  expect(drawOrder(BOOK.open)).toEqual(['outside', 'inside', 'pages']);
+  // Past upright the front lies over the spine, and the spine beside the pages.
+  expect(drawOrder(BOOK.open)).toEqual([
+    'back inside',
+    'pages',
+    'back outside',
+    'front outside',
+    'front inside',
+  ]);
 });
 
 test('a cut edge is ragged but stays inside the sheet, more so when worn', () => {
@@ -262,4 +271,134 @@ test('the inside of the open cover is lit as the side you see, not the one behin
   const inside = shade(open, dune.cover, pose, false)[at3];
   expect(outside).toBeCloseTo(0.7, 1);
   expect(inside).toBeGreaterThan(0.9);
+});
+
+/** What the painter leaves on top at a place: the parts in the order they are drawn. */
+function onTop(model: BookModel, turn: number, open: number) {
+  const pose = { ...rest, turn };
+  const cover = project(coverPoints(model, open), pose);
+  const block = project(blockPoints(model, open), pose);
+  const drawn: { layer: string; at2d: number[]; index: number[] }[] = [];
+  for (const layer of drawOrder(open))
+    if (layer === 'pages') {
+      for (const front of [true, false]) {
+        const face = project(facePoints(model, front, open), pose);
+        const index = facing(face, model.face, front);
+        drawn.push({ layer, at2d: face, index });
+      }
+      drawn.push({
+        layer,
+        at2d: block,
+        index: facing(block, model.block, true),
+      });
+    } else {
+      const { outer, from, to } = coverLayer(model, layer);
+      drawn.push({
+        layer,
+        at2d: cover,
+        index: facing(cover, model.cover, outer, from, to),
+      });
+    }
+  // Each triangle once, as plain numbers with its own box, so looking under a place is quick.
+  const triangles = drawn.flatMap(({ layer, at2d, index }) => {
+    const of: { layer: string; p: number[] }[] = [];
+    for (let k = 0; k < index.length; k += 3)
+      of.push({
+        layer,
+
+        p: [0, 1, 2].flatMap(n => [
+          at2d[index[k + n] * 2],
+          at2d[index[k + n] * 2 + 1],
+        ]),
+      });
+    return of;
+  });
+  return (x: number, y: number) => {
+    for (let t = triangles.length - 1; t >= 0; t--) {
+      const { layer, p } = triangles[t];
+      const [ax, ay, bx, by, cx, cy] = p;
+      if (
+        (ax < x && bx < x && cx < x) ||
+        (ax > x && bx > x && cx > x) ||
+        (ay < y && by < y && cy < y) ||
+        (ay > y && by > y && cy > y)
+      )
+        continue;
+      const a = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+      const b = (cx - bx) * (y - by) - (cy - by) * (x - bx);
+      const c = (ax - cx) * (y - cy) - (ay - cy) * (x - cx);
+      if ((a >= 0 && b >= 0 && c >= 0) || (a <= 0 && b <= 0 && c <= 0))
+        return layer;
+    }
+    return null;
+  };
+}
+
+/** Places well inside the paper: nothing behind them may show. */
+const inThePaper = (model: BookModel, turn: number) => {
+  const points: number[] = [];
+  for (const x of [-0.46, -0.2, 0.1, 0.4, 0.46])
+    for (const y of [-0.46, -0.2, 0.15, 0.46])
+      for (const z of [-0.4, 0, 0.4])
+        points.push(x * BOOK.width, y * BOOK.height, z * model.depth);
+  return project(points, { ...rest, turn });
+};
+
+describe.each(['new', 'good', 'read'] as const)('a %s copy', condition => {
+  test.each([40, 300, 1400])('of %i pages is never hollow', pages => {
+    const model = bookModel({ pages, condition, seed: 'dune' });
+    const holes: string[] = [];
+    const look = (turn: number, open: number) => {
+      const top = onTop(model, turn, open);
+      const places = inThePaper(model, turn);
+      for (let k = 0; k < places.length; k += 2) {
+        const layer = top(places[k], places[k + 1]);
+        // The front's own inside may come first once it is open: it leans over them.
+        if (layer === null || layer === 'inside' || layer === 'back inside')
+          holes.push(`${Math.round(turn)}° open ${open}: ${layer}`);
+      }
+    };
+    for (let turn = -180; turn < 180; turn += 5) look(turn, 0);
+    // Opening, it also comes round to face you.
+    for (let open = 0; open <= BOOK.open; open += 8)
+      for (const from of [BOOK.rest, 0, -60])
+        look(from * (1 - open / BOOK.open), open);
+    expect([...new Set(holes)]).toEqual([]);
+  });
+
+  test('has pages that follow the bend of its covers', () => {
+    const model = bookModel({ pages: 300, condition, seed: 'dune' });
+    const { cover, face } = model;
+    const card = coverPoints(model, 0);
+    for (const front of [true, false]) {
+      const paper = facePoints(model, front, 0);
+      const free = front ? cover.cols : 0;
+      for (const end of [0, 0.5, 1]) {
+        const lid = at(card, cover, free, end * cover.rows).z;
+        const page = at(paper, face, face.cols, end * face.rows).z;
+        const gap = front ? lid - page : page - lid;
+        expect(gap).toBeGreaterThan(0);
+        expect(gap).toBeLessThan(3);
+      }
+    }
+  });
+});
+
+test('the faces of the pages meet their edges, so nothing shows between', () => {
+  const { block, face } = dune;
+  const edges = blockPoints(dune, 0);
+  for (const front of [true, false]) {
+    const paper = facePoints(dune, front, 0);
+    const layer = front ? block.cols : 0;
+    for (let c = 0; c <= face.cols; c++) {
+      expect(at(paper, face, c, face.rows)).toEqual(at(edges, block, layer, c));
+      expect(at(paper, face, c, 0)).toEqual(
+        at(edges, block, layer, block.rows - c),
+      );
+    }
+    for (let r = 0; r <= face.rows; r++)
+      expect(at(paper, face, face.cols, r)).toEqual(
+        at(edges, block, layer, face.cols + face.rows - r),
+      );
+  }
 });

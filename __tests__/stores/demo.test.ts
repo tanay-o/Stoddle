@@ -23,7 +23,12 @@ import {
   readingPainting,
 } from '../../src/features/log/bookCircles';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
-import { DEMO_COPY, demoLibrary } from '../../src/domain/demo';
+import { DEMO_COPY } from '../../src/domain/demo';
+import { OLD_DEMO_BOOKS, OLD_DEMO_CAME_FROM } from '../../src/domain/oldDemo';
+import { NO_NOTES } from '../../src/domain/sessionNotes';
+import { useBookPages } from '../../src/stores/bookPages';
+import { useCelebrate } from '../../src/stores/celebrate';
+import { pagesOfBook, putPage } from '../../src/data/bookPages';
 import { doubledBooks } from '../../src/domain/circleBooks';
 import { bookPage } from '../../src/domain/library';
 import { kvGet, kvSet } from '../../src/data/kv';
@@ -68,6 +73,8 @@ beforeEach(async () => {
   db = await migratedMemoryDb();
   me = new FakeMeshNetwork().createDevice('off1me');
   configureServices({ mesh: me, db: Promise.resolve(db) });
+  // Its circles' books want covers too: no test asks the real Open Library for them.
+  setBookLookup({ ...realLookup, online: async () => false });
   attachCircles();
   useCircles.setState({
     circles: [],
@@ -85,308 +92,282 @@ beforeEach(async () => {
   await me.start();
 });
 
-test('adds five circles (one for chat only), Dune with a week of logs and a meetup, once', async () => {
+const ART = {
+  front: 'data:demo-front',
+  spine: 'data:demo-spine',
+  back: 'data:demo-back',
+  page: 'data:demo-page',
+};
+const add = (over: { lookups?: boolean } = {}) =>
+  addDemo({ paint: async () => ART, ...over });
+
+const library = () => useLibrary.getState();
+const book = (title: string) => library().books.find(b => b.title === title);
+const names = () =>
+  useCircles
+    .getState()
+    .circles.map(c => c.name)
+    .sort();
+/** The first book, not its double. */
+const pride = () =>
+  library().books.find(b => b.title === 'Pride and Prejudice' && b.isbn)!;
+const prides = () =>
+  library().books.filter(b => b.title === 'Pride and Prejudice');
+
+test('a few books, one on every shelf, and two circles', async () => {
   expect(await demoAdded()).toBe(false);
-  await addDemo();
-
-  const circles = useCircles.getState().circles;
-  expect(circles.map(c => c.name).sort()).toEqual([
-    'Arrakis Readers',
-    'Hail Mary Crew',
-    'Night Owls',
-    'Sunday Classics',
-    'Thursday Chats',
-  ]);
-  const dune = circles.find(c => c.name === 'Arrakis Readers')!;
-  const log = memberLogFromDoc(await me.docJson(dune.id, 'p.off1me'));
-  expect(log.sessions).toHaveLength(7);
-  expect(log.page).toBe(197);
-  await useEvents.getState().refresh(dune.id);
-  expect(JSON.stringify(useEvents.getState())).toContain('Book One: Dune');
-
-  expect(dune.books.map(b => b.title)).toEqual([
-    'Dune',
-    'Dune Messiah',
-    'Children of Dune',
-  ]);
-
-  // The library has a book on every pile, with ratings, a reason and notes, and a goal.
-  const library = useLibrary.getState();
-  const byTitle = (title: string) =>
-    library.books.find(b => b.title === title)!;
-  expect(byTitle('The Hobbit')).toMatchObject({
-    status: 'finished',
-    rating: 4.5,
-  });
-  expect(byTitle('Ulysses').status).toBe('dnf');
-  expect(byTitle('Piranesi').status).toBe('want');
-  expect(byTitle('Project Hail Mary')).toMatchObject({
-    status: 'reading',
-    isbn: '9780593135204',
-  });
-  expect(library.goal).toBe(24);
+  await add();
   expect(
-    library.sessions.some(
-      s => s.bookId === byTitle('Project Hail Mary').id && s.notes?.quote,
-    ),
-  ).toBe(true);
+    library()
+      .books.map(b => `${b.title}: ${b.status}`)
+      .sort(),
+  ).toEqual([
+    'Circe: finished',
+    'Frankenstein: want',
+    'Pride and Prejudice: reading',
+    'Pride and Prejudice: want',
+    'The Remains of the Day: reading',
+    'Ulysses: dnf',
+  ]);
+  expect(book('Circe')).toMatchObject({ rating: 4.5, owned: true });
+  expect(book('Ulysses')!.dnfReason).toBeTruthy();
+  expect(book('Frankenstein')).toMatchObject({ totalPages: 0, owned: true });
+  expect(library().goal).toBe(24);
+  expect(names()).toEqual(['Sunday Classics', 'Thursday Chats']);
+  expect(useLists.getState().lists).toHaveLength(1);
 
-  // 0.11.0: scanned books are owned, a circle wears a painting, one is chat only, a list exists,
-  // and Arrakis Readers has a quote shared with it.
-  expect(byTitle('Project Hail Mary').owned).toBe(true);
-  const made = useCircles.getState().circles;
-  expect(made.some(c => c.background !== null)).toBe(true);
-  expect(made.find(c => c.name === 'Thursday Chats')?.books).toEqual([]);
-  expect(useLists.getState().lists.length).toBeGreaterThan(0);
-  const arrakis = made.find(c => c.name === 'Arrakis Readers')!;
-  await useCircle.getState().load(arrakis.id);
-  expect(useCircle.getState().shared.some(c => c.kind === 'quote')).toBe(true);
-
-  expect(await demoAdded()).toBe(true);
-  await addDemo();
-  expect(useCircles.getState().circles).toHaveLength(5);
+  await add();
+  expect(library().books).toHaveLength(6);
+  expect(names()).toHaveLength(2);
 });
 
-test('fills People for every filter, even when phones nearby are not remembered', async () => {
+test('the first book has reading, a page moved back, quotes, words and a story to its copy', async () => {
+  await add();
+  const { id } = pride();
+  expect(library().selectedId).toBe(id);
+  const own = library().sessions.filter(s => s.bookId === id);
+  expect(own).toHaveLength(17);
+  expect(bookPage(pride(), own)).toBe(341);
+  // More than a list first shows.
+  const kept = useQuotes.getState().quotes.filter(q => q.bookId === id);
+  expect(savedQuotes(own, kept).length).toBeGreaterThan(3);
+  expect(savedThoughts(own).length).toBeGreaterThan(3);
+  expect((await listWords(db)).length).toBeGreaterThan(3);
+  expect(await getCopy(db, id)).toMatchObject({
+    front: ART.front,
+    spine: ART.spine,
+    back: ART.back,
+    ...DEMO_COPY,
+  });
+  expect((await pagesOfBook(db, id)).map(p => [p.page, p.kind])).toEqual([
+    [5, 'printed'],
+    [8, 'photo'],
+    [58, 'written'],
+    [280, 'written'],
+  ]);
+  expect(pride().olWork).toBe(
+    PICKS_CATALOG.find(p => p.title === 'Pride and Prejudice')!.workId,
+  );
+});
+
+test('without its pictures the rest of the demo is still added', async () => {
+  await addDemo({
+    paint: async () => {
+      throw new Error('no canvas');
+    },
+  });
+  expect(library().books).toHaveLength(6);
+  expect((await getCopy(db, pride().id))?.spine).toBeNull();
+  expect((await pagesOfBook(db, pride().id)).map(p => p.kind)).toEqual([
+    'printed',
+    'written',
+    'written',
+  ]);
+  await removeDemo();
+  expect(library().books).toEqual([]);
+});
+
+test('its circle reads the book from the shelf, with one after it, a meetup and a shared quote', async () => {
+  await add();
+  const circle = useCircles
+    .getState()
+    .circles.find(c => c.name === 'Sunday Classics')!;
+  expect(circle.books.map(b => b.title)).toEqual([
+    'Pride and Prejudice',
+    'Persuasion',
+  ]);
+  expect(library().links).toEqual([
+    { bookId: pride().id, circleId: circle.id, circleBookId: 'main' },
+  ]);
+  expect(
+    readingPainting(
+      circlesOfBook(library().links, [circle], library().selectedId!),
+    ),
+  ).not.toBeNull();
+  const log = memberLogFromDoc(await me.docJson(circle.id, 'p.off1me'));
+  expect(log.page).toBe(341);
+  await useEvents.getState().refresh(circle.id);
+  expect(useEvents.getState().byCircle[circle.id]!.events).toHaveLength(1);
+  await useCircle.getState().load(circle.id);
+  expect(useCircle.getState().shared.some(c => c.kind === 'quote')).toBe(true);
+});
+
+test('the same book is there twice, to merge', async () => {
+  await add();
+  const { books, links } = library();
+  const loans = await listLoans(db);
+  const onLoan = new Set(
+    loans.filter(l => l.state !== 'returned').map(l => l.bookId),
+  );
+  expect(doubledBooks(books, { links, onLoan, kept: new Set() })).toHaveLength(
+    1,
+  );
+});
+
+test('few messages, some unread, and people for every filter', async () => {
   usePeople.setState({ rememberNearby: false });
-  await addDemo();
+  await add();
+  const { rows } = await db.execute('SELECT COUNT(*) AS n FROM messages');
+  expect(Number(rows[0]!.n)).toBe(7);
+  const boxes = await inbox(db, 'off1me');
+  expect(boxes.find(r => r.id === 'demo1wren')).toMatchObject({ unread: 1 });
+  expect(boxes.find(r => r.id === 'demo1marlow')).toMatchObject({ unread: 0 });
+  for (const { id } of useCircles.getState().circles)
+    expect(boxes.find(r => r.id === id)).toMatchObject({ unread: 1 });
   await usePeople.getState().refresh();
-  const people = usePeople.getState().people;
-  expect(people.length).toBeGreaterThanOrEqual(6);
+  const { people } = usePeople.getState();
+  expect(people).toHaveLength(6);
   expect(people.some(p => p.lastMessage !== null)).toBe(true);
   expect(people.some(p => p.lastNear !== null && p.name === null)).toBe(true);
-  expect(people.some(p => p.name === 'Chani')).toBe(true);
+  const jonah = (await listFriends(db)).find(f => f.address === 'demo1jonah')!;
+  expect(friendState(jonah, Date.now())).toBe('lapsed');
+  expect(await listBlocked(db)).toEqual(['demo1nearby7k2q']);
 });
 
-test('the demo earns no Bloom, then or at the next launch', async () => {
-  await useLibrary.getState().refresh();
-  const before = useBloom.getState().balance;
-  expect(before).toBe(50);
+test('what went with its loans is there, with a page a friend left and two picks', async () => {
   await addDemo();
+  const count = async (sql: string) =>
+    Number((await db.execute(`SELECT COUNT(*) AS n FROM ${sql}`)).rows[0]?.n);
+  expect(await count("loan_files WHERE way = 'in'")).toBe(3);
+  expect(await count("loan_files WHERE way = 'out' AND done = 0")).toBe(1);
+  expect(await count('book_pages WHERE left_loan IS NOT NULL')).toBe(1);
+  expect(await count('book_picks')).toBe(2);
+});
+
+test('it lends and borrows', async () => {
+  await add();
+  const loans = await listLoans(db);
+  expect(loans).toHaveLength(6);
+  for (const { id, bookId } of loans)
+    if (id !== 'demo-loan-offer')
+      expect(library().books.some(b => b.id === bookId)).toBe(true);
+});
+
+test('it earns no Bloom, then or at the next launch, and celebrates nothing', async () => {
+  await library().refresh();
+  const before = useBloom.getState().balance;
+  const { count } = useCelebrate.getState();
+  await add();
+  expect(useCelebrate.getState().count).toBe(count);
   // The next launch: back-pay for circles you made, and milestones your reads have passed.
-  await useLibrary.getState().refresh();
+  await library().refresh();
   await useBloom.getState().refresh();
   expect(useBloom.getState().balance).toBe(before);
   const paid = (await listBloom(db)).filter(r => r.amount !== 0);
   expect(paid.map(r => r.kind)).toEqual(['welcome']);
 });
 
-test('the demo adds its messages', async () => {
-  await addDemo();
-  const rows = await inbox(db, 'off1me');
-  const circleId = (name: string) =>
-    useCircles.getState().circles.find(c => c.name === name)!.id;
-  expect(rows.find(r => r.id === 'demo1wren')).toMatchObject({ unread: 2 });
-  expect(rows.find(r => r.id === circleId('Arrakis Readers'))).toMatchObject({
-    unread: 3,
-  });
-  expect(rows.find(r => r.id === circleId('Night Owls'))).toMatchObject({
-    last: null,
-  });
-  expect(rows.filter(r => r.id === 'demo1wren')).toHaveLength(1);
-  const counts = await db.execute(
-    "SELECT COUNT(*) AS n FROM messages WHERE peer = 'demo1wren'",
-  );
-  expect(Number(counts.rows[0].n)).toBe(8);
-  const stilgar = (await listFriends(db)).find(
-    f => f.address === 'demo1stilgar',
-  )!;
-  expect(friendState(stilgar, Date.now())).toBe('lapsed');
-  // One unread conversation is older than every read one, so unread-first shows.
-  const firstRead = rows.findIndex(r => r.unread === 0);
-  const older = rows.findIndex(r => r.id === 'demo1elinor');
-  expect(older).toBeLessThan(firstRead);
-  expect(rows[older].ts!).toBeLessThan(
-    Math.min(...rows.filter(r => r.unread === 0 && r.ts).map(r => r.ts!)),
-  );
-  expect(await listBlocked(db)).toEqual(['demo1nearby3m9x']);
-});
-
-const hailMary = () => {
-  const { books, sessions } = useLibrary.getState();
-  const book = books.find(b => b.title === 'Project Hail Mary')!;
-  return {
-    book,
-    sessions: sessions.filter(s => s.bookId === book.id),
-  };
-};
-
-test('Project Hail Mary has more words, quotes and notes than a list first shows', async () => {
-  await addDemo();
-  const { book, sessions } = hailMary();
-  expect(savedQuotes(sessions, []).length).toBeGreaterThan(3);
-  expect(savedThoughts(sessions).length).toBeGreaterThan(3);
-  const words = (await listWords(db)).filter(w => w.bookId === book.id);
-  expect(words.length).toBeGreaterThan(3);
-});
-
-test('the demo lends and borrows', async () => {
-  await addDemo();
-  const loans = await listLoans(db);
-  expect(loans).toHaveLength(6);
-  const books = useLibrary.getState().books;
-  const circe = books.find(b => b.title === 'Circe')!;
-  expect(circe.owned).toBe(true);
-  expect(loans.find(l => l.id === 'demo-loan-circe')?.bookId).toBe(circe.id);
-  const borrowed = loans.find(l => l.id === 'demo-loan-borrowed')!;
-  expect(books.find(b => b.id === borrowed.bookId)).toMatchObject({
-    title: 'The Remains of the Day',
-    status: 'reading',
-  });
-});
-
-test('the demo leaves a reading session waiting on the dial, once, and never over your own', async () => {
-  await addDemo();
+test('a reading session waits on the dial, and never over your own', async () => {
+  await add();
   const draft = parseDraft(await kvGet(db, KV_LOG_DRAFT));
-  const book = useLibrary
-    .getState()
-    .books.find(b => b.title === 'Project Hail Mary')!;
-  expect(draft).toMatchObject({ bookId: book.id, tab: 'notes' });
-  expect(draft!.endPage).toBeGreaterThan(draft!.startPage);
-  expect(useLog.getState().timer).toMatchObject({
-    bookId: book.id,
-    runningSince: null,
-  });
+  expect(draft).toMatchObject({ bookId: pride().id, startPage: 341 });
+  expect(useLog.getState().timer).toMatchObject({ runningSince: null });
   expect(useLogPage.getState()).toMatchObject({ minimized: true });
-  expect(useLogPage.getState().open?.bookId).toBe(book.id);
-
-  // A phone with its own session waiting keeps it.
   await removeDemo();
+  expect(useLog.getState().timer).toBeNull();
   const mine = { ...draft!, thought: 'My own' };
   await kvSet(db, KV_LOG_DRAFT, JSON.stringify(mine));
-  await addDemo();
+  await add();
   expect(parseDraft(await kvGet(db, KV_LOG_DRAFT))?.thought).toBe('My own');
 });
 
-test('the demo’s books show their Open Library ID in Edit book (2026-12-16)', async () => {
-  await addDemo();
-  const inCatalog = (title: string) =>
-    PICKS_CATALOG.find(p => p.title.toLowerCase() === title.toLowerCase());
-  const demoTitles = new Set(demoLibrary(Date.now()).map(b => b.title));
-  const books = () =>
-    useLibrary
-      .getState()
-      .books.filter(b => demoTitles.has(b.title) && inCatalog(b.title));
-  expect(books().length).toBeGreaterThan(0);
-  for (const book of books())
-    expect(book.olWork).toBe(inCatalog(book.title)!.workId);
-});
-
-test('a demo circle reads a book already on the shelf, which stays there once (1.1)', async () => {
-  await addDemo();
-  const copies = () =>
-    useLibrary.getState().books.filter(b => b.title === 'Project Hail Mary');
-  const crews = () =>
-    useCircles.getState().circles.filter(c => c.name === 'Hail Mary Crew');
-  expect(copies()).toHaveLength(1);
-  expect(useLibrary.getState().links).toContainEqual({
-    bookId: copies()[0]!.id,
-    circleId: crews()[0]!.id,
-    circleBookId: 'main',
-  });
-});
-
-test('demo reading never lands on your own copy of a demo book (1.1)', async () => {
-  const mine = await useLibrary.getState().addBook({
-    title: 'Dune',
-    author: 'Frank Herbert',
-    totalPages: 896,
+test('your own copy of one of its books is left alone', async () => {
+  const mine = await library().addBook({
+    title: 'Pride and Prejudice',
+    author: 'Jane Austen',
+    totalPages: 400,
   });
   if (!mine.ok) throw new Error('add failed');
-  await addDemo();
-  expect(
-    useLibrary.getState().sessions.filter(s => s.bookId === mine.id),
-  ).toEqual([]);
-});
-
-test('the demo has a book whose page was moved back, with its sessions kept, once (1.1)', async () => {
-  await addDemo();
-  const state = () => {
-    const { books, sessions } = useLibrary.getState();
-    const book = books.find(b => b.title === 'Pride and Prejudice')!;
-    const own = sessions.filter(s => s.bookId === book.id);
-    return { page: bookPage(book, own), ends: own.map(s => s.endPage).sort() };
-  };
-  expect(state()).toEqual({ page: 42, ends: [30, 42, 55] });
-});
-
-test('the demo has a book with weeks of timed reading (1.1)', async () => {
-  await addDemo();
-  const janes = () =>
-    useLibrary.getState().books.filter(b => b.title === 'Jane Eyre');
-  expect(janes()).toHaveLength(1);
-  const own = () =>
-    useLibrary.getState().sessions.filter(s => s.bookId === janes()[0]!.id);
-  expect(own()).toHaveLength(16);
-  expect(own().every(s => s.source === 'timer')).toBe(true);
-});
-
-test('your own Jane Eyre gets no made-up reading (1.1)', async () => {
-  const mine = await useLibrary.getState().addBook({
-    title: 'Jane Eyre',
-    author: 'Charlotte Brontë',
-    totalPages: 500,
-  });
-  if (!mine.ok) throw new Error('add failed');
-  await addDemo();
-  const { books, sessions } = useLibrary.getState();
-  expect(books.filter(b => b.title === 'Jane Eyre')).toHaveLength(1);
-  expect(sessions.filter(s => s.bookId === mine.id)).toEqual([]);
-});
-
-test('Shelf opens on a demo book with its circle’s painting behind it (1.1)', async () => {
-  await addDemo();
-  const { books, links, selectedId } = useLibrary.getState();
-  const { circles } = useCircles.getState();
-  expect(books.find(b => b.id === selectedId)?.status).toBe('reading');
-  expect(
-    readingPainting(circlesOfBook(links, circles, selectedId!)),
-  ).not.toBeNull();
-  // The next launch opens on the book whose reading session waits: it has one too.
-  const waiting = useLog.getState().timer!.bookId;
-  expect(
-    readingPainting(circlesOfBook(links, circles, waiting)),
-  ).not.toBeNull();
-});
-
-const twice = () =>
-  useLibrary
-    .getState()
-    .books.filter(b => b.title === 'The Left Hand of Darkness');
-
-test('the demo has a book on the shelf twice, to merge (1.1)', async () => {
-  await addDemo();
-  expect(twice()).toHaveLength(2);
-  const [first, second] = twice();
-  expect(first!.totalPages).not.toBe(second!.totalPages);
-  const { books, links, sessions } = useLibrary.getState();
-  expect(
-    doubledBooks(books, { links, onLoan: new Set(), kept: new Set() }),
-  ).toHaveLength(1);
-  // The one typed in has reading of its own; the other is the circle's.
-  const typed = twice().find(b => !links.some(l => l.bookId === b.id))!;
-  expect(sessions.some(s => s.bookId === typed.id)).toBe(true);
-  await addDemo();
-  expect(twice()).toHaveLength(2);
-});
-
-test('with your own copy on the shelf, the demo adds no third one (1.1)', async () => {
-  const mine = await useLibrary.getState().addBook({
-    title: 'The Left Hand of Darkness',
-    author: 'Ursula K. Le Guin',
-    totalPages: 304,
-  });
-  if (!mine.ok) throw new Error('add failed');
-  await addDemo();
-  expect(twice().length).toBeLessThanOrEqual(2);
-  expect(
-    useLibrary.getState().sessions.filter(s => s.bookId === mine.id),
-  ).toEqual([]);
+  await add();
+  expect(library().sessions.some(s => s.bookId === mine.id)).toBe(false);
+  expect(library().links.some(l => l.bookId === mine.id)).toBe(false);
   await removeDemo();
-  expect(twice().map(b => b.id)).toEqual([mine.id]);
+  expect(library().books.map(b => b.id)).toEqual([mine.id]);
 });
 
-describe('the one button (1.1)', () => {
+describe('covers, in the background', () => {
+  const lookup = (over: object = {}) =>
+    setBookLookup({
+      online: async () => true,
+      cover: async (id: number) => `data:edition-${id}`,
+      coverFor: async () => 'data:found',
+      coverByIsbn: async () => 'data:printed',
+      details: async () => null,
+      find: async () => null,
+      findMany: async () => ({}),
+      editions: async () => [{ editionKey: 'OL1M', coverId: 5, year: 2021 }],
+      ...over,
+    } as unknown as BookLookup);
+  const settle = () => new Promise<void>(done => setTimeout(done, 60));
+  beforeEach(() => useAppearance.setState({ internet: 'always' }));
+
+  test('the demo is in before any cover comes; then every book gets one', async () => {
+    let answer = (_: string) => {};
+    lookup({
+      coverByIsbn: () =>
+        new Promise<string>(done => {
+          answer = done;
+        }),
+    });
+    await add({ lookups: true });
+    expect(useDemo.getState().phase).toBe('added');
+    expect(library().covers[pride().id]).toBe(ART.front);
+    await settle();
+    lookup();
+    answer('data:printed');
+    await settle();
+    // It wears a printed edition's, and its copy keeps its own: the round button shows.
+    expect(library().covers[pride().id]).toBe('data:printed');
+    expect((await getCopy(db, pride().id))?.front).toBe(ART.front);
+    for (const b of library().books)
+      expect([b.title, library().covers[b.id]]).toEqual([
+        b.title,
+        expect.any(String),
+      ]);
+    await removeDemo();
+    expect(library().books).toEqual([]);
+    expect(await listCopies(db)).toEqual([]);
+  });
+
+  test('a cover that comes after the demo was removed changes nothing', async () => {
+    let answer = (_: string) => {};
+    lookup({
+      coverByIsbn: () =>
+        new Promise<string>(done => {
+          answer = done;
+        }),
+    });
+    await add({ lookups: true });
+    await settle();
+    await removeDemo();
+    answer('data:printed');
+    await settle();
+    expect(library().books).toEqual([]);
+    expect(library().covers).toEqual({});
+  });
+});
+
+describe('removing it', () => {
   /** Every row the reader could see, without the ledger, whose demo rows pay nothing. */
   const TABLES = [
     'rooms',
@@ -397,6 +378,8 @@ describe('the one button (1.1)', () => {
     'book_reads',
     'book_words',
     'book_quotes',
+    'book_pages',
+    'book_copies',
     'lists',
     'list_books',
     'people',
@@ -413,9 +396,6 @@ describe('the one button (1.1)', () => {
       all[table] = (await db.execute(`SELECT * FROM ${table}`)).rows;
     return JSON.parse(JSON.stringify(all));
   };
-  const library = () => useLibrary.getState();
-  const book = (title: string) => library().books.find(b => b.title === title);
-  const names = () => useCircles.getState().circles.map(c => c.name);
 
   /** A phone with its own life: a copy of a demo book, a circle, a list, a friend, a goal. */
   async function ownThings() {
@@ -435,7 +415,7 @@ describe('the one button (1.1)', () => {
     const list = await useLists.getState().create('Summer reads');
     await useLists.getState().add(list!, mine.id);
     const circle = await useCircles.getState().createCircle({
-      name: 'Night Owls',
+      name: 'Sunday Classics',
       title: 'Emma',
       author: 'Jane Austen',
       totalPages: 400,
@@ -452,7 +432,7 @@ describe('the one button (1.1)', () => {
     await ownThings();
     const before = await snapshot();
     const { balance } = useBloom.getState();
-    await addDemo();
+    await add();
     expect(library().goal).toBe(12);
     expect(useDemo.getState().phase).toBe('added');
     await removeDemo();
@@ -467,194 +447,204 @@ describe('the one button (1.1)', () => {
 
   test('the goal the demo set goes, and one you changed since stays', async () => {
     await library().refresh();
-    await addDemo();
+    await add();
     expect(library().goal).toBe(24);
     await removeDemo();
     expect(library().goal).toBeNull();
-    await addDemo();
+    await add();
     await library().setGoal(30);
     await removeDemo();
     expect(library().goal).toBe(30);
   });
 
   test('no launch brings a removed circle back, and the demo can be added again', async () => {
-    await addDemo();
+    await add();
     await removeDemo();
-    expect(await me.listCircles()).toHaveLength(5);
+    expect(await me.listCircles()).toHaveLength(2);
     // The next launch: the mesh comes up and its circles are looked through.
     useIdentity.setState({ address: null });
     useIdentity.setState({ address: 'off1me' });
     await new Promise<void>(done => setTimeout(done, 20));
     expect(names()).toEqual([]);
 
-    await addDemo();
-    expect(names()).toHaveLength(5);
-    expect(library().books.filter(b => b.title === 'Dune')).toHaveLength(1);
+    await add();
+    expect(names()).toHaveLength(2);
+    expect(library().books).toHaveLength(6);
   });
 
-  test('the doubled book goes with the demo, merged or not, and comes back with it', async () => {
-    await addDemo();
-    const [a, b] = twice();
+  test('the double goes with the demo, merged or not', async () => {
+    await add();
+    const [a, b] = prides();
     await useDoubles.getState().merge(a!.id, b!.id);
-    expect(twice()).toHaveLength(1);
-    await removeDemo();
-    expect(library().books).toEqual([]);
-
-    await addDemo();
-    expect(twice()).toHaveLength(2);
+    expect(prides()).toHaveLength(1);
     await removeDemo();
     expect(library().books).toEqual([]);
     expect(library().sessions).toEqual([]);
   });
 
-  test('a merged demo book you read stays, with your reading alone', async () => {
-    await addDemo();
-    const [a, b] = twice();
-    const kept = await useDoubles.getState().merge(a!.id, b!.id);
-    await useLog.getState().log(kept, {
-      startPage: 24,
-      endPage: 60,
-      minutes: 50,
-      source: 'manual',
-    });
+  test('nothing the demo wrote is left behind', async () => {
+    await add();
     await removeDemo();
-    expect(twice().map(copy => copy.id)).toEqual([kept]);
-    expect(library().sessions.map(s => s.endPage)).toEqual([60]);
-  });
-
-  test('quotes kept from scanned pages, and a book with no page count (1.1)', async () => {
-    await addDemo();
-    const pride = book('Pride and Prejudice')!;
-    expect(pride.owned).toBe(true);
-    await useQuotes.getState().load();
-    const kept = useQuotes.getState().quotes.filter(q => q.bookId === pride.id);
-    expect(kept.map(q => q.page).sort()).toEqual([3, 4, null]);
-    // One runs over two paragraphs, as a scanned passage can (1.2).
-    expect(kept.find(q => q.page === 4)!.text.split('\n')).toHaveLength(2);
-    expect(book('Frankenstein')).toMatchObject({
-      totalPages: 0,
-      owned: true,
-      status: 'want',
-    });
-    await removeDemo();
-    expect(library().books).toEqual([]);
-    await useQuotes.getState().load();
+    for (const table of TABLES.filter(t => t !== 'rooms'))
+      expect([
+        table,
+        (await db.execute(`SELECT * FROM ${table}`)).rows,
+      ]).toEqual([table, []]);
     expect(useQuotes.getState().quotes).toEqual([]);
   });
 
-  test('your copy has a story, and another owned book wears another cover (1.2)', async () => {
-    const cover = jest.fn(async (id: number) => `data:edition-${id}`);
-    setBookLookup({
-      online: async () => true,
-      cover,
-      coverFor: async () => 'data:own',
-      coverByIsbn: async () => 'data:own',
-      details: async () => null,
-      find: async () => null,
-      findMany: async () => ({}),
-      editions: async () => [{ editionKey: 'OL1M', coverId: 5, year: 2021 }],
-    } as unknown as BookLookup);
-    useAppearance.setState({ internet: 'always' });
-    await addDemo({ lookups: true });
-    const pride = book('Pride and Prejudice')!;
-    expect(await getCopy(db, pride.id)).toMatchObject({
-      cameFrom: DEMO_COPY.cameFrom,
-      condition: 'read',
+  test('a demo page you drew on is yours, and stays', async () => {
+    await add();
+    const page = (await pagesOfBook(db, pride().id)).find(p => p.page === 280)!;
+    await putPage(db, {
+      ...page,
+      drawing: [
+        ...page.drawing,
+        { tool: 'pen', colour: 'red', points: [10, 10, 40, 40] },
+      ],
     });
-    const mary = book('Project Hail Mary')!;
-    expect(library().covers[mary.id]).toBe('data:edition-5');
-    expect((await getCopy(db, mary.id))?.front).toBe('data:own');
     await removeDemo();
-    expect(library().books).toEqual([]);
-    expect(await listCopies(db)).toEqual([]);
-  });
-
-  test('a demo book whose copy you wrote about stays, without the made-up story', async () => {
-    await addDemo();
-    const mary = book('Project Hail Mary')!;
-    await useBookCopies.getState().setStory(mary.id, { cameFrom: 'My gift' });
-    await removeDemo();
-    expect(library().books.map(b => b.id)).toEqual([mary.id]);
-    expect((await getCopy(db, mary.id))?.cameFrom).toBe('My gift');
-  });
-
-  test('a demo book you kept a quote from stays, with the quote', async () => {
-    await addDemo();
-    const pride = book('Pride and Prejudice')!;
-    await useQuotes
-      .getState()
-      .add(pride.id, { text: 'It is a truth', page: 1 }, 432);
-    await removeDemo();
-    expect(library().books.map(b => b.id)).toEqual([pride.id]);
-    await useQuotes.getState().load();
-    expect(useQuotes.getState().quotes.map(q => q.text)).toEqual([
-      'It is a truth',
+    expect((await pagesOfBook(db, page.bookId)).map(p => p.id)).toEqual([
+      page.id,
     ]);
   });
 
   test('a demo book you read keeps your reading, without the made-up part', async () => {
-    await addDemo();
-    const hobbit = book('The Hobbit')!;
-    const hail = book('Project Hail Mary')!;
-    const pride = book('Pride and Prejudice')!;
-    await library().finish(hobbit.id, { rating: 3, review: hobbit.review });
-    await useLog.getState().log(hail.id, {
-      startPage: 155,
-      endPage: 200,
+    await add();
+    const { id } = pride();
+    await useLog.getState().log(id, {
+      startPage: 341,
+      endPage: 360,
       minutes: 40,
       source: 'manual',
     });
-    await useWords
-      .getState()
-      .add(pride.id, { word: 'entail', meaning: null, page: 20 }, 432);
+    await library().finish(book('Circe')!.id, {
+      rating: 3,
+      review: book('Circe')!.review,
+    });
     await removeDemo();
-
     expect(
       library()
         .books.map(b => b.title)
         .sort(),
-    ).toEqual(['Pride and Prejudice', 'Project Hail Mary', 'The Hobbit']);
-    expect(book('The Hobbit')).toMatchObject({ rating: 3, review: null });
+    ).toEqual(['Circe', 'Pride and Prejudice']);
     expect(library().sessions.map(s => [s.bookId, s.endPage])).toEqual([
-      [hail.id, 200],
+      [id, 360],
     ]);
-    expect((await listWords(db)).map(w => w.word)).toEqual(['entail']);
-    expect(bookPage(book('Pride and Prejudice')!, [])).toBe(0);
+    expect(book('Circe')).toMatchObject({ rating: 3, review: null });
+    expect(bookPage(pride(), [])).toBe(0);
+    expect(await listWords(db)).toEqual([]);
+    expect(await pagesOfBook(db, id)).toEqual([]);
+    expect(await getCopy(db, id)).toMatchObject({
+      front: null,
+      spine: null,
+      back: null,
+      cameFrom: null,
+      condition: null,
+    });
+  });
+
+  test('merged and then read, it keeps your reading alone', async () => {
+    await add();
+    const [a, b] = prides();
+    const kept = await useDoubles.getState().merge(a!.id, b!.id);
+    await useLog.getState().log(kept, {
+      startPage: 341,
+      endPage: 350,
+      minutes: 10,
+      source: 'manual',
+    });
+    await removeDemo();
+    expect(library().books.map(copy => copy.id)).toEqual([kept]);
+    expect(library().sessions.map(s => s.endPage)).toEqual([350]);
+  });
+
+  test.each<[string, (id: string) => Promise<unknown>, () => Promise<unknown>]>(
+    [
+      [
+        'a quote you kept',
+        id => useQuotes.getState().add(id, { text: 'Mine', page: 1 }, 432),
+        async () => useQuotes.getState().quotes.map(q => q.text),
+      ],
+      [
+        'a word you kept',
+        id =>
+          useWords
+            .getState()
+            .add(id, { word: 'Mine', meaning: null, page: 20 }, 432),
+        async () => (await listWords(db)).map(w => w.word),
+      ],
+      [
+        'a page you added',
+        id =>
+          useBookPages
+            .getState()
+            .add(id, { page: 9, kind: 'written', text: 'Mine' }),
+        async () => (await pagesOfBook(db, pride().id)).map(p => p.text),
+      ],
+      [
+        'a demo page you wrote on',
+        async id => {
+          const [page] = await pagesOfBook(db, id);
+          await useBookPages.getState().load(id);
+          await useBookPages.getState().change(page!, { text: 'Mine' });
+        },
+        async () => (await pagesOfBook(db, pride().id)).map(p => p.text),
+      ],
+      [
+        'where you say it came from',
+        id => useBookCopies.getState().setStory(id, { cameFrom: 'Mine' }),
+        async () => [(await getCopy(db, pride().id))?.cameFrom],
+      ],
+      [
+        'a side you photographed',
+        id => useBookCopies.getState().setSide(id, 'spine', 'Mine'),
+        async () => [(await getCopy(db, pride().id))?.spine],
+      ],
+    ],
+  )('%s keeps its book, and only yours stays on it', async (_, use, yours) => {
+    await add();
+    const { id } = pride();
+    await use(id);
+    await removeDemo();
+    expect(library().books.map(b => b.id)).toEqual([id]);
+    expect(library().sessions).toEqual([]);
+    expect(await yours()).toEqual(['Mine']);
   });
 
   test('a reading session of your own under way on a demo book is kept', async () => {
-    await addDemo();
-    const jane = book('Jane Eyre')!;
+    await add();
+    const { id } = pride();
     useLog.setState({
-      timer: { bookId: jane.id, runningSince: Date.now(), accumulatedMs: 0 },
+      timer: { bookId: id, runningSince: Date.now(), accumulatedMs: 0 },
     });
     await removeDemo();
-    expect(book('Jane Eyre')).toBeTruthy();
-    expect(useLog.getState().timer?.bookId).toBe(jane.id);
+    expect(library().books.map(b => b.id)).toEqual([id]);
+    expect(useLog.getState().timer?.bookId).toBe(id);
   });
 
   test('a circle a real person joined stays, with its book, without the made-up people', async () => {
-    await addDemo();
-    const dune = useCircles
+    await add();
+    const circle = useCircles
       .getState()
-      .circles.find(c => c.name === 'Arrakis Readers')!;
+      .circles.find(c => c.name === 'Sunday Classics')!;
     const info = me.circleInfo.bind(me);
     jest.spyOn(me, 'circleInfo').mockImplementation(async id => {
       const found = await info(id);
-      return found && id === dune.id
+      return found && id === circle.id
         ? { ...found, members: [...found.members, 'off1friend'] }
         : found;
     });
     await removeDemo();
-    expect(names()).toEqual(['Arrakis Readers']);
-    expect(library().books.map(b => b.title)).toEqual(['Dune']);
-    expect(library().sessions).toHaveLength(7);
+    expect(names()).toEqual(['Sunday Classics']);
+    expect(library().books.map(b => b.title)).toEqual(['Pride and Prejudice']);
+    expect(library().sessions).toHaveLength(17);
     const { rows } = await db.execute('SELECT sender FROM messages');
     expect(rows.filter(r => String(r.sender).startsWith('demo1'))).toEqual([]);
   });
 
   test('a list you put a book of yours on stays, and so does the demo book you listed', async () => {
-    await addDemo();
+    await add();
     const mine = await useLists.getState().create('Favourites');
     await useLists.getState().add(mine!, book('Ulysses')!.id);
     const own = await library().addBook({
@@ -682,27 +672,114 @@ describe('the one button (1.1)', () => {
     expect(book('Ulysses')).toMatchObject({ dnfReason: null });
   });
 
-  test('a demo from before 1.1, which kept no record, goes too, and your own copy stays', async () => {
-    const mine = await ownThings();
-    // Yours is from long before the demo ran.
-    await db.execute('UPDATE books SET added_at = added_at - 90000000');
-    await db.execute('UPDATE rooms SET joined_at = joined_at - 90000000');
-    await db.execute('UPDATE lists SET created_at = created_at - 90000000');
-    await library().refresh();
-    const before = await snapshot();
-    const ran = Date.now();
-    await addDemo();
-    await db.execute('DELETE FROM kv WHERE k = ?', [KV_DEMO_MADE]);
-    expect(await demoAdded()).toBe(false);
-    await kvSet(db, 'demo_added', String(ran));
-    useDemo.setState({ phase: 'unknown' });
-    await useDemo.getState().load();
-    expect(useDemo.getState().phase).toBe('added');
+  describe('a demo from before 1.2', () => {
+    /** Its books, as 1.1 made them. */
+    async function addOldBooks(
+      write: (text: string) => string = text => text,
+    ): Promise<string[]> {
+      const ids: string[] = [];
+      for (const old of OLD_DEMO_BOOKS) {
+        const added = await library().addBook({
+          title: old.title,
+          author: old.author,
+          totalPages: old.pages[0]!,
+          status: old.status === 'want' ? 'want' : 'reading',
+        });
+        if (!added.ok) throw new Error('add failed');
+        ids.push(added.id);
+        for (const [startPage, endPage, minutes, notes] of old.sessions ?? [])
+          await useLog.getState().log(added.id, {
+            startPage,
+            endPage,
+            minutes,
+            source: 'manual',
+            notes: {
+              ...NO_NOTES,
+              ...notes,
+              note: notes?.note ? write(notes.note) : null,
+              quote: notes?.quote ? write(notes.quote) : null,
+            },
+          });
+        if (old.status === 'finished')
+          await library().finish(added.id, {
+            rating: old.rating!,
+            review: write(old.review!),
+          });
+        if (old.status === 'dnf')
+          await library().stop(added.id, write(old.reason!));
+      }
+      await useBookCopies.getState().setStory(book('Pride and Prejudice')!.id, {
+        cameFrom: OLD_DEMO_CAME_FROM,
+        condition: 'read',
+      });
+      return ids;
+    }
 
-    await removeDemo();
-    expect(await snapshot()).toEqual(before);
-    expect(library().books.some(b => b.id === mine)).toBe(true);
-    expect(await demoAdded()).toBe(false);
+    test('goes by its record, and leaves what you added', async () => {
+      const mine = await ownThings();
+      const before = await snapshot();
+      const ids = await addOldBooks();
+      await kvSet(
+        db,
+        KV_DEMO_MADE,
+        JSON.stringify({ circles: [], books: ids, list: null, goal: false }),
+      );
+      const hobbit = book('The Hobbit')!;
+      await useQuotes.getState().add(hobbit.id, { text: 'Mine', page: 1 }, 300);
+      await removeDemo();
+      expect(library().books.map(b => b.id)).toContain(mine);
+      expect(book('The Hobbit')).toMatchObject({ rating: null, review: null });
+      expect(library().sessions.some(s => s.bookId === hobbit.id)).toBe(false);
+      await library().remove(hobbit.id);
+      expect(await snapshot()).toEqual(before);
+    });
+
+    test('goes when its apostrophes are curly, as they were until 1.2', async () => {
+      const curly = (text: string) => text.replace(/'/g, '’');
+      const before = await snapshot();
+      const ran = Date.now();
+      await addOldBooks(curly);
+      await kvSet(db, 'demo_added', String(ran));
+      await removeDemo();
+      expect(await snapshot()).toEqual(before);
+    });
+
+    test('goes without a record too, by when it was added', async () => {
+      const mine = await ownThings();
+      // Yours is from long before the demo ran.
+      await db.execute('UPDATE books SET added_at = added_at - 90000000');
+      await db.execute('UPDATE rooms SET joined_at = joined_at - 90000000');
+      await db.execute('UPDATE lists SET created_at = created_at - 90000000');
+      await library().refresh();
+      const before = await snapshot();
+      const ran = Date.now();
+      await addOldBooks();
+      await kvSet(db, 'demo_added', String(ran));
+      await useDemo.getState().load();
+      expect(useDemo.getState().phase).toBe('added');
+      await removeDemo();
+      expect(await snapshot()).toEqual(before);
+      expect(library().books.some(b => b.id === mine)).toBe(true);
+      expect(await demoAdded()).toBe(false);
+    });
+
+    test('takes its sample crash report with it, never a real one', async () => {
+      const record = JSON.stringify({
+        circles: [],
+        books: [],
+        list: null,
+        goal: false,
+      });
+      for (const [report, after] of [
+        [DEMO_CRASH, null],
+        ['a real one', 'a real one'],
+      ] as const) {
+        await kvSet(db, KV_DEMO_MADE, record);
+        await kvSet(db, KV_CRASH_REPORT, report);
+        await removeDemo();
+        expect(await kvGet(db, KV_CRASH_REPORT)).toBe(after);
+      }
+    });
   });
 
   test('a run that fails midway can be removed, then added whole', async () => {
@@ -711,37 +788,51 @@ describe('the one button (1.1)', () => {
     const spy = jest
       .spyOn(me, 'createCircle')
       .mockImplementation(async name => {
-        if (++made === 3) throw new Error('sync stopped');
+        if (++made === 2) throw new Error('sync stopped');
         return create(name);
       });
-    await expect(addDemo()).rejects.toThrow('sync stopped');
+    await expect(add()).rejects.toThrow('sync stopped');
     expect(useDemo.getState().phase).toBe('added');
     spy.mockRestore();
     await removeDemo();
     expect(names()).toEqual([]);
     expect(library().books).toEqual([]);
-    await addDemo();
-    expect(names()).toHaveLength(5);
+    await add();
+    expect(names()).toHaveLength(2);
   });
 
-  test('a run that made nothing offers Add again', async () => {
+  test('a run stopped among its books leaves none, and offers Add again', async () => {
+    const execute = db.execute.bind(db);
     const spy = jest
-      .spyOn(me, 'createCircle')
-      .mockRejectedValue(new Error('sync is off'));
-    await expect(addDemo()).rejects.toThrow('sync is off');
-    expect(useDemo.getState().phase).toBe('none');
+      .spyOn(db, 'execute')
+      .mockImplementation((sql, params) =>
+        sql.includes('INTO book_words')
+          ? Promise.reject(new Error('no room'))
+          : execute(sql, params),
+      );
+    await expect(add()).rejects.toThrow('no room');
     spy.mockRestore();
+    expect(useDemo.getState().phase).toBe('none');
+    for (const table of [
+      'books',
+      'book_sessions',
+      'book_quotes',
+      'book_covers',
+    ])
+      expect((await db.execute(`SELECT * FROM ${table}`)).rows).toEqual([]);
+    await add();
+    expect(names()).toHaveLength(2);
   });
 
   test('the bar only rises, and ends full, adding and removing', async () => {
-    for (const run of [addDemo, removeDemo]) {
+    for (const run of [add, removeDemo]) {
       const seen: number[] = [];
       const stop = useDemo.subscribe(state => seen.push(state.progress));
       await run();
       stop();
       expect(seen).toEqual([...seen].sort((a, b) => a - b));
       expect(seen[seen.length - 1]).toBe(1);
-      expect(new Set(seen).size).toBeGreaterThan(8);
+      expect(new Set(seen).size).toBeGreaterThan(6);
     }
   });
 
@@ -754,22 +845,18 @@ describe('the one button (1.1)', () => {
 
     test('one of each kind, a few seconds apart, gone with the demo', async () => {
       const now = Date.now();
-      await addDemo();
+      await add();
       const demo = [...notifier.scheduled.values()].filter(d =>
         d.id.startsWith('demo:'),
       );
       expect(demo.every(d => d.at > now)).toBe(true);
       expect(new Set(demo.map(d => d.at)).size).toBe(demo.length);
       expect(demo.map(d => d.id)).toEqual([
-        'demo:direct',
-        'demo:circle',
-        'demo:spoiler',
+        'demo:message',
         'demo:friend',
-        'demo:invite',
         'demo:meetup',
         'demo:reading',
       ]);
-      expect(demo.find(d => d.id === 'demo:spoiler')?.body).toBe('Spoiler');
       await removeDemo();
       expect(
         [...notifier.scheduled.keys()].filter(id => id.startsWith('demo:')),
@@ -794,10 +881,10 @@ describe('the one button (1.1)', () => {
             throw new Error('in the past');
           return schedule(prefix, next);
         });
-      await addDemo();
+      await add();
       expect(
         [...notifier.scheduled.keys()].filter(id => id.startsWith('demo:')),
-      ).toHaveLength(7);
+      ).toHaveLength(4);
       jest.restoreAllMocks();
     });
 
@@ -805,31 +892,17 @@ describe('the one button (1.1)', () => {
       jest
         .spyOn(notifier, 'replaceScheduled')
         .mockRejectedValue(new Error('refused'));
-      await addDemo();
+      await add();
       expect(useDemo.getState().phase).toBe('added');
       jest.restoreAllMocks();
     });
 
-    test('refused, the rest of the demo is still added', async () => {
+    test('not allowed yet, the demo asks nothing and adds the rest', async () => {
       notifier.state = 'denied';
-      await addDemo();
+      await add();
       expect(notifier.scheduled.size).toBe(0);
       expect(useDemo.getState().phase).toBe('added');
-      expect(names()).toHaveLength(5);
+      expect(names()).toHaveLength(2);
     });
   });
-});
-
-test('a sample crash report waits for the next launch, and goes with the demo', async () => {
-  await addDemo();
-  expect(await kvGet(db, KV_CRASH_REPORT)).toBe(DEMO_CRASH);
-  await removeDemo();
-  expect(await kvGet(db, KV_CRASH_REPORT)).toBeNull();
-});
-
-test('a real crash report waiting is neither replaced nor removed by the demo', async () => {
-  await kvSet(db, KV_CRASH_REPORT, 'a real one');
-  await addDemo();
-  await removeDemo();
-  expect(await kvGet(db, KV_CRASH_REPORT)).toBe('a real one');
 });

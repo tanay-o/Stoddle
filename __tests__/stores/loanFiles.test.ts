@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/**
+ * What goes with a lent book, between two phones (1.2). Each phone has its own copy of the stores
+ * and its own database, and they meet on the fake mesh. Nothing here shows that it works on phones.
+ */
+import type { OwnPage } from '../../src/domain/bookPages';
+import type { Loan, LoanSignal } from '../../src/domain/loans';
+import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
+import type { FakeMeshService } from '../../src/mesh/FakeMeshService';
+import type { LendPick } from '../../src/stores/loanFiles';
+
+const FRONT = 'data:image/jpeg;base64,RlJPTlQ=';
+const SPINE = 'data:image/jpeg;base64,U1BJTkU=';
+const BACK = 'data:image/jpeg;base64,QkFDSw==';
+const PHOTO = 'data:image/jpeg;base64,UEhPVE8=';
+const NO_PICK = {
+  rating: false,
+  review: false,
+  quotes: false,
+  notes: false,
+  words: false,
+};
+const NOTHING: LendPick = { pages: [], quotes: [], words: [], earlier: false };
+
+const settle = async () => {
+  for (let i = 0; i < 60; i++)
+    await new Promise<void>(r => setImmediate(() => r()));
+};
+
+/** One phone: its own stores and database. */
+async function makePhone(network: FakeMeshNetwork, address: string) {
+  let own!: {
+    loans: typeof import('../../src/stores/loans');
+    files: typeof import('../../src/stores/loanFiles');
+    library: typeof import('../../src/stores/library');
+    pages: typeof import('../../src/stores/bookPages');
+    copies: typeof import('../../src/data/bookCopies');
+    friends: typeof import('../../src/data/friends');
+    identity: typeof import('../../src/stores/identity');
+    profiles: typeof import('../../src/stores/profiles');
+    services: typeof import('../../src/stores/services');
+    memory: typeof import('../../test-support/memoryDb');
+    drafts: typeof import('../../src/domain/profiles');
+    rules: typeof import('../../src/domain/loans');
+  };
+  jest.isolateModules(() => {
+    own = {
+      loans: require('../../src/stores/loans'),
+      files: require('../../src/stores/loanFiles'),
+      library: require('../../src/stores/library'),
+      pages: require('../../src/stores/bookPages'),
+      copies: require('../../src/data/bookCopies'),
+      friends: require('../../src/data/friends'),
+      identity: require('../../src/stores/identity'),
+      profiles: require('../../src/stores/profiles'),
+      services: require('../../src/stores/services'),
+      memory: require('../../test-support/memoryDb'),
+      drafts: require('../../src/domain/profiles'),
+      rules: require('../../src/domain/loans'),
+    };
+  });
+  const db = await own.memory.migratedMemoryDb();
+  const mesh = network.createDevice(address);
+  own.services.configureServices({ mesh, db: Promise.resolve(db) } as any);
+  await own.identity.useIdentity.getState().bootstrap();
+  await own.identity.useIdentity
+    .getState()
+    .completeOnboarding({ ...own.drafts.emptyDraft(address), genres: [] });
+  await own.library.useLibrary.getState().refresh();
+  own.loans.attachLoans();
+  mesh.on('direct_received', ({ sender, body, ts }) => {
+    const signal = own.rules.decodeLoanSignal(body);
+    if (signal) own.loans.handleLoanSignal(sender, signal, ts).catch(fail);
+  });
+  return {
+    ...own,
+    db,
+    mesh,
+    address,
+    book: () => own.library.useLibrary.getState().books[0]!,
+    loan: () => own.loans.useLoans.getState().loans[0]!,
+    act: () => own.loans.useLoans.getState(),
+  };
+}
+type Phone = Awaited<ReturnType<typeof makePhone>>;
+const fail = (error: unknown) => {
+  throw error;
+};
+
+async function befriend(phone: Phone, other: string, name: string) {
+  await phone.friends.upsertFriend(phone.db, {
+    address: other,
+    profileId: phone.profiles.useProfiles.getState().profiles[0]!.id,
+    days: 30,
+    since: 0,
+    lapsesAt: Date.now() + 40 * 86_400_000,
+    lastReviewed: Date.now(),
+    state: 'active',
+    card: {
+      name,
+      handle: null,
+      symbol: null,
+      colour: null,
+      about: null,
+      genres: [],
+      formats: [],
+      pace: null,
+      languages: [],
+      interests: [],
+      favourites: [],
+      pastNames: [],
+    } as any,
+  });
+}
+
+let network: FakeMeshNetwork;
+let tanvi: Phone;
+let ana: Phone;
+/** Every file that set out, by its name without the loan's id. */
+let went: string[];
+/** The two in range of each other, as the mesh says it. */
+const meet = async () => {
+  tanvi.mesh.emit({ type: 'neighbor_seen', address: ana.address });
+  ana.mesh.emit({ type: 'neighbor_seen', address: tanvi.address });
+  await settle();
+};
+const watch = (mesh: FakeMeshService) => {
+  const send = mesh.sendFile.bind(mesh);
+  jest.spyOn(mesh, 'sendFile').mockImplementation((peer, bytes, name) => {
+    went.push(name.slice(name.indexOf('.') + 1));
+    return send(peer, bytes, name);
+  });
+};
+
+const page = (n: number, over: Partial<OwnPage> = {}) => ({
+  page: n,
+  kind: 'written' as const,
+  text: `Page ${n} “quoted” and हिन्दी`,
+  marks: [{ start: 0, end: 4, colour: 'pink' as const }],
+  drawing: [
+    { tool: 'pen' as const, colour: 'red' as const, points: [1, 2, 3, 4] },
+  ],
+  ...over,
+});
+
+beforeEach(async () => {
+  jest.useFakeTimers({
+    doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+  });
+  jest.setSystemTime(new Date('2027-01-10T10:00:00Z'));
+  went = [];
+  network = new FakeMeshNetwork();
+  tanvi = await makePhone(network, 'off1tanvi');
+  ana = await makePhone(network, 'off1ana');
+  watch(tanvi.mesh);
+  watch(ana.mesh);
+  await befriend(tanvi, ana.address, 'Ana');
+  await befriend(ana, tanvi.address, 'Tanvi');
+  const added = await tanvi.library.useLibrary.getState().addBook({
+    title: 'Pride and Prejudice',
+    author: 'Jane Austen',
+    totalPages: 448,
+    status: 'want',
+  });
+  if (!added.ok) throw new Error('not added');
+  await tanvi.db.execute("UPDATE books SET isbn = '9780141439518'");
+  await tanvi.library.useLibrary.getState().setOwned(added.id, true);
+  await tanvi.copies.putCopy(tanvi.db, {
+    bookId: added.id,
+    front: FRONT,
+    frontSource: 'photo',
+    spine: SPINE,
+    back: BACK,
+    cameFrom: 'A secret',
+    condition: 'read',
+    updatedAt: 1,
+  });
+  await tanvi.library.useLibrary.getState().refresh();
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+async function lend(pick: Partial<LendPick> = {}): Promise<string> {
+  const lent = await tanvi.act().lend({
+    bookId: tanvi.book().id,
+    friend: ana.address,
+    returnBy: null,
+    send: { ...NOTHING, ...pick },
+  });
+  if (!lent.ok) throw new Error(lent.error);
+  await settle();
+  return lent.id;
+}
+const addPages = async (phone: Phone, ...pages: ReturnType<typeof page>[]) => {
+  const ids: string[] = [];
+  for (const one of pages)
+    ids.push(
+      (await phone.pages.useBookPages.getState().add(phone.book().id, one)).id,
+    );
+  return ids;
+};
+const inside = (id: string) => ana.files.lentCopyOf(id);
+const waiting = (phone: Phone) =>
+  Object.values(phone.files.useLoanFiles.getState().files)
+    .flat()
+    .filter(f => f.way === 'out' && !f.done).length;
+
+test('nothing sets out before the friend accepts; then all of it arrives, once', async () => {
+  const [first, , third] = await addPages(
+    tanvi,
+    page(58),
+    page(171),
+    page(212, { kind: 'photo' as any, photo: PHOTO, text: '' }),
+  );
+  await meet();
+  const id = await lend({
+    pages: [first!, third!],
+    quotes: [{ text: 'Till this moment', page: 230 }],
+  });
+  expect(went).toEqual([]);
+  await ana.act().accept(id);
+  await settle();
+  expect(went.map(n => n.split('.')[0])).toEqual([
+    'jpg',
+    'spine',
+    'back',
+    'inside',
+    'page',
+    'page',
+  ]);
+  const copy = await inside(id);
+  expect(copy).toMatchObject({
+    front: FRONT,
+    spine: SPINE,
+    back: BACK,
+    condition: 'read',
+    quotes: [{ text: 'Till this moment', page: 230 }],
+    words: [],
+  });
+  expect(copy.pages).toHaveLength(2);
+  expect(copy.pages.find(p => p.page === 58)).toMatchObject({
+    text: 'Page 58 “quoted” and हिन्दी',
+    marks: [{ start: 0, end: 4, colour: 'pink' }],
+    drawing: [{ tool: 'pen', colour: 'red', points: [1, 2, 3, 4] }],
+    earlier: null,
+  });
+  expect(copy.pages.find(p => p.page === 212)).toMatchObject({ photo: PHOTO });
+  // Each is ticked off, and no longer held twice.
+  expect(waiting(tanvi)).toBe(0);
+  await meet();
+  expect(went).toHaveLength(6);
+  // Where it came from never goes, whatever is ticked.
+  const kept = await ana.db.execute('SELECT * FROM loan_files');
+  expect(JSON.stringify(kept.rows)).not.toContain('A secret');
+});
+
+test('nothing is ticked: only the copy itself goes', async () => {
+  await addPages(tanvi, page(58));
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const copy = await inside(id);
+  expect(copy).toMatchObject({ pages: [], quotes: [], words: [], earlier: [] });
+});
+
+test('a file lost on the way goes again after a while, and is kept once', async () => {
+  await meet();
+  const id = await lend();
+  ana.mesh.loseFiles(2);
+  await ana.act().accept(id);
+  await settle();
+  expect(waiting(tanvi)).toBe(2);
+  expect((await inside(id)).front).toBeNull();
+  jest.advanceTimersByTime(tanvi.files.TRY_AGAIN_MS + 2000);
+  await settle();
+  expect(waiting(tanvi)).toBe(0);
+  expect(await inside(id)).toMatchObject({ front: FRONT, spine: SPINE });
+});
+
+test('an answer that got lost: the file sent again changes nothing, and is ticked off', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  await tanvi.db.execute(
+    "UPDATE loan_files SET done = 0, body = ? WHERE kind = 'spine'",
+    ['data:image/jpeg;base64,T1RIRVI='],
+  );
+  await tanvi.act().load();
+  jest.advanceTimersByTime(tanvi.files.TRY_AGAIN_MS + 1);
+  await meet();
+  expect((await inside(id)).spine).toBe(SPINE);
+  expect(waiting(tanvi)).toBe(0);
+});
+
+test('apart, nothing goes; the app opened again and the two met, the rest does', async () => {
+  await meet();
+  const id = await lend();
+  ana.mesh.loseFiles(3);
+  await ana.act().accept(id);
+  await settle();
+  // The app was closed: what it knew of the sending is gone, what it wrote down isn't.
+  tanvi.files.useLoanFiles.getState().reset();
+  await tanvi.act().load();
+  const before = went.length;
+  await tanvi.files.sendNext(ana.address);
+  expect(went).toHaveLength(before);
+  await meet();
+  expect(await inside(id)).toMatchObject({
+    front: FRONT,
+    spine: SPINE,
+    back: BACK,
+  });
+});
+
+test('a friend on 1.1 gets the cover, once, and nothing else', async () => {
+  await meet();
+  const id = await lend({ quotes: [{ text: 'Q', page: 1 }] });
+  await tanvi.loans.handleLoanSignal(
+    ana.address,
+    { rc: 'loan', id, t: 'accept' },
+    1,
+  );
+  await meet();
+  expect(went).toEqual(['jpg']);
+});
+
+test('the lender keeps the book’s own story: a stranger’s files, and files of no loan, are dropped', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const before = await ana.db.execute('SELECT name FROM loan_files');
+  for (const [sender, name] of [
+    ['off1eve', `${id}.page.x.json`],
+    [tanvi.address, `${id}.left.x.json`],
+    [tanvi.address, 'nothing.jpg'],
+    [tanvi.address, `${id}.page.../../x.json`],
+  ])
+    expect(await ana.files.receiveFile(sender!, name!, 'e30=')).toBeNull();
+  const after = await ana.db.execute('SELECT name FROM loan_files');
+  expect(after.rows).toEqual(before.rows);
+});
+
+async function giveBack(
+  id: string,
+  pages: string[],
+  pass: Loan['pass'] = { later: false, name: false },
+) {
+  await ana.act().giveBack(id, { ...NO_PICK, rating: false }, { pages, pass });
+  await settle();
+}
+
+test('pages come back in the borrower’s name, and what was lent goes from their phone', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const [mine] = await addPages(ana, page(90), page(91));
+  await giveBack(id, [mine!]);
+  const bookId = tanvi.book().id;
+  await tanvi.act().markReturned(id);
+  await settle();
+  const pages = tanvi.pages.useBookPages.getState().pages[bookId]!;
+  expect(pages).toHaveLength(1);
+  expect(pages[0]).toMatchObject({
+    page: 90,
+    leftBy: { name: 'Ana', loanId: id },
+  });
+  expect((await inside(id)).front).toBeNull();
+  // The borrower's own pages stay with them.
+  const own = await ana.db.execute('SELECT id FROM book_pages');
+  expect(own.rows).toHaveLength(2);
+});
+
+test('a page still on its way when the book is back arrives afterwards', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const [mine] = await addPages(ana, page(90));
+  tanvi.mesh.loseFiles(1);
+  await giveBack(id, [mine!]);
+  await tanvi.act().markReturned(id);
+  await settle();
+  expect(waiting(ana)).toBe(1);
+  jest.advanceTimersByTime(ana.files.TRY_AGAIN_MS + 2000);
+  await settle();
+  expect(waiting(ana)).toBe(0);
+  const bookId = tanvi.book().id;
+  expect(tanvi.pages.useBookPages.getState().pages[bookId]).toHaveLength(1);
+});
+
+test.each([
+  [undefined, []],
+  [{ later: false, name: true }, []],
+  [{ later: true, name: false }, [null]],
+  [{ later: true, name: true }, ['Ana']],
+])(
+  'what an earlier reader left goes on only as they said: %j',
+  async (pass, names) => {
+    await meet();
+    const id = await lend();
+    await ana.act().accept(id);
+    await settle();
+    const [mine] = await addPages(ana, page(90));
+    await giveBack(id, [mine!], pass);
+    await tanvi.act().markReturned(id);
+    await settle();
+    const again = await lend({ earlier: true });
+    await ana.act().accept(again);
+    await settle();
+    const copy = await inside(again);
+    expect(copy.pages.map(p => p.earlier?.name)).toEqual(names);
+  },
+);
+
+test('what the owner took out of the book isn’t lent on', async () => {
+  await meet();
+  const id = await lend();
+  const quotes = [
+    { text: 'One', page: 1 },
+    { text: 'Two', page: 2 },
+  ];
+  const back: LoanSignal = {
+    rc: 'loan',
+    id,
+    t: 'giveback',
+    extras: { quotes },
+    pass: { later: true, name: false },
+    have: [],
+  };
+  await tanvi.loans.handleLoanSignal(ana.address, back, 1);
+  await tanvi.act().markReturned(id);
+  await tanvi.act().keepLeft(id, 'quote 0', false);
+  const again = await lend({ earlier: true });
+  await ana.act().accept(again);
+  await settle();
+  expect((await inside(again)).earlier).toEqual([
+    { name: null, extras: { quotes: [{ text: 'Two', page: 2 }] } },
+  ]);
+});

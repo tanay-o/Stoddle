@@ -823,6 +823,43 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 
 - **The words are edited in our own small native field** (`modules/page-field`), not React Native's `TextInput`, so highlights move with their words and sit in the phone's own menu at the selection. Its README says why.
 - **The pages have their own fonts:** EB Garamond Italic for printed words and Caveat for handwriting, with Tiro Devanagari Hindi and Kalam behind them. With these the app's fonts take 2.1 MB; the plan was under 1 MB.
-- **A trial comes first.** The + in Inside your copy opens two sample pages that save nothing (`PageTrial.tsx`). It goes when pages can be added.
+- **The trial is gone.** Pages are added, edited and saved for real (migration 034).
+- **A scanned page's photo can be kept** (user's decision, 2026-12-25). Until now it was always deleted. It is kept only when the reader picks **As a photo**, for a book they own: straightened, 1100 × 1600 at most, on this phone. Otherwise it stays in memory while the page is on the screen and is then dropped.
+- **+ opens a sheet with two choices**, not the mock-up's shelf of pads in 3D: Scan a page of the book, or Blank page.
+- **Left for later** (user's decision): drawing on pages, tabs on the closed book, and picking saved quotes, words and thoughts.
+- **Skia reads the page fonts from their files** (`ui/pageTypefaces.ts`), because it can't use the app's fonts by name on Android. Until they are read, Georgia or Android's serif stands in.
 - **Notes, tabs and strips come in two packages** (user's decision, 2026-12-25), instead of the mock-up's bound pads: a snap pouch of sticky notes and page tabs, and a see-through paper bag of strips. Stickers and bookmarks are left out for now. Skia draws them, as it draws the 3D book: no new library, no depth buffer, so what hides what is decided by the order of drawing.
-- **The + on the page being edited** opens them, and what is picked is stuck on the page. A note goes anywhere; a tab or a strip keeps to the top, right or bottom edge. On the trial's pages none of it is saved, and notes can't be written on yet.
+- **The + on the page being edited** opens them, and what is picked is stuck on the page. A note goes anywhere; a tab or a strip keeps to the top, right or bottom edge. Notes can't be written on yet.
+
+## The demo, written afresh (1.2, user's decision 2026-12-25)
+
+- **One book has nearly everything**, Pride and Prejudice, instead of a book for each thing: fourteen books became six, five circles two, and two dozen messages seven. Its text is out of copyright, so a whole page can be shown.
+- **Nothing in it waits for the internet.** Covers come afterwards, in the background. Its first book has a cloth cover, spine and back painted on the phone (`ui/demoPictures.ts`), so the 3D copy can be tried offline.
+- **It no longer asks for notifications**, and sends four instead of seven, only if they are already allowed. The sample crash report is gone: it looked as if the app had crashed.
+- **What it made is known by what was written down** (`demo_made`): each thing with a print of how it was left. Anything changed since is the reader's and stays. A demo from before 1.2 is still taken off by its contents (`domain/oldDemo.ts`).
+
+## The 3D book, finished (1.2, user-approved pictures 2026-12-25)
+
+- **The page block is solid.** It was only a ring of edges, and a worn cover bends away from it, so you could see through the book from the side.
+- **One flight.** The 3D book itself lifts off Shelf and lands turned. It is prepared while the book rests in the middle of Shelf; if it isn't ready, the flat cover flies as before.
+- **A faint light of the cover's colour** comes out from behind a book you own on Reading now. A solid background of that colour was tried first and was too heavy (user's decision).
+- **Thoughts are not picked as pages** (user's decision): only quotes and words.
+- **Drawings are strokes, not pictures**, in the page's own points, at most 600 strokes and 8,000 points a page. The eraser takes whole strokes.
+- **A friend's quote or word taken out of the book** is only marked so. It stays in what came back with the loan, and its tick puts it back.
+
+## What goes with a lent book (1.2, user-approved pictures 2026-12-25)
+
+- **The rule** (user's decision): the person who has a lent book can add to it and change nothing. The owner has full control over what happens in the book.
+- **More than the cover is sent now.** Until 1.2 only the lent copy's front went. The spine, back and condition go too, and the pages, quotes and words the owner ticks. A page kept as a photo can be one of them, so "the photo is never sent" no longer holds for a page the reader ticks. Where the book came from never goes.
+- **The app has its own receipt.** The SDK confirms a file before our code has saved it, and a phone drops some when many arrive at once. So each file is written down first (`loan_files`), goes one at a time, and is done only when the other phone lists it. The list travels in the loan signals as `have`; no new kind of signal was added, because 1.1 would show one as a message.
+- **A phone that never sends `have` is on 1.1** and gets the front cover alone, once, as before.
+- **What is lent is a snapshot**, as it was when the offer was made. The borrower's phone deletes it when the loan ends; the pages they added stay theirs.
+- **Pages coming back can arrive after the loan is closed**, for 30 days.
+- **SDK 0.35.1 stays.** 0.36.0 changes nothing that lending needs.
+- Checked with two simulated phones only. The two-phone check is still owed.
+
+### Found in the simulator pass, 2026-12-25
+
+- **Shelf stays under the book view while the book lifts off.** The stack's paper was painted behind the view too, so Shelf went at once and a blank page showed first. That was so for every book.
+- **Write and Draw stand over the keyboard.** An iPhone keyboard has no key of its own to put it away, so Draw couldn't be reached while writing.
+- **A quote kept with its own quotation marks** no longer gets a second pair.

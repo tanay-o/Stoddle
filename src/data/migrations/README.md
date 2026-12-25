@@ -31,3 +31,7 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 031 | `book_quotes`: quotes kept from a book on their own, such as from a scanned page (1.1) |
 | 032 | No profile photos: a profile that showed one goes back to its emoji or initials, and every photo is deleted (1.1) |
 | 033 | `book_copies`: your copy of a book you own, its sides, where it came from and its condition (1.2) |
+| 034 | `book_pages`: the pages a reader adds to their own copy, as text or a photo, with highlights and what is stuck on (1.2) |
+| 035 | `book_picks`: the quotes and words picked as pages of a copy (1.2) |
+| 036 | `book_pages.drawing`: what is drawn on a page, as strokes (1.2) |
+| 037 | `loan_files`: what goes with a lent book, each way, until the other phone has it; `loans.pass` and `loans.peer_files`; who left a page (1.2) |

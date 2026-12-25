@@ -25,6 +25,7 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { CommonResolutions, usePhotoOutput } from 'react-native-vision-camera';
 import type { CameraPhotoOutput } from 'react-native-vision-camera';
 
+import { PAGE_PHOTO } from '../../domain/bookPages';
 import { frameFor, inPhoto } from '../../domain/bookCorners';
 import type { Quad } from '../../domain/bookCorners';
 import { COPY_SIDES } from '../../domain/bookCopy';
@@ -216,7 +217,11 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
     setBusy(true);
     try {
       const at = quad.value;
-      const image = straighten(shot.photo, at);
+      const image = straighten(
+        shot.photo,
+        at,
+        request.page ? PAGE_PHOTO : undefined,
+      );
       await request.onPhoto(side, image);
       haptics.logged();
       if (gone.current) return;
@@ -278,7 +283,7 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
           maxFontSizeMultiplier={1.4}
         >
           {step === 'corners'
-            ? `${copy ? NAMES[side] : 'Cover'} corners`
+            ? `${copy ? NAMES[side] : request.page ? 'Page' : 'Cover'} corners`
             : copy
             ? 'Photograph my copy'
             : 'Photograph the cover'}

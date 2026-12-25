@@ -35,6 +35,9 @@ import type {
   MessageReceivedEvent,
   FileProgressEvent,
   FileReceivedEvent,
+  MediaResendRequiredEvent,
+  MediaSendFailedEvent,
+  MediaSentEvent,
   FileReceiveFailedEvent,
   MessageSentEvent,
   NeighborDiscoveredEvent,
@@ -785,13 +788,36 @@ export class OfflineMeshService implements MeshService {
       e => this.emit({ type: 'connection_undeliverable', peer: e.recipient }),
     );
 
-    // Files (lending): the cover of a lent book. `file_received` is acknowledged before it fires,
+    // Files (lending): what goes with a lent book. `file_received` is acknowledged before it fires,
     // so it is registered here with the rest, before start.
     protocol.on<FileProgressEvent>('file_progress', e =>
       this.emit({
         type: 'file_progress',
         fileId: e.file_id,
         percentage: e.percentage,
+      }),
+    );
+    protocol.on<MediaSentEvent>('media_sent', e =>
+      this.emit({
+        type: 'file_sent',
+        fileId: e.file_id,
+        recipient: e.recipient,
+      }),
+    );
+    protocol.on<MediaSendFailedEvent>('media_send_failed', e =>
+      this.emit({
+        type: 'file_send_failed',
+        fileId: e.file_id,
+        recipient: e.recipient,
+        reason: e.reason,
+      }),
+    );
+    protocol.on<MediaResendRequiredEvent>('media_resend_required', e =>
+      this.emit({
+        type: 'file_resend',
+        fileId: e.file_id,
+        recipient: e.recipient,
+        fileName: e.file_name,
       }),
     );
     protocol.on<FileReceivedEvent>('file_received', e =>

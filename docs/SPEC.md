@@ -39,7 +39,7 @@ The app calls a room a **circle** (user's request, 2026-11-17). Screens and code
 
 In scope: onboarding, reader profiles and timed friends (0.10.0), rooms and roles, QR invites, manual logging, personal and room stats, room leaderboard, chat with spoiler guard, events with RSVP and proximity check-in.
 
-Out of scope for v1: internet sync and any relay server, cross-room rankings, in-app reading, multiple devices per account, identity backup, profile photos (none since 1.1) and sending attachments (the exceptions are a lent book's cover, see Lending in `docs/DEVIATIONS.md`, and since 2026-12-05 the covers of a circle's books, sent to its members as SDK data attachments, see "Covers everywhere" in `docs/DEVIATIONS.md`), push notifications (notifications are local, raised on the phone: F9), web or desktop clients.
+Out of scope for v1: internet sync and any relay server, cross-room rankings, in-app reading, multiple devices per account, identity backup, profile photos (none since 1.1) and sending attachments (the exceptions are what goes with a lent book, see Lending and "What goes with a lent book" in `docs/DEVIATIONS.md`, and since 2026-12-05 the covers of a circle's books, sent to its members as SDK data attachments, see "Covers everywhere" in `docs/DEVIATIONS.md`), push notifications (notifications are local, raised on the phone: F9), web or desktop clients.
 
 ## Architecture
 
@@ -327,9 +327,18 @@ CREATE TABLE circle_shared (room_id TEXT NOT NULL, by_address TEXT NOT NULL, ite
 -- lending (migration 021, 2026-12-02) sends a friend the lent copy's details.
 ALTER TABLE books ADD COLUMN owned INTEGER NOT NULL DEFAULT 0;
 -- 1.2: your copy of a book you own (migration 033), apart from the cover the book wears. `front_source`
--- is 'guess' or 'photo'; pictures are data: URIs. Only `front` leaves the phone, when the book is lent.
+-- is 'guess' or 'photo'; pictures are data: URIs. The sides and the condition go to a friend the book
+-- is lent to; `came_from` never leaves the phone.
 CREATE TABLE book_copies (book_id TEXT PRIMARY KEY, front TEXT, front_source TEXT NOT NULL DEFAULT 'guess',
   spine TEXT, back TEXT, came_from TEXT, condition TEXT, updated_at INTEGER NOT NULL);
+-- 1.2: pages of a copy (034; `drawing` 036; who left it, 037), the quotes and words picked as pages (035),
+-- and what goes with a loan (037), kept until the other phone says it has it.
+CREATE TABLE book_pages (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, page INTEGER NOT NULL, kind TEXT NOT NULL,
+  text TEXT NOT NULL, marks TEXT NOT NULL, stuck TEXT NOT NULL, photo TEXT, drawing TEXT NOT NULL DEFAULT '[]',
+  left_by TEXT, left_loan TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE loan_files (loan_id TEXT NOT NULL, name TEXT NOT NULL, way TEXT NOT NULL, kind TEXT NOT NULL,
+  label TEXT NOT NULL, place INTEGER NOT NULL, body TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (loan_id, name));
 -- 0.10.0: reader profiles and timed friends (migration 015). Never replicated directly.
 CREATE TABLE profiles (id TEXT PRIMARY KEY, label TEXT NOT NULL, name TEXT NOT NULL, handle TEXT NOT NULL,
   about TEXT NOT NULL DEFAULT '', picture TEXT NOT NULL DEFAULT 'initials', symbol TEXT, colour TEXT NOT NULL,
@@ -464,7 +473,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] The book scanner finds the ISBN among every code in view, focuses where you tap, and has a light.
 - [ ] The mist and a readable box under the camera say what is happening: looking, can't read it yet, ISBN read, asking Open Library, or what went wrong with what to do next. Colour never carries it alone.
 - [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
-- [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent.
+- [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent. The one exception is a page kept as a photo (F24), which goes only with a loan, when ticked.
 - [ ] The page number is on a dial like Log reading's, which can be turned or typed. It rolls up from the bottom with haptics and rolls away the same way. With two pages in view, you choose the left or the right one.
 - [ ] The page's text can be edited in its place (F23 since 1.2).
 - [ ] A book that is neither owned nor borrowed asks first, and offers Mark as Owned.
@@ -526,6 +535,21 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] With two pages in view, each keeps its own edits.
 - [ ] A kept quote is edited in the same field.
 
+### F24. Your own pages in your copy (1.2)
+
+- [ ] In a book you own, + inside your copy adds a page: scan one of the book's, or start a blank one. It goes among the others by its page number.
+- [ ] After Scan a page, **Add to your copy** adds the page as text or as a photo. The photo's corners are checked first, and only the straightened page is kept, on this phone. If the photo isn't picked, it is deleted.
+- [ ] A page's words can be typed, and highlighted in four colours. Selected words can be kept as a quote or a word.
+- [ ] Sticky notes, page tabs and strips can be stuck on it, moved and taken off. They show on the page in the 3D book, and past its edge.
+- [ ] Changes save by themselves. A deleted page can be put back with Undo.
+- [ ] A page can be drawn on with a pen, a highlighter and an eraser, with Undo and Redo.
+- [ ] A photo of a page can be added without its text being read.
+- [ ] The reader picks which saved quotes and words are pages in the book. Taking one out never deletes it.
+- [ ] Tabs and strips show past the edge of the closed book, and on Shelf while it wears its copy's cover.
+- [ ] Pages stay on this phone and in the reader's own export, unless the reader ticks them when lending the book or giving it back: 20 at most, nothing ticked at first.
+- [ ] A borrower can open the lent book and add pages of their own. They can't change or remove anything of the owner's.
+- [ ] A page a borrower gives back is in the owner's book in their name. The owner can take it out.
+
 ### F25. Search for a book (1.2)
 
 - [ ] A Search gem on Shelf, and Find online in Add a book, open Search.
@@ -539,12 +563,14 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] A book you own keeps its copy's own cover, whichever cover it wears. The app guesses which one it is, and a photo corrects it.
 - [ ] With another cover on, a round button at the cover's corner shows your copy. A tap puts your copy's cover on the book everywhere, and the other cover is kept.
-- [ ] With your copy's cover on, a tap opens Your copy: photos of the front, spine and back, where it came from, and its condition.
+- [ ] With your copy's cover on, a tap opens Your copy: how many quotes, words and pages it holds, where it came from, and its condition. Its photos are under Edit.
 - [ ] Photographing a cover or a side shows a frame where it goes. The app finds the book's four corners in the photo when it can, the reader moves them with a close-up of each, and the picture is straightened to the book's own shape. A photographed spine sets the 3D book's thickness.
 - [ ] With your copy's cover on, the book is drawn in 3D. Its thickness comes from its page count and its wear from its condition. A drag turns it, and a tap on its pages opens it.
 - [ ] Inside are where it came from, then what earlier readers left, as pages that turn.
 - [ ] Giving a book back, the borrower chooses whether what they leave goes on to later readers, and whether with their name.
-- [ ] Lending sends the friend your copy's sides. What earlier readers left goes only if the owner turns it on.
+- [ ] Lending sends the friend your copy's sides. What earlier readers left goes only if the owner turns it on, and only what they allowed.
+- [ ] A file that didn't arrive goes again when the two phones next meet, also after either app was closed. The lender sees what has arrived.
+- [ ] A friend on 1.1 still gets the cover.
 - [ ] Not Owned hides the copy and deletes nothing.
 
 ## Stats engine

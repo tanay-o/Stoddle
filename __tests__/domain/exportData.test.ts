@@ -160,6 +160,29 @@ function input(over: Partial<ExportInput> = {}): ExportInput {
         updatedAt: 6,
       },
     ],
+    pages: [
+      {
+        id: 'p1',
+        bookId: 'b1',
+        page: 9,
+        kind: 'printed',
+        text: 'I must not fear.',
+        marks: [{ start: 2, end: 15, colour: 'yellow' }],
+        stuck: [
+          {
+            id: 'n1',
+            item: { kind: 'tab', colour: 'normal-Blue' },
+            side: 'right',
+            at: 0.5,
+          },
+        ],
+        drawing: [],
+        photo: null,
+        createdAt: 7,
+        updatedAt: 8,
+      },
+    ],
+    picks: [{ bookId: 'b1', kind: 'quote', ref: 'q1', createdAt: 9 }],
     details: {},
     editions: {},
     unlocks: [],
@@ -328,6 +351,7 @@ describe('Stoddle export', () => {
     expect(read.data.library.words).toEqual(data.library.words);
     expect(read.data.library.quotes).toEqual(data.library.quotes);
     expect(read.data.library.copies).toEqual(data.library.copies);
+    expect(read.data.library.pages).toEqual(data.library.pages);
     expect(read.data.library.readingGoal).toBe(24);
   });
 
@@ -341,14 +365,17 @@ describe('Stoddle export', () => {
   });
 
   it('reads a file from before your copy, which has none', () => {
-    const library = { ...data.library, copies: undefined };
+    const library = { ...data.library, copies: undefined, pages: undefined };
     const read = readAppExport(JSON.stringify({ ...data, library }));
     if (!read.ok) throw new Error(read.error);
     expect(read.data.library.copies).toEqual([]);
+    expect(read.data.library.pages).toEqual([]);
   });
 
   it('turns away a copy whose picture is a web address', () => {
-    const copies = [{ ...data.library.copies[0], spine: 'https://x.example/s' }];
+    const copies = [
+      { ...data.library.copies[0], spine: 'https://x.example/s' },
+    ];
     expect(
       readAppExport(
         JSON.stringify({ ...data, library: { ...data.library, copies } }),
@@ -401,6 +428,8 @@ const EMPTY_PHONE: PhoneState = {
   quotes: [],
   covers: {},
   copies: [],
+  pages: [],
+  picks: [],
   details: {},
   editions: {},
   unlocks: [],
@@ -465,6 +494,8 @@ describe('restoring', () => {
       quotes: plan.quotes,
       covers: plan.covers,
       copies: plan.copies,
+      pages: plan.pages,
+      picks: plan.picks,
       details: plan.details,
       editions: plan.editions,
       unlocks: plan.unlocks,
@@ -601,9 +632,7 @@ describe('restoring', () => {
 });
 
 test('a file from before 1.1 with a profile photo restores without it (1.1)', () => {
-  const file = JSON.parse(
-    JSON.stringify(toAppExport(input({}), NOW, '1.0.0')),
-  );
+  const file = JSON.parse(JSON.stringify(toAppExport(input({}), NOW, '1.0.0')));
   const old = (id: string, symbol: string | null) => ({
     id,
     label: id,

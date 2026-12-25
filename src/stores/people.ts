@@ -115,16 +115,6 @@ export async function noteNear(
   if (!known) await earnBloom({ kind: 'nearby', address });
 }
 
-/**
- * A demo phone seen nearby: written down even when phones nearby are not remembered or one was
- * just written, since the demo is asked for and `removeDemo` takes it away again.
- */
-export async function noteDemoNear(address: string, at: number): Promise<void> {
-  if (isMe(address)) return;
-  await recordNear(await db(), address, at);
-  reload();
-}
-
 export async function noteMessage(address: string, at: number): Promise<void> {
   if (isMe(address)) return;
   await recordMessage(await db(), address, at);

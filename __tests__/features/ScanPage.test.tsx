@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import type { PageLine } from '../../src/domain/pageText';
 import { ScanPageHost } from '../../src/features/scan/ScanPage';
 import { photoPath, readPage } from '../../src/native/pageText';
+import { useBookPages } from '../../src/stores/bookPages';
 import { useLibrary } from '../../src/stores/library';
 import { usePageScan } from '../../src/stores/pageScan';
 import type { PageScanRequest } from '../../src/stores/pageScan';
@@ -21,7 +22,19 @@ jest.mock('../../src/native/pageText', () => ({
   photoPath: jest.fn(),
   readPage: jest.fn(),
 }));
-const mockPhoto = { saveToFileAsync: jest.fn(), dispose: jest.fn() };
+jest.mock('../../src/ui/bookPhoto', () => ({
+  openPhoto: jest.fn(() => ({ image: null, width: 900, height: 1200 })),
+  findBook: jest.fn(() => null),
+  straighten: jest.fn(() => 'data:image/jpeg;base64,FLAT'),
+}));
+jest.mock('../../src/features/scan/CornerStage', () => ({
+  CornerStage: () => null,
+}));
+const mockPhoto = {
+  saveToFileAsync: jest.fn(),
+  getFileDataAsync: jest.fn(async () => new ArrayBuffer(8)),
+  dispose: jest.fn(),
+};
 const mockCapture = jest.fn();
 let mockAllowed = true;
 jest.mock('react-native-vision-camera', () => ({
@@ -53,6 +66,11 @@ const PAGE = [
 const NO_NUMBER = PAGE.slice(0, 3);
 
 const add = jest.fn(async () => null);
+const addPage = jest.fn(async (bookId: string, page: object) => ({
+  id: 'new',
+  bookId,
+  ...page,
+}));
 const addWord = jest.fn(async () => null);
 
 async function open(over: Partial<PageScanRequest> = {}) {
@@ -91,6 +109,8 @@ beforeEach(() => {
   useLibrary.setState({
     books: [{ id: 'b1', title: 'Ferry', totalPages: 200, owned: true } as any],
   });
+  addPage.mockClear();
+  useBookPages.setState({ add: addPage } as any);
   useQuotes.setState({ add } as any);
   useWords.setState({ add: addWord, words: [], loaded: true } as any);
 });
@@ -292,4 +312,64 @@ test('Back leaves the scanner', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
   await act(async () => jest.advanceTimersByTime(700));
   expect(usePageScan.getState().open).toBeNull();
+});
+
+test('the scanned text goes into your copy as a page, once, and scanning goes on', async () => {
+  await open();
+  await take();
+  await press('Add to your copy');
+  expect(screen.getByText('Add page 57 to your copy')).toBeTruthy();
+  await press('As text');
+  expect(addPage).toHaveBeenCalledTimes(1);
+  expect(addPage).toHaveBeenCalledWith('b1', {
+    page: 57,
+    kind: 'printed',
+    text: TEXT,
+  });
+  expect(screen.getByText('In your copy')).toBeTruthy();
+  expect(usePageScan.getState().open).not.toBeNull();
+  // Changed text is another page to add.
+  await fireEvent.changeText(field(), 'The rain');
+  expect(screen.getByText('Add to your copy')).toBeTruthy();
+});
+
+test('as a photo: its corners are checked first, and only the flat page is kept', async () => {
+  const toCopy = jest.fn();
+  await open({ toCopy });
+  await take();
+  await press('Add to your copy');
+  await press('As a photo');
+  expect(screen.getByText('Page corners')).toBeTruthy();
+  expect(addPage).not.toHaveBeenCalled();
+  await press('Add to your copy');
+  await act(async () => jest.advanceTimersByTime(700));
+  expect(addPage).toHaveBeenCalledWith('b1', {
+    page: 57,
+    kind: 'photo',
+    photo: 'data:image/jpeg;base64,FLAT',
+  });
+  // Opened from the copy, it closes and says which page it was.
+  expect(usePageScan.getState().open).toBeNull();
+  expect(toCopy).toHaveBeenCalledWith(expect.objectContaining({ id: 'new' }));
+});
+
+test('a page without its number asks for it before it goes into the copy', async () => {
+  found(NO_NUMBER);
+  await open();
+  await take();
+  await press('Add to your copy');
+  expect(screen.getByText('Set the page number first.')).toBeTruthy();
+  expect(screen.queryByText('As text')).toBeNull();
+  expect(addPage).not.toHaveBeenCalled();
+});
+
+test('a borrowed book’s page can’t be added, and its photo is never held', async () => {
+  useLibrary.setState({
+    books: [{ id: 'b1', title: 'Ferry', totalPages: 200, owned: false } as any],
+  });
+  await open();
+  await take();
+  expect(field()).toBeTruthy();
+  expect(screen.queryByText('Add to your copy')).toBeNull();
+  expect(mockPhoto.getFileDataAsync).not.toHaveBeenCalled();
 });

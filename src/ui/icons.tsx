@@ -294,6 +294,27 @@ export function PencilIcon(props: IconProps) {
   );
 }
 
+/** A marker with its wide end down, over the line it drew. */
+export function HighlighterIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M14.5 3.5 20 9l-8 7.5H8.5v-4Z" />
+      <Path d="m8.5 13.5-2.5 3h5" />
+      <Path d="M4 20.5h16" />
+    </Icon>
+  );
+}
+
+export function EraserIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M14 4.5 20 10.5 11.5 19H8l-4-4Z" />
+      <Path d="m9 9.5 6 6" />
+      <Path d="M11.5 19H20" />
+    </Icon>
+  );
+}
+
 /** A keyboard with an arrow down under it. */
 export function HideKeyboardIcon(props: IconProps) {
   return (

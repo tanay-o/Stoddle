@@ -12,6 +12,9 @@ import type { NativeStackNavigationOptions } from '@react-navigation/native-stac
  */
 export const BOOK_VIEW_OPTIONS = {
   presentation: 'containedTransparentModal',
+  // Every other page of the stack has paper behind it. Here that would hide Shelf at once, and leave
+  // a blank page until the book lifts off it.
+  contentStyle: { backgroundColor: 'transparent' },
   animation: 'none',
   headerShown: false,
 } as const satisfies NativeStackNavigationOptions;
@@ -32,4 +35,19 @@ export const EDIT_BOOK_OPTIONS = {
 export const COPY_OPTIONS = {
   ...EDIT_BOOK_OPTIONS,
   title: 'Your copy',
+} as const satisfies NativeStackNavigationOptions;
+
+export const COPY_EDIT_OPTIONS = {
+  ...EDIT_BOOK_OPTIONS,
+  title: 'Edit your copy',
+} as const satisfies NativeStackNavigationOptions;
+
+export const COPY_PICKS_OPTIONS = {
+  ...EDIT_BOOK_OPTIONS,
+  title: 'Quotes and words',
+} as const satisfies NativeStackNavigationOptions;
+
+export const LENT_COPY_OPTIONS = {
+  ...EDIT_BOOK_OPTIONS,
+  title: 'Lent copy',
 } as const satisfies NativeStackNavigationOptions;

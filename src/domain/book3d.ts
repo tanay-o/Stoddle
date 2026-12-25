@@ -60,9 +60,14 @@ export interface BookModel {
   /** Where each cover column is along the strip, from the back's free edge. */
   along: number[];
   block: Grid;
+  /** The first and the last page of the block, as sheets: without them it would be hollow. */
+  face: Grid;
   leaf: Grid;
-  /** The page edges never move against the book, so they are worked out once. */
+  /** Where the page edges are in a flat book, worked out once. */
   blockAt: number[];
+  /** How far each of those points goes with the bend of the front cover, and of the back. */
+  blockUp: number[];
+  blockDown: number[];
   /** How far each cover column's top and bottom edge strays, and each row's bend. */
   edge: number[];
   backBend: number[];
@@ -134,6 +139,38 @@ const smooth = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** How far the front's free edge lifts, `s` of the way from its hinge and `v` from top (-1) to foot (1). */
+const frontLift = (s: number, v: number, bend: number) => {
+  'worklet';
+  return (
+    4.2 * s ** 3 +
+    10 * smooth((s - 0.74) / 0.26) * smooth((v - 0.5) / 0.5) +
+    3 * smooth((s - 0.86) / 0.14) * smooth((-v - 0.75) / 0.25) +
+    0.9 * bend * s
+  );
+};
+
+/** The same for the back, which bends the other way. */
+const backLift = (s: number, v: number, bend: number) => {
+  'worklet';
+  return (
+    3.2 * s ** 3 +
+    5 * smooth((s - 0.72) / 0.28) * smooth((v - 0.55) / 0.45) +
+    0.8 * bend * s
+  );
+};
+
+/** How much of a cover's bend the page beside it takes. */
+const FOLLOW = 0.9;
+
+/** The value at `v` (-1 to 1) of evenly spread ones. */
+function between(values: number[], v: number): number {
+  'worklet';
+  const p = Math.max(0, Math.min(1, (v + 1) / 2)) * (values.length - 1);
+  const i = Math.min(values.length - 2, Math.floor(p));
+  return values[i] + (values[i + 1] - values[i]) * (p - i);
+}
+
 export function bookModel({
   pages,
   spine = null,
@@ -169,10 +206,40 @@ export function bookModel({
   const rowAt = (rows: number, from: number) =>
     Array.from({ length: rows + 1 }, (_, j) => (j / rows) * height + from);
   const leaf = { cols: 14, rows: 8 };
+  const face = { cols: 8, rows: 12 };
   const block = {
     cols: Math.max(8, Math.min(28, Math.round(depth * 0.6))),
-    rows: 28,
+    // Along the bottom, up the fore edge, back along the top, with a point at each corner.
+    rows: face.cols * 2 + face.rows,
   };
+  const blockAt = layPages(block, face, depth, wear, random);
+  const bends = {
+    edge: along.map(edgeWave),
+    backBend: rowAt(cover.rows, 400).map(rowWave),
+    spineBend: rowAt(cover.rows, 800).map(rowWave),
+    frontBend: rowAt(cover.rows, 1200).map(rowWave),
+    leafBend: rowAt(leaf.rows, 0).map(leafWave),
+  };
+  const blockUp: number[] = [];
+  const blockDown: number[] = [];
+  for (let k = 0; k < blockAt.length; k += 3) {
+    const s = (blockAt[k] + width / 2) / width;
+    const v = (blockAt[k + 1] * 2) / height;
+    const u = Math.floor(k / 3 / (block.rows + 1)) / block.cols;
+    // The outer pages bend with their cover, the middle ones hardly.
+    blockUp.push(
+      FOLLOW *
+        wear *
+        Math.max(0, u * 2 - 1) ** 2 *
+        frontLift(s, v, between(bends.frontBend, v)),
+    );
+    blockDown.push(
+      FOLLOW *
+        wear *
+        Math.max(0, 1 - u * 2) ** 2 *
+        backLift(s, v, between(bends.backBend, v)),
+    );
+  }
   return {
     depth,
     wear,
@@ -181,19 +248,19 @@ export function bookModel({
     spineTo,
     along,
     block,
+    face,
     leaf,
-    blockAt: layPages(block, depth, wear, random),
-    edge: along.map(edgeWave),
-    backBend: rowAt(cover.rows, 400).map(rowWave),
-    spineBend: rowAt(cover.rows, 800).map(rowWave),
-    frontBend: rowAt(cover.rows, 1200).map(rowWave),
-    leafBend: rowAt(leaf.rows, 0).map(leafWave),
+    blockAt,
+    blockUp,
+    blockDown,
+    ...bends,
   };
 }
 
 /** The page edges: every layer is cut a little differently, and runs bottom, fore edge, top. */
 function layPages(
   { cols, rows }: Grid,
+  face: Grid,
   depth: number,
   wear: number,
   random: () => number,
@@ -225,34 +292,84 @@ function layPages(
     const low = tall / 2 + foot;
     const high = -tall / 2 - top;
     for (let j = 0; j <= rows; j++) {
-      const p = (j / rows) * (2 * wide + tall);
-      if (p < wide)
+      const up = Math.max(0, Math.min(1, (j - face.cols) / face.rows));
+      const across = Math.min(j, rows - j, face.cols) / face.cols;
+      const y = low + (high - low) * up;
+      if (across < 1)
         points.push(
-          left + (p / wide) * (right - left),
-          low + wear * along(p) * 0.7,
+          left + across * (right - left),
+          y + wear * along(up * (wide + tall) + across * wide) * 0.7,
           z,
         );
-      else if (p < wide + tall) {
-        const y = p - wide;
-        points.push(
-          right + wear * down(y) * 0.9,
-          low + ((high - low) * y) / tall,
-          z,
-        );
-      } else
-        points.push(
-          right - ((p - wide - tall) / wide) * (right - left),
-          high + wear * along(p) * 0.7,
-          z,
-        );
+      else points.push(right + wear * down(up * tall) * 0.9, y, z);
     }
   }
   return points;
 }
 
-export function blockPoints(model: BookModel): number[] {
+/** The page edges with the front opened by `open` degrees: the bend goes as the front lies flat. */
+export function blockPoints(model: BookModel, open: number): number[] {
   'worklet';
-  return model.blockAt;
+  const { blockAt, blockUp, blockDown } = model;
+  const lying = Math.cos((open * RAD) / 2) ** 2;
+  const points: number[] = [];
+  for (let k = 0; k < blockUp.length; k++)
+    points.push(
+      blockAt[k * 3],
+      blockAt[k * 3 + 1],
+      blockAt[k * 3 + 2] + blockUp[k] * lying - blockDown[k],
+    );
+  return points;
+}
+
+/**
+ * The top page of the block (`front`) or its last, down each column from the hinge. Its three free
+ * sides are the points of the page edges, so the two always meet.
+ */
+export function facePoints(
+  model: BookModel,
+  front: boolean,
+  open: number,
+): number[] {
+  'worklet';
+  const { face, block, wear, frontBend, backBend } = model;
+  const edges = blockPoints(model, open);
+  const lying = Math.cos((open * RAD) / 2) ** 2;
+  const layer = front ? block.cols * (block.rows + 1) : 0;
+  const flatZ = model.blockAt[layer * 3 + 2];
+  const points: number[] = [];
+  for (let c = 0; c <= face.cols; c++) {
+    const foot = (layer + c) * 3;
+    const top = (layer + block.rows - c) * 3;
+    for (let r = 0; r <= face.rows; r++) {
+      const edge =
+        r === face.rows
+          ? foot
+          : r === 0
+          ? top
+          : c === face.cols
+          ? (layer + face.cols + face.rows - r) * 3
+          : -1;
+      if (edge >= 0) {
+        points.push(edges[edge], edges[edge + 1], edges[edge + 2]);
+        continue;
+      }
+      const down = r / face.rows;
+      const x = edges[top] + (edges[foot] - edges[top]) * down;
+      const y = edges[top + 1] + (edges[foot + 1] - edges[top + 1]) * down;
+      const s = (x + BOOK.width / 2) / BOOK.width;
+      const v = (y * 2) / BOOK.height;
+      const bend = FOLLOW * wear;
+      points.push(
+        x,
+        y,
+        front
+          ? flatZ + bend * lying * frontLift(s, v, between(frontBend, v))
+          : flatZ - bend * backLift(s, v, between(backBend, v)),
+      );
+    }
+  }
+  return points;
 }
 
 /**
@@ -309,12 +426,7 @@ export function coverPoints(model: BookModel, open: number): number[] {
         Math.sign(v) * wear * 0.9 * edge[i] * smooth((Math.abs(v) - 0.7) / 0.3);
       if (onFront) {
         // The free edge lifts, and its lower corner more.
-        const up =
-          lying *
-          (4.2 * s ** 3 +
-            10 * smooth((s - 0.74) / 0.26) * smooth((v - 0.5) / 0.5) +
-            3 * smooth((s - 0.86) / 0.14) * smooth((-v - 0.75) / 0.25) +
-            0.9 * model.frontBend[j] * s);
+        const up = lying * frontLift(s, v, model.frontBend[j]);
         points.push(
           -width / 2 + x - Math.sin(q) * up,
           y,
@@ -324,11 +436,7 @@ export function coverPoints(model: BookModel, open: number): number[] {
         points.push(
           -width / 2 + s * width,
           y,
-          -depth / 2 -
-            wear *
-              (3.2 * s ** 3 +
-                5 * smooth((s - 0.72) / 0.28) * smooth((v - 0.55) / 0.45) +
-                0.8 * model.backBend[j] * s),
+          -depth / 2 - wear * backLift(s, v, model.backBend[j]),
         );
       else {
         const p = (t - width) / depth;
@@ -347,12 +455,16 @@ export function coverPoints(model: BookModel, open: number): number[] {
   return points;
 }
 
-/** Loose page `i` (0 is on top), turned by `turn` degrees in a book whose front is `open`. */
+/**
+ * Loose page `i` (0 is on top), turned by `turn` degrees in a book whose front is `open`. `past` is how
+ * far its sheet goes beyond the paper on the three free sides, for what sticks out of the page.
+ */
 export function leafPoints(
   model: BookModel,
   i: number,
   turn: number,
   open: number,
+  past = 0,
 ): number[] {
   'worklet';
   const { depth, leaf, leafBend } = model;
@@ -365,13 +477,13 @@ export function leafPoints(
   const base = depth / 2 - 0.7 - i * 0.5 * right + (2 + i * 0.6) * (1 - right);
   const points: number[] = [];
   for (let c = 0; c <= leaf.cols; c++) {
-    const u = c / leaf.cols;
+    const u = (c / leaf.cols) * (1 + past / wide);
     const [x, z, q] = hang(u * wide, wide, angle, 1.05, 0.3 * opened);
     for (let j = 0; j <= leaf.rows; j++) {
       const up = 0.7 * opened * leafBend[j] * u;
       points.push(
         -BOOK.width / 2 + 0.6 + x - Math.sin(q) * up,
-        (j / leaf.rows - 0.5) * tall,
+        (j / leaf.rows - 0.5) * (tall + past * 2),
         base + z + Math.cos(q) * up,
       );
     }
@@ -415,13 +527,19 @@ const faces = (flat: number[], a: number, b: number, c: number) => {
 
 /**
  * The triangles, as three point numbers each, whose outer side faces the reader (`outer`), or
- * whose inner side does. Without a depth buffer, this and the order of drawing hide the rest.
+ * whose inner side does, of the columns `from` one `to` another. Without a depth buffer, this and the order of drawing hide the rest.
  */
-export function facing(flat: number[], grid: Grid, outer: boolean): number[] {
+export function facing(
+  flat: number[],
+  grid: Grid,
+  outer: boolean,
+  from = 0,
+  to = grid.cols,
+): number[] {
   'worklet';
   const index: number[] = [];
   const down = grid.rows + 1;
-  for (let i = 0; i < grid.cols; i++)
+  for (let i = from; i < to; i++)
     for (let j = 0; j < grid.rows; j++) {
       const a = i * down + j;
       const b = a + down;
@@ -571,14 +689,40 @@ export function sideTone(pixels: ArrayLike<number>): {
   return { side: [r, g, b], pale: 0.299 * r + 0.587 * g + 0.114 * b < 140 };
 }
 
-export type BookLayer = 'inside' | 'pages' | 'outside';
+export type BookLayer =
+  | 'inside'
+  | 'pages'
+  | 'outside'
+  /** The back with the spine, and the front, by themselves. */
+  | 'back inside'
+  | 'back outside'
+  | 'front outside'
+  | 'front inside';
+
+/** Which side of the cover a layer is, and which of its columns. */
+export function coverLayer(model: BookModel, layer: BookLayer) {
+  'worklet';
+  const { cover, spineTo } = model;
+  return {
+    outer:
+      layer === 'outside' ||
+      layer === 'back outside' ||
+      layer === 'front outside',
+    from: layer === 'front outside' || layer === 'front inside' ? spineTo : 0,
+    to:
+      layer === 'back inside' || layer === 'back outside'
+        ? spineTo
+        : cover.cols,
+  };
+}
 
 /** What to draw first and last, in place of a depth buffer, with the front opened by `open` degrees. */
 export function drawOrder(open: number): BookLayer[] {
   'worklet';
   return open < 90
     ? ['inside', 'pages', 'outside']
-    : ['outside', 'inside', 'pages'];
+    : // Past upright the front lies over the spine, and the spine beside the pages.
+      ['back inside', 'pages', 'back outside', 'front outside', 'front inside'];
 }
 
 /** What is under a place on the canvas while the book is closed. */
@@ -591,8 +735,12 @@ export function bookPartAt(
   'worklet';
   const cover = project(coverPoints(model, 0), pose);
   if (covers(cover, facing(cover, model.cover, true), x, y)) return 'cover';
-  const block = project(model.blockAt, pose);
+  const block = project(blockPoints(model, 0), pose);
   if (covers(block, facing(block, model.block, true), x, y)) return 'pages';
+  for (const front of [true, false]) {
+    const face = project(facePoints(model, front, 0), pose);
+    if (covers(face, facing(face, model.face, front), x, y)) return 'pages';
+  }
   // The inside of a cover's rim, beyond the pages.
   return covers(cover, facing(cover, model.cover, false), x, y)
     ? 'cover'
@@ -619,4 +767,23 @@ export function partTapped(
   ])
     if (bookPartAt(model, pose, x + dx, y + dy) === 'pages') return 'pages';
   return bookPartAt(model, pose, x, y);
+}
+
+/** How far the closed book tips toward you when turned by `turn` degrees: flat when it faces you. */
+export function tiltAt(turn: number): number {
+  'worklet';
+  return (BOOK.tilt * Math.min(BOOK.rest, Math.abs(turn))) / BOOK.rest;
+}
+
+/** A turn as the one it looks like, from -180 to 180 degrees. */
+export function asTurned(turn: number): number {
+  'worklet';
+  return ((((turn + 180) % 360) + 360) % 360) - 180;
+}
+
+/** The scale at which its front, which is nearer than its middle, is `wide` points wide. */
+export function scaleForFront(depth: number, wide: number): number {
+  'worklet';
+  const near = wide / BOOK.width;
+  return (near * BOOK.eye) / (BOOK.eye + (near * depth) / 2);
 }

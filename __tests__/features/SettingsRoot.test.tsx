@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { DEMO_ADDS } from '../../src/domain/demo';
 import { SETTINGS_INDEX } from '../../src/domain/settingsSearch';
 import { SettingsScreen } from '../../src/features/me/SettingsScreen';
 import { useAppearance } from '../../src/stores/appearance';
@@ -9,6 +10,9 @@ import { useLibrary } from '../../src/stores/library';
 import { useIdentity } from '../../src/stores/identity';
 import { useSyncHealth } from '../../src/stores/syncHealth';
 
+jest.mock('../../src/ui/demoPictures', () => ({
+  paintDemoPictures: jest.fn(),
+}));
 jest.mock('../../src/stores/demo', () => {
   const { create } = require('zustand');
   return {
@@ -117,8 +121,15 @@ test('one button adds the demo, shows how far it is, then removes it, asking fir
   useAppearance.setState({ internet: 'never' });
   await renderSettings();
   expect(screen.queryByRole('progressbar')).toBeNull();
+  // What it adds is said first, with a page that says where to look.
+  expect(screen.getByText(DEMO_ADDS)).toBeTruthy();
+  await press('What the demo shows');
+  expect(navigate).toHaveBeenCalledWith('DemoGuide');
   await press('Add the demo');
-  expect(addDemo).toHaveBeenCalledWith({ lookups: false });
+  expect(addDemo).toHaveBeenCalledWith({
+    lookups: false,
+    paint: expect.any(Function),
+  });
 
   await phase('adding', 0.45);
   expect(screen.queryByText('Add the demo')).toBeNull();

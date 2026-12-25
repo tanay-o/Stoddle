@@ -740,3 +740,22 @@ describe('the launch waits for Log’s first covers', () => {
     expect(useLaunch.getState().coversReady).toBe(true);
   });
 });
+
+const HIDDEN = { includeHiddenElements: true };
+test('a book you own gives off its colour in Reading now, and nothing else does (1.2)', async () => {
+  useLibrary.setState({
+    books: [
+      book('r1', { owned: true }),
+      book('r2'),
+      book('w1', { status: 'want', owned: true }),
+    ],
+  });
+  await renderLog();
+  expect(screen.getAllByTestId('cover-glow', HIDDEN)).toHaveLength(1);
+  await act(async () => {
+    useLibrary.setState({ selectedId: 'r2' });
+  });
+  await waitFor(() =>
+    expect(screen.queryByTestId('cover-glow', HIDDEN)).toBeNull(),
+  );
+});

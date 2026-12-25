@@ -19,6 +19,8 @@ import type {
 import { clearCacheFiles, writeCacheFile } from '../native/exportFile';
 import { listBloom } from './bloom';
 import { listCopies, putCopy } from './bookCopies';
+import { listPages, putPage } from './bookPages';
+import { listPicks, putPick } from './bookPicks';
 import { kvGet, kvSet } from './kv';
 import {
   insertBook,
@@ -104,6 +106,8 @@ export async function gatherExport(
   const loans = await listLoans(db);
   const quotes = await listQuotes(db);
   const copies = await listCopies(db);
+  const pages = await listPages(db);
+  const picks = await listPicks(db);
   const picked = new Set(profileIds);
   return {
     books,
@@ -115,6 +119,8 @@ export async function gatherExport(
     quotes,
     covers,
     copies,
+    pages,
+    picks,
     details,
     editions,
     unlocks,
@@ -152,6 +158,8 @@ export async function readPhoneState(db: Db): Promise<PhoneState> {
     quotes: input.quotes,
     covers: input.covers,
     copies: input.copies,
+    pages: input.pages,
+    picks: input.picks,
     details: input.details,
     editions: input.editions,
     loans: input.loans,
@@ -225,6 +233,8 @@ export async function applyRestore(db: Db, plan: RestorePlan): Promise<void> {
     for (const [bookId, image] of Object.entries(plan.covers))
       await putCover(db, bookId, image);
     for (const copy of plan.copies) await putCopy(db, copy);
+    for (const page of plan.pages) await putPage(db, page);
+    for (const pick of plan.picks) await putPick(db, pick);
     for (const [bookId, details] of Object.entries(plan.details))
       await putDetails(db, bookId, details);
     for (const [bookId, editions] of Object.entries(plan.editions))

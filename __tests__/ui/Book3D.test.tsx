@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { Book3D } from '../../src/ui/Book3D';
+import { forgetParts } from '../../src/ui/bookPartsKept';
 import { makeSkin } from '../../src/ui/bookSkin';
 
 jest.mock('../../src/ui/bookSkin', () => ({ makeSkin: jest.fn() }));
@@ -36,9 +37,15 @@ const show = async (onCover = () => {}, ready = true, onPages?: jest.Mock) => {
 const book = () => screen.getByLabelText('Dune, cover');
 
 beforeEach(() => {
+  forgetParts();
   skin.mockReset();
   const image = { makeShaderOptions: () => ({}) };
-  skin.mockReturnValue({ strip: image, inside: image, edges: image });
+  skin.mockReturnValue({
+    strip: image,
+    inside: image,
+    edges: image,
+    page: image,
+  });
 });
 
 test('the book is drawn in 3D in place of the flat cover', async () => {
@@ -92,4 +99,13 @@ test('a screen reader can open its pages, where they can be opened', async () =>
       turn: expect.any(Number),
     }),
   );
+});
+
+test('a book painted before is in 3D from its first frame, even while it flies in', async () => {
+  await show();
+  await screen.unmount();
+  skin.mockClear();
+  await show(undefined, false);
+  expect(screen.getByTestId('book-3d')).toBeTruthy();
+  expect(skin).not.toHaveBeenCalled();
 });

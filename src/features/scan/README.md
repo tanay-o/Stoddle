@@ -26,6 +26,10 @@ goes to the path from `native/pageText.ts`, which deletes it once read; a result
 closing is dropped. Back in its bar leaves it. Simulators have no camera: development builds offer **Sample page**
 (`domain/samplePage.ts`).
 
+**Add to your copy** (1.2, F24): for an owned book the photo's bytes stay in memory while its page is on
+the screen (`taken` in `ScanPage.tsx`), and are kept only through `PagePhoto.tsx`, where the reader checks
+the corners. `PageScanRequest.toCopy` closes the scanner and hands the page back.
+
 **Photograph a book** (1.2, F27): `PhotographBook.tsx`, mounted once in `MainTabs` like Scan a page and
 opened with `openBookPhoto.ts` (`photographCover`, `photographCopy`); `stores/bookPhoto.ts` holds the
 request. `CornerStage.tsx` draws the corner page on one Skia canvas; where things are and what a

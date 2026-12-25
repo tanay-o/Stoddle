@@ -143,11 +143,14 @@ async function choose(title: string, bookTitle = 'Book r1') {
 // The 3D copy's pictures are painted natively.
 jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => ({}) };
-  return { makeSkin: () => ({ strip: image, inside: image, edges: image }) };
+  return { makeSkin: () => ({ strip: image, inside: image, edges: image, page: image }) };
 });
+jest.mock('../../src/ui/pageTypefaces', () => ({
+  loadPageTypefaces: async () => {},
+}));
 jest.mock('../../src/ui/bookPages', () => {
   const paper = () => ({ makeShaderOptions: () => null });
-  return { paintPage: paper, paintBack: paper };
+  return { paintPage: paper, paintBack: paper, pastOf: () => 0 };
 });
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographCover: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),

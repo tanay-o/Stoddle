@@ -30,6 +30,7 @@ import { MeScreen } from './MeScreen';
 import { NameEditScreen } from './NameEditScreen';
 import { PictureScreen } from './PictureScreen';
 import { PrivacyScreen } from './PrivacyScreen';
+import { DemoGuideScreen } from './DemoGuideScreen';
 import { HelpScreen } from './HelpScreen';
 import { ProfileEditScreen } from './ProfileEditScreen';
 import { ProfilesScreen } from './ProfilesScreen';
@@ -65,6 +66,8 @@ export type MeParams = BloomParams & {
   About: undefined;
   Privacy: undefined;
   Help: undefined;
+  /** What the demo adds, and where to try it (1.2). */
+  DemoGuide: undefined;
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
@@ -219,6 +222,11 @@ export function MeNavigator() {
         name="Help"
         component={HelpScreen}
         options={{ title: 'Help' }}
+      />
+      <Stack.Screen
+        name="DemoGuide"
+        component={DemoGuideScreen}
+        options={{ title: 'What the demo shows' }}
       />
       <Stack.Screen name="Import" options={{ title: 'Import your books' }}>
         {({ navigation }) => (

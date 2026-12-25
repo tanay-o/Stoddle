@@ -43,6 +43,22 @@ export async function photographCover(
   return cover;
 }
 
+/** A page of the book, laid flat and as large as a page is kept; null when the reader leaves. */
+export async function photographPage(): Promise<string | null> {
+  let page: string | null = null;
+  await open('camera', {
+    take: ['front'],
+    copy: false,
+    page: true,
+    have: {},
+    pages: 0,
+    onPhoto: async (_, image) => {
+      page = image;
+    },
+  });
+  return page;
+}
+
 /** The sides of your copy. Each is handed over as soon as it is done, so leaving loses nothing. */
 export function photographCopy({
   source,

@@ -4,6 +4,8 @@ import { Platform, StyleSheet, useColorScheme } from 'react-native';
 import type { ImageStyle, TextStyle, ViewStyle } from 'react-native';
 
 import type { BindingName } from '../domain/bindings';
+import type { Highlighter } from '../domain/bookPages';
+import type { PenColour } from '../domain/drawing';
 import type { ThemeName } from '../domain/look';
 
 /**
@@ -824,13 +826,29 @@ export const bookPaper = {
   pen: '#23395B',
   marker: 'rgba(233, 201, 90, 0.53)',
 };
+/** The demo's drawn book (1.2): its cloth and gilt, and the light over the photo of its page. */
+export const demoCloth = {
+  cloth: '#5B2333',
+  light: '#8A4A5A',
+  dark: '#2E0F18',
+  gold: '#D9B871',
+  lamp: 'rgba(255, 244, 214, 0.16)',
+  shade: 'rgba(40, 26, 12, 0.2)',
+};
 /** The highlighters on a copy's own pages (1.2), the same in both themes as the paper is. */
 export const highlighters = {
   yellow: '#E9C95A',
   pink: '#EE9DB0',
   blue: '#8FBCE6',
   green: '#A5CF8E',
-} as const;
+} as const satisfies Record<Highlighter, string>;
+/** The pens a reader draws with on a page (1.2): the same in every theme, as the paper is. */
+export const pens = {
+  blue: '#23395B',
+  black: '#2B2420',
+  red: '#A8392E',
+  green: '#3B6430',
+} as const satisfies Record<PenColour, string>;
 /** The fonts on a copy's own pages (1.2), by their files' names. The second stands in for Hindi. */
 export const pageFonts = {
   printed: { family: 'EBGaramond-Italic', hindi: 'TiroDevaHindi-Italic' },
@@ -847,8 +865,11 @@ export const cornerPaints = {
 };
 /** The room round the 3D book for its corners as it turns. */
 export const book3dRoom = { x: 70, y: 44 };
-/** The opened book (1.2): its size on a screen 360 points wide, and how far it sits off the middle. */
-export const openBook = { scale: 1.62, x: 18, y: -14, tilt: 3 };
+/**
+ * The opened book (1.2): its size on a screen 360 points wide, and how far it sits off the middle.
+ * Its right edge leaves room for a tab past the paper.
+ */
+export const openBook = { scale: 1.5, x: 3, y: -14, tilt: 3 };
 
 /** The packages things to stick on come in (1.2): card, foil and paper, the same in every theme. */
 export const stationeryCard = {

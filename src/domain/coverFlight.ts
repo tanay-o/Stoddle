@@ -4,6 +4,8 @@
  * into the large cover. Each function is a worklet, so the flight runs on the UI thread.
  */
 
+import { scaleForFront, tiltAt } from './book3d';
+import type { BookPose } from './book3d';
 import { DURATION } from './motionValues';
 
 export interface Rect {
@@ -44,6 +46,31 @@ export function flightPose(
     translateX: dx * (1 - p) + 0,
     translateY: dy * (1 - p) + 0,
     scale: start + (1 - start) * p,
+  };
+}
+
+/**
+ * The 3D book's flight (1.2): from the flat cover on Shelf, facing you, to where it rests turned by
+ * `turn` degrees. `depth` is how thick it is: its front is that much nearer, so it starts smaller for
+ * its front to lie exactly over the cover.
+ */
+export function bookFlight(
+  from: Rect,
+  to: Rect,
+  progress: number,
+  turn: number,
+  depth: number,
+): BookPose {
+  'worklet';
+  const p = Math.max(0, Math.min(1, progress));
+  const go = (a: number, b: number) => a + (b - a) * p;
+  const start = scaleForFront(depth, from.width);
+  return {
+    turn: turn * p,
+    tilt: tiltAt(turn * p),
+    scale: go(start, 1),
+    x: go(from.x + from.width / 2, to.x + to.width / 2),
+    y: go(from.y + from.height / 2, to.y + to.height / 2),
   };
 }
 

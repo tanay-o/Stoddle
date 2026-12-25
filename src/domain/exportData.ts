@@ -4,7 +4,7 @@
  * about your reading as a Stoddle export, a JSON file that the Import screen restores.
  *
  * A Stoddle export holds the library (books, reads, sessions with their notes and quotes,
- * lists, words, quotes kept on their own, covers, your copies (1.2), details, editions and unlocked covers), the Bloom ledger, the reading
+ * lists, words, quotes kept on their own, covers, your copies and their pages (1.2), details, editions and unlocked covers), the Bloom ledger, the reading
  * goal and the profiles you pick. It never holds circles, chats, messages, friends, people seen
  * nearby or any address: Bloom rows that name a circle, a message or a person are kept under a
  * one-way hash of their key, with no reference.
@@ -21,10 +21,16 @@ import { isBindingName } from './bindings';
 import type { BloomRow } from './bloom';
 import { fillCopy, isCopyCondition } from './bookCopy';
 import type { BookCopy } from './bookCopy';
+import { PAGE_KINDS, readMarks, readStuck } from './bookPages';
+import type { OwnPage } from './bookPages';
+import { PICK_KINDS, pickKey } from './bookPicks';
+import type { BookPick } from './bookPicks';
+import { readDrawing } from './drawing';
 import type { BookDetails, EditionCover } from './bookLookup';
 import { parseOlWork } from './bookLookup';
 import { importKeyOf, isbnOfImport } from './importCsv';
 import { countedBooks, isBookStatus } from './library';
+import { readPass } from './loans';
 import type { Loan } from './loans';
 import type { LibraryBook, StoredRead } from './library';
 import type { BookList } from './lists';
@@ -80,6 +86,10 @@ export interface ExportInput {
   covers: Record<string, string>;
   /** Your copies of owned books (1.2); files from before have none. */
   copies: BookCopy[];
+  /** Pages added to your copies (1.2); files from before have none. */
+  pages: OwnPage[];
+  /** Quotes and words that are pages of a copy (1.2); files from before have none. */
+  picks: BookPick[];
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
   unlocks: ExportedUnlock[];
@@ -113,6 +123,8 @@ export function withoutPicks(input: ExportInput): ExportInput {
     books,
     covers: forBooks(input.covers, books),
     copies: input.copies.filter(c => books.some(b => b.id === c.bookId)),
+    pages: input.pages.filter(p => books.some(b => b.id === p.bookId)),
+    picks: input.picks.filter(p => books.some(b => b.id === p.bookId)),
     details: forBooks(input.details, books),
     editions: forBooks(input.editions, books),
   };
@@ -429,6 +441,7 @@ export function toAppExport(
         ...l,
         peer: { ...l.peer, address: null },
         coverFileId: null,
+        peerFiles: undefined,
       })),
       bloom: library.bloom.map(row =>
         PRIVATE_BLOOM.test(row.key)
@@ -611,6 +624,42 @@ function readCopy(v: unknown): BookCopy {
   };
 }
 
+function readPage(v: unknown): OwnPage {
+  const o = obj(v);
+  const text = str(o.text, MAX_LONG);
+  return {
+    id: str(o.id),
+    bookId: str(o.bookId),
+    page: num(o.page),
+    kind: PAGE_KINDS.find(kind => kind === o.kind) ?? 'printed',
+    text,
+    marks: readMarks(o.marks, text),
+    stuck: readStuck(o.stuck),
+    drawing: readDrawing(o.drawing),
+    photo: o.photo == null ? null : image(o.photo),
+    ...(isObj(o.leftBy)
+      ? { leftBy: { name: str(o.leftBy.name), loanId: str(o.leftBy.loanId) } }
+      : {}),
+    createdAt: num(o.createdAt),
+    updatedAt: num(o.updatedAt),
+  };
+}
+
+function readPick(v: unknown): BookPick[] {
+  const o = obj(v);
+  const kind = PICK_KINDS.find(k => k === o.kind);
+  return kind
+    ? [
+        {
+          bookId: str(o.bookId),
+          kind,
+          ref: str(o.ref),
+          createdAt: num(o.createdAt),
+        },
+      ]
+    : [];
+}
+
 function readDetails(v: unknown): BookDetails {
   const o = obj(v);
   return {
@@ -724,6 +773,7 @@ function readLoan(v: unknown): Loan {
   const state = str(o.state);
   if (!LOAN_STATES.includes(state)) fail();
   const json = <T>(x: unknown): T | null => (isObj(x) ? (x as T) : null);
+  const pass = readPass(o.pass);
   return {
     id: str(o.id),
     bookId: str(o.bookId),
@@ -750,6 +800,7 @@ function readLoan(v: unknown): Loan {
     progressAt: numOrNull(o.progressAt),
     extras: json<Loan['extras']>(o.extras),
     coverFileId: null,
+    ...(pass ? { pass } : {}),
     restored: true,
     createdAt: num(o.createdAt),
     closedAt: numOrNull(o.closedAt),
@@ -797,6 +848,8 @@ export function readAppExport(
           quotes: arr(lib.quotes ?? []).map(readQuote),
           covers: recordOf(lib.covers, image),
           copies: arr(lib.copies ?? []).map(readCopy),
+          pages: arr(lib.pages ?? []).map(readPage),
+          picks: arr(lib.picks ?? []).flatMap(readPick),
           details: recordOf(lib.details, readDetails),
           editions: recordOf(lib.editions, e => arr(e).map(readEdition)),
           unlocks: arr(lib.unlocks ?? []).map(readUnlock),
@@ -837,6 +890,8 @@ export interface PhoneState {
   listPlaces: { listId: string; bookId: string }[];
   words: { id: string }[];
   quotes: { id: string }[];
+  pages: { id: string }[];
+  picks: Pick<BookPick, 'kind' | 'ref'>[];
   covers: Record<string, string>;
   copies: BookCopy[];
   details: Record<string, BookDetails>;
@@ -887,6 +942,8 @@ export interface RestorePlan {
   covers: Record<string, string>;
   /** Whole copies as they will be, with what the phone's own lacked filled in. */
   copies: BookCopy[];
+  pages: OwnPage[];
+  picks: BookPick[];
   details: Record<string, BookDetails>;
   editions: Record<string, EditionCover[]>;
   unlocks: ExportedUnlock[];
@@ -1128,6 +1185,24 @@ export function planRestore(
     quotes.push({ ...q, bookId });
   }
 
+  const pageIds = new Set(phone.pages.map(p => p.id));
+  const pages: OwnPage[] = [];
+  for (const p of lib.pages) {
+    const bookId = mapped(p.bookId);
+    if (bookId === null || pageIds.has(p.id)) continue;
+    pageIds.add(p.id);
+    pages.push({ ...p, bookId });
+  }
+
+  const pickKeys = new Set(phone.picks.map(pickKey));
+  const picks: BookPick[] = [];
+  for (const p of lib.picks) {
+    const bookId = mapped(p.bookId);
+    if (bookId === null || pickKeys.has(pickKey(p))) continue;
+    pickKeys.add(pickKey(p));
+    picks.push({ ...p, bookId });
+  }
+
   const loanIds = new Set(phone.loans.map(l => l.id));
   const loans: Loan[] = [];
   for (const l of lib.loans) {
@@ -1240,6 +1315,8 @@ export function planRestore(
     quotes,
     covers,
     copies: [...copies.values()],
+    pages,
+    picks,
     details,
     editions,
     unlocks,
@@ -1274,6 +1351,8 @@ export function restoreIsEmpty(plan: RestorePlan): boolean {
     plan.quotes.length === 0 &&
     Object.keys(plan.covers).length === 0 &&
     plan.copies.length === 0 &&
+    plan.pages.length === 0 &&
+    plan.picks.length === 0 &&
     Object.keys(plan.details).length === 0 &&
     Object.keys(plan.editions).length === 0 &&
     plan.unlocks.length === 0 &&

@@ -18,15 +18,22 @@ import {
   withDecay,
   withTiming,
 } from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { BOOK, bookModel, drawOrder, partTapped } from '../domain/book3d';
+import {
+  BOOK,
+  asTurned,
+  drawOrder,
+  partTapped,
+  tiltAt,
+} from '../domain/book3d';
 import type { BookPose } from '../domain/book3d';
+import type { BookTab } from '../domain/bookTabs';
 import type { CopyCondition } from '../domain/bookCopy';
-import { bookParts, drawBook } from './bookMesh';
+import { drawBook, tabMeshes } from './bookMesh';
 import type { BookParts } from './bookMesh';
-import { sizeOf } from './bookPhoto';
-import { makeSkin } from './bookSkin';
+import { keptParts, partsFor } from './bookPartsKept';
 import { motionTiming } from './motion';
 import { book3dRoom } from './theme';
 
@@ -49,7 +56,7 @@ const poseAt = (turn: number): BookPose => {
   'worklet';
   return {
     turn,
-    tilt: (BOOK.tilt * Math.min(BOOK.rest, Math.abs(turn))) / BOOK.rest,
+    tilt: tiltAt(turn),
     scale: 1,
     x: WIDE / 2,
     y: TALL / 2,
@@ -62,6 +69,8 @@ export interface OpenedFrom {
   /** Degrees, from -180 to 180. */
   turn: number;
 }
+
+const NO_TABS: readonly BookTab[] = [];
 
 export function Book3D({
   title,
@@ -76,6 +85,9 @@ export function Book3D({
   onCover,
   onPages,
   away = false,
+  tabs = NO_TABS,
+  turned,
+  opener,
   hint,
   children,
 }: {
@@ -97,32 +109,39 @@ export function Book3D({
   onPages?: (from: OpenedFrom) => void;
   /** Lifted off the page, while it is open over it. */
   away?: boolean;
+  /** What sticks out of its pages. */
+  tabs?: readonly BookTab[];
+  /** How far it is turned, when the page round it needs to know: for its flight. */
+  turned?: SharedValue<number>;
+  /** Filled with how the book lies now, for a button on the page that opens it; null until drawn. */
+  opener?: React.RefObject<(() => OpenedFrom | null) | null>;
   hint?: string;
   /** The flat cover. */
   children: React.ReactNode;
 }) {
   const reduceMotion = useReducedMotion();
-  const model = useMemo(
-    () => bookModel({ pages, spine: sizeOf(spine), condition, seed }),
-    [pages, spine, condition, seed],
+  const look = useMemo(
+    () => ({ title, author, front, spine, back, pages, condition, seed }),
+    [title, author, front, spine, back, pages, condition, seed],
   );
-  const [parts, setParts] = useState<BookParts | null>(null);
-  const turn = useSharedValue(0);
+  const [parts, setParts] = useState<BookParts | null>(() => keptParts(look));
+  const stuck = useMemo(() => tabMeshes(tabs), [tabs]);
+  const ownTurn = useSharedValue(0);
+  const turn = turned ?? ownTurn;
   const dragFrom = useSharedValue(0);
   const [shown, setShown] = useState('Front');
 
   useEffect(() => {
     if (!ready) return;
     try {
-      const skin = makeSkin(model, { front, spine, back, title, author, seed });
-      setParts(bookParts(model, skin));
+      setParts(partsFor(look));
     } catch (error) {
       console.warn('[book3d]', error);
       setParts(null);
     }
-  }, [ready, model, front, spine, back, title, author, seed]);
+  }, [ready, look]);
 
-  // It lands flat, as the cover did, and turns to show its spine.
+  // A flat cover lands flat, and turns to show its spine; one that flew in 3D is turned already.
   const drawn = parts !== null;
   useEffect(() => {
     if (drawn)
@@ -137,17 +156,26 @@ export function Book3D({
     return createPicture(
       canvas => {
         'worklet';
-        if (parts) drawBook(canvas, parts, pose, 0, drawOrder(0));
+        if (parts) drawBook(canvas, parts, pose, 0, drawOrder(0), stuck);
       },
       { width: WIDE, height: TALL },
     );
-  }, [parts]);
+  }, [parts, stuck]);
+
+  useEffect(() => {
+    if (!opener) return;
+    opener.current = () =>
+      parts ? { parts, turn: asTurned(turn.value) } : null;
+    return () => {
+      opener.current = null;
+    };
+  }, [opener, parts, turn]);
 
   if (!drawn) return <>{children}</>;
 
   const asItLies = (at: number): OpenedFrom => ({
     parts,
-    turn: ((((at + 180) % 360) + 360) % 360) - 180,
+    turn: asTurned(at),
   });
   const openPages = (at: number) => onPages?.(asItLies(at));
   const openCover = (at: number) => onCover(asItLies(at));

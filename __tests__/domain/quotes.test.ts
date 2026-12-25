@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cleanQuote, MAX_QUOTE, sortQuotes } from '../../src/domain/quotes';
+import {
+  cleanQuote,
+  MAX_QUOTE,
+  sortQuotes,
+  inQuotes,
+} from '../../src/domain/quotes';
 import { NO_NOTES, savedQuotes } from '../../src/domain/sessionNotes';
 
 test('a quote is tidied and needs text', () => {
@@ -53,4 +58,10 @@ test("a book's list holds its sessions' quotes and its own, newest first", () =>
     { sessionId: 's1', endedAt: 5, title: '“Logged”', detail: null },
     { quoteId: 'q2', endedAt: 1, title: '“Older”', detail: null },
   ]);
+});
+
+test('a quote gets quotation marks once', () => {
+  expect(inQuotes('Call me')).toBe('“Call me”');
+  expect(inQuotes('“Is he?”\n“Oh!”')).toBe('“Is he?”\n“Oh!”');
+  expect(inQuotes('"No," he said')).toBe('“"No," he said”');
 });

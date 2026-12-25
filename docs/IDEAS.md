@@ -60,6 +60,12 @@ A particular copy of a book keeps a few things with it: doodles scanned from its
 - **Privacy:** pictures are kept and sent only when the reader chooses, only over the nearby mesh. This is an exception to page scans being deleted and photos never travelling, so `CLAUDE.md`, `PRIVACY.md` and the spec change with it.
 - **Order:** after the page scanner (1.1, step 3).
 
+## From SDK 0.36 (2026-12-24)
+
+- Hiding the phone from Bluetooth scanners that aren't Stoddle.
+- Messages that expire.
+- Moving an identity to a new phone.
+
 ## Your copy, later
 
 - **The story of a copy:** a dated line for each thing that happened to it (added, lent, back, photographed).

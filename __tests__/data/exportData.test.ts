@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { putPage } from '../../src/data/bookPages';
 import { addBloom } from '../../src/data/bloom';
 import {
   applyRestore,
@@ -131,6 +132,19 @@ async function filledPhone() {
     condition: 'read',
     updatedAt: 6,
   });
+  await putPage(db, {
+    id: 'pg1',
+    bookId: 'b1',
+    page: 8,
+    kind: 'photo',
+    text: '',
+    marks: [],
+    stuck: [],
+    drawing: [],
+    photo: 'data:image/jpeg;base64,PPPP',
+    createdAt: 32,
+    updatedAt: 33,
+  });
   await createList(db, { id: 'l1', name: 'Desert', createdAt: 40 });
   await addToList(db, 'l1', 'b1', 41);
   await addBloom(db, [
@@ -170,6 +184,8 @@ test('a Stoddle export restores whole onto an empty phone, and only once', async
   expect(after.covers).toEqual(before.covers);
   expect(after.copies).toEqual(before.copies);
   expect(after.copies).toHaveLength(1);
+  expect(after.pages).toEqual(before.pages);
+  expect(after.pages).toHaveLength(1);
   expect(after.lists.map(l => l.name)).toEqual(['Desert']);
   expect(after.listPlaces).toEqual(before.listPlaces);
   expect(after.bloom).toEqual(before.bloom);

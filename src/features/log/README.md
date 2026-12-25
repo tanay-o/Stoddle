@@ -69,9 +69,10 @@ switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never
 
 Opening the copy (1.2): `useInsideCopy.tsx` gathers its pages (`domain/copyPages.ts`) and opens
 `InsideCopy.tsx` over the book view or `CopyScreen`, from where the closed book is.
-`PageEditor.tsx` edits one page in the phone's own text field (`src/ui/PageField.tsx`). `PageTrial.tsx`,
-behind the +, is only for trying it on a phone and saves nothing; it goes when pages can be added.
+`PageEditor.tsx` edits one page in the phone's own text field (`src/ui/PageField.tsx`), and
+`OwnPageEditor.tsx` wires it to `stores/bookPages.ts` and the stationery: typing is saved when it pauses,
+and on leaving. The book behind it isn't painted again until editing is done.
 
 `StationeryStore.tsx` (1.2) is where notes, tabs and strips are picked: it gives back a `Stationery` item
-(`domain/stationery.ts`) and saves nothing. `StuckOnPage.tsx` shows and moves those on the page being
+(`domain/stationery.ts`). `StuckOnPage.tsx` shows and moves those on the page being
 edited; where each may go is `domain/stuck.ts`.

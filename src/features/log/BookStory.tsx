@@ -16,6 +16,7 @@ import {
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { inQuotes } from '../../domain/quotes';
 import type { BookRead, LibraryBook } from '../../domain/library';
 import type { BookQuote } from '../../domain/quotes';
 import {
@@ -187,7 +188,7 @@ function Story({
   const gesture = useCompetingGestures(slide, tap);
 
   const told = sittingLine(sitting, timeZone);
-  const quotes = sitting.quotes.map(quote => `“${quote}”`);
+  const quotes = sitting.quotes.map(quote => inQuotes(quote));
   const startDay = formatDate(localDate(axis.from, timeZone), false);
   const reading = status === 'reading';
   const lastPage = line[line.length - 1]!.page;

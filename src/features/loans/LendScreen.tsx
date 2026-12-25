@@ -11,30 +11,37 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 
+import { inQuotes } from '../../domain/quotes';
 import { friendState, lapseLabel } from '../../domain/friends';
 import {
   lendStep,
   lendableBooks,
   matchScan,
   needsFriendshipExtension,
+  passedOn,
   returnByFrom,
+  stillIn,
 } from '../../domain/loans';
 import type { LendStep, ReturnByChoice } from '../../domain/loans';
+import { useOwnPages } from '../../stores/bookPages';
+import { usePickables } from '../../stores/bookPicks';
 import { useFriends } from '../../stores/friends';
 import { useLibrary } from '../../stores/library';
 import { adoptScan, useLoans } from '../../stores/loans';
 import type { LendError } from '../../stores/loans';
+import type { LendPick } from '../../stores/loanFiles';
 import { deviceTimeZone } from '../../stores/stats';
 import { stackedButtons } from '../../ui/alerts';
 import { Button } from '../../ui/Button';
 import { useDialInset } from '../../ui/dialInset';
-import { DateRow } from '../../ui/FormRows';
+import { DateRow, SwitchRow } from '../../ui/FormRows';
 import { isoFromDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { useMistScroll } from '../../ui/mistScroll';
 import { SegmentedControl } from '../../ui/SegmentedControl';
-import { makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, spacing, useColors } from '../../ui/theme';
 import { PickBook } from './PickBook';
+import { PickLines, PickPages } from './PickPage';
 import { ScanBook } from '../log/ScanBookScreen';
 import type { BookDraft } from '../log/LogNavigator';
 import { DAY_MS } from '../../domain/friends';
@@ -248,6 +255,132 @@ function Decide({
   );
 }
 
+const NO_REFS = { pages: [], quotes: [], words: [] } as Record<
+  'pages' | 'quotes' | 'words',
+  string[]
+>;
+const onPage = (page: number | null) =>
+  page === null ? 'No page' : `Page ${page}`;
+
+/** What can go with the book, and what is ticked. All of it starts off. */
+function useSendWith(bookId: string) {
+  const loans = useLoans(s => s.loans);
+  const all = useOwnPages(bookId);
+  const { quotes, words } = usePickables(bookId);
+  const [refs, setRefs] = useState(NO_REFS);
+  const [earlier, setEarlier] = useState(false);
+  const own = useMemo(() => all.filter(p => !p.leftBy), [all]);
+  const readers = useMemo(() => passedOn(loans, bookId), [loans, bookId]);
+  const hasEarlier = readers.some(
+    l =>
+      Object.values(l.extras ? stillIn(l.extras) : {}).some(Boolean) ||
+      all.some(p => p.leftBy?.loanId === l.id),
+  );
+  const pick = (): LendPick => ({
+    pages: refs.pages,
+    quotes: quotes
+      .filter(q => refs.quotes.includes(q.ref))
+      .map(({ text, page }) => ({ text, page })),
+    words: words
+      .filter(w => refs.words.includes(w.ref))
+      .map(({ text, meaning, page }) => ({ word: text, meaning, page })),
+    earlier: hasEarlier && earlier,
+  });
+  return {
+    own,
+    quotes,
+    words,
+    refs,
+    choose: (what: keyof typeof NO_REFS, to: string[]) =>
+      setRefs(now => ({ ...now, [what]: to })),
+    hasEarlier,
+    earlier,
+    setEarlier,
+    pick,
+  };
+}
+
+function SendWith({
+  name,
+  from,
+}: {
+  name: string;
+  from: ReturnType<typeof useSendWith>;
+}) {
+  const colors = useColors();
+  const [choosing, setChoosing] = useState<keyof typeof NO_REFS | null>(null);
+  const { own, quotes, words, refs, choose, hasEarlier } = from;
+  const kinds = [
+    { what: 'pages', title: 'Pages you added', count: own.length },
+    { what: 'quotes', title: 'Quotes', count: quotes.length },
+    { what: 'words', title: 'Words', count: words.length },
+  ] as const;
+  const shown = kinds.filter(({ count }) => count > 0);
+  if (shown.length === 0 && !hasEarlier) return null;
+  const close = () => setChoosing(null);
+  return (
+    <>
+      <Group
+        header="Send with the book"
+        footer={`${name} sees these until the book is back with you. Where it came from is never sent.`}
+      >
+        {shown.map(({ what, title, count }) => (
+          <Row
+            key={what}
+            title={title}
+            value={
+              refs[what].length > 0
+                ? `${refs[what].length} of ${count}`
+                : 'None'
+            }
+            onPress={() => setChoosing(what)}
+          />
+        ))}
+        {hasEarlier ? (
+          <SwitchRow
+            title="What earlier readers left"
+            detail="Only what they said others may see"
+            value={from.earlier}
+            onChange={from.setEarlier}
+            trackOn={colors.buckram}
+          />
+        ) : null}
+      </Group>
+      <PickPages
+        visible={choosing === 'pages'}
+        pages={own}
+        chosen={refs.pages}
+        onChange={to => choose('pages', to)}
+        onClose={close}
+      />
+      <PickLines
+        visible={choosing === 'quotes'}
+        title="Quotes to send"
+        lines={quotes.map(q => ({
+          ref: q.ref,
+          title: inQuotes(q.text),
+          subtitle: onPage(q.page),
+        }))}
+        chosen={refs.quotes}
+        onChange={to => choose('quotes', to)}
+        onClose={close}
+      />
+      <PickLines
+        visible={choosing === 'words'}
+        title="Words to send"
+        lines={words.map(w => ({
+          ref: w.ref,
+          title: w.text,
+          subtitle: [w.meaning, onPage(w.page)].filter(Boolean).join(' · '),
+        }))}
+        chosen={refs.words}
+        onChange={to => choose('words', to)}
+        onClose={close}
+      />
+    </>
+  );
+}
+
 function SendForm({
   bookId,
   coverId,
@@ -277,6 +410,7 @@ function SendForm({
   const [picked, setPicked] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const sendWith = useSendWith(bookId);
   const tomorrow = isoFromDate(new Date(now + DAY_MS));
 
   const returnBy = (): number | null => {
@@ -295,9 +429,13 @@ function SendForm({
     ensureNearby({ queued: true }).catch(() => {});
     setBusy(true);
     try {
-      const result = await useLoans
-        .getState()
-        .lend({ bookId, friend, returnBy: returnBy(), coverId });
+      const result = await useLoans.getState().lend({
+        bookId,
+        friend,
+        returnBy: returnBy(),
+        coverId,
+        send: sendWith.pick(),
+      });
       if (result.ok) onDone();
       else Alert.alert("That book can't be lent yet", ERRORS[result.error]);
     } finally {
@@ -389,6 +527,10 @@ function SendForm({
           />
         ) : null}
       </Group>
+      <SendWith
+        name={friend ? nameOf(friend) : 'Your friend'}
+        from={sendWith}
+      />
       <View style={styles.actions}>
         <Button
           title={friend ? `Lend to ${nameOf(friend)}` : 'Lend'}

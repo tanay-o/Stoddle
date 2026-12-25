@@ -176,7 +176,12 @@ describe('lender', () => {
       state: 'returned',
       extras: { rating: 4 },
     });
-    expect(last()).toEqual({ rc: 'loan', id: lent.id, t: 'returned' });
+    expect(last()).toEqual({
+      rc: 'loan',
+      id: lent.id,
+      t: 'returned',
+      have: [],
+    });
   });
 
   test('lend refuses an unowned book, a non-friend, and a second open loan', async () => {
@@ -377,6 +382,7 @@ describe('borrower', () => {
       words: false,
     });
     expect(last()).toEqual({
+      have: [],
       rc: 'loan',
       id: 'L1',
       t: 'giveback',

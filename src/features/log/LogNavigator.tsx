@@ -10,10 +10,16 @@ import { BookScreen } from './BookScreen';
 import { CoverPullScreen } from './CoverPullScreen';
 import {
   BOOK_VIEW_OPTIONS,
+  COPY_EDIT_OPTIONS,
   COPY_OPTIONS,
+  COPY_PICKS_OPTIONS,
   EDIT_BOOK_OPTIONS,
+  LENT_COPY_OPTIONS,
 } from './bookViewOptions';
+import { CopyEditScreen } from './CopyEditScreen';
+import { CopyPicksScreen } from './CopyPicksScreen';
 import { CopyScreen } from './CopyScreen';
+import { LentCopyScreen } from './LentCopyScreen';
 import { EditBookScreen } from './EditBookScreen';
 import { ImportScreen } from './ImportScreen';
 import { PastedBooksScreen } from './PastedBooksScreen';
@@ -72,6 +78,12 @@ export type LogParams = BloomParams & {
   EditBook: { id: string; cover?: boolean; focus?: 'pages' };
   /** Your copy of a book you own (1.2, F27), over the book view. */
   Copy: { id: string };
+  /** A borrowed copy; with no loan, the pages the reader added to one that has gone back. */
+  LentCopy: { id: string; loanId: string | null };
+  /** Its three sides, to photograph (1.2). */
+  CopyEdit: { id: string };
+  /** Which of its quotes or words are pages of the copy (1.2). */
+  CopyPicks: { id: string; what: 'quotes' | 'words' };
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
@@ -129,6 +141,7 @@ export function LogNavigator() {
         options={{
           headerShown: false,
           presentation: 'transparentModal',
+          contentStyle: { backgroundColor: 'transparent' },
           animation: 'none',
           gestureEnabled: false,
         }}
@@ -139,6 +152,21 @@ export function LogNavigator() {
         options={EDIT_BOOK_OPTIONS}
       />
       <Stack.Screen name="Copy" component={CopyScreen} options={COPY_OPTIONS} />
+      <Stack.Screen
+        name="LentCopy"
+        component={LentCopyScreen}
+        options={LENT_COPY_OPTIONS}
+      />
+      <Stack.Screen
+        name="CopyEdit"
+        component={CopyEditScreen}
+        options={COPY_EDIT_OPTIONS}
+      />
+      <Stack.Screen
+        name="CopyPicks"
+        component={CopyPicksScreen}
+        options={COPY_PICKS_OPTIONS}
+      />
       <Stack.Screen name="Import" options={{ title: 'Import your books' }}>
         {({ navigation }) => (
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
