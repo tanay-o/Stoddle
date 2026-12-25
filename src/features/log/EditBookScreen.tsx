@@ -152,7 +152,9 @@ export function EditBookScreen({ navigation, route }: Props) {
   const [errors, setErrors] = useState<BookEditError[]>([]);
   const [busy, setBusy] = useState(false);
   const online = useFindOnline();
-  const [choosing, setChoosing] = useState(route.params.cover === true);
+  const [choosing, setChoosing] = useState(
+    route.params.cover === true && !book?.borrowed,
+  );
   const [showBindings, setShowBindings] = useState(false);
   /** What a Change Cover choice opens, once that sheet has gone. */
   const afterChoose = useRef<(() => void) | null>(null);
@@ -419,29 +421,45 @@ export function EditBookScreen({ navigation, route }: Props) {
         bottomOffset={spacing.lg}
       >
         <View style={styles.preview}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Change cover"
-            onPress={() => setChoosing(true)}
-            testID="edit-cover"
-          >
-            <BookCover
-              binding={binding}
-              size="title"
-              title={title.trim() || undefined}
-              image={shownCover}
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setChoosing(true)}
-            hitSlop={spacing.sm}
-            style={styles.changeCover}
-          >
-            <Text style={styles.changeCoverText}>
-              {online.finding ? 'Asking Open Library…' : 'Change cover'}
-            </Text>
-          </Pressable>
+          {book?.borrowed ? (
+            <>
+              <BookCover
+                binding={binding}
+                size="title"
+                title={title.trim() || undefined}
+                image={shownCover}
+              />
+              <Text style={styles.note}>
+                It keeps the cover of the copy you borrowed.
+              </Text>
+            </>
+          ) : (
+            <>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Change cover"
+                onPress={() => setChoosing(true)}
+                testID="edit-cover"
+              >
+                <BookCover
+                  binding={binding}
+                  size="title"
+                  title={title.trim() || undefined}
+                  image={shownCover}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setChoosing(true)}
+                hitSlop={spacing.sm}
+                style={styles.changeCover}
+              >
+                <Text style={styles.changeCoverText}>
+                  {online.finding ? 'Asking Open Library…' : 'Change cover'}
+                </Text>
+              </Pressable>
+            </>
+          )}
           {(noCovers || online.note) && (
             <Text style={styles.note}>
               {noCovers

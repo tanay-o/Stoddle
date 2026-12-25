@@ -5,26 +5,15 @@
  * with Undo for a few seconds.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import type { BookQuote, QuoteError } from '../../domain/quotes';
 import type { SavedLine } from '../../domain/sessionNotes';
 import { useQuotes } from '../../stores/quotes';
-import { Button } from '../../ui/Button';
-import { TextRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
-import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
-import { PageText } from '../scan/PageText';
+import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { ScanPageRow } from '../scan/usePageScanner';
+import { QuoteEditor } from './QuoteEditor';
 import { SavedLines } from './SavedLines';
 import { UNDO_MS } from './WordsSection';
 
@@ -40,8 +29,6 @@ export function quoteErrorText(error: QuoteError, totalPages: number): string {
         : 'The page needs to be 1 or more.';
   }
 }
-
-const digits = (value: string) => value.replace(/[^0-9]/g, '');
 
 export function QuotesSection({
   lines,
@@ -130,112 +117,23 @@ export function QuotesSection({
       {open ? (
         <QuoteEditor
           key={open.id}
+          title="Edit quote"
           quote={open}
-          totalPages={totalPages}
-          onClose={() => setOpen(null)}
+          leave="Cancel"
+          done={{ title: 'Save' }}
+          onLeave={() => setOpen(null)}
+          onDone={async typed => {
+            const problem = await useQuotes
+              .getState()
+              .edit(open.id, typed, totalPages);
+            if (problem) return quoteErrorText(problem, totalPages);
+            setOpen(null);
+            return null;
+          }}
           onDelete={() => remove(open)}
         />
       ) : null}
     </View>
-  );
-}
-
-function QuoteEditor({
-  quote,
-  totalPages,
-  onClose,
-  onDelete,
-}: {
-  quote: BookQuote;
-  totalPages: number;
-  onClose: () => void;
-  onDelete: () => void;
-}) {
-  const styles = useStyles();
-  const [text, setText] = useState(quote.text);
-  const [page, setPage] = useState(quote.page === null ? '' : `${quote.page}`);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save() {
-    try {
-      const problem = await useQuotes
-        .getState()
-        .edit(
-          quote.id,
-          { text, page: page === '' ? null : Number(page) },
-          totalPages,
-        );
-      if (problem) setError(quoteErrorText(problem, totalPages));
-      else onClose();
-    } catch (e) {
-      console.warn('[quotes]', e);
-      setError("The quote didn't save. Try again.");
-    }
-  }
-
-  return (
-    <Modal
-      visible
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      <Pressable
-        accessibilityLabel="Close"
-        style={styles.backdrop}
-        onPress={onClose}
-      />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.centre}
-        pointerEvents="box-none"
-      >
-        <View style={styles.box} accessibilityViewIsModal>
-          <Text style={styles.title} accessibilityRole="header">
-            Edit quote
-          </Text>
-          <ScrollView
-            style={styles.fields}
-            contentContainerStyle={styles.fieldsContent}
-            keyboardShouldPersistTaps="handled"
-          >
-            <PageText
-              label="Quote"
-              value={text}
-              onChangeText={value => {
-                setError(null);
-                setText(value);
-              }}
-            />
-            <Group
-              footer={error ?? 'Quotes stay on this phone, with this book.'}
-              footerTone={error ? 'danger' : 'muted'}
-            >
-              <TextRow
-                label="Page"
-                value={page}
-                onChangeText={value => {
-                  setError(null);
-                  setPage(digits(value));
-                }}
-                keyboardType="number-pad"
-                placeholder="Optional"
-              />
-            </Group>
-          </ScrollView>
-          <View style={styles.buttons}>
-            <View style={styles.flex}>
-              <Button title="Cancel" variant="plain" onPress={onClose} />
-            </View>
-            <View style={styles.flex}>
-              <Button title="Save" onPress={save} />
-            </View>
-          </View>
-          <Button title="Delete quote" variant="plain" onPress={onDelete} />
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
   );
 }
 
@@ -248,18 +146,4 @@ const useStyles = makeStyles((colors, type) => ({
     alignItems: 'flex-end',
   },
   undoText: { ...type.headline, color: colors.buckram },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.scrim },
-  centre: { flex: 1, justifyContent: 'center', padding: spacing.lg },
-  box: {
-    flexShrink: 1,
-    backgroundColor: colors.paper,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    gap: spacing.md,
-  },
-  fields: { flexGrow: 0, flexShrink: 1 },
-  fieldsContent: { gap: spacing.md },
-  title: { ...type.title3, color: colors.ink },
-  buttons: { flexDirection: 'row', gap: spacing.sm },
-  flex: { flex: 1 },
 }));

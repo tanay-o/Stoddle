@@ -14,7 +14,11 @@ import {
   encodeLoanSignal,
   loanReminderTime,
   matchScan,
-  matchShelfBook,
+  borrowedBefore,
+  borrowedNow,
+  borrowedOn,
+  borrowedShelfCaption,
+  copyOf,
   needsFriendshipExtension,
   returnByFrom,
   snapshotFor,
@@ -324,16 +328,91 @@ describe('dates', () => {
 });
 
 describe('matching', () => {
-  test('matchShelfBook prefers the ISBN, then title and author', () => {
-    const byIsbn = book({ id: 'x', isbn: edition.isbn, title: 'Other' });
-    const byName = book({
-      id: 'y',
-      title: 'middlemarch ',
-      author: 'GEORGE ELIOT',
+  test('giving back says how many pages come with it; an older Stoddle says nothing', () => {
+    const giving = loan({
+      role: 'borrower',
+      state: 'giving_back',
+      extras: {},
+      pagesBack: 3,
     });
-    expect(matchShelfBook([byName, byIsbn], edition)?.id).toBe('x');
-    expect(matchShelfBook([byName], edition)?.id).toBe('y');
-    expect(matchShelfBook([book({ title: 'Emma' })], edition)).toBeNull();
+    const heard = decodeLoanSignal(encodeLoanSignal(snapshotFor(giving)!))!;
+    expect(heard).toMatchObject({ t: 'giveback', pages: 3 });
+    expect(applyLoanSignal(loan(), heard, 10)).toMatchObject({
+      state: 'giving_back',
+      pagesBack: 3,
+    });
+    const old = { rc: 'loan', id: 'L1', t: 'giveback', extras: {} };
+    const plain = decodeLoanSignal(JSON.stringify(old))!;
+    expect(applyLoanSignal(loan(), plain, 10)!.pagesBack).toBeUndefined();
+    for (const pages of [-1, 1.5, 'x', 21])
+      expect(
+        decodeLoanSignal(JSON.stringify({ ...old, pages })),
+      ).not.toHaveProperty('pages');
+  });
+
+  test('a borrower who stops showing their page: the lender’s phone forgets it', () => {
+    const page30 = {
+      page: 30,
+      totalPages: 880,
+      status: 'reading' as const,
+      lastReadAt: 5,
+    };
+    const hidden = snapshotFor(
+      loan({ role: 'borrower', pageHidden: true, progress: page30 }),
+    )!;
+    expect(hidden).toEqual({ rc: 'loan', id: 'L1', t: 'accept', page: false });
+    const heard = decodeLoanSignal(encodeLoanSignal(hidden))!;
+    expect(heard).toEqual(hidden);
+    const lent = loan({ progress: page30, progressAt: 9 });
+    expect(applyLoanSignal(lent, heard, 10)).toMatchObject({
+      state: 'active',
+      progress: null,
+      progressAt: null,
+    });
+    // Heard again, or a plain accept: nothing changes.
+    expect(applyLoanSignal(loan(), heard, 10)).toBeNull();
+    expect(
+      applyLoanSignal(lent, { rc: 'loan', id: 'L1', t: 'accept' }, 10),
+    ).toBeNull();
+    // It can also be the first word that they accepted, and showing it again brings it back.
+    expect(
+      applyLoanSignal(loan({ state: 'offered' }), heard, 10),
+    ).toMatchObject({ state: 'active' });
+    expect(
+      applyLoanSignal(
+        loan(),
+        { rc: 'loan', id: 'L1', t: 'progress', progress: page30 },
+        11,
+      ),
+    ).toMatchObject({ progress: page30 });
+  });
+
+  test('borrowedBefore: the same copy from the same friend, once it had gone back', () => {
+    const peer = { address: 'off1ana', name: 'Ana', emoji: '', colour: '' };
+    const past = (id: string, over: object = {}) =>
+      ({
+        id,
+        role: 'borrower',
+        state: 'returned',
+        bookId: 'x',
+        peer,
+        edition,
+        ...over,
+      } as Loan);
+    const lent = [book({ id: 'x', borrowed: true })];
+    const now = past('L2', { state: 'offered', bookId: '' });
+    expect(borrowedBefore(lent, [past('L1'), now], now)?.id).toBe('x');
+    for (const other of [
+      past('L1', { state: 'active' }),
+      past('L1', { peer: { ...peer, address: 'off1ben' } }),
+      past('L1', { edition: { ...edition, isbn: '9780000000002' } }),
+      past('L1', { role: 'lender' }),
+    ])
+      expect(borrowedBefore(lent, [other, now], now)).toBeNull();
+    // Joined to the reader's own book before 1.2.
+    expect(
+      borrowedBefore([book({ id: 'x' })], [past('L1'), now], now),
+    ).toBeNull();
   });
   test('matchScan', () => {
     const owned = book({ isbn: edition.isbn, owned: true });
@@ -353,6 +432,13 @@ describe('matching', () => {
       matchScan([book()], edition.isbn, 'Middlemarch', 'George Eliot').kind,
     ).toBe('noIsbn');
     expect(matchScan([], edition.isbn).kind).toBe('new');
+    // A friend's copy is never the one in hand.
+    expect(
+      matchScan([{ ...owned, borrowed: true }, owned], edition.isbn),
+    ).toEqual({ kind: 'owned', book: owned });
+    expect(matchScan([{ ...owned, borrowed: true }], edition.isbn).kind).toBe(
+      'new',
+    );
   });
 });
 
@@ -486,6 +572,36 @@ describe('the Lent shelf', () => {
   });
   test('a loan whose book is gone from the library is left out', () => {
     expect(lentOut([loan({ bookId: 'gone' })], books)).toEqual([]);
+  });
+  test('Borrowed holds what friends lent me, from Accept until it is back', () => {
+    const loans = [
+      loan({ id: 'a', bookId: 'b1', role: 'borrower', createdAt: 1 }),
+      loan({
+        id: 'b',
+        bookId: 'b2',
+        role: 'borrower',
+        state: 'giving_back',
+        createdAt: 2,
+      }),
+      loan({
+        id: 'c',
+        bookId: 'b3',
+        role: 'borrower',
+        state: 'returned',
+        closedAt: 5,
+      }),
+      loan({ id: 'd', bookId: '', role: 'borrower', state: 'offered' }),
+      loan({ id: 'e', bookId: 'b3' }),
+    ];
+    const out = borrowedNow(loans, books);
+    expect(out.map(x => x.loan.id)).toEqual(['b', 'a']);
+    expect(out.map(x => borrowedShelfCaption(x.loan))).toEqual([
+      'Going back to Ana',
+      'From Ana',
+    ]);
+    expect(copyOf(loans[0])).toBe("Ana's copy");
+    expect(borrowedOn(loans, 'b1')?.id).toBe('a');
+    expect(borrowedOn(loans, 'b3')).toBeNull();
   });
   test('the caption says who has it', () => {
     expect(lentShelfCaption(loan())).toBe('With Ana');

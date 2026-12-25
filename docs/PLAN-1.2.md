@@ -263,6 +263,38 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - [ ] Which choices could live somewhere else: to be brainstormed with the user. Nothing has moved.
 - Open: does the Edit book page get its cover beside the title? It was in the pictures, not answered.
 
+**From the phone test of main** (user, 2026-12-25)
+
+The open questions below were answered on 2026-12-25:
+- **Built:** the Android glitches (Shelf and turning the 3D book are smooth; opening and closing it are just short of the goal), the Bluetooth words hidden behind the status bar, names nearby that waited ten minutes, a lent book as a book of its own in its owner's cover, the switch for the page you're on (it starts on, so the page is still shared), and lending that always lists what can go.
+- **Decided, after pictures and a yes:** Borrowed holds only books lent through Stoddle, which also stay on Reading now. A book that comes back has a tick for each thing, all ticked at first, and what is unticked is deleted. An unfinished page is a draft. The internet question is a step in setup. Visible nearby starts on for new readers only, with name, emoji and colour. Profile pictures get brighter colours.
+- **Built from the approved pictures** (a tick in place of the plus), 2026-12-25, not run on a phone yet: the Borrowed shelf and the lender's 3D copy, What came back, Finish a page, the two setup questions, and the picture colours. What each does is in `docs/DEVIATIONS.md`.
+- **Needs both phones:** the photo that didn't come back. It was giving back, from Android to iPhone.
+
+The notes as they were taken:
+- [ ] **Glitchy on Android only:** iPhone works all right (user, 2026-12-25). It was a release build, so a slow debug build is not the reason. The 3D book and the stationery were never measured on Android; the goal set for them was 95% of frames in 16.7 ms. Measure on the phone first, then fix. Open: which screens, and doing what?
+- [x] **Internet permission:** make sure it is asked properly. Now the question usually comes only after a tap on a book, and offers Always allow there. Open: when should it be asked instead (during setup, for example)? The question lives in `features/lookupConsent.ts`; `BookScreen.tsx` asks it for a book's details.
+- [x] **Bluetooth check:** with Bluetooth off, "the 2 lines at the bottom" stay as they are, when they should show that it is off. Open: which lines, on which screen and phone? To look at first: `stores/syncHealth.ts` reads the radio every 10 s and on return, and the dial's red mist and its "Bluetooth is off" capsule show only on nearby screens (`useMistTone.ts`), so not on Shelf.
+- [x] **Show my name to people nearby is on by default** (Settings → Privacy, Visible nearby; decided by the user). It is off today.
+  - This changes a privacy rule: phones in range that don't know you would get one profile's name, emoji and colour without you turning it on. `CLAUDE.md`, `PRIVACY.md`, the spec, `docs/DEVIATIONS.md`, the store's privacy answers and Reset settings change in the same PR.
+  - Open: do people who already have the app keep their choice, and does setup say it is on, with a way to turn it off there?
+- [x] **A Borrowed shelf:** another shelf on Shelf, called Borrowed. Each book on it shows its title and the person you borrowed it from.
+  - Replaces "Borrowed books get no shelf" from 2026-12-02 (`domain/loans.ts`, `features/loans/LentShelf.tsx`). Lent, the shelf for books you have lent out, is the nearest thing to build from.
+  - Open: does a borrowed book you are reading show on both Reading now and Borrowed, or only one? Where does the shelf sit? Can you add a book borrowed from someone without Stoddle, by typing their name? When does a returned book leave it?
+  - Pictures and the user's yes come before code.
+- [x] **A borrowed book is the lender's 3D copy:** on the borrower's phone, the 3D book is the book's main cover, and it can't be changed. Today the book view shows Give it back and "Open (name)'s copy", and the 3D book appears only after opening that.
+  - Open: what the book wears once it is given back, if it stays in the borrower's library.
+- [x] **The page you're on is not shared when a book is lent.** Today the borrower's phone sends its page to the lender by itself, and the loan shows it ("page 120 of 408"). This changes "The borrower sends back their progress" in `CLAUDE.md`, `PRIVACY.md` and the spec, in the same PR.
+  - Open: is it never shared, or a choice that is off at first?
+- [x] **Lending offers what to share:** words, quotes and so on. `LendScreen.tsx` has this already (Pages you added, Quotes, Words), but hides each one the book has none of, and all of it when there are none. The user didn't see it, so it needs to be plain on every loan.
+  - Open: did the book lent in the test have any saved words, quotes or pages? If it did, this is a bug.
+- [ ] **Bug: a chosen photo wasn't shared.** The user picked a photo page to go with a book, and it didn't reach the other phone. Cause unknown; the Android phone's log showed no error. To look at first: `stores/loanFiles.ts` (photos wait for the friend to be in range) and `domain/loanFiles.ts` (the size limit and the checks on arrival).
+  - Open: was it lending or giving back, from which phone, and did the loan's card count it as sent?
+- [x] **A book that comes back opens a full page of what is new:** the pages, quotes and so on that the friend added. The owner confirms before anything goes into the book. Now everything comes in without being confirmed, even after tapping that the book is back.
+  - Open: is it one yes for everything, or a tick for each thing? What happens to what isn't accepted?
+- [x] **A plus to finish a page:** when a page or a quote is being added, a plus mark confirms that it is complete and should go into the book. It can still be edited later. Now what is typed is saved as you go.
+  - Open: is an unfinished page kept as a draft?
+
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
 - Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?

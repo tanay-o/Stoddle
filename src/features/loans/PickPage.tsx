@@ -31,7 +31,7 @@ import { CopyBar } from '../log/CopyBar';
 const toggled = (ids: readonly string[], id: string) =>
   ids.includes(id) ? ids.filter(each => each !== id) : [...ids, id];
 
-function PickPage({
+export function PickPage({
   visible,
   title,
   onClose,
@@ -131,7 +131,7 @@ export function PickPages({
 }
 
 /** The page as it is in the book, with what sticks out of it. */
-function Leaf({ page, width }: { page: OwnPage; width: number }) {
+export function Leaf({ page, width }: { page: OwnPage; width: number }) {
   const styles = useStyles();
   const { image, past } = useMemo(() => {
     const each = ownPage(page);

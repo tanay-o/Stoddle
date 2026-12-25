@@ -11,8 +11,10 @@ import type { OwnPage } from './bookPages';
 import { isCopyCondition } from './bookCopy';
 import type { CopyCondition } from './bookCopy';
 import { readDrawing } from './drawing';
-import { readExtras } from './loans';
+import { leftThings, readExtras } from './loans';
 import type { Loan, LoanExtras } from './loans';
+
+export { MOST_PAGES } from './loans';
 
 export const LOAN_FILE_KINDS = [
   'front',
@@ -25,8 +27,6 @@ export const LOAN_FILE_KINDS = [
 ] as const;
 export type LoanFileKind = (typeof LOAN_FILE_KINDS)[number];
 
-/** The most pages that go with one loan, each way. */
-export const MOST_PAGES = 20;
 /** The most files one loan can bring to a phone. */
 export const MOST_FILES = 32;
 /** The largest file kept, in base64 letters: about 3 MB, more than a page's photo with a drawing. */
@@ -45,7 +45,7 @@ export interface LoanFile {
   place: number;
   /** A picture's `data:` URI, or JSON. Empty once the other phone has it, or when it was broken. */
   body: string;
-  /** Out: the other phone has saved it. In: always. */
+  /** Out: the other phone has saved it. In: always, but for a page that waits for a yes. */
   done: boolean;
 }
 
@@ -259,6 +259,70 @@ export function sendsFiles(loan: Loan): boolean {
     ? loan.state === 'active' || loan.state === 'giving_back'
     : loan.state === 'giving_back' || loan.state === 'returned';
 }
+
+/** How long after the book is back a page may still be said to be on its way. */
+const LATE_PAGES_MS = 30 * 86_400_000;
+
+/**
+ * The borrower's pages going back with the book, while some are still on their way: how many the
+ * owner's phone has, of how many. Null once all are there, or when none were sent.
+ */
+export function pagesOnTheWay(
+  loan: Loan,
+  files: readonly Pick<LoanFile, 'kind' | 'way' | 'done'>[],
+  now: number,
+): { there: number; all: number } | null {
+  if (loan.restored) return null;
+  if (loan.state !== 'giving_back' && loan.state !== 'returned') return null;
+  if (loan.closedAt !== null && now - loan.closedAt > LATE_PAGES_MS)
+    return null;
+  const left = files.filter(f => f.kind === 'left');
+  const all = loan.role === 'lender' ? loan.pagesBack ?? 0 : left.length;
+  const there = left.filter(f => f.way === 'in' || f.done).length;
+  return there < all ? { there, all } : null;
+}
+
+/** A page that came back, as one of the owner's book in the borrower's name. Null when broken. */
+export function pageCameBack(
+  loan: Pick<Loan, 'id' | 'bookId' | 'peer'>,
+  { name, body }: Pick<LoanFile, 'name' | 'body'>,
+  now: number,
+): OwnPage | null {
+  const file = readFileName(name);
+  const left = file && readLentPage(body);
+  if (!left) return null;
+  const { page, kind, text, marks, stuck, drawing, photo } = left;
+  return {
+    page,
+    kind,
+    text,
+    marks,
+    stuck,
+    drawing,
+    photo,
+    // Never the sender's own id: it could be that of a page already here.
+    id: `${loan.id}-${file.pageId}`,
+    bookId: loan.bookId,
+    leftBy: { name: loan.peer.name, loanId: loan.id },
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+/** Pages that came back and wait for the owner's yes. */
+export const waitingPages = <T extends Pick<LoanFile, 'kind' | 'way' | 'done'>>(
+  files: readonly T[],
+): T[] => files.filter(f => f.way === 'in' && f.kind === 'left' && !f.done);
+
+/** How many things that came back with a book wait for the owner's yes, once it is back. */
+export const waitingFor = (
+  loan: Loan,
+  files: readonly Pick<LoanFile, 'kind' | 'way' | 'done'>[],
+): number =>
+  loan.role === 'lender' && loan.state === 'returned'
+    ? (loan.extras?.ask ? leftThings(loan.extras).length : 0) +
+      waitingPages(files).length
+    : 0;
 
 export interface SentLine {
   label: string;

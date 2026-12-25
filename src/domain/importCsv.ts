@@ -461,8 +461,21 @@ const usableKey = (key: string | null): key is string =>
 const titleKeyOf = (title: string, author: string) =>
   isPlaceholderTitle(title) ? null : importKeyOf(title, author, null);
 
-/** Finds an imported book among the library's (`planImport` says how). */
+/**
+ * Finds an imported book among the library's (`planImport` says how): the reader's own copy first,
+ * then one a friend lent them (1.2).
+ */
 function libraryIndex(library: readonly LibraryBook[]) {
+  const own = indexOf(library.filter(book => !book.borrowed));
+  const lent = indexOf(library.filter(book => book.borrowed));
+  return {
+    index: (book: LibraryBook) => (book.borrowed ? lent : own).index(book),
+    matchOf: (book: ImportedBook) => own.matchOf(book) ?? lent.matchOf(book),
+    hasIsbn: (isbn: string) => own.hasIsbn(isbn) || lent.hasIsbn(isbn),
+  };
+}
+
+function indexOf(library: readonly LibraryBook[]) {
   const titleOnly = (title: string) =>
     isPlaceholderTitle(title) ? '' : normalise(title);
 

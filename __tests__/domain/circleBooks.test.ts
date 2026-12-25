@@ -247,6 +247,10 @@ describe('matchLibraryBook and readsCircleBook', () => {
     const links = books.map(b => ({ bookId: b.id, circleId: 'c1' }));
     expect(matchLibraryBook(books, links, 'c1', dune)).toBeNull();
     expect(matchLibraryBook(books, links, 'c2', dune)?.book.id).toBe('a');
+    // Your own copy before a friend's, which will do when it is the only one.
+    const lent = { ...books[0]!, id: 'lent', borrowed: true };
+    expect(matchLibraryBook([lent, ...books], [], 'c1', dune)?.book.id).toBe('a');
+    expect(matchLibraryBook([lent], [], 'c1', dune)?.book.id).toBe('lent');
   });
   test('titles in other scripts are told apart', () => {
     const hindi = shelf('h', 'गोदान', 'प्रेमचंद', 300);
@@ -340,6 +344,7 @@ describe('doubled books on the shelf', () => {
     ['an import of another edition', { isbn: ISBN }, { importKey: OTHER }, true],
     ['another author', {}, { author: 'Someone Else' }, false],
     ['no titles', { title: '' }, { title: '!' }, false],
+    ['a friend’s copy, lent now or before', { isbn: ISBN }, { isbn: ISBN, borrowed: true }, false],
   ])('%s', (_name, a, b, expected) => {
     expect(doubled(a, b)).toBe(expected);
   });
@@ -366,6 +371,7 @@ describe('doubled books on the shelf', () => {
     const scanned = copy('a', { isbn: ISBN });
     const typed = copy('b', { totalPages: 400 });
     const input = { title: 'dune', author: 'frank herbert', totalPages: 412 };
+    expect(copyOnShelf([copy('l', { isbn: ISBN, borrowed: true })], { ...input, isbn: ISBN })).toBeNull();
     const find = (books: ReturnType<typeof copy>[], over: object = {}) => {
       const found = copyOnShelf(books, { ...input, ...over });
       return found && [found.kind, found.book.id];

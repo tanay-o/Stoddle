@@ -12,6 +12,7 @@ import { MessagesNavigator } from './messages/MessagesNavigator';
 import { CrashAsk } from './CrashAsk';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
+import { WhatCameBack } from './loans/WhatCameBack';
 import { LogPage } from './log/LogPage';
 import { ImportingPage } from './log/ImportingPage';
 import { PhotographBookHost } from './scan/PhotographBook';
@@ -86,6 +87,7 @@ export function MainTabs() {
       <>
         {/* The Log reading page sits under the dial, so its gems stay in reach. */}
         <LogPage />
+        <WhatCameBack />
         <HowWasItCard />
         <NavDial
           {...props}

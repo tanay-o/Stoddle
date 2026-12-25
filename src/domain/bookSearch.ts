@@ -47,7 +47,7 @@ export function ownCopy<B extends ShelfCopy & { olWork?: string | null }>(
   books: B[],
   hit: SearchHit,
 ): B | null {
-  const byWork = hit.workId && books.find(b => b.olWork === hit.workId);
+  const byWork = hit.workId && books.find(b => !b.borrowed && b.olWork === hit.workId);
   if (byWork) return byWork;
   const { title, author, isbn, totalPages } = hit;
   return (

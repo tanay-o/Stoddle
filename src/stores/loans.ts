@@ -22,10 +22,11 @@ import { coversAllowed } from '../domain/look';
 import type { CardFields } from '../domain/friends';
 import {
   applyLoanSignal,
+  borrowedBefore,
   encodeLoanSignal,
   isOpen,
+  keptOf,
   leftWith,
-  matchShelfBook,
   snapshotFor,
 } from '../domain/loans';
 import type {
@@ -43,6 +44,7 @@ import { useAppearance } from './appearance';
 import { useIdentity } from './identity';
 import {
   SEND_NOTHING,
+  answerPages,
   attachLoanFiles,
   haveOf,
   heardFrom,
@@ -55,7 +57,7 @@ import {
   unpackLoan,
   useLoanFiles,
 } from './loanFiles';
-import type { LendPick } from './loanFiles';
+import type { LendPick, WaitingPage } from './loanFiles';
 import { pageOf, sessionsOf, useLibrary } from './library';
 import type { SendPriority } from '../mesh/MeshService';
 import { services } from './services';
@@ -108,11 +110,19 @@ interface LoansState {
   confirmGiveBack(id: string, gotIt: boolean): Promise<void>;
   accept(id: string): Promise<void>;
   decline(id: string): Promise<void>;
+  /** Whether the lender sees the page I'm on. */
+  showPage(id: string, shown: boolean): Promise<void>;
   giveBack(
     id: string,
     pick: GiveBackPick,
     /** The reader's own pages that go with it, and what later readers may see. */
     more?: { pages: string[]; pass: LoanPass },
+  ): Promise<void>;
+  /** The owner's answer to what came back: what is kept goes in the book, the rest is deleted. */
+  putInBook(
+    id: string,
+    shown: readonly WaitingPage[],
+    keep: ReadonlySet<string>,
   ): Promise<void>;
   /** Takes one thing a friend left out of the owner's book, or puts it back in (`leftKey`). */
   keepLeft(id: string, key: string, isIn: boolean): Promise<void>;
@@ -199,7 +209,9 @@ async function extrasFor(
   if (pick.rating && book?.rating != null) out.rating = book.rating;
   if (pick.review && book?.review) out.review = clip(book.review);
   if (pick.quotes) {
-    const own = (await listQuotes(await db())).filter(q => q.bookId === bookId);
+    const own = (await listQuotes(await db())).filter(
+      q => q.bookId === bookId && !q.draft,
+    );
     const quotes = [
       ...own.map(q => ({ text: clip(q.text), page: q.page })),
       ...notes
@@ -369,10 +381,11 @@ export const useLoans = create<LoansState>()((set, get) => ({
     const library = useLibrary.getState();
     const e = loan.edition;
     let bookId: string;
-    const mine = matchShelfBook(library.books, e);
-    if (mine) {
-      bookId = mine.id;
-      if (mine.status !== 'reading') await library.move(mine.id, 'reading');
+    // A book of its own, also beside the reader's copy of the same one (1.2).
+    const before = borrowedBefore(library.books, get().loans, loan);
+    if (before) {
+      bookId = before.id;
+      if (before.status !== 'reading') await library.move(bookId, 'reading');
     } else {
       // Added without the ISBN first: an ISBN pays Bloom for a scan, and this one wasn't scanned.
       const added = await library.addBook({
@@ -380,6 +393,7 @@ export const useLoans = create<LoansState>()((set, get) => ({
         author: e.author,
         totalPages: e.totalPages,
         status: 'reading',
+        borrowed: true,
       });
       if (!added.ok) return;
       bookId = added.id;
@@ -407,20 +421,41 @@ export const useLoans = create<LoansState>()((set, get) => ({
     await send(next, { rc: 'loan', id, t: 'decline' }).catch(warn);
   },
 
+  async showPage(id, shown) {
+    const loan = await getLoan(await db(), id);
+    if (!loan || loan.role !== 'borrower' || loan.state !== 'active') return;
+    const next: Loan = {
+      ...loan,
+      pageHidden: !shown,
+      progress: shown ? progressOf(loan.bookId) : null,
+    };
+    await save(next);
+    await send(next, snapshotFor(next)).catch(warn);
+  },
+
   async giveBack(id, pick, more) {
     const loan = await getLoan(await db(), id);
     if (!loan || loan.role !== 'borrower' || loan.state !== 'active') return;
     const extras = await extrasFor(loan.bookId, pick);
+    const pagesBack = await packLeft(loan, more?.pages ?? []);
     const next: Loan = {
       ...loan,
       state: 'giving_back',
       extras,
+      ...(pagesBack > 0 ? { pagesBack } : {}),
       ...(more?.pass.later ? { pass: more.pass } : {}),
     };
     await save(next);
-    if (more?.pages.length) await packLeft(next, more.pages);
     await send(next, snapshotFor(next)).catch(warn);
     if (next.peer.address) await sendNext(next.peer.address).catch(warn);
+  },
+
+  async putInBook(id, shown, keep) {
+    const loan = await getLoan(await db(), id);
+    if (!loan || loan.role !== 'lender') return;
+    await answerPages(loan, shown, keep);
+    if (loan.extras?.ask)
+      await save({ ...loan, extras: keptOf(loan.extras, keep) });
   },
 
   async keepLeft(id, key, isIn) {
@@ -560,6 +595,7 @@ async function resendTo(address: string): Promise<void> {
 async function sendProgress(): Promise<void> {
   for (const loan of useLoans.getState().loans) {
     if (loan.role !== 'borrower' || loan.state !== 'active') continue;
+    if (loan.pageHidden) continue;
     const progress = progressOf(loan.bookId);
     if (!progress || sameProgress(progress, loan.progress)) continue;
     const next = { ...loan, progress };

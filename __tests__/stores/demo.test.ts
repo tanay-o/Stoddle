@@ -163,8 +163,12 @@ test('the first book has reading, a page moved back, quotes, words and a story t
     [5, 'printed'],
     [8, 'photo'],
     [58, 'written'],
+    [171, 'written'],
     [280, 'written'],
   ]);
+  // A page and a quote still being written.
+  expect((await pagesOfBook(db, id)).filter(p => p.draft)).toHaveLength(1);
+  expect(useQuotes.getState().drafts).toHaveLength(1);
   expect(pride().olWork).toBe(
     PICKS_CATALOG.find(p => p.title === 'Pride and Prejudice')!.workId,
   );
@@ -180,6 +184,7 @@ test('without its pictures the rest of the demo is still added', async () => {
   expect((await getCopy(db, pride().id))?.spine).toBeNull();
   expect((await pagesOfBook(db, pride().id)).map(p => p.kind)).toEqual([
     'printed',
+    'written',
     'written',
     'written',
   ]);
@@ -248,7 +253,9 @@ test('what went with its loans is there, with a page a friend left and two picks
   await addDemo();
   const count = async (sql: string) =>
     Number((await db.execute(`SELECT COUNT(*) AS n FROM ${sql}`)).rows[0]?.n);
-  expect(await count("loan_files WHERE way = 'in'")).toBe(3);
+  expect(await count("loan_files WHERE way = 'in' AND done = 1")).toBe(3);
+  // Two pages of the book coming back wait for a yes.
+  expect(await count("loan_files WHERE way = 'in' AND done = 0")).toBe(2);
   expect(await count("loan_files WHERE way = 'out' AND done = 0")).toBe(1);
   expect(await count('book_pages WHERE left_loan IS NOT NULL')).toBe(1);
   expect(await count('book_picks')).toBe(2);

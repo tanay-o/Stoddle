@@ -7,7 +7,7 @@ import type { ReaderProfile } from '../../src/domain/profiles';
 import { MeProfileIcon } from '../../src/features/MeProfileIcon';
 import { AppearanceScreen } from '../../src/features/me/AppearanceScreen';
 import { useProfiles } from '../../src/stores/profiles';
-import { bindings } from '../../src/ui/theme';
+import { pictureColours } from '../../src/ui/theme';
 
 const hidden = { includeHiddenElements: true };
 const update = jest.fn(async () => {});
@@ -57,8 +57,10 @@ test('a profile’s colour is not picked on Appearance: it is the picture’s al
       route={{} as any}
     />,
   );
-  for (const binding of Object.values(bindings))
-    expect(screen.queryByRole('radio', { name: binding.label })).toBeNull();
+  // Sky is the name of a theme too.
+  const labels = Object.values(pictureColours).map(({ label }) => label);
+  for (const label of labels.filter(each => each !== 'Sky'))
+    expect(screen.queryByRole('radio', { name: label })).toBeNull();
   expect(update).not.toHaveBeenCalled();
 });
 
@@ -67,7 +69,7 @@ test('the dial shows Me as the profile you are on: its emoji on its colour', asy
   await render(<MeProfileIcon color="#000" size={24} focused play={0} />);
   expect(screen.getByText('🦉', hidden)).toBeTruthy();
   expect(screen.getByTestId('dial-me-profile', hidden)).toHaveStyle({
-    backgroundColor: bindings.plum.light,
+    backgroundColor: pictureColours.plum.fill,
   });
 });
 

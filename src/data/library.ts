@@ -58,6 +58,8 @@ function toBook(row: Row): LibraryBook {
       pageSet: Number(row.page_set),
       pageSetAt: Number(row.page_set_at ?? 0),
     }),
+    ...(Number(row.borrowed ?? 0) === 1 && { borrowed: true }),
+    ...(Number(row.lent_cover ?? 0) === 1 && { lentCover: true }),
   };
 }
 
@@ -129,6 +131,11 @@ export async function insertBook(db: Db, book: LibraryBook): Promise<void> {
   if (book.olWork) await setOlWork(db, book.id, book.olWork);
   if (book.pageSet !== undefined)
     await putPageSet(db, book.id, book.pageSet, book.pageSetAt ?? 0);
+  if (book.borrowed)
+    await db.execute(
+      'UPDATE books SET borrowed = 1, lent_cover = ? WHERE id = ?',
+      [book.lentCover ? 1 : 0, book.id],
+    );
 }
 
 /** Keeps the page the reader says they are on, from `at` (1.1). */
@@ -452,19 +459,47 @@ export async function listCovers(db: Db): Promise<Record<string, string>> {
   return covers;
 }
 
+/**
+ * Puts a cover on a book; false when it wears its lender's, which stays (1.2). The check is part of
+ * the write, so a lookup that ends late can't replace a cover that came meanwhile.
+ */
 export async function putCover(
   db: Db,
   bookId: string,
   image: string,
-): Promise<void> {
+): Promise<boolean> {
   // An owned book's copy keeps the cover it had before this one goes on, or takes its first (1.2).
   await noteCopyFront(db, bookId);
+  await db.execute(
+    `INSERT INTO book_covers (book_id, image)
+     SELECT ?, ? WHERE NOT EXISTS (
+       SELECT 1 FROM books WHERE id = ? AND lent_cover = 1)
+     ON CONFLICT(book_id) DO UPDATE SET image = excluded.image`,
+    [bookId, image, bookId],
+  );
+  await noteCopyFront(db, bookId);
+  const { rows } = await db.execute(
+    'SELECT 1 FROM books WHERE id = ? AND lent_cover = 1',
+    [bookId],
+  );
+  return rows.length === 0;
+}
+
+/** Puts the lender's own cover on a borrowed book, over any other, to stay (1.2). */
+export async function putLentCover(
+  db: Db,
+  bookId: string,
+  image: string,
+): Promise<void> {
+  await db.execute(
+    'UPDATE books SET lent_cover = 1 WHERE id = ? AND borrowed = 1',
+    [bookId],
+  );
   await db.execute(
     `INSERT INTO book_covers (book_id, image) VALUES (?, ?)
      ON CONFLICT(book_id) DO UPDATE SET image = excluded.image`,
     [bookId, image],
   );
-  await noteCopyFront(db, bookId);
 }
 
 /**

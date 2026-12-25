@@ -12,6 +12,8 @@ export interface BookQuote {
   page: number | null;
   /** Epoch ms. */
   createdAt: number;
+  /** Still being typed (1.2): it is in no list but Drafts, and is never lent or shared. */
+  draft?: true;
 }
 
 export type QuoteInput = Pick<BookQuote, 'text' | 'page'>;

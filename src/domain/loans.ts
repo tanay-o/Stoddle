@@ -5,10 +5,14 @@
  * has one writer (the lender owns the offer, Return by and the return; the borrower owns the
  * answer, progress and Give back), and each side resends its latest snapshot when the two meet.
  */
+import { inQuotes } from './quotes';
 import type { CardFields } from './friends';
 import { isBookStatus } from './library';
 import type { BookStatus, LibraryBook } from './library';
 import { localDate, localTime } from './week';
+
+/** The most pages that go with one loan, each way. */
+export const MOST_PAGES = 20;
 
 export const DAY_MS = 86_400_000;
 export const LENDER_REMINDER_DAYS = 3;
@@ -76,6 +80,8 @@ export interface LoanExtras {
   words?: LoanWord[];
   /** Which of these the owner took out of the book, by `leftKey` (1.2). Never sent. */
   out?: string[];
+  /** They wait for the owner's yes, and aren't in the book yet (1.2). Never sent. */
+  ask?: true;
 }
 
 /** What a borrower lets later readers see of what they left (1.2). Both start off. */
@@ -101,6 +107,10 @@ export interface Loan {
   pass?: LoanPass;
   /** The other phone has shown that it knows about files (1.2); 1.1 takes only the cover. */
   peerFiles?: boolean;
+  /** The borrower keeps the page they're on to themselves (1.2). */
+  pageHidden?: boolean;
+  /** How many pages the borrower sends back with the book (1.2). */
+  pagesBack?: number;
   /** Restored from an export: history only, never syncs. */
   restored: boolean;
   createdAt: number;
@@ -120,12 +130,25 @@ export type LoanSignal =
       returnBy: number | null;
       from: CardFields;
     })
-  | (Base & { t: 'accept' })
+  | (Base & {
+      t: 'accept';
+      /**
+       * The borrower no longer shows the page they're on (1.2). A phone on 1.1 drops an accept it
+       * has had already, and keeps the last page it was told.
+       */
+      page?: false;
+    })
   | (Base & { t: 'decline' })
   | (Base & { t: 'withdraw' })
   | (Base & { t: 'progress'; progress: LoanProgress })
   | (Base & { t: 'due'; returnBy: number | null })
-  | (Base & { t: 'giveback'; extras: LoanExtras; pass?: LoanPass })
+  | (Base & {
+      t: 'giveback';
+      extras: LoanExtras;
+      pass?: LoanPass;
+      /** How many pages come with it (1.2). */
+      pages?: number;
+    })
   | (Base & { t: 'returned' });
 
 export function encodeLoanSignal(s: LoanSignal): string {
@@ -261,6 +284,7 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
       return { ...base, t, edition: e, returnBy: parsed.returnBy, from };
     }
     case 'accept':
+      return { ...base, t, ...(parsed.page === false ? { page: false } : {}) };
     case 'decline':
     case 'withdraw':
     case 'returned':
@@ -277,7 +301,19 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
       const x = readExtras(parsed.extras);
       if (!x) return null;
       const pass = readPass(parsed.pass);
-      return { ...base, t, extras: x, ...(pass ? { pass } : {}) };
+      const { pages } = parsed;
+      return {
+        ...base,
+        t,
+        extras: x,
+        ...(pass ? { pass } : {}),
+        ...(isNum(pages) &&
+        Number.isInteger(pages) &&
+        pages > 0 &&
+        pages <= MOST_PAGES
+          ? { pages }
+          : {}),
+      };
     }
     default:
       return null;
@@ -339,7 +375,10 @@ export function applyLoanSignal(
   }
   switch (s.t) {
     case 'accept':
-      return loan.state === 'offered' ? { ...loan, state: 'active' } : null;
+      if (loan.state === 'offered') return { ...loan, state: 'active' };
+      return s.page === false && loan.state === 'active' && loan.progress
+        ? { ...loan, progress: null, progressAt: null }
+        : null;
     case 'decline':
       return loan.state === 'offered' ? close(loan, 'declined', at) : null;
     case 'progress': {
@@ -363,8 +402,13 @@ export function applyLoanSignal(
         ? {
             ...loan,
             state: 'giving_back',
-            extras: s.extras,
+            // Nothing is in the owner's book until they say so.
+            extras:
+              leftThings(s.extras).length > 0
+                ? { ...s.extras, ask: true }
+                : s.extras,
             ...(s.pass ? { pass: s.pass } : {}),
+            ...(s.pages ? { pagesBack: s.pages } : {}),
           }
         : null;
     default:
@@ -402,6 +446,7 @@ export function snapshotFor(
   }
   switch (loan.state) {
     case 'active':
+      if (loan.pageHidden) return { ...base, t: 'accept', page: false };
       return loan.progress
         ? { ...base, t: 'progress', progress: loan.progress }
         : { ...base, t: 'accept' };
@@ -411,6 +456,7 @@ export function snapshotFor(
         t: 'giveback',
         extras: loan.extras ?? {},
         ...(loan.pass ? { pass: loan.pass } : {}),
+        ...(loan.pagesBack ? { pages: loan.pagesBack } : {}),
       };
     case 'declined':
       return { ...base, t: 'decline' };
@@ -484,15 +530,26 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const sameWork = (b: LibraryBook, title: string, author: string) =>
   norm(b.title) === norm(title) && norm(b.author) === norm(author);
 
-/** The borrower's own entry for this book: same ISBN, else same title and author. */
-export function matchShelfBook(
-  books: LibraryBook[],
-  e: LoanEdition,
-): LibraryBook | null {
+/**
+ * The book this copy was on the borrower's shelf the last time the same friend lent it, or null: a
+ * lent book is a book of its own (1.2), but the same copy borrowed again goes on where it was.
+ */
+export function borrowedBefore<B extends Pick<LibraryBook, 'id' | 'borrowed'>>(
+  books: readonly B[],
+  loans: readonly Loan[],
+  loan: Loan,
+): B | null {
+  const before = loans.filter(
+    l =>
+      l.id !== loan.id &&
+      l.role === 'borrower' &&
+      l.state === 'returned' &&
+      l.peer.address !== null &&
+      l.peer.address === loan.peer.address &&
+      l.edition.isbn === loan.edition.isbn,
+  );
   return (
-    books.find(b => b.isbn === e.isbn) ??
-    books.find(b => sameWork(b, e.title, e.author)) ??
-    null
+    books.find(b => b.borrowed && before.some(l => l.bookId === b.id)) ?? null
   );
 }
 
@@ -505,11 +562,13 @@ export type ScanMatch =
 
 /** What a scan at lend time finds on the lender's shelf. Title and author come from the lookup. */
 export function matchScan(
-  books: LibraryBook[],
+  all: LibraryBook[],
   isbn: string,
   title?: string,
   author?: string,
 ): ScanMatch {
+  // Someone else's copy is never the one in hand to lend (1.2).
+  const books = all.filter(b => !b.borrowed);
   const same = books.find(b => b.isbn === isbn);
   if (same)
     return same.owned
@@ -634,8 +693,90 @@ export type LeftKind = 'quote' | 'word' | 'review' | 'note';
 /** One thing a friend left, by its place among theirs. */
 export const leftKey = (kind: LeftKind, i = 0): string => `${kind} ${i}`;
 
+/** One thing that came back with a book, as What came back lists it. */
+export interface LeftThing {
+  key: string;
+  title: string;
+  subtitle: string;
+  /** What it is inside a sentence: "the word “Chagrin”". */
+  called: string;
+}
+
+/** Everything a friend left besides pages, each with its `leftKey`. */
+export function leftThings(extras: LoanExtras): LeftThing[] {
+  const { rating, review, quotes = [], words = [], notes = [] } = extras;
+  const where = (what: string, page: number | null) =>
+    page === null ? what : `${what}, page ${page}`;
+  const stars = rating === undefined ? null : `${rating} of 5`;
+  return [
+    ...quotes.map(({ text, page }, i) => ({
+      key: leftKey('quote', i),
+      title: inQuotes(text),
+      subtitle: where('Quote', page),
+      called: page === null ? 'a quote' : `the quote on page ${page}`,
+    })),
+    ...words.map(({ word, page }, i) => ({
+      key: leftKey('word', i),
+      title: word,
+      subtitle: where('Word', page),
+      called: `the word “${word}”`,
+    })),
+    ...(review || stars
+      ? [
+          {
+            key: leftKey('review'),
+            title: review ? review : 'Rating',
+            subtitle: review
+              ? ['Review', stars].filter(Boolean).join(', ')
+              : stars ?? '',
+            called: review ? 'the review' : 'the rating',
+          },
+        ]
+      : []),
+    ...notes.map((note, i) => ({
+      key: leftKey('note', i),
+      title: note,
+      subtitle: 'Note',
+      called: 'a note',
+    })),
+  ];
+}
+
+/** What the owner said yes to. The rest is gone from this phone. */
+export function keptOf(
+  extras: LoanExtras,
+  keep: ReadonlySet<string>,
+): LoanExtras {
+  const { rating, review, quotes, words, notes } = extras;
+  const kept = <T>(kind: LeftKind, all: T[] | undefined) =>
+    (all ?? []).filter((_, i) => keep.has(leftKey(kind, i)));
+  const some = <T>(all: T[]) => (all.length > 0 ? all : undefined);
+  const said = keep.has(leftKey('review'));
+  const next = {
+    rating: said ? rating : undefined,
+    review: said ? review : undefined,
+    quotes: some(kept('quote', quotes)),
+    words: some(kept('word', words)),
+    notes: some(kept('note', notes)),
+  };
+  return Object.fromEntries(
+    Object.entries(next).filter(([, value]) => value !== undefined),
+  );
+}
+
+/** "Page 212 and the word “Chagrin”"; past three, the first two and how many more. */
+export function namedTogether(called: readonly string[]): string {
+  const said =
+    called.length > 3
+      ? [...called.slice(0, 2), `${called.length - 2} more`]
+      : [...called];
+  const last = said.pop() ?? '';
+  return capitalised(said.length > 0 ? `${said.join(', ')} and ${last}` : last);
+}
+
 /** What a friend left, without what the owner took out of the book. */
 export function stillIn(extras: LoanExtras): LoanExtras {
+  if (extras.ask) return {};
   const out = new Set(extras.out ?? []);
   if (out.size === 0) return extras;
   const { rating, review, quotes, words, notes } = extras;
@@ -689,9 +830,29 @@ export function leftInCopy(
  * The books lent out now, newest loan first: on the Lent shelf at the bottom of Log (2026-12-02).
  * Each book stays in its own pile; it only shows here too once the friend has accepted it and the
  * book is no longer with the lender (with the friend, or on its way back). An offer not yet
- * accepted stays off the shelf (user, 2026-12-02). Borrowed books get no shelf.
+ * accepted stays off the shelf (user, 2026-12-02).
  */
-export function lentOut(
+export const lentOut = (loans: Loan[], books: LibraryBook[]) =>
+  withTheFriend('lender', loans, books);
+
+/**
+ * The books borrowed now, newest loan first: on the Borrowed shelf, above Lent (1.2, user's decision
+ * 2026-12-25). Each stays on its own shelf too, from Accept until it is back.
+ */
+export const borrowedNow = (loans: Loan[], books: LibraryBook[]) =>
+  withTheFriend('borrower', loans, books);
+
+/** The open loan a book is borrowed on, or null. */
+export const borrowedOn = (loans: Loan[], bookId: string): Loan | null =>
+  loans.find(
+    l =>
+      l.role === 'borrower' &&
+      l.bookId === bookId &&
+      (l.state === 'active' || l.state === 'giving_back'),
+  ) ?? null;
+
+function withTheFriend(
+  role: Loan['role'],
   loans: Loan[],
   books: LibraryBook[],
 ): { book: LibraryBook; loan: Loan }[] {
@@ -700,8 +861,7 @@ export function lentOut(
   const open = loans
     .filter(
       l =>
-        l.role === 'lender' &&
-        (l.state === 'active' || l.state === 'giving_back'),
+        l.role === role && (l.state === 'active' || l.state === 'giving_back'),
     )
     .sort((a, b) => b.createdAt - a.createdAt);
   for (const loan of open) {
@@ -720,6 +880,19 @@ export function lentShelfCaption(loan: Loan): string {
     ? `${capitalised(name)} is giving it back`
     : `With ${name}`;
 }
+
+/** Whose a borrowed book is, under its cover on the Borrowed shelf. */
+export function borrowedShelfCaption(loan: Loan): string {
+  const name = loan.peer.name || 'your friend';
+  return loan.state === 'giving_back'
+    ? `Going back to ${name}`
+    : `From ${name}`;
+}
+
+/** "Jonah's copy": the badge on a borrowed book. */
+export const copyOf = (loan: Loan): string =>
+  `${capitalised(loan.peer.name || 'your friend')}'s copy`;
+
 const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "Lent on 3 Feb": when the loan began. */

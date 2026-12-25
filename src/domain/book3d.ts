@@ -330,10 +330,11 @@ export function facePoints(
   model: BookModel,
   front: boolean,
   open: number,
+  /** The page edges, where the caller has worked them out already. */
+  edges: number[] = blockPoints(model, open),
 ): number[] {
   'worklet';
   const { face, block, wear, frontBend, backBend } = model;
-  const edges = blockPoints(model, open);
   const lying = Math.cos((open * RAD) / 2) ** 2;
   const layer = front ? block.cols * (block.rows + 1) : 0;
   const flatZ = model.blockAt[layer * 3 + 2];
@@ -455,6 +456,30 @@ export function coverPoints(model: BookModel, open: number): number[] {
   return points;
 }
 
+/** How high loose page `i` lies when turned by `turn`: all that tells it from another at that turn. */
+function leafBase(model: BookModel, i: number, turn: number): number {
+  'worklet';
+  const right = Math.cos((turn * RAD) / 2) ** 2;
+  // Under the pages above it on the right; over them once turned.
+  return model.depth / 2 - 0.7 - i * 0.5 * right + (2 + i * 0.6) * (1 - right);
+}
+
+/** Page `from`'s points as page `to`'s, at the same turn: the same sheet, higher or lower. */
+export function restack(
+  points: number[],
+  model: BookModel,
+  from: number,
+  to: number,
+  turn: number,
+): number[] {
+  'worklet';
+  const by = leafBase(model, to, turn) - leafBase(model, from, turn);
+  const moved: number[] = [];
+  for (let k = 0; k < points.length; k += 3)
+    moved.push(points[k], points[k + 1], points[k + 2] + by);
+  return moved;
+}
+
 /**
  * Loose page `i` (0 is on top), turned by `turn` degrees in a book whose front is `open`. `past` is how
  * far its sheet goes beyond the paper on the three free sides, for what sticks out of the page.
@@ -467,14 +492,12 @@ export function leafPoints(
   past = 0,
 ): number[] {
   'worklet';
-  const { depth, leaf, leafBend } = model;
+  const { leaf, leafBend } = model;
   const wide = BOOK.width - FORE;
   const tall = BOOK.height - TRIM;
   const angle = turn * RAD;
   const opened = Math.sin((open * RAD) / 2) ** 2;
-  const right = Math.cos(angle / 2) ** 2;
-  // Under the pages above it on the right; over them once turned.
-  const base = depth / 2 - 0.7 - i * 0.5 * right + (2 + i * 0.6) * (1 - right);
+  const base = leafBase(model, i, turn);
   const points: number[] = [];
   for (let c = 0; c <= leaf.cols; c++) {
     const u = (c / leaf.cols) * (1 + past / wide);
@@ -550,14 +573,36 @@ export function facing(
 }
 
 /**
+ * The points these triangles use, each once, and the triangles by their places in that list. Handing
+ * a point to the drawing costs more than working it out, and half of a book faces away.
+ */
+export function onlySeen(index: number[]): { used: number[]; index: number[] } {
+  'worklet';
+  const used: number[] = [];
+  const places: number[] = [];
+  const again: number[] = [];
+  for (const k of index) {
+    let place = places[k];
+    if (place === undefined) {
+      place = used.length;
+      places[k] = place;
+      used.push(k);
+    }
+    again.push(place);
+  }
+  return { used, index: again };
+}
+
+/**
  * How lit each point is, 0 to 1: a warm lamp up and to the left, and plenty of light all round.
- * `outer` is the side that is seen, as in `facing`.
+ * `outer` is the side that is seen, as in `facing`. With `only`, just those points, in that order.
  */
 export function shade(
   points: number[],
   grid: Grid,
   pose: BookPose,
   outer = true,
+  only: readonly number[] | null = null,
 ): number[] {
   'worklet';
   const side = outer ? 1 : -1;
@@ -567,30 +612,33 @@ export function shade(
   const st = Math.sin(pose.tilt * RAD);
   const down = grid.rows + 1;
   const light: number[] = [];
-  for (let i = 0; i <= grid.cols; i++)
-    for (let j = 0; j <= grid.rows; j++) {
-      const l = (Math.max(0, i - 1) * down + j) * 3;
-      const r = (Math.min(grid.cols, i + 1) * down + j) * 3;
-      const t = (i * down + Math.max(0, j - 1)) * 3;
-      const b = (i * down + Math.min(grid.rows, j + 1)) * 3;
-      const ux = points[r] - points[l];
-      const uy = points[r + 1] - points[l + 1];
-      const uz = points[r + 2] - points[l + 2];
-      const vx = points[b] - points[t];
-      const vy = points[b + 1] - points[t + 1];
-      const vz = points[b + 2] - points[t + 2];
-      const nx = uy * vz - uz * vy;
-      const ny = uz * vx - ux * vz;
-      const nz = ux * vy - uy * vx;
-      const x = nx * ca + nz * sa;
-      const back = nz * ca - nx * sa;
-      const y = ny * ct + back * st;
-      const z = back * ct - ny * st;
-      const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
-      // The lamp's direction is (-0.5, -0.8, 1), 1.375 long.
-      const toLamp = (side * (-0.5 * x - 0.8 * y + z)) / (1.375 * size);
-      light.push(Math.min(1, 0.7 + 0.42 * Math.max(0, toLamp)));
-    }
+  const count = only ? only.length : (grid.cols + 1) * down;
+  for (let n = 0; n < count; n++) {
+    const k = only ? only[n] : n;
+    const j = k % down;
+    const i = (k - j) / down;
+    const l = (Math.max(0, i - 1) * down + j) * 3;
+    const r = (Math.min(grid.cols, i + 1) * down + j) * 3;
+    const t = (i * down + Math.max(0, j - 1)) * 3;
+    const b = (i * down + Math.min(grid.rows, j + 1)) * 3;
+    const ux = points[r] - points[l];
+    const uy = points[r + 1] - points[l + 1];
+    const uz = points[r + 2] - points[l + 2];
+    const vx = points[b] - points[t];
+    const vy = points[b + 1] - points[t + 1];
+    const vz = points[b + 2] - points[t + 2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const x = nx * ca + nz * sa;
+    const back = nz * ca - nx * sa;
+    const y = ny * ct + back * st;
+    const z = back * ct - ny * st;
+    const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+    // The lamp's direction is (-0.5, -0.8, 1), 1.375 long.
+    const toLamp = (side * (-0.5 * x - 0.8 * y + z)) / (1.375 * size);
+    light.push(Math.min(1, 0.7 + 0.42 * Math.max(0, toLamp)));
+  }
   return light;
 }
 

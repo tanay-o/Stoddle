@@ -12,15 +12,15 @@ import {
 const none = { inSharedCircle: false, meetupFromSomeoneElse: false };
 
 describe('gems', () => {
-  it('starts every phone with Log, Circles, People and Me, in that order', () => {
-    expect(earnedGems(none, [])).toEqual(['log', 'circles', 'people', 'me']);
+  it('starts every phone with Shelf, Messages, Circles and Me, in that order', () => {
+    expect(earnedGems(none, [])).toEqual(['log', 'people', 'circles', 'me']);
   });
 
   it('earns Events in a circle with someone else, or from someone else’s meetup', () => {
     expect(earnedGems({ ...none, inSharedCircle: true }, [])).toEqual([
       'log',
-      'circles',
       'people',
+      'circles',
       'events',
       'me',
     ]);
@@ -103,8 +103,8 @@ describe('gems', () => {
   it('names every gem’s tab and how to earn the locked ones', () => {
     expect(GEMS.map(g => g.route)).toEqual([
       'Log',
-      'Circles',
       'Messages',
+      'Circles',
       'Events',
       'Me',
     ]);

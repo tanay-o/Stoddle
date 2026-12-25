@@ -14,6 +14,8 @@ import {
   facePoints,
   facing,
   leafPoints,
+  onlySeen,
+  restack,
   project,
   shade,
   sideTone,
@@ -401,4 +403,44 @@ test('the faces of the pages meet their edges, so nothing shows between', () => 
         at(edges, block, layer, face.cols + face.rows - r),
       );
   }
+});
+
+describe('what is worked out once for several pages is what each would get', () => {
+  const pose = { turn: 12, tilt: 4, scale: 1.4, x: 200, y: 400 };
+  test.each([0, 40, BOOK.turned])('pages turned by %s degrees', turn => {
+    const top = leafPoints(dune, 0, turn, 60);
+    const own = leafPoints(dune, 3, turn, 60);
+    const shared = restack(top, dune, 0, 3, turn);
+    expect(shared).toHaveLength(own.length);
+    shared.forEach((v, k) => expect(v).toBeCloseTo(own[k], 9));
+    const light = shade(own, dune.leaf, pose);
+    shade(top, dune.leaf, pose).forEach((v, k) =>
+      expect(v).toBeCloseTo(light[k], 9),
+    );
+  });
+
+  test.each([true, false])('the outer page of the block, front: %s', front => {
+    expect(facePoints(dune, front, 60, blockPoints(dune, 60))).toEqual(
+      facePoints(dune, front, 60),
+    );
+  });
+});
+
+test('only the points that are seen are drawn, in the same triangles with the same light', () => {
+  const pose = { turn: BOOK.rest, tilt: 6, scale: 1, x: 200, y: 400 };
+  for (const [points, grid] of [
+    [coverPoints(dune, 0), dune.cover],
+    [blockPoints(dune, 0), dune.block],
+  ] as const) {
+    const all = facing(project(points, pose), grid, true);
+    const { used, index } = onlySeen(all);
+    expect(index.map(n => used[n])).toEqual(all);
+    expect(new Set(used).size).toBe(used.length);
+    expect(used.length).toBeLessThan((grid.cols + 1) * (grid.rows + 1) * 0.8);
+    const light = shade(points, grid, pose);
+    expect(shade(points, grid, pose, true, used)).toEqual(
+      used.map(k => light[k]),
+    );
+  }
+  expect(onlySeen([])).toEqual({ used: [], index: [] });
 });

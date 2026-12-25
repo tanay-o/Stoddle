@@ -10,6 +10,7 @@ import {
   pageFonts,
   paletteFor,
   palettes,
+  pictureColours,
   themes,
   type,
 } from '../../src/ui/theme';
@@ -291,4 +292,13 @@ test('each theme has a name, and a cloth is cached apart from the theme', () => 
   expect(paletteFor('light', 'plum', 'sage', true)).not.toBe(
     paletteFor('light', 'plum', 'sage'),
   );
+});
+
+test.each(BINDING_NAMES)('initials read on a picture in %s', name => {
+  const { onPicture } = palettes.light;
+  // Bright, so they pass well past AA; the same in the dark.
+  expect(contrast(onPicture, pictureColours[name].fill)).toBeGreaterThanOrEqual(
+    7,
+  );
+  expect(palettes.dark.onPicture).toBe(onPicture);
 });

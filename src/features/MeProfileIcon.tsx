@@ -12,7 +12,7 @@ import { EmojiFace } from '../ui/EmojiFace';
 import { initials } from '../ui/format';
 import { MeTabIcon } from '../ui/TabIcons';
 import type { TabIconProps } from '../ui/TabIcons';
-import { bindings, makeStyles } from '../ui/theme';
+import { pictureColours, makeStyles } from '../ui/theme';
 
 /** How much bigger than the line icons the disc is, so it reads as a face. */
 const DISC_SCALE = 1.1;
@@ -29,7 +29,7 @@ export function MeProfileIcon(props: TabIconProps) {
     borderRadius: size / 2,
     borderWidth: RING,
     borderColor: props.color,
-    backgroundColor: bindings[profile.colour].light,
+    backgroundColor: pictureColours[profile.colour].fill,
   };
   return (
     <View
@@ -54,5 +54,5 @@ export function MeProfileIcon(props: TabIconProps) {
 
 const useStyles = makeStyles((colors, _type, fonts) => ({
   disc: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  initials: { color: colors.onBinding, fontFamily: fonts.semiBold },
+  initials: { color: colors.onPicture, fontFamily: fonts.semiBold },
 }));

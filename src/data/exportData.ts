@@ -16,12 +16,14 @@ import type {
   PhoneState,
   RestorePlan,
 } from '../domain/exportData';
+import { pageCameBack, waitingPages } from '../domain/loanFiles';
 import { clearCacheFiles, writeCacheFile } from '../native/exportFile';
 import { listBloom } from './bloom';
 import { listCopies, putCopy } from './bookCopies';
 import { listPages, putPage } from './bookPages';
 import { listPicks, putPick } from './bookPicks';
 import { kvGet, kvSet } from './kv';
+import { filesIn } from './loanFiles';
 import {
   insertBook,
   insertRead,
@@ -31,6 +33,7 @@ import {
   listReads,
   listSessions,
   putCover,
+  putLentCover,
   putDetails,
   putSession,
   setOwned,
@@ -107,6 +110,13 @@ export async function gatherExport(
   const quotes = await listQuotes(db);
   const copies = await listCopies(db);
   const pages = await listPages(db);
+  // A page that came back and still waits for a yes goes along, so an export never loses one.
+  for (const loan of loans)
+    if (loan.role === 'lender')
+      for (const file of waitingPages(await filesIn(db, loan.id))) {
+        const page = pageCameBack(loan, file, loan.closedAt ?? loan.createdAt);
+        if (page) pages.push(page);
+      }
   const picks = await listPicks(db);
   const picked = new Set(profileIds);
   return {
@@ -230,8 +240,10 @@ export async function applyRestore(db: Db, plan: RestorePlan): Promise<void> {
          VALUES (?, ?, ?, ?, ?, ?)`,
         [u.bookId, u.coverId, u.tier, u.readNumber, u.unlockedAt, u.image],
       );
+    const lent = new Set(plan.newBooks.filter(b => b.lentCover).map(b => b.id));
     for (const [bookId, image] of Object.entries(plan.covers))
-      await putCover(db, bookId, image);
+      if (lent.has(bookId)) await putLentCover(db, bookId, image);
+      else await putCover(db, bookId, image);
     for (const copy of plan.copies) await putCopy(db, copy);
     for (const page of plan.pages) await putPage(db, page);
     for (const pick of plan.picks) await putPick(db, pick);

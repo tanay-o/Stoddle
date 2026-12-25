@@ -6,10 +6,13 @@
  */
 import { opensToUnlock } from '../../domain/unlocks';
 import { useBloom } from '../../stores/bloom';
-import { lastEarnedReading } from '../../stores/library';
+import { lastEarnedReading, useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
 
 export function shouldOpenUnlock(bookId: string): boolean {
+  // A borrowed book keeps its lender's cover (1.2).
+  if (useLibrary.getState().books.find(b => b.id === bookId)?.borrowed)
+    return false;
   const { editions, unlocks, ahead } = useUnlocks.getState();
   // Only covers already on the phone can be opened (2026-12-16).
   const ready = new Set(ahead.ready[bookId] ?? []);

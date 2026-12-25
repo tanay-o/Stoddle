@@ -80,6 +80,19 @@ export async function fileArrived(
   );
 }
 
+/** The reader answered for a page that came back: it is in the book, or gone. */
+export async function fileDecided(
+  db: Db,
+  loanId: string,
+  name: string,
+): Promise<void> {
+  await db.execute(
+    `UPDATE loan_files SET done = 1, body = ''
+     WHERE loan_id = ? AND name = ? AND way = 'in'`,
+    [loanId, name],
+  );
+}
+
 export async function dropFiles(
   db: Db,
   loanId: string,

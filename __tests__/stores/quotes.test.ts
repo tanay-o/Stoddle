@@ -50,3 +50,46 @@ test('a bad page saves nothing and leaves the quote as it was', async () => {
   );
   expect(await listQuotes(db)).toEqual([kept]);
 });
+
+test('a draft is in no list of quotes until it is finished', async () => {
+  const id = await quotes().keepDraft('b1', null, {
+    text: 'She is ',
+    page: 301,
+  });
+  expect(
+    await quotes().keepDraft('b1', id, {
+      text: 'She is tolerable ',
+      page: 301,
+    }),
+  ).toBe(id);
+  await quotes().load();
+  expect(quotes().quotes).toEqual([]);
+  expect(quotes().drafts).toMatchObject([
+    { id, text: 'She is tolerable ', draft: true },
+  ]);
+
+  expect(await quotes().finish(id!, 300)).toBe('PAGE_OUT_OF_RANGE');
+  await quotes().keepDraft('b1', id, { text: 'She is tolerable ', page: 12 });
+  expect(await quotes().finish(id!, 300)).toBeNull();
+  await quotes().load();
+  expect(quotes().drafts).toEqual([]);
+  expect(quotes().quotes).toEqual([
+    {
+      id,
+      bookId: 'b1',
+      text: 'She is tolerable',
+      page: 12,
+      createdAt: expect.any(Number),
+    },
+  ]);
+});
+
+test('a draft left empty is not kept', async () => {
+  expect(
+    await quotes().keepDraft('b1', null, { text: ' ', page: 3 }),
+  ).toBeNull();
+  const id = await quotes().keepDraft('b1', null, { text: 'A', page: null });
+  await quotes().keepDraft('b1', id, { text: '', page: null });
+  expect(await listQuotes(db)).toEqual([]);
+  expect(quotes().drafts).toEqual([]);
+});

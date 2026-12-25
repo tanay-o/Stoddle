@@ -26,6 +26,7 @@ import { rubbedOut, withStroke } from '../../domain/drawing';
 import type { Stroke } from '../../domain/drawing';
 import type { Stuck } from '../../domain/stuck';
 import { BackButton } from '../../ui/BackButton';
+import { Button } from '../../ui/Button';
 import {
   FOOT,
   OWN,
@@ -35,7 +36,7 @@ import {
   paintPaper,
 } from '../../ui/bookPages';
 import { sizeOf } from '../../ui/bookPhoto';
-import { PlusIcon, RedoIcon, UndoIcon } from '../../ui/icons';
+import { CheckIcon, NoteIcon, RedoIcon, UndoIcon } from '../../ui/icons';
 import { PageField } from '../../ui/PageField';
 import type { FieldState, PageFieldHandle } from '../../ui/PageField';
 import { SegmentedControl } from '../../ui/SegmentedControl';
@@ -77,6 +78,7 @@ export function PageEditor({
   onDraw,
   onChange,
   onAction,
+  onPutIn,
   onDone,
 }: {
   page: OwnPage;
@@ -90,9 +92,12 @@ export function PageEditor({
   onDraw: (drawing: Stroke[]) => void;
   onChange: (text: string, marks: TextMark[]) => void;
   onAction: (id: (typeof ACTIONS)[number]['id'], words: string) => void;
+  /** Puts a draft in the book; left out for a page that is in it. */
+  onPutIn?: () => void;
   onDone: () => void;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const field = useRef<PageFieldHandle>(null);
@@ -305,6 +310,18 @@ export function PageEditor({
         />
       </KeyboardStickyView>
       {drawing ? <DrawTools held={held} onHold={setHeld} /> : null}
+      {onPutIn && !drawing ? (
+        <View style={styles.putIn}>
+          <Button
+            title="Put in the book"
+            icon={<CheckIcon color={colors.onAccent} size={20} />}
+            onPress={onPutIn}
+          />
+          <Text style={styles.draft}>
+            Until then it stays a draft, only on this phone.
+          </Text>
+        </View>
+      ) : null}
       {note || full ? (
         <Text style={styles.note} accessibilityLiveRegion="polite">
           {full ? 'This page is full. Rub something out first.' : note}
@@ -314,7 +331,7 @@ export function PageEditor({
   );
 }
 
-const STEPS = { 'Add to page': PlusIcon, Undo: UndoIcon, Redo: RedoIcon };
+const STEPS = { 'Add to page': NoteIcon, Undo: UndoIcon, Redo: RedoIcon };
 
 function Step({
   label,
@@ -384,6 +401,12 @@ const useStyles = makeStyles((colors, type) => ({
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
+  putIn: {
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  draft: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   number: {
     position: 'absolute',
     left: 0,

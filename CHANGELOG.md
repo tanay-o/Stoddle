@@ -19,6 +19,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Your own pages** (user's request): add pages to a book you own. Scan one and tap **Add to your copy**, as text or as a photo, or tap + inside the open book for a blank one. Type on it, highlight in four colours, and stick on notes, page tabs and strips. Everything is saved, and shows in the 3D book among what your friends left. A photo of a page is kept only when you choose it, and leaves your phone only if you tick it when lending the book or giving it back.
 
 ### Changed
+- **The dial starts with Shelf, then Messages, Circles, Events and Me** (user's request). If you have moved your gems on Me → Dial, your own order stays.
 - **A clearer Edit menu** (user's request): the book's cover stands beside its title, each choice has an icon, and the list takes less room. It says the page you're on, the shelf the book is on and your rating.
 - **A new demo** (user's request): six books, two circles and seven messages show everything once, and it is ready at once, with covers coming in afterwards. It doesn't ask for notifications or celebrate anything. **What the demo shows**, in Settings, lists what there is and where to try it. Removing it still leaves everything of yours.
 - **A scanned page reads as plain text** (user's request): flowing paragraphs without gaps between the lines, with split words joined and the page number and running title left out. Tap anywhere to type. Select a passage to keep it as a quote, or one word to save it or look it up. A kept quote opens in the same kind of field.
@@ -34,7 +35,20 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ### Fixed
 - **Your copy**: some books you own had a cover but no copy of their own, so they stayed flat. They now get it.
+- **Android is much smoother.** Shelf redrew every book's shadow for each frame, at about 20 frames a second. Now each is drawn once, and the 3D book does less work as it opens.
+- **Bluetooth off** shows within two seconds on Android, by the mist and in words. On Circles and a circle's page the words were hidden behind the status bar.
+- **Names nearby**: with Visible nearby on for both of you, your names show soon after you meet. A greeting that got lost, or came before the other phone had it on, used to wait ten minutes, and only a tag showed.
 - **Lending a book** sends your friend your own copy's cover. It used to send whichever cover the book was wearing.
+- **Pages that come back with a book**: both phones say how many are still on their way, also once the book is back, so you don't part too soon.
+- **Show the page I'm on**: a switch on a borrowed book, on at first. Off, your friend no longer sees how far you are.
+- **Lending a book** always lists the pages, quotes and words you can send with it, also when the book has none yet.
+- **Finish a page when you're ready**: a page you write is a draft until you tap Put in the book. So is a quote you type in your copy's Quotes. You can leave either halfway. Drafts are never lent or shared.
+- **Brighter profile pictures**: Sunflower, Sky, Peach, Pink, Lilac, Leaf, Aqua and Lime. Yours changes to its new shade by itself. A friend still on 1.1 sees the old one.
+- **Setting up Stoddle asks two more things**: whether it may look books up online, and whether people nearby see your name, emoji and colour (on at first). If you already use Stoddle, nothing changes.
+- **What came back**: after you tap I have it back, you see what your friend left in the book and tick what to keep. Nothing goes in the book until you say so, and what you untick is deleted from your phone. Your friend keeps theirs.
+- **Borrowed, a new shelf** just above Lent: the books friends have lent you, and who each is from. They stay on Reading now too.
+- **A borrowed book is your friend's own copy in 3D**, with their tabs and pages, and says whose it is. Its cover can't be changed.
+- **A book a friend lends you is a book of its own, in their cover** (user's request), also when you have the same one in another cover. Your copy, its page and its history stay as they are. The lent one keeps their cover after it goes back. It used to take the place of your own copy, in your cover.
 - **iPhone**: choosing or taking a photo for a book's cover crashed the app. Both now work.
 
 ## [1.1.0]: 2026-12-21 (build 38, beta 2)

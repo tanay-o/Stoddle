@@ -2,8 +2,8 @@
 /**
  * The sync check: keeps nearby sync up while the app is open, and knows what stands in its way.
  *
- * While the app is in front it reads Bluetooth access and the radio (on return, every 10 s, and
- * when iOS reports a change), starts sync by itself once access is allowed, retries a failed start
+ * While the app is in front it reads Bluetooth access and the radio (on return, every 10 s, the radio
+ * alone every 2 s, and when iOS reports a change), starts sync by itself once access is allowed, retries a failed start
  * with a growing wait, and restarts a mesh that stopped without being asked to. It never acts on
  * an idle mesh (the reader paused it) or in the background. The words and the order of problems
  * live in `domain/syncHealth.ts`.
@@ -24,6 +24,8 @@ const warn = (error: unknown) => console.warn('[syncHealth]', error);
 
 /** How often the radio and the mesh are looked at while the app is in front. */
 export const CHECK_MS = 10_000;
+/** How often the radio alone is: Android never says when Bluetooth goes off or on (1.2). */
+export const RADIO_MS = 2_000;
 
 interface SyncHealthState {
   /** Bluetooth access; null before the first check. */
@@ -165,6 +167,7 @@ export function attachSyncHealth(): () => void {
   const { mesh } = services();
   let inFront = AppState.currentState === 'active';
   let poll: ReturnType<typeof setInterval> | null = null;
+  let radio: ReturnType<typeof setInterval> | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let checking = false;
 
@@ -216,15 +219,28 @@ export function attachSyncHealth(): () => void {
     }
   };
 
+  /** One cheap question; only a changed answer sets off the whole check. */
+  const checkRadio = async () => {
+    if (checking || !inFront) return;
+    const now = await mesh.bluetoothOn();
+    if (now !== null && now !== useSyncHealth.getState().bluetoothOn)
+      await check();
+  };
+
   const startPolling = () => {
     if (poll) return;
+    radio = setInterval(() => {
+      checkRadio().catch(warn);
+    }, RADIO_MS);
     poll = setInterval(() => {
       check().catch(warn);
     }, CHECK_MS);
   };
   const stopPolling = () => {
     if (poll) clearInterval(poll);
+    if (radio) clearInterval(radio);
     poll = null;
+    radio = null;
   };
 
   const appState = AppState.addEventListener('change', state => {

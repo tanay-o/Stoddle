@@ -325,26 +325,44 @@ describe('borrower', () => {
     });
   });
 
-  test('accept reuses my own entry and keeps its rating and sessions', async () => {
+  test('a lent book is a book of its own, beside mine with the same ISBN', async () => {
     await befriend();
-    const added = await library().addBook({
-      title: 'middlemarch',
-      author: 'George Eliot',
-      totalPages: 880,
-      status: 'reading',
-    });
-    if (!added.ok) throw new Error();
-    await library().finish(added.id, { rating: 4, review: 'Lovely' });
-    await library().move(added.id, 'want');
+    const mine = await ownedBook();
+    await library().finish(mine, { rating: 4, review: 'Lovely' });
     await handleLoanSignal(ANA, offer(), 1);
     await loans().accept('L1');
-    expect(library().books).toHaveLength(1);
-    expect((await getLoan(db, 'L1'))?.bookId).toBe(added.id);
-    expect(library().books[0]).toMatchObject({
-      status: 'reading',
+    const lent = (await getLoan(db, 'L1'))!.bookId;
+    expect(lent).not.toBe(mine);
+    expect(library().books).toHaveLength(2);
+    expect(library().books.find(b => b.id === mine)).toMatchObject({
+      status: 'finished',
       rating: 4,
       review: 'Lovely',
     });
+    expect(library().books.find(b => b.id === lent)).toMatchObject({
+      borrowed: true,
+      status: 'reading',
+      rating: null,
+      isbn: edition.isbn,
+    });
+  });
+
+  test('the same copy borrowed again goes on in the same book; another friend’s is another', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    const first = (await getLoan(db, 'L1'))!.bookId;
+    await handleLoanSignal(ANA, { rc: 'loan', id: 'L1', t: 'returned' }, 2);
+    await loans().afterReturn('L1', 'dnf');
+    await handleLoanSignal(ANA, offer('L2'), 3);
+    await loans().accept('L2');
+    expect((await getLoan(db, 'L2'))!.bookId).toBe(first);
+    expect(library().books[0]).toMatchObject({ status: 'reading' });
+    await befriend('off1ben');
+    await handleLoanSignal('off1ben', offer('L3'), 4);
+    await loans().accept('L3');
+    expect((await getLoan(db, 'L3'))!.bookId).not.toBe(first);
+    expect(library().books).toHaveLength(2);
   });
 
   test('reading sends progress to the lender', async () => {
@@ -366,6 +384,36 @@ describe('borrower', () => {
       t: 'progress',
       progress: { page: 30, totalPages: 880 },
     });
+  });
+
+  test('the page I’m on goes to the lender until I switch it off, and again once on', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    const { bookId, pageHidden } = (await getLoan(db, 'L1'))!;
+    expect(pageHidden).toBeUndefined();
+    const read = (id: string, endPage: number) =>
+      saveSession(bookId, {
+        id,
+        startPage: 0,
+        endPage,
+        minutes: 20,
+        endedAt: endPage * 1000,
+        source: 'manual',
+      });
+    await loans().showPage('L1', false);
+    expect(last()).toMatchObject({ t: 'accept', page: false });
+    expect(await getLoan(db, 'L1')).toMatchObject({ pageHidden: true });
+    sent = [];
+    await read('s1', 30);
+    await settle();
+    expect(sent.filter(s => s.signal?.t === 'progress')).toEqual([]);
+
+    await loans().showPage('L1', true);
+    expect(last()).toMatchObject({ t: 'progress', progress: { page: 30 } });
+    await read('s2', 45);
+    await settle();
+    expect(last()).toMatchObject({ t: 'progress', progress: { page: 45 } });
   });
 
   test('give back sends only what I ticked', async () => {

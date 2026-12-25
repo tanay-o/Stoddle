@@ -472,3 +472,12 @@ test('Back and a screen reader’s escape both go back', async () => {
   );
   expect(goBack).toHaveBeenCalledTimes(2);
 });
+
+test('a borrowed book’s cover can’t be changed', async () => {
+  useLibrary.setState({ books: [{ ...dune, borrowed: true }] });
+  await renderEdit();
+  expect(screen.queryByText('Change cover')).toBeNull();
+  expect(
+    screen.getByText('It keeps the cover of the copy you borrowed.'),
+  ).toBeTruthy();
+});

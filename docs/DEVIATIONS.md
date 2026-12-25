@@ -866,3 +866,53 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Shelf stays under the book view while the book lifts off.** The stack's paper was painted behind the view too, so Shelf went at once and a blank page showed first. That was so for every book.
 - **Write and Draw stand over the keyboard.** An iPhone keyboard has no key of its own to put it away, so Draw couldn't be reached while writing.
 - **A quote kept with its own quotation marks** no longer gets a second pair.
+
+### A lent book is a book of its own (user's decision, 2026-12-25)
+
+- **Accepting never joins a book you have.** It used to take over your own copy when the ISBN, or the title and author, matched, and that copy kept its cover. Now the lent one is added beside it, marked `borrowed` for good.
+- **It wears its owner's cover everywhere, and keeps it once it is back.** The cover replaces one looked up before it came. After that no lookup, edit or removal changes it, and nothing is sent to look for another. With no cover from the owner, a looked-up one stands in.
+- **It is never matched with your own copy:** not when adding, importing, searching, restoring or lending, and Shelf never offers to merge the two. A circle's book, or an import, takes a lent book only when you have no copy of your own.
+- **The same copy from the same friend again** goes on in the same book.
+- Loans open before 1.2 keep the book they are joined to, so no reading history is split.
+
+### The page you're on, and what can go with a book (user's decisions, 2026-12-25)
+
+- **The borrower's page is still shared, with a switch that starts on.** Off, nothing more about how far they are is sent, and the lender's phone is told to forget the page it had. This travels as an extra field on `accept`, not as a new signal: 1.1 ignores it and keeps the last page it was told.
+- **Pages, quotes and words are always listed when lending**, each saying so when the book has none. A list that hid its empty kinds left readers not knowing that anything could be sent.
+- **Pages still on their way are said on both phones, also after the book is back.** Files go only while the two phones are near each other, and nothing said so once the owner had confirmed. Giving back now also says how many pages come with it, as an extra field that 1.1 ignores.
+
+### The Borrowed shelf, and the lender's copy as the cover (user-approved pictures 2026-12-25)
+
+- **Borrowed books get a shelf**, just above Lent. This replaces "Borrowed books get no shelf" (2026-12-02). It holds only books lent through Stoddle, from Accept until they are back, and each stays on its own shelf too.
+- **A borrowed book has one cover, its lender's**, and while it is borrowed its 3D book is the lender's copy. It has no carousel, no covers to open, no Change cover and no Mark as owned. After it goes back it keeps the flat cover.
+- **Closing a book flies to the shelf on screen**, now that a book can be on two.
+
+### What came back (user-approved pictures 2026-12-25)
+
+- **A friend's pages, quotes, words, rating, review and notes wait for the owner's yes.** They used to go straight into the book. The page opens after I have it back, with everything ticked. Closed early, it waits in the book's view.
+- **What is unticked is deleted** from the owner's phone, after a question that names it. The friend keeps their own. A page that arrives later asks again.
+- **Later readers get only what was said yes to.** Books returned before 1.2 stay as they are.
+- **An export holds pages that still wait**, as pages of the book, so it never loses one.
+- No new column: a waiting page is a `loan_files` row that isn't `done`, and waiting extras carry `ask`, which is never sent.
+
+### Setup asks about the internet and nearby names (user's decisions 2026-12-25)
+
+- **A new step, May Stoddle look books up online?**, before the access step, with Ask me each time chosen at first. Restored phones get it too. Current readers keep their choice and are not asked.
+- **Show my name to people nearby is a switch on the access step, on at first.** This replaces "Visible nearby is off by default" (0.12.0) for new readers only: it is saved on Continue, and a phone with nothing saved stays off. Reset settings still turns it off.
+- **Once setup ends, phones already in range get the hello** they couldn't have while there was no profile.
+
+### Brighter picture colours (user-approved pictures 2026-12-25)
+
+- **Profile pictures no longer use the cloth bindings' colours.** They have eight light ones (`pictureColours` in `src/ui/theme.ts`), from the brand's yellow and the stationery, with dark initials. Circles, covers, buttons and the accent keep theirs.
+- **The saved and sent names stay** (`ochre` is Sunflower, `buckram` is Sky, and so on), so nobody chooses again and 1.1 understands them. A phone on 1.1 shows its old shade.
+
+### Finish a page (user-approved pictures 2026-12-25)
+
+- **A blank page, and a quote typed in the copy's Quotes, is a draft until its tick, Put in the book.** It is saved as it is typed, stays on the phone, and can't be ticked for lending or giving back. An export keeps it as a draft.
+- A scanned page, a photo of a page and a quote kept from a scan or a session are finished as they are added. Pages and quotes from before 1.2 count as finished, and editing a finished one doesn't make it a draft again.
+- **Quotes in the copy has a +**, to type one there. Putting it in the book also makes it a page.
+- The page editor's button for stationery is a note, not a plus. A draft keeps its Delete button, which the pictures didn't show.
+
+### The dial's default order (user's decision 2026-12-26)
+
+- **Shelf, Messages, Circles, Events (once earned), Me.** It was Shelf, Circles, Messages, Events, Me. Only the default changed: an order chosen on Me → Dial stays, and Reset settings gives the new one.

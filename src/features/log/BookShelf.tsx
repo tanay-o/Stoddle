@@ -531,7 +531,7 @@ export function BookShelf<B extends ShelfBook>({
                   <View
                     ref={view => {
                       coverRefs.current[book.id] = view;
-                      setShelfSlot(book.id, view);
+                      setShelfSlot(label, book.id, view);
                     }}
                     collapsable={false}
                   >

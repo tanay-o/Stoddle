@@ -111,7 +111,9 @@ test('on: a fresh hello names them in People; a stale one is ignored; off forget
   await useHello.getState().setVisible(true);
   expect(await takeHello(incoming('off1bo', hello('Bo')))).toBe(true);
   expect(
-    await takeHello(incoming('off1old', hello('Old', Date.now() - 2 * 3_600_000))),
+    await takeHello(
+      incoming('off1old', hello('Old', Date.now() - 2 * 3_600_000)),
+    ),
   ).toBe(true);
   const names = () =>
     usePeople.getState().people.map(p => [p.address, p.nearbyName]);
@@ -139,5 +141,71 @@ test('Reset this phone switches Visible nearby off in memory too', async () => {
   await useHello.getState().setVisible(true);
   expect(useHello.getState().visible).toBe(true);
   await useIdentity.getState().reset();
-  expect(useHello.getState()).toMatchObject({ visible: false, profileId: null });
+  expect(useHello.getState()).toMatchObject({
+    visible: false,
+    profileId: null,
+  });
+});
+
+test('a hello that didn’t go is tried again at once, not in ten minutes', async () => {
+  await useHello.getState().setVisible(true);
+  jest
+    .spyOn(mesh, 'sendDirect')
+    .mockRejectedValueOnce(new Error('out of range'));
+  await expect(sayHello('off1bo', NOW)).rejects.toThrow('out of range');
+  await sayHello('off1bo', NOW + 1000);
+  expect(sent.map(s => s.peer)).toEqual(['off1bo']);
+});
+
+test('two calls at once send one hello', async () => {
+  await useHello.getState().setVisible(true);
+  await Promise.all([sayHello('off1bo', NOW), sayHello('off1bo', NOW)]);
+  expect(sent).toHaveLength(1);
+});
+
+test('a hello is answered, so a phone that dropped the first learns the name', async () => {
+  await useHello.getState().setVisible(true);
+  await sayHello('off1bo', Date.now() - 60_000);
+  sent = [];
+  await takeHello(incoming('off1bo', hello('Bo')));
+  expect(sent.map(s => s.peer)).toEqual(['off1bo']);
+  // Their answer to that isn't answered in turn.
+  await takeHello(incoming('off1bo', hello('Bo')));
+  await takeHello(incoming('off1bo', hello('Bo')));
+  expect(sent).toHaveLength(1);
+});
+
+test('no answer to a blocked phone or a friend', async () => {
+  await useHello.getState().setVisible(true);
+  await setBlocked(db, 'off1bad', true, Date.now());
+  await useFriends
+    .getState()
+    .ask('off1fr', useProfiles.getState().profiles[0].id, 7);
+  sent = [];
+  for (const who of ['off1bad', 'off1fr'])
+    await takeHello(incoming(who, hello('X')));
+  expect(sent).toEqual([]);
+});
+
+test('switched on in setup, before there is a profile: whoever is in range hears it once setup ends', async () => {
+  await useIdentity.getState().reset();
+  attachHello();
+  // As at launch: what was saved is read long before setup gets to the switch.
+  await useHello.getState().load();
+  await useHello.getState().setVisible(true);
+  useNearby.setState({ present: ['off1bo'] });
+  await sayHello('off1bo');
+  expect(sent).toEqual([]);
+  await useIdentity.getState().completeOnboarding(emptyDraft('Tara'));
+  await new Promise<void>(resolve => {
+    setImmediate(() => resolve());
+  });
+  expect(
+    sent.map(({ peer, body }) => [peer, decodeHello(body, Date.now())?.name]),
+  ).toEqual([['off1bo', 'Tara']]);
+});
+
+test('a phone set up before 1.2, with nothing saved, stays off', async () => {
+  await useHello.getState().load();
+  expect(useHello.getState().visible).toBe(false);
 });

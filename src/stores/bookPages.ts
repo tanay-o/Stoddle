@@ -10,6 +10,7 @@ import { create } from 'zustand';
 import {
   changePage,
   deletePage,
+  finishPage,
   pagesOfBook,
   putPage,
   stuckByBook,
@@ -22,7 +23,7 @@ import { services } from './services';
 const db = () => services().db;
 
 export type NewPage = Pick<OwnPage, 'page' | 'kind'> &
-  Partial<Pick<OwnPage, Changeable | 'photo'>>;
+  Partial<Pick<OwnPage, Changeable | 'photo' | 'draft'>>;
 
 interface BookPagesState {
   /** The pages read so far, by book id, each book's in its order. */
@@ -35,6 +36,8 @@ interface BookPagesState {
   add(bookId: string, page: NewPage): Promise<OwnPage>;
   /** Keeps what was changed on a page. It shows at once, and is saved after. */
   change(page: OwnPage, to: Partial<Pick<OwnPage, Changeable>>): Promise<void>;
+  /** Puts a draft in the book. */
+  finish(page: OwnPage): Promise<void>;
   remove(page: OwnPage): Promise<void>;
   /** Puts a removed page back as it was. */
   putBack(page: OwnPage): Promise<void>;
@@ -86,6 +89,7 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
         stuck: page.stuck ?? [],
         drawing: page.drawing ?? [],
         photo: page.photo ?? null,
+        ...(page.draft ? { draft: true } : {}),
         createdAt: now,
         updatedAt: now,
       };
@@ -109,6 +113,11 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
       if (changed)
         await inTurn(async () => changePage(await db(), id, changed, now));
       if (to.stuck) await get().loadStuck();
+    },
+
+    async finish({ id, bookId }) {
+      await inTurn(async () => finishPage(await db(), id));
+      await get().load(bookId);
     },
 
     async remove({ id, bookId }) {

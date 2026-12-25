@@ -10,8 +10,10 @@ const toQuote = (row: Record<string, unknown>): BookQuote => ({
   text: String(row.text),
   page: row.page == null ? null : Number(row.page),
   createdAt: Number(row.created_at),
+  ...(Number(row.draft) === 1 ? { draft: true as const } : {}),
 });
 
+/** Every quote, drafts too. */
 export async function listQuotes(db: Db): Promise<BookQuote[]> {
   const { rows } = await db.execute(
     'SELECT * FROM book_quotes ORDER BY created_at DESC',
@@ -24,9 +26,16 @@ export async function saveQuote(db: Db, quote: BookQuote): Promise<void> {
   // Something of the reader's own: a Stoddle pick becomes their book.
   await clearPick(db, quote.bookId);
   await db.execute(
-    `INSERT OR REPLACE INTO book_quotes (id, book_id, text, page, created_at)
-     VALUES (?, ?, ?, ?, ?)`,
-    [quote.id, quote.bookId, quote.text, quote.page, quote.createdAt],
+    `INSERT OR REPLACE INTO book_quotes (id, book_id, text, page, created_at, draft)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [
+      quote.id,
+      quote.bookId,
+      quote.text,
+      quote.page,
+      quote.createdAt,
+      quote.draft ? 1 : 0,
+    ],
   );
 }
 

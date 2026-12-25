@@ -442,6 +442,8 @@ export function toAppExport(
         peer: { ...l.peer, address: null },
         coverFileId: null,
         peerFiles: undefined,
+        pageHidden: undefined,
+        pagesBack: undefined,
       })),
       bloom: library.bloom.map(row =>
         PRIVATE_BLOOM.test(row.key)
@@ -530,6 +532,9 @@ function readBook(v: unknown): LibraryBook {
       pageSet: Math.max(0, Math.floor(num(o.pageSet))),
       pageSetAt: num(o.pageSetAt ?? 0),
     }),
+    // A friend's copy (1.2) stays a book of its own.
+    ...(o.borrowed === true && { borrowed: true }),
+    ...(o.borrowed === true && o.lentCover === true && { lentCover: true }),
   };
 }
 
@@ -606,6 +611,7 @@ function readQuote(v: unknown): BookQuote {
     text: str(o.text, MAX_LONG),
     page: numOrNull(o.page),
     createdAt: num(o.createdAt),
+    ...(o.draft === true ? { draft: true } : {}),
   };
 }
 
@@ -640,6 +646,7 @@ function readPage(v: unknown): OwnPage {
     ...(isObj(o.leftBy)
       ? { leftBy: { name: str(o.leftBy.name), loanId: str(o.leftBy.loanId) } }
       : {}),
+    ...(o.draft === true ? { draft: true } : {}),
     createdAt: num(o.createdAt),
     updatedAt: num(o.updatedAt),
   };
@@ -981,7 +988,8 @@ function bookKeys(book: LibraryBook): string[] {
   if (book.isbn) keys.push(book.isbn);
   const isbn = isbnOfImport(book);
   if (isbn) keys.push(isbn);
-  return keys;
+  // A friend's copy is never the reader's own of the same book (1.2).
+  return book.borrowed ? keys.map(key => `lent:${key}`) : keys;
 }
 
 const readKey = (bookId: string, finishedAt: number) =>

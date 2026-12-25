@@ -10,11 +10,12 @@ import { create } from 'zustand';
 
 import { getCopy } from '../data/bookCopies';
 import { pagesOfBook, putPage } from '../data/bookPages';
-import { putCover } from '../data/library';
+import { putCover, putLentCover } from '../data/library';
 import {
   dropFiles,
   fileArrived,
   fileBody,
+  fileDecided,
   filesIn,
   listLoanFiles,
   putFile,
@@ -28,6 +29,7 @@ import {
   fileNameOf,
   fromBytes,
   lentPage,
+  pageCameBack,
   readEarlier,
   readFileName,
   readInside,
@@ -35,6 +37,7 @@ import {
   sendsFiles,
   takesFile,
   toBytes,
+  waitingPages,
 } from '../domain/loanFiles';
 import type {
   EarlierReader,
@@ -187,7 +190,9 @@ export async function packLoan(
   }
 
   const pages = await pagesOfBook(db, loan.bookId);
-  const chosen = pages.filter(p => !p.leftBy && pick.pages.includes(p.id));
+  const chosen = pages.filter(
+    p => !p.leftBy && !p.draft && pick.pages.includes(p.id),
+  );
   let room = MOST_PAGES;
   for (const page of chosen.slice(0, room)) {
     room -= 1;
@@ -220,13 +225,15 @@ export async function packLoan(
   await loadAll();
 }
 
-/** Writes down the borrower's own pages that go back with the book. */
-export async function packLeft(loan: Loan, pageIds: string[]): Promise<void> {
+/** Writes down the borrower's own pages that go back with the book, and says how many. */
+export async function packLeft(loan: Loan, pageIds: string[]): Promise<number> {
   const db = await services().db;
-  const pages = (await pagesOfBook(db, loan.bookId)).filter(
-    p => !p.leftBy && pageIds.includes(p.id),
-  );
-  for (const page of pages.slice(0, MOST_PAGES))
+  const pages = (await pagesOfBook(db, loan.bookId))
+    .filter(p => !p.leftBy && !p.draft && pageIds.includes(p.id))
+    .slice(0, MOST_PAGES);
+  // Only what is ticked now: the app may have been closed halfway through giving back before.
+  await dropFiles(db, loan.id, 'out');
+  for (const page of pages)
     await putFile(db, {
       loanId: loan.id,
       name: fileNameOf(loan.id, 'left', page.id),
@@ -238,6 +245,7 @@ export async function packLeft(loan: Loan, pageIds: string[]): Promise<void> {
       done: false,
     });
   await loadAll();
+  return pages.length;
 }
 
 /** The loan ended: what the lender sent goes from both phones. */
@@ -384,7 +392,17 @@ export const haveOf = (loanId: string): string[] =>
 
 // Receiving
 
-/** Keeps a lent cover, unless the book already wears one of the reader's own. */
+/** Puts the lender's cover on the book they lent, over one looked up before it came (1.2). */
+async function wearLentCover(bookId: string, image: string): Promise<void> {
+  const { books, refresh } = useLibrary.getState();
+  // Lent before 1.2, it may be the reader's own book: that one keeps its cover.
+  if (!books.find(b => b.id === bookId)?.borrowed)
+    return keepCover(bookId, image);
+  await putLentCover(await services().db, bookId, image);
+  await refresh();
+}
+
+/** Keeps a cover for a lent book that has none yet. */
 export async function keepCover(bookId: string, image: string): Promise<void> {
   if (useLibrary.getState().covers[bookId]) return;
   await putCover(await services().db, bookId, image);
@@ -395,11 +413,11 @@ export async function keepCover(bookId: string, image: string): Promise<void> {
 export async function loanOfFile(
   sender: string,
   fileName: string,
-): Promise<{ loan: Loan; kind: LoanFileKind; pageId: string } | null> {
+): Promise<{ loan: Loan; kind: LoanFileKind } | null> {
   const file = readFileName(fileName);
   const loan = file && (await getLoan(await services().db, file.loanId));
   return loan && loan.peer.address === sender && takesFile(loan, file.kind)
-    ? { loan, kind: file.kind, pageId: file.pageId }
+    ? { loan, kind: file.kind }
     : null;
 }
 
@@ -412,15 +430,15 @@ export async function receiveFile(
   near.add(sender);
   const found = await loanOfFile(sender, fileName);
   if (!found) return null;
-  const { loan, kind, pageId } = found;
+  const { loan, kind } = found;
   const db = await services().db;
   const before = useLoanFiles.getState().files[loan.id] ?? [];
   // Sent twice, because the answer to the first was lost.
   if (before.some(f => f.name === fileName)) return loan;
   if (before.filter(f => f.way === 'in').length >= MOST_FILES) return null;
   const body = fromBytes(kind, base64);
-  const left = kind === 'left' ? readLentPage(body) : null;
-  if (left) await keepLeft(loan, left, pageId);
+  // A page that came back waits here, out of the book, until the owner says yes.
+  const asks = kind === 'left' && readLentPage(body) !== null;
   await putFile(db, {
     loanId: loan.id,
     name: fileName,
@@ -428,45 +446,70 @@ export async function receiveFile(
     kind,
     label: '',
     place: PLACE[kind],
-    // A page that came back is one of the book's pages now.
-    body: kind === 'left' ? '' : body,
-    done: true,
+    body: kind === 'left' && !asks ? '' : body,
+    done: !asks,
   });
   await loadAll();
-  if (kind === 'front' && body) await keepCover(loan.bookId, body);
+  if (kind === 'front' && body) await wearLentCover(loan.bookId, body);
   return loan;
 }
 
-/** A page a borrower left becomes one of the owner's book, in their name. */
-async function keepLeft(
+/** A page that came back and waits for the owner's yes, by its file's name. */
+export interface WaitingPage {
+  name: string;
+  page: OwnPage;
+}
+
+/** The pages of a loan that wait for the owner's yes, in the book's order. */
+export async function waitingPagesOf(loan: Loan): Promise<WaitingPage[]> {
+  const files = await filesIn(await services().db, loan.id);
+  return waitingPages(files)
+    .flatMap(file => {
+      const page = pageCameBack(loan, file, Date.now());
+      return page ? [{ name: file.name, page }] : [];
+    })
+    .sort((a, b) => a.page.page - b.page.page);
+}
+
+/**
+ * The owner's answer: the pages kept go into the book, the others go from this phone. Only these:
+ * one that came in since was never shown, so it still waits.
+ */
+export async function answerPages(
   loan: Loan,
-  { earlier: _, id: __, ...page }: LentPage,
-  pageId: string,
+  shown: readonly WaitingPage[],
+  keep: ReadonlySet<string>,
 ): Promise<void> {
-  const now = Date.now();
-  const kept: OwnPage = {
-    ...page,
-    // Never the sender's own id: it could be that of a page already here.
-    id: `${loan.id}-${pageId}`,
-    bookId: loan.bookId,
-    leftBy: { name: loan.peer.name, loanId: loan.id },
-    createdAt: now,
-    updatedAt: now,
-  };
-  await putPage(await services().db, kept);
+  const db = await services().db;
+  for (const { name, page } of shown) {
+    // In the book first: closed halfway, it asks again and lands on itself.
+    if (keep.has(name)) await putPage(db, page);
+    await fileDecided(db, loan.id, name);
+  }
+  await loadAll();
   const pages = useBookPages.getState();
   await pages.load(loan.bookId);
   await pages.loadStuck();
 }
 
+/** What was read of a loan's files, for as long as they stay the same: a tap finds the book ready. */
+const readBefore = new WeakMap<LoanFileNote[], LentCopy>();
+const keptCopy = (loanId: string | null): LentCopy | null => {
+  const files = loanId && useLoanFiles.getState().files[loanId];
+  return (files && readBefore.get(files)) || null;
+};
+
 /** What is in the lent book on the borrower's phone. */
 export async function lentCopyOf(loanId: string): Promise<LentCopy> {
+  const before = keptCopy(loanId);
+  if (before) return before;
+  const notes = useLoanFiles.getState().files[loanId];
   const files = await filesIn(await services().db, loanId);
   const one = (kind: LoanFileKind) =>
     files.find(f => f.kind === kind)?.body || null;
   const inside = one('inside');
   const earlier = one('earlier');
-  return {
+  const copy: LentCopy = {
     front: one('front'),
     spine: one('spine'),
     back: one('back'),
@@ -480,12 +523,14 @@ export async function lentCopyOf(loanId: string): Promise<LentCopy> {
       f.kind === 'page' ? readLentPage(f.body) ?? [] : [],
     ),
   };
+  if (notes) readBefore.set(notes, copy);
+  return copy;
 }
 
 /** The lent book, read when it is shown and again as more of it arrives. Null until then. */
 export function useLentCopy(loanId: string | null): LentCopy | null {
   const files = useLoanFiles(state => (loanId ? state.files[loanId] : null));
-  const [copy, setCopy] = useState<LentCopy | null>(null);
+  const [copy, setCopy] = useState<LentCopy | null>(() => keptCopy(loanId));
   useEffect(() => {
     let live = true;
     if (!loanId) setCopy(null);

@@ -15,6 +15,7 @@ import { useProfiles } from '../../src/stores/profiles';
 import { configureServices } from '../../src/stores/services';
 import {
   CHECK_MS,
+  RADIO_MS,
   attachSyncHealth,
   currentSyncProblem,
   useSyncHealth,
@@ -96,10 +97,15 @@ test('Bluetooth switched off shows at once when the phone reports it', async () 
   expect(currentSyncProblem()).toBeNull();
 });
 
-test('Bluetooth switched off is also found by the regular check (Android says nothing)', async () => {
+test('Bluetooth switched off or on is found within two seconds (Android says nothing)', async () => {
   mesh.bluetooth = false;
-  await jest.advanceTimersByTimeAsync(CHECK_MS);
+  await jest.advanceTimersByTimeAsync(RADIO_MS);
+  await settle();
   expect(currentSyncProblem()).toBe('bluetooth_off');
+  mesh.bluetooth = true;
+  await jest.advanceTimersByTimeAsync(RADIO_MS);
+  await settle();
+  expect(currentSyncProblem()).toBeNull();
 });
 
 test('access allowed in Settings starts sync on return, without a tap', async () => {

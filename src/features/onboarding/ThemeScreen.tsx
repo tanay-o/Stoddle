@@ -2,7 +2,7 @@
 /**
  * Onboarding: pick a theme and light or dark. It applies at once and is the same choice as
  * Settings → Appearance, kept on this phone only. A restored profile comes here too, then
- * goes on to Permissions.
+ * goes on to Internet.
  */
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -15,7 +15,7 @@ type Props = NativeStackScreenProps<OnboardingParams, 'Theme'>;
 
 export function ThemeScreen({ navigation, route }: Props) {
   const restored = route.params?.restored ?? false;
-  const next = () => navigation.navigate(restored ? 'Permissions' : 'Genres');
+  const next = () => navigation.navigate(restored ? 'Internet' : 'Genres');
   return (
     <StepLayout
       step={restored ? undefined : THEME_STEP}

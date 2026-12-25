@@ -16,7 +16,7 @@ import {
   returnByFrom,
 } from '../../domain/loans';
 import { inQuotes } from '../../domain/quotes';
-import { sentLines } from '../../domain/loanFiles';
+import { pagesOnTheWay, sentLines, waitingFor } from '../../domain/loanFiles';
 import type { Loan, LoanExtras } from '../../domain/loans';
 import { useOwnPages } from '../../stores/bookPages';
 import { useLibrary } from '../../stores/library';
@@ -29,10 +29,12 @@ import { useBookWords } from '../../stores/words';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Group';
+import { SwitchRow } from '../../ui/FormRows';
 import { ProgressBar } from '../../ui/ProgressBar';
-import { makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, spacing, useColors } from '../../ui/theme';
 import { GiveBackSheet } from './GiveBackSheet';
 import { SentWithBook } from './SentWithBook';
+import { showCameBack } from './WhatCameBack';
 import { ensureNearby } from '../nearbyGate';
 
 const warn = (e: unknown) => console.warn('[loans]', e);
@@ -60,14 +62,18 @@ export function LoanCard({
   loan,
   since = false,
   onOpenCopy,
+  onBack = showCameBack,
 }: {
   loan: Loan;
   /** Opens the borrowed book to its pages; left out where there is no way there (a chat). */
   onOpenCopy?: () => void;
+  /** The book is back: shows what came with it. A sheet closes first. */
+  onBack?: (loanId: string) => void;
   /** Also say when it was lent (the Lent shelf's loan sheet). */
   since?: boolean;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   const timeZone = deviceTimeZone();
   const now = Date.now();
   const loans = useLoans.getState();
@@ -78,12 +84,13 @@ export function LoanCard({
   const has = useHas(loan.bookId);
   const allPages = useOwnPages(loan.bookId);
   const pages = useMemo(
-    () => (loan.peerFiles ? allPages.filter(p => !p.leftBy) : []),
+    () => (loan.peerFiles ? allPages.filter(p => !p.leftBy && !p.draft) : []),
     [allPages, loan.peerFiles],
   );
   const files = useLoanFiles(s => s.files[loan.id]);
   const going = useLoanFiles(s => s.going[loan.id]);
   const lines = useMemo(() => sentLines(files ?? [], going), [files, going]);
+  const late = pagesOnTheWay(loan, files ?? [], now);
   const [listing, setListing] = useState(false);
   const [givingBack, setGivingBack] = useState(false);
   const [changingDate, setChangingDate] = useState(false);
@@ -133,7 +140,10 @@ export function LoanCard({
       buttons.push(
         {
           title: 'I have it back',
-          onPress: () => act(loans.confirmGiveBack(loan.id, true)),
+          onPress: () =>
+            act(
+              loans.confirmGiveBack(loan.id, true).then(() => onBack(loan.id)),
+            ),
         },
         {
           title: 'Not yet',
@@ -181,8 +191,9 @@ export function LoanCard({
   const there = lines.filter(line => line.state === 'there').length;
   const sent =
     lines.length > 0 &&
+    loan.role === 'lender' &&
     (loan.state === 'active' || loan.state === 'giving_back');
-  if (sent && loan.role === 'lender' && loan.peerFiles)
+  if (sent && loan.peerFiles)
     buttons.push({
       title: 'Sent with the book',
       plain: true,
@@ -204,21 +215,41 @@ export function LoanCard({
           You hadn't finished it. Where does it go on your shelf?
         </Text>
       ) : null}
-      {sent && loan.role === 'lender' && !loan.peerFiles ? (
+      {sent && !loan.peerFiles ? (
         <Text style={styles.sub}>
           Only the cover goes until {name} updates Stoddle.
         </Text>
       ) : sent && there < lines.length ? (
         <Text style={styles.sub}>
+          {`${there} of ${lines.length} sent. Keep both phones close.`}
+        </Text>
+      ) : null}
+      {late ? (
+        <Text style={styles.sub}>
           {loan.role === 'lender'
-            ? `${there} of ${lines.length} sent. Keep both phones close.`
-            : 'Your pages are on their way. Keep both phones close.'}
+            ? `${late.there} of ${late.all} pages from ${name} are here. Keep both phones close.`
+            : `${late.there} of ${late.all} pages sent. Keep both phones close.`}
         </Text>
       ) : null}
       {progress !== undefined && progress < 100 ? (
         <View style={styles.progress}>
           <Text style={styles.sub}>Sending cover… {Math.round(progress)}%</Text>
           <ProgressBar value={progress / 100} thin />
+        </View>
+      ) : null}
+      {loan.role === 'borrower' && loan.state === 'active' && !loan.restored ? (
+        <View style={styles.switch}>
+          <SwitchRow
+            title="Show the page I'm on"
+            detail={
+              loan.pageHidden
+                ? `${name} can't see how far you are`
+                : `${name} sees how far you are`
+            }
+            value={!loan.pageHidden}
+            onChange={shown => act(loans.showPage(loan.id, shown))}
+            trackOn={colors.buckram}
+          />
         </View>
       ) : null}
       {buttons.length > 0 ? (
@@ -332,11 +363,25 @@ export function BookLoans({
   const after = useLoans.getState().needsAfterReturn();
   const mine = all.filter(l => l.bookId === bookId);
   const timeZone = deviceTimeZone();
-  const current = mine.filter(l => isOpen(l) || after.some(a => a.id === l.id));
+  const files = useLoanFiles(s => s.files);
+  // One that is back stays here while the borrower's pages are still on their way.
+  const current = mine.filter(
+    l =>
+      isOpen(l) ||
+      after.some(a => a.id === l.id) ||
+      pagesOnTheWay(l, files[l.id] ?? [], Date.now()) !== null,
+  );
   const history = mine
     .map(l => historyLine(l, timeZone))
     .filter((l): l is string => l !== null);
-  const extras = mine.filter(l => l.role === 'lender' && l.extras);
+  const extras = mine.filter(
+    l => l.role === 'lender' && l.extras && !l.extras.ask,
+  );
+  /** What came back and hasn't been answered for. */
+  const waiting = mine.flatMap(l => {
+    const count = waitingFor(l, files[l.id] ?? []);
+    return count > 0 ? [{ loan: l, count }] : [];
+  });
   // Pages added to a book that has gone back stay the reader's, and can still be opened.
   const owned = useLibrary(s => s.books.find(b => b.id === bookId)?.owned);
   const pages = useOwnPages(bookId);
@@ -350,11 +395,31 @@ export function BookLoans({
     current.length === 0 &&
     history.length === 0 &&
     extras.length === 0 &&
+    waiting.length === 0 &&
     !keepsPages
   )
     return null;
   return (
     <View style={styles.stack}>
+      {waiting.map(({ loan, count }) => (
+        <Card key={loan.id} style={styles.card}>
+          <Text style={styles.line}>
+            {`${loan.peer.name || 'Your friend'} left ${
+              count === 1 ? 'something' : `${count} things`
+            } in it`}
+          </Text>
+          <Text style={styles.sub}>
+            Nothing is in the book until you say so.
+          </Text>
+          <View style={styles.buttons}>
+            <Button
+              title="See what came back"
+              compact
+              onPress={() => showCameBack(loan.id)}
+            />
+          </View>
+        </Card>
+      ))}
       {current.map(l => (
         <LoanCard
           key={l.id}
@@ -417,6 +482,8 @@ const useStyles = makeStyles((colors, type) => ({
   sub: { ...type.footnote, color: colors.faded },
   body: { ...type.subhead, color: colors.ink },
   progress: { gap: spacing.xs },
+  // The row brings its own room at the sides.
+  switch: { marginHorizontal: -spacing.md },
   buttons: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -48,6 +48,7 @@ import {
   DEMO_COPY,
   DEMO_DOUBLE_PAGES,
   DEMO_DRAFT,
+  DEMO_DRAFT_QUOTE,
   DEMO_FINISHED,
   DEMO_GOAL,
   DEMO_LIST,
@@ -504,6 +505,13 @@ async function makeBooks(
         createdAt: now,
       });
     }
+    await saveQuote(db, {
+      id: newId(),
+      bookId: showcase,
+      ...DEMO_DRAFT_QUOTE,
+      createdAt: now,
+      draft: true,
+    });
     for (const word of DEMO_WORDS) {
       const id = newId();
       if (word === DEMO_WORDS[0])
@@ -577,7 +585,10 @@ async function makeBooks(
       demoOtherSessions(DEMO_STOPPED, stoppedPage, now - 15 * day),
     );
     const waiting = await put(DEMO_WAITING, { status: 'want', owned: true });
-    const borrowed = await put(DEMO_BORROWED, { startedAt: now });
+    const borrowed = await put(DEMO_BORROWED, {
+      startedAt: now,
+      borrowed: true,
+    });
     await put(
       { ...DEMO_SHOWCASE, isbn: null, totalPages: DEMO_DOUBLE_PAGES },
       { status: 'want' },

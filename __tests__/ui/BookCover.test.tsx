@@ -24,6 +24,23 @@ test.each(['light', 'dark'] as const)(
   },
 );
 
+test('Android keeps the shadow as a picture of its own, so no frame blurs it again', async () => {
+  jest.replaceProperty(RN.Platform, 'OS', 'android');
+  jest.spyOn(RN.Platform, 'Version', 'get').mockReturnValue(34 as never);
+  const hidden = { includeHiddenElements: true };
+  await render(<BookCover binding="buckram" title="Dune" />);
+  expect(shadowOf()).toBeUndefined();
+  const kept = screen.getByTestId('kept-shadow', hidden);
+  expect(kept.props.renderToHardwareTextureAndroid).toBe(true);
+  // The picture ends at the view's edge: it has room for the longest shadow (6 down, 16 soft).
+  const { padding } = RN.StyleSheet.flatten(kept.props.style);
+  expect(padding).toBeGreaterThanOrEqual(6 + 16 * 1.5);
+  await screen.rerender(
+    <BookCover binding="buckram" title="Dune" shadow={false} />,
+  );
+  expect(screen.queryByTestId('kept-shadow', hidden)).toBeNull();
+});
+
 test('a cover in flight has no shadow', async () => {
   await render(<BookCover binding="buckram" title="Dune" shadow={false} />);
   expect(shadowOf()).toBeUndefined();

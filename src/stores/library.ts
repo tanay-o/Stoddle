@@ -959,7 +959,7 @@ export async function keepFoundCover(
 ): Promise<boolean> {
   const state = useLibrary.getState();
   if (!state.books.some(b => b.id === id) || state.covers[id]) return false;
-  await putCover(await db(), id, image);
+  if (!(await putCover(await db(), id, image))) return false;
   useLibrary.setState(now => ({ covers: { ...now.covers, [id]: image } }));
   return true;
 }
@@ -1025,6 +1025,7 @@ async function newBook(input: BookInput, pageFloor = 0): Promise<LibraryBook> {
     dnfReason: null,
     importKey: null,
     ...(input.olWork ? { olWork: input.olWork } : {}),
+    ...(input.borrowed ? { borrowed: true } : {}),
   };
   const database = await db();
   await insertBook(database, book);
@@ -1194,7 +1195,10 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     )
       forgetCoverMiss(id);
     let coverKept = false;
-    if (cover === null) {
+    if (book.lentCover) {
+      // It stays its owner's (1.2), so nothing is looked up for it either.
+      coverKept = cover !== undefined;
+    } else if (cover === null) {
       // Never back to the binding (2026-12-16): the next cover the phone holds goes on, else one
       // looked up online; with none, this one stays.
       const worn = get().covers[id];
@@ -1223,7 +1227,7 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       return;
     const book = get().books.find(b => b.id === id);
     const worn = get().covers[id];
-    if (book && worn && replaceCover) {
+    if (book && worn && replaceCover && !book.lentCover) {
       const image = await bookLookup()
         .coverFor({
           isbn: byWork ? null : book.isbn ?? isbnOfImport(book),
@@ -1238,8 +1242,8 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       // Only if the reader hasn't changed it meanwhile.
       if (image && image !== worn && get().covers[id] === worn) {
         await useUnlocks.getState().keepWorn(id, worn);
-        await putCover(await db(), id, image);
-        set(state => ({ covers: { ...state.covers, [id]: image } }));
+        if (await putCover(await db(), id, image))
+          set(state => ({ covers: { ...state.covers, [id]: image } }));
       }
     }
     await get()

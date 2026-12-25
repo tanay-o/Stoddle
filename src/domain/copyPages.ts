@@ -82,6 +82,8 @@ type Draft = Omit<CopyPage, 'key' | 'who' | 'condition'>;
 function leftBy({ name, extras, loanId }: ReaderLeft): Draft[] {
   const reader = name || 'A friend';
   const drafts: Draft[] = [];
+  // It waits for the owner's yes (1.2).
+  if (extras.ask) return drafts;
   const out = new Set(extras.out ?? []);
   const add = (
     /** Its `leftKey`. */
@@ -186,7 +188,7 @@ export const ownPage = (own: OwnPage): CopyPage => ({
     ? 'A page you scanned'
     : 'Your page',
   ...(own.leftBy ? { locked: true } : {}),
-  sub: `Page ${own.page}`,
+  sub: own.draft ? `Page ${own.page}. Only on this phone` : `Page ${own.page}`,
   heading: null,
   text: own.text,
   word: null,

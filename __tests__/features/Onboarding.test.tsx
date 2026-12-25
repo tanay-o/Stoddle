@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { DoneScreen } from '../../src/features/onboarding/DoneScreen';
 import { GenresScreen } from '../../src/features/onboarding/GenresScreen';
+import { InternetScreen } from '../../src/features/onboarding/InternetScreen';
 import { InterestsScreen } from '../../src/features/onboarding/InterestsScreen';
 import { LookScreen } from '../../src/features/onboarding/LookScreen';
 import { NameScreen } from '../../src/features/onboarding/NameScreen';
@@ -14,6 +15,7 @@ import { ShareScreen } from '../../src/features/onboarding/ShareScreen';
 import { ThemeScreen } from '../../src/features/onboarding/ThemeScreen';
 import { WelcomeScreen } from '../../src/features/onboarding/WelcomeScreen';
 import { useAppearance } from '../../src/stores/appearance';
+import { useHello } from '../../src/stores/hello';
 import { useIdentity } from '../../src/stores/identity';
 import { useOnboardingDraft } from '../../src/stores/onboardingDraft';
 
@@ -28,8 +30,11 @@ const navigation = { navigate, goBack } as never;
 const route = {} as never;
 const draft = () => useOnboardingDraft.getState().draft;
 
+const setVisible = jest.fn(async () => {});
+
 beforeEach(() => {
   jest.clearAllMocks();
+  useHello.setState({ setVisible });
   useOnboardingDraft.getState().reset();
 });
 
@@ -110,6 +115,51 @@ test('turning a field off on Share hides it on the card', async () => {
   expect(draft().shares.genres).toBe(false);
 });
 
+test('the internet question keeps Ask unless another is picked, and saves the pick at once', async () => {
+  const setInternet = jest.fn(async internet => {
+    useAppearance.setState({ internet });
+  });
+  useAppearance.setState({ internet: 'ask', setInternet });
+  await render(<InternetScreen navigation={navigation} route={route} />);
+  const choice = (name: string) => screen.getByRole('radio', { name });
+  expect(choice('Ask me each time')).toBeSelected();
+  await act(() => fireEvent.press(choice('Never')));
+  expect(setInternet).toHaveBeenCalledWith('never');
+  expect(choice('Never')).toBeSelected();
+  expect(choice('Ask me each time')).not.toBeSelected();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+  );
+  expect(navigate).toHaveBeenLastCalledWith('Permissions');
+});
+
+test.each([true, false])(
+  'a new reader’s name shows nearby unless they switch it off (%s)',
+  async shown => {
+    const order: string[] = [];
+    setVisible.mockImplementationOnce(async () => {
+      order.push('visible');
+    });
+    const startMesh = jest.fn(async () => {
+      order.push('mesh');
+      return true;
+    });
+    useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
+    useOnboardingDraft.getState().patch({ name: 'Tara', handle: 'tara' });
+    await render(<PermissionsScreen navigation={navigation} route={route} />);
+    expect(screen.getByText('Tara')).toBeTruthy();
+    const nearby = screen.getByLabelText('Show my name to people nearby');
+    expect(nearby.props.value).toBe(true);
+    if (!shown) await act(() => fireEvent(nearby, 'valueChange', false));
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+    );
+    expect(setVisible).toHaveBeenCalledWith(shown);
+    // On before the phone looks, so the first ones it meets hear it.
+    expect(order).toEqual(['visible', 'mesh']);
+  },
+);
+
 test('permissions start sync, then Done', async () => {
   const startMesh = jest.fn(async () => true);
   useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
@@ -174,6 +224,7 @@ test.each([
   ['ReadStyle', ReadStyleScreen],
   ['Interests', InterestsScreen],
   ['Share', ShareScreen],
+  ['Internet', InternetScreen],
   ['Permissions', PermissionsScreen],
 ] as [string, React.ComponentType<any>][])(
   '%s has the way back',

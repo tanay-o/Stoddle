@@ -6,6 +6,8 @@ import { bookTabs } from '../domain/bookTabs';
 import type { BookTab } from '../domain/bookTabs';
 import { useBookPages } from './bookPages';
 import { useLibrary } from './library';
+import { useLoanFiles } from './loanFiles';
+import { useLoans } from './loans';
 
 const NONE: readonly BookTab[] = [];
 /** Covers and books often change together: one read for all of it. */
@@ -15,9 +17,12 @@ const SETTLE_MS = 200;
 export function useLoadTabs(): void {
   const books = useLibrary(state => state.books);
   const covers = useLibrary(state => state.covers);
-  const anyOwned = books.some(book => book.owned);
+  // What a lender sends comes in bit by bit.
+  const files = useLoanFiles(state => state.files);
+  const loans = useLoans(state => state.loans);
+  const any = books.some(book => book.owned || book.borrowed);
   useEffect(() => {
-    if (!anyOwned) return;
+    if (!any) return;
     const settled = setTimeout(() => {
       useBookPages
         .getState()
@@ -25,7 +30,7 @@ export function useLoadTabs(): void {
         .catch(error => console.warn('[bookTabs]', error));
     }, SETTLE_MS);
     return () => clearTimeout(settled);
-  }, [books, covers, anyOwned]);
+  }, [books, covers, files, loans, any]);
 }
 
 /** One book's tabs. */
@@ -40,15 +45,16 @@ export function useBookTabs(bookId: string): readonly BookTab[] {
   );
 }
 
-/** Each book's tabs that Shelf shows: only of a book that wears its own copy's cover. */
+/** Each book's tabs that Shelf shows: only of a book that wears its own copy's cover, or its lender's. */
 export function useShelfTabs(): Record<string, readonly BookTab[]> {
   const stuck = useBookPages(state => state.stuck);
   const books = useLibrary(state => state.books);
   return useMemo(() => {
     const tabs: Record<string, readonly BookTab[]> = {};
-    for (const { id, totalPages, owned } of books) {
+    for (const { id, totalPages, owned, borrowed } of books) {
       const one = stuck[id];
-      if (owned && one?.worn) tabs[id] = bookTabs(one.pages, totalPages);
+      if ((owned || borrowed) && one?.worn)
+        tabs[id] = bookTabs(one.pages, totalPages);
     }
     return tabs;
   }, [stuck, books]);

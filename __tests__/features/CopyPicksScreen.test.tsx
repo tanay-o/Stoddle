@@ -18,7 +18,7 @@ let db: Db;
 beforeEach(async () => {
   db = await migratedMemoryDb();
   configureServices({ db: Promise.resolve(db) } as any);
-  useQuotes.setState({ quotes: [], loaded: true });
+  useQuotes.setState({ quotes: [], drafts: [], loaded: true });
   useWords.setState({ words: [], loaded: true });
   useBookPicks.setState({ picks: [], loaded: false });
   await useQuotes.getState().add('b1', { text: 'Mine', page: 19 } as any, 300);
@@ -80,4 +80,43 @@ test('with no words it says where they come from', async () => {
   expect(
     screen.getByText('No words yet. The ones you keep as you read show here.'),
   ).toBeTruthy();
+});
+
+test('what a friend left isn’t listed while it waits for a yes', async () => {
+  useLoans.setState(({ loans }) => ({
+    loans: loans.map(loan => ({
+      ...loan,
+      extras: { ...loan.extras, ask: true as const },
+    })),
+  }));
+  await open('quotes');
+  expect(screen.queryByText('Left by Jonah')).toBeNull();
+});
+
+test('a quote left halfway is a draft, and its tick makes it a page of the book', async () => {
+  await open('quotes');
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'Add a quote' }));
+  });
+  await act(async () => {
+    fireEvent.changeText(screen.getByLabelText('Quote'), 'She is tolerable');
+  });
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'Later' }));
+  });
+  expect(screen.getByText('No page yet')).toBeTruthy();
+  expect(await listPicks(db)).toEqual([]);
+  expect(useQuotes.getState().quotes).toHaveLength(1);
+  await act(async () => {
+    fireEvent.press(
+      screen.getByRole('button', {
+        name: 'Put in the book, “She is tolerable”',
+      }),
+    );
+  });
+  expect(screen.queryByText('Drafts')).toBeNull();
+  expect(
+    screen.getByRole('checkbox', { name: '“She is tolerable”, No page' }),
+  ).toBeChecked();
+  expect(await listPicks(db)).toHaveLength(1);
 });

@@ -84,7 +84,7 @@ test('start fresh goes to the profile builder', async () => {
   expect(replace).toHaveBeenCalledWith('Name');
 });
 
-test('the theme step goes on to genres, or to permissions after a restore', async () => {
+test('the theme step goes on to genres, or to the internet question after a restore', async () => {
   await render(<ThemeScreen navigation={navigation} route={{ params: {} } as never} />);
   await press('Continue');
   expect(navigate).toHaveBeenLastCalledWith('Genres');
@@ -92,7 +92,7 @@ test('the theme step goes on to genres, or to permissions after a restore', asyn
     <ThemeScreen navigation={navigation} route={{ params: { restored: true } } as never} />,
   );
   await press('Continue');
-  expect(navigate).toHaveBeenLastCalledWith('Permissions');
+  expect(navigate).toHaveBeenLastCalledWith('Internet');
 });
 
 test('Back returns to Welcome, and waits while a file is read', async () => {

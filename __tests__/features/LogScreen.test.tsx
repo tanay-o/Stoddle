@@ -18,6 +18,7 @@ import { useLogPage } from '../../src/stores/logPage';
 import { useLaunch } from '../../src/stores/launch';
 import { useCircles } from '../../src/stores/circles';
 import { useLibrary } from '../../src/stores/library';
+import { useLoans } from '../../src/stores/loans';
 import { useLog } from '../../src/stores/log';
 import { dialInset } from '../../src/ui/dialInset';
 import { palettes, shelfBend, sizes, spacing, type } from '../../src/ui/theme';
@@ -767,4 +768,31 @@ test('a book you own gives off its colour in Reading now, and nothing else does 
   await waitFor(() =>
     expect(screen.queryByTestId('cover-glow', HIDDEN)).toBeNull(),
   );
+});
+
+test('a borrowed book is on Reading now and on Borrowed, with whose it is', async () => {
+  useLibrary.setState({ books: [book('r1', { borrowed: true })] });
+  useLoans.setState({
+    loans: [
+      {
+        id: 'L1',
+        bookId: 'r1',
+        role: 'borrower',
+        state: 'active',
+        peer: { address: 'off1jo', name: 'Jonah', emoji: '', colour: '' },
+        edition: { title: 'Book r1', totalPages: 300 },
+        returnBy: null,
+        progress: null,
+        createdAt: 1,
+        closedAt: null,
+      },
+    ] as any,
+  });
+  await renderLog();
+  expect(screen.getByText('Borrowed', { exact: false })).toBeTruthy();
+  expect(screen.getByText('From Jonah')).toBeTruthy();
+  expect(screen.getByLabelText("Jonah's copy")).toBeTruthy();
+  await act(async () => useLoans.setState({ loans: [] }));
+  expect(screen.queryByText('From Jonah')).toBeNull();
+  expect(screen.queryByLabelText("Jonah's copy")).toBeNull();
 });

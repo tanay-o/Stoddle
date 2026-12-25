@@ -233,6 +233,24 @@ test('the page is painted again only once editing is done', async () => {
   ]);
 });
 
+test('a draft says so, and its tick puts it in the book', async () => {
+  const draft = { ...own('mine', 1, 'Half'), draft: true as const };
+  const finish = jest.fn(async () =>
+    useBookPages.setState({ pages: { b1: [own('mine', 1, 'Half')] } }),
+  );
+  useBookPages.setState({ finish });
+  await open();
+  await put(draft);
+  await press('Next page');
+  expect(screen.getByText('Page 1. Only on this phone')).toBeTruthy();
+  expect(screen.getByLabelText(/^Draft\. Your page/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Edit page' })).toBeTruthy();
+  await press('Put in the book');
+  expect(finish).toHaveBeenCalledWith(draft);
+  expect(screen.getByText('Page 1')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Put in the book' })).toBeNull();
+});
+
 test('Delete takes the page out, and Undo opens the book at it again', async () => {
   const mine = own('mine', 1, 'Keep me');
   const remove = jest.fn(async () => useBookPages.setState({ pages: {} }));
@@ -273,7 +291,11 @@ test('a blank page needs a number that is in the book', async () => {
   expect(screen.getByText('The page needs to be from 1 to 300.')).toBeTruthy();
   await fireEvent.changeText(screen.getByLabelText('Page'), '120');
   await press('Add');
-  expect(added).toHaveBeenCalledWith('b1', { page: 120, kind: 'written' });
+  expect(added).toHaveBeenCalledWith('b1', {
+    page: 120,
+    kind: 'written',
+    draft: true,
+  });
   expect(screen.getByText('Editing blank')).toBeTruthy();
 });
 
