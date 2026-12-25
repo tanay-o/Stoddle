@@ -293,7 +293,7 @@ Notes only: nothing here is designed or built. Next session: go through them, as
 
 Setup
 - [ ] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built.
-- [ ] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. The user expects other pages to differ too, so compare them all, side by side, and list every difference.
+- [ ] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. In the app (screenshot, 2026-12-26) the three options are rows of one list with lines between them (`Group` in `InternetScreen.tsx`); the picture draws them with `opts` in its sources. The user expects other pages to differ too, so compare them all, side by side, and list every difference.
 - [ ] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
   - Open: is that a book seen straight on, with only its page tabs showing at the top?
 - [ ] **The walkthrough at the start** is to be rethought. Gems not explored yet show a star or something like it, and exploring them earns Bloom. It also prompts the reader to use swipes to get around.
@@ -343,7 +343,8 @@ Adding a page to a book
 Goals for the year (2027)
 - [ ] **Once the goals are filled in, the year doesn't show again** on the dial's button.
 - [ ] **Going back to a question:** a tap on a gem already answered goes back to it, and so does a swipe from the edge.
-- [ ] **Bug: numbers are cut off** where the year and its goals are shown ("2027", then "13 books" and so on), on the right. The user will send a screenshot.
+- [ ] **Bug: numbers are cut off on the right** on the last page of the goals, "That is 2027, then." (screenshot, 2026-12-26). The 3 of 13, the 6 and the 0 of 30 lose their right side in a straight line; the 4 is whole.
+  - Likely cause, not tested: Shrikhand leans to the right, past the width the text is given, and the number is set hard against that edge (`goalResult` in `GoalsFlow.tsx`). Give it room on the right, and check every other place with these figures: the number being dragged, the year on the dial and on Me's card.
 
 Getting around
 - [ ] The user likes the swiping.
