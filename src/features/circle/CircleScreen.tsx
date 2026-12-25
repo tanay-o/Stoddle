@@ -55,6 +55,8 @@ import {
 } from '../../ui/theme';
 import { meshErrorText, shortAddress } from '../meshErrorText';
 import { SyncLine } from '../SyncLine';
+import { useSyncProblem } from '../../stores/syncHealth';
+import { UnderHeader } from '../../ui/UnderHeader';
 import type { CirclesParams } from '../circles/CirclesNavigator';
 import { openLogFor } from '../log/openLog';
 import { BackgroundPicker } from './BackgroundPicker';
@@ -115,6 +117,7 @@ export function CircleScreen({ navigation }: Props) {
   );
   const name = useCircle(state => state.name);
   const tooBig = useCircle(state => state.tooBig);
+  const syncProblem = useSyncProblem();
   const background = useCircle(state => state.background);
   const setBackground = useCircle(state => state.setBackground);
   const backgroundPlace = useCircle(state => state.backgroundPlace);
@@ -289,321 +292,333 @@ export function CircleScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <SyncLine />
-      {tooBig ? (
-        <StatusLine
-          text="Part of this circle has grown too big to pass between phones."
-          tone="danger"
-        />
-      ) : null}
-      <PageScroll
-        style={styles.scroll}
-        contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
-      >
-        {isAdmin && alarmActor && (
-          <View style={styles.alarm} accessibilityRole="alert">
-            <Text style={styles.alarmText}>
-              {actorName} changed who's in the circle, but isn't an admin.
-            </Text>
-          </View>
-        )}
-
-        {/* The cloth runs to the very top of the screen, behind the bar and the books above it. */}
-        <View
-          style={styles.clothTop}
-          onLayout={event => setClothHeight(event.nativeEvent.layout.height)}
-        >
-          {book && binding ? (
-            <ClothRise binding={binding} height={clothHeight} />
-          ) : null}
-          {(books.length > 1 || isAdmin) && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.shelfScroll}
-              contentContainerStyle={styles.shelf}
-              accessibilityRole="tablist"
-            >
-              {books.map(b => (
-                <Pressable
-                  key={b.id}
-                  accessibilityRole="tab"
-                  accessibilityLabel={
-                    chatUnread[b.id]
-                      ? `${b.book.title}, ${chatUnread[b.id]} unread`
-                      : b.book.title
-                  }
-                  accessibilityState={{ selected: b.id === bookId }}
-                  onPress={() => selectBook(b.id)}
-                  style={styles.shelfBook}
-                >
-                  <BookCover binding={b.binding} image={covers[b.id]} />
-                  {(chatUnread[b.id] ?? 0) > 0 && (
-                    <View style={styles.unreadDot} />
-                  )}
-                  <View
-                    style={[
-                      styles.shelfMark,
-                      b.id === bookId && styles.shelfMarkOn,
-                    ]}
-                  />
-                </Pressable>
-              ))}
-              {isAdmin && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Add a book"
-                  onPress={() => navigation.navigate('AddCircleBook')}
-                  style={styles.shelfBook}
-                >
-                  <View style={styles.addCover}>
-                    <PlusIcon color={colors.buckram} size={18} />
-                  </View>
-                  <View style={styles.shelfMark} />
-                </Pressable>
-              )}
-            </ScrollView>
-          )}
-
-          {/* The title page: the book in its binding, a gilt rule, then the schedule. */}
-          <View style={styles.titlePage}>
-            {book && binding ? (
-              <View style={styles.cloth}>
-                <BookCover
-                  binding={binding}
-                  size="title"
-                  title={book.title}
-                  image={bookId ? covers[bookId] : undefined}
-                />
-                <View style={styles.titleText}>
-                  <Text
-                    style={styles.bookTitle}
-                    numberOfLines={3}
-                    accessibilityRole="header"
-                  >
-                    {book.title}
-                  </Text>
-                  <Text style={styles.author}>{book.author}</Text>
-                  <Text style={styles.pages}>{book.totalPages} pages</Text>
-                </View>
-              </View>
-            ) : (
-              <View style={[styles.cloth, styles.waiting]}>
-                <BookCover binding={null} size="title" />
-                <View style={styles.waitingText}>
-                  <SkeletonLine width="80%" />
-                  <SkeletonLine width="50%" />
-                  <Text style={styles.waitingNote}>
-                    The book's details aren't here yet. They come when you're
-                    near someone in the circle.
-                  </Text>
-                </View>
-              </View>
-            )}
-            <View style={styles.giltRule} />
-            {schedule && (
-              <View style={styles.schedule}>
-                <View style={styles.scheduleText}>
-                  <Text style={styles.scheduleLabel}>{schedule.label}</Text>
-                  <Text style={styles.scheduleLabel}>{schedule.detail}</Text>
-                </View>
-                <ProgressBar
-                  value={schedule.elapsed}
-                  binding={binding}
-                  label="Reading dates"
-                />
-              </View>
-            )}
-            <ReadersRow readers={readers} />
-          </View>
-
-          <Group inset={insets.icon}>
-            {book &&
-              (readingIn ? (
-                <Row
-                  title="Log reading"
-                  chevron
-                  left={<LogIcon {...icon} />}
-                  onPress={() => openLogFor(readingIn)}
-                />
-              ) : (
-                <Row
-                  title={joining ? 'Adding to your shelf…' : "I'm reading this"}
-                  tone="accent"
-                  disabled={joining}
-                  left={<LogIcon {...icon} />}
-                  accessibilityLabel={`I'm reading ${book.title}`}
-                  onPress={startReading}
-                />
-              ))}
-            <Row
-              title={`Members (${members.length})`}
-              chevron
-              left={<CircleIcon {...icon} />}
-              onPress={() => navigation.navigate('Members')}
-            />
-            <Row
-              title="Show circle code"
-              chevron
-              left={<QrCodeIcon {...icon} />}
-              onPress={() => navigation.navigate('CircleCode')}
-            />
-            {isAdmin && (
-              <Row
-                title="Invite"
-                chevron
-                left={<PersonAddIcon {...icon} />}
-                onPress={() => navigation.navigate('Invite')}
-              />
-            )}
-          </Group>
-
-          {summary && summary.visible > 0 && (
-            <CircleSummary summary={summary} />
-          )}
-          {statsMembers.length > 0 && (
-            <Leaderboard members={statsMembers} me={me} />
-          )}
-        </View>
-
-        {book && (
-          <Group header="Details">
-            <Row title="Started" value={formatDate(book.startDate)} />
-            <Row title="Finish by" value={formatDate(book.targetFinish)} />
-            <Row title="Your role" value={isAdmin ? 'Admin' : 'Member'} />
-            {isAdmin && bookId && (
-              <Row
-                title="Edit book"
-                chevron
-                onPress={() => navigation.navigate('AddCircleBook', { bookId })}
-              />
-            )}
-          </Group>
-        )}
-
-        {/* What members shared about this book (0.11.0): kept even when they leave. */}
-        {sharedHere.length > 0 ? (
-          <Group header="Shared with the circle">
-            {sharedHere.map(c =>
-              c.kind === 'cover' ? null : (
-                <Row
-                  key={`${c.by}.${c.key}`}
-                  title={c.kind === 'quote' ? `“${c.text}”` : c.text}
-                  subtitle={[
-                    memberName(c.by),
-                    c.kind === 'quote' && c.page ? `p. ${c.page}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                />
-              ),
-            )}
-          </Group>
-        ) : null}
-
-        {/* Admins pick the circle's painting; everyone sees it (0.11.0). */}
-        {isAdmin ? (
-          <Group
-            header="Background"
-            footer={
-              backgroundInfo
-                ? `${backgroundInfo.title}, ${backgroundInfo.artist}, ${backgroundInfo.year}. Everyone in the circle sees it.`
-                : 'Everyone in the circle sees the painting you choose.'
-            }
-          >
-            <BackgroundPicker
-              value={background}
-              onChange={id => {
-                setBackground(id).catch(e => setError(meshErrorText(e)));
-              }}
-            />
-            {background !== null && backgroundInfo ? (
-              <PaintingPlacer
-                id={background}
-                name={name ?? ''}
-                place={backgroundPlace}
-                onPlace={place => {
-                  setBackgroundPlace(place).catch(e =>
-                    setError(meshErrorText(e)),
-                  );
-                }}
+      <UnderHeader
+        shown={syncProblem !== null || tooBig}
+        lines={
+          <>
+            <SyncLine />
+            {tooBig ? (
+              <StatusLine
+                text="Part of this circle has grown too big to pass between phones."
+                tone="danger"
               />
             ) : null}
-          </Group>
-        ) : backgroundInfo ? (
-          <Group header="Background">
-            <Row title={backgroundInfo.title} value={backgroundInfo.artist} />
-          </Group>
-        ) : null}
+          </>
+        }
+      >
+        <PageScroll
+          style={styles.scroll}
+          contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
+        >
+          {isAdmin && alarmActor && (
+            <View style={styles.alarm} accessibilityRole="alert">
+              <Text style={styles.alarmText}>
+                {actorName} changed who's in the circle, but isn't an admin.
+              </Text>
+            </View>
+          )}
 
-        {profiles.length > 1 && shownProfile && (
+          {/* The cloth runs to the very top of the screen, behind the bar and the books above it. */}
+          <View
+            style={styles.clothTop}
+            onLayout={event => setClothHeight(event.nativeEvent.layout.height)}
+          >
+            {book && binding ? (
+              <ClothRise binding={binding} height={clothHeight} />
+            ) : null}
+            {(books.length > 1 || isAdmin) && (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.shelfScroll}
+                contentContainerStyle={styles.shelf}
+                accessibilityRole="tablist"
+              >
+                {books.map(b => (
+                  <Pressable
+                    key={b.id}
+                    accessibilityRole="tab"
+                    accessibilityLabel={
+                      chatUnread[b.id]
+                        ? `${b.book.title}, ${chatUnread[b.id]} unread`
+                        : b.book.title
+                    }
+                    accessibilityState={{ selected: b.id === bookId }}
+                    onPress={() => selectBook(b.id)}
+                    style={styles.shelfBook}
+                  >
+                    <BookCover binding={b.binding} image={covers[b.id]} />
+                    {(chatUnread[b.id] ?? 0) > 0 && (
+                      <View style={styles.unreadDot} />
+                    )}
+                    <View
+                      style={[
+                        styles.shelfMark,
+                        b.id === bookId && styles.shelfMarkOn,
+                      ]}
+                    />
+                  </Pressable>
+                ))}
+                {isAdmin && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Add a book"
+                    onPress={() => navigation.navigate('AddCircleBook')}
+                    style={styles.shelfBook}
+                  >
+                    <View style={styles.addCover}>
+                      <PlusIcon color={colors.buckram} size={18} />
+                    </View>
+                    <View style={styles.shelfMark} />
+                  </Pressable>
+                )}
+              </ScrollView>
+            )}
+
+            {/* The title page: the book in its binding, a gilt rule, then the schedule. */}
+            <View style={styles.titlePage}>
+              {book && binding ? (
+                <View style={styles.cloth}>
+                  <BookCover
+                    binding={binding}
+                    size="title"
+                    title={book.title}
+                    image={bookId ? covers[bookId] : undefined}
+                  />
+                  <View style={styles.titleText}>
+                    <Text
+                      style={styles.bookTitle}
+                      numberOfLines={3}
+                      accessibilityRole="header"
+                    >
+                      {book.title}
+                    </Text>
+                    <Text style={styles.author}>{book.author}</Text>
+                    <Text style={styles.pages}>{book.totalPages} pages</Text>
+                  </View>
+                </View>
+              ) : (
+                <View style={[styles.cloth, styles.waiting]}>
+                  <BookCover binding={null} size="title" />
+                  <View style={styles.waitingText}>
+                    <SkeletonLine width="80%" />
+                    <SkeletonLine width="50%" />
+                    <Text style={styles.waitingNote}>
+                      The book's details aren't here yet. They come when you're
+                      near someone in the circle.
+                    </Text>
+                  </View>
+                </View>
+              )}
+              <View style={styles.giltRule} />
+              {schedule && (
+                <View style={styles.schedule}>
+                  <View style={styles.scheduleText}>
+                    <Text style={styles.scheduleLabel}>{schedule.label}</Text>
+                    <Text style={styles.scheduleLabel}>{schedule.detail}</Text>
+                  </View>
+                  <ProgressBar
+                    value={schedule.elapsed}
+                    binding={binding}
+                    label="Reading dates"
+                  />
+                </View>
+              )}
+              <ReadersRow readers={readers} />
+            </View>
+
+            <Group inset={insets.icon}>
+              {book &&
+                (readingIn ? (
+                  <Row
+                    title="Log reading"
+                    chevron
+                    left={<LogIcon {...icon} />}
+                    onPress={() => openLogFor(readingIn)}
+                  />
+                ) : (
+                  <Row
+                    title={
+                      joining ? 'Adding to your shelf…' : "I'm reading this"
+                    }
+                    tone="accent"
+                    disabled={joining}
+                    left={<LogIcon {...icon} />}
+                    accessibilityLabel={`I'm reading ${book.title}`}
+                    onPress={startReading}
+                  />
+                ))}
+              <Row
+                title={`Members (${members.length})`}
+                chevron
+                left={<CircleIcon {...icon} />}
+                onPress={() => navigation.navigate('Members')}
+              />
+              <Row
+                title="Show circle code"
+                chevron
+                left={<QrCodeIcon {...icon} />}
+                onPress={() => navigation.navigate('CircleCode')}
+              />
+              {isAdmin && (
+                <Row
+                  title="Invite"
+                  chevron
+                  left={<PersonAddIcon {...icon} />}
+                  onPress={() => navigation.navigate('Invite')}
+                />
+              )}
+            </Group>
+
+            {summary && summary.visible > 0 && (
+              <CircleSummary summary={summary} />
+            )}
+            {statsMembers.length > 0 && (
+              <Leaderboard members={statsMembers} me={me} />
+            )}
+          </View>
+
+          {book && (
+            <Group header="Details">
+              <Row title="Started" value={formatDate(book.startDate)} />
+              <Row title="Finish by" value={formatDate(book.targetFinish)} />
+              <Row title="Your role" value={isAdmin ? 'Admin' : 'Member'} />
+              {isAdmin && bookId && (
+                <Row
+                  title="Edit book"
+                  chevron
+                  onPress={() =>
+                    navigation.navigate('AddCircleBook', { bookId })
+                  }
+                />
+              )}
+            </Group>
+          )}
+
+          {/* What members shared about this book (0.11.0): kept even when they leave. */}
+          {sharedHere.length > 0 ? (
+            <Group header="Shared with the circle">
+              {sharedHere.map(c =>
+                c.kind === 'cover' ? null : (
+                  <Row
+                    key={`${c.by}.${c.key}`}
+                    title={c.kind === 'quote' ? `“${c.text}”` : c.text}
+                    subtitle={[
+                      memberName(c.by),
+                      c.kind === 'quote' && c.page ? `p. ${c.page}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  />
+                ),
+              )}
+            </Group>
+          ) : null}
+
+          {/* Admins pick the circle's painting; everyone sees it (0.11.0). */}
+          {isAdmin ? (
+            <Group
+              header="Background"
+              footer={
+                backgroundInfo
+                  ? `${backgroundInfo.title}, ${backgroundInfo.artist}, ${backgroundInfo.year}. Everyone in the circle sees it.`
+                  : 'Everyone in the circle sees the painting you choose.'
+              }
+            >
+              <BackgroundPicker
+                value={background}
+                onChange={id => {
+                  setBackground(id).catch(e => setError(meshErrorText(e)));
+                }}
+              />
+              {background !== null && backgroundInfo ? (
+                <PaintingPlacer
+                  id={background}
+                  name={name ?? ''}
+                  place={backgroundPlace}
+                  onPlace={place => {
+                    setBackgroundPlace(place).catch(e =>
+                      setError(meshErrorText(e)),
+                    );
+                  }}
+                />
+              ) : null}
+            </Group>
+          ) : backgroundInfo ? (
+            <Group header="Background">
+              <Row title={backgroundInfo.title} value={backgroundInfo.artist} />
+            </Group>
+          ) : null}
+
+          {profiles.length > 1 && shownProfile && (
+            <Group
+              inset={insets.plain}
+              footer={`This circle sees ${shownProfile.label}.`}
+            >
+              <Row
+                title="Shown as"
+                value={shownProfile.label}
+                chevron
+                onPress={() => setPickingProfile(true)}
+              />
+            </Group>
+          )}
+
           <Group
-            inset={insets.plain}
-            footer={`This circle sees ${shownProfile.label}.`}
+            footer={
+              error ??
+              (isLastAdmin
+                ? "You're the only admin. Make someone else an admin, then you can leave."
+                : null)
+            }
+            footerTone={error ? 'danger' : 'muted'}
           >
             <Row
-              title="Shown as"
-              value={shownProfile.label}
-              chevron
-              onPress={() => setPickingProfile(true)}
+              title="Leave circle"
+              tone="danger"
+              centered
+              disabled={isLastAdmin}
+              onPress={confirmLeave}
             />
           </Group>
-        )}
+        </PageScroll>
+        {sheet}
+        {shelfSheet}
 
-        <Group
-          footer={
-            error ??
-            (isLastAdmin
-              ? "You're the only admin. Make someone else an admin, then you can leave."
-              : null)
-          }
-          footerTone={error ? 'danger' : 'muted'}
+        <GrowSheet
+          visible={pickingProfile}
+          from={null}
+          title="Shown as"
+          onClose={() => setPickingProfile(false)}
         >
-          <Row
-            title="Leave circle"
-            tone="danger"
-            centered
-            disabled={isLastAdmin}
-            onPress={confirmLeave}
-          />
-        </Group>
-      </PageScroll>
-      {sheet}
-      {shelfSheet}
-
-      <GrowSheet
-        visible={pickingProfile}
-        from={null}
-        title="Shown as"
-        onClose={() => setPickingProfile(false)}
-      >
-        <Group
-          inset={insets.icon}
-          footer={`Choose which profile ${name ?? 'this circle'} sees.`}
-        >
-          {profiles.map(p => (
-            <Row
-              key={p.id}
-              title={p.label}
-              subtitle={`@${p.handle}`}
-              left={
-                <View
-                  style={[
-                    styles.profileDot,
-                    { backgroundColor: bindings[p.colour].light },
-                  ]}
-                />
-              }
-              right={
-                p.id === shownProfile?.id ? (
-                  <CheckIcon color={colors.buckram} size={18} />
-                ) : undefined
-              }
-              onPress={() => pickProfile(p)}
-            />
-          ))}
-        </Group>
-      </GrowSheet>
+          <Group
+            inset={insets.icon}
+            footer={`Choose which profile ${name ?? 'this circle'} sees.`}
+          >
+            {profiles.map(p => (
+              <Row
+                key={p.id}
+                title={p.label}
+                subtitle={`@${p.handle}`}
+                left={
+                  <View
+                    style={[
+                      styles.profileDot,
+                      { backgroundColor: bindings[p.colour].light },
+                    ]}
+                  />
+                }
+                right={
+                  p.id === shownProfile?.id ? (
+                    <CheckIcon color={colors.buckram} size={18} />
+                  ) : undefined
+                }
+                onPress={() => pickProfile(p)}
+              />
+            ))}
+          </Group>
+        </GrowSheet>
+      </UnderHeader>
     </View>
   );
 }

@@ -34,6 +34,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ### Fixed
 - **Your copy**: some books you own had a cover but no copy of their own, so they stayed flat. They now get it.
+- **Android is much smoother.** Shelf redrew every book's shadow for each frame, at about 20 frames a second. Now each is drawn once, and the 3D book does less work as it opens.
+- **Bluetooth off** shows within two seconds on Android, by the mist and in words. On Circles and a circle's page the words were hidden behind the status bar.
 - **Names nearby**: with Visible nearby on for both of you, your names show soon after you meet. A greeting that got lost, or came before the other phone had it on, used to wait ten minutes, and only a tag showed.
 - **Lending a book** sends your friend your own copy's cover. It used to send whichever cover the book was wearing.
 - **A book a friend lends you is a book of its own, in their cover** (user's request), also when you have the same one in another cover. Your copy, its page and its history stay as they are. The lent one keeps their cover after it goes back. It used to take the place of your own copy, in your cover.

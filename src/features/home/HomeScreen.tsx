@@ -29,6 +29,8 @@ import {
 } from '../../ui/theme';
 import { meshErrorText } from '../meshErrorText';
 import { SyncLine } from '../SyncLine';
+import { useSyncProblem } from '../../stores/syncHealth';
+import { UnderHeader } from '../../ui/UnderHeader';
 import { sessionsOf, useLibrary } from '../../stores/library';
 import { bookPage } from '../../domain/library';
 import { bindings } from '../../ui/theme';
@@ -297,6 +299,7 @@ export function HomeScreen({ navigation }: Props) {
   // The Circles tab's gems (0.12.0): screen actions live on the dial.
   const dialScroll = useDialScroll();
   useDialPageGems(navigation, tabGems('Circles', { create, join }));
+  const syncProblem = useSyncProblem();
   useWalkthroughVisit('CirclesList');
 
   /** Opens the circle on one of its books. */
@@ -320,67 +323,68 @@ export function HomeScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <SyncLine />
-      {showEmpty ? (
-        <>
-          <EmptyState
-            icon={LogIcon}
-            title="No circles yet"
-            text="Start one with friends, or join one by scanning its code. To be invited, show a friend your code, on Me."
+      <UnderHeader shown={syncProblem !== null} lines={<SyncLine />}>
+        {showEmpty ? (
+          <>
+            <EmptyState
+              icon={LogIcon}
+              title="No circles yet"
+              text="Start one with friends, or join one by scanning its code. To be invited, show a friend your code, on Me."
+            >
+              <Button title="Create a circle" onPress={create} />
+              <Button title="Join a circle" variant="plain" onPress={join} />
+            </EmptyState>
+            <OfflineProtocolBadge style={{ paddingBottom: dialPad }} />
+          </>
+        ) : (
+          <PageScroll
+            onScroll={dialScroll}
+            style={styles.scroll}
+            contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
           >
-            <Button title="Create a circle" onPress={create} />
-            <Button title="Join a circle" variant="plain" onPress={join} />
-          </EmptyState>
-          <OfflineProtocolBadge style={{ paddingBottom: dialPad }} />
-        </>
-      ) : (
-        <PageScroll
-          onScroll={dialScroll}
-          style={styles.scroll}
-          contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
-        >
-          {requests.map(request =>
-            requestCard(
-              requestKey(request),
-              request.from,
-              request.name,
-              'would like you in',
-              request.circleName,
-              () => acceptRequest(request),
-              () => declineRequest(request),
-            ),
-          )}
-          {joinRequests.map(request =>
-            requestCard(
-              joinKey(request),
-              request.from,
-              request.name,
-              'would like to join',
-              request.circleName,
-              () => acceptJoin(request),
-              () => declineJoin(request),
-            ),
-          )}
+            {requests.map(request =>
+              requestCard(
+                requestKey(request),
+                request.from,
+                request.name,
+                'would like you in',
+                request.circleName,
+                () => acceptRequest(request),
+                () => declineRequest(request),
+              ),
+            )}
+            {joinRequests.map(request =>
+              requestCard(
+                joinKey(request),
+                request.from,
+                request.name,
+                'would like to join',
+                request.circleName,
+                () => acceptJoin(request),
+                () => declineJoin(request),
+              ),
+            )}
 
-          {!loaded ? (
-            <ShelfSkeleton />
-          ) : (
-            <>
-              {circles.map(circle => (
-                <CircleCard
-                  key={circle.id}
-                  circle={circle}
-                  pageOf={pageOf}
-                  onOpen={() => open(circle.id)}
-                  onLog={() => logFor(circle.id)}
-                  onBook={circleBookId => bookFor(circle.id, circleBookId)}
-                />
-              ))}
-            </>
-          )}
-          <OfflineProtocolBadge style={styles.builtWith} />
-        </PageScroll>
-      )}
+            {!loaded ? (
+              <ShelfSkeleton />
+            ) : (
+              <>
+                {circles.map(circle => (
+                  <CircleCard
+                    key={circle.id}
+                    circle={circle}
+                    pageOf={pageOf}
+                    onOpen={() => open(circle.id)}
+                    onLog={() => logFor(circle.id)}
+                    onBook={circleBookId => bookFor(circle.id, circleBookId)}
+                  />
+                ))}
+              </>
+            )}
+            <OfflineProtocolBadge style={styles.builtWith} />
+          </PageScroll>
+        )}
+      </UnderHeader>
     </View>
   );
 }
