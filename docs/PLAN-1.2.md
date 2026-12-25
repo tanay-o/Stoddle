@@ -109,16 +109,50 @@ Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 - **Tests:** each page in the table renders the arrow, and it goes back.
 
 ### 2. Edge swipes (F19)
-Started on `feat/edge-swipes` (2026-12-26): the rules in `src/domain/edgeSwipe.ts` only. The moving pictures wait for the user's yes, and the Android trial for the phone.
-- **Asked for by the user (2026-12-26):** when a swipe changes the tab, two colours close in on the dial's button from its rim, and the new tab's icon settles in the middle. Drawn in the pictures (1 and 1a).
+**Where it stands (2026-12-26):** the design is approved. Only the rules are built (`src/domain/edgeSwipe.ts`, tested, on `feat/edge-swipes`, no PR). Put off to a later session by the user. Whether it goes into 1.2 is the user's choice.
 
-- **Rules** in `src/domain/edgeSwipe.ts`, pure and tested: how wide the edge zone is, how far or fast a swipe must go to count, and which tab comes next from the dial's order (`gems` in `MainTabs.tsx`, from `useDialGems`, so it follows the reader's own order and gems earned). No wrap: at the first or last tab, a small bounce and haptic.
-- **Going back:** pushed stack pages keep native-stack's swipe. The pages and overlays in step 1's table get a left-edge swipe that does what their Back does.
-- **Changing tabs:** on each tab's first page only. Drawn once, in the tab bar slot beside `NavDial` (`renderDial` in `MainTabs.tsx`), so every tab gets it the same way. It changes tabs exactly as the dial's `go` (`NavDial.tsx`) does, `tabPress` first, so listeners, the icon's play and an open Log reading page's question still work. Share that code rather than copy it.
-- **One gesture** in `src/ui/` (gesture handler 3.5, the way `BookShelf.tsx` uses `usePanGesture`). It must win at the edge over Shelf's cover pan, Me's month swipe, the dial and any horizontal scroll, and let them all work as today away from the edge.
-- **Motion** from the mock-up: the page follows the thumb a little, then the tab changes (today a fade, `TAB_FADE`). With Reduce Motion it doesn't follow.
-- **Stop and ask if:** Android's own back gesture takes both screen edges when gesture navigation is on. Spike this on the Android phone before building: does a swipe in from the right edge on a tab's first page reach the app, and does one from the left? Take the findings and the options to the user.
-- **Tests:** the rules in `edgeSwipe.ts` (zones, too short, fast flick, next and previous tab, no wrap, a tab hidden from the dial); a swipe over real navigators (`NavDialTabs.test.tsx`'s way) lands on the right tab.
+**The approved design**
+- **Edges:** 24 points wide on each side. Between them every swipe is the page's own.
+- **Changing tabs,** on a tab's first page only: the page follows the thumb a little (56 points at most). Let go, and the next tab slides in from that side in about 0.38 s, with no fade. Choosing a tab on the dial keeps today's fade (`TAB_FADE`).
+- **The dial's two colours,** on a swipe only: the theme's main colour starts at the button's rim while the thumb moves. Let go and it closes to the middle (0.3 s). The button's own colour follows it in (0.13 s later, over 0.36 s), and the new tab's icon settles with a small spring.
+- **Called off:** too short a swipe, or a flick back to the edge. The page and the colour go back to where they were.
+- **First and last tab:** about 22 points of give, a spring back and a light haptic. No wrap.
+- **Going back:** the left edge does what the page's Back does.
+- **Reduce Motion:** nothing follows the thumb, and the tab changes with a quick fade.
+
+**Build it in this order, each with its tests first**
+1. **Android trial, before anything else.** With gesture navigation on, Android may take both edges for its own Back. Does a swipe from the right edge on a tab's first page reach the app, and one from the left? If not, stop and take the options to the user.
+2. **Share the dial's tab change.** `go` in `NavDial.tsx` sends `tabPress`, lets an open Log reading page close first (`useLogPage`'s `leave`), then navigates. Pull it out so the swipe uses the same code.
+3. **The gesture,** one file in `src/ui/`, drawn once in `renderDial` in `MainTabs.tsx`. The order is `gems`, so a reader's own order and hidden tabs are followed. It is off while the dial is hidden or its fan is open, while an overlay is up, and on any page that isn't its tab's first (`TAB_ROOTS`; a tab nothing has navigated in has no stack state, see `openScreen` in `NavDial.tsx`).
+4. **The slide.** The tab navigator runs each scene from -1 to 1 by the **navigator's** order (Log, Circles, Messages, Events, Me), not the dial's. A slide taken straight from that comes from the wrong side for some tabs, so the side must come from the swipe. A tab opened for the first time mounts as it slides in: check it doesn't stutter.
+5. **The two colours** on the dial's button. `CentreWipe` (`src/ui/`) opens outward and is the model; this one closes inward. The year (27) and Bloom faces must still work.
+6. **The left edge goes back** on the pages in step 1's table and the overlays that draw their own Back. Each calls its own Back, so Log reading still keeps its session. The full-size cover has no Back, by the user's decision: ask before giving it the swipe. The cover pull stays shut mid-reveal. Pushed pages keep native-stack's swipe.
+7. **At the edge it wins; elsewhere nothing changes:** Shelf's cover pan, Me's months, the page turns inside a book, the 3D book, the dial, and every sideways list (`FilterChips`, `CurrentReads`, `OpenShelf`, `ListWheel`).
+8. **Docs and checks:** DESIGN, DEVIATIONS, F19 in the spec, the changelog, the folder READMEs, and numbered phone checks.
+
+**Tests:** a swipe over real navigators (`NavDialTabs.test.tsx`'s way) lands on the right tab, both ways, in a custom order and with a hidden tab; both ends; called off; not on an opened page; Reduce Motion; each page's edge swipe calls its own Back. It counts as working only after a run on both phones.
+
+### 2b. A main colour for every theme
+Asked for by the user (2026-12-26): each theme has one main colour, used for the dial and its two colours, buttons, links and icons. Nothing is built. It can go before step 2 or after it.
+
+**Chosen by the user from three options each**
+
+| Theme | Main colour | Light | Dark | To do |
+| --- | --- | --- | --- | --- |
+| Old book | A, library blue | `#23395B` | `#9DB4DC` | none, as now |
+| Sky | B, pink | `#B3186D` | `#FF9ECB` | change it, and its pressed shades |
+| Mauve | not chosen | | | see below |
+| Sage | A, forest | `#3D5A3A` | `#9FC599` | none, as now |
+| Lavender | A, violet | `#5B2A86` | `#C3A0EC` | none, as now |
+
+- **Where:** the `accent` and `accentPressed` of `themes.sky` in `src/ui/theme.ts`, and the table in `docs/DESIGN.md`. The colours above meet AA as words on their theme's page, leaf and soft fill; the pressed shades still need picking. `__tests__/ui/theme.test.ts` checks every pair.
+- **Mauve gets a new, Stoddle themed name** (user's words: "Make them Stoddle themed"). Show two or three names, with the look of each, before building. The saved value stays `mauve`, so nobody's choice is lost; only the label changes, and the words in `src/domain/settingsSearch.ts`.
+
+**Ask the user first**
+1. "The color which you are using for the dark mode, I would like to be used for the light mode": is that Mauve only, or Sky's pink too? And does it mean the main colour, or the whole dark look?
+2. If it is the main colour, it can fill buttons and the dial in light mode with dark words on it (Mauve 7.9:1, Sky 8.2:1). It can't be words or thin icons on the light page (under 2:1; AA asks 4.5 for words and 3 for icons). So those would need a darker partner, and the theme a colour for fills apart from the one for words. Show this in a picture.
+3. Does "Stoddle themed" mean only the name, or the colours too? And only Mauve, or every theme's name?
+4. The Inbox says Old book goes, for a yellow and a blue theme (2026-12-23). Picking its blue now may mean it stays. Which?
 
 ### 3. Shelf shadows (F20)
 Built on `feat/shelf-shadows` (2026-12-23) after the user's yes to its own mock-up, which was item 2 of step 0: medium for both, in light and dark. Added by the user: the painting behind Reading now has no fades, and is cut along the curved line. The phone checks are pending.
@@ -256,7 +290,7 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - [x] The book's front cover rises out of the box beside its title and author, so you always know which book you are editing.
 - [ ] Which choices could live somewhere else: to be brainstormed with the user. Nothing has moved.
 - [ ] The Edit book page gets its cover beside the title, author and Change cover, as in the pictures (user's yes, 2026-12-26). Branch `feat/edit-book-cover`.
-- Next feature after it: edge swipes, step 2 (user, 2026-12-26). Its moving pictures and a yes come first.
+- Next feature after it: edge swipes, step 2, then 2b (user, 2026-12-26). The design is approved; the build is put off to a later session.
 
 **From the phone test of main** (user, 2026-12-25)
 
