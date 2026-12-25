@@ -30,7 +30,7 @@ The personal library (the Shelf tab; its route is still `Log`).
   posters (`PosterPicker.tsx`: up to three sealed editions whose covers are on the phone, with year,
   pages and rarity, and a team
   poster coming soon), opens with `UnlockReveal.tsx` (foil face that charges, then opens), then `CoverAdmire.tsx` (tilt sheen).
-- **Edit menu** (`useBookActions.tsx`): Log Reading, Change Page…, finish, rate, Edit Book, Move To…, Add to List…,
+- **Edit menu** (`useBookActions.tsx`; a list under the book's cover, `ActionSheet`'s `top`): Log Reading, Change Page…, finish, rate, Edit Book, Move To…, Add to List…,
   Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):
   iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
   Change Cover, Title, Author, Pages, ISBN (typed since 2026-12-16, asked about on Save); Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (any file or several since 2026-12-15:

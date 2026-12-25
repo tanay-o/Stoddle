@@ -84,6 +84,7 @@ import {
   LendIcon,
   MoveIcon,
   PencilIcon,
+  PersonAddIcon,
   PlusIcon,
 } from '../../ui/icons';
 import { PAGE_GEMS_SPACE } from '../NavDial';
@@ -722,6 +723,7 @@ export function BookScreen({ route, navigation }: Props) {
                   ? [
                       {
                         title: 'Share with a circle…',
+                        Icon: PersonAddIcon,
                         onPress: () => setSharing(true),
                       },
                     ]

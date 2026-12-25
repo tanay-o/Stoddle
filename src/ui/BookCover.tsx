@@ -88,7 +88,10 @@ export function BookCover({
         )}
         <View style={styles.spine} />
         {!image &&
-        (size === 'title' || size === 'shelf' || size === 'large') &&
+        (size === 'title' ||
+          size === 'shelf' ||
+          size === 'menu' ||
+          size === 'large') &&
         title ? (
           <View style={[styles.label, size === 'large' && styles.labelLarge]}>
             <Text
