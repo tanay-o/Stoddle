@@ -287,6 +287,48 @@ The notes as they were taken:
 - [x] **A plus to finish a page:** when a page or a quote is being added, a plus mark confirms that it is complete and should go into the book. It can still be edited later. Now what is typed is saved as you go.
   - Open: is an unfinished page kept as a draft?
 
+**From the phone test of the newest build** (user, 2026-12-26; an iPhone build of `feat/edit-book-cover`)
+
+Notes only: nothing here is designed or built. Next session: go through them, ask the open questions together, then pictures and a yes before code.
+
+Setup
+- [ ] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built.
+- [ ] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. The user expects other pages to differ too, so compare them all, side by side, and list every difference.
+- [ ] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
+  - Open: is that a book seen straight on, with only its page tabs showing at the top?
+- [ ] **The walkthrough at the start** is to be rethought. Gems not explored yet show a star or something like it, and exploring them earns Bloom. It also prompts the reader to use swipes to get around.
+  - Open: how much Bloom, and once for each gem?
+
+Covers and the book view
+- [ ] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
+- [ ] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
+- [ ] **No rarity on covers:** Common and the rest go, as they sound vain.
+  - Open: the tiers also set what a cover costs in Bloom, its stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it?
+- [ ] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view.
+  - Open: what does a tap do on a book that isn't 3D?
+
+Stoddle picks
+- [ ] **No "Open the book"** on them (`BookScreen.tsx`).
+- [ ] **Readers can add their own pages** to a pick. This changes "never owned or shared" for picks. The user also said "Stoddle picks are the accounts to keep", which probably means they are the reader's to keep: ask.
+- [ ] **Something about the author** in each pick.
+
+Adding a page to a book
+- [ ] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped.
+- [ ] **It should be plain that a paper can be moved:** when one is added, it flies in and settles into place.
+- [ ] **Then the whole page is shown,** and the reader adds it to the book from there.
+
+Goals for the year (2027)
+- [ ] **Once the goals are filled in, the year doesn't show again** on the dial's button.
+- [ ] **Going back to a question:** a tap on a gem already answered goes back to it, and so does a swipe from the edge.
+- [ ] **Bug: numbers are cut off** where the year and its goals are shown ("2027", then "13 books" and so on), on the right. The user will send a screenshot.
+
+Getting around
+- [ ] The user likes the swiping.
+  - Open: which swiping? The edge swipes (step 2) are not built, so it isn't those.
+
+Messages
+- [ ] **The friends bar at the top does more:** the ring round a friend shows what they are waiting for you to accept. A tap opens a page of everything pending from that person, to accept or deny quickly, such as with a swipe left or right. To be thought through together.
+
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
 - Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?
