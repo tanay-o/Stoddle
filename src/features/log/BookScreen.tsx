@@ -81,11 +81,14 @@ import { keptParts } from '../../ui/bookPartsKept';
 import { IconButton } from '../../ui/IconButton';
 import { OwnedBadge } from '../../ui/OwnedBadge';
 import {
+  CameraIcon,
   CheckIcon,
+  GlobeIcon,
   LendIcon,
   MoveIcon,
   PencilIcon,
   PersonAddIcon,
+  PhotoIcon,
   PlusIcon,
 } from '../../ui/icons';
 import { PAGE_GEMS_SPACE } from '../NavDial';
@@ -146,6 +149,7 @@ import type { ShareChoice, ShareTarget } from './ShareWithCircleSheet';
 import { useBookActions } from './useBookActions';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
+import { imageTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<LogParams, 'Book'>;
 
@@ -1257,10 +1261,12 @@ export function BookScreen({ route, navigation }: Props) {
       <ActionSheet
         visible={fixingCover}
         title="No cover found"
+        top={imageTop(null, book.title)}
         message="Open Library has no cover for this book. You can add your own. It stays on your phone unless a circle or a friend you lend to needs it."
         actions={[
           {
             title: 'Take a photo',
+            Icon: CameraIcon,
             onPress: () => {
               afterFix.current = () => {
                 addCover('camera').catch(() => {});
@@ -1269,6 +1275,7 @@ export function BookScreen({ route, navigation }: Props) {
           },
           {
             title: 'Choose a photo',
+            Icon: PhotoIcon,
             onPress: () => {
               afterFix.current = () => {
                 addCover('library').catch(() => {});
@@ -1277,6 +1284,7 @@ export function BookScreen({ route, navigation }: Props) {
           },
           {
             title: 'Look online',
+            Icon: GlobeIcon,
             onPress: () => {
               afterFix.current = () =>
                 navigation.navigate('EditBook', { id, cover: true });

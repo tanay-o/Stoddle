@@ -23,6 +23,7 @@ import {
   wornOutline,
 } from '../../src/domain/book3d';
 import type { BookModel, Grid } from '../../src/domain/book3d';
+import { COPY_CONDITIONS } from '../../src/domain/bookCopy';
 
 const rest = { turn: BOOK.rest, tilt: BOOK.tilt, scale: 1, x: 0, y: 0 };
 const flat = { ...rest, turn: 0, tilt: 0 };
@@ -72,6 +73,10 @@ test('wear follows the condition, and no copy is quite perfect', () => {
   expect(wearOf(null)).toBeGreaterThan(wearOf('new'));
   expect(wearOf('good')).toBeGreaterThan(wearOf(null));
   expect(wearOf('read')).toBe(1);
+  const all = COPY_CONDITIONS.map(wearOf);
+  expect(all).toHaveLength(5);
+  expect([...all].sort((a, b) => a - b)).toEqual(all);
+  expect(new Set(all).size).toBe(5);
 });
 
 test('closed, the front is before the pages and the back behind them', () => {
@@ -346,7 +351,7 @@ const inThePaper = (model: BookModel, turn: number) => {
   return project(points, { ...rest, turn });
 };
 
-describe.each(['new', 'good', 'read'] as const)('a %s copy', condition => {
+describe.each(COPY_CONDITIONS)('a %s copy', condition => {
   test.each([40, 300, 1400])('of %i pages is never hollow', pages => {
     const model = bookModel({ pages, condition, seed: 'dune' });
     const holes: string[] = [];

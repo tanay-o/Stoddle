@@ -13,7 +13,7 @@ import { useLibrary } from '../../stores/library';
 import { useLists } from '../../stores/lists';
 import { PageScroll } from '../../ui/PageScroll';
 import { ActionSheet } from '../../ui/ActionSheet';
-import { MoreIcon } from '../../ui/icons';
+import { MoreIcon, PencilIcon, TrashIcon } from '../../ui/icons';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
 import { TextPrompt } from '../../ui/TextPrompt';
 import { Group } from '../../ui/Group';
@@ -22,6 +22,7 @@ import type { LogParams } from './LogNavigator';
 import { PileRow } from './piles';
 import { useDialInset } from '../../ui/dialInset';
 import { useConfirm } from '../../ui/useConfirm';
+import { fanTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<LogParams, 'Pile'>;
 
@@ -118,13 +119,20 @@ export function PileScreen({ route, navigation }: Props) {
           <ActionSheet
             visible={menu}
             title={list.name}
+            top={fanTop(
+              pile,
+              pile.length === 1 ? '1 book' : `${pile.length} books`,
+            )}
             actions={[
               {
                 title: 'Rename list',
+                Icon: PencilIcon,
                 onPress: () => setTimeout(() => setRenaming(true), 350),
               },
               {
                 title: 'Delete list',
+                Icon: TrashIcon,
+                startsGroup: true,
                 destructive: true,
                 onPress: () =>
                   setTimeout(

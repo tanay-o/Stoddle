@@ -7,15 +7,23 @@
 export type CopySide = 'front' | 'spine' | 'back';
 export const COPY_SIDES: readonly CopySide[] = ['front', 'spine', 'back'];
 
-export type CopyCondition = 'new' | 'good' | 'read';
+/**
+ * Five stages, least worn first (user's design, 2026-12-26). `new`, `good` and `read` were the only
+ * three before, so they keep what they mean: `new` has always been Like new.
+ */
+export type CopyCondition = 'mint' | 'new' | 'good' | 'worn' | 'read';
 export const COPY_CONDITIONS: readonly CopyCondition[] = [
+  'mint',
   'new',
   'good',
+  'worn',
   'read',
 ];
 export const CONDITION_NAMES: Record<CopyCondition, string> = {
+  mint: 'New',
   new: 'Like new',
   good: 'Good',
+  worn: 'A little worn',
   read: 'Well read',
 };
 export const isCopyCondition = (value: unknown): value is CopyCondition =>

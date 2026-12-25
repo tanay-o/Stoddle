@@ -46,7 +46,7 @@ import {
 } from '../lookupConsent';
 import { openShelf } from '../navigationRef';
 import { PILE_TITLES } from './piles';
-import { resultLine } from './useFindOnline';
+import { resultRow } from './useFindOnline';
 import { useImportCovers } from './useImportCovers';
 
 const plural = (count: number) => `${count} ${count === 1 ? 'book' : 'books'}`;
@@ -209,7 +209,7 @@ export function PastedBooksScreen() {
           matching
             ? [
                 ...matching.matches.map(match => ({
-                  title: resultLine(match),
+                  ...resultRow(match),
                   onPress: () =>
                     usePastedList.getState().choose(matching.key, match),
                 })),

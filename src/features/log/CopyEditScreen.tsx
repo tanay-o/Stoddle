@@ -14,7 +14,7 @@ import { useLibrary } from '../../stores/library';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
 import { useDialInset } from '../../ui/dialInset';
-import { PlusIcon } from '../../ui/icons';
+import { CameraIcon, PhotoIcon, PlusIcon } from '../../ui/icons';
 import { useMistScroll } from '../../ui/mistScroll';
 import {
   copySide,
@@ -30,6 +30,7 @@ import { photographCopy } from '../scan/openBookPhoto';
 import type { PhotoSource } from '../scan/openBookPhoto';
 import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
+import { copyTop, imageTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<LogParams, 'CopyEdit'>;
 
@@ -134,9 +135,24 @@ export function CopyEditScreen({ navigation, route }: Props) {
       <ActionSheet
         visible={choosing !== null}
         title={choosing ? SIDE_NAMES[choosing] : undefined}
+        top={
+          !choosing || !book
+            ? undefined
+            : choosing === 'front'
+            ? copyTop(book, copy?.front)
+            : imageTop(copy?.[choosing], book.title)
+        }
         actions={[
-          { title: 'Take a photo', onPress: pick('camera') },
-          { title: 'Choose a photo', onPress: pick('library') },
+          {
+            title: 'Take a photo',
+            Icon: CameraIcon,
+            onPress: pick('camera'),
+          },
+          {
+            title: 'Choose a photo',
+            Icon: PhotoIcon,
+            onPress: pick('library'),
+          },
         ]}
         onClose={() => setChoosing(null)}
         // The camera and the photo picker open only once this sheet has gone.

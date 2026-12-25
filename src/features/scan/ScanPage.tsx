@@ -72,6 +72,8 @@ import type { PageField, TextRange } from './PageText';
 import { PagePhoto, pageShot } from './PagePhoto';
 import type { PageShot } from './PagePhoto';
 import { CameraAccess, ScanCamera } from './ScanCamera';
+import { PhotoIcon, TextIcon } from '../../ui/icons';
+import { bookTop } from '../menuTop';
 
 /** The camera starts once the page has faded in, and Log reading's disc has rolled away. */
 const CAMERA_AFTER_MS = 450;
@@ -363,6 +365,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     };
     const asText = {
       title: 'As text',
+      Icon: TextIcon,
       onPress: () => {
         addToCopy({ kind: 'printed', text: text.slice(0, LONGEST_TEXT) }).catch(
           failed,
@@ -372,6 +375,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     const photo = taken.current;
     const asPhoto = photo && {
       title: 'As a photo',
+      Icon: PhotoIcon,
       onPress: () => {
         try {
           setShot(pageShot(photo));
@@ -382,6 +386,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
     };
     ask({
       title: `Add page ${number} to your copy`,
+      top: book ? bookTop(book) : undefined,
       message: asPhoto
         ? 'Text can be edited and highlighted. A photo is kept on your phone only if you choose it here.'
         : 'It can be edited and highlighted there.',

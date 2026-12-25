@@ -147,12 +147,30 @@ test('a note already there opens to be changed', async () => {
   expect(screen.getByLabelText('Note').props.value).toBe('A gift');
 });
 
-test('its condition is chosen, and taken off again', async () => {
+test('its condition is slid between five stages, and taken off again', async () => {
   await open({ condition: 'good' });
   await press('Condition, Good');
-  await press('Well read');
+  const bar = screen.getByTestId('stage-bar');
+  expect(bar.props.accessibilityValue).toEqual({ text: 'Good' });
+  await act(async () => {
+    fireEvent(bar, 'layout', { nativeEvent: { layout: { width: 428 } } });
+  });
+  const at = (x: number) => ({ nativeEvent: { locationX: x, pageX: x + 20 } });
+  await act(async () => {
+    fireEvent(bar, 'responderGrant', at(214));
+  });
+  await act(async () => {
+    fireEvent(screen.getByTestId('stage-bar'), 'responderMove', at(320));
+  });
+  // Nothing is saved while the finger is down.
+  expect(setStory).not.toHaveBeenCalled();
+  expect(screen.getByText('A little worn')).toBeTruthy();
+  await act(async () => {
+    fireEvent(screen.getByTestId('stage-bar'), 'responderRelease', at(900));
+  });
+  expect(setStory).toHaveBeenCalledTimes(1);
   expect(setStory).toHaveBeenLastCalledWith('b1', { condition: 'read' });
-  await press('Condition, Good');
+  // The menu is still open.
   await press('Not set');
   expect(setStory).toHaveBeenLastCalledWith('b1', { condition: null });
 });

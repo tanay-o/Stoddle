@@ -36,6 +36,8 @@ import { GiveBackSheet } from './GiveBackSheet';
 import { SentWithBook } from './SentWithBook';
 import { showCameBack } from './WhatCameBack';
 import { ensureNearby } from '../nearbyGate';
+import { EventsIcon, NoDateIcon } from '../../ui/icons';
+import { bookTop } from '../menuTop';
 
 const warn = (e: unknown) => console.warn('[loans]', e);
 const act = (work: Promise<unknown>) => {
@@ -82,6 +84,7 @@ export function LoanCard({
     s.needsAfterReturn().some(l => l.id === loan.id),
   );
   const has = useHas(loan.bookId);
+  const lent = useLibrary(s => s.books.find(b => b.id === loan.bookId));
   const allPages = useOwnPages(loan.bookId);
   const pages = useMemo(
     () => (loan.peerFiles ? allPages.filter(p => !p.leftBy && !p.draft) : []),
@@ -287,6 +290,14 @@ export function LoanCard({
       <ActionSheet
         visible={changingDate}
         title="Due back"
+        top={
+          lent
+            ? bookTop(
+                lent,
+                loan.role === 'lender' ? `Lent to ${name}` : `From ${name}`,
+              )
+            : undefined
+        }
         actions={(['none', '1m', '3m', '6m'] as const).map(choice => ({
           title: {
             none: 'No date',
@@ -294,6 +305,8 @@ export function LoanCard({
             '3m': 'In 3 months',
             '6m': 'In 6 months',
           }[choice],
+          Icon: choice === 'none' ? NoDateIcon : EventsIcon,
+          chosen: choice === 'none' && loan.returnBy === null,
           onPress: () => {
             setChangingDate(false);
             act(

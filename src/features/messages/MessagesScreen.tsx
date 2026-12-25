@@ -41,7 +41,16 @@ import { blockConfirmation } from '../people/blockConfirmation';
 import { reportConfirmation } from '../people/reportPerson';
 import { EmptyState } from '../../ui/EmptyState';
 import { FilterChips } from '../../ui/FilterChips';
-import { ChatIcon, PencilIcon, PersonAddIcon } from '../../ui/icons';
+import {
+  BlockIcon,
+  ChatIcon,
+  CircleIcon,
+  FlagIcon,
+  PencilIcon,
+  PersonAddIcon,
+  PersonIcon,
+  TrashIcon,
+} from '../../ui/icons';
 import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
@@ -55,6 +64,7 @@ import { useCircles } from '../../stores/circles';
 import type { MessagesParams } from './MessagesNavigator';
 import { useLoans } from '../../stores/loans';
 import { LoanRequests } from '../loans/LoanViews';
+import { circleTop, personTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<MessagesParams, 'MessagesHome'>;
 
@@ -197,17 +207,23 @@ export function MessagesScreen({ navigation }: Props) {
       heldFriend.state === 'pending_out');
   const personActions: SheetAction[] = heldPerson
     ? [
-        { title: 'Message', onPress: () => openDirect(heldPerson) },
+        {
+          title: 'Message',
+          Icon: ChatIcon,
+          onPress: () => openDirect(heldPerson),
+        },
         ...(heldIsFriend
           ? []
           : [
               {
                 title: 'Add friend',
+                Icon: PersonAddIcon,
                 onPress: () => setBefriend({ address: heldPerson }),
               },
             ]),
         {
           title: 'View',
+          Icon: PersonIcon,
           onPress: () => navigation.navigate('Person', { address: heldPerson }),
         },
       ]
@@ -222,12 +238,14 @@ export function MessagesScreen({ navigation }: Props) {
       ),
   );
 
+  const heldName = held ? held.title ?? shortAddress(held.id) : '';
   const heldActions: SheetAction[] = held
     ? [
         ...(held.kind === 'direct'
           ? [
               {
                 title: 'Delete conversation',
+                Icon: TrashIcon,
                 destructive: true,
                 onPress: () =>
                   askAfterMenu({
@@ -247,6 +265,7 @@ export function MessagesScreen({ navigation }: Props) {
               },
               {
                 title: 'Block',
+                Icon: BlockIcon,
                 destructive: true,
                 onPress: () =>
                   askAfterMenu(
@@ -263,6 +282,7 @@ export function MessagesScreen({ navigation }: Props) {
               },
               {
                 title: 'Report',
+                Icon: FlagIcon,
                 destructive: true,
                 onPress: () =>
                   askAfterMenu(
@@ -277,6 +297,7 @@ export function MessagesScreen({ navigation }: Props) {
           : [
               {
                 title: 'Open circle',
+                Icon: CircleIcon,
                 onPress: () => openCircleFrom(navigation, held.id),
               },
             ]),
@@ -450,6 +471,15 @@ export function MessagesScreen({ navigation }: Props) {
       <ActionSheet
         visible={heldPerson !== null}
         title={heldPerson ? nameOf(heldPerson) : undefined}
+        top={
+          heldPerson
+            ? personTop(
+                heldPerson,
+                nameOf(heldPerson),
+                nearby.includes(heldPerson) ? 'Nearby now' : undefined,
+              )
+            : undefined
+        }
         actions={personActions}
         onClose={() => setHeldPerson(null)}
       />
@@ -460,7 +490,14 @@ export function MessagesScreen({ navigation }: Props) {
       />
       <ActionSheet
         visible={held !== null}
-        title={held ? held.title ?? shortAddress(held.id) : undefined}
+        title={held ? heldName : undefined}
+        top={
+          held
+            ? held.kind === 'direct'
+              ? personTop(held.id, heldName)
+              : circleTop(held.id, heldName, bindingOf.get(held.id))
+            : undefined
+        }
         actions={heldActions}
         onClose={() => setHeld(null)}
       />

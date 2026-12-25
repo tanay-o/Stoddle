@@ -39,6 +39,9 @@ import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
+import { BlockIcon } from '../../ui/icons';
+import { copyTop } from '../menuTop';
+import { StageBar } from '../../ui/StageBar';
 
 type Props = NativeStackScreenProps<LogParams, 'Copy'>;
 
@@ -232,22 +235,32 @@ export function CopyScreen({ navigation, route }: Props) {
         visible={rating}
         title="Condition"
         message="The older it is, the more worn it looks."
+        top={copyTop(book, copy?.front)}
         actions={[
-          ...COPY_CONDITIONS.map(value => ({
-            title: CONDITION_NAMES[value],
-            onPress: () => {
-              saveStory({ condition: value });
-            },
-          })),
           {
             title: 'Not set',
+            Icon: BlockIcon,
+            chosen: !copy?.condition,
+            staysOpen: true,
             onPress: () => {
               saveStory({ condition: null });
             },
           },
         ]}
+        cancelTitle="Done"
         onClose={() => setRating(false)}
-      />
+      >
+        <StageBar
+          label="Condition"
+          stages={COPY_CONDITIONS.map(value => CONDITION_NAMES[value])}
+          value={
+            copy?.condition ? COPY_CONDITIONS.indexOf(copy.condition) : null
+          }
+          onChange={stage => {
+            saveStory({ condition: COPY_CONDITIONS[stage] });
+          }}
+        />
+      </ActionSheet>
       {inside}
     </View>
   );

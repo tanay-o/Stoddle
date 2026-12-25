@@ -5,7 +5,13 @@
  */
 import React, { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 
 import { ActionSheet, DISMISS_FALLBACK_MS } from '../../src/ui/ActionSheet';
 import { MoveIcon } from '../../src/ui/icons';
@@ -166,4 +172,82 @@ test('with a picture it is a list: its title and line at the top, then icons and
   expect(move.props.accessibilityValue).toEqual({ text: 'Reading now' });
   await act(() => fireEvent.press(move));
   expect(choose).toHaveBeenCalledTimes(1);
+});
+
+const about = {
+  picture: <View testID="cover" />,
+  size: { width: 92, height: 135 },
+  line: 'Dune',
+};
+
+test('a menu shows its message, ticks what is chosen and keeps a pinned choice', async () => {
+  const add = jest.fn();
+  await render(
+    <ActionSheet
+      visible
+      title="Lists"
+      message="They stay on this phone."
+      top={about}
+      actions={[
+        { title: 'Summer', chosen: true, onPress: () => {} },
+        { title: 'Winter', chosen: false, onPress: () => {} },
+        { title: 'New list…', pinned: true, onPress: add },
+      ]}
+      onClose={() => {}}
+    />,
+  );
+  expect(screen.getByText('They stay on this phone.')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Summer', selected: true }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Winter', selected: false }),
+  ).toBeTruthy();
+  const scrolls = within(screen.getByTestId('menu-list'));
+  expect(scrolls.getByText('Winter')).toBeTruthy();
+  expect(scrolls.queryByText('New list…')).toBeNull();
+  await act(() => fireEvent.press(screen.getByText('New list…')));
+  expect(add).toHaveBeenCalledTimes(1);
+});
+
+test('a list that goes on below fades at its foot until its end is reached', async () => {
+  await render(
+    <ActionSheet
+      visible
+      title="Lists"
+      top={about}
+      actions={[{ title: 'Summer', onPress: () => {} }]}
+      onClose={() => {}}
+    />,
+  );
+  const fade = () =>
+    screen.queryByTestId('menu-fade', { includeHiddenElements: true });
+  const list = screen.getByTestId('menu-list');
+  expect(fade()).toBeNull();
+  await act(async () => {
+    fireEvent(list, 'layout', { nativeEvent: { layout: { height: 300 } } });
+    fireEvent(list, 'contentSizeChange', 390, 700);
+  });
+  expect(fade()).toBeTruthy();
+  await act(async () => {
+    fireEvent.scroll(list, { nativeEvent: { contentOffset: { y: 400 } } });
+  });
+  expect(fade()).toBeNull();
+});
+
+test('a choice can leave the menu open', async () => {
+  const close = jest.fn();
+  const choose = jest.fn();
+  await render(
+    <ActionSheet
+      visible
+      title="Condition"
+      top={about}
+      actions={[{ title: 'Not set', staysOpen: true, onPress: choose }]}
+      onClose={close}
+    />,
+  );
+  await act(() => fireEvent.press(screen.getByText('Not set')));
+  expect(choose).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
 });

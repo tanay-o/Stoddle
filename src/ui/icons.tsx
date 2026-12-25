@@ -655,3 +655,113 @@ export function TrashIcon(props: IconProps) {
     </Icon>
   );
 }
+
+/** The other menus' own (1.2): a photo, online, text, a person, taken out, hidden, shown, blocked, reported, no date, joined. */
+export function PhotoIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Rect x={3.5} y={4.5} width={17} height={15} rx={2} />
+      <Circle cx={8.5} cy={9.5} r={1.5} />
+      <Path d="m4 17 5-4.5 3.5 3 3.5-4 4.5 4.5" />
+    </Icon>
+  );
+}
+
+export function GlobeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M3.5 12h17" />
+      <Path d="M12 3.5c2.4 2.4 3.5 5.2 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.2-3.5-8.5s1.1-6.1 3.5-8.5Z" />
+    </Icon>
+  );
+}
+
+export function TextIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5 6.5h14" />
+      <Path d="M5 11h14" />
+      <Path d="M5 15.5h9" />
+    </Icon>
+  );
+}
+
+export function PersonIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Circle cx={12} cy={8} r={4} />
+      <Path d="M4.5 20.5c0-4 3.3-6.5 7.5-6.5s7.5 2.5 7.5 6.5" />
+    </Icon>
+  );
+}
+
+export function PersonOffIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Circle cx={10} cy={8} r={3.75} />
+      <Path d="M3 20c0-3.8 3.1-6.3 7-6.3 1.5 0 2.9.4 4 1" />
+      <Path d="M15.5 17h6" />
+    </Icon>
+  );
+}
+
+export function EyeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M3 12c2-3.8 5.2-6 9-6s7 2.2 9 6c-2 3.8-5.2 6-9 6s-7-2.2-9-6Z" />
+      <Circle cx={12} cy={12} r={2.5} />
+    </Icon>
+  );
+}
+
+export function EyeOffIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M3 12c2-3.8 5.2-6 9-6s7 2.2 9 6c-2 3.8-5.2 6-9 6s-7-2.2-9-6Z" />
+      <Path d="M5 19.5 19 4.5" />
+      <Circle cx={12} cy={12} r={2.5} />
+    </Icon>
+  );
+}
+
+export function BlockIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="m6 6 12 12" />
+    </Icon>
+  );
+}
+
+export function FlagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M6 21V4" />
+      <Path d="M6 4.5h11.5l-2.5 4 2.5 4H6" />
+    </Icon>
+  );
+}
+
+export function NoDateIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Rect x={4} y={5.5} width={16} height={15} rx={2} />
+      <Path d="M4 10.5h16" />
+      <Path d="M8.5 3.5v4" />
+      <Path d="M15.5 3.5v4" />
+      <Path d="m10 13.5 4 4" />
+      <Path d="m14 13.5-4 4" />
+    </Icon>
+  );
+}
+
+export function JoinIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M4 5h4c3 0 4 7 8 7h4" />
+      <Path d="M4 19h4c3 0 4-7 8-7" />
+      <Path d="m17 9 3 3-3 3" />
+    </Icon>
+  );
+}

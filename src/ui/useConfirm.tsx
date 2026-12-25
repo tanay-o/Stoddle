@@ -2,12 +2,14 @@
 import React, { useRef, useState } from 'react';
 
 import { ActionSheet } from './ActionSheet';
-import type { SheetAction } from './ActionSheet';
+import type { SheetAction, SheetTop } from './ActionSheet';
 
 /** What is asked before something the reader just tapped is done. */
 export interface Confirmation {
   title?: string;
   message: string;
+  /** What it is about, for a menu asked this way: its choices are then a list with icons. */
+  top?: SheetTop;
   action: SheetAction;
   /** Other choices, under the first. */
   more?: SheetAction[];
@@ -38,6 +40,7 @@ export function useConfirm(): {
         visible={asked !== null}
         title={asked?.title}
         message={asked?.message}
+        top={asked?.top}
         actions={
           asked?.afterClose
             ? actions.map(action => ({

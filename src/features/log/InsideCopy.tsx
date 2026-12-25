@@ -50,6 +50,7 @@ import {
   BOOK_OPENS,
   PAGE_TURN_MS,
 } from '../../domain/motionValues';
+import { useLibrary } from '../../stores/library';
 import { useBookPages } from '../../stores/bookPages';
 import { useBookPicks } from '../../stores/bookPicks';
 import { useLoans } from '../../stores/loans';
@@ -72,7 +73,14 @@ import {
 } from '../../ui/bookPages';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
-import { CheckIcon, ChevronRightIcon, PlusIcon } from '../../ui/icons';
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  PencilIcon,
+  PhotoIcon,
+  PlusIcon,
+  TextIcon,
+} from '../../ui/icons';
 import { ease, motionTiming } from '../../ui/motion';
 import {
   coverShadow,
@@ -89,6 +97,7 @@ import { useConfirm } from '../../ui/useConfirm';
 import { photographPage } from '../scan/openBookPhoto';
 import { OwnPageEditor } from './OwnPageEditor';
 import { UNDO_MS } from './WordsSection';
+import { bookTop } from '../menuTop';
 
 /** How far a finger goes before a page follows it, and before letting go turns it. */
 const DRAG_FROM = 6;
@@ -156,6 +165,7 @@ export function InsideCopy({
   });
   const closing = useRef(false);
   const { ask, sheet } = useConfirm();
+  const about = useLibrary(state => state.books.find(b => b.id === seed));
   const [numbering, setNumbering] = useState(false);
   /** The photo waiting for its page's number; null for a blank page. */
   const photoPage = useRef<string | null>(null);
@@ -345,8 +355,10 @@ export function InsideCopy({
     ask({
       title: 'Add a page',
       message: staysNote,
+      top: about ? bookTop(about) : undefined,
       action: {
         title: 'Scan the text',
+        Icon: TextIcon,
         detail: "The page's words, to read and mark",
         onPress: () =>
           usePageScan.getState().show({
@@ -359,6 +371,7 @@ export function InsideCopy({
       more: [
         {
           title: 'Photo of a page',
+          Icon: PhotoIcon,
           detail: 'For a page with a doodle on it',
           onPress: () => {
             photographPage()
@@ -375,6 +388,7 @@ export function InsideCopy({
         },
         {
           title: 'Blank page',
+          Icon: PencilIcon,
           detail: 'To write and draw on',
           onPress: () => {
             photoPage.current = null;

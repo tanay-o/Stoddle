@@ -320,9 +320,10 @@ test('Find Online offers only results with a cover; the pick wears on save', asy
   await renderEdit();
   await changeCover('Look online');
   expect(lookup.search).toHaveBeenCalledWith('Dune', 'Frank Herbert');
-  expect(screen.getAllByText(/^Dune · Frank Herbert/)).toHaveLength(1);
+  const results = screen.getAllByText(/^Frank Herbert · \d+ pages/);
+  expect(results).toHaveLength(1);
   await act(() =>
-    fireEvent.press(screen.getByText('Dune · Frank Herbert · 896 pages')),
+    fireEvent.press(screen.getByText('Frank Herbert · 896 pages')),
   );
   expect(lookup.cover).toHaveBeenCalledWith(9);
   await save();

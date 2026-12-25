@@ -805,7 +805,9 @@ describe('lists', () => {
     await renderBook('r1');
     await choose('Add to a list…');
     await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: '✓ Summer' })),
+      fireEvent.press(
+        screen.getByRole('button', { name: 'Summer', selected: true }),
+      ),
     );
     await act(() => new Promise<void>(done => setTimeout(done, 400)));
     expect(drop).toHaveBeenCalledWith('l1', 'r1');
