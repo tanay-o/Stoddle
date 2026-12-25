@@ -148,6 +148,7 @@ export function MeScreen({ navigation }: Props) {
     const coverOf = (id: string) => {
       const b = byId.get(id)!;
       return {
+        id: b.id,
         binding: b.binding ?? bindingForTitle(b.title),
         title: b.title,
         image: covers[b.id],

@@ -13,7 +13,7 @@ const NONE: readonly BookTab[] = [];
 /** Covers and books often change together: one read for all of it. */
 const SETTLE_MS = 200;
 
-/** Reads them for Shelf, and again when a book, its owner or its cover changes. */
+/** Reads them for every cover, and again when a book, its owner or its cover changes. */
 export function useLoadTabs(): void {
   const books = useLibrary(state => state.books);
   const covers = useLibrary(state => state.covers);
@@ -43,6 +43,19 @@ export function useBookTabs(bookId: string): readonly BookTab[] {
     () => (stuck ? bookTabs(stuck.pages, total) : NONE),
     [stuck, total],
   );
+}
+
+/**
+ * The tabs of a book wherever its cover is drawn: none unless it wears its own copy's cover, or its
+ * lender's, as on Shelf.
+ */
+export function useCoverTabs(bookId: string): readonly BookTab[] {
+  const worn = useBookPages(state => state.stuck[bookId]?.worn === true);
+  const has = useLibrary(state =>
+    state.books.some(b => b.id === bookId && Boolean(b.owned || b.borrowed)),
+  );
+  const tabs = useBookTabs(bookId);
+  return worn && has ? tabs : NONE;
 }
 
 /** Each book's tabs that Shelf shows: only of a book that wears its own copy's cover, or its lender's. */

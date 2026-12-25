@@ -4,9 +4,9 @@ import React from 'react';
 
 import { bindingForTitle } from '../../domain/bindings';
 import type { BookStatus, LibraryBook } from '../../domain/library';
-import { BookCover } from '../../ui/BookCover';
 import { formatDateTime } from '../../ui/format';
 import { Row } from '../../ui/Group';
+import { MyCover } from '../MyCover';
 
 export const PILE_TITLES: Record<BookStatus, string> = {
   reading: 'Reading now',
@@ -64,7 +64,8 @@ export function PileRow({
         .filter(Boolean)
         .join(' · ')}
       left={
-        <BookCover
+        <MyCover
+          bookId={book.id}
           binding={book.binding ?? bindingForTitle(book.title)}
           image={cover}
         />

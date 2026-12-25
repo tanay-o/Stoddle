@@ -26,7 +26,6 @@ import { useLibrary } from '../../stores/library';
 import { useLoanFiles, waitingPagesOf } from '../../stores/loanFiles';
 import type { WaitingPage } from '../../stores/loanFiles';
 import { useLoans } from '../../stores/loans';
-import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
 import { dayLabel } from '../../ui/format';
 import { Group } from '../../ui/Group';
@@ -36,6 +35,7 @@ import { loadPageTypefaces } from '../../ui/pageTypefaces';
 import { makeStyles, radius, spacing, useColors } from '../../ui/theme';
 import { Tick, TickRow } from '../../ui/TickRow';
 import { Leaf, PickPage } from './PickPage';
+import { MyCover } from '../MyCover';
 
 const warn = (error: unknown) => console.warn('[loans]', error);
 const ACROSS = 3;
@@ -156,7 +156,8 @@ function CameBack({ loan, onDone }: { loan: Loan; onDone: () => void }) {
     <>
       <ScrollView contentContainerStyle={styles.list}>
         <View style={styles.book}>
-          <BookCover
+          <MyCover
+            bookId={loan.bookId}
             binding={book?.binding ?? bindingForTitle(title)}
             size="title"
             title={title}

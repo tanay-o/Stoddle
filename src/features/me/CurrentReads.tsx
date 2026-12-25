@@ -14,9 +14,9 @@ import { bookPage, pileOf } from '../../domain/library';
 import type { LibraryBook } from '../../domain/library';
 import { progress } from '../../domain/stats';
 import type { LibrarySession } from '../../stores/library';
-import { BookCover } from '../../ui/BookCover';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { coverSizes, makeStyles, spacing } from '../../ui/theme';
+import { MyCover } from '../MyCover';
 
 /** From this text size the books go under each other, so their titles have room. */
 const STACK_FROM = 1.6;
@@ -57,7 +57,8 @@ export function CurrentReads({
           pressed && styles.pressed,
         ]}
       >
-        <BookCover
+        <MyCover
+          bookId={book.id}
           binding={book.binding ?? bindingForTitle(book.title)}
           size={stacked ? 'title' : 'shelf'}
           title={book.title}

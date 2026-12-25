@@ -30,6 +30,7 @@ import {
   useIntroWait,
 } from './walkthrough/useWalkthroughVisit';
 import { useAppearance } from '../stores/appearance';
+import { useLoadTabs } from '../stores/bookTabs';
 import { useIdentity } from '../stores/identity';
 import { useLaunchHandoff } from '../ui/LaunchReveal';
 import { GEMS, newlyEarned } from '../domain/gems';
@@ -66,6 +67,8 @@ export function MainTabs() {
   const year = useDialYear();
   const opening = useStartTab();
   useWalkthroughMilestones();
+  // Covers wear their tabs on every page, whichever opens first.
+  useLoadTabs();
 
   // The dial shows your gems, in your order; gems earned since the last launch arrive last.
   const dialGems = useDialGems();

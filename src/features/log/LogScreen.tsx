@@ -39,7 +39,7 @@ import { useLoans } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { Button } from '../../ui/Button';
-import { useLoadTabs, useShelfTabs } from '../../stores/bookTabs';
+import { useShelfTabs } from '../../stores/bookTabs';
 import { usePreparedBook } from './preparedBook';
 import { EmptyState } from '../../ui/EmptyState';
 import { formatDate } from '../../ui/format';
@@ -154,7 +154,6 @@ export function LogScreen({ route, navigation }: Props) {
       clearTimeout(idle);
     };
   }, [selectedCover, ownedInFront]);
-  useLoadTabs();
   const tabs = useShelfTabs();
   usePreparedBook(ownedInFront ? book.id : null);
   const reading = useMemo(() => pileOf(books, 'reading'), [books]);
