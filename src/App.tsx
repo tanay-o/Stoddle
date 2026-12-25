@@ -57,6 +57,7 @@ import { attachPeople } from './stores/people';
 import { attachCircle, attachCircleCovers } from './stores/circle';
 import { attachCircles } from './stores/circles';
 import { useCrashReport } from './stores/crashReport';
+import { useGoalsPage } from './stores/goalsPage';
 import { configureServices } from './stores/services';
 import { attachStats } from './stores/stats';
 import { deviceTimeZone } from './stores/device';
@@ -139,6 +140,11 @@ useCrashReport
   .getState()
   .load()
   .catch(error => console.warn('[crash]', error));
+// Whether the goals questions have opened this year (F22).
+useGoalsPage
+  .getState()
+  .load()
+  .catch(error => console.warn('[goals]', error));
 useNotificationPrefs
   .getState()
   .load()

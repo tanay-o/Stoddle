@@ -23,8 +23,8 @@ import { addDays, localDate, localTime } from './week';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The demo's yearly goal, in books, when the reader has none. */
-export const DEMO_GOAL = 24;
+/** The demo's goals, each only when the reader has none of its kind. */
+export const DEMO_GOALS = { books: 24, authors: 7, days: 5, minutes: 30 };
 export const DEMO_LIST = 'Summer reads';
 
 export interface DemoSession {

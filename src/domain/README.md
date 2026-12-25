@@ -38,7 +38,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   `detailsState.ts` (the details gem), `coverColours.ts`.
 - **Look and motion:** `bindings.ts` (never reorder: hashes index it), `look.ts`, `motionValues.ts`,
   `coverFlight.ts`, `coverSwipe.ts`, `shelf.ts`, `dial.ts`, `gems.ts`, `marquee.ts`, `monogram.ts`,
-  `launchGate.ts`, `countUp.ts`, `celebrations.ts`.
+  `launchGate.ts`, `countUp.ts`, `celebrations.ts`, `goals.ts` (the reading goals' counts, when they are asked and when the dial shows the year) and `goalQuestions.ts` (their words and numbers).
 - **Time:** `week.ts` (local dates, ISO weeks, time-zone maths). Use it; never `new Date().getDay()`.
 - **Feedback:** `feedback.ts` (1.1: the drafts, and what a crash report may hold; `cleanWords` takes out
   anything of the reader's), `report.ts` (reporting a person), `mailto.ts`.

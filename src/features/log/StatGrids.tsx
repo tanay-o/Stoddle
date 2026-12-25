@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Log's stats as two grids of tiles inside View more: This book (speed, words per minute, pace,
- * projected finish) and Your reading (this week, streak, the yearly goal, and minutes per week).
+ * projected finish) and Your reading (this week, streak, the goals, and minutes per week).
  */
 import React from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { BookStats } from '../../domain/library';
+import { goalLabel } from '../../domain/goalQuestions';
+import { GOAL_KINDS } from '../../domain/goals';
+import { useGoalsPage } from '../../stores/goalsPage';
 import { formatDate } from '../../ui/format';
+import { CheckIcon } from '../../ui/icons';
 import { ProgressBar } from '../../ui/ProgressBar';
-import { makeStyles, spacing, tabular } from '../../ui/theme';
+import { makeStyles, spacing, tabular, useColors } from '../../ui/theme';
 import { WeeklyChart } from '../../ui/WeeklyChart';
+import { useGoalProgress } from '../goals/useGoalProgress';
 import { Tile } from './BookTiles';
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -100,19 +105,10 @@ export function ReadingStatsGrid({
   minutesThisWeek,
   streak,
   weekly,
-  year,
-  finishedThisYear,
-  goal,
-  onGoal,
 }: {
   minutesThisWeek: number;
   streak: number;
   weekly: React.ComponentProps<typeof WeeklyChart>['bars'];
-  year: number;
-  finishedThisYear: number;
-  goal: number | null;
-  /** Sets or changes the yearly goal. */
-  onGoal: () => void;
 }) {
   const styles = useStyles();
   return (
@@ -126,38 +122,7 @@ export function ReadingStatsGrid({
             value={streak === 1 ? '1 day' : `${streak} days`}
           />
         </>,
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            goal === null
-              ? `Set a goal for the year. ${booksText(
-                  finishedThisYear,
-                )} finished in ${year}`
-              : `${year} goal: ${finishedThisYear} of ${booksText(
-                  goal,
-                )}. Change the goal`
-          }
-          onPress={onGoal}
-          style={({ pressed }) => [styles.flex, pressed && styles.pressed]}
-        >
-          <Tile wide label={`${year} goal`}>
-            {goal === null ? (
-              <>
-                <Text style={styles.link}>Set a goal for the year</Text>
-                <Text style={styles.quiet}>
-                  {`${booksText(finishedThisYear)} finished so far`}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={styles.goal}>
-                  {`${finishedThisYear} of ${booksText(goal)}`}
-                </Text>
-                <ProgressBar value={finishedThisYear / goal} />
-              </>
-            )}
-          </Tile>
-        </Pressable>,
+        <GoalsTile />,
         <View style={styles.flex}>
           <Tile wide label="Minutes per week, every book">
             <WeeklyChart bars={weekly} />
@@ -165,6 +130,60 @@ export function ReadingStatsGrid({
         </View>,
       ]}
     />
+  );
+}
+
+/** The goals that are set (F22), each with its count and a bar; one reached gets a tick. */
+function GoalsTile() {
+  const styles = useStyles();
+  const colors = useColors();
+  const { goals, progress, year } = useGoalProgress();
+  const set = GOAL_KINDS.filter(kind => goals[kind] !== null);
+  const finished = `${booksText(progress.books)} finished in ${year}`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        set.length === 0
+          ? `Set a reading goal. ${finished}`
+          : `Goals. ${set
+              .map(
+                kind =>
+                  `${goalLabel(kind, year)}: ${progress[kind]} of ${
+                    goals[kind]
+                  }`,
+              )
+              .join('. ')}. Change your goals`
+      }
+      onPress={() => useGoalsPage.getState().show()}
+      style={({ pressed }) => [styles.flex, pressed && styles.pressed]}
+    >
+      <Tile wide label="Goals">
+        {set.length === 0 ? (
+          <>
+            <Text style={styles.link}>Set a reading goal</Text>
+            <Text style={styles.quiet}>{finished}</Text>
+          </>
+        ) : (
+          <View style={styles.goals}>
+            {set.map(kind => (
+              <View key={kind} style={styles.goalRow}>
+                <View style={styles.goalLine}>
+                  <Text style={styles.goalName}>{goalLabel(kind, year)}</Text>
+                  <Text style={styles.goal}>
+                    {`${progress[kind]} of ${goals[kind]}`}
+                  </Text>
+                  {progress[kind] >= goals[kind]! && (
+                    <CheckIcon color={colors.buckram} size={16} />
+                  )}
+                </View>
+                <ProgressBar value={progress[kind] / goals[kind]!} />
+              </View>
+            ))}
+          </View>
+        )}
+      </Tile>
+    </Pressable>
   );
 }
 
@@ -181,6 +200,10 @@ const useStyles = makeStyles((colors, type) => ({
   value: { ...type.subhead, color: colors.ink },
   quiet: { ...type.subhead, color: colors.faded },
   link: { ...type.subhead, color: colors.buckram },
+  goals: { gap: spacing.md },
+  goalRow: { gap: spacing.sm },
+  goalLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  goalName: { ...type.subhead, color: colors.ink, flex: 1 },
   goal: { ...type.headline, ...tabular, color: colors.ink },
   pressed: { opacity: 0.7 },
 }));

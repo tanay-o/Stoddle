@@ -17,6 +17,8 @@ import { LogScreen } from '../../src/features/log/LogScreen';
 import { useLogPage } from '../../src/stores/logPage';
 import { useLaunch } from '../../src/stores/launch';
 import { useCircles } from '../../src/stores/circles';
+import { NO_GOALS } from '../../src/domain/goals';
+import { useGoalsPage } from '../../src/stores/goalsPage';
 import { useLibrary } from '../../src/stores/library';
 import { useLoans } from '../../src/stores/loans';
 import { useLog } from '../../src/stores/log';
@@ -78,7 +80,6 @@ let move: jest.Mock;
 let setPages: jest.Mock;
 let finish: jest.Mock;
 let stop: jest.Mock;
-let setGoal: jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -86,9 +87,6 @@ beforeEach(() => {
   move = jest.fn(async () => ({ ok: true }));
   setPages = jest.fn(async () => {});
   stop = jest.fn(async () => {});
-  setGoal = jest.fn(async (goal: number | null) => {
-    useLibrary.setState({ goal });
-  });
   // Finishing moves the book in the store, as the real one does.
   finish = jest.fn(async (id: string, answers) => {
     useLibrary.setState(state => ({
@@ -115,9 +113,8 @@ beforeEach(() => {
     setPages,
     finish,
     stop,
-    setGoal,
     reads: [],
-    goal: null,
+    goals: NO_GOALS,
   });
 });
 
@@ -324,7 +321,7 @@ test('View more holds this book’s stats and your reading as two grids', async 
   expect(screen.getByText('Minutes per week, every book')).toBeTruthy();
 });
 
-test('the yearly goal counts this year’s finished books', async () => {
+test('the goal tile shows the goals that are set, and opens the questions', async () => {
   const year = new Date().getFullYear();
   useLibrary.setState(state => ({
     books: [
@@ -345,25 +342,23 @@ test('the yearly goal counts this year’s finished books', async () => {
   }));
   await renderLog();
   await act(() => fireEvent.press(screen.getByLabelText('Show more')));
-  expect(screen.getByText('2 books finished so far')).toBeTruthy();
-  await act(() => fireEvent.press(screen.getByText('Set a goal for the year')));
-  await act(() => fireEvent.changeText(screen.getByLabelText('Books'), '24'));
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Save' })),
-  );
-  expect(setGoal).toHaveBeenCalledWith(24);
-  expect(screen.getByText(`${year} goal`)).toBeTruthy();
-  expect(screen.getByText('2 of 24 books')).toBeTruthy();
+  expect(screen.getByText(`2 books finished in ${year}`)).toBeTruthy();
+  await act(() => fireEvent.press(screen.getByText('Set a reading goal')));
+  expect(useGoalsPage.getState().visible).toBe(true);
+  useGoalsPage.getState().close();
 
   await act(() =>
-    fireEvent.press(screen.getByLabelText(/goal: 2 of 24 books/)),
+    useLibrary.setState({ goals: { ...NO_GOALS, books: 24, days: 5 } }),
   );
-  expect(screen.getByLabelText('Books').props.value).toBe('24');
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Remove goal' })),
-  );
-  expect(setGoal).toHaveBeenLastCalledWith(null);
-  expect(screen.getByText('Set a goal for the year')).toBeTruthy();
+  expect(screen.getByText(`Books in ${year}`)).toBeTruthy();
+  expect(screen.getByText('2 of 24')).toBeTruthy();
+  expect(screen.getByText('0 of 5')).toBeTruthy();
+  expect(screen.queryByText('Minutes today')).toBeNull();
+  expect(
+    screen.getByLabelText(
+      `Goals. Books in ${year}: 2 of 24. Days this week: 0 of 5. Change your goals`,
+    ),
+  ).toBeTruthy();
 });
 
 test('a book lists its earlier reads, newest first, with their rating and reason', async () => {

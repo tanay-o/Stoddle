@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings → General → Reset: every choice about how the app looks, feels and shares goes back to
- * how a new phone has it. Your reading, circles, messages, profiles (with their colours), yearly
- * goal, blocked people, earned gems and Bloom all stay, and so do the walkthroughs already seen.
+ * how a new phone has it. Your reading, circles, messages, profiles (with their colours), reading
+ * goals, blocked people, earned gems and Bloom all stay, and so do the walkthroughs already seen.
  */
 import { DEFAULT_LOOK } from '../domain/look';
 import { useAppearance } from './appearance';

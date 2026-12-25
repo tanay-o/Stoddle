@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { NO_GOALS } from '../../src/domain/goals';
 import { listBloom } from '../../src/data/bloom';
 import { getCopy, listCopies } from '../../src/data/bookCopies';
 import { bookLookup, setBookLookup } from '../../src/data/bookLookup';
@@ -23,7 +24,7 @@ import {
   readingPainting,
 } from '../../src/features/log/bookCircles';
 import { PICKS_CATALOG } from '../../src/domain/picksCatalog';
-import { DEMO_COPY } from '../../src/domain/demo';
+import { DEMO_COPY, DEMO_GOALS } from '../../src/domain/demo';
 import { OLD_DEMO_BOOKS, OLD_DEMO_CAME_FROM } from '../../src/domain/oldDemo';
 import { NO_NOTES } from '../../src/domain/sessionNotes';
 import { useBookPages } from '../../src/stores/bookPages';
@@ -132,7 +133,7 @@ test('a few books, one on every shelf, and two circles', async () => {
   expect(book('Circe')).toMatchObject({ rating: 4.5, owned: true });
   expect(book('Ulysses')!.dnfReason).toBeTruthy();
   expect(book('Frankenstein')).toMatchObject({ totalPages: 0, owned: true });
-  expect(library().goal).toBe(24);
+  expect(library().goals).toEqual(DEMO_GOALS);
   expect(names()).toEqual(['Sunday Classics', 'Thursday Chats']);
   expect(useLists.getState().lists).toHaveLength(1);
 
@@ -431,7 +432,7 @@ describe('removing it', () => {
     });
     if (!circle.ok) throw new Error('circle failed');
     await library().addPicks(['Horror']);
-    await library().setGoal(12);
+    await library().setGoals({ ...NO_GOALS, books: 12 });
     return mine.id;
   }
 
@@ -440,11 +441,11 @@ describe('removing it', () => {
     const before = await snapshot();
     const { balance } = useBloom.getState();
     await add();
-    expect(library().goal).toBe(12);
+    expect(library().goals.books).toBe(12);
     expect(useDemo.getState().phase).toBe('added');
     await removeDemo();
     expect(await snapshot()).toEqual(before);
-    expect(library().goal).toBe(12);
+    expect(library().goals.books).toBe(12);
     expect(useBloom.getState().balance).toBe(balance);
     expect(await demoAdded()).toBe(false);
     expect(useDemo.getState().phase).toBe('none');
@@ -455,13 +456,13 @@ describe('removing it', () => {
   test('the goal the demo set goes, and one you changed since stays', async () => {
     await library().refresh();
     await add();
-    expect(library().goal).toBe(24);
+    expect(library().goals).toEqual(DEMO_GOALS);
     await removeDemo();
-    expect(library().goal).toBeNull();
+    expect(library().goals).toEqual(NO_GOALS);
     await add();
-    await library().setGoal(30);
+    await library().setGoals({ ...DEMO_GOALS, books: 30 });
     await removeDemo();
-    expect(library().goal).toBe(30);
+    expect(library().goals).toEqual({ ...NO_GOALS, books: 30 });
   });
 
   test('no launch brings a removed circle back, and the demo can be added again', async () => {

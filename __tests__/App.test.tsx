@@ -89,6 +89,18 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
       await fireEvent.press(last('Skip'));
     });
   }
+  // The goals (1.2): one set, the rest skipped.
+  await screen.findByText(/^How many books in/);
+  await act(async () => {
+    await fireEvent.press(last('Next'));
+  });
+  for (let i = 0; i < 3; i++)
+    await act(async () => {
+      await fireEvent.press(last('Skip this one'));
+    });
+  await act(async () => {
+    await fireEvent.press(screen.getByLabelText('Done'));
+  });
   expect(await screen.findByText('Who sees what.')).toBeTruthy();
   await act(async () => {
     await fireEvent.press(last('Continue'));
@@ -108,9 +120,10 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
   const dial = await screen.findByLabelText('Pages', {}, { timeout: 5000 });
   // The Bloom earned so far may already be waiting on Shelf.
   expect(dial.props.accessibilityValue.text).toMatch(/^Shelf/);
-  const labels = dial.props.accessibilityActions.map(
-    (action: { label?: string }) => action.label,
-  );
+  // From late December to January it also offers the goals, which Goals.test.tsx checks.
+  const labels = dial.props.accessibilityActions
+    .filter((action: { name: string }) => action.name !== 'goals')
+    .map((action: { label?: string }) => action.label);
   expect(labels.filter(Boolean)).toEqual([
     'Show all pages',
     'Go to Shelf',

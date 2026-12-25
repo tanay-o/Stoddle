@@ -23,6 +23,8 @@ import { useAppearance } from '../../src/stores/appearance';
 import { useDirect } from '../../src/stores/direct';
 import { useGems } from '../../src/stores/gems';
 import { useIdentity } from '../../src/stores/identity';
+import { NO_GOALS } from '../../src/domain/goals';
+import { useGoalsPage } from '../../src/stores/goalsPage';
 import { useLibrary } from '../../src/stores/library';
 import { useNotificationPrefs } from '../../src/stores/notificationPrefs';
 import { useNotifyPermission } from '../../src/stores/notifyPermission';
@@ -270,19 +272,20 @@ test('Storage shows the size and what is kept', async () => {
   expect(screen.getByText('120')).toBeTruthy();
 });
 
-test('Reading holds the goal, in place, with import and export', async () => {
-  useLibrary.setState({ goal: 24 });
+test('Reading opens the goals, with import and export', async () => {
+  useLibrary.setState({ goals: { ...NO_GOALS, books: 24, days: 5 } });
   await show(ReadingSettingsScreen);
-  expect(screen.getByText('24 books')).toBeTruthy();
+  expect(screen.getByText('2 set')).toBeTruthy();
   await opens('Import your books', 'Import');
   await opens('Export your data', 'Export');
   await opens('Covers', 'Covers');
-  await press('Yearly goal');
-  expect(screen.getByText(/^Your goal for \d{4}$/)).toBeTruthy();
+  await press('Reading goals');
+  expect(useGoalsPage.getState().visible).toBe(true);
+  useGoalsPage.getState().close();
 });
 
 test('with no goal, Reading says None', async () => {
-  useLibrary.setState({ goal: null });
+  useLibrary.setState({ goals: NO_GOALS });
   await show(ReadingSettingsScreen);
   expect(screen.getByText('None')).toBeTruthy();
 });

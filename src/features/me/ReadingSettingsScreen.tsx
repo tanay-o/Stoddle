@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Settings → Reading: your yearly goal, bringing your library in or taking it out, its covers
+ * Settings → Reading: your reading goals, bringing your library in or taking it out, its covers
  * (2026-12-05), and removing the Stoddle picks you haven't touched (2026-12-03).
  */
-import React, { useState } from 'react';
+import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { GOAL_KINDS } from '../../domain/goals';
+import { useGoalsPage } from '../../stores/goalsPage';
 import { useLibrary } from '../../stores/library';
 import { Group, Row } from '../../ui/Group';
 import { useConfirm } from '../../ui/useConfirm';
-import { GoalPrompt } from '../GoalPrompt';
 import { usePicks } from '../usePicks';
 import type { MeParams } from './MeNavigator';
 import { SettingsPage } from './SettingsPage';
@@ -17,8 +18,9 @@ import { SettingsPage } from './SettingsPage';
 export function ReadingSettingsScreen({
   navigation,
 }: NativeStackScreenProps<MeParams, 'ReadingSettings'>) {
-  const goal = useLibrary(state => state.goal);
-  const [editing, setEditing] = useState(false);
+  const set = useLibrary(
+    state => GOAL_KINDS.filter(kind => state.goals[kind] !== null).length,
+  );
   // Every book counts, Stoddle picks too: a binding is never done (2026-12-15).
   const own = useLibrary(state => state.books.length);
   const covered = useLibrary(
@@ -28,13 +30,12 @@ export function ReadingSettingsScreen({
   const picks = usePicks(ask);
   return (
     <SettingsPage>
-      <Group footer="How many books you'd like to finish this year. It's just for you, on this phone.">
+      <Group footer="Books and new authors a year, days a week, minutes a day. They're just for you, on this phone.">
         <Row
-          title="Yearly goal"
-          value={
-            goal === null ? 'None' : `${goal} ${goal === 1 ? 'book' : 'books'}`
-          }
-          onPress={() => setEditing(true)}
+          title="Reading goals"
+          value={set === 0 ? 'None' : `${set} set`}
+          chevron
+          onPress={() => useGoalsPage.getState().show()}
         />
       </Group>
       <Group header="Your books">
@@ -66,7 +67,6 @@ export function ReadingSettingsScreen({
           />
         </Group>
       )}
-      <GoalPrompt visible={editing} onClose={() => setEditing(false)} />
       {sheet}
     </SettingsPage>
   );

@@ -16,6 +16,7 @@ import type {
   PhoneState,
   RestorePlan,
 } from '../domain/exportData';
+import { parseMoreGoals } from '../domain/goals';
 import { pageCameBack, waitingPages } from '../domain/loanFiles';
 import { clearCacheFiles, writeCacheFile } from '../native/exportFile';
 import { listBloom } from './bloom';
@@ -55,6 +56,8 @@ import { listWords, saveWord } from './words';
 
 /** The same key as the library store's yearly goal. */
 const KV_READING_GOAL = 'reading.goal';
+/** The same key as the store's other goals. */
+const KV_READING_GOALS = 'reading.goals';
 
 async function listPlaces(db: Db): Promise<ListPlace[]> {
   const { rows } = await db.execute(
@@ -136,6 +139,7 @@ export async function gatherExport(
     unlocks,
     bloom,
     readingGoal: goal,
+    readingGoals: parseMoreGoals(await kvGet(db, KV_READING_GOALS)),
     loans,
     profiles: profiles.filter(p => picked.has(p.id)),
   };
@@ -176,6 +180,7 @@ export async function readPhoneState(db: Db): Promise<PhoneState> {
     unlocks: input.unlocks,
     bloomKeys: input.bloom.map(row => row.key),
     readingGoal: input.readingGoal,
+    readingGoals: input.readingGoals,
     profiles: profiles.map(({ id, label, name, handle, colour }) => ({
       id,
       label,
@@ -288,6 +293,8 @@ export async function applyRestore(db: Db, plan: RestorePlan): Promise<void> {
       );
     if (plan.readingGoal !== null)
       await kvSet(db, KV_READING_GOAL, String(plan.readingGoal));
+    if (plan.newGoals)
+      await kvSet(db, KV_READING_GOALS, JSON.stringify(plan.readingGoals));
     for (const p of plan.patchedProfiles)
       await db.execute(
         'UPDATE profiles SET label = ?, handle = ?, colour = ? WHERE id = ?',

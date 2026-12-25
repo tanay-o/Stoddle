@@ -3,7 +3,7 @@
  * Me (0.10.0; laid out again in 1.1, F16, to the user's design): your page as a reader. At the top
  * your picture, with an edit button for your profiles (`ProfilesSheet`) and the QR badge for your
  * code, beside your name, which you edit right there, and your About line; then your Bloom. Under
- * them three numbers, the calendar of the days you read with your streak, and View more stats,
+ * them three numbers, the calendar of the days you read with your streak, your goals, and Show more stats,
  * which opens Reading stats in place. Then your current reads, the shelf wheel of your piles and
  * lists (`ListWheel`), your reading in your circle when you have one, and your favourites.
  */
@@ -65,6 +65,7 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
+import { GoalsCard } from '../goals/GoalsCard';
 import { PILE_TITLES } from '../log/piles';
 import { CurrentReads } from './CurrentReads';
 import { FavouritesBox } from './FavouritesBox';
@@ -380,6 +381,7 @@ export function MeScreen({ navigation }: Props) {
           covers={covers}
           onBook={openBook}
         />
+        <GoalsCard />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: showStats }}

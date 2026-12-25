@@ -35,6 +35,8 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 - `importing.ts` (1.1): watches the cover run for the Importing page and Shelf's line. The run itself
   does the books Shelf shows first, then the rest (`startImport` in `library.ts`).
   `pastedList.ts` (1.1): looks a pasted list up and adds it, each book on its own shelf.
+- `goalsPage.ts` (1.2): whether the goals questions show, and the year they were last handled for, so they
+  open by themselves only once a year. The goals themselves are in `library.ts`.
 - `bookSearch.ts` (1.2): Search's results, covers and descriptions, five books a page. One page loads at
   a time, and an answer to an older search is dropped. Nothing is saved.
 - `doubles.ts` (1.1): books on the shelf twice, merged or kept, with the timer, the waiting log and

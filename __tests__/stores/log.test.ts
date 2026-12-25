@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { kvGet } from '../../src/data/kv';
+import { NO_GOALS } from '../../src/domain/goals';
+import { kvGet, kvSet } from '../../src/data/kv';
 import { listBloom } from '../../src/data/bloom';
 import { LookupError, setBookLookup } from '../../src/data/bookLookup';
 import { useUnlocks } from '../../src/stores/unlocks';
@@ -682,23 +683,40 @@ describe('the library', () => {
       totalPages: 400,
     });
     if (!added.ok) throw new Error('add failed');
-    await library().setGoal(2);
+    await library().setGoals({ ...NO_GOALS, books: 2 });
     await library().finish(added.id, { rating: null, review: null });
     await library().finish(bookId, { rating: null, review: null });
     stop();
     expect(kinds).toEqual(['bookAdded', 'finished', 'goal']);
   });
 
-  test('the yearly goal is kept on the phone, and can be cleared', async () => {
-    expect(library().goal).toBeNull();
-    await library().setGoal(24);
+  test('the finish that brings the last new author wanted is celebrated too', async () => {
+    const kinds: string[] = [];
+    const stop = useCelebrate.subscribe(state => kinds.push(state.kind ?? ''));
+    await library().setGoals({ ...NO_GOALS, books: 9, authors: 1 });
+    await library().finish(bookId, { rating: null, review: null });
+    stop();
+    expect(kinds).toEqual(['goal']);
+  });
+
+  test('goals are kept on the phone, and can be cleared', async () => {
+    expect(library().goals).toEqual(NO_GOALS);
+    const goals = { books: 24, authors: 7, days: null, minutes: 30 };
+    await library().setGoals(goals);
+    // The books goal stays where 1.1 kept it.
     expect(await kvGet(db, 'reading.goal')).toBe('24');
-    useLibrary.setState({ goal: null });
+    useLibrary.setState({ goals: NO_GOALS });
     await library().refresh();
-    expect(library().goal).toBe(24);
-    await library().setGoal(null);
+    expect(library().goals).toEqual(goals);
+    await library().setGoals(NO_GOALS);
     await library().refresh();
-    expect(library().goal).toBeNull();
+    expect(library().goals).toEqual(NO_GOALS);
+  });
+
+  test('a book goal from 1.1 is still there', async () => {
+    await kvSet(db, 'reading.goal', '18');
+    await library().refresh();
+    expect(library().goals).toEqual({ ...NO_GOALS, books: 18 });
   });
 
   test('editing a book keeps its sessions, dates, rating and circle link', async () => {
