@@ -16,7 +16,13 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -27,14 +33,16 @@ import {
 import { timeLeftText } from '../../domain/timeLeft';
 import { importCounts, useImporting } from '../../stores/importing';
 import type { Importing } from '../../stores/importing';
+import { useShelfTabs } from '../../stores/bookTabs';
 import { useLibrary } from '../../stores/library';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
+import { ease } from '../../ui/motion';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { WaveMist } from '../../ui/WaveMist';
 import { coverSizes, makeStyles, sizes, spacing } from '../../ui/theme';
 import { openShelf } from '../navigationRef';
-import { CoverRow } from './CoverRow';
+import { COVER_GAP, CoverRow } from './CoverRow';
 import {
   moreCovers,
   useClock,
@@ -43,17 +51,21 @@ import {
   useTimeLeft,
 } from './importTime';
 
+/** How long the books take to run off the screen once Open Stoddle is tapped. */
+export const LEAVE_MS = 620;
+
 const READY = 'Your shelf is ready';
 /** A cover in a row is at most this tall, and shrinks so both rows fit a small phone. */
-const MAX_COVER = 252;
+const MAX_COVER = 176;
 
-export function ImportingPage() {
+/** `onOpen`: in setup, what Open Stoddle does in place of going to Shelf. */
+export function ImportingPage({ onOpen }: { onOpen?: () => void } = {}) {
   const now = useImporting(state => state.now);
   const open = useImporting(state => state.open);
-  return now && open ? <Page now={now} /> : null;
+  return now && open ? <Page now={now} onOpen={onOpen} /> : null;
 }
 
-function Page({ now }: { now: Importing }) {
+function Page({ now, onOpen }: { now: Importing; onOpen?: () => void }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();
@@ -79,10 +91,25 @@ function Page({ now }: { now: Importing }) {
     AccessibilityInfo.announceForAccessibility(READY);
   }, [ready]);
 
-  function openApp() {
-    openShelf();
-    useImporting.getState().close();
-  }
+  /** The books run on off the screen and the words drop off it, then the app opens. */
+  const away = useSharedValue(0);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const ms = still ? 0 : LEAVE_MS;
+    if (ms > 0) away.value = withTiming(1, { duration: ms, easing: ease.in });
+    const done = setTimeout(() => {
+      if (onOpen) onOpen();
+      else openShelf();
+      useImporting.getState().close();
+    }, ms);
+    return () => clearTimeout(done);
+  }, [leaving, still, away, onOpen]);
+  const openApp = () => setLeaving(true);
+  const [footHeight, setFootHeight] = useState(0);
+  const drop = useAnimatedStyle(() => ({
+    transform: [{ translateY: away.value * footHeight }],
+  }));
 
   const title = ready
     ? READY
@@ -120,10 +147,17 @@ function Page({ now }: { now: Importing }) {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        {room > 0 && <Rows room={room} width={width} still={still} />}
+        {room > 0 && (
+          <Rows room={room} width={width} still={still} away={away} />
+        )}
       </View>
-      <View
-        style={[styles.foot, { paddingBottom: insets.bottom + spacing.md }]}
+      <Animated.View
+        onLayout={event => setFootHeight(event.nativeEvent.layout.height)}
+        style={[
+          styles.foot,
+          { paddingBottom: insets.bottom + spacing.md },
+          drop,
+        ]}
       >
         <View style={styles.words}>
           <Text style={styles.title} accessibilityRole="header">
@@ -141,7 +175,7 @@ function Page({ now }: { now: Importing }) {
             <Button title="Open Stoddle" onPress={openApp} />
           )}
         </View>
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -150,14 +184,17 @@ function Rows({
   room,
   width,
   still,
+  away,
 }: {
   room: number;
   width: number;
   still: boolean;
+  away: SharedValue<number>;
 }) {
   const styles = useStyles();
   const books = useLibrary(state => state.books);
   const images = useLibrary(state => state.covers);
+  const tabs = useShelfTabs();
   const wanted = useMemo(() => streamBooks(books).map(b => b.id), [books]);
   /** The books whose covers are here, in the order they came: a book never changes row. */
   const arrived = useRef<string[]>([]);
@@ -167,11 +204,13 @@ function Rows({
   const moving = useRef(false);
   moving.current ||= streamStarts(arrived.current.length, wanted.length);
 
-  const coverHeight = Math.min(MAX_COVER, Math.floor((room - spacing.md) / 2));
+  const coverHeight = Math.min(MAX_COVER, Math.floor(room / 2 - COVER_GAP));
   const row = {
     covers: images,
+    tabs,
     moving: moving.current,
     still,
+    away,
     width,
     coverHeight,
     coverWidth: Math.round(
@@ -189,7 +228,7 @@ function Rows({
 const useStyles = makeStyles((colors, type) => ({
   page: { ...StyleSheet.absoluteFill, backgroundColor: colors.paper },
   rows: { flex: 1, justifyContent: 'center' },
-  pair: { gap: spacing.md },
+  pair: { gap: COVER_GAP },
   foot: {
     gap: spacing.md,
     paddingHorizontal: spacing.lg,

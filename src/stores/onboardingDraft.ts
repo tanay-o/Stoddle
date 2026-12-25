@@ -6,44 +6,59 @@ import type { Goals } from '../domain/goals';
 import type { PickPlace } from '../domain/picks';
 import { emptyDraft } from '../domain/profiles';
 import type { OnboardingDraft } from '../domain/profiles';
+import type { SetupWay } from '../domain/setupFlow';
 
 interface DraftState {
+  /** Which reader this is, for the pages they see (`domain/setupFlow`). */
+  way: SetupWay;
+  /** An export that was brought back holds goals. */
+  goalsRestored: boolean;
+  /** A file or a list brought books in. */
+  broughtBooks: boolean;
   draft: OnboardingDraft;
   /** What the goals questions got; null until they are answered. */
   goals: Goals | null;
-  /** The Internet page has been answered: before that, setup looks nothing up. */
-  internetAnswered: boolean;
   /** Where the Stoddle picks go once setup is done (1.2); null for none. */
   picks: PickPlace | null;
+  /** The Internet page has been answered: before that, setup looks nothing up. */
+  internetAnswered: boolean;
   /** The handle follows the name until it is edited by hand. */
   handleEdited: boolean;
+  /** Setup starts, or a file changes what is left to ask. */
+  start(
+    way: SetupWay,
+    known?: Partial<Pick<DraftState, 'draft' | 'goals' | 'goalsRestored'>>,
+  ): void;
+  brought(): void;
   patch(p: Partial<OnboardingDraft>): void;
   setGoals(goals: Goals): void;
-  answerInternet(): void;
   setPicks(picks: PickPlace | null): void;
+  answerInternet(): void;
   setHandleEdited(edited: boolean): void;
   reset(): void;
 }
 
-export const useOnboardingDraft = create<DraftState>()(set => ({
+const NOTHING = () => ({
+  way: 'first' as SetupWay,
+  goalsRestored: false,
+  broughtBooks: false,
   draft: emptyDraft(''),
   goals: null,
+  picks: null as PickPlace | null,
   internetAnswered: false,
   handleEdited: false,
+});
+
+export const useOnboardingDraft = create<DraftState>()(set => ({
+  ...NOTHING(),
+  start: (way, known = {}) => set({ way, ...known }),
+  brought: () => set({ broughtBooks: true }),
   patch: p => set(state => ({ draft: { ...state.draft, ...p } })),
   setGoals: goals => set({ goals }),
-  answerInternet: () => set({ internetAnswered: true }),
-  picks: null,
   setPicks: picks => set({ picks }),
+  answerInternet: () => set({ internetAnswered: true }),
   setHandleEdited: edited => set({ handleEdited: edited }),
-  reset: () =>
-    set({
-      draft: emptyDraft(''),
-      goals: null,
-      internetAnswered: false,
-      picks: null,
-      handleEdited: false,
-    }),
+  reset: () => set(NOTHING()),
 }));
 
 /** Adds or removes one item of a list field. */

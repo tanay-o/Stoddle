@@ -6,7 +6,7 @@
  * drawn on the UI thread. Until it is ready, or if it can't be drawn, the flat cover (`children`)
  * stands in its place.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, Picture, createPicture } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -88,6 +88,7 @@ export function Book3D({
   away = false,
   tabs = NO_TABS,
   turned,
+  onDrawn,
   opener,
   hint,
   children,
@@ -116,6 +117,8 @@ export function Book3D({
   tabs?: readonly BookTab[];
   /** How far it is turned, when the page round it needs to know: for its flight. */
   turned?: SharedValue<number>;
+  /** It can be seen now. The page round it brings it in, so it doesn't turn to rest by itself. */
+  onDrawn?: () => void;
   /** Filled with how the book lies now, for a button on the page that opens it; null until drawn. */
   opener?: React.RefObject<(() => OpenedFrom | null) | null>;
   hint?: string;
@@ -156,8 +159,12 @@ export function Book3D({
 
   // A flat cover lands flat, and turns to show its spine; one that flew in 3D is turned already.
   const drawn = parts !== null;
+  const onDrawnRef = useRef(onDrawn);
+  onDrawnRef.current = onDrawn;
   useEffect(() => {
-    if (drawn)
+    if (!drawn) return;
+    if (onDrawnRef.current) onDrawnRef.current();
+    else
       turn.value = withTiming(
         BOOK.rest,
         motionTiming('standard', 'inOut', reduceMotion),

@@ -20,9 +20,17 @@ interface SetupAgainState {
   seen: number;
   /** Setup is being taken again, and how. */
   taking: 'keep' | 'new' | null;
+  /** The invitation is open. */
+  inviting: boolean;
+  /** It opened in this launch, so nothing else opens by itself. */
+  invited: boolean;
   load(): Promise<void>;
   /** Taken, or Not now: the invitation doesn't come again. */
   handled(): Promise<void>;
+  /** Opens the invitation: by itself once, or from Settings → Help. */
+  invite(): void;
+  /** Closes it. */
+  dismiss(): void;
   begin(way: 'keep' | 'new'): void;
   /** Out of setup, whether finished or left. */
   leave(): void;
@@ -34,6 +42,8 @@ export const useSetupAgain = create<SetupAgainState>()((set, get) => ({
   loaded: false,
   seen: 0,
   taking: null,
+  inviting: false,
+  invited: false,
   async load() {
     const seen = Number(await kvGet(await services().db, KV_SETUP_SEEN));
     set({ seen: seen > 0 ? seen : 0, loaded: true });
@@ -43,9 +53,11 @@ export const useSetupAgain = create<SetupAgainState>()((set, get) => ({
     set({ seen: SETUP_VERSION });
     await kvSet(await services().db, KV_SETUP_SEEN, String(SETUP_VERSION));
   },
-  begin: way => set({ taking: way }),
+  invite: () => set({ inviting: true, invited: true }),
+  dismiss: () => set({ inviting: false }),
+  begin: way => set({ taking: way, inviting: false }),
   leave: () => set({ taking: null }),
-  forget: () => set({ seen: 0, taking: null }),
+  forget: () => set({ seen: 0, taking: null, inviting: false, invited: false }),
 }));
 
 /** Whether to invite: the phone was set up before, by an older setup. */

@@ -11,6 +11,7 @@ import { MeNavigator } from './me/MeNavigator';
 import { MessagesNavigator } from './messages/MessagesNavigator';
 import { CrashAsk } from './CrashAsk';
 import { GoalsHost } from './goals/GoalsHost';
+import { InvitationHost } from './onboarding/InvitationHost';
 import { useDialYear } from './goals/useDialYear';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
@@ -32,6 +33,7 @@ import {
 import { useAppearance } from '../stores/appearance';
 import { useLoadTabs } from '../stores/bookTabs';
 import { useIdentity } from '../stores/identity';
+import { useEnding } from '../stores/ending';
 import { useImporting } from '../stores/importing';
 import { useLaunchHandoff } from '../ui/LaunchReveal';
 import { GEMS, newlyEarned } from '../domain/gems';
@@ -52,7 +54,10 @@ export function MainTabs() {
   const badges = useTabBadges();
   // The dial shows itself off once, right after onboarding, unless turned off on Me. Other
   // launches stay still but for Log's cover settling onto its shelf.
-  const { revealed } = useLaunchHandoff();
+  const launched = useLaunchHandoff().revealed;
+  // The end of setup plays over the app the same way (1.2).
+  const ended = useEnding(state => state.stage === 'off');
+  const revealed = launched && ended;
   const dialIntro = useAppearance(state => state.dialIntro);
   const onboarded = useIdentity(state => state.onboardedThisLaunch);
   // The Importing page covers the dial: its intro and the walkthroughs wait until it closes (1.2).
@@ -118,6 +123,8 @@ export function MainTabs() {
         <PhotographBookHost />
         {/* Over the dial, which it opens from: the goals questions have none (1.2). */}
         <GoalsHost wait={walkthroughWait} />
+        {/* The new setup, offered once to a phone that is set up already (1.2). */}
+        <InvitationHost wait={walkthroughWait} />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>

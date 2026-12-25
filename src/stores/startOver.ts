@@ -9,6 +9,7 @@ import { create } from 'zustand';
 import { listCircleIds } from '../data/circles';
 import { saveWholeCopy } from './exportData';
 import { useIdentity } from './identity';
+import { useLibrary } from './library';
 import { services } from './services';
 
 interface StartOverState {
@@ -32,6 +33,7 @@ export const useStartOver = create<StartOverState>()((set, get) => ({
   async erase() {
     if (get().copy === null) return false;
     await useIdentity.getState().reset();
+    await useLibrary.getState().refresh();
     return true;
   },
   forget: () => set({ copy: null }),

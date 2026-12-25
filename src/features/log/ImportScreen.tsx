@@ -12,16 +12,9 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { pickImportFiles } from '../../data/pickCsv';
-import { looksLikeAppExport } from '../../domain/exportData';
 import type { RestorePlan } from '../../domain/exportData';
-import { readImportFiles } from '../../domain/importAny';
 import type { Found } from '../../domain/importAny';
-import {
-  isPlaceholderTitle,
-  pileCounts,
-  planImport,
-} from '../../domain/importCsv';
+import { isPlaceholderTitle, pileCounts } from '../../domain/importCsv';
 import type {
   BookFill,
   FillField,
@@ -30,9 +23,10 @@ import type {
 } from '../../domain/importCsv';
 import { BOOK_STATUSES } from '../../domain/library';
 import { planRestoreFrom, restore } from '../../stores/exportData';
-import { RESTORE_ERRORS, RestorePreview } from './RestorePreview';
-import { importContext, useLibrary } from '../../stores/library';
-import { deviceTimeZone } from '../../stores/stats';
+import { RestorePreview } from './RestorePreview';
+import { pickBooks } from './pickBooks';
+import type { PickedBooks, PickedExport } from './pickBooks';
+import { useLibrary } from '../../stores/library';
 import { PageScroll } from '../../ui/PageScroll';
 import { Button } from '../../ui/Button';
 import { Group, Row } from '../../ui/Group';
@@ -54,21 +48,8 @@ const SITE_NAMES: Record<ImportSource, string> = {
 
 type Step =
   | { kind: 'start'; error: string | null }
-  | {
-      kind: 'preview';
-      /** Goodreads or StoryGraph, else `files` with how many were picked. */
-      source: ImportSource | 'files';
-      files: number;
-      found: Found;
-      /** Every book in the files: the store plans them again when the import runs. */
-      books: ImportedBook[];
-      add: ImportedBook[];
-      already: number;
-      /** Books already here that gain what they lack (2026-12-16). */
-      fills: BookFill[];
-    }
-  /** `text` is the file, to plan again when another profile is chosen as main. */
-  | { kind: 'restore'; plan: RestorePlan; text: string }
+  | PickedBooks
+  | PickedExport
   | {
       kind: 'done';
       added: number;
@@ -165,9 +146,6 @@ export function foundLine(found: Found, books: number): string {
   return line.filter(Boolean).join(' ');
 }
 
-const UNREADABLE =
-  "Stoddle can't read this kind of file. Save it as a CSV or a text file, then choose it again.";
-
 export function ImportScreen({ onPaste }: { onPaste: () => void }) {
   const styles = useStyles();
   const colors = useColors();
@@ -193,58 +171,13 @@ export function ImportScreen({ onPaste }: { onPaste: () => void }) {
   async function choose() {
     setBusy(true);
     try {
-      const files = await pickImportFiles();
-      if (files === null) return;
-      const app = files.find(
-        file => 'text' in file && looksLikeAppExport(file.text),
+      const picked = await pickBooks();
+      if (picked === null) return;
+      setStep(
+        picked.kind === 'error'
+          ? { kind: 'start', error: picked.error }
+          : picked,
       );
-      if (app && 'text' in app) {
-        if (files.length > 1) {
-          setStep({
-            kind: 'start',
-            error: 'Choose a Stoddle export by itself, without other files.',
-          });
-          return;
-        }
-        const text = app.text;
-        const planned = await planRestoreFrom(text);
-        setStep(
-          planned.ok
-            ? { kind: 'restore', plan: planned.plan, text }
-            : { kind: 'start', error: RESTORE_ERRORS[planned.error] },
-        );
-        return;
-      }
-      const read = readImportFiles(files, deviceTimeZone(), Date.now());
-      const picked = new Set(files.map(file => file.name)).size;
-      if (!read.ok) {
-        setStep({
-          kind: 'start',
-          error:
-            read.error === 'UNREADABLE'
-              ? UNREADABLE
-              : picked > 1
-              ? 'There are no books in those files.'
-              : 'There are no books in that file.',
-        });
-        return;
-      }
-      const library = useLibrary.getState();
-      const plan = planImport(
-        library.books,
-        read.books,
-        importContext(library),
-      );
-      setStep({
-        kind: 'preview',
-        source: read.source,
-        files: picked,
-        found: read.found,
-        books: read.books,
-        ...plan,
-      });
-    } catch {
-      setStep({ kind: 'start', error: "Stoddle couldn't read that file." });
     } finally {
       setBusy(false);
     }

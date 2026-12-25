@@ -18,20 +18,29 @@ import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { nextCover } from '../../domain/coverStream';
+import type { BookTab } from '../../domain/bookTabs';
+import { CoverTabs } from '../../ui/CoverTabs';
 import { makeStyles, opacity, radius, spacing } from '../../ui/theme';
 
 /** Points a second: slow enough to read a title as it passes (user's request). */
 const SPEED = 26;
+/** How far a cover is turned at the screen's edge, in degrees, and how deep the space it turns in. */
+const TURN = 30;
+const DEPTH = 800;
 /** The longest step one frame takes, so a stutter slows the row instead of making it skip. */
 const MAX_FRAME_MS = 50;
-const GAP = spacing.md;
+/** Room for the stickers round two covers, so nothing touches (user's request 2026-12-26). */
+export const COVER_GAP = 44;
+const GAP = COVER_GAP;
 
 export function CoverRow({
   ids,
   covers,
+  tabs = NO_TABS,
   direction,
   moving,
   still,
+  away,
   width,
   coverWidth,
   coverHeight,
@@ -39,11 +48,15 @@ export function CoverRow({
   /** The row's books whose covers are here. */
   ids: readonly string[];
   covers: Readonly<Record<string, string>>;
+  /** What sticks out of each, as on Shelf. */
+  tabs?: Readonly<Record<string, readonly BookTab[]>>;
   direction: 'right' | 'left';
   /** False until a few covers are in. */
   moving: boolean;
   /** Reduce Motion. */
   still: boolean;
+  /** 0 while it drifts, to 1 when the whole row has run on off its edge. */
+  away: SharedValue<number>;
   /** The screen's. */
   width: number;
   coverWidth: number;
@@ -96,7 +109,9 @@ export function CoverRow({
         {moving &&
           ids
             .slice(0, Math.ceil(width / step))
-            .map(id => <Cover key={id} image={covers[id]} box={box} />)}
+            .map(id => (
+              <Cover key={id} image={covers[id]} tabs={tabs[id]} box={box} />
+            ))}
       </View>
     );
   return (
@@ -112,8 +127,13 @@ export function CoverRow({
             travelled={travelled}
             start={direction === 'right' ? -step : width + GAP}
             sign={direction === 'right' ? 1 : -1}
+            away={away}
+            width={width}
+            coverWidth={coverWidth}
           >
-            {id && covers[id] ? <Cover image={covers[id]} box={box} /> : null}
+            {id && covers[id] ? (
+              <Cover image={covers[id]} tabs={tabs[id]} box={box} />
+            ) : null}
           </Place>
         );
       })}
@@ -128,6 +148,9 @@ function Place({
   travelled,
   start,
   sign,
+  away,
+  width,
+  coverWidth,
   children,
 }: {
   place: number;
@@ -136,6 +159,9 @@ function Place({
   travelled: SharedValue<number>;
   start: number;
   sign: 1 | -1;
+  away: SharedValue<number>;
+  width: number;
+  coverWidth: number;
   children: React.ReactNode;
 }) {
   const styles = useStyles();
@@ -144,30 +170,47 @@ function Place({
     // How many places ago this one came in.
     const ago = (((at - place) % count) + count) % count;
     const gone = travelled.value - (at - ago) * step;
-    return { transform: [{ translateX: start + sign * gone }] };
+    const x =
+      start + sign * (gone + away.value * (width + coverWidth + 2 * GAP));
+    // Facing the reader in the middle, and turned away toward either edge.
+    const side = (x + coverWidth / 2 - width / 2) / (width / 2);
+    return {
+      transform: [
+        { translateX: x },
+        { perspective: DEPTH },
+        { rotateY: `${Math.max(-1.4, Math.min(1.4, side)) * TURN}deg` },
+      ],
+    };
   });
   return (
     <Animated.View style={[styles.place, style]}>{children}</Animated.View>
   );
 }
 
+const NO_TABS = {};
+
 function Cover({
   image,
+  tabs,
   box,
 }: {
   image: string;
+  tabs?: readonly BookTab[];
   box: { width: number; height: number };
 }) {
   const styles = useStyles();
   return (
-    <View style={[styles.cover, box]} testID="drifting-cover">
-      <Image
-        source={{ uri: image }}
-        style={box}
-        resizeMode="cover"
-        fadeDuration={0}
-      />
-      <View style={styles.dim} />
+    <View testID="drifting-cover">
+      {tabs ? <CoverTabs tabs={tabs} {...box} /> : null}
+      <View style={[styles.cover, box]}>
+        <Image
+          source={{ uri: image }}
+          style={box}
+          resizeMode="cover"
+          fadeDuration={0}
+        />
+        <View style={styles.dim} />
+      </View>
     </View>
   );
 }

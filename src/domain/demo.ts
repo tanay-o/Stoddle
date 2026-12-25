@@ -1023,4 +1023,14 @@ export const DEMO_GUIDE: readonly {
       },
     ],
   },
+  {
+    header: 'The new setup',
+    rows: [
+      {
+        title: 'Take setup again',
+        subtitle:
+          'In Settings → Help. Pick Keep my profile to see every page: nothing about your profile changes until the end.',
+      },
+    ],
+  },
 ];

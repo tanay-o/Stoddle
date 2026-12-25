@@ -14,6 +14,7 @@ import { useCrashReport } from '../../src/stores/crashReport';
 import { useGoalsPage } from '../../src/stores/goalsPage';
 import { useIdentity } from '../../src/stores/identity';
 import { useLibrary } from '../../src/stores/library';
+import { useSetupAgain } from '../../src/stores/setupAgain';
 import { useLogPage } from '../../src/stores/logPage';
 import { configureServices } from '../../src/stores/services';
 import { useWalkthroughs } from '../../src/stores/walkthroughs';
@@ -49,6 +50,13 @@ beforeEach(async () => {
   useWalkthroughs.setState({ ...NEW_MEMORY, loaded: true, active: null });
   useIdentity.setState({ onboardedThisLaunch: false });
   useCrashReport.setState({ report: null });
+  useSetupAgain.setState({
+    loaded: true,
+    seen: 1,
+    taking: null,
+    inviting: false,
+    invited: false,
+  });
   useLogPage.setState({ open: null });
 });
 afterEach(() => jest.useRealTimers());
@@ -215,6 +223,16 @@ describe('opening by themselves', () => {
     await pass(10_000);
     // Nor once that is answered: one question a launch is enough.
     await act(() => useCrashReport.setState({ report: null }));
+    await pass(10_000);
+    expect(visible()).toBe(false);
+  });
+
+  test('not in the launch that invites to the new setup', async () => {
+    useSetupAgain.setState({ seen: 0 });
+    await render(<GoalsHost wait={false} />);
+    await pass(10_000);
+    expect(visible()).toBe(false);
+    await act(() => useSetupAgain.setState({ seen: 1, invited: true }));
     await pass(10_000);
     expect(visible()).toBe(false);
   });

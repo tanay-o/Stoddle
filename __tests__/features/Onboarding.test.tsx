@@ -1,45 +1,75 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+/** Setup's question pages (1.2), and bringing books. The order is in domain/setupFlow.test.ts. */
 import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import { DoneScreen } from '../../src/features/onboarding/DoneScreen';
+import { setBookLookup } from '../../src/data/bookLookup';
+import { pickImportFiles } from '../../src/data/pickCsv';
+import { BringBackScreen } from '../../src/features/onboarding/BringBackScreen';
+import { BringScreen } from '../../src/features/onboarding/BringScreen';
 import { GenresScreen } from '../../src/features/onboarding/GenresScreen';
 import { InternetScreen } from '../../src/features/onboarding/InternetScreen';
-import { InterestsScreen } from '../../src/features/onboarding/InterestsScreen';
 import { LookScreen } from '../../src/features/onboarding/LookScreen';
 import { NameScreen } from '../../src/features/onboarding/NameScreen';
-import { PermissionsScreen } from '../../src/features/onboarding/PermissionsScreen';
+import { NearbyScreen } from '../../src/features/onboarding/NearbyScreen';
 import { PicksScreen } from '../../src/features/onboarding/PicksScreen';
-import { ReadStyleScreen } from '../../src/features/onboarding/ReadStyleScreen';
-import { ShareScreen } from '../../src/features/onboarding/ShareScreen';
-import { ThemeScreen } from '../../src/features/onboarding/ThemeScreen';
 import { WelcomeScreen } from '../../src/features/onboarding/WelcomeScreen';
 import { useAppearance } from '../../src/stores/appearance';
+import { planRestoreFrom, restore } from '../../src/stores/exportData';
 import { useHello } from '../../src/stores/hello';
 import { useIdentity } from '../../src/stores/identity';
-import { useImporting } from '../../src/stores/importing';
 import { useLibrary } from '../../src/stores/library';
 import { useOnboardingDraft } from '../../src/stores/onboardingDraft';
+import { useProfiles } from '../../src/stores/profiles';
+import { useSetupAgain } from '../../src/stores/setupAgain';
+import { useStartOver } from '../../src/stores/startOver';
+import { NO_GOALS } from '../../src/domain/goals';
+
+const mockNavigate = jest.fn();
+const goBack = jest.fn();
+const replace = jest.fn();
+const navigation = { navigate: mockNavigate, goBack, replace } as never;
+const route = {} as never;
 
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+  useFocusEffect: (effect: () => void) =>
+    require('react').useEffect(effect, [effect]),
+}));
+jest.mock('../../src/data/pickCsv', () => ({ pickImportFiles: jest.fn() }));
+jest.mock('../../src/stores/exportData', () => ({
+  planRestoreFrom: jest.fn(),
+  restore: jest.fn(async () => {}),
+}));
 
-const navigate = jest.fn();
-const goBack = jest.fn();
-const navigation = { navigate, goBack } as never;
-const route = {} as never;
 const draft = () => useOnboardingDraft.getState().draft;
-
 const setVisible = jest.fn(async () => {});
+const press = (name: string | RegExp) =>
+  act(async () => {
+    fireEvent.press(screen.getByRole('button', { name }));
+  });
+const tap = (text: string) =>
+  act(async () => {
+    fireEvent.press(screen.getByText(text));
+  });
 
 beforeEach(() => {
   jest.clearAllMocks();
   useHello.setState({ setVisible });
   useAppearance.setState({ internet: 'ask' });
+  useLibrary.setState({
+    books: [],
+    goals: NO_GOALS,
+    refresh: jest.fn(async () => {}),
+  });
   useOnboardingDraft.getState().reset();
+  setBookLookup({ online: async () => true } as never);
 });
 
 test('the handle follows the name until edited', async () => {
@@ -48,14 +78,12 @@ test('the handle follows the name until edited', async () => {
     fireEvent.changeText(screen.getByLabelText('Your name'), 'Ana Lee'),
   );
   expect(screen.getByText('@ana_lee')).toBeTruthy();
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-  );
+  await press('Next');
   expect(draft()).toMatchObject({ name: 'Ana Lee', handle: 'ana_lee' });
-  expect(navigate).toHaveBeenCalledWith('Look');
+  expect(mockNavigate).toHaveBeenCalledWith('Look');
 });
 
-test('a bad handle blocks Continue', async () => {
+test('a bad handle blocks Next', async () => {
   await render(<NameScreen navigation={navigation} route={route} />);
   await act(() =>
     fireEvent.changeText(screen.getByLabelText('Your name'), 'Ana'),
@@ -65,171 +93,73 @@ test('a bad handle blocks Continue', async () => {
   expect(
     screen.getByText('A handle has 3 to 20 letters, numbers or _.'),
   ).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
 });
 
-test('genres: two are needed (2026-12-16), with no Skip', async () => {
-  await render(<GenresScreen navigation={navigation} route={route} />);
-  expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
-  await act(() => fireEvent.press(screen.getByLabelText('Fantasy')));
-  expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
-  await act(() => fireEvent.press(screen.getByLabelText('Horror')));
-  expect(draft().genres).toEqual(['Fantasy', 'Horror']);
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-  );
-  expect(navigate).toHaveBeenCalledWith('ReadStyle');
-});
-
-test('read style: formats and pace', async () => {
-  await render(<ReadStyleScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.press(screen.getByLabelText('Audio')));
-  await act(() => fireEvent.press(screen.getByLabelText('About one a month')));
-  expect(draft()).toMatchObject({ formats: ['audio'], pace: 'monthly' });
-});
-
-test('interests go straight to Share: onboarding never asks for favourite books', async () => {
-  useAppearance.setState({ internet: 'ask' } as never);
-  await render(<InterestsScreen navigation={navigation} route={route} />);
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-  );
-  expect(navigate).toHaveBeenLastCalledWith('Goals');
-  expect(navigate).not.toHaveBeenCalledWith('Favourites');
-
-  useAppearance.setState({ internet: 'never' } as never);
-  await render(<InterestsScreen navigation={navigation} route={route} />);
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Skip' })),
-  );
-  expect(navigate).toHaveBeenLastCalledWith('Goals');
-});
-
-test('turning a field off on Share hides it on the card', async () => {
+test('taken again: Back leaves setup, and a profile keeps its handle with a new name', async () => {
+  useSetupAgain.setState({ taking: 'keep' });
   useOnboardingDraft
     .getState()
-    .patch({ name: 'Ana', handle: 'ana', genres: ['Fantasy'] });
-  await render(<ShareScreen navigation={navigation} route={route} />);
-  expect(screen.getByText('Fantasy')).toBeTruthy();
+    .start('keep', { draft: { ...draft(), name: 'Ana', handle: 'reader_1' } });
+  await render(<NameScreen navigation={navigation} route={route} />);
   await act(() =>
-    fireEvent(screen.getByLabelText('What you read'), 'valueChange', false),
+    fireEvent.changeText(screen.getByLabelText('Your name'), 'Anna'),
   );
-  expect(screen.queryByText('Fantasy')).toBeNull();
-  expect(draft().shares.genres).toBe(false);
+  expect(draft()).toMatchObject({ name: 'Anna', handle: 'reader_1' });
+  await press('Back');
+  expect(useSetupAgain.getState().taking).toBeNull();
+  expect(goBack).not.toHaveBeenCalled();
 });
 
-test('the internet question keeps Ask unless another is picked, and saves the pick at once', async () => {
-  const setInternet = jest.fn(async internet => {
-    useAppearance.setState({ internet });
-  });
-  useAppearance.setState({ internet: 'ask', setInternet });
+test('look: a tap on another picture wears it', async () => {
+  useOnboardingDraft.getState().patch({ name: 'Ana', handle: 'ana' });
+  await render(<LookScreen navigation={navigation} route={route} />);
+  const looks = screen.getAllByRole('radio');
+  expect(looks.length).toBeGreaterThan(3);
+  await act(() => fireEvent.press(looks[2]));
+  expect(draft().symbol).not.toBeNull();
+  await press('Next');
+  expect(mockNavigate).toHaveBeenCalledWith('Genres');
+});
+
+test('genres: two are needed (2026-12-16), with no way past', async () => {
+  await render(<GenresScreen navigation={navigation} route={route} />);
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await act(() => fireEvent.press(screen.getByLabelText('Fantasy')));
+  expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  await act(() => fireEvent.press(screen.getByLabelText('Horror')));
+  await press('Next');
+  expect(draft().genres).toEqual(['Fantasy', 'Horror']);
+  expect(mockNavigate).toHaveBeenCalledWith('Goals');
+});
+
+test('nothing is looked up before the internet page is answered', async () => {
   await render(<InternetScreen navigation={navigation} route={route} />);
-  const choice = (name: string) => screen.getByRole('radio', { name });
-  expect(choice('Ask me each time')).toBeSelected();
-  await act(() => fireEvent.press(choice('Never')));
-  expect(setInternet).toHaveBeenCalledWith('never');
-  expect(choice('Never')).toBeSelected();
-  expect(choice('Ask me each time')).not.toBeSelected();
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-  );
-  expect(navigate).toHaveBeenLastCalledWith('Permissions');
+  expect(useOnboardingDraft.getState().internetAnswered).toBe(false);
+  await press('Next');
+  expect(useOnboardingDraft.getState().internetAnswered).toBe(true);
+  expect(mockNavigate).toHaveBeenCalledWith('Nearby');
 });
 
-test.each([true, false])(
-  'a new reader’s name shows nearby unless they switch it off (%s)',
-  async shown => {
-    const order: string[] = [];
-    setVisible.mockImplementationOnce(async () => {
-      order.push('visible');
-    });
-    const startMesh = jest.fn(async () => {
-      order.push('mesh');
-      return true;
-    });
-    useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
-    useOnboardingDraft.getState().patch({ name: 'Tara', handle: 'tara' });
-    await render(<PermissionsScreen navigation={navigation} route={route} />);
-    expect(screen.getByText('Tara')).toBeTruthy();
-    const nearby = screen.getByLabelText('Show my name to people nearby');
-    expect(nearby.props.value).toBe(true);
-    if (!shown) await act(() => fireEvent(nearby, 'valueChange', false));
-    await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-    );
-    expect(setVisible).toHaveBeenCalledWith(shown);
-    // On before the phone looks, so the first ones it meets hear it.
-    expect(order).toEqual(['visible', 'mesh']);
-  },
-);
-
-test('permissions start sync, then the picks', async () => {
+test.each([true, false])('nearby is saved as it stands: %s', async on => {
   const startMesh = jest.fn(async () => true);
   useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
-  await render(<PermissionsScreen navigation={navigation} route={route} />);
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-  );
+  await render(<NearbyScreen navigation={navigation} route={route} />);
+  const shows = screen.getByLabelText('Show my name to people nearby');
+  if (!on) await act(() => fireEvent(shows, 'valueChange', false));
+  await press('Next');
+  expect(setVisible).toHaveBeenCalledWith(on);
   expect(startMesh).toHaveBeenCalled();
-  expect(navigate).toHaveBeenCalledWith('Picks');
+  expect(mockNavigate).toHaveBeenCalledWith('FirstBook');
 });
 
-test('with no internet lookups there are no covers, so picks are not offered', async () => {
-  const startMesh = jest.fn(async () => true);
-  useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
-  useAppearance.setState({ internet: 'never' });
-  await render(<PermissionsScreen navigation={navigation} route={route} />);
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-  );
-  expect(navigate).toHaveBeenCalledWith('Done');
-  await act(() => useAppearance.setState({ internet: 'ask' }));
-});
-
-test('picks: says how many and from where; Done adds them where chosen', async () => {
-  useOnboardingDraft.getState().patch({ genres: ['Fantasy', 'Horror'] });
-  await render(<PicksScreen navigation={navigation} route={route} />);
-  expect(screen.getByText(/Fantasy and Horror, which you like/)).toBeTruthy();
-  await act(() => fireEvent.press(screen.getByText('Across your shelves')));
-  await act(() =>
-    fireEvent.press(
-      screen.getByRole('button', { name: /^Add \d+ Stoddle picks$/ }),
-    ),
-  );
-  expect(useOnboardingDraft.getState().picks).toBe('spread');
-  expect(navigate).toHaveBeenCalledWith('Done');
-});
-
-test('picks can wait', async () => {
-  useOnboardingDraft.getState().setPicks('shelf');
-  await render(<PicksScreen navigation={navigation} route={route} />);
-  await act(() => fireEvent.press(screen.getByText('Not now')));
-  expect(useOnboardingDraft.getState().picks).toBeNull();
-  expect(navigate).toHaveBeenCalledWith('Done');
-});
-
-test('Done adds the picks before the app opens, on the waiting page', async () => {
-  jest.useFakeTimers();
-  const order: string[] = [];
-  const begin = jest.fn(() => order.push('wait') > 0);
-  const addPicks = jest.fn(async () => {
-    order.push('add');
-    return { added: 14, already: 0, missingCovers: 14 };
-  });
-  const completeOnboarding = jest.fn(async () => order.push('open') > 0);
-  useImporting.setState({ begin });
-  useLibrary.setState({ addPicks });
-  useIdentity.setState({ completeOnboarding } as never);
-  useOnboardingDraft.getState().patch({ genres: ['Horror', 'Poetry'] });
-  useOnboardingDraft.getState().setPicks('shelf');
-  await render(<DoneScreen navigation={navigation} route={route} />);
-  await act(async () => {
-    await jest.advanceTimersByTimeAsync(3000);
-  });
-  expect(addPicks).toHaveBeenCalledWith(['Horror', 'Poetry'], 'shelf');
-  expect(order).toEqual(['add', 'wait', 'open']);
-  jest.useRealTimers();
+test('a phone that is set up is never switched on for nearby', async () => {
+  useHello.setState({ visible: false });
+  useOnboardingDraft.getState().start('keep');
+  useIdentity.setState({ meshStatus: 'running' } as never);
+  await render(<NearbyScreen navigation={navigation} route={route} />);
+  await press('Next');
+  expect(setVisible).toHaveBeenCalledWith(false);
 });
 
 test.each([
@@ -240,80 +170,86 @@ test.each([
   async (status, title) => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const startMesh = jest.fn(async () => {
-      useIdentity.setState({ meshStatus: status });
+      useIdentity.setState({ meshStatus: status } as never);
       return false;
     });
     useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
-    await render(<PermissionsScreen navigation={navigation} route={route} />);
-    await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
-    );
-    expect(navigate).not.toHaveBeenCalled();
+    await render(<NearbyScreen navigation={navigation} route={route} />);
+    await press('Next');
+    expect(mockNavigate).not.toHaveBeenCalled();
     expect(alert.mock.calls[0][0]).toBe(title);
-    const [ok] = alert.mock.calls[0][2]!;
-    await act(async () => ok.onPress!());
-    expect(navigate).toHaveBeenCalledWith('Picks');
+    await act(async () => alert.mock.calls[0][2]![0].onPress!());
+    expect(mockNavigate).toHaveBeenCalledWith('FirstBook');
     alert.mockRestore();
   },
 );
 
-test('Done finishes onboarding with the draft', async () => {
-  jest.useFakeTimers();
-  const completeOnboarding = jest.fn(async () => true);
-  useIdentity.setState({ completeOnboarding } as never);
-  useOnboardingDraft.getState().patch({ name: 'Ana', handle: 'ana' });
-  await render(<DoneScreen navigation={navigation} route={route} />);
-  expect(screen.getByText("You're in.")).toBeTruthy();
-  // The logo sits over the words, and says nothing the words don't.
-  expect(
-    screen.getByTestId('done-logo', { includeHiddenElements: true }),
-  ).toBeTruthy();
-  await act(async () => {
-    jest.advanceTimersByTime(3000);
-  });
-  expect(completeOnboarding).toHaveBeenCalledWith(
-    expect.objectContaining({ name: 'Ana' }),
-  );
-  jest.useRealTimers();
+test('picks: how many, where they go, or not now', async () => {
+  useOnboardingDraft.getState().patch({ genres: ['Fantasy', 'Horror'] });
+  await render(<PicksScreen navigation={navigation} route={route} />);
+  expect(screen.getByText('14')).toBeTruthy();
+  await tap('Across your shelves');
+  await press('Add them');
+  expect(useOnboardingDraft.getState().picks).toBe('spread');
+  expect(mockNavigate).toHaveBeenCalledWith('Closing');
+  await press('Not now');
+  expect(useOnboardingDraft.getState().picks).toBeNull();
 });
 
-test.each([
-  ['Name', NameScreen],
-  ['Look', LookScreen],
-  ['Theme', ThemeScreen],
-  ['Genres', GenresScreen],
-  ['ReadStyle', ReadStyleScreen],
-  ['Interests', InterestsScreen],
-  ['Share', ShareScreen],
-  ['Internet', InternetScreen],
-  ['Permissions', PermissionsScreen],
-  ['Picks', PicksScreen],
-] as [string, React.ComponentType<any>][])(
-  '%s has the way back',
-  async (_name, Step) => {
-    await render(<Step navigation={navigation} route={route} />);
-    await act(() =>
-      fireEvent.press(screen.getByRole('button', { name: 'Back' })),
-    );
-    expect(goBack).toHaveBeenCalledTimes(1);
-  },
-);
+describe('bringing books', () => {
+  test('from Welcome', async () => {
+    await render(<WelcomeScreen navigation={navigation} route={route} />);
+    await tap('Bring my books');
+    expect(mockNavigate).toHaveBeenCalledWith('Bring');
+  });
 
-test.each([
-  ['Welcome', WelcomeScreen],
-  ['Done', DoneScreen],
-] as [string, React.ComponentType<any>][])(
-  '%s has no way back',
-  async (_name, Step) => {
-    await render(<Step navigation={navigation} route={route} />);
-    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-  },
-);
+  test('a file: what is in it, then in, then the questions', async () => {
+    const importBooks = jest.fn(async () => ({}));
+    useLibrary.setState({ importBooks } as never);
+    (pickImportFiles as jest.Mock).mockResolvedValue([
+      { name: 'list.csv', text: 'Title,Author\nEmma,Jane Austen\n' },
+    ]);
+    await render(<BringScreen navigation={navigation} route={route} />);
+    await press('Choose files');
+    expect(screen.getByText('1 book found.')).toBeTruthy();
+    expect(importBooks).not.toHaveBeenCalled();
+    await press('Bring them in');
+    expect(importBooks).toHaveBeenCalledTimes(1);
+    expect(useOnboardingDraft.getState().broughtBooks).toBe(true);
+    expect(mockNavigate).toHaveBeenCalledWith('Name');
+  });
 
-test('Back waits while sync starts', async () => {
-  const before = useIdentity.getState().meshStatus;
-  useIdentity.setState({ meshStatus: 'starting' });
-  await render(<PermissionsScreen navigation={navigation} route={route} />);
-  expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
-  await act(() => useIdentity.setState({ meshStatus: before }));
+  test('a file with no books says so and stays', async () => {
+    (pickImportFiles as jest.Mock).mockResolvedValue([
+      { name: 'a.csv', text: 'Title,Author\n' },
+    ]);
+    await render(<BringScreen navigation={navigation} route={route} />);
+    await press('Choose files');
+    expect(screen.getByText('There are no books in that file.')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  test('the copy from Start over: back in one tap, asking only what it lacks', async () => {
+    const plan = {
+      counts: { newBooks: 3, sessions: 2, quotes: 0, words: 0 },
+    };
+    (planRestoreFrom as jest.Mock).mockResolvedValue({ ok: true, plan });
+    useStartOver.setState({ copy: '{}' });
+    const profile = { name: 'Ada', handle: 'ada', genres: ['Fantasy'] };
+    useProfiles.setState({ active: () => profile } as never);
+    useLibrary.setState({ goals: { ...NO_GOALS, books: 12 } });
+    await render(<BringBackScreen navigation={navigation} route={route} />);
+    expect(screen.getByText('Sessions')).toBeTruthy();
+    expect(screen.queryByText('Quotes')).toBeNull();
+    await press('Bring it back');
+    expect(restore).toHaveBeenCalledWith(plan);
+    expect(useStartOver.getState().copy).toBeNull();
+    expect(useOnboardingDraft.getState()).toMatchObject({
+      way: 'restored',
+      goalsRestored: true,
+      broughtBooks: true,
+    });
+    // The profile and the goals are back, so neither is asked for.
+    expect(mockNavigate).toHaveBeenCalledWith('Internet');
+  });
 });

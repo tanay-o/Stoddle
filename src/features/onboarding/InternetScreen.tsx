@@ -11,76 +11,73 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { InternetChoice } from '../../domain/look';
 import { useAppearance } from '../../stores/appearance';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
-import { Button } from '../../ui/Button';
 import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
-import { makeStyles, spacing } from '../../ui/theme';
-import { OnboardingLayout } from './OnboardingLayout';
+import { makeStyles } from '../../ui/theme';
 import type { OnboardingParams } from './OnboardingNavigator';
+import { SetupPage } from './SetupPage';
+import { useSetupNext } from './useSetupNext';
 
 type Props = NativeStackScreenProps<OnboardingParams, 'Internet'>;
 
 const CHOICES: { value: InternetChoice; title: string; subtitle?: string }[] = [
-  { value: 'ask', title: 'Ask me each time' },
+  {
+    value: 'ask',
+    title: 'Ask me each time',
+    subtitle: 'Covers come by themselves',
+  },
   {
     value: 'always',
     title: 'Always allow',
-    subtitle: 'Covers and details arrive on their own',
+    subtitle: 'Details arrive on their own too',
   },
   {
     value: 'never',
     title: 'Never',
-    subtitle: 'Stoddle stays off the internet',
+    subtitle: 'Stoddle stays offline',
   },
 ];
 
 export function InternetScreen({ navigation }: Props) {
   const styles = useStyles();
   const internet = useAppearance(state => state.internet);
+  const goOn = useSetupNext('internet');
   return (
-    <OnboardingLayout
+    <SetupPage
+      page="internet"
+      title="May Stoddle look books up online?"
       onBack={() => navigation.goBack()}
-      footer={
-        <Button
-          title="Continue"
-          onPress={() => {
-            useOnboardingDraft.getState().answerInternet();
-            navigation.navigate('Permissions');
-          }}
-        />
-      }
+      onNext={() => {
+        // From here covers may come, as chosen: until now nothing was looked up.
+        useOnboardingDraft.getState().answerInternet();
+        goOn();
+      }}
     >
-      <Text style={styles.title} accessibilityRole="header">
-        May Stoddle look books up online?
-      </Text>
-      <Text style={styles.why}>
-        Your shelf works without the internet. Looking a book up gets its cover,
-        details and editions.
-      </Text>
-      <Group footer="Stoddle sends Open Library the ISBN, or the title and author, and the numbers Open Library has for the book. Nothing else. You can change this in Settings → Privacy.">
-        {CHOICES.map(({ value, title, subtitle }) => {
-          return (
-            <Row
-              key={value}
-              title={title}
-              subtitle={subtitle}
-              selected={internet === value}
-              onPress={() => {
-                haptics.choose();
-                useAppearance
-                  .getState()
-                  .setInternet(value)
-                  .catch(error => console.warn('[setup]', error));
-              }}
-            />
-          );
-        })}
+      <Group>
+        {CHOICES.map(({ value, title, subtitle }) => (
+          <Row
+            key={value}
+            title={title}
+            subtitle={subtitle}
+            selected={internet === value}
+            onPress={() => {
+              haptics.choose();
+              useAppearance
+                .getState()
+                .setInternet(value)
+                .catch(error => console.warn('[setup]', error));
+            }}
+          />
+        ))}
       </Group>
-    </OnboardingLayout>
+      <Text style={styles.sent}>
+        Open Library gets the book's ISBN, title and author, or its number
+        there. Nothing else.
+      </Text>
+    </SetupPage>
   );
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  title: { ...type.headline1, color: colors.ink, marginTop: spacing.lg },
-  why: { ...type.body, color: colors.faded },
+  sent: { ...type.subhead, color: colors.faded, textAlign: 'center' },
 }));

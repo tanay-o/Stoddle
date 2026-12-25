@@ -65,7 +65,8 @@ import { useImportCovers } from './useImportCovers';
 
 const plural = (count: number) => `${count} ${count === 1 ? 'book' : 'books'}`;
 
-export function PastedBooksScreen() {
+/** `onAdded`: in setup, goes on from there; the covers come with the rest at the end. */
+export function PastedBooksScreen({ onAdded }: { onAdded?: () => void } = {}) {
   const styles = useStyles();
   const dialPad = useDialInset();
   const { books, covers, finding, stopped, retry, add } = usePastedList();
@@ -119,6 +120,10 @@ export function PastedBooksScreen() {
     } finally {
       setAdding(false);
     }
+    if (onAdded) {
+      onAdded();
+      return;
+    }
     // Asked once, for the whole list: what is still missing is only covers.
     startCovers({ details: false }).catch(failure =>
       console.warn('[paste]', failure),
@@ -142,7 +147,11 @@ export function PastedBooksScreen() {
         <Text style={styles.title} accessibilityRole="header">
           {tally('Added', 'Joined', added.added, added.joined)}
         </Text>
-        <Button title="Go to Shelf" onPress={openShelf} />
+        {onAdded ? (
+          <Button title="Next" onPress={onAdded} />
+        ) : (
+          <Button title="Go to Shelf" onPress={openShelf} />
+        )}
       </View>
     );
 

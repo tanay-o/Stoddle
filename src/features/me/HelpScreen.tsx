@@ -17,6 +17,7 @@ import type {
 } from '../../domain/walkthroughs';
 import { useCircles } from '../../stores/circles';
 import { useLibrary } from '../../stores/library';
+import { useSetupAgain } from '../../stores/setupAgain';
 import { useWalkthroughs } from '../../stores/walkthroughs';
 import { PageScroll } from '../../ui/PageScroll';
 import { useDialInset } from '../../ui/dialInset';
@@ -87,6 +88,11 @@ export function HelpScreen(_: NativeStackScreenProps<MeParams, 'Help'>) {
           left={<PlayIcon color={colors.buckram} size={sizes.rowIcon} />}
           accessibilityLabel="Show me around"
           onPress={() => replayWalkthrough('basics')}
+        />
+        <Row
+          title="Take setup again"
+          chevron
+          onPress={() => useSetupAgain.getState().invite()}
         />
         <SwitchRow
           title="Show tips"
