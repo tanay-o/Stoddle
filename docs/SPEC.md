@@ -331,6 +331,8 @@ ALTER TABLE books ADD COLUMN owned INTEGER NOT NULL DEFAULT 0;
 -- is lent to; `came_from` never leaves the phone.
 CREATE TABLE book_copies (book_id TEXT PRIMARY KEY, front TEXT, front_source TEXT NOT NULL DEFAULT 'guess',
   spine TEXT, back TEXT, came_from TEXT, condition TEXT, updated_at INTEGER NOT NULL);
+-- 1.2: the ISBN, page count and day of each copy joined into a book, as JSON (migration 042). Exported.
+ALTER TABLE books ADD COLUMN joined TEXT;
 -- 1.2: pages of a copy (034; `drawing` 036; who left it, 037), the quotes and words picked as pages (035),
 -- and what goes with a loan (037), kept until the other phone says it has it.
 CREATE TABLE book_pages (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, page INTEGER NOT NULL, kind TEXT NOT NULL,

@@ -18,9 +18,13 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Give back with your pages** (user's request): choose which of your pages go with the book, whether later readers may see what you left, and whether with your name. The owner can take anything out of the book.
 - **What you send arrives**: anything lost on the way goes again when you next meet. The lender sees what has reached their friend. A friend on 1.1 still gets the cover.
 - **Your own pages** (user's request): add pages to a book you own. Scan one and tap **Add to your copy**, as text or as a photo, or tap + inside the open book for a blank one. Type on it, highlight in four colours, and stick on notes, page tabs and strips. Everything is saved, and shows in the 3D book among what your friends left. A photo of a page is kept only when you choose it, and leaves your phone only if you tick it when lending the book or giving it back.
+- **Join two copies of a book** (user's request): when a book in a pasted list is on your shelf already, tap it and choose **Join with my copy**. It stays one book, with both ISBNs. Edit book lists the ISBN of each copy joined, also after merging a book that is on your shelf twice.
 
 ### Changed
 - **The dial starts with Shelf, then Messages, Circles, Events and Me** (user's request). If you have moved your gems on Me → Dial, your own order stays.
+- **Every menu in one style** (user's request): each pop-up menu is now a list with icons, with the book's cover or the person's picture beside its title. What is chosen now has a tick, and long lists scroll.
+- **Your books wear their tabs, strips and sticky notes everywhere** (user's request): in menus, lists, Me and Log reading, not only on Shelf.
+- **Condition is a bar you slide** (user's request), from New to Well read, in five stages. What you set before stays.
 - **A clearer Edit menu** (user's request): the book's cover stands beside its title, each choice has an icon, and the list takes less room. It says the page you're on, the shelf the book is on and your rating.
 - **A new demo** (user's request): six books, two circles and seven messages show everything once, and it is ready at once, with covers coming in afterwards. It doesn't ask for notifications or celebrate anything. **What the demo shows**, in Settings, lists what there is and where to try it. Removing it still leaves everything of yours.
 - **A scanned page reads as plain text** (user's request): flowing paragraphs without gaps between the lines, with split words joined and the page number and running title left out. Tap anywhere to type. Select a passage to keep it as a quote, or one word to save it or look it up. A kept quote opens in the same kind of field.

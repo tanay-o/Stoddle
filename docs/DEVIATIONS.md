@@ -927,3 +927,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.
 - **A finished book with no date counts its author as from before,** so an import never fills the new authors goal by itself.
 - `reading.goal` still holds the books goal, so a 1.1 phone keeps it. The other three are JSON in `reading.goals`, and `reading.goals_handled` holds the year last asked for. No migration.
+
+### Menus in one style, and joined copies (user-approved pictures 2026-12-26)
+
+- **Every pop-up menu looks like the book's Edit menu.** Questions, typing boxes and larger sheets are as they were.
+- **Condition has five stages on a bar.** `mint` (New) and `worn` (A little worn) are new. The stored words `new`, `good` and `read` keep meaning Like new, Good and Well read, so no copy changed. A phone on an earlier test build shows a lent copy in one of the two new stages as not set.
+- **Joining keeps both ISBNs.** A merge used to drop the second one. Now each joined copy's ISBN, page count and day are kept in `books.joined` (migration 042, JSON), in exports, and count when books are matched by ISBN. Copies merged before this can't be listed: nothing was kept of them.
+- **Join in Choose another match** is only offered when it would tell your copy something new, and never for a friend's copy. Open Library's matches come without an ISBN, so the ISBN joined is the one in the pasted line; without one, only the page count is.
+- **No small covers beside matches.** They would have been extra downloads.
