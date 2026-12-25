@@ -308,6 +308,7 @@ Covers and the book view
   - Open: what does a tap do on a book that isn't 3D?
 - [ ] **Holding a 3D book opens its settings:** "basically the edit book thing".
   - Open: the small Edit menu, or the Edit book page? On Shelf, in the book view, or both? What does holding a book that isn't 3D do?
+- [ ] **Your copy's Edit also has the book's condition in it,** beside the photos of its front, spine and back.
 
 Stoddle picks
 - [ ] **No "Open the book"** on them (`BookScreen.tsx`).
