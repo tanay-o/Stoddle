@@ -318,6 +318,7 @@ Stoddle picks
 - [ ] **Something about the author** in each pick.
 - [ ] **The Stoddle picks shelf sits below Reading next** on Shelf. (The note said "Stadelbeck's", taken to mean Stoddle picks.)
 - [ ] **When a book of the reader's meets a pick** (seen with Pride and Prejudice) and they answer that it is the same copy, the book wears the cover found by its ISBN, not Stoddle's own cover for the pick.
+  - When it happens (user): sometimes, after adding both Stoddle picks and the demo. To look at first: which books are in both (`src/domain/demo.ts` and the picks), and whether the order they are added in matters. The demo has one doubled book on purpose, to show the question; a pick shouldn't add another.
   - Open: is Stoddle's cover kept as another cover to switch to, or dropped? What if the ISBN has no cover?
 
 Adding a page to a book
