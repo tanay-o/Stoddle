@@ -935,3 +935,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Joining keeps both ISBNs.** A merge used to drop the second one. Now each joined copy's ISBN, page count and day are kept in `books.joined` (migration 042, JSON), in exports, and count when books are matched by ISBN. Copies merged before this can't be listed: nothing was kept of them.
 - **Join in Choose another match** is only offered when it would tell your copy something new, and never for a friend's copy. Open Library's matches come without an ISBN, so the ISBN joined is the one in the pasted line; without one, only the page count is.
 - **No small covers beside matches.** They would have been extra downloads.
+
+### Richer Stoddle picks (user-approved pictures 2026-12-26)
+
+- **Fewer books, each with a checked line.** Add Stoddle picks used to add up to 50 books from a catalog of 192. Now it adds 14 to 27, only from books out of copyright whose line is word for word in their Project Gutenberg text. There are 24 so far. The old catalog stays only to find the covers of picks added before.
+- **Genres still choose, truthfully.** The menu names only genres that have a book among them. Fewer than 14 are filled up from other genres, and it says so.
+- **A pick stays Stoddle's.** `books.stoddle` (migration 043) is kept for good; `books.pick` still means untouched. The spec had a touched pick become the reader's book. It still counts in stats and exports from then on, but it is never owned, lent or shared, and importing or scanning the same book adds the reader's own beside it. Its pages can't be scanned.
+- **Nothing shows before its cover.** The Importing page waits for every pick's cover. One whose cover doesn't come stays off Shelf and is tried again. With Internet lookups on Never, none are offered in setup, and the menu says why.
+- **Two places, for the beta.** On their own shelf comes first; Across your shelves is what picks did before.
+- **The page is not the reader's.** Its line and what is stuck on it come from `domain/pickPage.ts` and are never saved, exported or counted. They are scattered at random, the same way for a title every time. No page can be added to a pick.
+- **New picks by themselves with app updates** are for a later version.

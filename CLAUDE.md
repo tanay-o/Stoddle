@@ -92,7 +92,7 @@ When it is called:
 - Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Opening one sends nothing, and nothing downloads on its own.
 - A cover a circle member shared by its id is downloaded by that id.
 - A lent cover that didn't arrive over the mesh is downloaded by its id only under Always allow.
-- Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks and the Internet question, each is downloaded once and kept. Under Always allow, a missing one is tried again when Shelf opens.
+- Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks (Shelf, Settings or setup's last step), each is downloaded once and kept, and a pick isn't shown before that. With Never, none are added. Under Always allow, a missing one is tried again when Shelf opens.
 
 Covers:
 
