@@ -264,7 +264,7 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - Open: does the Edit book page get its cover beside the title? It was in the pictures, not answered.
 
 **From the phone test of main** (user, 2026-12-25; to be built later, nothing is started)
-- [ ] **A little glitchy:** it looks all right overall, but isn't fully smooth yet. Open: on which phone, on which screen, and doing what?
+- [ ] **Glitchy on Android only:** iPhone works all right (user, 2026-12-25). It was a release build, so a slow debug build is not the reason. The 3D book and the stationery were never measured on Android; the goal set for them was 95% of frames in 16.7 ms. Measure on the phone first, then fix. Open: which screens, and doing what?
 - [ ] **Internet permission:** make sure it is asked properly. Now the question usually comes only after a tap on a book, and offers Always allow there. Open: when should it be asked instead (during setup, for example)? The question lives in `features/lookupConsent.ts`; `BookScreen.tsx` asks it for a book's details.
 - [ ] **Bluetooth check:** with Bluetooth off, "the 2 lines at the bottom" stay as they are, when they should show that it is off. Open: which lines, on which screen and phone? To look at first: `stores/syncHealth.ts` reads the radio every 10 s and on return, and the dial's red mist and its "Bluetooth is off" capsule show only on nearby screens (`useMistTone.ts`), so not on Shelf.
 - [ ] **Show my name to people nearby is on by default** (Settings → Privacy, Visible nearby; decided by the user). It is off today.
