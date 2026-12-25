@@ -548,7 +548,8 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] Tabs and strips show past the edge of the closed book, and on Shelf while it wears its copy's cover.
 - [ ] Pages stay on this phone and in the reader's own export, unless the reader ticks them when lending the book or giving it back: 20 at most, nothing ticked at first.
 - [ ] A borrower can open the lent book and add pages of their own. They can't change or remove anything of the owner's.
-- [ ] A page a borrower gives back is in the owner's book in their name. The owner can take it out.
+- [ ] What a borrower gives back waits until the owner ticks it and taps Put in the book. A page is then in the book in the borrower's name, and the owner can take it out. What is unticked is deleted from the owner's phone.
+- [ ] A page or quote still being written is a draft: it is never lent or given back until it is put in the book.
 
 ### F25. Search for a book (1.2)
 
