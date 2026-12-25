@@ -306,11 +306,14 @@ Covers and the book view
   - Open: the tiers also set what a cover costs in Bloom, its stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it?
 - [ ] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view.
   - Open: what does a tap do on a book that isn't 3D?
+- [ ] **Holding a 3D book opens its settings:** "basically the edit book thing".
+  - Open: the small Edit menu, or the Edit book page? On Shelf, in the book view, or both? What does holding a book that isn't 3D do?
 
 Stoddle picks
 - [ ] **No "Open the book"** on them (`BookScreen.tsx`).
 - [ ] **Readers can add their own pages** to a pick. This changes "never owned or shared" for picks. The user also said "Stoddle picks are the accounts to keep", which probably means they are the reader's to keep: ask.
 - [ ] **Something about the author** in each pick.
+- [ ] **The Stoddle picks shelf sits below Reading next** on Shelf. (The note said "Stadelbeck's", taken to mean Stoddle picks.)
 
 Adding a page to a book
 - [ ] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped.
