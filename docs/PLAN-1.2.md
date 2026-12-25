@@ -276,6 +276,10 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
   - Pictures and the user's yes come before code.
 - [ ] **A borrowed book is the lender's 3D copy:** on the borrower's phone, the 3D book is the book's main cover, and it can't be changed. Today the book view shows Give it back and "Open (name)'s copy", and the 3D book appears only after opening that.
   - Open: what the book wears once it is given back, if it stays in the borrower's library.
+- [ ] **The page you're on is not shared when a book is lent.** Today the borrower's phone sends its page to the lender by itself, and the loan shows it ("page 120 of 408"). This changes "The borrower sends back their progress" in `CLAUDE.md`, `PRIVACY.md` and the spec, in the same PR.
+  - Open: is it never shared, or a choice that is off at first?
+- [ ] **Lending offers what to share:** words, quotes and so on. `LendScreen.tsx` has this already (Pages you added, Quotes, Words), but hides each one the book has none of, and all of it when there are none. The user didn't see it, so it needs to be plain on every loan.
+  - Open: did the book lent in the test have any saved words, quotes or pages? If it did, this is a bug.
 
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
