@@ -15,7 +15,7 @@ The Me tab.
   demo and Debug. Each category is its own page in a `SettingsPage` frame: `ProfileSettingsScreen`,
   `NotificationSettingsScreen` (saved choices; nothing sends yet), `AppearanceScreen` (with `Dial`),
   `FeedbackScreen` (haptics), `GeneralScreen` (`AboutAppScreen`, `StorageScreen`, `SendFeedbackScreen`,
-  `OpeningTabScreen`, `ResetScreen`), `ReadingSettingsScreen` (goal via `../GoalPrompt.tsx`, `Import`, `Export`, `CoversScreen` as route
+  `OpeningTabScreen`, `ResetScreen`), `ReadingSettingsScreen` (the goals via `useGoalsPage`, `Import`, `Export`, `CoversScreen` as route
   `Covers`: counts, Find missing covers, 2026-12-05 (Bring back removed covers went 2026-12-16); since 2026-12-15
   every book counts, picks too, and each binding is listed with why, opening the book on tap) and
   `PrivacyScreen` (`BlockedScreen`), and `PermissionsScreen` (route `Permissions`, "Permissions & Sync":

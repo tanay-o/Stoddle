@@ -286,6 +286,8 @@ const restorePlan = (counts: Partial<RestorePlan['counts']>, books = 1) =>
     listPlaces: [],
     bloom: [],
     readingGoal: null,
+    readingGoals: { authors: null, days: null, minutes: null },
+    newGoals: false,
     profiles: [],
     mainId: null,
     patchedProfiles: [],

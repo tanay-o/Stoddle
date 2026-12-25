@@ -70,15 +70,20 @@ import { coverOrder, coverPaused, shownOnShelf } from '../domain/coverStatus';
 import type { CoverOutcome } from '../domain/coverStatus';
 import { reachedGoal } from '../domain/celebrations';
 import { listCircleCovers } from '../data/circleCovers';
+import {
+  NO_GOALS,
+  cleanGoals,
+  goalProgress,
+  parseMoreGoals,
+} from '../domain/goals';
+import type { Goals } from '../domain/goals';
 import { coversAllowed } from '../domain/look';
-import { localDate } from '../domain/week';
 import {
   bookLog,
   bookFromCircle,
   countedBooks,
   editBook,
   finishBook,
-  finishedInYear,
   furthestLogged,
   isPageIn,
   moveBook,
@@ -120,6 +125,8 @@ export const KV_LIBRARY_IMPORTED = 'library_imported';
 export const KV_LIBRARY_SELECTED = 'library_selected';
 /** How many books you mean to finish this year; unset for no goal. */
 export const KV_READING_GOAL = 'reading.goal';
+/** The other goals (1.2), as JSON: new authors a year, days a week, minutes a day. */
+export const KV_READING_GOALS = 'reading.goals';
 
 /** A session in the library, with its notes; `sessionsOf` leaves the notes out. */
 export type LibrarySession = StoredSession;
@@ -130,8 +137,8 @@ interface LibraryState {
   links: BookLink[];
   /** Earlier reads of every book, oldest first. */
   reads: StoredRead[];
-  /** Books to finish a year, or null for no goal. */
-  goal: number | null;
+  /** The reading goals, each null when not set. */
+  goals: Goals;
   /** Covers from the ISBN lookup, by book id, as `data:` URIs. Kept on this phone only. */
   covers: Record<string, string>;
   /** What Get details found, by book id. Kept on this phone only. */
@@ -146,8 +153,8 @@ interface LibraryState {
   loaded: boolean;
   refresh(): Promise<void>;
   select(id: string): void;
-  /** Sets the yearly goal, or clears it with null. */
-  setGoal(goal: number | null): Promise<void>;
+  /** Sets every goal; null clears one. */
+  setGoals(goals: Goals): Promise<void>;
   /** Whether you own a copy of the book (0.11.0). */
   setOwned(id: string, owned: boolean): Promise<void>;
   addBook(
@@ -309,7 +316,7 @@ const EMPTY = {
   sessions: [],
   links: [],
   reads: [],
-  goal: null,
+  goals: NO_GOALS,
   covers: {},
   details: {},
   coverOutcomes: {},
@@ -1080,23 +1087,36 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     await wearKeptCovers(database).catch(error =>
       console.warn('[covers]', error),
     );
-    const [books, sessions, links, reads, covers, details, saved, goal] =
-      await Promise.all([
-        listBooks(database),
-        listSessions(database),
-        listLinks(database),
-        listReads(database),
-        listCovers(database),
-        listDetails(database),
-        kvGet(database, KV_LIBRARY_SELECTED),
-        kvGet(database, KV_READING_GOAL),
-      ]);
+    const [
+      books,
+      sessions,
+      links,
+      reads,
+      covers,
+      details,
+      saved,
+      goal,
+      moreGoals,
+    ] = await Promise.all([
+      listBooks(database),
+      listSessions(database),
+      listLinks(database),
+      listReads(database),
+      listCovers(database),
+      listDetails(database),
+      kvGet(database, KV_LIBRARY_SELECTED),
+      kvGet(database, KV_READING_GOAL),
+      kvGet(database, KV_READING_GOALS),
+    ]);
     set(state => ({
       books,
       sessions,
       links,
       reads,
-      goal: goal ? Number(goal) || null : null,
+      goals: cleanGoals({
+        books: goal ? Number(goal) : null,
+        ...parseMoreGoals(moreGoals),
+      }),
       covers,
       details,
       selectedId: pickSelected(books, state.selectedId ?? saved),
@@ -1133,15 +1153,13 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     }));
   },
 
-  async setGoal(goal) {
-    const value =
-      goal !== null && Number.isInteger(goal) && goal > 0 ? goal : null;
-    await kvSet(
-      await db(),
-      KV_READING_GOAL,
-      value === null ? '' : String(value),
-    );
-    set({ goal: value });
+  async setGoals(wanted) {
+    const goals = cleanGoals(wanted);
+    const { books, ...more } = goals;
+    const database = await db();
+    await kvSet(database, KV_READING_GOAL, books === null ? '' : String(books));
+    await kvSet(database, KV_READING_GOALS, JSON.stringify(more));
+    set({ goals });
   },
 
   async addBook(input) {
@@ -1296,10 +1314,15 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       await deleteRead(database, id, back.restored.finishedAt);
       book = back.book;
     }
-    const before = finishedThisYear();
+    const before = progressNow();
     await saveMove(finishBook(book, answers, Date.now(), pageOf(book)));
+    const after = progressNow();
+    const { goals } = get();
     celebrate(
-      reachedGoal(before, finishedThisYear(), get().goal) ? 'goal' : 'finished',
+      reachedGoal(before.books, after.books, goals.books) ||
+        reachedGoal(before.authors, after.authors, goals.authors)
+        ? 'goal'
+        : 'finished',
     );
     // A rating or a review pays once per read: the read just finished is the book's latest.
     if (answers.rating !== null || (answers.review ?? '').trim() !== '')
@@ -1573,12 +1596,10 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   },
 }));
 
-/** How many books you have finished this calendar year, in your time zone. */
-function finishedThisYear(): number {
-  const { books, reads } = useLibrary.getState();
-  const timeZone = deviceTimeZone();
-  const year = Number(localDate(Date.now(), timeZone).slice(0, 4));
-  return finishedInYear(books, reads, year, timeZone);
+/** Where each goal's count is now, in your time zone. */
+function progressNow() {
+  const { books, reads, sessions } = useLibrary.getState();
+  return goalProgress(books, reads, sessions, Date.now(), deviceTimeZone());
 }
 
 /**

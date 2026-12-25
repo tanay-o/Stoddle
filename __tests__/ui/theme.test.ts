@@ -3,6 +3,7 @@ import { BINDING_NAMES } from '../../src/domain/bindings';
 import { THEMES } from '../../src/domain/look';
 import {
   CEREMONY,
+  FIGURES,
   accents,
   discRings,
   fonts,
@@ -93,9 +94,19 @@ test('palettes are the same objects each time, so sheets cache on them', () => {
   expect(paletteFor('dark', 'plum')).toBe(paletteFor('dark', 'plum'));
 });
 
-test('Montserrat sets every text style but the headlines, bold ones in its semibold face', () => {
-  const { ceremony, ceremonySmall, display, headline1, headline2, ...text } =
-    type;
+test('Montserrat sets every text style but the headlines and the goals’ figures, bold ones in its semibold face', () => {
+  const {
+    ceremony,
+    ceremonySmall,
+    display,
+    headline1,
+    headline2,
+    goalNumber,
+    goalResult,
+    yearCard,
+    yearDial,
+    ...text
+  } = type;
   for (const style of [
     ceremony,
     ceremonySmall,
@@ -106,6 +117,8 @@ test('Montserrat sets every text style but the headlines, bold ones in its semib
     expect(style.fontFamily).toBe(CEREMONY);
     expect(style).not.toHaveProperty('fontWeight');
   }
+  for (const style of [goalNumber, goalResult, yearCard, yearDial])
+    expect(style.fontFamily).toBe(FIGURES);
   for (const style of Object.values(text)) {
     expect([fonts.regular, fonts.italic, fonts.semiBold]).toContain(
       style.fontFamily,
@@ -135,6 +148,7 @@ test('the app’s fonts and those of a copy’s pages are bundled on both platfo
     fonts.italic,
     fonts.semiBold,
     CEREMONY,
+    FIGURES,
     ...Object.values(pageFonts).flatMap(({ family, hindi }) => [family, hindi]),
   ]) {
     const file = `${face}.ttf`;

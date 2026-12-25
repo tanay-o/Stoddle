@@ -12,9 +12,9 @@ type Props = NativeStackScreenProps<OnboardingParams, 'Interests'>;
 
 export function InterestsScreen({ navigation }: Props) {
   const { draft, patch } = useOnboardingDraft();
-  // Straight to Share: onboarding doesn't ask for favourite books (0.11.1, the user's decision);
+  // On to the goals: onboarding doesn't ask for favourite books (0.11.1, the user's decision);
   // they are set later in Me's Favourites box.
-  const next = () => navigation.navigate('Share');
+  const next = () => navigation.navigate('Goals');
   return (
     <StepLayout
       step={6}

@@ -161,6 +161,7 @@ async function filledPhone() {
     },
   ]);
   await kvSet(db, 'reading.goal', '12');
+  await kvSet(db, 'reading.goals', '{"authors":3,"minutes":20}');
   await insertProfile(db, profile);
   return db;
 }
@@ -193,6 +194,7 @@ test('a Stoddle export restores whole onto an empty phone, and only once', async
   expect(after.listPlaces).toEqual(before.listPlaces);
   expect(after.bloom).toEqual(before.bloom);
   expect(after.readingGoal).toBe(12);
+  expect(after.readingGoals).toEqual({ authors: 3, days: null, minutes: 20 });
   expect((await listProfiles(to)).map(p => p.handle)).toEqual(['reader']);
 
   // Restoring the same file again changes nothing.

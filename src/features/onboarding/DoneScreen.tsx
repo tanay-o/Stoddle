@@ -11,10 +11,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { hasGoals } from '../../domain/goals';
 import { profileFromDraft } from '../../domain/profiles';
 import { shareCard } from '../../domain/shareCard';
 import { celebrate } from '../../stores/celebrate';
+import { useGoalsPage } from '../../stores/goalsPage';
 import { useIdentity } from '../../stores/identity';
+import { useLibrary } from '../../stores/library';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { duration, motionTiming } from '../../ui/motion';
 import { Screen } from '../../ui/Screen';
@@ -28,6 +31,18 @@ type Props = NativeStackScreenProps<OnboardingParams, 'Done'>;
 const HOLD_MS = 400;
 /** Then "You're in." stays a moment before the app opens. */
 const STAY_MS = 900;
+
+/**
+ * Saves what the goals questions got, so they don't open again this year. A restored phone skips
+ * them: with goals in the file it is not asked either, and without any it is asked next launch.
+ */
+async function saveGoals(): Promise<void> {
+  const page = useGoalsPage.getState();
+  const { goals } = useOnboardingDraft.getState();
+  if (goals) return page.save(goals);
+  await useLibrary.getState().refresh();
+  if (hasGoals(useLibrary.getState().goals)) await page.handled();
+}
 
 export function DoneScreen(_props: Props) {
   const styles = useStyles();
@@ -43,7 +58,10 @@ export function DoneScreen(_props: Props) {
     );
     const cheer = setTimeout(() => celebrate('goal'), HOLD_MS + duration.emphasized);
     const finish = setTimeout(() => {
-      completeOnboarding(draft).then(ok => {
+      saveGoals()
+        .catch(error => console.warn('[goals]', error))
+        .then(() => completeOnboarding(draft))
+        .then(ok => {
         if (ok) useOnboardingDraft.getState().reset();
       });
     }, HOLD_MS + duration.emphasized + STAY_MS);

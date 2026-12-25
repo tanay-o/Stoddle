@@ -10,6 +10,8 @@ import { LogNavigator } from './log/LogNavigator';
 import { MeNavigator } from './me/MeNavigator';
 import { MessagesNavigator } from './messages/MessagesNavigator';
 import { CrashAsk } from './CrashAsk';
+import { GoalsHost } from './goals/GoalsHost';
+import { useDialYear } from './goals/useDialYear';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
 import { WhatCameBack } from './loans/WhatCameBack';
@@ -61,6 +63,7 @@ export function MainTabs() {
     [],
   );
 
+  const year = useDialYear();
   const opening = useStartTab();
   useWalkthroughMilestones();
 
@@ -97,6 +100,7 @@ export function MainTabs() {
           intro={intro}
           gems={gems}
           fresh={fresh}
+          year={year}
           onIntroShown={onIntroShown}
         />
         {/* Over the dial too: while Shelf's covers come, there is nowhere else to go yet (1.1). */}
@@ -105,11 +109,23 @@ export function MainTabs() {
         <ScanPageHost />
         {/* The same for the camera and corners of a book's own photos (1.2). */}
         <PhotographBookHost />
+        {/* Over the dial, which it opens from: the goals questions have none (1.2). */}
+        <GoalsHost wait={walkthroughWait} />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>
     ),
-    [badges, plays, revealed, intro, gems, fresh, onIntroShown],
+    [
+      badges,
+      plays,
+      revealed,
+      intro,
+      gems,
+      fresh,
+      year,
+      walkthroughWait,
+      onIntroShown,
+    ],
   );
 
   return (

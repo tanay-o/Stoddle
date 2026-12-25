@@ -12,6 +12,8 @@
  *   tab's gem for `SUB_GEM_HOLD_MS` (or long-press it in the tapped-open fan) and, with a buzz, its
  *   gems come out on an outer ring above the tabs. After that, any tab the thumb moves onto shows
  *   its own there at once. Lift on one to go to the tab and run it.
+ * - From late December to the end of January its face takes turns with the year (F22): a tap on the
+ *   year opens the goals questions, and holding it still opens the fan.
  * - Bloom earned: its face turns into the flower and the amount for a moment as one soft pulse goes
  *   out from under it (`useBloomSignal`).
  * - Screen readers get an adjustable control: swipe up or down to change tab.
@@ -110,6 +112,7 @@ import { makeStyles, sizes, spacing, useColors } from '../ui/theme';
 import { spokenBadge, tabLabel, withoutGemCounts } from './tabBadges';
 import type { TabBadge, TabName } from './tabBadges';
 import { useLogPage } from '../stores/logPage';
+import { useGoalsPage } from '../stores/goalsPage';
 import { useScanMist } from '../stores/scanMist';
 import {
   useCurrentPageGems,
@@ -123,6 +126,8 @@ import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
 import { DialBloomFace } from './DialBloomFace';
+import { DialYearFace } from './goals/DialYearFace';
+import type { DialYear } from './goals/useDialYear';
 import { DialReadout, readoutSize } from './DialReadout';
 import { useBloomSignal } from './useBloomSignal';
 import { useSubGemDwell } from './useSubGemDwell';
@@ -267,6 +272,8 @@ export interface NavDialProps extends BottomTabBarProps {
   fresh?: TabName[];
   /** The intro has shown every gem. */
   onIntroShown?: () => void;
+  /** The year taking turns with the open tab's icon, late December to January (F22). */
+  year?: DialYear | null;
   /** How many times each tab's icon has played; a change plays the face icon. */
   plays: Partial<Record<string, number>>;
   /**
@@ -298,6 +305,7 @@ export function NavDial({
   plays,
   intro = false,
   gems,
+  year = null,
   fresh = NONE,
   onIntroShown,
   signalReady = true,
@@ -838,6 +846,18 @@ export function NavDial({
     [choose, chooseOuter, close],
   );
 
+  /** The year showing on the face, or null; it waits while the fan is open. */
+  const yearRef = useRef<number | null>(null);
+  const openPages = useCallback(() => {
+    if (modeRef.current !== 'closed') {
+      close(false);
+      return;
+    }
+    haptics.open();
+    openRings();
+    showFan();
+    changeMode('sticky');
+  }, [showFan, changeMode, close, openRings]);
   const onTap = useCallback(() => {
     // With a session waiting, a tap goes back to it; holding still opens the tabs.
     if (modeRef.current === 'closed' && waitingRef.current) {
@@ -845,15 +865,13 @@ export function NavDial({
       openLogFor(waitingRef.current);
       return;
     }
-    if (modeRef.current === 'closed') {
-      haptics.open();
-      openRings();
-      showFan();
-      changeMode('sticky');
-    } else {
-      close(false);
+    if (modeRef.current === 'closed' && yearRef.current !== null) {
+      haptics.choose();
+      useGoalsPage.getState().show();
+      return;
     }
-  }, [showFan, changeMode, close, openRings]);
+    openPages();
+  }, [openPages]);
 
   // The walkthroughs (spec F10): the basics' tabs step opens the fan as a tap would, but
   // keeps the screen's gems resting for the step after it.
@@ -1039,7 +1057,11 @@ export function NavDial({
       const action = event.nativeEvent.actionName;
       if (action === 'increment') step(1);
       else if (action === 'decrement') step(-1);
-      else if (action === 'activate') onTap();
+      else if (action === 'activate') {
+        // The same whatever the face shows, as it changes by itself.
+        if (waitingRef.current) onTap();
+        else openPages();
+      } else if (action === 'goals') useGoalsPage.getState().show();
       else if (action.startsWith('gem ')) {
         page?.gems.find(gem => `gem ${gem.key}` === action)?.onPress();
       } else {
@@ -1047,7 +1069,7 @@ export function NavDial({
         if (index >= 0) go(index);
       }
     },
-    [step, onTap, names, go, page],
+    [step, onTap, openPages, names, go, page],
   );
 
   const scrimStyle = useAnimatedStyle(() => ({
@@ -1097,6 +1119,11 @@ export function NavDial({
   const bloom = useBloomSignal(
     signalReady && !hidden && mode === 'closed' && !(intro && !introPlayed),
   );
+
+  // The year gives way to a waiting session and to Bloom, and stays as it is under an open fan.
+  const yearNow = year?.showing && !waitingBook && !bloom ? year.year : null;
+  if (mode === 'closed') yearRef.current = yearNow;
+  const yearShown = yearRef.current;
 
   if (hidden) return null;
 
@@ -1334,6 +1361,9 @@ export function NavDial({
                 name: 'activate',
                 label: waitingBook ? 'Back to your session' : 'Show all pages',
               },
+              ...(year
+                ? [{ name: 'goals', label: `Your goals for ${year.year}` }]
+                : []),
               ...names.map(name => ({
                 name: `go ${name}`,
                 label: `Go to ${tabLabel(name)}`,
@@ -1371,6 +1401,14 @@ export function NavDial({
                 />
               </Animated.View>
             </DialBloomFace>
+            <DialYearFace year={yearShown}>
+              <FaceIcon
+                color={colors.buckram}
+                size={sizes.dialIcon}
+                focused={false}
+                play={0}
+              />
+            </DialYearFace>
             {closedDot && !open ? (
               <View
                 style={[styles.dot, styles.dialDot]}

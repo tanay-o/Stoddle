@@ -10,6 +10,8 @@ profile builder (`NameScreen.tsx`, `LookScreen.tsx`, `GenresScreen.tsx`, `ReadSt
 wires the stack. Reset this phone returns here (identity phase `onboarding`), and stores reset
 themselves on it.
 
+`GoalsScreen.tsx` (1.2, after Interests) shows the reading goals' questions from `../goals/GoalsFlow.tsx`; `DoneScreen.tsx` saves them.
+
 `RestoreScreen.tsx` (Welcome → Restore from an export) brings back profiles and books from a Stoddle export
 with `../log/RestorePreview.tsx`, then skips the profile builder: Theme, Internet, Permissions, Done, finishing on the
 restored main profile.

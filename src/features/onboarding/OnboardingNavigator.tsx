@@ -7,6 +7,7 @@ import { duration } from '../../ui/motion';
 
 import { DoneScreen } from './DoneScreen';
 import { GenresScreen } from './GenresScreen';
+import { GoalsScreen } from './GoalsScreen';
 import { InterestsScreen } from './InterestsScreen';
 import { InternetScreen } from './InternetScreen';
 import { LookScreen } from './LookScreen';
@@ -29,6 +30,8 @@ export type OnboardingParams = {
   Genres: undefined;
   ReadStyle: undefined;
   Interests: undefined;
+  /** The reading goals (1.2). */
+  Goals: undefined;
   Share: undefined;
   /** May Stoddle look books up online (1.2). */
   Internet: undefined;
@@ -56,6 +59,7 @@ export function OnboardingNavigator() {
       <Stack.Screen name="Genres" component={GenresScreen} />
       <Stack.Screen name="ReadStyle" component={ReadStyleScreen} />
       <Stack.Screen name="Interests" component={InterestsScreen} />
+      <Stack.Screen name="Goals" component={GoalsScreen} />
       <Stack.Screen name="Share" component={ShareScreen} />
       <Stack.Screen name="Internet" component={InternetScreen} />
       <Stack.Screen name="Permissions" component={PermissionsScreen} />

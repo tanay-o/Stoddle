@@ -28,6 +28,8 @@ import type { BookPick } from './bookPicks';
 import { readDrawing } from './drawing';
 import type { BookDetails, EditionCover } from './bookLookup';
 import { parseOlWork } from './bookLookup';
+import { cleanGoals } from './goals';
+import type { Goals } from './goals';
 import { importKeyOf, isbnOfImport } from './importCsv';
 import { countedBooks, isBookStatus } from './library';
 import { readPass } from './loans';
@@ -95,11 +97,20 @@ export interface ExportInput {
   unlocks: ExportedUnlock[];
   bloom: BloomRow[];
   readingGoal: number | null;
+  /** New authors, days and minutes (1.2); files from before have none. */
+  readingGoals: MoreGoals;
   /** Lending (2026-12-02): written without the friend's address; restored, they never sync. */
   loans: Loan[];
   /** Only the profiles the reader picked. */
   profiles: ReaderProfile[];
 }
+
+type MoreGoals = Omit<Goals, 'books'>;
+
+const readMoreGoals = (value: unknown): MoreGoals => {
+  const { authors, days, minutes } = cleanGoals(isObj(value) ? value : {});
+  return { authors, days, minutes };
+};
 
 /** The keys of `record` whose book is in `books`. */
 function forBooks<T>(
@@ -863,6 +874,7 @@ export function readAppExport(
           bloom: arr(lib.bloom ?? []).map(readBloom),
           readingGoal:
             goal !== null && Number.isInteger(goal) && goal > 0 ? goal : null,
+          readingGoals: readMoreGoals(lib.readingGoals),
           loans: arr(lib.loans ?? []).map(readLoan),
         },
       },
@@ -907,6 +919,8 @@ export interface PhoneState {
   unlocks: { bookId: string; coverId: number | null; image: string }[];
   bloomKeys: string[];
   readingGoal: number | null;
+  /** New authors, days and minutes (1.2); files from before have none. */
+  readingGoals: MoreGoals;
   /** In list order, the main one first. */
   profiles: PhoneProfile[];
 }
@@ -960,6 +974,10 @@ export interface RestorePlan {
   listPlaces: ListPlace[];
   bloom: BloomRow[];
   readingGoal: number | null;
+  /** New authors, days and minutes (1.2); files from before have none. */
+  readingGoals: MoreGoals;
+  /** Whether `readingGoals` holds one the phone lacked. */
+  newGoals: boolean;
   profiles: ReaderProfile[];
   /** The main profile once restored; null on a phone left with none. */
   mainId: string | null;
@@ -1333,6 +1351,18 @@ export function planRestore(
     listPlaces,
     bloom,
     readingGoal: phone.readingGoal === null ? lib.readingGoal : null,
+    // Only the goals the phone has none for.
+    readingGoals: {
+      authors: phone.readingGoals.authors ?? lib.readingGoals.authors,
+      days: phone.readingGoals.days ?? lib.readingGoals.days,
+      minutes: phone.readingGoals.minutes ?? lib.readingGoals.minutes,
+    },
+    newGoals:
+      (phone.readingGoals.authors === null &&
+        lib.readingGoals.authors !== null) ||
+      (phone.readingGoals.days === null && lib.readingGoals.days !== null) ||
+      (phone.readingGoals.minutes === null &&
+        lib.readingGoals.minutes !== null),
     ...settled,
     counts: {
       newBooks: newBooks.length,
@@ -1369,6 +1399,7 @@ export function restoreIsEmpty(plan: RestorePlan): boolean {
     plan.listPlaces.length === 0 &&
     plan.bloom.length === 0 &&
     plan.readingGoal === null &&
+    !plan.newGoals &&
     plan.profiles.length === 0
   );
 }

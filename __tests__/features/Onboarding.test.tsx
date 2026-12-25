@@ -91,7 +91,7 @@ test('interests go straight to Share: onboarding never asks for favourite books'
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
   );
-  expect(navigate).toHaveBeenLastCalledWith('Share');
+  expect(navigate).toHaveBeenLastCalledWith('Goals');
   expect(navigate).not.toHaveBeenCalledWith('Favourites');
 
   useAppearance.setState({ internet: 'never' } as never);
@@ -99,7 +99,7 @@ test('interests go straight to Share: onboarding never asks for favourite books'
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Skip' })),
   );
-  expect(navigate).toHaveBeenLastCalledWith('Share');
+  expect(navigate).toHaveBeenLastCalledWith('Goals');
 });
 
 test('turning a field off on Share hides it on the card', async () => {

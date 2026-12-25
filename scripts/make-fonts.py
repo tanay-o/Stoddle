@@ -5,7 +5,8 @@
 Montserrat is published as two variable fonts. The app needs three static files, as neither
 platform picks a weight from a variable font by name: Regular, SemiBold and Italic are cut from
 them, without the alternates the app doesn't use. Every character stays. Its licence (OFL, no
-reserved name) allows this. Philosopher Bold is copied as it is.
+reserved name) allows this. Philosopher Bold, and Shrikhand for the goals' numbers (1.2), are copied
+as they are.
 
 The fonts of a copy's own pages (1.2, F27) have open licences without reserved names too:
   - EB Garamond Italic, for what is printed, and Caveat, for what is written by hand, are cut from
@@ -16,7 +17,8 @@ The fonts of a copy's own pages (1.2, F27) have open licences without reserved n
 
 Needs fontTools. The published files, whose checksums are below, are in github.com/google/fonts at
 ba5b6e5: ofl/montserrat/Montserrat[wght].ttf, ofl/montserrat/Montserrat-Italic[wght].ttf,
-ofl/philosopher/Philosopher-Bold.ttf, ofl/ebgaramond/EBGaramond-Italic[wght].ttf,
+ofl/philosopher/Philosopher-Bold.ttf, ofl/shrikhand/Shrikhand-Regular.ttf,
+ofl/ebgaramond/EBGaramond-Italic[wght].ttf,
 ofl/caveat/Caveat[wght].ttf, ofl/kalam/Kalam-Regular.ttf and
 ofl/tirodevanagarihindi/TiroDevanagariHindi-Italic.ttf.
 """
@@ -33,6 +35,7 @@ CHECKSUMS = {
     'Montserrat[wght].ttf': '0f7b311b2f3279e4eef9b2f968bcdbab6e28f4daeb1f049f4f278a902bcd82f7',
     'Montserrat-Italic[wght].ttf': '51607f316bc020e59f03cbf51543eecffbea501c0b31d73e5b82927c5cca442c',
     'Philosopher-Bold.ttf': '2277c78b95657274b949f40b64b58d18fe7bbe0ec968c104d38906ec700024ea',
+    'Shrikhand-Regular.ttf': '8ba32f6d6a96fb8dbc92fc1acfbc4d2123d5348063d89b2c3dd784e7afcb81af',
     'EBGaramond-Italic[wght].ttf': 'bba2c4499c93c9612b90b9825d32b07da52fce2fe57562a1eb6b833553f93c4e',
     'Caveat[wght].ttf': '0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988',
     'Kalam-Regular.ttf': '57cecb63d4608019371954274ae1d8c397764debd5b19d4a33c1efa4dc923c0b',
@@ -44,6 +47,8 @@ FACES = {
     'Montserrat-SemiBold': ('Montserrat[wght].ttf', 600),
     'Montserrat-Italic': ('Montserrat-Italic[wght].ttf', 400),
 }
+# Bundled as published.
+WHOLE = ['Philosopher-Bold', 'Shrikhand-Regular']
 # The file each becomes, named for its PostScript name so both platforms find it.
 PAGES = {
     'EBGaramond-Italic[wght].ttf': 'EBGaramond-Italic.ttf',
@@ -102,10 +107,11 @@ def main() -> None:
             sys.exit(f'{name} is not the published file this script was written for')
     for name, (file, weight) in FACES.items():
         montserrat(source / file, weight, name)
-    shutil.copyfile(source / 'Philosopher-Bold.ttf', ios / 'Philosopher-Bold.ttf')
+    for name in WHOLE:
+        shutil.copyfile(source / f'{name}.ttf', ios / f'{name}.ttf')
     for file, name in PAGES.items():
         page_font(source / file, ios / name)
-    for name in [*FACES, 'Philosopher-Bold', *(Path(name).stem for name in PAGES.values())]:
+    for name in [*FACES, *WHOLE, *(Path(name).stem for name in PAGES.values())]:
         shutil.copyfile(ios / f'{name}.ttf', android / f'{name}.ttf')
 
 

@@ -116,10 +116,10 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
   entry('Reset settings', 'Reset', 'Reset', 'defaults restore'),
   entry('Reset this phone', 'Reset', 'Reset', 'erase delete all wipe'),
   entry(
-    'Yearly goal',
+    'Reading goals',
     'Reading',
     'ReadingSettings',
-    'books this year target challenge',
+    'yearly goal books new authors this year days week minutes target challenge',
   ),
   entry(
     'Import your books',

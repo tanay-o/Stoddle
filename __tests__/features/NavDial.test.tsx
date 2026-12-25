@@ -32,6 +32,7 @@ import type { PageGem } from '../../src/features/dialPageGems';
 import { PencilIcon, PlusIcon } from '../../src/ui/icons';
 import { useLibrary } from '../../src/stores/library';
 import { useLog } from '../../src/stores/log';
+import { useGoalsPage } from '../../src/stores/goalsPage';
 import { useLogPage } from '../../src/stores/logPage';
 
 /** A screen that hands the dial its own gems. */
@@ -65,7 +66,9 @@ function setup({
   gems,
   fresh,
   pageGems,
+  year,
 }: {
+  year?: { year: number; showing: boolean };
   pageGems?: PageGem[];
   intro?: boolean;
   gems?: TabName[];
@@ -107,6 +110,7 @@ function setup({
           intro={intro}
           gems={gems}
           fresh={fresh}
+          year={year}
         />
       </DialPageGemsProvider>
     </GestureHandlerRootView>
@@ -785,6 +789,60 @@ describe('the arc and the glow', () => {
     for (const glow of glows) {
       expect(StyleSheet.flatten(glow.props.style).opacity).toBe(0);
     }
+  });
+});
+
+describe('the year on the dial (F22)', () => {
+  const gesture = (id: string) =>
+    act(async () =>
+      fireGestureHandler(getByGestureTestId(id), [
+        { state: State.BEGAN },
+        { state: State.ACTIVE },
+        { state: State.END },
+      ]),
+    );
+  const tabsOpen = () =>
+    screen.queryByRole('button', { name: 'Events' }) !== null;
+  const goalsOpen = () => useGoalsPage.getState().visible;
+  beforeEach(() => useGoalsPage.setState({ visible: false }));
+  afterEach(() => useGoalsPage.setState({ visible: false }));
+
+  test('a tap on the year opens the goals', async () => {
+    await setup({ year: { year: 2027, showing: true } }).view;
+    expect(screen.getByText('27')).toBeTruthy();
+    await gesture('nav-dial-tap');
+    expect(goalsOpen()).toBe(true);
+    expect(tabsOpen()).toBe(false);
+  });
+
+  test('a tap on the icon opens the tabs', async () => {
+    await setup({ year: { year: 2027, showing: false } }).view;
+    expect(screen.queryByText('27')).toBeNull();
+    await gesture('nav-dial-tap');
+    expect(goalsOpen()).toBe(false);
+    expect(tabsOpen()).toBe(true);
+  });
+
+  test('a screen reader opens the tabs whatever it shows, and the goals by name', async () => {
+    await setup({ year: { year: 2027, showing: true } }).view;
+    expect(
+      screen.getByLabelText('Pages').props.accessibilityActions,
+    ).toContainEqual({ name: 'goals', label: 'Your goals for 2027' });
+    await act$('goals');
+    expect(goalsOpen()).toBe(true);
+    useGoalsPage.setState({ visible: false });
+    await act$('activate');
+    expect(goalsOpen()).toBe(false);
+    expect(tabsOpen()).toBe(true);
+  });
+
+  test('a session that waits comes before the year', async () => {
+    useLog.setState({
+      timer: { bookId: 'b1', runningSince: null, accumulatedMs: 60_000 },
+    });
+    await setup({ year: { year: 2027, showing: true } }).view;
+    expect(screen.queryByText('27')).toBeNull();
+    await act(async () => useLog.setState({ timer: null }));
   });
 });
 

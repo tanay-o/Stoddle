@@ -2,24 +2,30 @@
 /** What onboarding has gathered so far, step by step. Nothing is saved until the last step. */
 import { create } from 'zustand';
 
+import type { Goals } from '../domain/goals';
 import { emptyDraft } from '../domain/profiles';
 import type { OnboardingDraft } from '../domain/profiles';
 
 interface DraftState {
   draft: OnboardingDraft;
+  /** What the goals questions got; null until they are answered. */
+  goals: Goals | null;
   /** The handle follows the name until it is edited by hand. */
   handleEdited: boolean;
   patch(p: Partial<OnboardingDraft>): void;
+  setGoals(goals: Goals): void;
   setHandleEdited(edited: boolean): void;
   reset(): void;
 }
 
 export const useOnboardingDraft = create<DraftState>()(set => ({
   draft: emptyDraft(''),
+  goals: null,
   handleEdited: false,
   patch: p => set(state => ({ draft: { ...state.draft, ...p } })),
+  setGoals: goals => set({ goals }),
   setHandleEdited: edited => set({ handleEdited: edited }),
-  reset: () => set({ draft: emptyDraft(''), handleEdited: false }),
+  reset: () => set({ draft: emptyDraft(''), goals: null, handleEdited: false }),
 }));
 
 /** Adds or removes one item of a list field. */

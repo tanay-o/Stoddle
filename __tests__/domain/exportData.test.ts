@@ -213,6 +213,7 @@ function input(over: Partial<ExportInput> = {}): ExportInput {
       },
     ],
     readingGoal: 24,
+    readingGoals: { authors: 7, days: 5, minutes: 30 },
     loans: [],
     profiles: [],
     ...over,
@@ -435,6 +436,7 @@ const EMPTY_PHONE: PhoneState = {
   unlocks: [],
   bloomKeys: [],
   readingGoal: null,
+  readingGoals: { authors: null, days: null, minutes: null },
   loans: [],
   profiles: [],
 };
@@ -502,6 +504,7 @@ describe('restoring', () => {
       loans: plan.loans,
       bloomKeys: plan.bloom.map(r => r.key),
       readingGoal: plan.readingGoal,
+      readingGoals: plan.readingGoals,
       profiles: [],
     };
     expect(restoreIsEmpty(planRestore(after, data))).toBe(true);
@@ -581,6 +584,39 @@ describe('restoring', () => {
     expect(plan.listPlaces).toEqual([
       { listId: 'l1', bookId: 'phone-dune', addedAt: 2 },
     ]);
+  });
+
+  it('fills only the goals the phone has none for', () => {
+    const plan = planRestore(
+      {
+        ...EMPTY_PHONE,
+        readingGoals: { authors: 3, days: null, minutes: null },
+      },
+      exported(),
+    );
+    expect(plan.readingGoals).toEqual({ authors: 3, days: 5, minutes: 30 });
+    expect(plan.newGoals).toBe(true);
+  });
+
+  it('reads a file from before the other goals, or with odd ones', () => {
+    const file = JSON.parse(JSON.stringify(exported()));
+    delete file.library.readingGoals;
+    const old = readAppExport(JSON.stringify(file));
+    if (!old.ok) throw new Error(old.error);
+    expect(old.data.library.readingGoals).toEqual({
+      authors: null,
+      days: null,
+      minutes: null,
+    });
+    expect(planRestore(EMPTY_PHONE, old.data).newGoals).toBe(false);
+    file.library.readingGoals = { authors: 'x', days: 9, minutes: 20 };
+    const odd = readAppExport(JSON.stringify(file));
+    if (!odd.ok) throw new Error(odd.error);
+    expect(odd.data.library.readingGoals).toEqual({
+      authors: null,
+      days: null,
+      minutes: 20,
+    });
   });
 
   it('keeps the phone’s cover and reading goal', () => {

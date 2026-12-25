@@ -77,7 +77,8 @@ export function AboutAppScreen() {
           </Text>
           <Text style={styles.text}>
             Set in Montserrat and Philosopher, with EB Garamond, Caveat, Kalam
-            and Tiro Devanagari Hindi on a copy's pages.
+            and Tiro Devanagari Hindi on a copy's pages, and Shrikhand for your
+            goals.
           </Text>
           <Text style={styles.text}>Circle paintings:</Text>
           <Text style={styles.small}>{PAINTINGS.join('\n')}</Text>

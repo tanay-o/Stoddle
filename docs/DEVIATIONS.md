@@ -916,3 +916,14 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 ### The dial's default order (user's decision 2026-12-26)
 
 - **Shelf, Messages, Circles, Events (once earned), Me.** It was Shelf, Circles, Messages, Events, Me. Only the default changed: an order chosen on Me → Dial stays, and Reset settings gives the new one.
+
+### Reading goals (user-approved draft 2026-12-26)
+
+- **Questions on a full page, not a sheet with four rows.** One goal to a page, its number dragged instead of typed, with a small line that changes with it.
+- **New authors instead of pages a year** (user's decision). An import has no pages, so a pages goal would have started wrong for many readers.
+- **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 27 seconds each, by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
+- **Asked once, then each January.** The first plan asked again a week after Not now; the approved draft asks once.
+- **Shrikhand, for the goals' figures only** (user's choice, OFL, bundled). Nothing else uses it. The figures don't grow with the text size, as they fill the page already; every one is also read out.
+- **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.
+- **A finished book with no date counts its author as from before,** so an import never fills the new authors goal by itself.
+- `reading.goal` still holds the books goal, so a 1.1 phone keeps it. The other three are JSON in `reading.goals`, and `reading.goals_handled` holds the year last asked for. No migration.

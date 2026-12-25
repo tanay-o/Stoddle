@@ -601,6 +601,9 @@ export const fonts: FontFaces = {
  */
 export const CEREMONY = 'Philosopher-Bold';
 
+/** Shrikhand, a bold retro face for the goals' numbers and the year on the dial (F22), only for figures. */
+export const FIGURES = 'Shrikhand-Regular';
+
 /** Lining tabular figures, for numbers that change while you look. */
 export const tabular: TextStyle = {
   fontVariant: ['tabular-nums', 'lining-nums'],
@@ -665,6 +668,11 @@ function buildType(f: FontFaces) {
     ceremony: book(CEREMONY, 34, 48),
     /** The name that shows under Log's logo after three taps. */
     ceremonySmall: book(CEREMONY, 21, 30),
+    /** The goals' figures (F22): the one being chosen, the ones at the end, Me's year, the dial's. */
+    goalNumber: book(FIGURES, 112, 164),
+    goalResult: book(FIGURES, 50, 74),
+    yearCard: book(FIGURES, 36, 53),
+    yearDial: book(FIGURES, 31, 46),
   } satisfies Record<string, TextStyle>;
 }
 

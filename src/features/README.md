@@ -12,6 +12,7 @@ Screens, by area. Each area has a navigator (a native stack) and its own README.
 | `circle/`, `circles/`, `home/` | Circles: the list, a circle's chat and info, creating and joining |
 | `events/` | Meetups and check-in |
 | `onboarding/` | First launch: welcome, name, permissions |
+| `goals/` | The reading goals (F22): the questions, their host over the dial, Me's card and the year on the dial |
 | `scan/` | The QR scanner, Scan a code (0.12.0) and Scan a page (1.1) |
 | `notices/` | The bell's Notifications screen and the notice row People shares (0.12.0) |
 | `walkthrough/` | The walkthroughs' dimmed overlay, the targets screens mark, and the visit and milestone hooks (spec F10) |

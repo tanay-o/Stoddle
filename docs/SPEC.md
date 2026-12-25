@@ -423,7 +423,7 @@ Screens: Welcome ("No account, no email. Your phone is your identity."), seven p
 
 - [ ] Settings → Reading → Export your data: pick a format, pick profiles (Stoddle only, the active one by default), Export. The file is saved through the system's Save dialog; the app sends nothing.
 - [ ] Formats: **Stoddle** (`Stoddle export YYYY-MM-DD.json`, `{ format: "stoddle-export", version: 1, exportedAt, appVersion, profiles, library }`), **Goodreads** and **StoryGraph** (CSV files in each site's export layout, which read back through the app's own import).
-- [ ] A Stoddle export holds books, earlier reads, sessions with notes and quotes, lists and their books, words, covers, details, edition lists, opened covers, the Bloom ledger, the yearly goal and the picked profiles. Never circles, chats, messages, friends, people nearby, circle links or addresses; Bloom keys naming a circle, message or person are hashed.
+- [ ] A Stoddle export holds books, earlier reads, sessions with notes and quotes, lists and their books, words, covers, details, edition lists, opened covers, the Bloom ledger, the reading goals and the picked profiles. Never circles, chats, messages, friends, people nearby, circle links or addresses; Bloom keys naming a circle, message or person are hashed.
 - [ ] Import your books (user's decision 2026-12-15) reads any file, or several together: Goodreads and StoryGraph CSVs as before, and any other CSV or spreadsheet, an Excel `.xlsx` workbook, JSON of any shape, XML or HTML, or a plain list. From each book it finds at least the title or the ISBN; a book with only an ISBN is titled `ISBN 978…` until Get titles, covers and page counts looks it up on Open Library by that ISBN. Records of one book across files are merged. Import adds new books, and since 2026-12-16 (user's decision) fills a book already here only where it is empty (title in place of a placeholder, author, ISBN, page count, rating, review, reading dates), never changing its pile or anything the reader has; a book imported without an author is matched by its title and never added twice. Details in `docs/DEVIATIONS.md` ("Import any file", "Import fills what is missing").
 - [ ] Import your books restores a Stoddle export after a preview. It only adds, in one transaction: new books whole; books already here keep their own fields and get what they lack (sessions, earlier reads, words, list places, opened covers, and a cover, details, rating, review or page count only where empty). Profiles up to five. When the restore adds a profile, it asks which profile is the main one: the first restored one is preselected on a phone whose only profile nobody sees yet (just set up), else the current main. All profiles are kept; any that would share a label, `@handle` or colour with another gets its own, and a profile a circle or friend sees keeps its `@handle` and colour. Restoring twice adds nothing. Details in `docs/DEVIATIONS.md`.
 
@@ -432,8 +432,8 @@ Screens: Welcome ("No account, no email. Your phone is your identity."), seven p
 - [ ] The gear on Me opens Settings: a search field, your profile, then Notifications, Appearance, Haptics & celebrations, General, Reading and Privacy & security, each a page of its own, then the demo.
 - [ ] Notifications: switches for Messages, Circle chats, Meetups, Friend requests and invites, Show previews (on) and Reading reminder (off, with a Time, 8 pm), saved on the phone; Listen for messages in the background (on). See F9.
 - [ ] General: About (version, what leaves the phone, licence, credits), Storage (read only), Opening tab (a tab on the dial, Log by default and whenever the chosen one is off the dial) and Reset.
-- [ ] Reset settings restores appearance, haptics, celebrations, intro, internet lookups, Visible nearby (off), Remember people nearby (on), the dial's order and hidden gems, the opening tab and the notification choices. It keeps books, circles, messages, profiles and their picture colours, the yearly goal, blocked people, earned gems and Bloom, and earns no Bloom.
-- [ ] Reading: the yearly goal (also still set from Log), Import your books, Export your data.
+- [ ] Reset settings restores appearance, haptics, celebrations, intro, internet lookups, Visible nearby (off), Remember people nearby (on), the dial's order and hidden gems, the opening tab and the notification choices. It keeps books, circles, messages, profiles and their picture colours, the reading goals, blocked people, earned gems and Bloom, and earns no Bloom.
+- [ ] Reading: the reading goals (F22), Import your books, Export your data.
 - [ ] Privacy & security: as before, with Blocked people (Unblock) and Permissions (Bluetooth and camera, which it only reads, and Open phone Settings).
 - [ ] Search finds a setting by its name or another word for it and opens its page.
 
@@ -526,6 +526,19 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] Log reading has a sound button, off until tapped. The first sound is a ticking timer, with a few others to choose from. The pick is kept for next time.
 - [ ] A sound plays only while the timer runs, follows the silent switch and plays along with the reader's own music. Sounds are bundled in the app and never downloaded.
+
+### F22. Reading goals (1.2)
+
+- [ ] Four goals, each optional: books in the year, new authors in the year, days a week and minutes a day. They are standing numbers. Yearly counts start again on 1 January, weeks on Monday, days at midnight on the phone's clock.
+- [ ] A new author is one the reader had finished no book by before that year. A finished book with no date counts its author as from before.
+- [ ] The goals are asked on a page of their own, with no dial: one question at a time, its number dragged up or down with a tick in the hand, and nothing to type. Each can be skipped, and Back returns to the one before. The last page lists what was chosen, and its tick saves. Leaving before that changes nothing.
+- [ ] The page opens from the year on the dial, Me, Shelf's View more and Settings → Reading. By itself it opens once, on the first open of 1.2, then each January. It never opens by itself over Log reading, a walkthrough, another question or the keyboard, nor in the launch that asked about a crash or finished setup.
+- [ ] Goals set or changed in December are for the year ahead, and aren't asked about again that January. A goal the reader already had is filled in.
+- [ ] Setup asks them after Interests. Skipping them all counts as an answer.
+- [ ] From 25 December to 31 January the dial's button shows the year for 27 seconds, then the open tab's icon for 27 seconds, with the colours inverted. A tap on the year opens the goals; holding always opens the tabs. A waiting session and Bloom come first.
+- [ ] Me shows a ring for each goal that is set, under the calendar. Shelf's View more lists them with their counts.
+- [ ] Reaching the books or new authors goal by finishing a book is celebrated. There are no notifications, and no words about falling behind.
+- [ ] Goals stay on the phone, and go only into the reader's own Stoddle export. A restore fills only the goals the phone has none for.
 
 ### F23. Scanned text as plain text (1.2)
 

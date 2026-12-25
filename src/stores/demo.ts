@@ -50,7 +50,7 @@ import {
   DEMO_DRAFT,
   DEMO_DRAFT_QUOTE,
   DEMO_FINISHED,
-  DEMO_GOAL,
+  DEMO_GOALS,
   DEMO_LIST,
   DEMO_PAGE_BACK,
   DEMO_QUOTES,
@@ -76,6 +76,8 @@ import {
 } from '../domain/demo';
 import type { DemoBookIds, DemoSession } from '../domain/demo';
 import { isDemoCrash } from '../domain/feedback';
+import { GOAL_KINDS } from '../domain/goals';
+import type { Goals } from '../domain/goals';
 import { lapsesAt } from '../domain/friends';
 import { bookPage } from '../domain/library';
 import type { BookStatus, LibraryBook } from '../domain/library';
@@ -174,8 +176,10 @@ interface DemoMade {
   circles: string[];
   books: string[];
   list: { id: string; books: string[] } | null;
-  /** The demo set the yearly goal, since there was none. */
+  /** An older demo set the yearly goal to 24, since there was none. */
   goal: boolean;
+  /** The goals the demo set (1.2), where there were none. */
+  goals?: Partial<Goals>;
   /**
    * Since 1.2: each book as the demo left it, and a print of each session, word, quote, page and side
    * of a copy, by id. A record without them is of an older demo (`domain/oldDemo.ts`).
@@ -391,10 +395,12 @@ async function makeDemo(now: number, art: DemoArt | null): Promise<void> {
   await makeDraft(made, ids.showcase);
 
   // A goal of your own stays.
-  if (useLibrary.getState().goal === null) {
-    await useLibrary.getState().setGoal(DEMO_GOAL);
-    made.goal = true;
-  }
+  const own = useLibrary.getState().goals;
+  made.goals = {};
+  for (const kind of GOAL_KINDS)
+    if (own[kind] === null) made.goals[kind] = DEMO_GOALS[kind];
+  if (Object.keys(made.goals).length > 0)
+    await useLibrary.getState().setGoals({ ...own, ...made.goals });
   const list = await useLists.getState().create(DEMO_LIST);
   if (list) {
     made.list = { id: list, books: [ids.finished, ids.stopped] };
@@ -1012,8 +1018,14 @@ export async function removeDemo(): Promise<void> {
     }
     await removeDemoPeople();
     step();
-    if (made.goal && useLibrary.getState().goal === DEMO_GOAL)
-      await useLibrary.getState().setGoal(null);
+    // One changed since is the reader's.
+    const set = made.goals ?? (made.goal ? { books: DEMO_GOALS.books } : {});
+    const goals = { ...useLibrary.getState().goals };
+    const going = GOAL_KINDS.filter(
+      kind => set[kind] !== undefined && goals[kind] === set[kind],
+    );
+    for (const kind of going) goals[kind] = null;
+    if (going.length > 0) await useLibrary.getState().setGoals(goals);
     const db = await services().db;
     const report = await kvGet(db, KV_CRASH_REPORT);
     if (report !== null && isDemoCrash(report))

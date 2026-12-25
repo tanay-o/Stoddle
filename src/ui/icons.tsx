@@ -453,6 +453,25 @@ export function SearchIcon(props: IconProps) {
   );
 }
 
+/** A quill: new authors, among the reading goals (1.2). */
+export function QuillIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M20 4C12 4 7 9 6.5 16.5M20 4c0 7-4 11-13.5 12.5M4.5 20.5 14 10" />
+    </Icon>
+  );
+}
+
+/** A calendar page with a tick: days a week, among the reading goals (1.2). */
+export function DaysIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+      <Path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M8.5 14.5l2.5 2.5 4.5-4.5" />
+    </Icon>
+  );
+}
+
 export function ClockIcon(props: IconProps) {
   return (
     <Icon {...props}>

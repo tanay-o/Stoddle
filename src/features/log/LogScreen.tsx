@@ -23,7 +23,6 @@ import { bindingForTitle } from '../../domain/bindings';
 import { coverLight } from '../../domain/coverLight';
 import {
   bookStats,
-  finishedInYear,
   pileOf,
   pilePreview,
   readingTotals,
@@ -47,7 +46,6 @@ import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
 import { OwnedBadge } from '../../ui/OwnedBadge';
-import { GoalPrompt } from '../GoalPrompt';
 import { bindings, makeStyles, shelfBend, spacing } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
@@ -109,7 +107,6 @@ export function LogScreen({ route, navigation }: Props) {
       onEdit: target => navigation.navigate('EditBook', { id: target.id }),
       onLog: target => openLogPage(target.id),
     });
-  const [editingGoal, setEditingGoal] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   // Past the top, a paper fade keeps text from showing under the status bar.
   const [scrolled, setScrolled] = useState(false);
@@ -117,7 +114,6 @@ export function LogScreen({ route, navigation }: Props) {
   const [closedHeight, setClosedHeight] = useState(0);
   const reduceMotion = useReducedMotion();
   const reads = useLibrary(state => state.reads);
-  const goal = useLibrary(state => state.goal);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   /** How present Reading now's middle book is: its heading and the glow fade with it. */
   const shelfFocus = useSharedValue(1);
@@ -198,11 +194,6 @@ export function LogScreen({ route, navigation }: Props) {
   const earlierReads = useMemo(
     () => (book ? reads.filter(r => r.bookId === book.id).reverse() : []),
     [reads, book],
-  );
-  const year = Number(localDate(Date.now(), timeZone).slice(0, 4));
-  const finishedThisYear = useMemo(
-    () => finishedInYear(books, reads, year, timeZone),
-    [books, reads, year, timeZone],
   );
   const sharedWith = book ? circlesOfBook(links, circles, book.id) : [];
   const last = lastRead(
@@ -500,10 +491,6 @@ export function LogScreen({ route, navigation }: Props) {
                   minutesThisWeek={totals.minutesThisWeek}
                   streak={totals.streak}
                   weekly={totals.weekly}
-                  year={year}
-                  finishedThisYear={finishedThisYear}
-                  goal={goal}
-                  onGoal={() => setEditingGoal(true)}
                 />
               </>
             }
@@ -574,11 +561,6 @@ export function LogScreen({ route, navigation }: Props) {
         <LentShelf />
 
         {sheets}
-
-        <GoalPrompt
-          visible={editingGoal}
-          onClose={() => setEditingGoal(false)}
-        />
       </ScrollView>
       {sheet}
     </View>
