@@ -354,6 +354,9 @@ Adding a book
   - Open: does typing use the new Paste a list way (type a title, it is looked up, tick or cross)? Where do the old page's other choices go?
 - [ ] **After scanning a book, the reader picks where it goes** (which shelf).
   - Open: when several books are scanned in a row, is it asked for each, or once for all of them?
+- [ ] **After scanning a book, the reader is asked to photograph its front, back and spine.** Now the scan puts it straight on a shelf and nothing more is asked.
+  - Proposed, not agreed: scan, pick the shelf (the note above), then the photos, which can be skipped. A skipped side is asked for again later ("A book with no photo of its spine or back", under Covers).
+  - Open: only for books the reader owns, since only those have a 3D copy? So does it ask "Do you own it?" first? What about several books scanned in a row?
 - [ ] **Search stops at 20 books,** and more come only after a tap. Now the next five load as the list nears its end, up to 100.
   - It changes the Search rules in `CLAUDE.md` (Open Library) and F25 in the spec, in the same PR. It also sends Open Library fewer requests.
   - Open: how many more does each tap bring (20 again?), and does the limit of 100 stay?
