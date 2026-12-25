@@ -689,6 +689,9 @@ export function bookShadow(
   return { boxShadow: colors.bookShade };
 }
 
+/** The room round a book that `bookShade` reaches into, with some to spare. */
+export const bookShadeRoom = 36;
+
 /** Sizes shared by more than one screen. */
 /** The Reading-now shelf's gentle bend (see `domain/shelf`): a slight arc, not an ellipse. */
 export const shelfCurve = { lift: 7, tilt: 5, shrink: 0.06 };

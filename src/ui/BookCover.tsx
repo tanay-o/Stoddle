@@ -1,15 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 
 import type { BindingName } from '../domain/bindings';
 import { BindingFill } from './BindingFill';
 import { coverTitleScale } from './coverTitle';
 import { Skeleton } from './Skeleton';
-import { bindings, bookShadow, coverSizes, makeStyles, radius } from './theme';
+import {
+  bindings,
+  bookShadeRoom,
+  bookShadow,
+  coverSizes,
+  makeStyles,
+  radius,
+} from './theme';
 
 const SIZES = coverSizes;
+
+/**
+ * Android blurs a `boxShadow` again for every frame drawn, which with a shelf of books took most of
+ * the time there is. There the shadow is a view of its own that the phone keeps as a picture.
+ */
+const keepsShadow = () =>
+  Platform.OS === 'android' && Number(Platform.Version) >= 28;
 
 interface Props {
   /** Null while the circle's book hasn't synced: the cover shows as a skeleton. */
@@ -42,6 +56,7 @@ export function BookCover({
 }: Props) {
   const styles = useStyles();
   const box = SIZES[size];
+  const kept = shadow && keepsShadow();
   const onLoadRef = useRef(onLoad);
   onLoadRef.current = onLoad;
   const drawn = useRef(false);
@@ -65,12 +80,23 @@ export function BookCover({
       importantForAccessibility="no-hide-descendants"
       // Before Android 9 a shadow is only cast from a view with a background.
       style={[
-        shadow && styles.shadow,
+        shadow && !kept && styles.shadow,
         styles.shape,
         box,
         { backgroundColor: bindings[binding].light },
       ]}
     >
+      {kept ? (
+        <View
+          testID="kept-shadow"
+          style={styles.kept}
+          pointerEvents="none"
+          collapsable={false}
+          renderToHardwareTextureAndroid
+        >
+          <View style={[styles.shadow, styles.shape, box]} />
+        </View>
+      ) : null}
       <View style={[styles.shape, styles.clip, box]}>
         {image ? (
           <Image
@@ -147,6 +173,13 @@ const useStyles = makeStyles((colors, type) => ({
     borderBottomRightRadius: radius.fore,
   },
   clip: { overflow: 'hidden' },
+  // A kept picture ends at its view's edge, so the view goes as far out as the shadow does.
+  kept: {
+    position: 'absolute',
+    left: -bookShadeRoom,
+    top: -bookShadeRoom,
+    padding: bookShadeRoom,
+  },
   spine: {
     position: 'absolute',
     left: 3,
