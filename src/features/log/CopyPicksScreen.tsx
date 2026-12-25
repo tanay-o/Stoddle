@@ -40,7 +40,9 @@ export function CopyPicksScreen({ navigation, route }: Props) {
   const left = useMemo(
     () =>
       loans.flatMap(({ id: loan, bookId, role, peer, extras }) => {
-        if (role !== 'lender' || bookId !== id || !extras) return [];
+        // What waits for a yes isn't in the book yet.
+        if (role !== 'lender' || bookId !== id || !extras || extras.ask)
+          return [];
         const lines =
           what === 'quotes'
             ? (extras.quotes ?? []).map((q, i) => ({

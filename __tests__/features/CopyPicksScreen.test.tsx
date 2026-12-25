@@ -81,3 +81,14 @@ test('with no words it says where they come from', async () => {
     screen.getByText('No words yet. The ones you keep as you read show here.'),
   ).toBeTruthy();
 });
+
+test('what a friend left isn’t listed while it waits for a yes', async () => {
+  useLoans.setState(({ loans }) => ({
+    loans: loans.map(loan => ({
+      ...loan,
+      extras: { ...loan.extras, ask: true as const },
+    })),
+  }));
+  await open('quotes');
+  expect(screen.queryByText('Left by Jonah')).toBeNull();
+});
