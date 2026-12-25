@@ -109,6 +109,9 @@ Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 - **Tests:** each page in the table renders the arrow, and it goes back.
 
 ### 2. Edge swipes (F19)
+Started on `feat/edge-swipes` (2026-12-26): the rules in `src/domain/edgeSwipe.ts` only. The moving pictures wait for the user's yes, and the Android trial for the phone.
+- **Asked for by the user (2026-12-26):** when a swipe changes the tab, two colours close in on the dial's button from its rim, and the new tab's icon settles in the middle. Drawn in the pictures (1 and 1a).
+
 - **Rules** in `src/domain/edgeSwipe.ts`, pure and tested: how wide the edge zone is, how far or fast a swipe must go to count, and which tab comes next from the dial's order (`gems` in `MainTabs.tsx`, from `useDialGems`, so it follows the reader's own order and gems earned). No wrap: at the first or last tab, a small bounce and haptic.
 - **Going back:** pushed stack pages keep native-stack's swipe. The pages and overlays in step 1's table get a left-edge swipe that does what their Back does.
 - **Changing tabs:** on each tab's first page only. Drawn once, in the tab bar slot beside `NavDial` (`renderDial` in `MainTabs.tsx`), so every tab gets it the same way. It changes tabs exactly as the dial's `go` (`NavDial.tsx`) does, `tabPress` first, so listeners, the icon's play and an open Log reading page's question still work. Share that code rather than copy it.
