@@ -270,6 +270,10 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - [ ] **Show my name to people nearby is on by default** (Settings → Privacy, Visible nearby; decided by the user). It is off today.
   - This changes a privacy rule: phones in range that don't know you would get one profile's name, emoji and colour without you turning it on. `CLAUDE.md`, `PRIVACY.md`, the spec, `docs/DEVIATIONS.md`, the store's privacy answers and Reset settings change in the same PR.
   - Open: do people who already have the app keep their choice, and does setup say it is on, with a way to turn it off there?
+- [ ] **A Borrowed shelf:** another shelf on Shelf, called Borrowed. Each book on it shows its title and the person you borrowed it from.
+  - Replaces "Borrowed books get no shelf" from 2026-12-02 (`domain/loans.ts`, `features/loans/LentShelf.tsx`). Lent, the shelf for books you have lent out, is the nearest thing to build from.
+  - Open: does a borrowed book you are reading show on both Reading now and Borrowed, or only one? Where does the shelf sit? Can you add a book borrowed from someone without Stoddle, by typing their name? When does a returned book leave it?
+  - Pictures and the user's yes come before code.
 
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
