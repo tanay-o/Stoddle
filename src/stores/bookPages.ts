@@ -29,7 +29,7 @@ interface BookPagesState {
   pages: Record<string, OwnPage[]>;
   load(bookId: string): Promise<void>;
   /** What is stuck on the pages of each owned book: the tabs of the closed ones. */
-  stuck: Record<string, { worn: boolean; pages: PageStuck[] }>;
+  stuck: Record<string, PageStuck[]>;
   loadStuck(): Promise<void>;
   /** Adds a page and returns it. */
   add(bookId: string, page: NewPage): Promise<OwnPage>;

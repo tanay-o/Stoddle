@@ -846,6 +846,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Thoughts are not picked as pages** (user's decision): only quotes and words.
 - **Drawings are strokes, not pictures**, in the page's own points, at most 600 strokes and 8,000 points a page. The eraser takes whole strokes.
 - **A friend's quote or word taken out of the book** is only marked so. It stays in what came back with the loan, and its tick puts it back.
+- **Sticky notes stick out too, and Shelf shows it all with any cover on** (user's decision, later the same day). The pictures had left notes out and showed tabs only while the book wore its own copy's cover.
 
 ## What goes with a lent book (1.2, user-approved pictures 2026-12-25)
 

@@ -8,13 +8,12 @@ import { useBookPages } from './bookPages';
 import { useLibrary } from './library';
 
 const NONE: readonly BookTab[] = [];
-/** Covers and books often change together: one read for all of it. */
+/** Books often change several times in a row: one read for all of it. */
 const SETTLE_MS = 200;
 
-/** Reads them for Shelf, and again when a book, its owner or its cover changes. */
+/** Reads them for Shelf, and again when a book or its owner changes. */
 export function useLoadTabs(): void {
   const books = useLibrary(state => state.books);
-  const covers = useLibrary(state => state.covers);
   const anyOwned = books.some(book => book.owned);
   useEffect(() => {
     if (!anyOwned) return;
@@ -25,7 +24,7 @@ export function useLoadTabs(): void {
         .catch(error => console.warn('[bookTabs]', error));
     }, SETTLE_MS);
     return () => clearTimeout(settled);
-  }, [books, covers, anyOwned]);
+  }, [books, anyOwned]);
 }
 
 /** One book's tabs. */
@@ -34,13 +33,10 @@ export function useBookTabs(bookId: string): readonly BookTab[] {
   const total = useLibrary(
     state => state.books.find(book => book.id === bookId)?.totalPages ?? 0,
   );
-  return useMemo(
-    () => (stuck ? bookTabs(stuck.pages, total) : NONE),
-    [stuck, total],
-  );
+  return useMemo(() => (stuck ? bookTabs(stuck, total) : NONE), [stuck, total]);
 }
 
-/** Each book's tabs that Shelf shows: only of a book that wears its own copy's cover. */
+/** Each owned book's tabs, which Shelf shows whichever cover the book wears. */
 export function useShelfTabs(): Record<string, readonly BookTab[]> {
   const stuck = useBookPages(state => state.stuck);
   const books = useLibrary(state => state.books);
@@ -48,7 +44,7 @@ export function useShelfTabs(): Record<string, readonly BookTab[]> {
     const tabs: Record<string, readonly BookTab[]> = {};
     for (const { id, totalPages, owned } of books) {
       const one = stuck[id];
-      if (owned && one?.worn) tabs[id] = bookTabs(one.pages, totalPages);
+      if (owned && one) tabs[id] = bookTabs(one, totalPages);
     }
     return tabs;
   }, [stuck, books]);

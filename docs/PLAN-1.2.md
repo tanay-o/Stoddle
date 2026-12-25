@@ -238,9 +238,9 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - Proposed, not agreed: the empty page at the end opens Add Page.
 - Answered on 2026-12-25: only the quotes and words the reader picks go inside, and tabs show on the closed book (next entry).
 
-**What sticks out of the closed book** (user, 2026-12-25, for the next session; on top of `feat/lend-pages`). Agreed, not built:
-- [ ] **Sticky notes stick out too:** a note that hangs over the page's edge shows on the closed 3D book, in flight and on Shelf, in its own colour and shape. One fully inside its page stays hidden. Today `bookTabs` (`src/domain/bookTabs.ts`) leaves every note out.
-- [ ] **On Shelf with any cover on:** tabs, strips and those notes show whichever cover the book wears. Today `useShelfTabs` (`src/stores/bookTabs.ts`) needs `worn`, the copy's own cover. The 3D book still needs a photographed front.
+**What sticks out of the closed book** (user, 2026-12-25; built on `feat/closed-book-notes`, on top of `feat/lend-pages`). Phone checks are owed.
+- [x] **Sticky notes stick out too:** a note that hangs over the page's edge shows on the closed 3D book, in flight and on Shelf, in its own colour and shape. One fully inside its page stays hidden.
+- [x] **On Shelf with any cover on:** tabs, strips and those notes show whichever cover the book wears. The 3D book still needs a photographed front.
 
 **The 3D book, from Shelf and back, and Your copy** (user, 2026-12-25, for a future build; on top of `feat/book-pages`). The user answered the questions below. Pictures approved the same day; built on `feat/book-3d`, `feat/page-drawing` and `feat/lend-pages`. Phone checks are owed.
 - Decided by the user:

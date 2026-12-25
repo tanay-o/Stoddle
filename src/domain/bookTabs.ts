@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The tabs and strips that stick out of a closed copy (1.2, F27), each at the depth of its page. The
- * 3D book and the flat cover on Shelf place them by the same rules. What draws is a worklet.
+ * What sticks out of a closed copy (1.2, F27): tabs, strips, and the part of a sticky note that hangs
+ * over its page's edge, each at the depth of its page. The 3D book and the flat cover on Shelf place
+ * them by the same rules. What draws is a worklet.
  */
 import { BOOK, LEAF } from './book3d';
 import type { BookModel, BookPose } from './book3d';
@@ -14,7 +15,7 @@ export interface BookTab {
   /** The page it is on, and which thing on it. */
   pageId: string;
   id: string;
-  item: Exclude<Stationery, { kind: 'note' }>;
+  item: Stationery;
   side: Side;
   /** Where it starts along its edge, from the top or the hinge, and how long it is there. */
   start: number;
@@ -23,10 +24,103 @@ export interface BookTab {
   out: number;
   /** How deep its page is in the book: 0 at the front, 1 at the back. */
   depth: number;
+  /** Of a note, how much of its own top (or side) is missing here: it is over the hinge. */
+  skip: number;
 }
 
 /** The first and last page are a little inside their covers. */
 const SHALLOW = 0.03;
+
+/**
+ * Where a note with this middle hangs over the page: nowhere, one edge, or two at a corner, which
+ * goes with the fore edge. Over the hinge there is only the spine, so that part doesn't count.
+ */
+function noteEdges({
+  x,
+  y,
+}: {
+  x: number;
+  y: number;
+}): Pick<BookTab, 'side' | 'start' | 'long' | 'out' | 'skip'>[] {
+  const { width, height } = STUCK_SIZE.note;
+  const [left, top] = [x - width / 2, y - height / 2];
+  const right = left + width - LEAF.width;
+  const edges: ReturnType<typeof noteEdges> = [];
+  if (right > 0)
+    edges.push({
+      side: 'right',
+      start: top,
+      long: height,
+      out: right,
+      skip: 0,
+    });
+  const start = Math.max(0, left);
+  const level = {
+    start,
+    long: Math.min(LEAF.width, left + width) - start,
+    skip: start - left,
+  };
+  if (top < 0) edges.push({ side: 'top', out: -top, ...level });
+  const under = top + height - LEAF.height;
+  if (under > 0) edges.push({ side: 'bottom', out: under, ...level });
+  return edges;
+}
+
+/** The part of a note that sticks out here, in points of the note, from its top left. */
+export function noteCut({
+  side,
+  long,
+  out,
+  skip,
+}: Pick<BookTab, 'side' | 'long' | 'out' | 'skip'>) {
+  'worklet';
+  const { width, height } = STUCK_SIZE.note;
+  if (side === 'right') return { x: width - out, y: 0, width: out, height };
+  return {
+    x: skip,
+    y: side === 'top' ? 0 : height - out,
+    width: long,
+    height: out,
+  };
+}
+
+/**
+ * What takes a point of the note to the canvas, as the nine numbers of a matrix: `flat` are the four
+ * corners from `tabPoints`, projected.
+ */
+export function notePlace(
+  tab: Pick<BookTab, 'side' | 'long' | 'out' | 'skip'>,
+  flat: number[],
+): number[] {
+  'worklet';
+  const cut = noteCut(tab);
+  // Along the edge, and out from it, for one point of the note.
+  const [ax, ay] = [
+    (flat[4] - flat[0]) / tab.long,
+    (flat[5] - flat[1]) / tab.long,
+  ];
+  const [ox, oy] = [
+    (flat[2] - flat[0]) / tab.out,
+    (flat[3] - flat[1]) / tab.out,
+  ];
+  const across = tab.side === 'right';
+  const up = tab.side === 'top' ? -1 : 1;
+  const [xx, xy] = across ? [ox, oy] : [ax, ay];
+  const [yx, yy] = across ? [ax, ay] : [ox * up, oy * up];
+  // The note's own point that is at the first corner.
+  const [x, y] = [cut.x, tab.side === 'top' ? cut.height : cut.y];
+  return [
+    xx,
+    yx,
+    flat[0] - xx * x - yx * y,
+    xy,
+    yy,
+    flat[1] - xy * x - yy * y,
+    0,
+    0,
+    1,
+  ];
+}
 
 /**
  * What sticks out of a book, from the back to the front, so a nearer one is drawn over a deeper. A
@@ -47,7 +141,14 @@ export function bookTabs(
   return pages
     .flatMap(page =>
       page.stuck.flatMap((stuck): BookTab[] => {
-        if ('x' in stuck) return [];
+        if ('x' in stuck)
+          return noteEdges(stuck).map(edge => ({
+            pageId: page.id,
+            id: stuck.id,
+            item: stuck.item,
+            ...edge,
+            depth: depthOf(page.page),
+          }));
         const { width, height, out } = STUCK_SIZE[stuck.item.kind];
         const long = stuck.item.kind === 'tab' ? height : width;
         const grip = gripOf(stuck);
@@ -61,6 +162,7 @@ export function bookTabs(
             long,
             out,
             depth: depthOf(page.page),
+            skip: 0,
           },
         ];
       }),
@@ -84,8 +186,12 @@ export function tabPoints(
   // Layer 0 is the back's.
   const layer = Math.round((1 - depth) * cols) * (rows + 1);
   const points: number[] = [];
+  const edge = side === 'right' ? LEAF.height : LEAF.width;
   for (const place of [start, start + long]) {
-    const at = place / (side === 'right' ? LEAF.height : LEAF.width);
+    // A note at a corner goes straight on past the end of its edge.
+    const on = Math.max(0, Math.min(edge, place));
+    const past = place - on;
+    const at = on / edge;
     // The page edges run along the foot, up the fore edge and back along the top.
     const row =
       side === 'right'
@@ -97,7 +203,8 @@ export function tabPoints(
     const part = row - first;
     const [x, y, z] = [0, 1, 2].map(n => {
       const a = block[(layer + first) * 3 + n];
-      return a + (block[(layer + first + 1) * 3 + n] - a) * part;
+      const b = block[(layer + first + 1) * 3 + n];
+      return a + (b - a) * part + (side === 'right' && n === 1 ? past : 0);
     });
     points.push(x, y, z);
     points.push(
@@ -136,7 +243,12 @@ export interface FlatTab {
   top: number;
   width: number;
   height: number;
+  /** Of a note, the part of its outline that is there: x, y, width and height, from 0 to 1. */
+  view: readonly [number, number, number, number] | null;
 }
+
+/** How much of each is under the cover. */
+const UNDER = 20;
 
 /** Where the tabs are round the flat cover on Shelf, starting under it. The deepest comes first. */
 export function flatTabs(
@@ -151,26 +263,34 @@ export function flatTabs(
       side === 'right'
         ? { left: 0, top: top + start, width: LEAF.width + out, height: long }
         : side === 'top'
-        ? { left: start, top: top - out, width: long, height: out + 20 }
+        ? { left: start, top: top - out, width: long, height: out + UNDER }
         : {
             left: start,
-            top: top + LEAF.height - 20,
+            top: top + LEAF.height - UNDER,
             width: long,
-            height: out + 20,
+            height: out + UNDER,
           };
     // Only its end is seen, so one on the fore edge needs no more than that under the cover.
     if (side === 'right') {
-      at.left = LEAF.width - 20;
-      at.width = out + 20;
+      at.left = LEAF.width - UNDER;
+      at.width = out + UNDER;
     }
+    const cut = tab.item.kind === 'note' ? noteCut(tab) : null;
+    const note = STUCK_SIZE.note;
     return {
-      key: `${tab.pageId} ${tab.id}`,
+      key: `${tab.pageId} ${tab.id} ${side}`,
       item: tab.item,
       side,
       left: at.left * sx,
       top: at.top * sy,
       width: at.width * sx,
       height: at.height * sy,
+      view: cut && [
+        (side === 'right' ? cut.x - UNDER : cut.x) / note.width,
+        (side === 'bottom' ? cut.y - UNDER : cut.y) / note.height,
+        at.width / note.width,
+        at.height / note.height,
+      ],
     };
   });
 }

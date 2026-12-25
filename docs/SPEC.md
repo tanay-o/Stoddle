@@ -540,7 +540,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] In a book you own, + inside your copy adds a page: scan one of the book's, or start a blank one. It goes among the others by its page number.
 - [ ] After Scan a page, **Add to your copy** adds the page as text or as a photo. The photo's corners are checked first, and only the straightened page is kept, on this phone. If the photo isn't picked, it is deleted.
 - [ ] A page's words can be typed, and highlighted in four colours. Selected words can be kept as a quote or a word.
-- [ ] Sticky notes, page tabs and strips can be stuck on it, moved and taken off. They show on the page in the 3D book, and past its edge.
+- [ ] Sticky notes, page tabs and strips can be stuck on it, moved and taken off. They show on the page in the 3D book, and past its edge, also when the book is closed and on Shelf.
 - [ ] Changes save by themselves. A deleted page can be put back with Undo.
 - [ ] A page can be drawn on with a pen, a highlighter and an eraser, with Undo and Redo.
 - [ ] A photo of a page can be added without its text being read.
