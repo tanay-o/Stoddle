@@ -25,6 +25,7 @@ import {
   borrowedBefore,
   encodeLoanSignal,
   isOpen,
+  keptOf,
   leftWith,
   snapshotFor,
 } from '../domain/loans';
@@ -43,6 +44,7 @@ import { useAppearance } from './appearance';
 import { useIdentity } from './identity';
 import {
   SEND_NOTHING,
+  answerPages,
   attachLoanFiles,
   haveOf,
   heardFrom,
@@ -55,7 +57,7 @@ import {
   unpackLoan,
   useLoanFiles,
 } from './loanFiles';
-import type { LendPick } from './loanFiles';
+import type { LendPick, WaitingPage } from './loanFiles';
 import { pageOf, sessionsOf, useLibrary } from './library';
 import type { SendPriority } from '../mesh/MeshService';
 import { services } from './services';
@@ -115,6 +117,12 @@ interface LoansState {
     pick: GiveBackPick,
     /** The reader's own pages that go with it, and what later readers may see. */
     more?: { pages: string[]; pass: LoanPass },
+  ): Promise<void>;
+  /** The owner's answer to what came back: what is kept goes in the book, the rest is deleted. */
+  putInBook(
+    id: string,
+    shown: readonly WaitingPage[],
+    keep: ReadonlySet<string>,
   ): Promise<void>;
   /** Takes one thing a friend left out of the owner's book, or puts it back in (`leftKey`). */
   keepLeft(id: string, key: string, isIn: boolean): Promise<void>;
@@ -438,6 +446,14 @@ export const useLoans = create<LoansState>()((set, get) => ({
     await save(next);
     await send(next, snapshotFor(next)).catch(warn);
     if (next.peer.address) await sendNext(next.peer.address).catch(warn);
+  },
+
+  async putInBook(id, shown, keep) {
+    const loan = await getLoan(await db(), id);
+    if (!loan || loan.role !== 'lender') return;
+    await answerPages(loan, shown, keep);
+    if (loan.extras?.ask)
+      await save({ ...loan, extras: keptOf(loan.extras, keep) });
   },
 
   async keepLeft(id, key, isIn) {

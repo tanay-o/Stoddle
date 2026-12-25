@@ -15,6 +15,7 @@ import {
   dropFiles,
   fileArrived,
   fileBody,
+  fileDecided,
   filesIn,
   listLoanFiles,
   putFile,
@@ -28,6 +29,7 @@ import {
   fileNameOf,
   fromBytes,
   lentPage,
+  pageCameBack,
   readEarlier,
   readFileName,
   readInside,
@@ -35,6 +37,7 @@ import {
   sendsFiles,
   takesFile,
   toBytes,
+  waitingPages,
 } from '../domain/loanFiles';
 import type {
   EarlierReader,
@@ -408,11 +411,11 @@ export async function keepCover(bookId: string, image: string): Promise<void> {
 export async function loanOfFile(
   sender: string,
   fileName: string,
-): Promise<{ loan: Loan; kind: LoanFileKind; pageId: string } | null> {
+): Promise<{ loan: Loan; kind: LoanFileKind } | null> {
   const file = readFileName(fileName);
   const loan = file && (await getLoan(await services().db, file.loanId));
   return loan && loan.peer.address === sender && takesFile(loan, file.kind)
-    ? { loan, kind: file.kind, pageId: file.pageId }
+    ? { loan, kind: file.kind }
     : null;
 }
 
@@ -425,15 +428,15 @@ export async function receiveFile(
   near.add(sender);
   const found = await loanOfFile(sender, fileName);
   if (!found) return null;
-  const { loan, kind, pageId } = found;
+  const { loan, kind } = found;
   const db = await services().db;
   const before = useLoanFiles.getState().files[loan.id] ?? [];
   // Sent twice, because the answer to the first was lost.
   if (before.some(f => f.name === fileName)) return loan;
   if (before.filter(f => f.way === 'in').length >= MOST_FILES) return null;
   const body = fromBytes(kind, base64);
-  const left = kind === 'left' ? readLentPage(body) : null;
-  if (left) await keepLeft(loan, left, pageId);
+  // A page that came back waits here, out of the book, until the owner says yes.
+  const asks = kind === 'left' && readLentPage(body) !== null;
   await putFile(db, {
     loanId: loan.id,
     name: fileName,
@@ -441,32 +444,47 @@ export async function receiveFile(
     kind,
     label: '',
     place: PLACE[kind],
-    // A page that came back is one of the book's pages now.
-    body: kind === 'left' ? '' : body,
-    done: true,
+    body: kind === 'left' && !asks ? '' : body,
+    done: !asks,
   });
   await loadAll();
   if (kind === 'front' && body) await wearLentCover(loan.bookId, body);
   return loan;
 }
 
-/** A page a borrower left becomes one of the owner's book, in their name. */
-async function keepLeft(
+/** A page that came back and waits for the owner's yes, by its file's name. */
+export interface WaitingPage {
+  name: string;
+  page: OwnPage;
+}
+
+/** The pages of a loan that wait for the owner's yes, in the book's order. */
+export async function waitingPagesOf(loan: Loan): Promise<WaitingPage[]> {
+  const files = await filesIn(await services().db, loan.id);
+  return waitingPages(files)
+    .flatMap(file => {
+      const page = pageCameBack(loan, file, Date.now());
+      return page ? [{ name: file.name, page }] : [];
+    })
+    .sort((a, b) => a.page.page - b.page.page);
+}
+
+/**
+ * The owner's answer: the pages kept go into the book, the others go from this phone. Only these:
+ * one that came in since was never shown, so it still waits.
+ */
+export async function answerPages(
   loan: Loan,
-  { earlier: _, id: __, ...page }: LentPage,
-  pageId: string,
+  shown: readonly WaitingPage[],
+  keep: ReadonlySet<string>,
 ): Promise<void> {
-  const now = Date.now();
-  const kept: OwnPage = {
-    ...page,
-    // Never the sender's own id: it could be that of a page already here.
-    id: `${loan.id}-${pageId}`,
-    bookId: loan.bookId,
-    leftBy: { name: loan.peer.name, loanId: loan.id },
-    createdAt: now,
-    updatedAt: now,
-  };
-  await putPage(await services().db, kept);
+  const db = await services().db;
+  for (const { name, page } of shown) {
+    // In the book first: closed halfway, it asks again and lands on itself.
+    if (keep.has(name)) await putPage(db, page);
+    await fileDecided(db, loan.id, name);
+  }
+  await loadAll();
   const pages = useBookPages.getState();
   await pages.load(loan.bookId);
   await pages.loadStuck();

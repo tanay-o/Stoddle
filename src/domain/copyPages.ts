@@ -82,6 +82,8 @@ type Draft = Omit<CopyPage, 'key' | 'who' | 'condition'>;
 function leftBy({ name, extras, loanId }: ReaderLeft): Draft[] {
   const reader = name || 'A friend';
   const drafts: Draft[] = [];
+  // It waits for the owner's yes (1.2).
+  if (extras.ask) return drafts;
   const out = new Set(extras.out ?? []);
   const add = (
     /** Its `leftKey`. */

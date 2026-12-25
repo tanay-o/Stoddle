@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
+import { Alert } from 'react-native';
 import {
   act,
   fireEvent,
@@ -13,11 +14,19 @@ import type { LibraryBook } from '../../src/domain/library';
 import { BookLoans, LoanRequests } from '../../src/features/loans/LoanViews';
 import { useBookPages } from '../../src/stores/bookPages';
 import { useLibrary } from '../../src/stores/library';
-import { useLoanFiles } from '../../src/stores/loanFiles';
+import { useLoanFiles, waitingPagesOf } from '../../src/stores/loanFiles';
 import { useLoans } from '../../src/stores/loans';
+import { WhatCameBack } from '../../src/features/loans/WhatCameBack';
 
 jest.mock('../../src/features/nearbyGate', () => ({
   ensureNearby: async () => true,
+}));
+jest.mock('../../src/stores/loanFiles', () => ({
+  ...jest.requireActual('../../src/stores/loanFiles'),
+  waitingPagesOf: jest.fn(),
+}));
+jest.mock('../../src/ui/pageTypefaces', () => ({
+  loadPageTypefaces: async () => {},
 }));
 jest.mock('../../src/ui/bookPages', () => ({
   paintPage: () => null,
@@ -263,4 +272,84 @@ test('the borrower can stop showing the lender the page they are on', async () =
     useLoans.setState({ loans: [loan({ role: 'lender' })] });
   });
   expect(screen.queryByText("Show the page I'm on")).toBeNull();
+});
+
+test('what came back waits for a yes: all ticked, and what is unticked is named before it goes', async () => {
+  const putInBook = jest.fn(async () => {});
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const left = {
+    ...file('L1.left.p1', '', false),
+    kind: 'left' as const,
+    way: 'in' as const,
+  };
+  jest.mocked(waitingPagesOf).mockResolvedValue([
+    {
+      name: left.name,
+      page: {
+        id: 'L1-p1',
+        bookId: 'b1',
+        page: 212,
+        kind: 'written',
+        text: 'Hello',
+        marks: [],
+        stuck: [],
+        drawing: [],
+        photo: null,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    },
+  ]);
+  useLoans.setState({
+    loans: [
+      loan({
+        role: 'lender',
+        state: 'returned',
+        closedAt: Date.now(),
+        peerFiles: true,
+        pagesBack: 2,
+        extras: {
+          rating: 4.5,
+          words: [{ word: 'Chagrin', meaning: null, page: 142 }],
+          ask: true,
+        },
+      }),
+    ],
+    afterDone: {},
+    putInBook,
+  });
+  useLoanFiles.setState({ files: { L1: [left] } });
+  await render(
+    <>
+      <BookLoans bookId="b1" />
+      <WhatCameBack />
+    </>,
+  );
+  expect(screen.getByText('Dev left 3 things in it')).toBeTruthy();
+  expect(screen.queryByText('From Dev')).toBeNull();
+  await press('See what came back');
+  expect(screen.getByText('Back from Dev today')).toBeTruthy();
+  expect(screen.getByText('On its way')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Put all 3 in the book' }),
+  ).toBeTruthy();
+  for (const name of ['Page 212. Hello', 'Chagrin, Word, page 142'])
+    await act(async () => {
+      fireEvent.press(screen.getByRole('checkbox', { name }));
+    });
+  await press('Put 1 in the book');
+  expect(putInBook).not.toHaveBeenCalled();
+  const [title, message, buttons] = alert.mock.calls[0]!;
+  expect(title).toBe('Put 1 in the book?');
+  expect(message).toBe(
+    'Page 212 and the word “Chagrin” will be deleted from this phone. Dev keeps their own.',
+  );
+  expect(buttons!.map(b => b.text)).toEqual(['Cancel', 'Put 1 in, delete 2']);
+  await act(async () => buttons![1]!.onPress!());
+  expect(putInBook).toHaveBeenCalledWith(
+    'L1',
+    [expect.objectContaining({ name: left.name })],
+    new Set(['review 0']),
+  );
+  expect(screen.queryByText('Back from Dev today')).toBeNull();
 });

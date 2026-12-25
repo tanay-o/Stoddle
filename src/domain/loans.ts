@@ -5,6 +5,7 @@
  * has one writer (the lender owns the offer, Return by and the return; the borrower owns the
  * answer, progress and Give back), and each side resends its latest snapshot when the two meet.
  */
+import { inQuotes } from './quotes';
 import type { CardFields } from './friends';
 import { isBookStatus } from './library';
 import type { BookStatus, LibraryBook } from './library';
@@ -79,6 +80,8 @@ export interface LoanExtras {
   words?: LoanWord[];
   /** Which of these the owner took out of the book, by `leftKey` (1.2). Never sent. */
   out?: string[];
+  /** They wait for the owner's yes, and aren't in the book yet (1.2). Never sent. */
+  ask?: true;
 }
 
 /** What a borrower lets later readers see of what they left (1.2). Both start off. */
@@ -399,7 +402,11 @@ export function applyLoanSignal(
         ? {
             ...loan,
             state: 'giving_back',
-            extras: s.extras,
+            // Nothing is in the owner's book until they say so.
+            extras:
+              leftThings(s.extras).length > 0
+                ? { ...s.extras, ask: true }
+                : s.extras,
             ...(s.pass ? { pass: s.pass } : {}),
             ...(s.pages ? { pagesBack: s.pages } : {}),
           }
@@ -686,8 +693,90 @@ export type LeftKind = 'quote' | 'word' | 'review' | 'note';
 /** One thing a friend left, by its place among theirs. */
 export const leftKey = (kind: LeftKind, i = 0): string => `${kind} ${i}`;
 
+/** One thing that came back with a book, as What came back lists it. */
+export interface LeftThing {
+  key: string;
+  title: string;
+  subtitle: string;
+  /** What it is inside a sentence: "the word “Chagrin”". */
+  called: string;
+}
+
+/** Everything a friend left besides pages, each with its `leftKey`. */
+export function leftThings(extras: LoanExtras): LeftThing[] {
+  const { rating, review, quotes = [], words = [], notes = [] } = extras;
+  const where = (what: string, page: number | null) =>
+    page === null ? what : `${what}, page ${page}`;
+  const stars = rating === undefined ? null : `${rating} of 5`;
+  return [
+    ...quotes.map(({ text, page }, i) => ({
+      key: leftKey('quote', i),
+      title: inQuotes(text),
+      subtitle: where('Quote', page),
+      called: page === null ? 'a quote' : `the quote on page ${page}`,
+    })),
+    ...words.map(({ word, page }, i) => ({
+      key: leftKey('word', i),
+      title: word,
+      subtitle: where('Word', page),
+      called: `the word “${word}”`,
+    })),
+    ...(review || stars
+      ? [
+          {
+            key: leftKey('review'),
+            title: review ? review : 'Rating',
+            subtitle: review
+              ? ['Review', stars].filter(Boolean).join(', ')
+              : stars ?? '',
+            called: review ? 'the review' : 'the rating',
+          },
+        ]
+      : []),
+    ...notes.map((note, i) => ({
+      key: leftKey('note', i),
+      title: note,
+      subtitle: 'Note',
+      called: 'a note',
+    })),
+  ];
+}
+
+/** What the owner said yes to. The rest is gone from this phone. */
+export function keptOf(
+  extras: LoanExtras,
+  keep: ReadonlySet<string>,
+): LoanExtras {
+  const { rating, review, quotes, words, notes } = extras;
+  const kept = <T>(kind: LeftKind, all: T[] | undefined) =>
+    (all ?? []).filter((_, i) => keep.has(leftKey(kind, i)));
+  const some = <T>(all: T[]) => (all.length > 0 ? all : undefined);
+  const said = keep.has(leftKey('review'));
+  const next = {
+    rating: said ? rating : undefined,
+    review: said ? review : undefined,
+    quotes: some(kept('quote', quotes)),
+    words: some(kept('word', words)),
+    notes: some(kept('note', notes)),
+  };
+  return Object.fromEntries(
+    Object.entries(next).filter(([, value]) => value !== undefined),
+  );
+}
+
+/** "Page 212 and the word “Chagrin”"; past three, the first two and how many more. */
+export function namedTogether(called: readonly string[]): string {
+  const said =
+    called.length > 3
+      ? [...called.slice(0, 2), `${called.length - 2} more`]
+      : [...called];
+  const last = said.pop() ?? '';
+  return capitalised(said.length > 0 ? `${said.join(', ')} and ${last}` : last);
+}
+
 /** What a friend left, without what the owner took out of the book. */
 export function stillIn(extras: LoanExtras): LoanExtras {
+  if (extras.ask) return {};
   const out = new Set(extras.out ?? []);
   if (out.size === 0) return extras;
   const { rating, review, quotes, words, notes } = extras;

@@ -410,6 +410,105 @@ async function giveBack(
   await settle();
 }
 
+/** The owner's answer to what came back: all of it but these pages and these `leftKey`s. */
+async function sayYes(id: string, notPages: number[] = [], not: string[] = []) {
+  const loan = tanvi.act().loans.find(l => l.id === id)!;
+  const shown = await tanvi.files.waitingPagesOf(loan);
+  const keep = [
+    ...shown.filter(p => !notPages.includes(p.page.page)).map(p => p.name),
+    ...tanvi.rules
+      .leftThings(loan.extras ?? {})
+      .map(thing => thing.key)
+      .filter(key => !not.includes(key)),
+  ];
+  await tanvi.act().putInBook(id, shown, new Set(keep));
+  return shown;
+}
+
+test('what is unticked goes from the owner’s phone, and a late page asks again', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const ids = await addPages(ana, page(90), page(91), page(92));
+  // The last one is lost on the way, once.
+  let lose = true;
+  const send = jest.mocked(ana.mesh.sendFile).getMockImplementation()!;
+  jest.spyOn(ana.mesh, 'sendFile').mockImplementation((peer, bytes, name) => {
+    if (lose && name.includes(ids[2]!)) {
+      lose = false;
+      tanvi.mesh.loseFiles(1);
+    }
+    return send(peer, bytes, name);
+  });
+  await giveBack(id, ids, { later: true, name: true });
+  await tanvi.act().markReturned(id);
+  await settle();
+  const loan = () => tanvi.act().loans.find(l => l.id === id)!;
+  const files = () => tanvi.files.useLoanFiles.getState().files[id] ?? [];
+  const waits = () => tanvi.rulesOfFiles.waitingFor(loan(), files());
+  expect(waits()).toBe(2);
+  // Not said yes to: a later reader gets none of it.
+  const early = await lend({ earlier: true });
+  expect(
+    (tanvi.files.useLoanFiles.getState().files[early] ?? []).filter(
+      f => f.kind === 'page',
+    ),
+  ).toEqual([]);
+  await tanvi.act().withdraw(early);
+
+  await sayYes(id, [91]);
+  const inBook = () =>
+    tanvi.pages.useBookPages
+      .getState()
+      .pages[tanvi.book().id]!.map(p => p.page);
+  expect(inBook()).toEqual([90]);
+  expect(waits()).toBe(0);
+  const { rows } = await tanvi.db.execute(
+    "SELECT body FROM loan_files WHERE loan_id = ? AND way = 'in'",
+    [id],
+  );
+  expect(rows.map(row => row.body)).toEqual(['', '']);
+
+  jest.advanceTimersByTime(ana.files.TRY_AGAIN_MS + 2000);
+  await settle();
+  expect(waits()).toBe(1);
+  await sayYes(id);
+  expect(inBook()).toEqual([90, 92]);
+  // Ana keeps every page.
+  expect((await ana.db.execute('SELECT id FROM book_pages')).rows).toHaveLength(
+    3,
+  );
+});
+
+test('quotes, words and the rating wait too, and only those kept stay', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const extras = {
+    rating: 4.5,
+    quotes: [{ text: 'One', page: 205 }],
+    words: [{ word: 'Chagrin', meaning: null, page: 142 }],
+  };
+  await tanvi.loans.handleLoanSignal(
+    ana.address,
+    {
+      rc: 'loan',
+      id,
+      t: 'giveback',
+      extras,
+      pass: { later: true, name: true },
+    },
+    1,
+  );
+  const loan = () => tanvi.act().loans.find(l => l.id === id)!;
+  expect(tanvi.rules.stillIn(loan().extras!)).toEqual({});
+  await tanvi.act().markReturned(id);
+  await sayYes(id, [], ['word 0']);
+  expect(loan().extras).toEqual({ rating: 4.5, quotes: extras.quotes });
+});
+
 test('pages come back in the borrower’s name, and what was lent goes from their phone', async () => {
   await meet();
   const id = await lend();
@@ -420,6 +519,9 @@ test('pages come back in the borrower’s name, and what was lent goes from thei
   const bookId = tanvi.book().id;
   await tanvi.act().markReturned(id);
   await settle();
+  // It waits, out of the book, until Tanvi says yes.
+  expect(tanvi.pages.useBookPages.getState().pages[bookId] ?? []).toEqual([]);
+  await sayYes(id);
   const pages = tanvi.pages.useBookPages.getState().pages[bookId]!;
   expect(pages).toHaveLength(1);
   expect(pages[0]).toMatchObject({
@@ -446,6 +548,7 @@ test('a page still on its way when the book is back arrives afterwards', async (
   jest.advanceTimersByTime(ana.files.TRY_AGAIN_MS + 2000);
   await settle();
   expect(waiting(ana)).toBe(0);
+  await sayYes(id);
   const bookId = tanvi.book().id;
   expect(tanvi.pages.useBookPages.getState().pages[bookId]).toHaveLength(1);
 });
@@ -519,6 +622,7 @@ test.each([
     await giveBack(id, [mine!], pass);
     await tanvi.act().markReturned(id);
     await settle();
+    await sayYes(id);
     const again = await lend({ earlier: true });
     await ana.act().accept(again);
     await settle();
@@ -544,6 +648,7 @@ test('what the owner took out of the book isn’t lent on', async () => {
   };
   await tanvi.loans.handleLoanSignal(ana.address, back, 1);
   await tanvi.act().markReturned(id);
+  await sayYes(id);
   await tanvi.act().keepLeft(id, 'quote 0', false);
   const again = await lend({ earlier: true });
   await ana.act().accept(again);

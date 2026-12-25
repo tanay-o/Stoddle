@@ -886,3 +886,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Borrowed books get a shelf**, just above Lent. This replaces "Borrowed books get no shelf" (2026-12-02). It holds only books lent through Stoddle, from Accept until they are back, and each stays on its own shelf too.
 - **A borrowed book has one cover, its lender's**, and while it is borrowed its 3D book is the lender's copy. It has no carousel, no covers to open, no Change cover and no Mark as owned. After it goes back it keeps the flat cover.
 - **Closing a book flies to the shelf on screen**, now that a book can be on two.
+
+### What came back (user-approved pictures 2026-12-25)
+
+- **A friend's pages, quotes, words, rating, review and notes wait for the owner's yes.** They used to go straight into the book. The page opens after I have it back, with everything ticked. Closed early, it waits in the book's view.
+- **What is unticked is deleted** from the owner's phone, after a question that names it. The friend keeps their own. A page that arrives later asks again.
+- **Later readers get only what was said yes to.** Books returned before 1.2 stay as they are.
+- **An export holds pages that still wait**, as pages of the book, so it never loses one.
+- No new column: a waiting page is a `loan_files` row that isn't `done`, and waiting extras carry `ask`, which is never sent.

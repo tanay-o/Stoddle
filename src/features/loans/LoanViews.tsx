@@ -16,7 +16,7 @@ import {
   returnByFrom,
 } from '../../domain/loans';
 import { inQuotes } from '../../domain/quotes';
-import { pagesOnTheWay, sentLines } from '../../domain/loanFiles';
+import { pagesOnTheWay, sentLines, waitingFor } from '../../domain/loanFiles';
 import type { Loan, LoanExtras } from '../../domain/loans';
 import { useOwnPages } from '../../stores/bookPages';
 import { useLibrary } from '../../stores/library';
@@ -34,6 +34,7 @@ import { ProgressBar } from '../../ui/ProgressBar';
 import { makeStyles, spacing, useColors } from '../../ui/theme';
 import { GiveBackSheet } from './GiveBackSheet';
 import { SentWithBook } from './SentWithBook';
+import { showCameBack } from './WhatCameBack';
 import { ensureNearby } from '../nearbyGate';
 
 const warn = (e: unknown) => console.warn('[loans]', e);
@@ -61,10 +62,13 @@ export function LoanCard({
   loan,
   since = false,
   onOpenCopy,
+  onBack = showCameBack,
 }: {
   loan: Loan;
   /** Opens the borrowed book to its pages; left out where there is no way there (a chat). */
   onOpenCopy?: () => void;
+  /** The book is back: shows what came with it. A sheet closes first. */
+  onBack?: (loanId: string) => void;
   /** Also say when it was lent (the Lent shelf's loan sheet). */
   since?: boolean;
 }) {
@@ -136,7 +140,10 @@ export function LoanCard({
       buttons.push(
         {
           title: 'I have it back',
-          onPress: () => act(loans.confirmGiveBack(loan.id, true)),
+          onPress: () =>
+            act(
+              loans.confirmGiveBack(loan.id, true).then(() => onBack(loan.id)),
+            ),
         },
         {
           title: 'Not yet',
@@ -367,7 +374,14 @@ export function BookLoans({
   const history = mine
     .map(l => historyLine(l, timeZone))
     .filter((l): l is string => l !== null);
-  const extras = mine.filter(l => l.role === 'lender' && l.extras);
+  const extras = mine.filter(
+    l => l.role === 'lender' && l.extras && !l.extras.ask,
+  );
+  /** What came back and hasn't been answered for. */
+  const waiting = mine.flatMap(l => {
+    const count = waitingFor(l, files[l.id] ?? []);
+    return count > 0 ? [{ loan: l, count }] : [];
+  });
   // Pages added to a book that has gone back stay the reader's, and can still be opened.
   const owned = useLibrary(s => s.books.find(b => b.id === bookId)?.owned);
   const pages = useOwnPages(bookId);
@@ -381,11 +395,31 @@ export function BookLoans({
     current.length === 0 &&
     history.length === 0 &&
     extras.length === 0 &&
+    waiting.length === 0 &&
     !keepsPages
   )
     return null;
   return (
     <View style={styles.stack}>
+      {waiting.map(({ loan, count }) => (
+        <Card key={loan.id} style={styles.card}>
+          <Text style={styles.line}>
+            {`${loan.peer.name || 'Your friend'} left ${
+              count === 1 ? 'something' : `${count} things`
+            } in it`}
+          </Text>
+          <Text style={styles.sub}>
+            Nothing is in the book until you say so.
+          </Text>
+          <View style={styles.buttons}>
+            <Button
+              title="See what came back"
+              compact
+              onPress={() => showCameBack(loan.id)}
+            />
+          </View>
+        </Card>
+      ))}
       {current.map(l => (
         <LoanCard
           key={l.id}

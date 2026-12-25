@@ -300,7 +300,8 @@ test('what goes with its loans can be read, and belongs to a loan', () => {
   for (const { loanId, name, kind, body } of demoLoanFiles()) {
     expect(loans).toContain(loanId);
     expect(readFileName(name)).toMatchObject({ loanId, kind });
-    if (body && kind === 'page') expect(readLentPage(body)).not.toBeNull();
+    if (body && (kind === 'page' || kind === 'left'))
+      expect(readLentPage(body)).not.toBeNull();
     if (body && kind === 'inside') expect(readInside(body)).not.toBeNull();
   }
 });

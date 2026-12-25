@@ -690,7 +690,17 @@ export function demoLoans(now: number, ids: DemoBookIds): Loan[] {
           lastReadAt: ago(3),
         },
         progressAt: ago(3),
-        extras: { rating: 5, notes: ['I want the island.'] },
+        extras: {
+          rating: 5,
+          words: [
+            { word: 'loom', meaning: 'a frame for weaving cloth', page: 204 },
+          ],
+          notes: ['I want the island.'],
+          ask: true,
+        },
+        // One of its pages never gets here, so its place stays empty.
+        pagesBack: 3,
+        peerFiles: true,
         createdAt: ago(50),
       },
     ),
@@ -790,7 +800,7 @@ const demoLentPage = (
 /** What went with the loan to Wren, and what came with the one from Jonah. Nothing is sent. */
 export function demoLoanFiles(): LoanFile[] {
   const file = (
-    loan: 'lent' | 'borrowed',
+    loan: 'lent' | 'borrowed' | 'coming-back',
     kind: LoanFileKind,
     rest: Pick<LoanFile, 'label' | 'body' | 'done' | 'place'>,
     pageId?: string,
@@ -853,6 +863,17 @@ export function demoLoanFiles(): LoanFile[] {
       } satisfies LentInside),
     }),
     page('d2', 'Read this part slowly.', 60, null),
+    ...[
+      demoLentPage('d4', 88, 'The best chapter so far.', null),
+      demoLentPage('d5', 171, 'Read this one by the sea.', null),
+    ].map((body, i) =>
+      file(
+        'coming-back',
+        'left',
+        { label: '', done: false, place: 5, body },
+        `d${i + 4}`,
+      ),
+    ),
     page('d3', 'I cried here. No shame in it.', 201, { name: null }),
   ];
 }
@@ -911,6 +932,16 @@ export const DEMO_GUIDE: readonly {
         title: 'Every step of a loan',
         subtitle:
           'Ulysses is with Wren, Circe is on its way back, Frankenstein is offered to Marlow, and The Remains of the Day is borrowed from Jonah. Wren offers you a book too.',
+      },
+      {
+        title: 'What came back',
+        subtitle:
+          'On Circe, tap I have it back. Marlow left things in it: untick what you don’t want, then put the rest in the book.',
+      },
+      {
+        title: 'Borrowed',
+        subtitle:
+          'The Remains of the Day is on Borrowed, just above Lent. It is Jonah’s copy, so its cover stays as it is.',
       },
       {
         title: 'What goes with a book',

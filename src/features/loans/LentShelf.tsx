@@ -19,6 +19,7 @@ import { makeStyles, spacing } from '../../ui/theme';
 import { BookShelf } from '../log/BookShelf';
 import { ShelfHeading } from '../log/ShelfHeading';
 import { LoanCard } from './LoanViews';
+import { showCameBack } from './WhatCameBack';
 
 export const LENT_TITLE = 'Lent';
 
@@ -36,6 +37,8 @@ export function LentShelf() {
     null,
   );
   const [shown, setShown] = useState(false);
+  /** A book just back: what came with it opens once the sheet has gone. */
+  const [back, setBack] = useState<string | null>(null);
   const loan = open ? loans.find(l => l.id === open.id) ?? null : null;
   const stillLent = loan !== null && lent.some(x => x.loan.id === loan.id);
 
@@ -43,6 +46,12 @@ export function LentShelf() {
   useEffect(() => {
     if (shown && !stillLent) setShown(false);
   }, [shown, stillLent]);
+
+  useEffect(() => {
+    if (!back || open) return;
+    setBack(null);
+    showCameBack(back);
+  }, [back, open]);
 
   if (shelf.length === 0 && !open) return null;
 
@@ -79,7 +88,7 @@ export function LentShelf() {
         onClose={() => setShown(false)}
         onClosed={() => setOpen(null)}
       >
-        {loan ? <LoanCard loan={loan} since /> : null}
+        {loan ? <LoanCard loan={loan} since onBack={setBack} /> : null}
       </GrowSheet>
     </>
   );
