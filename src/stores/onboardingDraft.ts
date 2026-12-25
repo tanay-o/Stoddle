@@ -10,10 +10,13 @@ interface DraftState {
   draft: OnboardingDraft;
   /** What the goals questions got; null until they are answered. */
   goals: Goals | null;
+  /** The Internet page has been answered: before that, setup looks nothing up. */
+  internetAnswered: boolean;
   /** The handle follows the name until it is edited by hand. */
   handleEdited: boolean;
   patch(p: Partial<OnboardingDraft>): void;
   setGoals(goals: Goals): void;
+  answerInternet(): void;
   setHandleEdited(edited: boolean): void;
   reset(): void;
 }
@@ -21,11 +24,19 @@ interface DraftState {
 export const useOnboardingDraft = create<DraftState>()(set => ({
   draft: emptyDraft(''),
   goals: null,
+  internetAnswered: false,
   handleEdited: false,
   patch: p => set(state => ({ draft: { ...state.draft, ...p } })),
   setGoals: goals => set({ goals }),
+  answerInternet: () => set({ internetAnswered: true }),
   setHandleEdited: edited => set({ handleEdited: edited }),
-  reset: () => set({ draft: emptyDraft(''), goals: null, handleEdited: false }),
+  reset: () =>
+    set({
+      draft: emptyDraft(''),
+      goals: null,
+      internetAnswered: false,
+      handleEdited: false,
+    }),
 }));
 
 /** Adds or removes one item of a list field. */

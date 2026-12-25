@@ -110,6 +110,7 @@ import type { BloomAction } from '../domain/bloom';
 import type { Session } from '../domain/types';
 import { readOwnCircleLog, updateOwnCircleLog } from './circleLog';
 import { meshReady, useIdentity } from './identity';
+import { useOnboardingDraft } from './onboardingDraft';
 import { services } from './services';
 import { deviceTimeZone } from './stats';
 import { celebrate } from './celebrate';
@@ -517,6 +518,7 @@ export function onCoverSweep(fn: () => void): () => void {
  * `COVER_RETRY_DELAYS_MS` says. Circle covers go after it.
  */
 export async function sweepCovers(): Promise<void> {
+  if (coversHeld()) return;
   if (!coversAllowed(useAppearance.getState().internet)) return;
   if (
     !(await bookLookup()
@@ -528,6 +530,17 @@ export async function sweepCovers(): Promise<void> {
   if (unreachableLeft() || importDetails.size > 0) scheduleCoverRetry();
   else stopCoverRetries();
   for (const fn of afterSweep) fn();
+}
+
+/**
+ * Books restored or imported during setup wait for its Internet page: nothing is looked up before
+ * the reader has said whether Stoddle may (2026-12-26).
+ */
+export function coversHeld(): boolean {
+  return (
+    useIdentity.getState().phase === 'onboarding' &&
+    !useOnboardingDraft.getState().internetAnswered
+  );
 }
 
 /** The import fill under way, if any: the cover run waits for it, then goes on. */
@@ -1818,19 +1831,35 @@ export function attachMissingCovers(): () => void {
   });
   // At every launch too (2026-12-15), not only when the app comes back to the front: once the
   // library has loaded, so it knows which books are on their binding.
+  // And once it is known whether this phone is still being set up: until then it may not ask.
   let stopLoaded: (() => void) | null = null;
-  if (useLibrary.getState().loaded) fetchIfAllowed();
-  else
-    stopLoaded = useLibrary.subscribe(state => {
-      if (!state.loaded) return;
-      stopLoaded?.();
-      stopLoaded = null;
-      fetchIfAllowed();
-    });
+  const begin = () => {
+    if (
+      !useLibrary.getState().loaded ||
+      useIdentity.getState().phase === 'loading'
+    )
+      return false;
+    stopLoaded?.();
+    stopLoaded = null;
+    fetchIfAllowed();
+    return true;
+  };
+  if (!begin()) {
+    const stopLibrary = useLibrary.subscribe(begin);
+    const stopIdentity = useIdentity.subscribe(begin);
+    stopLoaded = () => {
+      stopLibrary();
+      stopIdentity();
+    };
+  }
+  const stopAnswer = useOnboardingDraft.subscribe((state, previous) => {
+    if (state.internetAnswered && !previous.internetAnswered) fetchIfAllowed();
+  });
   return () => {
     stopConnection();
     appState.remove();
     stopLoaded?.();
+    stopAnswer();
     stopCoverRetries();
   };
 }

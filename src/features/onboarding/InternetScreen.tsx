@@ -10,6 +10,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { InternetChoice } from '../../domain/look';
 import { useAppearance } from '../../stores/appearance';
+import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { Button } from '../../ui/Button';
 import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
@@ -42,7 +43,10 @@ export function InternetScreen({ navigation }: Props) {
       footer={
         <Button
           title="Continue"
-          onPress={() => navigation.navigate('Permissions')}
+          onPress={() => {
+            useOnboardingDraft.getState().answerInternet();
+            navigation.navigate('Permissions');
+          }}
         />
       }
     >
