@@ -317,7 +317,8 @@ Adding a page to a book
 - [ ] **It should be plain that a paper can be moved:** when one is added, it flies in and settles into place.
 - [ ] **Then the whole page is shown,** and the reader adds it to the book from there.
 - [ ] **Bookmarks** join the things you can add to a 3D book. Asked for on 2026-12-24 too ("Bookmarks and similar things that stick out of the pages", above), and still not built.
-  - Open: is it a ribbon that marks the page you're on and moves with it, one you place on any page, or both?
+  - Two kinds (user, 2026-12-26): loose bookmarks you add, and **ribbon bookmarks** fixed to the spine, as in a bound book, which lie between the pages and mark your place.
+  - Open: does the ribbon move by itself to the page you're on, or do you place it? One ribbon a book or more, and in which colours? Does its end hang out of the closed book, on Shelf too?
 
 Goals for the year (2027)
 - [ ] **Once the goals are filled in, the year doesn't show again** on the dial's button.
