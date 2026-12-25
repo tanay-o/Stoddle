@@ -32,6 +32,7 @@ import {
 import { useAppearance } from '../stores/appearance';
 import { useLoadTabs } from '../stores/bookTabs';
 import { useIdentity } from '../stores/identity';
+import { useImporting } from '../stores/importing';
 import { useLaunchHandoff } from '../ui/LaunchReveal';
 import { GEMS, newlyEarned } from '../domain/gems';
 import type { GemId } from '../domain/gems';
@@ -54,7 +55,10 @@ export function MainTabs() {
   const { revealed } = useLaunchHandoff();
   const dialIntro = useAppearance(state => state.dialIntro);
   const onboarded = useIdentity(state => state.onboardedThisLaunch);
-  const intro = revealed && dialIntro && onboarded;
+  // The Importing page covers the dial: its intro and the walkthroughs wait until it closes (1.2).
+  const inFront = useImporting(state => !state.open);
+  const shown = revealed && inFront;
+  const intro = shown && dialIntro && onboarded;
   // How many times each tab's icon has played. Choosing a tab, or tapping it again, plays it.
   const [plays, setPlays] = useState<Partial<Record<string, number>>>({});
   const firstFocus = useRef(true);
@@ -76,7 +80,7 @@ export function MainTabs() {
   const earned = useGems(state => state.earned);
   const markSeen = useGems(state => state.markSeen);
   // Walkthroughs wait for the launch reveal and the dial's intro: the basics follows it.
-  const { wait: walkthroughWait, introShown } = useIntroWait(revealed, intro);
+  const { wait: walkthroughWait, introShown } = useIntroWait(shown, intro);
   const onIntroShown = useCallback(() => {
     markSeen();
     introShown();

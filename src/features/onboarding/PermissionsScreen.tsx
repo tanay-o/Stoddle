@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Setup's last step: what the phone will ask for, and whether people nearby see your name (1.2). That
+ * Setup's last question but one: what the phone will ask for, and whether people nearby see your name (1.2). That
  * switch starts on here and is saved on Continue, so only a phone being set up is ever switched on.
  */
 import React, { useRef, useState } from 'react';
 import { Alert, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import { coversAllowed } from '../../domain/look';
+import { useAppearance } from '../../stores/appearance';
 import { useHello } from '../../stores/hello';
 import { useIdentity } from '../../stores/identity';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
@@ -37,6 +39,14 @@ export function PermissionsScreen({ navigation }: Props) {
   const [visible, setVisible] = useState(true);
   const saving = useRef(false);
 
+  // Picks need their covers: with Internet on Never there are none to offer.
+  const goOn = () =>
+    navigation.navigate(
+      restored || !coversAllowed(useAppearance.getState().internet)
+        ? 'Done'
+        : 'Picks',
+    );
+
   async function next() {
     if (starting || saving.current) return;
     saving.current = true;
@@ -47,7 +57,7 @@ export function PermissionsScreen({ navigation }: Props) {
       .catch(error => console.warn('[setup]', error));
     saving.current = false;
     if (await startMesh()) {
-      navigation.navigate('Done');
+      goOn();
       return;
     }
     // Sync isn't needed for the library: say so once, then go on. The sync line, the dialog on a
@@ -60,7 +70,7 @@ export function PermissionsScreen({ navigation }: Props) {
       denied
         ? "Your shelf works without it. When you'd like to read with others, allow Bluetooth in Settings → Permissions & sync."
         : "Your shelf works without it. Stoddle keeps trying, and Settings → Permissions & sync shows how it's going.",
-      [{ text: 'OK', onPress: () => navigation.navigate('Done') }],
+      [{ text: 'OK', onPress: goOn }],
       { cancelable: false },
     );
   }

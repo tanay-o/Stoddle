@@ -13,6 +13,7 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from './Button';
 import { CheckIcon } from './icons';
 import type { IconProps } from './icons';
 import { makeStyles, radius, sizes, spacing, useColors } from './theme';
@@ -31,6 +32,8 @@ export interface SheetAction {
   picture?: ReactNode;
   /** What is chosen now, with a tick. Left out where nothing is chosen between. */
   chosen?: boolean;
+  /** One of a few to choose between: a round mark in the tick's place, empty when it isn't chosen. */
+  radio?: boolean;
   /** Stays under the list while the rest of it scrolls. */
   pinned?: boolean;
   /** The menu stays open after it. */
@@ -54,6 +57,8 @@ interface Props {
   /** Over the choices of a sheet with a `top`, in a group of its own: a bar to slide, say. */
   children?: ReactNode;
   actions: SheetAction[];
+  /** A filled button over Cancel, for a sheet whose choices only set what it does (1.2). */
+  confirm?: { title: string; onPress: () => void };
   cancelTitle?: string;
   onClose: () => void;
   /**
@@ -81,6 +86,7 @@ export function ActionSheet({
   top,
   children,
   actions,
+  confirm,
   cancelTitle = 'Cancel',
   onClose,
   onDismissed,
@@ -147,12 +153,16 @@ export function ActionSheet({
   const row = (action: SheetAction, index: number) => (
     <Pressable
       key={`${index}:${action.title}`}
-      accessibilityRole="button"
+      accessibilityRole={action.radio ? 'radio' : 'button'}
       accessibilityLabel={action.title}
       accessibilityHint={action.detail}
       accessibilityValue={action.value ? { text: action.value } : undefined}
       accessibilityState={
-        action.chosen === undefined ? undefined : { selected: action.chosen }
+        action.chosen === undefined
+          ? undefined
+          : action.radio
+          ? { checked: action.chosen }
+          : { selected: action.chosen }
       }
       onPress={() => choose(action)}
       style={({ pressed }) => [
@@ -184,7 +194,11 @@ export function ActionSheet({
       {action.value && !valueUnder ? (
         <Text style={styles.value}>{action.value}</Text>
       ) : null}
-      {action.chosen ? (
+      {action.radio ? (
+        <View style={[styles.radio, action.chosen && styles.radioOn]}>
+          {action.chosen ? <View style={styles.dot} /> : null}
+        </View>
+      ) : action.chosen ? (
         <CheckIcon size={sizes.menuIcon} color={colors.buckram} />
       ) : null}
     </Pressable>
@@ -318,6 +332,16 @@ export function ActionSheet({
             ))}
           </ScrollView>
         )}
+        {confirm ? (
+          <Button
+            title={confirm.title}
+            onPress={() => {
+              onClose();
+              confirm.onPress();
+              arm();
+            }}
+          />
+        ) : null}
         <Pressable
           accessibilityRole="button"
           onPress={close}
@@ -398,6 +422,22 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     gap: spacing.row,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+  },
+  radio: {
+    width: sizes.menuIcon,
+    height: sizes.menuIcon,
+    borderRadius: radius.capsule,
+    borderWidth: 1.5,
+    borderColor: colors.faded,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: colors.buckram },
+  dot: {
+    width: sizes.menuIcon / 2,
+    height: sizes.menuIcon / 2,
+    borderRadius: radius.capsule,
+    backgroundColor: colors.buckram,
   },
   words: { flex: 1, gap: 2 },
   rowText: { ...type.body, color: colors.ink },

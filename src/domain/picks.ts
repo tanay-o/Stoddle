@@ -1,19 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Stoddle picks (user's decisions 2026-11-28, 2026-12-03 and 2026-12-16): a starter library an
- * empty library can add in one tap, curated for the reader from the genres on their profile, and
- * spread over the shelves to show what Stoddle looks like full.
+ * Stoddle picks: the starter books added in one tap, chosen from the genres on the reader's profile.
+ * Since 1.2 (user's decisions 2026-12-26) each comes with a line from it (`quotedPicks.ts`), is a 3D
+ * book with things stuck on that page (`pickPage.ts`), and goes on a shelf of its own or across the
+ * reader's shelves.
  *
- * Picks are examples, not the reader's reading: they don't count in stats (`countedBooks`) and
- * Settings removes them. Reading now shows progress through `pageFloor`, so there are
- * no made-up sessions. Once the reader logs, rates, moves or edits a pick it becomes their own
- * book. Covers aren't bundled (Open Library's licence doesn't allow it): each pick names its Open
- * Library cover id, and the cover is downloaded when the picks are added. The catalog
- * (`picksCatalog.ts`) is made by `scripts/resolve-picks.py`, which checks every book's work ID,
- * ISBN, cover and page count against Open Library first.
+ * A pick always stays Stoddle's (`LibraryBook.stoddle`): it never counts as owned and is never lent
+ * or shared, so scanning or importing the same book adds one of the reader's own beside it. Until
+ * the reader logs, rates, moves or edits it, `pick` is on too: no stat counts it and Settings
+ * removes it. Covers aren't bundled (Open Library's licence doesn't allow it), and a pick isn't shown
+ * before its cover has been downloaded.
+ *
+ * `picksCatalog.ts` holds the books picks came from before 1.2. A phone may still have some, and
+ * their covers are found by it.
  */
 import { importKeyOf, planImport } from './importCsv';
 import type { BookStatus, LibraryBook } from './library';
 import { GENRES } from './profiles';
+import { QUOTED_PICKS } from './quotedPicks';
+import type { QuotedPick } from './quotedPicks';
 
 /** One book of the catalog: a genre's list, best first. */
 export interface CatalogPick {
@@ -48,40 +53,45 @@ export interface Pick {
   stoppedPage?: number;
 }
 
-/** The most picks one tap adds (user's decision 2026-12-16). */
-export const MAX_PICKS = 50;
+/** How many picks one tap adds (user's decisions 2026-12-26). */
+export const MAX_PICKS = 27;
+export const MIN_PICKS = 14;
 
-/** How many picks go on Reading now, then Finished, then Didn't finish; the rest Want to read. */
+/** The most that go on each of Reading now, Finished and Didn't finish; the rest Want to read. */
 export const PICKS_PER_SHELF = 4;
 
+const known = (genres: readonly string[]) =>
+  GENRES.filter(genre => genres.includes(genre));
+
+const fits = (pick: QuotedPick, genres: readonly string[]) =>
+  pick.genres.some(genre => genres.includes(genre));
+
 /**
- * The catalog books for `genres`: the first of each genre, then the second of each, and so on,
- * until `max`. A book in two genres comes once. No genre (an older profile) means every genre.
+ * The books for `genres`: the first of each genre, then the second of each, and so on, up to
+ * `MAX_PICKS`. When they come to fewer than `MIN_PICKS`, books from other genres make up the
+ * number. No genre (an older profile) means every genre.
  */
 export function choosePicks(
   genres: readonly string[],
-  catalog: readonly CatalogPick[],
-  max = MAX_PICKS,
-): CatalogPick[] {
-  const wanted = GENRES.filter(g => genres.includes(g));
+  catalog: readonly QuotedPick[] = QUOTED_PICKS,
+): QuotedPick[] {
+  const wanted = known(genres);
   const order = wanted.length > 0 ? wanted : GENRES;
   const lists = order.map(genre =>
-    catalog.filter(p => p.genre === genre).sort((a, b) => a.rank - b.rank),
+    catalog.filter(pick => pick.genres.includes(genre)),
   );
-  const chosen: CatalogPick[] = [];
-  const seen = new Set<string>();
+  const chosen = new Set<QuotedPick>();
   const longest = Math.max(0, ...lists.map(list => list.length));
-  for (let place = 0; place < longest && chosen.length < max; place++) {
+  for (let place = 0; place < longest; place++)
     for (const list of lists) {
       const pick = list[place];
-      if (!pick || chosen.length >= max) continue;
-      const key = pick.workId || pickKey(pick);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      chosen.push(pick);
+      if (pick && chosen.size < MAX_PICKS) chosen.add(pick);
     }
+  for (const pick of catalog) {
+    if (chosen.size >= MIN_PICKS) break;
+    chosen.add(pick);
   }
-  return chosen;
+  return [...chosen];
 }
 
 /** A number from 0 to 1 that a title always gets, so the made-up pages don't move. */
@@ -93,12 +103,21 @@ function share(text: string): number {
   return hash / 2147483647;
 }
 
+/** Where picks go: the Stoddle picks shelf, or across the reader's shelves. */
+export type PickPlace = 'shelf' | 'spread';
+
 /**
- * The chosen books on shelves, as Stoddle picks always were: four on Reading now part way in,
- * four Finished and rated, four stopped, the rest on Want to read. Fewer books fill the shelves
- * in that order.
+ * The chosen books where they go. On their own shelf none is started. Spread, a few each are on
+ * Reading now part way in, Finished and rated, and stopped; the rest are on Want to read.
  */
-export function spreadPicks(chosen: readonly CatalogPick[]): Pick[] {
+export function placePicks(
+  chosen: readonly QuotedPick[],
+  place: PickPlace,
+): Pick[] {
+  const each = Math.max(
+    1,
+    Math.min(PICKS_PER_SHELF, Math.floor((chosen.length - 2) / 3)),
+  );
   return chosen.map((book, index) => {
     const base = {
       title: book.title,
@@ -118,7 +137,8 @@ export function spreadPicks(chosen: readonly CatalogPick[]): Pick[] {
           ),
         ),
       );
-    const shelf = Math.floor(index / PICKS_PER_SHELF);
+    if (place === 'shelf') return { ...base, status: 'want' };
+    const shelf = Math.floor(index / each);
     if (shelf === 0) return { ...base, status: 'reading', page: at(0.2, 0.8) };
     if (shelf === 1)
       return {
@@ -132,29 +152,69 @@ export function spreadPicks(chosen: readonly CatalogPick[]): Pick[] {
   });
 }
 
-/** The genres named in words: three at most, else how many. */
-function genreWords(genres: readonly string[]): string {
-  const known = GENRES.filter(g => genres.includes(g));
-  if (known.length === 0 || known.length === GENRES.length)
-    return 'every genre';
-  if (known.length > 3) return `your ${known.length} genres`;
-  if (known.length === 1) return known[0]!;
-  return `${known.slice(0, -1).join(', ')} and ${known[known.length - 1]}`;
-}
+const listed = (names: readonly string[]) =>
+  names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
-/** What Add Stoddle picks says before it adds `count` books curated from `genres`. */
-export function picksMessage(genres: readonly string[], count: number): string {
-  return `${count} ${count === 1 ? 'book' : 'books'} from ${genreWords(
-    genres,
-  )}, to look around with. They don't count in your stats, and you can remove them in Settings.`;
+/**
+ * Where `chosen` came from, in words. Only genres with a book among them are named, and books that
+ * aren't from the reader's genres are said to be from others.
+ */
+export function picksFrom(
+  genres: readonly string[],
+  chosen: readonly QuotedPick[],
+): string {
+  const liked = known(genres).filter(genre =>
+    chosen.some(pick => pick.genres.includes(genre)),
+  );
+  if (liked.length === 0) return 'Books from many genres, to start you off.';
+  const from =
+    liked.length > 3
+      ? `${liked.length} of the genres you like`
+      : `${listed(liked)}, which you like`;
+  const own = chosen.filter(pick => fits(pick, liked)).length;
+  if (own === chosen.length) return `Chosen for you from ${from}.`;
+  return `${own} ${
+    own === 1 ? 'is' : 'are'
+  } from ${from}. The others are from other genres.`;
 }
 
 /** The import key a pick is known by, so it is added once and its cover found again. */
-export const pickKey = (pick: Pick | CatalogPick) =>
+export const pickKey = (pick: { title: string; author: string }) =>
   importKeyOf(pick.title, pick.author, null);
 
+const byKey = new Map(QUOTED_PICKS.map(pick => [pickKey(pick), pick]));
+
+/** A book's line and where it is, when it is a pick that has one. */
+export function quotedPick(
+  book: { stoddle?: PickPlace; importKey: string | null } | null | undefined,
+): QuotedPick | null {
+  return (book?.stoddle && byKey.get(book.importKey ?? '')) || null;
+}
+
+/**
+ * A pick whose cover hasn't been downloaded yet: it isn't shown until it has one (user's decision
+ * 2026-12-26).
+ */
+export const awaitsCover = (
+  book: { id: string; pick?: boolean; stoddle?: PickPlace },
+  covers: Readonly<Record<string, string>>,
+): boolean => !!book.stoddle && !!book.pick && !covers[book.id];
+
+/** A pick on the Stoddle picks shelf: it leaves when it is started or moved. */
+export const onPicksShelf = (book: {
+  stoddle?: PickPlace;
+  status: BookStatus;
+}): boolean => book.stoddle === 'shelf' && book.status === 'want';
+
 /** A pick as a library book, added `now`, marked as a pick. */
-export function pickAsBook(pick: Pick, id: string, now: number): LibraryBook {
+export function pickAsBook(
+  pick: Pick,
+  id: string,
+  now: number,
+  place: PickPlace,
+): LibraryBook {
   const done = pick.status === 'finished' || pick.status === 'dnf';
   return {
     id,
@@ -174,6 +234,7 @@ export function pickAsBook(pick: Pick, id: string, now: number): LibraryBook {
     dnfReason: null,
     importKey: pickKey(pick),
     pick: true,
+    stoddle: place,
     ...(pick.workId && { olWork: pick.workId }),
   };
 }
@@ -184,8 +245,9 @@ export function planPicks(
   picks: readonly Pick[],
   now: number,
   newId: () => string,
+  place: PickPlace,
 ): { add: { book: LibraryBook; coverId: number }[]; already: number } {
-  const byKey = new Map(picks.map(pick => [pickKey(pick), pick]));
+  const wanted = new Map(picks.map(pick => [pickKey(pick), pick]));
   const plan = planImport(
     library,
     picks.map(pick => ({
@@ -205,8 +267,11 @@ export function planPicks(
   );
   return {
     add: plan.add.map(found => {
-      const pick = byKey.get(found.importKey)!;
-      return { book: pickAsBook(pick, newId(), now), coverId: pick.coverId };
+      const pick = wanted.get(found.importKey)!;
+      return {
+        book: pickAsBook(pick, newId(), now, place),
+        coverId: pick.coverId,
+      };
     }),
     already: plan.already,
   };

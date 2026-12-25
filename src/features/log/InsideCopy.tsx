@@ -133,6 +133,7 @@ export function InsideCopy({
   startAt = 'first',
   title = 'Inside your copy',
   staysNote = 'It stays on your phone unless you lend it.',
+  fixed = false,
   onClosed,
 }: {
   /** The book's id: its own pages are kept under it, and its paper is always the same. */
@@ -150,6 +151,8 @@ export function InsideCopy({
   title?: string;
   /** Where a page they add goes, under Add a page. */
   staysNote?: string;
+  /** No page can be added. */
+  fixed?: boolean;
   /** It is closed and back in its place. */
   onClosed: () => void;
 }) {
@@ -579,14 +582,16 @@ export function InsideCopy({
         </Text>
         <BackButton onPress={close} />
         <View style={styles.space} />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add a page"
-          onPress={addPage}
-          style={styles.turn}
-        >
-          <PlusIcon color={colors.buckram} size={sizes.rowIcon} />
-        </Pressable>
+        {fixed ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add a page"
+            onPress={addPage}
+            style={styles.turn}
+          >
+            <PlusIcon color={colors.buckram} size={sizes.rowIcon} />
+          </Pressable>
+        )}
       </Animated.View>
       <Animated.View
         style={[

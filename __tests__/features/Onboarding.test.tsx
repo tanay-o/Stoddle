@@ -10,6 +10,7 @@ import { InterestsScreen } from '../../src/features/onboarding/InterestsScreen';
 import { LookScreen } from '../../src/features/onboarding/LookScreen';
 import { NameScreen } from '../../src/features/onboarding/NameScreen';
 import { PermissionsScreen } from '../../src/features/onboarding/PermissionsScreen';
+import { PicksScreen } from '../../src/features/onboarding/PicksScreen';
 import { ReadStyleScreen } from '../../src/features/onboarding/ReadStyleScreen';
 import { ShareScreen } from '../../src/features/onboarding/ShareScreen';
 import { ThemeScreen } from '../../src/features/onboarding/ThemeScreen';
@@ -17,6 +18,8 @@ import { WelcomeScreen } from '../../src/features/onboarding/WelcomeScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { useHello } from '../../src/stores/hello';
 import { useIdentity } from '../../src/stores/identity';
+import { useImporting } from '../../src/stores/importing';
+import { useLibrary } from '../../src/stores/library';
 import { useOnboardingDraft } from '../../src/stores/onboardingDraft';
 
 jest.mock(
@@ -35,6 +38,7 @@ const setVisible = jest.fn(async () => {});
 beforeEach(() => {
   jest.clearAllMocks();
   useHello.setState({ setVisible });
+  useAppearance.setState({ internet: 'ask' });
   useOnboardingDraft.getState().reset();
 });
 
@@ -160,7 +164,7 @@ test.each([true, false])(
   },
 );
 
-test('permissions start sync, then Done', async () => {
+test('permissions start sync, then the picks', async () => {
   const startMesh = jest.fn(async () => true);
   useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
   await render(<PermissionsScreen navigation={navigation} route={route} />);
@@ -168,14 +172,71 @@ test('permissions start sync, then Done', async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
   );
   expect(startMesh).toHaveBeenCalled();
+  expect(navigate).toHaveBeenCalledWith('Picks');
+});
+
+test('with no internet lookups there are no covers, so picks are not offered', async () => {
+  const startMesh = jest.fn(async () => true);
+  useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
+  useAppearance.setState({ internet: 'never' });
+  await render(<PermissionsScreen navigation={navigation} route={route} />);
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Continue' })),
+  );
   expect(navigate).toHaveBeenCalledWith('Done');
+  await act(() => useAppearance.setState({ internet: 'ask' }));
+});
+
+test('picks: says how many and from where; Done adds them where chosen', async () => {
+  useOnboardingDraft.getState().patch({ genres: ['Fantasy', 'Horror'] });
+  await render(<PicksScreen navigation={navigation} route={route} />);
+  expect(screen.getByText(/Fantasy and Horror, which you like/)).toBeTruthy();
+  await act(() => fireEvent.press(screen.getByText('Across your shelves')));
+  await act(() =>
+    fireEvent.press(
+      screen.getByRole('button', { name: /^Add \d+ Stoddle picks$/ }),
+    ),
+  );
+  expect(useOnboardingDraft.getState().picks).toBe('spread');
+  expect(navigate).toHaveBeenCalledWith('Done');
+});
+
+test('picks can wait', async () => {
+  useOnboardingDraft.getState().setPicks('shelf');
+  await render(<PicksScreen navigation={navigation} route={route} />);
+  await act(() => fireEvent.press(screen.getByText('Not now')));
+  expect(useOnboardingDraft.getState().picks).toBeNull();
+  expect(navigate).toHaveBeenCalledWith('Done');
+});
+
+test('Done adds the picks before the app opens, on the waiting page', async () => {
+  jest.useFakeTimers();
+  const order: string[] = [];
+  const begin = jest.fn(() => order.push('wait') > 0);
+  const addPicks = jest.fn(async () => {
+    order.push('add');
+    return { added: 14, already: 0, missingCovers: 14 };
+  });
+  const completeOnboarding = jest.fn(async () => order.push('open') > 0);
+  useImporting.setState({ begin });
+  useLibrary.setState({ addPicks });
+  useIdentity.setState({ completeOnboarding } as never);
+  useOnboardingDraft.getState().patch({ genres: ['Horror', 'Poetry'] });
+  useOnboardingDraft.getState().setPicks('shelf');
+  await render(<DoneScreen navigation={navigation} route={route} />);
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(3000);
+  });
+  expect(addPicks).toHaveBeenCalledWith(['Horror', 'Poetry'], 'shelf');
+  expect(order).toEqual(['add', 'wait', 'open']);
+  jest.useRealTimers();
 });
 
 test.each([
   ['bluetooth_denied', 'Stoddle has no Bluetooth yet'],
   ['failed', "Stoddle can't look for phones yet"],
 ] as const)(
-  "sync that can't start (%s) says so once, then goes on to Done",
+  "sync that can't start (%s) says so once, then goes on",
   async (status, title) => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const startMesh = jest.fn(async () => {
@@ -191,7 +252,7 @@ test.each([
     expect(alert.mock.calls[0][0]).toBe(title);
     const [ok] = alert.mock.calls[0][2]!;
     await act(async () => ok.onPress!());
-    expect(navigate).toHaveBeenCalledWith('Done');
+    expect(navigate).toHaveBeenCalledWith('Picks');
     alert.mockRestore();
   },
 );
@@ -226,6 +287,7 @@ test.each([
   ['Share', ShareScreen],
   ['Internet', InternetScreen],
   ['Permissions', PermissionsScreen],
+  ['Picks', PicksScreen],
 ] as [string, React.ComponentType<any>][])(
   '%s has the way back',
   async (_name, Step) => {

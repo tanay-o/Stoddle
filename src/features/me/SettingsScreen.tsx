@@ -355,6 +355,7 @@ export function SettingsScreen({ navigation }: Props) {
         </>
       )}
       {sheet}
+      {picks.sheet}
     </SettingsPage>
   );
 }

@@ -16,6 +16,7 @@ import {
   LogIcon,
   PauseIcon,
   PrintBookIcon,
+  QuoteIcon,
 } from '../../ui/icons';
 import type { IconProps } from '../../ui/icons';
 import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
@@ -25,7 +26,7 @@ import type { Palette } from '../../ui/theme';
 const STROKE = 2.4;
 
 const LOOKS: Record<
-  BookStatus | 'lent' | 'borrowed',
+  BookStatus | 'lent' | 'borrowed' | 'picks',
   { Icon: ComponentType<IconProps>; colour: keyof Palette }
 > = {
   reading: { Icon: LogIcon, colour: 'buckram' },
@@ -35,6 +36,7 @@ const LOOKS: Record<
   dnf: { Icon: PauseIcon, colour: 'danger' },
   lent: { Icon: LendIcon, colour: 'warning' },
   borrowed: { Icon: PrintBookIcon, colour: 'gilt' },
+  picks: { Icon: QuoteIcon, colour: 'buckram' },
 };
 
 export function ShelfHeading({
@@ -42,7 +44,7 @@ export function ShelfHeading({
   title,
   count,
 }: {
-  shelf: BookStatus | 'lent' | 'borrowed';
+  shelf: BookStatus | 'lent' | 'borrowed' | 'picks';
   title: string;
   count?: number;
 }) {

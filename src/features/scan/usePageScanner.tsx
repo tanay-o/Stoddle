@@ -4,7 +4,7 @@
  * you have the book, and marks it as owned only if you say so. Render `sheet` where it is used.
  */
 import React from 'react';
-import { Keyboard } from 'react-native';
+import { Alert, Keyboard } from 'react-native';
 
 import { canScanPages } from '../../domain/pageText';
 import { useLibrary } from '../../stores/library';
@@ -32,6 +32,13 @@ export function usePageScanner(): {
     };
     if (canScanPages(book, useLoans.getState().byBook(book.id))) {
       open();
+      return;
+    }
+    if (book.stoddle) {
+      Alert.alert(
+        'This is a Stoddle pick',
+        'You can scan pages of a book you own or have borrowed. If you have your own copy, scan its barcode to put it on your shelf beside the pick.',
+      );
       return;
     }
     ask({

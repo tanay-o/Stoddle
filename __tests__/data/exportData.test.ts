@@ -406,3 +406,28 @@ test('a restore that fails partway leaves the profiles as they were', async () =
   expect(await circleProfile(to, 'c1')).toBeNull();
   expect((await gatherExport(to, [])).books).toEqual([]);
 });
+
+test('a Stoddle pick you read stays one after a restore, beside your own copy', async () => {
+  const from = await filledPhone();
+  const pick: LibraryBook = {
+    ...book,
+    id: 'pick',
+    owned: false,
+    importKey: 'dune|frank herbert',
+    stoddle: 'spread',
+  };
+  await insertBook(from, pick);
+  const read = readAppExport(
+    JSON.stringify(toAppExport(await gatherExport(from, ['p1']), 100, '1.2.0')),
+  );
+  if (!read.ok) throw new Error(read.error);
+  const to = await migratedMemoryDb();
+  await applyRestore(to, planRestore(await readPhoneState(to), read.data));
+  const { books } = await readPhoneState(to);
+  expect(books.find(b => b.id === 'pick')).toMatchObject({
+    stoddle: 'spread',
+    owned: false,
+  });
+  expect(books.find(b => b.id === 'b1')).toMatchObject({ owned: true });
+  expect(books.find(b => b.id === 'b1')?.stoddle).toBeUndefined();
+});

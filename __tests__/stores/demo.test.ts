@@ -431,7 +431,7 @@ describe('removing it', () => {
       targetFinish: '2026-12-31',
     });
     if (!circle.ok) throw new Error('circle failed');
-    await library().addPicks(['Horror']);
+    await library().addPicks(['Horror'], 'spread');
     await library().setGoals({ ...NO_GOALS, books: 12 });
     return mine.id;
   }

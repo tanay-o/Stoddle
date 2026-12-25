@@ -363,7 +363,7 @@ Each feature lists what to build and the acceptance criteria that define done; t
 
 ### F1. Onboarding, profiles and friends (0.10.0)
 
-Screens: Welcome ("No account, no email. Your phone is your identity."), seven profile steps (Name and `@handle`, Look, Genres, Read style, Interests, Favourites when lookups are allowed, Who sees what), Permissions explainer, and Done.
+Screens: Welcome ("No account, no email. Your phone is your identity."), seven profile steps (Name and `@handle`, Look, Genres, Read style, Interests, Favourites when lookups are allowed, Who sees what), Permissions explainer, the Stoddle picks (1.2; not on a restored phone, nor with Internet on Never), and Done.
 
 - [ ] First launch walks the seven profile steps (skipping any optional step after Name), starts the mesh on Permissions, saves the `Personal` profile in SQLite alongside `display_name`, and celebrates on Done.
 - [ ] Upgrading phones with an existing `display_name` migrate their `kv` name, About, picture, symbol, colour and photo into `Personal` once (`migration 015`), pointing all circles at it without showing onboarding again.
@@ -393,7 +393,7 @@ Screens: Welcome ("No account, no email. Your phone is your identity."), seven p
 - [ ] Validation from `validate.ts`: end > start, both in 0..totalPages, minutes 1..1440 (24 hours, since 2026-11-21; was 1..600). Over 150 pages an hour asks "That's very fast, save anyway?".
 - [ ] History list per room with edit and delete; rollups recompute.
 - [ ] Logging while fully offline works; the entry syncs later without user action.
-- [ ] An empty library (user's decision 2026-11-28) offers Scan your first book, Import your books and Add Stoddle picks, with Or type a book in. The picks are a set of books bundled with the app (`src/domain/picksCatalog.ts`, 4 to 13 per genre, each checked against Open Library), up to 50 chosen from the active profile's genres (2026-12-16), spread over the shelves as examples and skipping any already there; they pay no Bloom and count in no stat. Onboarding needs at least two genres.
+- [ ] An empty Shelf offers the Stoddle picks first, in a large card, then Scan your first book, Import your books and Or type one in; setup offers them too, after the permissions (1.2, user's decisions 2026-12-26). The picks are 14 to 27 books out of copyright (`src/domain/quotedPicks.ts`): the first of each of the reader's genres, then the second, and books from other genres when those come to fewer than 14. Each holds one page with a line from the book, checked word for word against Project Gutenberg by `scripts/check-pick-quotes.py`, with tabs, strips and notes stuck round it. The menu names the genres the books come from and asks where they go: **On their own shelf**, called Stoddle picks, or **Across your shelves** (up to four each on Reading now, Finished and Didn't finish, the rest on Want to read). Then the Importing page shows while their covers download. A pick isn't shown before its cover is here, and none are added while Internet lookups are off. A pick is a 3D book labelled **Stoddle pick**, with the Stoddle logo and "For" and the reader's name on its back. It stays one for good: never owned, lent or shared, and never matched with the reader's own copy of the same book. Until the reader reads, rates, moves or edits it, it is in no stat and in no export, and Settings removes it. Onboarding needs at least two genres.
 
 ### F4. Stats and leaderboard
 

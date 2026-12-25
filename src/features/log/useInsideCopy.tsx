@@ -27,8 +27,11 @@ export function useInsideCopy(
   /** The page it fills, and the closed book's place on it. */
   root: ViewRef,
   place: ViewRef,
-  /** A lent book has its own pages, and its owner's name over them. */
-  lent?: { title: string; pages: CopyPage[] },
+  /**
+   * A lent book has its own pages, and its owner's name over them. So has a Stoddle pick, `fixed`:
+   * none can be added (1.2).
+   */
+  lent?: { title: string; pages: CopyPage[]; fixed?: boolean },
 ) {
   const window = useWindowDimensions();
   const [opened, setOpened] = useState<
@@ -95,6 +98,7 @@ export function useInsideCopy(
           lent &&
           'It stays on your phone unless you give it back with the book.'
         }
+        fixed={lent?.fixed}
         totalPages={book?.totalPages ?? 0}
         readAt={
           book

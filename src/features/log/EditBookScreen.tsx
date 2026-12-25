@@ -404,7 +404,7 @@ export function EditBookScreen({ navigation, route }: Props) {
           .isbnChanged(book.id, replaceCover, !isbnChanged)
           .catch(error => console.warn('[isbn]', error));
       // A cover you photographed is your own copy's, and its front (1.2).
-      if (photographed && cover) {
+      if (photographed && cover && !book.stoddle) {
         await useLibrary.getState().setOwned(book.id, true);
         await useBookCopies.getState().setSide(book.id, 'front', cover);
       }

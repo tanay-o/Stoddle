@@ -11,6 +11,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { LibraryBook } from '../../src/domain/library';
+import { pickKey } from '../../src/domain/picks';
+import { QUOTED_PICKS } from '../../src/domain/quotedPicks';
 import { NO_NOTES } from '../../src/domain/sessionNotes';
 import { LogPage } from '../../src/features/log/LogPage';
 import { LogScreen } from '../../src/features/log/LogScreen';
@@ -790,4 +792,55 @@ test('a borrowed book is on Reading now and on Borrowed, with whose it is', asyn
   await act(async () => useLoans.setState({ loans: [] }));
   expect(screen.queryByText('From Jonah')).toBeNull();
   expect(screen.queryByLabelText("Jonah's copy")).toBeNull();
+});
+
+describe('Stoddle picks (1.2)', () => {
+  const quoted = QUOTED_PICKS[0]!;
+  const starter = (id: string, over: Partial<LibraryBook> = {}) =>
+    book(id, {
+      status: 'want',
+      pick: true,
+      stoddle: 'shelf',
+      title: quoted.title,
+      author: quoted.author,
+      importKey: pickKey(quoted),
+      ...over,
+    });
+
+  test('an empty Shelf offers them first, then your own books', async () => {
+    useLibrary.setState({ books: [], selectedId: null });
+    await renderLog();
+    const tree = JSON.stringify(screen.toJSON());
+    expect(tree.indexOf('Add Stoddle picks')).toBeGreaterThan(0);
+    expect(tree.indexOf('Add Stoddle picks')).toBeLessThan(
+      tree.indexOf('Scan your first book'),
+    );
+    await act(() => fireEvent.press(screen.getByText('Add Stoddle picks')));
+    expect(
+      screen.getByRole('radio', { name: 'On their own shelf' }),
+    ).toBeChecked();
+  });
+
+  test('none shows before its cover is here', async () => {
+    useLibrary.setState({ books: [starter('p1')], selectedId: null });
+    await renderLog();
+    expect(screen.queryByText(quoted.title)).toBeNull();
+    expect(screen.getByText(/once their covers have arrived/)).toBeTruthy();
+    expect(screen.queryByText('Add Stoddle picks')).toBeNull();
+    await act(async () =>
+      useLibrary.setState({ covers: { p1: 'data:image/jpeg;base64,/9j/P' } }),
+    );
+    expect(screen.getByText('Stoddle picks · 1')).toBeTruthy();
+    expect(screen.queryByText(/once their covers have arrived/)).toBeNull();
+  });
+
+  test('they have a shelf of their own, off Want to read', async () => {
+    useLibrary.setState(state => ({
+      books: [...state.books, starter('p1')],
+      covers: { p1: 'data:image/jpeg;base64,/9j/P' },
+    }));
+    await renderLog();
+    expect(screen.getByText('Stoddle picks · 1')).toBeTruthy();
+    expect(screen.getByText(`Want to read · ${want.length}`)).toBeTruthy();
+  });
 });

@@ -9,6 +9,8 @@ import { create } from 'zustand';
 
 import { shownOnShelf } from '../domain/coverStatus';
 import { streamBooks } from '../domain/coverStream';
+import type { LibraryBook } from '../domain/library';
+import { awaitsCover } from '../domain/picks';
 import { useLibrary } from './library';
 
 export interface Importing {
@@ -100,8 +102,11 @@ export const useImporting = create<ImportingState>()((set, get) => {
         book => !covers[book.id] && !coverOutcomes[book.id],
       );
       const onShelf = new Set(shownOnShelf(books).map(book => book.id));
-      const shelf = coverless.filter(b => onShelf.has(b.id)).map(b => b.id);
-      const rest = coverless.filter(b => !onShelf.has(b.id)).map(b => b.id);
+      // Every Stoddle pick is waited for: none shows before its cover is here (1.2).
+      const waits = (b: LibraryBook) =>
+        onShelf.has(b.id) || awaitsCover(b, covers);
+      const shelf = coverless.filter(waits).map(b => b.id);
+      const rest = coverless.filter(b => !waits(b)).map(b => b.id);
       if (coverless.length > 0) {
         set({
           now: {

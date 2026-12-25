@@ -23,6 +23,7 @@ import { bindingForTitle } from '../../domain/bindings';
 import { coverLight } from '../../domain/coverLight';
 import {
   bookStats,
+  picksShelf,
   pileOf,
   pilePreview,
   readingTotals,
@@ -31,9 +32,15 @@ import type { Rect } from '../../domain/coverFlight';
 import type { LibraryBook } from '../../domain/library';
 import { lastRead } from '../../domain/lastRead';
 import { borrowedOn, copyOf } from '../../domain/loans';
+import { onPicksShelf, quotedPick } from '../../domain/picks';
 import { localDate } from '../../domain/week';
 import { useCircles } from '../../stores/circles';
-import { sessionsOf, sweepCovers, useLibrary } from '../../stores/library';
+import {
+  sessionsOf,
+  sweepCovers,
+  useLibrary,
+  useShownBooks,
+} from '../../stores/library';
 import { useLaunch } from '../../stores/launch';
 import { useLoans } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
@@ -41,15 +48,14 @@ import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { Button } from '../../ui/Button';
 import { useShelfTabs } from '../../stores/bookTabs';
 import { usePreparedBook } from './preparedBook';
-import { EmptyState } from '../../ui/EmptyState';
 import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
-import { LogIcon } from '../../ui/icons';
 import { OwnedBadge } from '../../ui/OwnedBadge';
 import { bindings, makeStyles, shelfBend, spacing } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
 import { useLookupConsent } from '../lookupConsent';
+import { PicksOffer } from '../PicksOffer';
 import { usePicks } from '../usePicks';
 import { coversAllowed } from '../../domain/look';
 import { useDialPageGems, useDialScrollAt } from '../dialPageGems';
@@ -69,7 +75,7 @@ import { SessionHistory } from './SessionHistory';
 import { ShelfBend } from './ShelfBend';
 import { ShelfHeading } from './ShelfHeading';
 import { useBookActions } from './useBookActions';
-import { LOWER_PILES, PILE_TITLES, ratingText } from './piles';
+import { LOWER_PILES, PICKS_TITLE, PILE_TITLES, ratingText } from './piles';
 import { useDialInset } from '../../ui/dialInset';
 import { MIST_THROTTLE, useMistScrollAt } from '../../ui/mistScroll';
 import { useConfirm } from '../../ui/useConfirm';
@@ -93,7 +99,9 @@ export function LogScreen({ route, navigation }: Props) {
   // The dial floats over the screen: the content ends above it.
   const dialPad = useDialInset();
   const insets = useSafeAreaInsets();
-  const books = useLibrary(state => state.books);
+  const books = useShownBooks();
+  /** Every book, with the picks whose covers aren't here yet. */
+  const held = useLibrary(state => state.books.length);
   const allSessions = useLibrary(state => state.sessions);
   const links = useLibrary(state => state.links);
   const covers = useLibrary(state => state.covers);
@@ -118,7 +126,11 @@ export function LogScreen({ route, navigation }: Props) {
   /** How present Reading now's middle book is: its heading and the glow fade with it. */
   const shelfFocus = useSharedValue(1);
 
-  const book = books.find(b => b.id === selectedId) ?? null;
+  const book =
+    books.find(b => b.id === selectedId) ??
+    books.find(b => b.status === 'reading') ??
+    books[0] ??
+    null;
   /** Set once Log has drawn a book, so a painting there from the start doesn't fade in at launch. */
   const paintingSeen = useRef(false);
   const hasBook = book !== null;
@@ -132,7 +144,9 @@ export function LogScreen({ route, navigation }: Props) {
   const lender = book ? borrowedOn(loans, book.id) : null;
   const ownedInFront =
     book?.status === 'reading' &&
-    (book.owned === true || (book.borrowed === true && lender !== null));
+    (book.owned === true ||
+      quotedPick(book) !== null ||
+      (book.borrowed === true && lender !== null));
   const [, setColoursRead] = useState(0);
   useEffect(() => {
     if (!selectedCover) return;
@@ -172,6 +186,10 @@ export function LogScreen({ route, navigation }: Props) {
       }),
     [books],
   );
+  const starters = useMemo(() => {
+    const all = picksShelf(books);
+    return { count: all.length, ...pilePreview(all) };
+  }, [books]);
   const sessions = useMemo(
     () => (book ? sessionsOf(allSessions, book.id) : []),
     [allSessions, book],
@@ -265,28 +283,51 @@ export function LogScreen({ route, navigation }: Props) {
 
   if (loaded && books.length === 0) {
     return (
-      <EmptyState
-        icon={LogIcon}
-        title="Nothing on your shelf yet"
-        text="Scan the book you're reading, bring your books from another app, or start with a few of ours."
-      >
-        <Button title="Scan your first book" onPress={scanBook} />
-        <Button
-          title="Import your books"
-          variant="plain"
-          onPress={() => navigation.navigate('Import')}
-        />
-        <Button title="Add Stoddle picks" variant="plain" onPress={picks.add} />
-        <Pressable
-          accessibilityRole="button"
-          onPress={addBook}
-          hitSlop={spacing.sm}
-          style={styles.typeIt}
+      <View style={styles.scroll}>
+        <ScrollView
+          testID="empty-shelf"
+          contentContainerStyle={[
+            styles.content,
+            styles.empty,
+            { paddingTop: insets.top + spacing.lg, paddingBottom: dialPad },
+          ]}
         >
-          <Text style={styles.typeItText}>Or type one in</Text>
-        </Pressable>
+          <Text style={styles.emptyTitle} accessibilityRole="header">
+            Nothing on your shelf yet
+          </Text>
+          {held > 0 ? (
+            // Picks added offline, say: each comes with its cover.
+            <Text style={styles.emptyText}>
+              {coversAllowed(consent.choice)
+                ? 'Your Stoddle picks show here once their covers have arrived. That needs the internet.'
+                : "Your Stoddle picks show here once their covers have arrived. Internet lookups are off, so they can't come yet. You can turn them on in Settings."}
+            </Text>
+          ) : (
+            <PicksOffer onAdd={picks.add} />
+          )}
+          <Text style={styles.emptyText}>Or start with your own</Text>
+          <Button
+            title="Scan your first book"
+            variant="plain"
+            onPress={scanBook}
+          />
+          <Button
+            title="Import your books"
+            variant="plain"
+            onPress={() => navigation.navigate('Import')}
+          />
+          <Pressable
+            accessibilityRole="button"
+            onPress={addBook}
+            hitSlop={spacing.sm}
+            style={styles.typeIt}
+          >
+            <Text style={styles.typeItText}>Or type one in</Text>
+          </Pressable>
+        </ScrollView>
         {sheet}
-      </EmptyState>
+        {picks.sheet}
+      </View>
     );
   }
 
@@ -413,87 +454,96 @@ export function LogScreen({ route, navigation }: Props) {
             />
           </View>
 
-          <BookTiles
-            expanded={moreOpen}
-            onExpand={setMoreOpen}
-            history={
-              <View style={styles.historyBlock}>
-                {(isReading || history.length > 0 || error) && (
-                  <SessionHistory
-                    sessions={history}
-                    error={error}
-                    onOpen={session => {
-                      setError(null);
-                      openLogPage(book.id, { as: { mode: 'edit', session } });
-                    }}
-                  />
-                )}
+          {/* With nothing on Reading now, a book on the picks' own shelf isn't being read. */}
+          {onPicksShelf(book) ? null : (
+            <BookTiles
+              expanded={moreOpen}
+              onExpand={setMoreOpen}
+              history={
+                <View style={styles.historyBlock}>
+                  {(isReading || history.length > 0 || error) && (
+                    <SessionHistory
+                      sessions={history}
+                      error={error}
+                      onOpen={session => {
+                        setError(null);
+                        openLogPage(book.id, { as: { mode: 'edit', session } });
+                      }}
+                    />
+                  )}
 
-                {earlierReads.length > 0 && (
-                  <Group header="Earlier reads">
-                    {earlierReads.map(read => (
-                      <Row
-                        key={read.finishedAt}
-                        title={
-                          read.stoppedPage === null
-                            ? `Finished ${formatDate(
-                                localDate(read.finishedAt, timeZone),
-                              )}`
-                            : `Stopped on page ${
-                                read.stoppedPage
-                              }, ${formatDate(
-                                localDate(read.finishedAt, timeZone),
-                              )}`
-                        }
-                        subtitle={[
-                          ratingText(read.rating),
-                          read.reason,
-                          read.review,
-                        ]}
-                      />
-                    ))}
-                  </Group>
-                )}
-              </View>
-            }
-            book={book}
-            page={stats.page}
-            progress={stats.progress}
-            binding={coverOf(book)}
-            details={details[book.id]}
-            sharedWith={sharedWith}
-            lastRead={last}
-            onOpenCircle={id => openCircleFrom(navigation, id)}
-            fade={shelfFocus}
-            badge={lender ? <OwnedBadge label={copyOf(lender)} /> : null}
-            timeZone={timeZone}
-            extra={
-              book.totalPages === 0 && isReading ? (
-                <Button
-                  title="Add the page count"
-                  variant="plain"
-                  onPress={() =>
-                    navigation.navigate('EditBook', {
-                      id: book.id,
-                      focus: 'pages',
-                    })
-                  }
-                />
-              ) : undefined
-            }
-            more={
-              <>
-                {(isReading || history.length > 0) && (
-                  <BookStatsGrid stats={stats} />
-                )}
-                <ReadingStatsGrid
-                  minutesThisWeek={totals.minutesThisWeek}
-                  streak={totals.streak}
-                  weekly={totals.weekly}
-                />
-              </>
-            }
-          />
+                  {earlierReads.length > 0 && (
+                    <Group header="Earlier reads">
+                      {earlierReads.map(read => (
+                        <Row
+                          key={read.finishedAt}
+                          title={
+                            read.stoppedPage === null
+                              ? `Finished ${formatDate(
+                                  localDate(read.finishedAt, timeZone),
+                                )}`
+                              : `Stopped on page ${
+                                  read.stoppedPage
+                                }, ${formatDate(
+                                  localDate(read.finishedAt, timeZone),
+                                )}`
+                          }
+                          subtitle={[
+                            ratingText(read.rating),
+                            read.reason,
+                            read.review,
+                          ]}
+                        />
+                      ))}
+                    </Group>
+                  )}
+                </View>
+              }
+              book={book}
+              page={stats.page}
+              progress={stats.progress}
+              binding={coverOf(book)}
+              details={details[book.id]}
+              sharedWith={sharedWith}
+              lastRead={last}
+              onOpenCircle={id => openCircleFrom(navigation, id)}
+              fade={shelfFocus}
+              badge={
+                lender ? (
+                  <OwnedBadge label={copyOf(lender)} />
+                ) : book.stoddle ? (
+                  <OwnedBadge label="Stoddle pick" />
+                ) : null
+              }
+              timeZone={timeZone}
+              extra={
+                book.totalPages === 0 && isReading ? (
+                  <Button
+                    title="Add the page count"
+                    variant="plain"
+                    onPress={() =>
+                      navigation.navigate('EditBook', {
+                        id: book.id,
+                        focus: 'pages',
+                      })
+                    }
+                  />
+                ) : undefined
+              }
+              more={
+                <>
+                  {(isReading || history.length > 0) && (
+                    <BookStatsGrid stats={stats} />
+                  )}
+                  <ReadingStatsGrid
+                    minutesThisWeek={totals.minutesThisWeek}
+                    streak={totals.streak}
+                    weekly={totals.weekly}
+                  />
+                </>
+              }
+            />
+          )}
 
           {book.status === 'finished' && (
             <Group>
@@ -519,6 +569,37 @@ export function LogScreen({ route, navigation }: Props) {
         </View>
 
         <DoubledBook />
+
+        {starters.count > 0 && (
+          <View style={styles.shelfBand}>
+            <ShelfHeading
+              shelf="picks"
+              title={PICKS_TITLE}
+              count={starters.count}
+            />
+            <BookShelf
+              tabs={tabs}
+              label={PICKS_TITLE}
+              covers={covers}
+              books={starters.shown}
+              onOpen={openBook}
+              onHold={holdBook}
+              smallCaption
+              caption={item => [item.title, item.author]}
+              end={
+                starters.more > 0
+                  ? {
+                      kind: 'more',
+                      label: `See all ${starters.count}`,
+                      count: starters.count,
+                      onPress: () =>
+                        navigation.navigate('Pile', { picks: true }),
+                    }
+                  : undefined
+              }
+            />
+          </View>
+        )}
 
         {piles.map(
           pile =>
@@ -576,6 +657,9 @@ const PAINTING_FOOT = {
 };
 
 const useStyles = makeStyles((colors, type) => ({
+  empty: { flexGrow: 1, justifyContent: 'center' },
+  emptyTitle: { ...type.headline2, color: colors.ink, textAlign: 'center' },
+  emptyText: { ...type.body, color: colors.faded, textAlign: 'center' },
   typeIt: { alignSelf: 'center', paddingVertical: spacing.xs },
   typeItText: { ...type.body, color: colors.faded },
   scroll: { flex: 1, backgroundColor: colors.paper },

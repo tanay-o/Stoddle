@@ -8,6 +8,9 @@ import { formatDateTime } from '../../ui/format';
 import { Row } from '../../ui/Group';
 import { MyCover } from '../MyCover';
 
+/** The shelf the Stoddle picks can have to themselves (1.2). */
+export const PICKS_TITLE = 'Stoddle picks';
+
 export const PILE_TITLES: Record<BookStatus, string> = {
   reading: 'Reading now',
   next: 'Reading next',
@@ -60,7 +63,10 @@ export function PileRow({
     <Row
       title={book.title}
       serif
-      subtitle={[book.owned ? 'Owned' : null, pileSubtitle(book)]
+      subtitle={[
+        book.stoddle ? 'Stoddle pick' : book.owned ? 'Owned' : null,
+        pileSubtitle(book),
+      ]
         .filter(Boolean)
         .join(' · ')}
       left={

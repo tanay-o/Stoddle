@@ -23,6 +23,7 @@ import { duration, motionTiming } from '../../ui/motion';
 import { Screen } from '../../ui/Screen';
 import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { ShareCardView } from '../ShareCardView';
+import { addPicksNow } from '../usePicks';
 import type { OnboardingParams } from './OnboardingNavigator';
 
 type Props = NativeStackScreenProps<OnboardingParams, 'Done'>;
@@ -44,6 +45,15 @@ async function saveGoals(): Promise<void> {
   if (hasGoals(useLibrary.getState().goals)) await page.handled();
 }
 
+/**
+ * The Stoddle picks asked for go on Shelf before the app opens, so it opens on the Importing page
+ * while their covers come (1.2).
+ */
+async function addPicks(genres: readonly string[]): Promise<void> {
+  const { picks } = useOnboardingDraft.getState();
+  if (picks) await addPicksNow(genres, picks);
+}
+
 export function DoneScreen(_props: Props) {
   const styles = useStyles();
   const reduced = useReducedMotion();
@@ -60,6 +70,8 @@ export function DoneScreen(_props: Props) {
     const finish = setTimeout(() => {
       saveGoals()
         .catch(error => console.warn('[goals]', error))
+        .then(() => addPicks(draft.genres))
+        .catch(error => console.warn('[picks]', error))
         .then(() => completeOnboarding(draft))
         .then(ok => {
         if (ok) useOnboardingDraft.getState().reset();

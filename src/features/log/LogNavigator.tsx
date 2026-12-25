@@ -26,7 +26,7 @@ import { PastedBooksScreen } from './PastedBooksScreen';
 import { PasteListScreen } from './PasteListScreen';
 import { LogScreen } from './LogScreen';
 import { PileScreen } from './PileScreen';
-import { PILE_TITLES } from './piles';
+import { PICKS_TITLE, PILE_TITLES } from './piles';
 import type { BookStatus } from '../../domain/library';
 import { useLists } from '../../stores/lists';
 import { ScanBookScreen } from './ScanBookScreen';
@@ -91,8 +91,8 @@ export type LogParams = BloomParams & {
   ScanBook: undefined;
   /** Lend a book to a friend (2026-12-02): scan the copy, pick the friend, Return by. */
   Lend: LendParams;
-  /** See all: one pile's books, or (0.10.0) one of your lists'. */
-  Pile: { status: BookStatus } | { listId: string };
+  /** See all: one pile's books, one of your lists' (0.10.0), or the Stoddle picks shelf's (1.2). */
+  Pile: { status: BookStatus } | { listId: string } | { picks: true };
   /**
    * The book view; `from` is where the tapped cover sat in the window, for it to grow from;
    * `unlock` opens it on the nearest locked card, for a token just earned.
@@ -226,6 +226,8 @@ export function LogNavigator() {
           title:
             'status' in route.params
               ? PILE_TITLES[route.params.status]
+              : 'picks' in route.params
+              ? PICKS_TITLE
               : useLists
                   .getState()
                   .lists.find(
