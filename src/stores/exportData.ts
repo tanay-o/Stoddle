@@ -38,20 +38,43 @@ import { useWords } from './words';
 
 const db = () => services().db;
 
+/** The words of an export, and what its file is called. */
+async function makeExport(
+  format: ExportFormat,
+  profileIds: string[],
+): Promise<{ name: string; text: string }> {
+  const now = Date.now();
+  const timeZone = deviceTimeZone();
+  const input = withoutPicks(await gatherExport(await db(), profileIds));
+  return {
+    name: exportFileName(format, now, timeZone),
+    text: toExportText(format, input, now, timeZone, getVersion()),
+  };
+}
+
+/**
+ * Saves a Stoddle export with every profile, for Start over, and hands back its words so they can be
+ * brought back without looking for the file. Null when the reader closes the Save dialog. A file
+ * that couldn't be restored is never saved: it throws.
+ */
+export async function saveWholeCopy(): Promise<string | null> {
+  const { name, text } = await makeExport(
+    'stoddle',
+    useProfiles.getState().profiles.map(p => p.id),
+  );
+  const read = readAppExport(text);
+  if (!read.ok) throw new Error(`The copy can't be read back: ${read.error}`);
+  const saved = await saveExportFile(name, text, EXPORT_MIME.stoddle);
+  return saved === 'saved' ? text : null;
+}
+
 /** Builds the file and opens the Save dialog. */
 export async function exportData(
   format: ExportFormat,
   profileIds: string[],
 ): Promise<'saved' | 'cancelled'> {
-  const now = Date.now();
-  const timeZone = deviceTimeZone();
-  const input = withoutPicks(await gatherExport(await db(), profileIds));
-  const text = toExportText(format, input, now, timeZone, getVersion());
-  return saveExportFile(
-    exportFileName(format, now, timeZone),
-    text,
-    EXPORT_MIME[format],
-  );
+  const { name, text } = await makeExport(format, profileIds);
+  return saveExportFile(name, text, EXPORT_MIME[format]);
 }
 
 /**
