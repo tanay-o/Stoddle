@@ -12,7 +12,7 @@ import { SwitchRow } from '../../ui/FormRows';
 import { Group } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
 import { makeStyles, spacing, useColors } from '../../ui/theme';
-import { hasData } from '../onboarding/ShareScreen';
+import { hasData } from './hasData';
 import { ShareCardView } from '../ShareCardView';
 
 const warn = (error: unknown) => console.warn('[share]', error);

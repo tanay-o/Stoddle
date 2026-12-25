@@ -4,7 +4,7 @@ import { BackHandler } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { BookStatus, LibraryBook } from '../../src/domain/library';
-import { ImportingPage } from '../../src/features/log/ImportingPage';
+import { ImportingPage, LEAVE_MS } from '../../src/features/log/ImportingPage';
 import { MoreCoversLine } from '../../src/features/log/MoreCoversLine';
 import {
   STALLED_AFTER_MS,
@@ -115,6 +115,11 @@ test('only the mist at first; the way out opens once every cover Shelf shows has
   expect(screen.getByText('2 more covers still on the way.')).toBeTruthy();
   await act(async () => {
     fireEvent.press(screen.getByText('Open Stoddle'));
+  });
+  // The books run off the screen first.
+  expect(openShelf).not.toHaveBeenCalled();
+  await act(async () => {
+    jest.advanceTimersByTime(LEAVE_MS);
   });
   expect(openShelf).toHaveBeenCalled();
   expect(screen.queryByTestId('importing-page')).toBeNull();

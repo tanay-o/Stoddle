@@ -4,7 +4,7 @@ Open-source React Native app for iOS and Android where reading circles track a b
 
 ## Status
 
-- `main` is 1.0.0 (build 36), the first TestFlight beta (`v1.0.0-beta.1`). Builds go to testers through TestFlight, and the approved build is promoted to the App Store; Google Play follows later. The betas are the phone test.
+- `main` is 1.1.0 (build 38), which testers have, plus the 1.2 work under `[Unreleased]` in `CHANGELOG.md`, not yet checked on phones. Builds go to testers through TestFlight, and the approved build is promoted to the App Store; Google Play follows later. The betas are the phone test.
 - `CHANGELOG.md` has what each version holds, `docs/IDEAS.md` what is parked, and `docs/DEVIATIONS.md` every change to the spec and why.
 - Each folder under `src/` has a README for whoever works there.
 - Rooms are called circles in the app and the code.
@@ -87,12 +87,13 @@ When it is called:
 
 - Missing covers, for library and circle books, run on their own under Always allow and Ask each time, with no question: at launch, when Shelf opens, when the phone comes back online, when the app comes to the front, and again while the app is open after Open Library couldn't be reached. A book view lookup fills a missing cover the same way. Imports use the same calls.
 - Search (F25): only when the reader taps Search, never while typing. Ask each time asks once a search, which covers its further pages (five books each, the next as the list nears its end, at most 100), their covers, and the description of each book previewed. Covers go by cover id; by ISBN only for a typed ISBN with no cover id. Results are dropped when Search closes.
-- Paste a list: **Find books** looks each pasted line up by its ISBN, or its title and author, and downloads the matches' covers. Ask each time asks once for the whole list. Nothing is sent while typing.
+- Paste a list: each title is looked up when the reader goes to the next line (a pasted list, each line at once), by its ISBN, or its title and the author if given, and the shown matches' covers are downloaded. Ask each time asks once for the whole list, before the first. Nothing is sent while a line is being typed.
+- In setup, no cover is looked up before the Internet page is answered. A pasted list or a scanned barcode there asks for itself, as elsewhere.
 - After an import or a restore, covers start by themselves, Shelf's first; titles and page counts ask first under Ask each time, then go on at the next launch without asking again.
 - Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Opening one sends nothing, and nothing downloads on its own.
 - A cover a circle member shared by its id is downloaded by that id.
 - A lent cover that didn't arrive over the mesh is downloaded by its id only under Always allow.
-- Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks and the Internet question, each is downloaded once and kept. Under Always allow, a missing one is tried again when Shelf opens.
+- Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks (Shelf, Settings or setup's last step), each is downloaded once and kept, and a pick isn't shown before that. With Never, none are added. Under Always allow, a missing one is tried again when Shelf opens.
 
 Covers:
 

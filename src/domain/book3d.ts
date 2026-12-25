@@ -95,11 +95,17 @@ export function spineThickness(
   );
 }
 
+const WEAR: Record<CopyCondition, number> = {
+  mint: 0.01,
+  new: 0.05,
+  good: 0.5,
+  worn: 0.75,
+  read: 1,
+};
+
 /** How worn a copy looks; one whose condition isn't set looks lightly used. */
 export function wearOf(condition: CopyCondition | null): number {
-  if (condition === 'new') return 0.05;
-  if (condition === 'good') return 0.5;
-  return condition === 'read' ? 1 : 0.3;
+  return condition === null ? 0.3 : WEAR[condition];
 }
 
 /** Numbers from 0 to 1, the same ones for the same seed (mulberry32). */

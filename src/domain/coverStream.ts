@@ -5,7 +5,7 @@
  * next and finished last. A book joins once its cover is on the phone, and is only ever in one
  * row. Pure.
  */
-import { PILE_PREVIEW, pileOf } from './library';
+import { PILE_PREVIEW, picksShelf, pileOf } from './library';
 import type { LibraryBook } from './library';
 
 /** Covers that must be in before the rows start to move. */
@@ -15,7 +15,12 @@ export const STREAM_FROM = 3;
 export function streamBooks(books: readonly LibraryBook[]): LibraryBook[] {
   const pile = (status: LibraryBook['status']) =>
     pileOf([...books], status).slice(0, PILE_PREVIEW);
-  const wanted = [...pile('reading'), ...pile('next'), ...pile('finished')];
+  const wanted = [
+    ...pile('reading'),
+    ...picksShelf([...books]).slice(0, PILE_PREVIEW),
+    ...pile('next'),
+    ...pile('finished'),
+  ];
   // A library of only books to read still has something to show.
   return wanted.length < STREAM_FROM ? [...wanted, ...pile('want')] : wanted;
 }

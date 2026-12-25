@@ -6,11 +6,12 @@
  * menu and the sheets its choices open; a screen renders `sheets` once.
  */
 import React, { useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert } from 'react-native';
 import type { ReactElement, ReactNode } from 'react';
 
 import { bookStats, finishSummary } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
+import { onPicksShelf } from '../../domain/picks';
 import { wholeIn } from '../../domain/typedValue';
 import type {
   BookStatus,
@@ -24,11 +25,11 @@ import { useCircles } from '../../stores/circles';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { useLists } from '../../stores/lists';
 import { deviceTimeZone } from '../../stores/stats';
-import { bindingForTitle } from '../../domain/bindings';
 import { ActionSheet } from '../../ui/ActionSheet';
-import { BookCover } from '../../ui/BookCover';
 import {
   AgainIcon,
+  BookmarkIcon,
+  ClockIcon,
   FinishedIcon,
   InfoIcon,
   ListAddIcon,
@@ -36,6 +37,7 @@ import {
   LookUpIcon,
   MoveIcon,
   PageIcon,
+  PauseIcon,
   PencilIcon,
   PlusIcon,
   PrintBookIcon,
@@ -43,9 +45,8 @@ import {
   TrashIcon,
 } from '../../ui/icons';
 import type { IconProps } from '../../ui/icons';
-import { coverSizes } from '../../ui/theme';
 import { TextPrompt } from '../../ui/TextPrompt';
-import type { SheetAction, SheetTop } from '../../ui/ActionSheet';
+import type { SheetAction } from '../../ui/ActionSheet';
 import { NumberPrompt } from '../../ui/NumberPrompt';
 import { bookLookup } from '../../data/bookLookup';
 import {
@@ -58,8 +59,9 @@ import {
 } from '../lookupConsent';
 import { meshErrorText } from '../meshErrorText';
 import { FinishSheet } from './FinishSheet';
-import { LOWER_PILES, PILE_TITLES } from './piles';
+import { LOWER_PILES, PICKS_TITLE, PILE_TITLES } from './piles';
 import { StopSheet } from './StopSheet';
+import { bookTop } from '../menuTop';
 
 /** One choice in a book's Edit menu. */
 export interface BookAction {
@@ -283,14 +285,14 @@ export function useBookActions({
         key: 'move',
         title: 'Move to…',
         Icon: MoveIcon,
-        value: PILE_TITLES[target.status],
+        value: onPicksShelf(target) ? PICKS_TITLE : PILE_TITLES[target.status],
         onPress: () => {
           setError(null);
           setMoving(target);
         },
       },
-      // A borrowed book is its lender's (1.2).
-      ...(target.borrowed
+      // A borrowed book is its lender's, and a Stoddle pick stays one (1.2).
+      ...(target.borrowed || target.stoddle
         ? []
         : [
             {
@@ -372,7 +374,7 @@ export function useBookActions({
       <ActionSheet
         visible={menu !== null}
         title={menu?.book.title}
-        top={menu ? topOf(menu.book) : undefined}
+        top={menu ? bookTop(menu.book, menu.book.author) : undefined}
         actions={menu ? menuFor(menu.book, menu.extra) : []}
         onClose={() => setMenu(null)}
         onDismissed={() => {
@@ -384,11 +386,16 @@ export function useBookActions({
 
       <ActionSheet
         visible={moving !== null}
-        title={moving ? `Move ${moving.title} to` : undefined}
+        title="Move to"
+        top={moving ? bookTop(moving) : undefined}
         actions={(['reading', ...LOWER_PILES] as BookStatus[])
-          .filter(status => status !== moving?.status)
+          .filter(
+            status =>
+              status !== moving?.status || (moving && onPicksShelf(moving)),
+          )
           .map(status => ({
             title: PILE_TITLES[status],
+            Icon: PILE_ICONS[status],
             onPress: () => {
               if (moving) moveTo(moving, status);
             },
@@ -398,13 +405,16 @@ export function useBookActions({
 
       <ActionSheet
         visible={listing !== null}
-        title={listing ? `Lists for ${listing.title}` : undefined}
+        title="Lists"
+        top={listing ? bookTop(listing) : undefined}
         actions={[
           ...lists.map(list => {
             const on =
               !!listing && (members[list.id] ?? []).includes(listing.id);
             return {
-              title: on ? `✓ ${list.name}` : list.name,
+              title: list.name,
+              Icon: ListAddIcon,
+              chosen: on,
               onPress: () => {
                 if (!listing) return;
                 const store = useLists.getState();
@@ -417,6 +427,8 @@ export function useBookActions({
           }),
           {
             title: 'New list…',
+            Icon: PlusIcon,
+            pinned: true,
             onPress: () => {
               const target = listing;
               setTimeout(() => setNaming(target), AFTER_MENU_MS);
@@ -537,23 +549,14 @@ export function useBookActions({
   };
 }
 
-/** The book a menu is about: its cover, standing out of the box, and its author. */
-function topOf(book: LibraryBook): SheetTop {
-  return {
-    picture: (
-      <View testID="menu-cover">
-        <BookCover
-          size="menu"
-          binding={book.binding ?? bindingForTitle(book.title)}
-          title={book.title}
-          image={useLibrary.getState().covers[book.id]}
-        />
-      </View>
-    ),
-    size: coverSizes.menu,
-    line: book.author || undefined,
-  };
-}
+/** Each shelf's icon in Move to. */
+const PILE_ICONS: Record<BookStatus, NonNullable<SheetAction['Icon']>> = {
+  reading: LogIcon,
+  next: ClockIcon,
+  want: BookmarkIcon,
+  finished: FinishedIcon,
+  dnf: PauseIcon,
+};
 
 function toSheet(action: BookAction): SheetAction {
   return {

@@ -4,7 +4,10 @@
  * log keeps every session, unlike a circle's, which drops sessions older than 8 weeks.
  */
 import { parseOlWork } from './bookLookup';
+import { onPicksShelf } from './picks';
+import type { PickPlace } from './picks';
 import { toIsbn13 } from './isbn';
+import type { JoinedCopy } from './joined';
 import type { BindingName } from './bindings';
 import {
   currentPage,
@@ -84,6 +87,11 @@ export interface LibraryBook {
    */
   pick?: boolean;
   /**
+   * It came as a Stoddle pick (1.2), on the picks' own shelf or across the shelves, and stays one:
+   * never owned, lent or shared, and never taken for the reader's own copy of the same book.
+   */
+  stoddle?: PickPlace;
+  /**
    * Its Open Library work ID, `OL…W` (2026-12-16): lookups find the work by it. Shown only in
    * Edit book, where it can be changed. Null or left out when it has none yet.
    */
@@ -101,6 +109,8 @@ export interface LibraryBook {
   borrowed?: boolean;
   /** It wears the cover its owner's copy has, and nothing here changes that. */
   lentCover?: boolean;
+  /** The copies joined into it (1.2), oldest first; left out when there are none. */
+  joined?: JoinedCopy[];
 }
 
 /** What decides a book's page, besides its sessions. */
@@ -233,8 +243,8 @@ export function editBook(
     edit.olWork === undefined
       ? book.olWork
       : typedWork === ''
-        ? null
-        : parseOlWork(typedWork);
+      ? null
+      : parseOlWork(typedWork);
   if (typedWork !== '' && olWork === null) errors.push('OL_WORK_INVALID');
   if (errors.length > 0) return { ok: false, errors };
   return {
@@ -528,6 +538,10 @@ export function restoreRead(
   };
 }
 
+/** The Stoddle picks on their own shelf (1.2), as they were chosen. */
+export const picksShelf = (books: LibraryBook[]): LibraryBook[] =>
+  books.filter(onPicksShelf).sort((a, b) => (a.id < b.id ? -1 : 1));
+
 /** One pile, newest first: by when you finished or stopped, else when you added it. */
 export function pileOf(
   books: LibraryBook[],
@@ -538,7 +552,7 @@ export function pileOf(
       ? b.finishedAt ?? b.addedAt
       : b.addedAt;
   return books
-    .filter(b => b.status === status)
+    .filter(b => b.status === status && !onPicksShelf(b))
     .sort((a, b) => when(b) - when(a) || (a.id < b.id ? 1 : -1));
 }
 

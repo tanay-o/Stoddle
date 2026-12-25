@@ -65,7 +65,6 @@ import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
 import { useLogPage } from '../../stores/logPage';
 import type { LogPageRequest } from '../../stores/logPage';
-import { BookCover } from '../../ui/BookCover';
 import { haptics } from '../../ui/haptics';
 import { motionTiming } from '../../ui/motion';
 import {
@@ -88,6 +87,7 @@ import { WordsSection, lookUp } from './WordsSection';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { useWalkthroughs } from '../../stores/walkthroughs';
 import { useConfirm } from '../../ui/useConfirm';
+import { MyCover } from '../MyCover';
 
 /** How far down, or how fast, a swipe on the page closes it. */
 const CLOSE_DRAG = 120;
@@ -602,7 +602,8 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
         { transform: [{ scale: to.width / coverSizes.large.width }] },
       ]}
     >
-      <BookCover
+      <MyCover
+        bookId={book.id}
         binding={binding}
         size="large"
         title={book.title}
@@ -648,7 +649,8 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
             scrolled.current = y;
           }}
           barCover={
-            <BookCover
+            <MyCover
+              bookId={book.id}
               binding={binding}
               size="pick"
               title={book.title}

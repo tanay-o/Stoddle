@@ -23,7 +23,6 @@ import {
 import { localDate } from '../../domain/week';
 import type { LibrarySession } from '../../stores/library';
 import { deviceTimeZone } from '../../stores/stats';
-import { BookCover } from '../../ui/BookCover';
 import { dateFromIso, formatMinutes } from '../../ui/format';
 import { haptics } from '../../ui/haptics';
 import { ChevronRightIcon } from '../../ui/icons';
@@ -36,6 +35,7 @@ import {
   tabular,
   useColors,
 } from '../../ui/theme';
+import { MyCover } from '../MyCover';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DISC = 34;
@@ -260,7 +260,8 @@ export function ReadingCalendar({
                   pressed && styles.pressed,
                 ]}
               >
-                <BookCover
+                <MyCover
+                  bookId={bookId}
                   binding={book.binding ?? bindingForTitle(book.title)}
                   size="row"
                   image={covers[bookId]}

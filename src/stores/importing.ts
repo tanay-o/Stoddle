@@ -100,6 +100,8 @@ export const useImporting = create<ImportingState>()((set, get) => {
         book => !covers[book.id] && !coverOutcomes[book.id],
       );
       const onShelf = new Set(shownOnShelf(books).map(book => book.id));
+      // Only what Shelf shows without See all is waited for, picks too (user's decision 2026-12-26).
+      // A pick further down joins its shelf when its cover comes.
       const shelf = coverless.filter(b => onShelf.has(b.id)).map(b => b.id);
       const rest = coverless.filter(b => !onShelf.has(b.id)).map(b => b.id);
       if (coverless.length > 0) {

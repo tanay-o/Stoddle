@@ -39,7 +39,6 @@ import { SendFeedbackScreen } from './SendFeedbackScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { WhatOthersSeeScreen } from './WhatOthersSeeScreen';
 import { ImportScreen } from '../log/ImportScreen';
-import { PastedBooksScreen } from '../log/PastedBooksScreen';
 import { PasteListScreen } from '../log/PasteListScreen';
 import { ExportScreen } from './ExportScreen';
 
@@ -71,7 +70,6 @@ export type MeParams = BloomParams & {
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
-  PastedBooks: undefined;
   Export: undefined;
   Dial: undefined;
   Debug: undefined;
@@ -85,7 +83,7 @@ export type MeParams = BloomParams & {
 const Stack = createNativeStackNavigator<MeParams>();
 
 export function MeNavigator() {
-  const { stackScreenOptions } = useNavigationStyles();
+  const { stackScreenOptions, solidHeader } = useNavigationStyles();
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
       <Stack.Screen
@@ -233,15 +231,11 @@ export function MeNavigator() {
           <ImportScreen onPaste={() => navigation.navigate('PasteList')} />
         )}
       </Stack.Screen>
-      <Stack.Screen name="PasteList" options={{ title: 'Paste a list' }}>
-        {({ navigation }) => (
-          <PasteListScreen onFound={() => navigation.navigate('PastedBooks')} />
-        )}
-      </Stack.Screen>
+      {/* The bar is solid: the list ends under it, not behind it. */}
       <Stack.Screen
-        name="PastedBooks"
-        component={PastedBooksScreen}
-        options={{ title: 'Your list' }}
+        name="PasteList"
+        component={PasteListScreen}
+        options={{ ...solidHeader, title: 'Which books?' }}
       />
       <Stack.Screen
         name="Export"

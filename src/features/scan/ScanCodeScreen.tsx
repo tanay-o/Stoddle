@@ -20,12 +20,13 @@ import { useProfiles } from '../../stores/profiles';
 import { ActionSheet } from '../../ui/ActionSheet';
 import type { SheetAction } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
-import { makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { AddFriendSheet } from '../me/AddFriendSheet';
 import { meshErrorText } from '../meshErrorText';
 import { ensureNearby } from '../nearbyGate';
 import type { MessagesParams } from '../messages/MessagesNavigator';
 import { QrScanner, ScanMessage, ScanOutcome } from './QrScanner';
+import { circlePicture, personTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<MessagesParams, 'ScanCode'>;
 
@@ -67,6 +68,9 @@ export function ScanCodeScreen({ navigation }: Props) {
         .map(c => ({ id: c.circleId, name: c.circleName })),
     [byCircle],
   );
+
+  const circles = useCircles(state => state.circles);
+  const bindingOf = new Map(circles.map(c => [c.id, c.binding]));
 
   function handle(text: string | undefined) {
     if (holding.current || !text) return;
@@ -124,6 +128,12 @@ export function ScanCodeScreen({ navigation }: Props) {
       ? []
       : adminCircles.map(c => ({
           title: c.name,
+          picture: circlePicture(
+            c.id,
+            c.name,
+            bindingOf.get(c.id),
+            sizes.menuCircle,
+          ),
           onPress: () => {
             invite(address, c).catch(() => {});
           },
@@ -278,7 +288,8 @@ export function ScanCodeScreen({ navigation }: Props) {
       />
       <ActionSheet
         visible={choosingCircle}
-        title={`Invite ${name} to`}
+        title="Invite to a circle"
+        top={address ? personTop(address, name, name) : undefined}
         actions={circleActions}
         onClose={() => setChoosingCircle(false)}
       />

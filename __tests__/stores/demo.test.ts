@@ -431,7 +431,7 @@ describe('removing it', () => {
       targetFinish: '2026-12-31',
     });
     if (!circle.ok) throw new Error('circle failed');
-    await library().addPicks(['Horror']);
+    await library().addPicks(['Horror'], 'spread');
     await library().setGoals({ ...NO_GOALS, books: 12 });
     return mine.id;
   }
@@ -478,6 +478,16 @@ describe('removing it', () => {
     await add();
     expect(names()).toHaveLength(2);
     expect(library().books).toHaveLength(6);
+  });
+
+  test('a demo book you joined an edition into is yours, and stays', async () => {
+    await add();
+    const { id } = pride();
+    await library().joinEditions([
+      { bookId: id, isbn: '9780340960196', pages: 604 },
+    ]);
+    await removeDemo();
+    expect(library().books.map(b => b.id)).toContain(id);
   });
 
   test('the double goes with the demo, merged or not', async () => {

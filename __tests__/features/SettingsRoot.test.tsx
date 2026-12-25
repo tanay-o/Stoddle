@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
+import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { DEMO_ADDS } from '../../src/domain/demo';
@@ -147,7 +148,9 @@ test('one button adds the demo, shows how far it is, then removes it, asking fir
   await press('Remove the demo');
   expect(removeDemo).not.toHaveBeenCalled();
   await act(() =>
-    fireEvent.press(screen.getAllByRole('button', { name: 'Remove the demo' }).at(-1)!),
+    fireEvent.press(
+      screen.getAllByRole('button', { name: 'Remove the demo' }).at(-1)!,
+    ),
   );
   expect(removeDemo).toHaveBeenCalled();
   await phase('none');
@@ -159,6 +162,7 @@ test('the picks button under it adds them, then removes the ones left', async ()
     already: 0,
     missingCovers: 0,
   }));
+  useAppearance.setState({ internet: 'ask' });
   useLibrary.setState({ books: [], addPicks });
   await renderSettings();
   await press('Add Stoddle picks');
@@ -166,13 +170,50 @@ test('the picks button under it adds them, then removes the ones left', async ()
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Add them' })),
   );
-  expect(addPicks).toHaveBeenCalled();
+  expect(addPicks).toHaveBeenCalledWith([], 'shelf');
   await act(() =>
     useLibrary.setState({ books: [{ id: 'p', pick: true } as never] }),
   );
   expect(screen.queryByText('Add Stoddle picks')).toBeNull();
   expect(screen.getByText('Remove Stoddle picks')).toBeTruthy();
   await act(() => useLibrary.setState({ books: [] }));
+});
+
+test('Add Stoddle picks says where they go, and changes it before adding', async () => {
+  const addPicks = jest.fn(async () => ({
+    added: 1,
+    already: 0,
+    missingCovers: 0,
+  }));
+  useAppearance.setState({ internet: 'ask' });
+  useLibrary.setState({ books: [], covers: {}, addPicks });
+  await renderSettings();
+  await press('Add Stoddle picks');
+  expect(screen.getByText(/^Add \d+ Stoddle picks\?$/)).toBeTruthy();
+  expect(screen.queryByText(/famous/i)).toBeNull();
+  const own = screen.getByRole('radio', { name: 'On their own shelf' });
+  const across = screen.getByRole('radio', { name: 'Across your shelves' });
+  expect(own).toBeChecked();
+  await act(() => fireEvent.press(across));
+  expect(across).toBeChecked();
+  expect(own).not.toBeChecked();
+  expect(addPicks).not.toHaveBeenCalled();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Add them' })),
+  );
+  expect(addPicks).toHaveBeenCalledWith([], 'spread');
+});
+
+test('with internet lookups off there are no covers, so no picks: it says so', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  useAppearance.setState({ internet: 'never' });
+  useLibrary.setState({ books: [] });
+  await renderSettings();
+  await press('Add Stoddle picks');
+  expect(alert.mock.calls[0]![0]).toBe('Internet lookups are off');
+  expect(screen.queryByRole('button', { name: 'Add them' })).toBeNull();
+  useAppearance.setState({ internet: 'ask' });
+  alert.mockRestore();
 });
 
 test("a row on top says what stands in sync's way, only while something does", async () => {

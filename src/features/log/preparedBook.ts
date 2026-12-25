@@ -9,10 +9,12 @@ import { lendersCopy, wearsCopy } from '../../domain/bookCopy';
 import type { BookCopy } from '../../domain/bookCopy';
 import type { LibraryBook } from '../../domain/library';
 import { borrowedOn } from '../../domain/loans';
+import { quotedPick } from '../../domain/picks';
 import { useBookCopies } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
 import { lentCopyOf } from '../../stores/loanFiles';
 import { useLoans } from '../../stores/loans';
+import { useProfiles } from '../../stores/profiles';
 import { partsFor } from '../../ui/bookPartsKept';
 import type { BookLook } from '../../ui/bookPartsKept';
 
@@ -23,6 +25,8 @@ const STILL_MS = 700;
 export function lookOf(
   book: LibraryBook,
   copy: BookCopy | null,
+  /** The reader's name, for the back of a Stoddle pick. */
+  name: string,
 ): BookLook | null {
   if (!copy?.front) return null;
   return {
@@ -34,6 +38,7 @@ export function lookOf(
     pages: book.totalPages,
     condition: copy.condition,
     seed: book.id,
+    pickFor: book.stoddle ? name : null,
   };
 }
 
@@ -49,12 +54,17 @@ export function usePreparedBook(bookId: string | null): void {
       const book = useLibrary.getState().books.find(b => b.id === bookId);
       const loan =
         book?.borrowed && borrowedOn(useLoans.getState().loans, bookId);
-      const copy = loan
+      const pick = quotedPick(book) !== null;
+      // A Stoddle pick has no copy of its own: its front is the cover it wears (1.2).
+      const copy = pick
+        ? lendersCopy(bookId, cover, null)
+        : loan
         ? lendersCopy(bookId, cover, await lentCopyOf(loan.id))
         : useBookCopies.getState().copies[bookId] ?? null;
       if (!live || !book) return;
-      if (!wearsCopy(book.owned || !!loan, copy, cover)) return;
-      const look = lookOf(book, copy);
+      const name = useProfiles.getState().active()?.name ?? '';
+      if (!wearsCopy(book.owned || !!loan || pick, copy, cover)) return;
+      const look = lookOf(book, copy, name);
       if (look) partsFor(look);
     };
     const still = setTimeout(() => {

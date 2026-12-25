@@ -195,6 +195,7 @@ export function matchLibraryBook<
     author: string;
     totalPages: number;
     borrowed?: boolean;
+    stoddle?: unknown;
   },
 >(
   books: B[],
@@ -208,7 +209,9 @@ export function matchLibraryBook<
   },
 ): ShelfMatch<B> | null {
   const free = books.filter(
-    b => !links.some(l => l.bookId === b.id && l.circleId === circleId),
+    b =>
+      !b.stoddle &&
+      !links.some(l => l.bookId === b.id && l.circleId === circleId),
   );
   const isbn = circleBook.isbn ? toIsbn13(circleBook.isbn) : null;
   const title = normalise(circleBook.title);
@@ -240,6 +243,10 @@ export interface ShelfCopy {
   totalPages: number;
   /** A friend's copy, lent to you (1.2): never the same book as one of yours. */
   borrowed?: boolean;
+  /** A Stoddle pick (1.2): never the reader's own copy, so it matches nothing. */
+  stoddle?: unknown;
+  /** What was joined into it (1.2): it goes by their ISBNs too. */
+  joined?: { isbn: string | null }[];
 }
 
 /** The title and author as compared, whatever their case, accents and punctuation; null without a title. */
@@ -249,10 +256,13 @@ function titleKey(book: { title: string; author: string }): string | null {
 }
 
 /** Every ISBN a copy is known by: its own, and the one its import gave. */
-function isbnsOf(book: Pick<ShelfCopy, 'isbn' | 'importKey'>): string[] {
+function isbnsOf(
+  book: Pick<ShelfCopy, 'isbn' | 'importKey' | 'joined'>,
+): string[] {
   return [
     book.isbn ? toIsbn13(book.isbn) : null,
     isbnOfImport({ importKey: book.importKey ?? null }),
+    ...(book.joined ?? []).map(copy => copy.isbn),
   ].filter((isbn): isbn is string => isbn !== null);
 }
 
@@ -304,7 +314,7 @@ export function doubledBooks<B extends ShelfCopy>(
   // Only books that share a title or an ISBN are compared, so a long shelf stays quick.
   const seen = new Map<string, B[]>();
   for (const book of books) {
-    if (book.borrowed) continue;
+    if (book.borrowed || book.stoddle) continue;
     const title = titleKey(book);
     const keys = [...isbnsOf(book), ...(title === null ? [] : [`t:${title}`])];
     const before = new Set(keys.flatMap(key => seen.get(key) ?? []));
@@ -332,7 +342,7 @@ export function copyOnShelf<B extends ShelfCopy>(
   input: { title: string; author: string; isbn?: string; totalPages: number },
 ): ShelfMatch<B> | null {
   // A friend's copy isn't yours: you can still add one of your own (1.2).
-  const books = all.filter(b => !b.borrowed);
+  const books = all.filter(b => !b.borrowed && !b.stoddle);
   const isbn = input.isbn ? toIsbn13(input.isbn) : null;
   const byIsbn =
     isbn === null ? undefined : books.find(b => isbnsOf(b).includes(isbn));

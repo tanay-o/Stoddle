@@ -39,7 +39,7 @@ import { useCircle } from '../../stores/circle';
 import { changeMyName } from '../../stores/circles';
 import { useFriends } from '../../stores/friends';
 import { useIdentity } from '../../stores/identity';
-import { useLibrary } from '../../stores/library';
+import { useLibrary, useShownBooks } from '../../stores/library';
 import { useLists } from '../../stores/lists';
 import { useProfiles } from '../../stores/profiles';
 import { deviceTimeZone, useStats } from '../../stores/stats';
@@ -102,7 +102,7 @@ export function MeScreen({ navigation }: Props) {
   const symbol = useIdentity(state => state.symbol);
   const colour = useIdentity(state => state.colour);
   const bloom = useBloom(state => state.balance);
-  const books = useLibrary(state => state.books);
+  const books = useShownBooks();
   const reads = useLibrary(state => state.reads);
   const sessions = useLibrary(state => state.sessions);
   const covers = useLibrary(state => state.covers);
@@ -148,6 +148,7 @@ export function MeScreen({ navigation }: Props) {
     const coverOf = (id: string) => {
       const b = byId.get(id)!;
       return {
+        id: b.id,
         binding: b.binding ?? bindingForTitle(b.title),
         title: b.title,
         image: covers[b.id],

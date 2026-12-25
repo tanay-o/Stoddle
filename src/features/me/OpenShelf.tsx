@@ -26,10 +26,10 @@ import { ease } from '../../ui/motion';
 import { measureInWindow } from '../../ui/measure';
 
 import type { BindingName } from '../../domain/bindings';
-import { BookCover } from '../../ui/BookCover';
 import { haptics } from '../../ui/haptics';
 import { makeStyles, radius, spacing, useColors } from '../../ui/theme';
 import { DURATION } from '../../domain/motionValues';
+import { MyCover } from '../MyCover';
 
 export interface ShelfBook {
   id: string;
@@ -120,7 +120,8 @@ export function OpenShelf({
             >
               {fly && i < FAN_COVERS ? (
                 <FromFan from={from} depth={i}>
-                  <BookCover
+                  <MyCover
+                    bookId={b.id}
                     binding={b.binding}
                     size="title"
                     title={b.title}
@@ -129,7 +130,8 @@ export function OpenShelf({
                 </FromFan>
               ) : (
                 <Animated.View entering={after}>
-                  <BookCover
+                  <MyCover
+                    bookId={b.id}
                     binding={b.binding}
                     size="title"
                     title={b.title}

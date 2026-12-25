@@ -11,6 +11,7 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 
 import type { BookWord, WordError } from '../../domain/words';
 import { canDefine, define, searchWeb } from '../../native/dictionary';
+import { useLibrary } from '../../stores/library';
 import { useBookWords, useWords } from '../../stores/words';
 import { ActionSheet } from '../../ui/ActionSheet';
 import type { SheetAction } from '../../ui/ActionSheet';
@@ -20,6 +21,8 @@ import { Group, Row } from '../../ui/Group';
 import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { ScanPageRow } from '../scan/usePageScanner';
 import { useCapped } from './useCapped';
+import { LogIcon, SearchIcon, TrashIcon } from '../../ui/icons';
+import { bookTop } from '../menuTop';
 
 /** How long Undo stays after a word is deleted. */
 export const UNDO_MS = 5000;
@@ -47,9 +50,23 @@ function wordActions(word: BookWord, onDelete: () => void): SheetAction[] {
     }, MENU_FADE_MS);
   };
   return [
-    { title: 'Look up', onPress: later(() => lookUp(word.word)) },
-    { title: 'Search the web', onPress: later(() => searchWeb(word.word)) },
-    { title: 'Delete', destructive: true, onPress: onDelete },
+    {
+      title: 'Look up',
+      Icon: LogIcon,
+      onPress: later(() => lookUp(word.word)),
+    },
+    {
+      title: 'Search the web',
+      Icon: SearchIcon,
+      onPress: later(() => searchWeb(word.word)),
+    },
+    {
+      title: 'Delete',
+      Icon: TrashIcon,
+      startsGroup: true,
+      destructive: true,
+      onPress: onDelete,
+    },
   ];
 }
 
@@ -74,6 +91,7 @@ export function WordsSection({
 }) {
   const styles = useStyles();
   const words = useBookWords(bookId);
+  const book = useLibrary(state => state.books.find(b => b.id === bookId));
   const { shown, more } = useCapped(words, 'words');
   const { add, remove, restore } = useWords.getState();
   const [adding, setAdding] = useState(startOpen);
@@ -270,6 +288,7 @@ export function WordsSection({
       <ActionSheet
         visible={tapped !== null}
         title={tapped?.word}
+        top={book ? bookTop(book) : undefined}
         message={tapped?.meaning ?? undefined}
         actions={tapped ? wordActions(tapped, () => deleteWord(tapped)) : []}
         onClose={() => setTapped(null)}

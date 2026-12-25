@@ -17,6 +17,7 @@ import { useNotificationPrefs } from './notificationPrefs';
 import { useBloom } from './bloom';
 import { useCrashReport } from './crashReport';
 import { useGoalsPage } from './goalsPage';
+import { useSetupAgain } from './setupAgain';
 import { useOwnEmoji } from './ownEmoji';
 import { useProfiles } from './profiles';
 import { services } from './services';
@@ -52,6 +53,13 @@ interface IdentityState {
   bootstrap(): Promise<void>;
   /** A name alone makes a plain Personal profile; onboarding passes everything it gathered. */
   completeOnboarding(input: string | OnboardingDraft): Promise<boolean>;
+  /**
+   * Saves what setup gathered and stays in setup, so its last page can wait for the books. The
+   * phone counts as set up from here: closing the app loses nothing.
+   */
+  saveSetup(input: string | OnboardingDraft): Promise<boolean>;
+  /** Leaves setup for the app. */
+  enterApp(): void;
   /** Saves a new display name on this phone. Circles hear of it through `changeMyName`. */
   rename(name: string): Promise<boolean>;
   /** Saves the profile parts on this phone. Circles hear of it through `changeMyProfile`. */
@@ -142,6 +150,12 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
   },
 
   async completeOnboarding(input) {
+    if (!(await get().saveSetup(input))) return false;
+    get().enterApp();
+    return true;
+  },
+
+  async saveSetup(input) {
     const draft = typeof input === 'string' ? emptyDraft(input) : input;
     if (!validateDisplayName(draft.name)) return false;
     const name = draft.name.trim();
@@ -166,15 +180,14 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
       await kvSet(database, KV_PROFILE_COLOUR, profile.colour);
     }
     await kvSet(database, KV_DISPLAY_NAME, name);
-    set({
-      phase: 'ready',
-      name,
-      pendingName: null,
-      pendingDraft: null,
-      onboardedThisLaunch: true,
-      ...mirrorActive(),
-    });
+    // A phone set up here has seen this setup, so it is never invited to take it again.
+    await useSetupAgain.getState().handled();
+    set({ name, pendingName: null, pendingDraft: null });
     return true;
+  },
+
+  enterApp() {
+    set({ phase: 'ready', onboardedThisLaunch: true, ...mirrorActive() });
   },
 
   async rename(input) {
@@ -236,6 +249,7 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     useOwnEmoji.getState().forget();
     useCrashReport.getState().forget();
     useGoalsPage.getState().forget();
+    useSetupAgain.getState().forget();
     set({ ...INITIAL, phase: 'onboarding' });
   },
 }));

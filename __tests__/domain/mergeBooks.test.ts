@@ -150,11 +150,9 @@ test("the scanned copy's page count wins, never below a page logged", () => {
     ]),
   ).toBe(390);
   expect(
-    mergedPages(
-      book('a', { totalPages: 0 }),
-      book('b', { totalPages: 0 }),
-      [session('s', 'a', 50)],
-    ),
+    mergedPages(book('a', { totalPages: 0 }), book('b', { totalPages: 0 }), [
+      session('s', 'a', 50),
+    ]),
   ).toBe(0);
 });
 
@@ -165,7 +163,9 @@ test.each([
   ['next', 'dnf', 'dnf'],
   ['want', 'next', 'next'],
 ] as const)('%s and %s: %s', (a, b, pile) => {
-  expect(merge(book('a', { status: a }), book('b', { status: b })).book.status).toBe(pile);
+  expect(
+    merge(book('a', { status: a }), book('b', { status: b })).book.status,
+  ).toBe(pile);
 });
 
 test('every session is kept, one logged in both once, with its notes', () => {
@@ -183,7 +183,9 @@ test('every session is kept, one logged in both once, with its notes', () => {
   expect(plan({}, {})).toEqual(['a1']);
   expect(plan({}, { notes: noted })).toEqual(['a1']);
   expect(plan({ notes: noted }, {})).toEqual(['b1']);
-  expect(plan({ notes: noted }, { notes: { ...noted, note: 'No' } })).toEqual([]);
+  expect(plan({ notes: noted }, { notes: { ...noted, note: 'No' } })).toEqual(
+    [],
+  );
   expect(plan({}, { minutes: 21 })).toEqual([]);
 });
 
@@ -298,16 +300,21 @@ test('ratings and reviews that differ are both kept', () => {
   // No date to keep a read under: the review says both.
   const undated = { status: 'finished', finishedAt: null } as const;
   const both = (a: Partial<LibraryBook>, b: Partial<LibraryBook>) => {
-    const plan = merge(book('a', { ...undated, ...a }), book('b', { ...undated, ...b }));
+    const plan = merge(
+      book('a', { ...undated, ...a }),
+      book('b', { ...undated, ...b }),
+    );
     expect(plan.reads).toEqual([]);
     return [plan.book.rating, plan.book.review];
   };
-  expect(both({ rating: 4, review: 'Gorgeous' }, { rating: 2, review: 'Slow' })).toEqual([
-    4,
-    'Gorgeous\n\n2 stars: Slow',
-  ]);
+  expect(
+    both({ rating: 4, review: 'Gorgeous' }, { rating: 2, review: 'Slow' }),
+  ).toEqual([4, 'Gorgeous\n\n2 stars: Slow']);
   expect(both({ rating: 4 }, { rating: 1 })).toEqual([4, '1 star']);
-  expect(both({ rating: 4 }, { rating: 4, review: 'Slow' })).toEqual([4, 'Slow']);
+  expect(both({ rating: 4 }, { rating: 4, review: 'Slow' })).toEqual([
+    4,
+    'Slow',
+  ]);
   expect(both({ review: 'Good' }, { review: 'Good' })).toEqual([null, 'Good']);
 });
 
@@ -344,6 +351,28 @@ test('Bloom: a rated finish is settled too', () => {
   // The merged book is being read again: its rating can be earned once more.
   expect(keys).toEqual([]);
   expect(
-    merge(book('a', { status: 'want' }), book('b', done)).settled.map(r => r.key),
-  ).toEqual(['read:a:1:q25', 'read:a:1:q50', 'read:a:1:q75', 'read:a:1:finish', 'rate:a:1']);
+    merge(book('a', { status: 'want' }), book('b', done)).settled.map(
+      r => r.key,
+    ),
+  ).toEqual([
+    'read:a:1:q25',
+    'read:a:1:q50',
+    'read:a:1:q75',
+    'read:a:1:finish',
+    'rate:a:1',
+  ]);
+});
+
+test('both ISBNs stay on the merged book', () => {
+  const { book: one } = planMerge(
+    book('a', { isbn: ISBN }),
+    book('b', { importKey: '9780340960196', totalPages: 604 }),
+    { sessions: [], reads: [], onLoan: new Set(), ledger: [] },
+    NOW,
+    TZ,
+  );
+  expect(one.isbn).toBe(ISBN);
+  expect(one.joined).toEqual([
+    { isbn: '9780340960196', pages: 604, joinedAt: NOW },
+  ]);
 });

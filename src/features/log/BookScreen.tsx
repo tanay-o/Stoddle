@@ -44,7 +44,8 @@ import {
 } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
 import { detailsStatus } from '../../domain/detailsState';
-import { showsCopyButton, wearsCopy } from '../../domain/bookCopy';
+import { lendersCopy, showsCopyButton, wearsCopy } from '../../domain/bookCopy';
+import { pickPage } from '../../domain/pickPage';
 import { lastRead } from '../../domain/lastRead';
 import { bookStats } from '../../domain/library';
 import {
@@ -62,7 +63,8 @@ import {
   useBookCopy,
   wearCover as putCoverOn,
 } from '../../stores/bookCopies';
-import { useBookTabs } from '../../stores/bookTabs';
+import { useBookTabs, usePick } from '../../stores/bookTabs';
+import { useProfiles } from '../../stores/profiles';
 import { useBorrowedCopy } from '../../stores/borrowed';
 import { useEditionCovers } from '../../stores/editionCovers';
 import type { FindResult } from '../../stores/editionCovers';
@@ -73,6 +75,8 @@ import { ActionSheet } from '../../ui/ActionSheet';
 import { stackedButtons } from '../../ui/alerts';
 import { BackBar } from '../../ui/BackButton';
 import { Book3D } from '../../ui/Book3D';
+import type { OpenedFrom } from '../../ui/Book3D';
+import { Button } from '../../ui/Button';
 import { BookCover } from '../../ui/BookCover';
 import { BookFlyer } from '../../ui/BookFlyer';
 import { CoverTabs } from '../../ui/CoverTabs';
@@ -81,11 +85,14 @@ import { keptParts } from '../../ui/bookPartsKept';
 import { IconButton } from '../../ui/IconButton';
 import { OwnedBadge } from '../../ui/OwnedBadge';
 import {
+  CameraIcon,
   CheckIcon,
+  GlobeIcon,
   LendIcon,
   MoveIcon,
   PencilIcon,
   PersonAddIcon,
+  PhotoIcon,
   PlusIcon,
 } from '../../ui/icons';
 import { PAGE_GEMS_SPACE } from '../NavDial';
@@ -146,6 +153,7 @@ import type { ShareChoice, ShareTarget } from './ShareWithCircleSheet';
 import { useBookActions } from './useBookActions';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
+import { imageTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<LogParams, 'Book'>;
 
@@ -313,8 +321,17 @@ export function BookScreen({ route, navigation }: Props) {
   const ownCopy = useBookCopy(id);
   /** The lender's copy, while the book is borrowed (1.2): its 3D book, and its only cover. */
   const theirs = useBorrowedCopy(id);
-  const copy = theirs?.copy ?? ownCopy;
-  const inHand = book?.owned || theirs !== null;
+  /** A Stoddle pick (1.2): a 3D book in the cover it wears, with one page. It is no one's copy. */
+  const pick = usePick(id);
+  const pickCopy = useMemo(
+    () => (pick && cover ? lendersCopy(id, cover, null) : null),
+    [pick, cover, id],
+  );
+  const pickName = useProfiles(state => state.active()?.name ?? '');
+  const copy = theirs?.copy ?? (book?.stoddle ? pickCopy : ownCopy);
+  const inHand = book?.owned || theirs !== null || pick !== null;
+  /** How the 3D book lies now, for the button that opens it. */
+  const opener = useRef<(() => OpenedFrom | null) | null>(null);
   /** Its parts, when the book shows its own copy and they are painted: it then flies in 3D. */
   const flies3D = useRef<() => BookParts | null>(() => null);
   const { copyOpen, onPages, inside } = useInsideCopy(
@@ -324,6 +341,8 @@ export function BookScreen({ route, navigation }: Props) {
     coverRef,
     theirs
       ? { title: `Inside ${theirs.label}`, pages: theirs.pages }
+      : pick
+      ? { title: 'Inside this pick', pages: [pickPage(pick)], fixed: true }
       : undefined,
   );
   const consent = useLookupConsent();
@@ -426,7 +445,7 @@ export function BookScreen({ route, navigation }: Props) {
       if (!image) return;
       await wearCover(image);
       // A cover you photographed is your own copy's (0.11.0).
-      if (source === 'camera') {
+      if (source === 'camera' && !book?.stoddle) {
         await useLibrary.getState().setOwned(id, true);
         await useBookCopies.getState().setSide(id, 'front', image);
       }
@@ -727,7 +746,8 @@ export function BookScreen({ route, navigation }: Props) {
             onPress: () =>
               actions.openMenu(
                 book,
-                shareTargets.length > 0
+                // A Stoddle pick is never shared (1.2).
+                shareTargets.length > 0 && !book.stoddle
                   ? [
                       {
                         title: 'Share with a circle…',
@@ -744,8 +764,8 @@ export function BookScreen({ route, navigation }: Props) {
             Icon: MoveIcon,
             onPress: () => actions.openMove(book),
           },
-          // Lend (2026-12-02): not while it is lent out, and never a borrowed book.
-          ...(openLoan || book.borrowed
+          // Lend (2026-12-02): not while it is lent out, and never a borrowed book or a pick.
+          ...(openLoan || book.borrowed || book.stoddle
             ? []
             : [
                 {
@@ -899,7 +919,10 @@ export function BookScreen({ route, navigation }: Props) {
     setTurnToWorn(n => n + 1);
   }
   const corner =
-    copyFront && !onCard && showsCopyButton(inHand, copy, shownCover) ? (
+    copyFront &&
+    !pick &&
+    !onCard &&
+    showsCopyButton(inHand, copy, shownCover) ? (
       <CopyButton
         image={copyFront}
         onPress={() => {
@@ -910,18 +933,19 @@ export function BookScreen({ route, navigation }: Props) {
   function openCover(image: string | undefined) {
     if (copyShown && theirs)
       navigation.navigate('LentCopy', { id, loanId: theirs.loan.id });
-    else if (copyShown) navigation.navigate('Copy', { id });
+    else if (copyShown && !pick) navigation.navigate('Copy', { id });
     else openDisplay(image).catch(() => {});
   }
   flies3D.current = () => {
-    const look = copyShown ? lookOf(book, copy) : null;
+    const look = copyShown ? lookOf(book, copy, pickName) : null;
     return look ? keptParts(look) : null;
   };
-  const openHint = !copyShown
-    ? undefined
-    : theirs
-    ? `Opens ${theirs.label}`
-    : 'Opens your copy';
+  const openHint =
+    !copyShown || pick
+      ? undefined
+      : theirs
+      ? `Opens ${theirs.label}`
+      : 'Opens your copy';
   const in3D =
     copyShown && copyFront
       ? (flat: React.ReactNode) => (
@@ -934,6 +958,8 @@ export function BookScreen({ route, navigation }: Props) {
             pages={book.totalPages}
             condition={copy?.condition ?? null}
             seed={book.id}
+            pickFor={book.stoddle ? pickName : null}
+            opener={opener}
             ready={landed}
             onCover={() => openCover(copyFront)}
             onPages={onPages}
@@ -1060,6 +1086,8 @@ export function BookScreen({ route, navigation }: Props) {
               </Text>
               {theirs ? (
                 <OwnedBadge label={theirs.label} />
+              ) : book.stoddle ? (
+                <OwnedBadge label="Stoddle pick" />
               ) : book.owned ? (
                 <OwnedBadge />
               ) : null}
@@ -1071,6 +1099,32 @@ export function BookScreen({ route, navigation }: Props) {
               />
             </View>
 
+            {book.stoddle ? (
+              <View style={styles.pickButtons}>
+                {book.status === 'want' || book.status === 'next' ? (
+                  <Button
+                    title="Start reading"
+                    onPress={() => {
+                      actions.moveTo(book, 'reading').catch(() => {});
+                    }}
+                  />
+                ) : null}
+                {copyShown && pick ? (
+                  <Button
+                    title="Open the book"
+                    variant="plain"
+                    onPress={() => {
+                      const lies = opener.current?.();
+                      if (lies) onPages(lies);
+                    }}
+                  />
+                ) : null}
+                <Text style={styles.note}>
+                  A pick from Stoddle. It doesn't count as a book you own, and
+                  it can't be lent or shared.
+                </Text>
+              </View>
+            ) : null}
             {copyShown ? (
               <Text style={styles.note}>
                 Drag to turn it. Tap the pages to open it.
@@ -1257,10 +1311,12 @@ export function BookScreen({ route, navigation }: Props) {
       <ActionSheet
         visible={fixingCover}
         title="No cover found"
+        top={imageTop(null, book.title)}
         message="Open Library has no cover for this book. You can add your own. It stays on your phone unless a circle or a friend you lend to needs it."
         actions={[
           {
             title: 'Take a photo',
+            Icon: CameraIcon,
             onPress: () => {
               afterFix.current = () => {
                 addCover('camera').catch(() => {});
@@ -1269,6 +1325,7 @@ export function BookScreen({ route, navigation }: Props) {
           },
           {
             title: 'Choose a photo',
+            Icon: PhotoIcon,
             onPress: () => {
               afterFix.current = () => {
                 addCover('library').catch(() => {});
@@ -1277,6 +1334,7 @@ export function BookScreen({ route, navigation }: Props) {
           },
           {
             title: 'Look online',
+            Icon: GlobeIcon,
             onPress: () => {
               afterFix.current = () =>
                 navigation.navigate('EditBook', { id, cover: true });
@@ -1315,6 +1373,7 @@ const useStyles = makeStyles((colors, type) => ({
   // only decode as the flight lands and pop in. At 0.01 they are drawn, unseen, under the flyer.
   hidden: { opacity: 0.01 },
   flyer: { position: 'absolute' },
+  pickButtons: { gap: spacing.sm },
   coverBox: { alignItems: 'center', paddingVertical: spacing.md },
   coverPlace: { width: CARD.width, height: CARD.height },
   /**

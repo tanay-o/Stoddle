@@ -483,7 +483,11 @@ function indexOf(library: readonly LibraryBook[]) {
   const byKey = new Map<string, LibraryBook>();
   const byTitle = new Map<string, LibraryBook[]>();
   const index = (book: LibraryBook) => {
-    for (const isbn of [book.isbn, isbnOfImport(book)])
+    for (const isbn of [
+      book.isbn,
+      isbnOfImport(book),
+      ...(book.joined ?? []).map(copy => copy.isbn),
+    ])
       if (isbn && !byIsbn.has(isbn)) byIsbn.set(isbn, book);
     for (const key of [book.importKey, titleKeyOf(book.title, book.author)])
       if (usableKey(key) && !byKey.has(key)) byKey.set(key, book);

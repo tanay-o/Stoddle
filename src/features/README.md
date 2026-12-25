@@ -21,7 +21,7 @@ Top-level files: `MainTabs.tsx` and `NavDial.tsx` (the nav dial in place of a ta
 `tabBadges.ts` and `useTabBadges.ts` (the dial's numbers and dots: each notification counts once, on the tab where it opens, and moves to the gem that holds it), `dialPageGems.tsx` (a screen's own gems round the dial),
 `lookupConsent.ts` (asking before an Open Library lookup), `navigationRef.ts` (`goTo` across tabs, and `nested`: every jump into a tab uses one of them, or
 the tab's first page is left out and there is no way back),
-`PersonAvatar.tsx`, `ShareCardView.tsx`, `Celebrations.tsx`, `useBloomSignal.ts` with `BloomBurst.tsx` and `DialBloomFace.tsx` (Bloom earned,
+`PersonAvatar.tsx`, `MyCover.tsx` (the cover of a book on your shelf, with its tabs and notes: use it wherever such a book is shown), `menuTop.tsx` (the picture and line at the top of every menu), `ShareCardView.tsx`, `Celebrations.tsx`, `useBloomSignal.ts` with `BloomBurst.tsx` and `DialBloomFace.tsx` (Bloom earned,
 shown on the dial), `SyncLine.tsx` (the sync line, `NearbyFix` and why nobody nearby can be seen), `nearbyGate.ts` (`ensureNearby` before anything that
 needs phones nearby: the one dialog for Bluetooth off, access off and sync down), `meshErrorText.ts`.
 

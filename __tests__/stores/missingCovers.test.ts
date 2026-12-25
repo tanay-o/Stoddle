@@ -15,6 +15,8 @@ import {
   sweepCovers,
   useLibrary,
 } from '../../src/stores/library';
+import { useIdentity } from '../../src/stores/identity';
+import { useOnboardingDraft } from '../../src/stores/onboardingDraft';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 
@@ -53,6 +55,8 @@ function lookup(answer: (title: string) => Promise<string | null>) {
 const library = () => useLibrary.getState();
 
 beforeEach(async () => {
+  // A phone that is set up: during setup covers wait (below).
+  useIdentity.setState({ phase: 'ready' });
   useAppearance.setState({ internet: 'ask' });
   clearCoverTries();
   db = await migratedMemoryDb();
@@ -235,7 +239,7 @@ describe('sweepCovers (2026-12-15)', () => {
       coverFor: async () => null,
     } as unknown as BookLookup);
     useAppearance.setState({ internet: 'never' });
-    await library().addPicks(['Horror']);
+    await library().addPicks(['Horror'], 'spread');
     useAppearance.setState({ internet: 'always' });
     expect(library().picksWithoutCover().length).toBeGreaterThan(0);
     await sweepCovers();
@@ -286,7 +290,7 @@ describe('sweepCovers (2026-12-15)', () => {
 });
 
 test('picks are in the one cover run with every other book (2026-12-16)', async () => {
-  await library().addPicks(['Horror']);
+  await library().addPicks(['Horror'], 'spread');
   expect(
     library()
       .booksWithoutCover()
@@ -472,7 +476,7 @@ describe('Settings → Covers (2026-12-05)', () => {
         return `data:image/jpeg;base64,${book.title}`;
       },
     } as unknown as BookLookup);
-    const { added } = await library().addPicks(['Horror']);
+    const { added } = await library().addPicks(['Horror'], 'spread');
     expect(added).toBeGreaterThan(0);
     const result = await library().retryMissingCovers();
     expect(cover).toHaveBeenCalled();
@@ -593,6 +597,49 @@ describe('coming back online, with Always Allow', () => {
     listener({ isConnected: true, type: 'wifi' });
     await flush();
     expect(asked).toEqual([]);
+    stop();
+  });
+});
+
+describe('while the phone is being set up', () => {
+  const idle = useIdentity.getState();
+  const flush = () => new Promise<void>(r => setImmediate(r));
+  const online = (answer: () => Promise<string | null>) => {
+    asked = [];
+    setBookLookup({
+      online: async () => true,
+      coverFor: async (book: { title: string }) => {
+        asked.push(book.title);
+        return answer();
+      },
+    } as unknown as BookLookup);
+  };
+  afterEach(() => {
+    useIdentity.setState(idle, true);
+    useOnboardingDraft.getState().reset();
+  });
+
+  test('nothing is looked up before the Internet page is answered', async () => {
+    online(async () => null);
+    useIdentity.setState({ phase: 'onboarding' });
+    await library().refresh();
+    await sweepCovers();
+    expect(asked).toEqual([]);
+    useOnboardingDraft.getState().answerInternet();
+    await sweepCovers();
+    expect(asked.length).toBeGreaterThan(0);
+  });
+
+  test('a launch waits until it knows whether the phone is set up', async () => {
+    online(async () => null);
+    useIdentity.setState({ phase: 'loading' });
+    await library().refresh();
+    const stop = attachMissingCovers();
+    for (let i = 0; i < 5; i++) await flush();
+    expect(asked).toEqual([]);
+    useIdentity.setState({ phase: 'ready' });
+    for (let i = 0; i < 5; i++) await flush();
+    expect(asked.length).toBeGreaterThan(0);
     stop();
   });
 });

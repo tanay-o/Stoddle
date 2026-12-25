@@ -9,10 +9,10 @@ import { bindingForTitle } from '../../domain/bindings';
 import { matchLibraryBook } from '../../domain/circleBooks';
 import type { LibraryBook } from '../../domain/library';
 import { useLibrary } from '../../stores/library';
-import { BookCover } from '../../ui/BookCover';
 import { Group, Row } from '../../ui/Group';
 import { insets } from '../../ui/theme';
 import { useConfirm } from '../../ui/useConfirm';
+import { MyCover } from '../MyCover';
 
 export function ShelfBookGroup({
   bookId,
@@ -26,7 +26,7 @@ export function ShelfBookGroup({
 }) {
   const book = useLibrary(s => s.books.find(b => b.id === bookId));
   const cover = useLibrary(s => (bookId ? s.covers[bookId] : undefined));
-  const empty = useLibrary(s => s.books.length === 0);
+  const empty = useLibrary(s => s.books.every(b => b.stoddle));
   if (!book)
     return empty ? null : (
       <Group footer="Or type the book in below.">
@@ -51,7 +51,8 @@ export function ShelfBookGroup({
         serif
         subtitle={book.author}
         left={
-          <BookCover
+          <MyCover
+            bookId={book.id}
             binding={book.binding ?? bindingForTitle(book.title)}
             image={cover}
           />

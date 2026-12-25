@@ -11,6 +11,7 @@ import { MeNavigator } from './me/MeNavigator';
 import { MessagesNavigator } from './messages/MessagesNavigator';
 import { CrashAsk } from './CrashAsk';
 import { GoalsHost } from './goals/GoalsHost';
+import { InvitationHost } from './onboarding/InvitationHost';
 import { useDialYear } from './goals/useDialYear';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
@@ -30,7 +31,10 @@ import {
   useIntroWait,
 } from './walkthrough/useWalkthroughVisit';
 import { useAppearance } from '../stores/appearance';
+import { useLoadTabs } from '../stores/bookTabs';
 import { useIdentity } from '../stores/identity';
+import { useEnding } from '../stores/ending';
+import { useImporting } from '../stores/importing';
 import { useLaunchHandoff } from '../ui/LaunchReveal';
 import { GEMS, newlyEarned } from '../domain/gems';
 import type { GemId } from '../domain/gems';
@@ -50,10 +54,16 @@ export function MainTabs() {
   const badges = useTabBadges();
   // The dial shows itself off once, right after onboarding, unless turned off on Me. Other
   // launches stay still but for Log's cover settling onto its shelf.
-  const { revealed } = useLaunchHandoff();
+  const launched = useLaunchHandoff().revealed;
+  // The end of setup plays over the app the same way (1.2).
+  const ended = useEnding(state => state.stage === 'off');
+  const revealed = launched && ended;
   const dialIntro = useAppearance(state => state.dialIntro);
   const onboarded = useIdentity(state => state.onboardedThisLaunch);
-  const intro = revealed && dialIntro && onboarded;
+  // The Importing page covers the dial: its intro and the walkthroughs wait until it closes (1.2).
+  const inFront = useImporting(state => !state.open);
+  const shown = revealed && inFront;
+  const intro = shown && dialIntro && onboarded;
   // How many times each tab's icon has played. Choosing a tab, or tapping it again, plays it.
   const [plays, setPlays] = useState<Partial<Record<string, number>>>({});
   const firstFocus = useRef(true);
@@ -66,6 +76,8 @@ export function MainTabs() {
   const year = useDialYear();
   const opening = useStartTab();
   useWalkthroughMilestones();
+  // Covers wear their tabs on every page, whichever opens first.
+  useLoadTabs();
 
   // The dial shows your gems, in your order; gems earned since the last launch arrive last.
   const dialGems = useDialGems();
@@ -73,7 +85,7 @@ export function MainTabs() {
   const earned = useGems(state => state.earned);
   const markSeen = useGems(state => state.markSeen);
   // Walkthroughs wait for the launch reveal and the dial's intro: the basics follows it.
-  const { wait: walkthroughWait, introShown } = useIntroWait(revealed, intro);
+  const { wait: walkthroughWait, introShown } = useIntroWait(shown, intro);
   const onIntroShown = useCallback(() => {
     markSeen();
     introShown();
@@ -111,6 +123,8 @@ export function MainTabs() {
         <PhotographBookHost />
         {/* Over the dial, which it opens from: the goals questions have none (1.2). */}
         <GoalsHost wait={walkthroughWait} />
+        {/* The new setup, offered once to a phone that is set up already (1.2). */}
+        <InvitationHost wait={walkthroughWait} />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>

@@ -5,6 +5,7 @@
  */
 import { AppState } from 'react-native';
 import { ulid } from 'ulid';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 
 import { listCircleIds } from '../data/circles';
@@ -64,7 +65,16 @@ import {
   planImport,
 } from '../domain/importCsv';
 import type { ImportContext, ImportedBook } from '../domain/importCsv';
-import { choosePicks, pickKey, planPicks, spreadPicks } from '../domain/picks';
+import { editionToJoin, joinCopies, joinsSomething } from '../domain/joined';
+import {
+  awaitsCover,
+  choosePicks,
+  pickKey,
+  placePicks,
+  planPicks,
+} from '../domain/picks';
+import type { PickPlace } from '../domain/picks';
+import { QUOTED_PICKS } from '../domain/quotedPicks';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { coverOrder, coverPaused, shownOnShelf } from '../domain/coverStatus';
 import type { CoverOutcome } from '../domain/coverStatus';
@@ -109,6 +119,7 @@ import type { BloomAction } from '../domain/bloom';
 import type { Session } from '../domain/types';
 import { readOwnCircleLog, updateOwnCircleLog } from './circleLog';
 import { meshReady, useIdentity } from './identity';
+import { useOnboardingDraft } from './onboardingDraft';
 import { services } from './services';
 import { deviceTimeZone } from './stats';
 import { celebrate } from './celebrate';
@@ -234,13 +245,20 @@ interface LibraryState {
   importBooks(
     books: ImportedBook[],
   ): Promise<{ added: number; already: number; filled: number }>;
+  /** Joins other editions into books on the shelf (1.2): each keeps the ISBN and page count. */
+  joinEditions(
+    editions: { bookId: string; isbn: string | null; pages: number }[],
+  ): Promise<void>;
   /**
    * Adds the Stoddle picks for `genres` (the active profile's, 2026-12-16; none means every genre)
    * that aren't here yet, each on its own shelf (2026-12-03), with any cover already downloaded.
    * They pay no Bloom and no stat counts them: they are examples. `missingCovers` is how many
    * still have no cover: the cover run fetches them.
    */
-  addPicks(genres: readonly string[]): Promise<{
+  addPicks(
+    genres: readonly string[],
+    place: PickPlace,
+  ): Promise<{
     added: number;
     already: number;
     missingCovers: number;
@@ -512,6 +530,7 @@ export function onCoverSweep(fn: () => void): () => void {
  * `COVER_RETRY_DELAYS_MS` says. Circle covers go after it.
  */
 export async function sweepCovers(): Promise<void> {
+  if (coversHeld()) return;
   if (!coversAllowed(useAppearance.getState().internet)) return;
   if (
     !(await bookLookup()
@@ -523,6 +542,17 @@ export async function sweepCovers(): Promise<void> {
   if (unreachableLeft() || importDetails.size > 0) scheduleCoverRetry();
   else stopCoverRetries();
   for (const fn of afterSweep) fn();
+}
+
+/**
+ * Books restored or imported during setup wait for its Internet page: nothing is looked up before
+ * the reader has said whether Stoddle may (2026-12-26).
+ */
+export function coversHeld(): boolean {
+  return (
+    useIdentity.getState().phase === 'onboarding' &&
+    !useOnboardingDraft.getState().internetAnswered
+  );
 }
 
 /** The import fill under way, if any: the cover run waits for it, then goes on. */
@@ -600,8 +630,10 @@ function bindingsLeft(): number {
 
 /** A pick's own Open Library cover id, if it is one. */
 function pickCoverId(book: LibraryBook): number | undefined {
-  if (!book.pick || !book.importKey) return undefined;
-  return PICKS_CATALOG.find(pick => pickKey(pick) === book.importKey)?.coverId;
+  if (!(book.pick || book.stoddle) || !book.importKey) return undefined;
+  const same = (pick: { title: string; author: string }) =>
+    pickKey(pick) === book.importKey;
+  return (QUOTED_PICKS.find(same) ?? PICKS_CATALOG.find(same))?.coverId;
 }
 
 /**
@@ -1007,6 +1039,19 @@ function pickSelected(
   return books.find(b => b.status === 'reading')?.id ?? books[0]?.id ?? null;
 }
 
+/** The books on Shelf and in lists: all but the picks whose covers aren't here yet (1.2). */
+export function useShownBooks(): LibraryBook[] {
+  const books = useLibrary(state => state.books);
+  const covers = useLibrary(state => state.covers);
+  return useMemo(
+    () =>
+      books.some(book => awaitsCover(book, covers))
+        ? books.filter(book => !awaitsCover(book, covers))
+        : books,
+    [books, covers],
+  );
+}
+
 function saveSelected(id: string | null): void {
   db()
     .then(d => kvSet(d, KV_LIBRARY_SELECTED, id ?? ''))
@@ -1147,6 +1192,8 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   },
 
   async setOwned(id, owned) {
+    // A Stoddle pick stays one: it is never owned (1.2).
+    if (get().books.some(b => b.id === id && b.stoddle)) return;
     await setOwnedRow(await db(), id, owned);
     set(state => ({
       books: state.books.map(b => (b.id === id ? { ...b, owned } : b)),
@@ -1294,6 +1341,8 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (!book) return { ok: true };
     const result = moveBook(book, to, Date.now(), pageOf(book));
     if (!result.ok) return result;
+    // Moved to Want to read, a pick leaves the picks' own shelf (1.2).
+    if (book.stoddle) result.book = { ...result.book, stoddle: 'spread' };
     await saveMove(result);
     // A re-read starts at page 0, in the book's circles too (1.1).
     if (result.book.pageSetAt !== book.pageSetAt) await syncBook(id);
@@ -1342,7 +1391,9 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   },
 
   async importBooks(imported) {
-    const plan = planImport(get().books, imported, importContext(get()));
+    // A Stoddle pick is never the reader's own copy, so theirs comes in beside it (1.2).
+    const own = get().books.filter(book => !book.stoddle);
+    const plan = planImport(own, imported, importContext(get()));
     const made = plan.add.map(book =>
       libraryBookFromImport(book, ulid(Date.now(), Math.random)),
     );
@@ -1367,11 +1418,32 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     };
   },
 
-  async addPicks(genres) {
-    const picks = spreadPicks(choosePicks(genres, PICKS_CATALOG));
-    const plan = planPicks(get().books, picks, Date.now(), () =>
-      ulid(Date.now(), Math.random),
+  async joinEditions(editions) {
+    const database = await db();
+    const books = new Map(
+      (await listBooks(database)).map(book => [book.id, book]),
     );
+    const now = Date.now();
+    for (const edition of editions) {
+      const book = books.get(edition.bookId);
+      if (!book || !joinsSomething(book, edition)) continue;
+      const one = {
+        ...book,
+        ...joinCopies(book, editionToJoin(book, edition), now),
+      };
+      await updateBook(database, one);
+      books.set(one.id, one);
+    }
+    if (editions.length > 0) await get().refresh();
+  },
+
+  async addPicks(genres, place) {
+    const picks = placePicks(choosePicks(genres), place);
+    const now = Date.now();
+    // Each id is later than the one before, so a shelf keeps the order they were chosen in.
+    let made = 0;
+    const newId = () => ulid(now + made++, Math.random);
+    const plan = planPicks(get().books, picks, now, newId, place);
     const database = await db();
     const added = new Set(
       await insertImported(
@@ -1794,19 +1866,35 @@ export function attachMissingCovers(): () => void {
   });
   // At every launch too (2026-12-15), not only when the app comes back to the front: once the
   // library has loaded, so it knows which books are on their binding.
+  // And once it is known whether this phone is still being set up: until then it may not ask.
   let stopLoaded: (() => void) | null = null;
-  if (useLibrary.getState().loaded) fetchIfAllowed();
-  else
-    stopLoaded = useLibrary.subscribe(state => {
-      if (!state.loaded) return;
-      stopLoaded?.();
-      stopLoaded = null;
-      fetchIfAllowed();
-    });
+  const begin = () => {
+    if (
+      !useLibrary.getState().loaded ||
+      useIdentity.getState().phase === 'loading'
+    )
+      return false;
+    stopLoaded?.();
+    stopLoaded = null;
+    fetchIfAllowed();
+    return true;
+  };
+  if (!begin()) {
+    const stopLibrary = useLibrary.subscribe(begin);
+    const stopIdentity = useIdentity.subscribe(begin);
+    stopLoaded = () => {
+      stopLibrary();
+      stopIdentity();
+    };
+  }
+  const stopAnswer = useOnboardingDraft.subscribe((state, previous) => {
+    if (state.internetAnswered && !previous.internetAnswered) fetchIfAllowed();
+  });
   return () => {
     stopConnection();
     appState.remove();
     stopLoaded?.();
+    stopAnswer();
     stopCoverRetries();
   };
 }

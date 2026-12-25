@@ -94,10 +94,12 @@ export function useFindOnline() {
   };
 }
 
-/** "Dune · Frank Herbert · 604 pages": a result as the pick list shows it. */
-export function resultLine(found: FoundBook): string {
-  return [
-    found.title,
+/** A result as a menu shows it: its title, and what tells it from the others under it. */
+export function resultRow(found: FoundBook): {
+  title: string;
+  detail?: string;
+} {
+  const detail = [
     found.author,
     found.totalPages ? `${found.totalPages} pages` : null,
     // Found by the title alone (0.11.0): the author may not be the one asked for.
@@ -105,4 +107,5 @@ export function resultLine(found: FoundBook): string {
   ]
     .filter(Boolean)
     .join(' · ');
+  return { title: found.title, ...(detail !== '' && { detail }) };
 }

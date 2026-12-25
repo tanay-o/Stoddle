@@ -3,6 +3,7 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import App from '../src/App';
+import { setBookLookup } from '../src/data/bookLookup';
 import { useAppearance } from '../src/stores/appearance';
 import { useIdentity } from '../src/stores/identity';
 
@@ -51,73 +52,44 @@ beforeEach(() => useIdentity.setState(initial, true));
 test('a new phone walks through onboarding to Log, its first tab', async () => {
   await render(<App />);
 
+  setBookLookup({ online: async () => false } as never);
   expect(
-    await screen.findByText(
-      'No account, no email. Your reading stays on your phone until you share it.',
-    ),
+    await screen.findByText('Read near the people you read with.'),
   ).toBeTruthy();
   await fireEvent.press(screen.getByText('Get started'));
+  const last = (text: string) => screen.getAllByText(text).pop()!;
+  const press = (text: string) =>
+    act(async () => {
+      await fireEvent.press(last(text));
+    });
 
   await fireEvent.changeText(await screen.findByLabelText('Your name'), 'Ada');
-  const last = (text: string) => screen.getAllByText(text).pop()!;
-  await act(async () => {
-    await fireEvent.press(last('Continue'));
-  });
-  // Look, Theme, Read style and Interests can each be skipped; Genres needs two (2026-12-16).
-  for (const step of [
-    'Pick a look.',
-    'Pick a theme.',
-    'What do you read?',
-    'How do you read?',
-    'Beyond books?',
-  ]) {
-    expect(await screen.findByText(step)).toBeTruthy();
-    if (step === 'What do you read?') {
-      expect(screen.queryByText('Skip')).toBeNull();
-      await act(async () => {
-        await fireEvent.press(screen.getByLabelText('Fantasy'));
-      });
-      await act(async () => {
-        await fireEvent.press(screen.getByLabelText('Horror'));
-      });
-      await act(async () => {
-        await fireEvent.press(last('Continue'));
-      });
-      continue;
-    }
-    await act(async () => {
-      await fireEvent.press(last('Skip'));
-    });
-  }
-  // The goals (1.2): one set, the rest skipped.
+  await press('Next');
+  await screen.findByText('Pick a look.');
+  await press('Next');
+  await screen.findByText('What do you read?');
+  await press('Fantasy');
+  await press('Horror');
+  await press('Next');
+  // The goals: one set, the rest skipped; the last answer goes straight on.
   await screen.findByText(/^How many books in/);
-  await act(async () => {
-    await fireEvent.press(last('Next'));
-  });
-  for (let i = 0; i < 3; i++)
-    await act(async () => {
-      await fireEvent.press(last('Skip this one'));
-    });
-  await act(async () => {
-    await fireEvent.press(screen.getByLabelText('Done'));
-  });
-  expect(await screen.findByText('Who sees what.')).toBeTruthy();
-  await act(async () => {
-    await fireEvent.press(last('Continue'));
-  });
+  await press('Next');
+  for (let i = 0; i < 3; i++) await press('Skip this one');
   await screen.findByText('May Stoddle look books up online?');
-  await act(async () => {
-    await fireEvent.press(last('Continue'));
-  });
-  await screen.findByText('Your phone will ask for access');
-  await act(async () => {
-    await fireEvent.press(last('Continue'));
-  });
-  expect(await screen.findByText("You're in.")).toBeTruthy();
+  await press('Next');
+  await screen.findByText('This is what others see.');
+  await press('Next');
+  // No camera here, and no book: neither holds the reader up.
+  await screen.findByText("Pick up the book you're reading.");
+  await press('No book here');
+  // Offline: no picks, no waiting.
+  expect(
+    await screen.findByText("You're in.", {}, { timeout: 5000 }),
+  ).toBeTruthy();
 
   // The dial stands in for a tab bar: it opens on Log and offers the four gems a new phone has,
   // then Log's own gems.
-  const dial = await screen.findByLabelText('Pages', {}, { timeout: 5000 });
+  const dial = await screen.findByLabelText('Pages', {}, { timeout: 9000 });
   // The Bloom earned so far may already be waiting on Shelf.
   expect(dial.props.accessibilityValue.text).toMatch(/^Shelf/);
   // From late December to January it also offers the goals, which Goals.test.tsx checks.
@@ -136,7 +108,7 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
     'Add a book',
   ]);
   expect(await screen.findByText('Nothing on your shelf yet')).toBeTruthy();
-});
+}, 20_000);
 
 test('the tabs wait for the saved settings, so the app opens on the tab you chose', async () => {
   // Your name has loaded; the saved settings have not yet.

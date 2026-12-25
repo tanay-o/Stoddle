@@ -753,7 +753,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Fable and Apple Books aren't listed**, where F14 said to show them with a note. No export was found in either's help pages, and the user chose to leave them out. Their entries are commented out in `src/features/log/importSources.ts`, ready for the day one exists.
 - **Readwise, LibraryThing, Libby and Kindle** wait for real export files (Part 2).
 - **The steps on other services' pages** were checked on 2026-12-20 against Goodreads' help and several guides. Both export pages need a sign-in, so they still need following on a phone, signed in, before a release.
-- **A pasted book has a shelf of its own**, not one for the whole list. Its match is taken only when the title, and the author if typed, agree; otherwise it stays as typed. Open Library's search results carry no work ID here, so a pasted book gets one at its first details lookup, like any other.
+- **A pasted book has a shelf of its own**, not one for the whole list. Its match is taken only when the title, and the author if typed, agree; otherwise it stays as typed (since 1.2 the reader ticks or crosses each one). Open Library's search results carry no work ID here, so a pasted book gets one at its first details lookup, like any other.
 - **A comma in a pasted line belongs to the title** ("Eats, Shoots & Leaves"). Only when that finds nothing is it tried as "Title, Author".
 - **One download run.** Importing uses the same cover run as everything else, in two parts: the books Shelf shows, then the rest. Details the reader agreed to are kept in `kv` (`import.details`) until each has been asked about.
 - **A book with no cover on Open Library counts as tried**, so it never holds the page up. When nothing comes for 20 seconds, or the phone is offline, the reader can open the app anyway.
@@ -927,3 +927,33 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.
 - **A finished book with no date counts its author as from before,** so an import never fills the new authors goal by itself.
 - `reading.goal` still holds the books goal, so a 1.1 phone keeps it. The other three are JSON in `reading.goals`, and `reading.goals_handled` holds the year last asked for. No migration.
+
+### Menus in one style, and joined copies (user-approved pictures 2026-12-26)
+
+- **Every pop-up menu looks like the book's Edit menu.** Questions, typing boxes and larger sheets are as they were.
+- **Condition has five stages on a bar.** `mint` (New) and `worn` (A little worn) are new. The stored words `new`, `good` and `read` keep meaning Like new, Good and Well read, so no copy changed. A phone on an earlier test build shows a lent copy in one of the two new stages as not set.
+- **Joining keeps both ISBNs.** A merge used to drop the second one. Now each joined copy's ISBN, page count and day are kept in `books.joined` (migration 042, JSON), in exports, and count when books are matched by ISBN. Copies merged before this can't be listed: nothing was kept of them.
+- **Join in Choose another match** is only offered when it would tell your copy something new, and never for a friend's copy. Open Library's matches come without an ISBN, so the ISBN joined is the one in the pasted line; without one, only the page count is.
+- **No small covers beside matches.** They would have been extra downloads.
+
+### Richer Stoddle picks (user-approved pictures 2026-12-26)
+
+- **Fewer books, each with a checked line.** Add Stoddle picks used to add up to 50 books from a catalog of 192. Now it adds 14 to 27, only from books out of copyright whose line is word for word in their Project Gutenberg text. There are 24 so far. The old catalog stays only to find the covers of picks added before.
+- **Genres still choose, truthfully.** The menu names only genres that have a book among them. Fewer than 14 are filled up from other genres, and it says so.
+- **A pick stays Stoddle's.** `books.stoddle` (migration 043) is kept for good; `books.pick` still means untouched. The spec had a touched pick become the reader's book. It still counts in stats and exports from then on, but it is never owned, lent or shared, and importing or scanning the same book adds the reader's own beside it. Its pages can't be scanned.
+- **Nothing shows before its cover.** The Importing page waits for every pick's cover. One whose cover doesn't come stays off Shelf and is tried again. With Internet lookups on Never, none are offered in setup, and the menu says why.
+- **Two places, for the beta.** On their own shelf comes first; Across your shelves is what picks did before.
+- **The page is not the reader's.** Its line and what is stuck on it come from `domain/pickPage.ts` and are never saved, exported or counted. They are scattered at random, the same way for a title every time. No page can be added to a pick.
+- **New picks by themselves with app updates** are for a later version.
+
+### The new setup (user-approved plan and pictures 2026-12-26)
+
+- **Fewer questions.** Theme, read style, languages, interests and Who sees what left setup. They stay in Settings and Edit profile. Taking setup again keeps what a profile has in them.
+- **The last page waits for covers, not for a set time.** The plan had 5 to 12 seconds. The user chose the Importing page, until each cover Shelf shows without See all has been looked for. Picks further down aren't waited for: this replaces "waits for every pick's cover" above.
+- **Books found in a file are shown as numbers only.** The picture had three covers, but none is downloaded before the Internet page.
+- **Two quarter circles were tried** for the waiting covers and turned down: two straight rows, with smaller books.
+- **One camera at a time.** The barcode camera is unmounted before the page that photographs a book opens, and the 3D book is off the screen by then. Both phones had crashed there before.
+- **Visible nearby** starts on only for a phone being set up. Taken again, setup shows the reader's own choice.
+- **The tips are as they were.** Their words wait for the separate work that explains the dial.
+- **Paste a list looks books up as they are entered** (user's decision 2026-12-26). It used to send nothing before Find books. Now each title goes when the reader goes to the next line, after the same question, asked once a list. The first idea, a page of titles and then a page of authors, was turned down: ticking or crossing comes first and typing last.
+- **A list left halfway is kept** until it is added, Stoddle closes, or Reset this phone.

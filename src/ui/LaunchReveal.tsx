@@ -33,12 +33,12 @@ export const LAUNCH_LOGO_SIZE = 160;
 const MIN_SHOW_MS = 300;
 const FADE_MS = duration.quick;
 /** The zoom: the logo grows toward the reader while the three readers turn, revealing the app. */
-const ZOOM_MS = 600;
-const ZOOM_SCALE = 12;
+export const ZOOM_MS = 600;
+export const ZOOM_SCALE = 12;
 /** How far into the zoom the layer starts to fade; the colours have blended by then. */
-const FADE_FROM = 0.6;
+export const FADE_FROM = 0.6;
 /** The readers dance a third of a turn clockwise as they zoom, each into the next one's place. */
-const SPIN_DEGREES = 120;
+export const SPIN_DEGREES = 120;
 /**
  * Android 12+ draws its own splash with the logo at 72dp (the most its icon mask allows), so the
  * reveal starts at that size there and grows from it. iOS and older Android show it at 160.

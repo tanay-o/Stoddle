@@ -7,13 +7,13 @@ import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { TextInput } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { pileOf } from '../../domain/library';
+import { picksShelf, pileOf } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
-import { useLibrary } from '../../stores/library';
+import { useLibrary, useShownBooks } from '../../stores/library';
 import { useLists } from '../../stores/lists';
 import { PageScroll } from '../../ui/PageScroll';
 import { ActionSheet } from '../../ui/ActionSheet';
-import { MoreIcon } from '../../ui/icons';
+import { MoreIcon, PencilIcon, TrashIcon } from '../../ui/icons';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
 import { TextPrompt } from '../../ui/TextPrompt';
 import { Group } from '../../ui/Group';
@@ -22,6 +22,7 @@ import type { LogParams } from './LogNavigator';
 import { PileRow } from './piles';
 import { useDialInset } from '../../ui/dialInset';
 import { useConfirm } from '../../ui/useConfirm';
+import { fanTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<LogParams, 'Pile'>;
 
@@ -38,8 +39,9 @@ export function PileScreen({ route, navigation }: Props) {
   const colors = useColors();
   const params = route.params;
   const status = 'status' in params ? params.status : null;
+  const picks = 'picks' in params;
   const listId = 'listId' in params ? params.listId : null;
-  const books = useLibrary(state => state.books);
+  const books = useShownBooks();
   const covers = useLibrary(state => state.covers);
   const list = useLists(state => state.lists.find(l => l.id === listId));
   const members = useLists(state => (listId ? state.members[listId] : null));
@@ -48,9 +50,10 @@ export function PileScreen({ route, navigation }: Props) {
   const [renaming, setRenaming] = useState(false);
   const pile = useMemo(() => {
     if (status) return pileOf(books, status);
+    if (picks) return picksShelf(books);
     const byId = new Map(books.map(b => [b.id, b]));
     return (members ?? []).flatMap(id => byId.get(id) ?? []);
-  }, [books, status, members]);
+  }, [books, status, picks, members]);
 
   // A list's name as the title once renamed; its menu is the screen's gem (0.12.0).
   useLayoutEffect(() => {
@@ -118,13 +121,20 @@ export function PileScreen({ route, navigation }: Props) {
           <ActionSheet
             visible={menu}
             title={list.name}
+            top={fanTop(
+              pile,
+              pile.length === 1 ? '1 book' : `${pile.length} books`,
+            )}
             actions={[
               {
                 title: 'Rename list',
+                Icon: PencilIcon,
                 onPress: () => setTimeout(() => setRenaming(true), 350),
               },
               {
                 title: 'Delete list',
+                Icon: TrashIcon,
+                startsGroup: true,
                 destructive: true,
                 onPress: () =>
                   setTimeout(

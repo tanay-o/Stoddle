@@ -775,6 +775,12 @@ export const circleStrip = {
   overlap: Math.round(coverSizes.title.height / 4) + spacing.xs,
 };
 
+/** What is slid along a `StageBar`: white in every theme, as a switch's thumb is. */
+export const stageThumb = {
+  backgroundColor: '#FFFFFF',
+  boxShadow: '0 1px 3px #00000044, 0 3px 8px #00000033',
+};
+
 export const sizes = {
   /** The smallest comfortable tap target, in points. */
   minTap: 44,
@@ -808,6 +814,10 @@ export const sizes = {
   /** Beside a choice in a book's Edit menu, and the least room for its title over them (1.2). */
   menuIcon: 21,
   menuTop: 56,
+  /** Someone's picture, or a circle's, rising out of a menu as a cover does. */
+  menuPerson: 96,
+  /** A circle's picture beside its name in a menu. */
+  menuCircle: 28,
   /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */
   headingIcon: 14,
   headingIconSmall: 12,

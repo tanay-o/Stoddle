@@ -47,6 +47,7 @@ import {
   clampScroll,
   settleIndex,
   coverPose,
+  flyingOffset,
   scrollFor,
   shelfFocus,
   startIndex,
@@ -73,6 +74,7 @@ import {
   useColors,
 } from '../../ui/theme';
 import { setShelfSlot } from './shelfSlots';
+import { useFlyIn } from './useFlyIn';
 
 const GAP = 18;
 /** The light a book you own gives off goes well past it, so it has no edge. */
@@ -191,6 +193,14 @@ export function BookShelf<B extends ShelfBook>({
   const growRoom = grow ? Math.ceil((box.height * grow.grow) / 2) : 0;
   const glowScale = grow ? 1 + grow.grow : 1;
   const count = books.length + (end ? 1 : 0);
+  /** At the end of setup the books come in from both sides (1.2). */
+  const out = useFlyIn();
+  const fly: Fly = {
+    out,
+    far: (width / 2 + box.width) / STEP + 0.5,
+    // The middle book of one shelf from the right, of the next from the left.
+    from: books.length % 2 === 0 ? -1 : 1,
+  };
   const chosenIndex = books.findIndex(b => b.id === selectedId);
   const firstIndex = chosenIndex >= 0 ? chosenIndex : startIndex(books.length);
   const scrollX = useSharedValue(scrollFor(firstIndex, STEP));
@@ -433,7 +443,7 @@ export function BookShelf<B extends ShelfBook>({
   }));
 
   const captionStyle = useAnimatedStyle(() => ({
-    opacity: present.value,
+    opacity: present.value * (1 - out.value),
     transform: [{ translateY: (1 - present.value) * 4 }],
   }));
 
@@ -486,6 +496,7 @@ export function BookShelf<B extends ShelfBook>({
                 popIndex={popIndex}
                 flat={reduceMotion}
                 focus={grow}
+                fly={fly}
               >
                 <Pressable
                   accessibilityRole="tab"
@@ -565,6 +576,7 @@ export function BookShelf<B extends ShelfBook>({
               popIndex={popIndex}
               flat={reduceMotion}
               focus={grow}
+              fly={fly}
             >
               <Pressable
                 accessibilityRole="button"
@@ -621,6 +633,12 @@ export function BookShelf<B extends ShelfBook>({
   );
 }
 
+interface Fly {
+  out: SharedValue<number>;
+  far: number;
+  from: 1 | -1;
+}
+
 /** One place on the shelf, posed on the curve by how far it is from the middle. */
 function Slot({
   index,
@@ -629,6 +647,7 @@ function Slot({
   popIndex,
   flat,
   focus,
+  fly,
   step,
   width,
   children,
@@ -642,19 +661,25 @@ function Slot({
   flat: boolean;
   /** Reading now: the middle cover grows and its neighbours stand back. */
   focus?: ShelfFocus;
+  fly: Fly;
   children: React.ReactNode;
 }) {
+  const { out, far, from } = fly;
   const pose = useAnimatedStyle(() => {
-    const p = coverPose(
-      (index * step - scrollX.value) / step,
-      shelfCurve,
-      flat,
-      focus,
-    );
+    const offset = (index * step - scrollX.value) / step;
+    const at = flyingOffset(offset, out.value, far, from);
+    const p = coverPose(at, shelfCurve, flat, focus);
     const grow = popIndex.value === index ? pop.value : 1;
     return {
       transform: [
-        { translateX: p.translateX },
+        { translateX: p.translateX + (at - offset) * step },
+        // Turned toward the middle on the way in, facing the reader as they land.
+        ...(out.value > 0
+          ? [
+              { perspective: 900 },
+              { rotateY: `${Math.sign(at) * out.value * 70}deg` },
+            ]
+          : []),
         { translateY: p.translateY },
         { rotate: `${p.rotateDeg}deg` },
         { scale: p.scale * grow },

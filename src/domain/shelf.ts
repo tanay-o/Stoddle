@@ -68,6 +68,24 @@ export function coverPose(
   };
 }
 
+/**
+ * Where a cover is while a shelf's books come in, `out` from 1 to 0: books left of the middle come
+ * from the left and the others from the right, along the shelf's own curve. The middle one comes from
+ * `from`'s side. In cover-widths from the middle, like `offset`; `far` is how many it takes to be out
+ * of sight.
+ */
+export function flyingOffset(
+  offset: number,
+  out: number,
+  far: number,
+  from: 1 | -1,
+): number {
+  'worklet';
+  if (out === 0) return offset;
+  const side = offset < -0.01 ? -1 : offset > 0.01 ? 1 : from;
+  return offset + side * out * far;
+}
+
 /** The shelf's bend across `width`, as an SVG path: its ends at `y`, its middle `dip` lower. */
 export function bendPath(width: number, y: number, dip: number): string {
   return `M0 ${y} Q ${width / 2} ${y + 2 * dip} ${width} ${y}`;

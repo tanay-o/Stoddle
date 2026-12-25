@@ -66,6 +66,7 @@ const DUNE = book({
   review: 'Loved it.\nSaid "again", twice.',
   owned: true,
   olWork: 'OL893415W',
+  joined: [{ isbn: '9780340960196', pages: 604, joinedAt: 7 }],
   pageSet: 12,
   pageSetAt: 3,
 });
@@ -579,6 +580,7 @@ describe('restoring', () => {
       review: 'Loved it.\nSaid "again", twice.',
       owned: true,
       olWork: 'OL893415W',
+      joined: [{ isbn: '9780340960196', pages: 604, joinedAt: 7 }],
     });
     expect(plan.covers['phone-dune']).toBe('data:image/jpeg;base64,AAAA');
     expect(plan.listPlaces).toEqual([

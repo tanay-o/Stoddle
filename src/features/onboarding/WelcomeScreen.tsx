@@ -21,8 +21,6 @@ import type { OnboardingParams } from './OnboardingNavigator';
 
 type Props = NativeStackScreenProps<OnboardingParams, 'Welcome'>;
 
-const LINE_WIDTH = 280;
-
 /** The logo settles from the middle of the screen into its place above the title. */
 const GLIDE_DELAY_MS = 150;
 const GLIDE_MS = 750;
@@ -139,9 +137,9 @@ export function WelcomeScreen({ navigation }: Props) {
             onPress={() => navigation.navigate('Name')}
           />
           <Button
-            title="I have a Stoddle export"
+            title="Bring my books"
             variant="plain"
-            onPress={() => navigation.navigate('Restore')}
+            onPress={() => navigation.navigate('Bring')}
           />
         </>
       }
@@ -165,12 +163,6 @@ export function WelcomeScreen({ navigation }: Props) {
           Read near the people you read with.
         </Animated.Text>
       </Appear>
-      <Appear start={start} order={2} calm={reduceMotion}>
-        <Animated.Text style={styles.line}>
-          No account, no email. Your reading stays on your phone until you share
-          it.
-        </Animated.Text>
-      </Appear>
     </OnboardingLayout>
   );
 }
@@ -186,12 +178,5 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     fontFamily: fonts.italic,
     color: colors.ink,
     textAlign: 'center',
-  },
-  line: {
-    ...type.bodySerif,
-    color: colors.faded,
-    textAlign: 'center',
-    alignSelf: 'center',
-    maxWidth: LINE_WIDTH,
   },
 }));

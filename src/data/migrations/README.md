@@ -39,3 +39,5 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 039 | `loans.page_hidden`: the borrower keeps the page they're on to themselves (1.2) |
 | 040 | `loans.pages_back`: how many pages come back with the book (1.2) |
 | 041 | `book_pages.draft`, `book_quotes.draft`: a page or a quote still being written (1.2) |
+| 042 | `books.joined`: the ISBN, page count and date of each copy joined into a book (1.2) |
+| 043 | `books.stoddle`: came as a Stoddle pick, on the picks' own shelf (`shelf`) or across the shelves (`spread`), and stays one (1.2) |

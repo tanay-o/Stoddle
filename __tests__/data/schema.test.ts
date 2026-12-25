@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { migration043 } from '../../src/data/migrations/043_stoddle_picks';
 import { kvGet, kvSet } from '../../src/data/kv';
 import { saveIncomingChat } from '../../src/data/messages';
 import { listCircleIds } from '../../src/data/circles';
@@ -97,4 +98,26 @@ test('migration 012 adds the Bloom ledger and the profile fields on people', asy
   expect(cols.rows.map(r => r.name)).toEqual(
     expect.arrayContaining(['symbol', 'colour', 'about']),
   );
+});
+
+test('migration 043 marks the picks a phone already has, and no other book', async () => {
+  const db = await migratedMemoryDb();
+  await db.execute('ALTER TABLE books DROP COLUMN stoddle');
+  for (const [id, pick] of [
+    ['pick', 1],
+    ['own', 0],
+  ])
+    await db.execute(
+      `INSERT INTO books (id, title, author, total_pages, status, added_at, pick, owned)
+       VALUES (?, ?, 'a', 1, 'want', 1, ?, 1)`,
+      [id, id, pick],
+    );
+  for (const sql of migration043) await db.execute(sql);
+  const { rows } = await db.execute(
+    'SELECT id, stoddle, owned FROM books ORDER BY id',
+  );
+  expect(rows).toEqual([
+    { id: 'own', stoddle: null, owned: 1 },
+    { id: 'pick', stoddle: 'spread', owned: 0 },
+  ]);
 });

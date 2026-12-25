@@ -12,11 +12,11 @@ import type { BindingName } from '../../domain/bindings';
 import { matchFavourites, toggleFavourite } from '../../domain/favourites';
 import { FAVOURITES_MAX } from '../../domain/profiles';
 import type { FavouriteBook } from '../../domain/profiles';
-import { BookCover } from '../../ui/BookCover';
 import { GrowSheet } from '../../ui/GrowSheet';
 import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
 import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
+import { MyCover } from '../MyCover';
 
 export interface FavouriteCandidate {
   id: string;
@@ -69,7 +69,9 @@ export function FavouritesBox({
               key={`${favourite.title}|${favourite.author}`}
               style={styles.book}
             >
-              <BookCover
+              <MyCover
+                // One no longer on your shelf has no tabs.
+                bookId={book?.id ?? ''}
                 binding={book?.binding ?? 'buckram'}
                 size="title"
                 title={favourite.title}
@@ -134,7 +136,12 @@ export function FavouritesBox({
                 }}
                 style={[styles.pick, full && styles.full]}
               >
-                <BookCover binding={b.binding} size="row" image={b.image} />
+                <MyCover
+                  bookId={b.id}
+                  binding={b.binding}
+                  size="row"
+                  image={b.image}
+                />
                 <View style={styles.pickText}>
                   <Text style={styles.pickTitle} numberOfLines={1}>
                     {b.title}

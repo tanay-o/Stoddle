@@ -16,6 +16,7 @@ import { TopFade } from './ui/TopFade';
 import { MainTabs } from './features/MainTabs';
 import { currentRouteName, navigationRef } from './features/navigationRef';
 import { attachNotificationTaps } from './features/notificationTaps';
+import { Ending } from './features/onboarding/Ending';
 import { OnboardingNavigator } from './features/onboarding/OnboardingNavigator';
 import { FakeMeshNetwork } from './mesh/FakeMeshService';
 import type {
@@ -39,6 +40,7 @@ import { useNotificationPrefs } from './stores/notificationPrefs';
 import { configureDebug } from './stores/debug';
 import { attachEvents } from './stores/events';
 import { attachGems, useGems } from './stores/gems';
+import { attachPastedList } from './stores/pastedList';
 import {
   attachLibrary,
   attachMissingCovers,
@@ -57,6 +59,7 @@ import { attachPeople } from './stores/people';
 import { attachCircle, attachCircleCovers } from './stores/circle';
 import { attachCircles } from './stores/circles';
 import { useCrashReport } from './stores/crashReport';
+import { useSetupAgain } from './stores/setupAgain';
 import { useGoalsPage } from './stores/goalsPage';
 import { configureServices } from './stores/services';
 import { attachStats } from './stores/stats';
@@ -116,6 +119,7 @@ attachMissingCovers();
 attachCircleCovers();
 attachLog();
 attachGems();
+attachPastedList();
 attachBloom();
 attachNotify({
   focusedRoute: () => currentRouteName(),
@@ -145,6 +149,11 @@ useGoalsPage
   .getState()
   .load()
   .catch(error => console.warn('[goals]', error));
+// Whether this phone has taken the new setup, or said no to it (1.2).
+useSetupAgain
+  .getState()
+  .load()
+  .catch(error => console.warn('[setup]', error));
 useNotificationPrefs
   .getState()
   .load()
@@ -207,14 +216,21 @@ function Root() {
     >
       {/* Not before the saved choices are in: the tabs read the opening tab only as they mount. */}
       <Content phase={base ? phase : 'loading'} />
+      {/* Setup's end, over the app it opens onto (1.2). */}
+      <Ending />
     </LaunchReveal>
   );
 }
 
 /** Refused Bluetooth no longer takes over the app: the sync line and Settings lead back to it. */
 function Content({ phase }: { phase: string }) {
+  const again = useSetupAgain(state => state.taking !== null);
   if (phase === 'loading' || phase === 'failed') return null;
-  return phase === 'onboarding' ? <OnboardingNavigator /> : <MainTabs />;
+  return phase === 'onboarding' || again ? (
+    <OnboardingNavigator />
+  ) : (
+    <MainTabs />
+  );
 }
 
 const rootStyle = { flex: 1 };

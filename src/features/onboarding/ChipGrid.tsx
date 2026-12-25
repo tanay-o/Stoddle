@@ -20,6 +20,8 @@ interface Props {
   max?: number;
   /** Shown text when it differs from the item. */
   labels?: Record<string, string>;
+  /** Each line of them in the middle, as in setup. */
+  centred?: boolean;
   /** The wait between one chip's entrance and the next. */
   staggerMs?: number;
 }
@@ -33,13 +35,14 @@ export function ChipGrid({
   onToggle,
   max,
   labels,
+  centred = false,
   staggerMs = STAGGER_MS,
 }: Props) {
   const styles = useStyles();
   const reduced = useReducedMotion();
   const full = max !== undefined && selected.length >= max;
   return (
-    <View style={styles.grid}>
+    <View style={[styles.grid, centred && styles.centred]}>
       {items.map((item, index) => {
         const on = selected.includes(item);
         const blocked = full && !on;
@@ -49,7 +52,9 @@ export function ChipGrid({
             entering={
               reduced
                 ? undefined
-                : FadeInDown.duration(duration.standard).delay(index * staggerMs)
+                : FadeInDown.duration(duration.standard).delay(
+                    index * staggerMs,
+                  )
             }
           >
             <Pressable
@@ -72,7 +77,9 @@ export function ChipGrid({
               ]}
             >
               {on && (
-                <Animated.View entering={reduced ? undefined : ZoomIn.springify()}>
+                <Animated.View
+                  entering={reduced ? undefined : ZoomIn.springify()}
+                >
                   <CheckIcon size={14} color={styles.onText.color as string} />
                 </Animated.View>
               )}
@@ -89,6 +96,7 @@ export function ChipGrid({
 
 const useStyles = makeStyles((colors, type) => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  centred: { justifyContent: 'center' },
   chip: {
     minHeight: 44,
     paddingHorizontal: spacing.md,

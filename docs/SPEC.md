@@ -331,6 +331,8 @@ ALTER TABLE books ADD COLUMN owned INTEGER NOT NULL DEFAULT 0;
 -- is lent to; `came_from` never leaves the phone.
 CREATE TABLE book_copies (book_id TEXT PRIMARY KEY, front TEXT, front_source TEXT NOT NULL DEFAULT 'guess',
   spine TEXT, back TEXT, came_from TEXT, condition TEXT, updated_at INTEGER NOT NULL);
+-- 1.2: the ISBN, page count and day of each copy joined into a book, as JSON (migration 042). Exported.
+ALTER TABLE books ADD COLUMN joined TEXT;
 -- 1.2: pages of a copy (034; `drawing` 036; who left it, 037), the quotes and words picked as pages (035),
 -- and what goes with a loan (037), kept until the other phone says it has it.
 CREATE TABLE book_pages (id TEXT PRIMARY KEY, book_id TEXT NOT NULL, page INTEGER NOT NULL, kind TEXT NOT NULL,
@@ -361,9 +363,15 @@ Each feature lists what to build and the acceptance criteria that define done; t
 
 ### F1. Onboarding, profiles and friends (0.10.0)
 
-Screens: Welcome ("No account, no email. Your phone is your identity."), seven profile steps (Name and `@handle`, Look, Genres, Read style, Interests, Favourites when lookups are allowed, Who sees what), Permissions explainer, and Done.
+Setup (redone in 1.2; `src/domain/setupFlow.ts` has the order for each kind of reader): Welcome (**Get started** or **Bring my books**), then one question a page: Name and `@handle`, Look, Genres, the reading goals (F22), Internet, What others see (which asks for Bluetooth), the first book, the Stoddle picks, and a waiting page that opens onto Shelf.
 
-- [ ] First launch walks the seven profile steps (skipping any optional step after Name), starts the mesh on Permissions, saves the `Personal` profile in SQLite alongside `display_name`, and celebrates on Done.
+- [ ] First launch walks those pages. Name and two genres are needed; the rest can be passed. Theme, read style, languages and interests are not asked: they are in Settings and Edit profile. The mesh starts on What others see. The profile, then the goals, then the picks are saved on the last page, and closing the app after the profile is saved loses nothing.
+- [ ] Bring my books takes a Goodreads, StoryGraph or other file, a Stoddle export, or a pasted list. An export brings the profile, so Name, Look and Genres are skipped, and the goals too when it has them. No cover is looked up before the Internet page is answered.
+- [ ] The first book is scanned by its barcode, shown in 3D and put on Reading now; then its front, spine and back can be photographed. A book already on Shelf is used, never doubled, and a finished one stays finished. With no camera, internet or match its title, author and pages are typed. **No book here** passes.
+- [ ] Picks are offered only when no file brought books in, the phone is online and Internet isn't Never. No book or pick is shown before its cover is on the phone.
+- [ ] The waiting page lasts until every cover Shelf shows without See all has been looked for: all of Reading now and the first 10 of each other shelf. The rest come after. Offline or stalled, it offers **Open Stoddle**.
+- [ ] A phone set up before 1.2 is invited once, when nothing else has the reader's attention and never in the launch that asks for goals: keep the profile, make a new one beside it, or start over. Nothing about a profile changes before the end. **Not now** is final; Settings → Help → Take setup again opens it any time.
+- [ ] Start over saves a copy of all the reader's own data first, and can't erase before the file is saved. It says what comes back and what goes for good, and names a circle that would be left with no admin. Setup then opens with the copy ready to bring back.
 - [ ] Upgrading phones with an existing `display_name` migrate their `kv` name, About, picture, symbol, colour and photo into `Personal` once (`migration 015`), pointing all circles at it without showing onboarding again.
 - [ ] Second launch skips onboarding and lands on Log in under 2 seconds on a mid-range phone.
 - [ ] Up to 5 profiles per phone, each with a private label, unique colour and `@handle`, and per-field share switches; each circle and friend sees the profile chosen for them (`rooms.profile_id`, `friends.profile_id`).
@@ -391,7 +399,7 @@ Screens: Welcome ("No account, no email. Your phone is your identity."), seven p
 - [ ] Validation from `validate.ts`: end > start, both in 0..totalPages, minutes 1..1440 (24 hours, since 2026-11-21; was 1..600). Over 150 pages an hour asks "That's very fast, save anyway?".
 - [ ] History list per room with edit and delete; rollups recompute.
 - [ ] Logging while fully offline works; the entry syncs later without user action.
-- [ ] An empty library (user's decision 2026-11-28) offers Scan your first book, Import your books and Add Stoddle picks, with Or type a book in. The picks are a set of books bundled with the app (`src/domain/picksCatalog.ts`, 4 to 13 per genre, each checked against Open Library), up to 50 chosen from the active profile's genres (2026-12-16), spread over the shelves as examples and skipping any already there; they pay no Bloom and count in no stat. Onboarding needs at least two genres.
+- [ ] An empty Shelf offers the Stoddle picks first, in a large card, then Scan your first book, Import your books and Or type one in; setup offers them too, after the permissions (1.2, user's decisions 2026-12-26). The picks are 14 to 27 books out of copyright (`src/domain/quotedPicks.ts`): the first of each of the reader's genres, then the second, and books from other genres when those come to fewer than 14. Each holds one page with a line from the book, checked word for word against Project Gutenberg by `scripts/check-pick-quotes.py`, with tabs, strips and notes stuck round it. The menu names the genres the books come from and asks where they go: **On their own shelf**, called Stoddle picks, or **Across your shelves** (up to four each on Reading now, Finished and Didn't finish, the rest on Want to read). Then the Importing page shows while their covers download. A pick isn't shown before its cover is here, and none are added while Internet lookups are off. A pick is a 3D book labelled **Stoddle pick**, with the Stoddle logo and "For" and the reader's name on its back. It stays one for good: never owned, lent or shared, and never matched with the reader's own copy of the same book. Until the reader reads, rates, moves or edits it, it is in no stat and in no export, and Settings removes it. Onboarding needs at least two genres.
 
 ### F4. Stats and leaderboard
 
@@ -487,7 +495,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 
 - [ ] Import your books lists its sources, each with an (i) that opens the steps and says what comes across. One Choose files button reads any of them.
 - [ ] Besides Goodreads, StoryGraph and a Stoddle export: Readwise (its highlights, kept as quotes), LibraryThing, Libby and Kindle clippings, each once checked against a real file. A service with no export, such as Fable or Apple Books, isn't listed.
-- [ ] Paste a list reads titles or ISBNs, one per line, finds each on Open Library, and gives each book a shelf of its own. Importing anything twice adds nothing.
+- [ ] Paste a list takes a title or ISBN at a time, or a whole pasted list, and looks each up on Open Library as the reader goes to the next line. Each match is ticked or crossed; a cross shows the next one, and only when none is right is the author asked for. The line being typed is always over the keyboard, however long the list. Each book has a shelf of its own. Importing anything twice adds nothing.
 - [ ] After an import, the covers Shelf shows come first, with the time left. Once they have been tried the reader can open the app, and the rest download in the background.
 
 ### F15. Reading stats (1.1)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   Platform,
@@ -13,6 +13,8 @@ import {
 import type { ReactElement, ReactNode } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Button } from './Button';
+import { CheckIcon } from './icons';
 import type { IconProps } from './icons';
 import { makeStyles, radius, sizes, spacing, useColors } from './theme';
 
@@ -26,6 +28,16 @@ export interface SheetAction {
   Icon?: (props: IconProps) => ReactElement;
   value?: string;
   startsGroup?: boolean;
+  /** In the icon's place: a circle's picture, say. */
+  picture?: ReactNode;
+  /** What is chosen now, with a tick. Left out where nothing is chosen between. */
+  chosen?: boolean;
+  /** One of a few to choose between: a round mark in the tick's place, empty when it isn't chosen. */
+  radio?: boolean;
+  /** Stays under the list while the rest of it scrolls. */
+  pinned?: boolean;
+  /** The menu stays open after it. */
+  staysOpen?: boolean;
 }
 
 /** What a sheet is about, over its choices, which are then a list with icons (1.2). */
@@ -42,7 +54,11 @@ interface Props {
   title?: string;
   message?: string;
   top?: SheetTop;
+  /** Over the choices of a sheet with a `top`, in a group of its own: a bar to slide, say. */
+  children?: ReactNode;
   actions: SheetAction[];
+  /** A filled button over Cancel, for a sheet whose choices only set what it does (1.2). */
+  confirm?: { title: string; onPress: () => void };
   cancelTitle?: string;
   onClose: () => void;
   /**
@@ -56,6 +72,8 @@ interface Props {
 /** If iOS never reports the sheet closed, `onDismissed` runs after this. */
 export const DISMISS_FALLBACK_MS = 1000;
 const VALUE_BESIDE_UP_TO = 1.4;
+/** A list that goes on below fades out at its foot, in bands: no gradient package. */
+const FADE_BANDS = 10;
 
 /**
  * An action sheet drawn the same on both platforms, after the iOS one:
@@ -66,7 +84,9 @@ export function ActionSheet({
   title,
   message,
   top,
+  children,
   actions,
+  confirm,
   cancelTitle = 'Cancel',
   onClose,
   onDismissed,
@@ -112,6 +132,140 @@ export function ActionSheet({
     },
     [],
   );
+  const [view, setView] = useState(0);
+  const [content, setContent] = useState(0);
+  const [scrolled, setScrolled] = useState(0);
+  const goesOn = view > 0 && content - view - scrolled > 1;
+  useEffect(() => {
+    if (!visible) setScrolled(0);
+  }, [visible]);
+
+  function choose(action: SheetAction) {
+    if (action.staysOpen) {
+      action.onPress();
+      return;
+    }
+    onClose();
+    action.onPress();
+    arm();
+  }
+
+  const row = (action: SheetAction, index: number) => (
+    <Pressable
+      key={`${index}:${action.title}`}
+      accessibilityRole={action.radio ? 'radio' : 'button'}
+      accessibilityLabel={action.title}
+      accessibilityHint={action.detail}
+      accessibilityValue={action.value ? { text: action.value } : undefined}
+      accessibilityState={
+        action.chosen === undefined
+          ? undefined
+          : action.radio
+          ? { checked: action.chosen }
+          : { selected: action.chosen }
+      }
+      onPress={() => choose(action)}
+      style={({ pressed }) => [
+        styles.row,
+        (index === 0 || action.startsGroup) && styles.divider,
+        pressed && styles.pressed,
+      ]}
+    >
+      {action.picture ??
+        (action.Icon ? (
+          <action.Icon
+            size={sizes.menuIcon}
+            color={action.destructive ? colors.danger : colors.buckram}
+          />
+        ) : null)}
+      <View style={styles.words}>
+        <Text
+          style={[styles.rowText, action.destructive && styles.destructive]}
+        >
+          {action.title}
+        </Text>
+        {action.detail ? (
+          <Text style={styles.rowDetail}>{action.detail}</Text>
+        ) : null}
+        {action.value && valueUnder ? (
+          <Text style={styles.value}>{action.value}</Text>
+        ) : null}
+      </View>
+      {action.value && !valueUnder ? (
+        <Text style={styles.value}>{action.value}</Text>
+      ) : null}
+      {action.radio ? (
+        <View style={[styles.radio, action.chosen && styles.radioOn]}>
+          {action.chosen ? <View style={styles.dot} /> : null}
+        </View>
+      ) : action.chosen ? (
+        <CheckIcon size={sizes.menuIcon} color={colors.buckram} />
+      ) : null}
+    </Pressable>
+  );
+
+  const pinned = actions.filter(action => action.pinned);
+
+  /** A menu: its picture and title, then its choices as a list with icons. */
+  const list = (about: SheetTop) => (
+    <View style={styles.box}>
+      <View style={styles.top}>
+        <View style={styles.picture}>{about.picture}</View>
+        <View
+          style={[styles.about, { marginLeft: about.size.width + spacing.md }]}
+        >
+          <Text
+            style={styles.topTitle}
+            numberOfLines={2}
+            accessibilityRole="header"
+          >
+            {title}
+          </Text>
+          {about.line ? (
+            <Text style={styles.line} numberOfLines={1}>
+              {about.line}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <View style={[styles.scrolls, pinned.length === 0 && styles.foot]}>
+        <ScrollView
+          testID="menu-list"
+          style={styles.shrinks}
+          alwaysBounceVertical={false}
+          scrollEventThrottle={32}
+          onLayout={e => setView(e.nativeEvent.layout.height)}
+          onContentSizeChange={(_, tall) => setContent(tall)}
+          onScroll={e => setScrolled(e.nativeEvent.contentOffset.y)}
+        >
+          {/* In the list, so large text can never cut it off. */}
+          {message ? <Text style={styles.under}>{message}</Text> : null}
+          {children ? <View style={styles.divider}>{children}</View> : null}
+          {actions.filter(action => !action.pinned).map(row)}
+        </ScrollView>
+        {goesOn ? (
+          <View
+            testID="menu-fade"
+            pointerEvents="none"
+            style={styles.fade}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {Array.from({ length: FADE_BANDS }, (_, i) => (
+              <View
+                key={i}
+                style={[styles.band, { opacity: (i + 1) / FADE_BANDS }]}
+              />
+            ))}
+          </View>
+        ) : null}
+      </View>
+      {pinned.length > 0 ? (
+        <View style={styles.foot}>{pinned.map(row)}</View>
+      ) : null}
+    </View>
+  );
+
   return (
     <Modal
       visible={visible}
@@ -136,92 +290,58 @@ export function ActionSheet({
         ]}
       >
         {top ? (
-          <View style={styles.top}>
-            <View style={styles.picture}>{top.picture}</View>
-            <View
-              style={[
-                styles.about,
-                { marginLeft: top.size.width + spacing.md },
-              ]}
-            >
-              <Text
-                style={styles.topTitle}
-                numberOfLines={2}
-                accessibilityRole="header"
-              >
-                {title}
-              </Text>
-              {top.line ? (
-                <Text style={styles.line} numberOfLines={1}>
-                  {top.line}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-        {/* Scrolls once it would pass the top of the screen, at large text sizes say. */}
-        <ScrollView
-          style={[styles.block, top && styles.underTop]}
-          alwaysBounceVertical={false}
-        >
-          {!top && (title || message) && (
-            <View style={styles.heading}>
-              {title && <Text style={styles.title}>{title}</Text>}
-              {message && (
-                <Text style={[styles.message, !title && styles.alone]}>
-                  {message}
-                </Text>
-              )}
-            </View>
-          )}
-          {actions.map((action, index) => (
-            <Pressable
-              key={`${index}:${action.title}`}
-              accessibilityRole="button"
-              accessibilityLabel={action.title}
-              accessibilityHint={action.detail}
-              accessibilityValue={
-                action.value ? { text: action.value } : undefined
-              }
-              onPress={() => {
-                onClose();
-                action.onPress();
-                arm();
-              }}
-              style={({ pressed }) => [
-                top ? styles.row : styles.action,
-                (top
-                  ? index === 0 || action.startsGroup
-                  : index > 0 || title || message) && styles.divider,
-                pressed && styles.pressed,
-              ]}
-            >
-              {top && action.Icon ? (
-                <action.Icon
-                  size={sizes.menuIcon}
-                  color={action.destructive ? colors.danger : colors.buckram}
-                />
-              ) : null}
-              <Text
-                style={[
-                  top ? styles.rowText : styles.actionText,
-                  action.destructive && styles.destructive,
+          list(top)
+        ) : (
+          // Scrolls once it would pass the top of the screen, at large text sizes say.
+          <ScrollView style={styles.block} alwaysBounceVertical={false}>
+            {(title || message) && (
+              <View style={styles.heading}>
+                {title && <Text style={styles.title}>{title}</Text>}
+                {message && (
+                  <Text style={[styles.message, !title && styles.alone]}>
+                    {message}
+                  </Text>
+                )}
+              </View>
+            )}
+            {actions.map((action, index) => (
+              <Pressable
+                key={`${index}:${action.title}`}
+                accessibilityRole="button"
+                accessibilityLabel={action.title}
+                accessibilityHint={action.detail}
+                onPress={() => choose(action)}
+                style={({ pressed }) => [
+                  styles.action,
+                  (index > 0 || title || message) && styles.divider,
+                  pressed && styles.pressed,
                 ]}
               >
-                {action.title}
-                {top && action.value && valueUnder ? (
-                  <Text style={styles.value}>{`\n${action.value}`}</Text>
+                <Text
+                  style={[
+                    styles.actionText,
+                    action.destructive && styles.destructive,
+                  ]}
+                >
+                  {action.title}
+                </Text>
+                {action.detail ? (
+                  <Text style={styles.detail}>{action.detail}</Text>
                 ) : null}
-              </Text>
-              {top && action.value && !valueUnder ? (
-                <Text style={styles.value}>{action.value}</Text>
-              ) : null}
-              {action.detail ? (
-                <Text style={styles.detail}>{action.detail}</Text>
-              ) : null}
-            </Pressable>
-          ))}
-        </ScrollView>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+        {confirm ? (
+          <Button
+            title={confirm.title}
+            onPress={() => {
+              onClose();
+              confirm.onPress();
+              arm();
+            }}
+          />
+        ) : null}
         <Pressable
           accessibilityRole="button"
           onPress={close}
@@ -258,14 +378,28 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     flexGrow: 0,
     flexShrink: 1,
   },
-  /** One box with the choices under it: the gap between them is taken back. */
-  top: {
-    padding: spacing.md,
-    marginBottom: -spacing.sm,
+  /** Not clipped: the picture stands out of it. */
+  box: {
     backgroundColor: colors.leaf,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+    borderRadius: radius.lg,
+    flexShrink: 1,
   },
+  top: { padding: spacing.md },
+  scrolls: { flexShrink: 1 },
+  shrinks: { flexGrow: 0, flexShrink: 1 },
+  foot: {
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  fade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: sizes.row,
+  },
+  band: { flex: 1, backgroundColor: colors.leaf },
   picture: { position: 'absolute', left: spacing.md, bottom: spacing.md },
   about: {
     minHeight: sizes.menuTop,
@@ -274,7 +408,12 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   },
   topTitle: { ...type.headline, color: colors.ink },
   line: { ...type.subhead, color: colors.faded },
-  underTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  under: {
+    ...type.subhead,
+    color: colors.faded,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+  },
   row: {
     minHeight: sizes.row,
     flexShrink: 0,
@@ -284,7 +423,25 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  rowText: { ...type.body, color: colors.ink, flex: 1 },
+  radio: {
+    width: sizes.menuIcon,
+    height: sizes.menuIcon,
+    borderRadius: radius.capsule,
+    borderWidth: 1.5,
+    borderColor: colors.faded,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: colors.buckram },
+  dot: {
+    width: sizes.menuIcon / 2,
+    height: sizes.menuIcon / 2,
+    borderRadius: radius.capsule,
+    backgroundColor: colors.buckram,
+  },
+  words: { flex: 1, gap: 2 },
+  rowText: { ...type.body, color: colors.ink },
+  rowDetail: { ...type.subhead, color: colors.faded },
   value: { ...type.subhead, color: colors.faded },
   heading: {
     paddingTop: spacing.lg,

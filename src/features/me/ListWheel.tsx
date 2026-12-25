@@ -24,7 +24,6 @@ import type { BindingName } from '../../domain/bindings';
 import type { Rect } from '../../domain/coverFlight';
 import { FAN_COVERS, fanPose } from '../../domain/shelfFan';
 import { measureInWindow } from '../../ui/measure';
-import { BookCover } from '../../ui/BookCover';
 import { haptics } from '../../ui/haptics';
 import { PlusIcon } from '../../ui/icons';
 import {
@@ -34,6 +33,7 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
+import { MyCover } from '../MyCover';
 
 /** How far apart the stops sit, and how the curve shrinks and drops the ones off the middle. */
 const STEP = 132;
@@ -46,7 +46,12 @@ export interface WheelStop {
   title: string;
   count: number;
   /** Up to three covers, front first. */
-  covers: { binding: BindingName; title: string; image?: string }[];
+  covers: {
+    id: string;
+    binding: BindingName;
+    title: string;
+    image?: string;
+  }[];
 }
 
 export function ListWheel({
@@ -145,7 +150,8 @@ export function ListWheel({
                           },
                         ]}
                       >
-                        <BookCover
+                        <MyCover
+                          bookId={c.id}
                           binding={c.binding}
                           size="title"
                           title={c.title}

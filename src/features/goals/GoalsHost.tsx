@@ -6,9 +6,8 @@
  * launch, a walkthrough and anything else that has the reader's attention, and never come in the
  * same launch as the crash question or setup.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useKeyboardState } from 'react-native-keyboard-controller';
 import {
   ReduceMotion,
   useReducedMotion,
@@ -19,22 +18,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { dialYear, goalYear, goalsDue } from '../../domain/goals';
-import { useBookPhoto } from '../../stores/bookPhoto';
-import { useCameBack } from '../../stores/cameBack';
-import { useCrashReport } from '../../stores/crashReport';
 import { deviceTimeZone } from '../../stores/device';
 import { useGoalsPage } from '../../stores/goalsPage';
-import { useHowWasIt } from '../../stores/howWasIt';
-import { useIdentity } from '../../stores/identity';
-import { useImporting } from '../../stores/importing';
 import { useLibrary } from '../../stores/library';
-import { useLogPage } from '../../stores/logPage';
-import { usePageScan } from '../../stores/pageScan';
-import { useWalkthroughs } from '../../stores/walkthroughs';
+import { invitationDue, useSetupAgain } from '../../stores/setupAgain';
 import { CentreWipe } from '../../ui/CentreWipe';
 import { dialBottom } from '../../ui/dialInset';
 import { ease } from '../../ui/motion';
 import { sizes } from '../../ui/theme';
+import { useQuiet } from '../useQuiet';
 import { GoalsFlow } from './GoalsFlow';
 
 /** How long nothing else may be showing before they open by themselves. */
@@ -108,37 +100,13 @@ export function GoalsHost({ wait }: { wait: boolean }) {
 function useAsk(wait: boolean) {
   const loaded = useGoalsPage(state => state.loaded);
   const handledFor = useGoalsPage(state => state.handledFor);
-  const visible = useGoalsPage(state => state.visible);
-  const libraryLoaded = useLibrary(state => state.loaded);
-  const settingUp = useIdentity(state => state.onboardedThisLaunch);
-  const crash = useCrashReport(state => state.report !== null);
-  const crashed = useRef(false);
-  if (crash) crashed.current = true;
-  const tipsReady = useWalkthroughs(
-    state => state.loaded && state.active === null,
+  // The invitation to the new setup comes first, and asks for goals itself (1.2).
+  const invited = useSetupAgain(
+    state =>
+      !state.loaded || state.inviting || state.invited || invitationDue(state),
   );
-  const logOpen = useLogPage(state => state.open !== null);
-  const rating = useHowWasIt(state => state.request !== null);
-  const cameBack = useCameBack(state => state.loanId !== null);
-  const importing = useImporting(state => state.open);
-  const scanning = usePageScan(state => state.open !== null);
-  const photographing = useBookPhoto(state => state.open !== null);
-  const keyboardUp = useKeyboardState(keyboard => keyboard.isVisible);
-  const clear =
-    loaded &&
-    libraryLoaded &&
-    tipsReady &&
-    !visible &&
-    !settingUp &&
-    !crashed.current &&
-    !wait &&
-    !logOpen &&
-    !rating &&
-    !cameBack &&
-    !importing &&
-    !scanning &&
-    !photographing &&
-    !keyboardUp;
+  const quiet = useQuiet(wait);
+  const clear = loaded && quiet && !invited;
   useEffect(() => {
     if (!clear || !goalsDue(handledFor, Date.now(), deviceTimeZone()))
       return undefined;

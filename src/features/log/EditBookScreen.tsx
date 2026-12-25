@@ -22,6 +22,7 @@ import { bindingForTitle } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
 import type { FoundBook } from '../../domain/bookLookup';
 import type { BookEditError } from '../../domain/library';
+import { knownIsbns } from '../../domain/joined';
 import { isbnOfImport } from '../../domain/importCsv';
 import { toIsbn13 } from '../../domain/isbn';
 import { useBookCopies } from '../../stores/bookCopies';
@@ -33,9 +34,18 @@ import { BackButton } from '../../ui/BackButton';
 import { BindingPicker } from '../../ui/BindingPicker';
 import { BookCover } from '../../ui/BookCover';
 import { TextRow } from '../../ui/FormRows';
-import { Group } from '../../ui/Group';
+import { formatDate, isoFromDate } from '../../ui/format';
+import { Group, Row } from '../../ui/Group';
 import { HeaderButton } from '../../ui/HeaderButton';
-import { CameraIcon } from '../../ui/icons';
+import {
+  CameraIcon,
+  GlobeIcon,
+  PaletteIcon,
+  PhotoIcon,
+  PrintBookIcon,
+  TrashIcon,
+  BarcodeIcon,
+} from '../../ui/icons';
 import {
   bindings,
   makeStyles,
@@ -49,10 +59,12 @@ import { photographCover } from '../scan/openBookPhoto';
 import type { PhotoSource } from '../scan/openBookPhoto';
 import { meshErrorText } from '../meshErrorText';
 import type { LogParams } from './LogNavigator';
-import { resultLine, useFindOnline } from './useFindOnline';
+import { resultRow, useFindOnline } from './useFindOnline';
 import { useDialInset } from '../../ui/dialInset';
 import { useMistScroll } from '../../ui/mistScroll';
 import { useConfirm } from '../../ui/useConfirm';
+import { bookTop, imageTop } from '../menuTop';
+import { MyCover } from '../MyCover';
 
 type Props = NativeStackScreenProps<LogParams, 'EditBook'>;
 
@@ -66,6 +78,13 @@ const ERROR_TEXT: Record<BookEditError, string> = {
   OL_WORK_INVALID:
     'An Open Library ID looks like OL45804W. You can also leave it empty.',
 };
+
+/** "26 Dec", with its year once that is over. */
+const joinedOn = (at: number) =>
+  formatDate(
+    isoFromDate(new Date(at)),
+    new Date(at).getFullYear() !== new Date().getFullYear(),
+  );
 
 /** The page's own bar: Back, the title in the book font, and Save. */
 function EditBookBar({
@@ -137,9 +156,7 @@ export function EditBookScreen({ navigation, route }: Props) {
     return (
       typed !== null &&
       isbnChanged &&
-      state.books.some(
-        b => b.id !== id && (b.isbn ?? isbnOfImport(b)) === typed,
-      )
+      state.books.some(b => b.id !== id && knownIsbns(b).includes(typed))
     );
   });
   const [picked, setPicked] = useState<BindingName | null>(
@@ -208,6 +225,12 @@ export function EditBookScreen({ navigation, route }: Props) {
 
   const shownCover = cover === undefined ? savedCover : cover ?? undefined;
   const binding = picked ?? bindingForTitle(title);
+  // Its tabs belong to the cover it wears now, not to one still to be saved.
+  const wears = cover === undefined && picked === book.binding;
+  const menuTop =
+    wears && savedCover
+      ? bookTop(book)
+      : imageTop(shownCover, title.trim() || book.title);
   const withCovers = (online.results ?? []).filter(f => f.coverId !== null);
   const noCovers = online.results !== null && withCovers.length === 0;
 
@@ -245,6 +268,7 @@ export function EditBookScreen({ navigation, route }: Props) {
   const coverChoices: SheetAction[] = [
     {
       title: 'Take a photo',
+      Icon: CameraIcon,
       onPress: () => {
         afterChoose.current = () => {
           photograph('camera').catch(() => {});
@@ -253,6 +277,7 @@ export function EditBookScreen({ navigation, route }: Props) {
     },
     {
       title: 'Choose a photo',
+      Icon: PhotoIcon,
       onPress: () => {
         afterChoose.current = () => {
           photograph('library').catch(() => {});
@@ -263,6 +288,7 @@ export function EditBookScreen({ navigation, route }: Props) {
       ? [
           {
             title: 'Look online',
+            Icon: GlobeIcon,
             onPress: () => {
               afterChoose.current = () => {
                 online.find(title, author).catch(() => {});
@@ -273,12 +299,15 @@ export function EditBookScreen({ navigation, route }: Props) {
       : []),
     {
       title: 'Choose a binding',
+      Icon: PaletteIcon,
       onPress: () => setShowBindings(true),
     },
     ...(shownCover
       ? [
           {
             title: 'Remove cover',
+            Icon: TrashIcon,
+            startsGroup: true,
             destructive: true,
             onPress: () => {
               setCover(null);
@@ -375,7 +404,7 @@ export function EditBookScreen({ navigation, route }: Props) {
           .isbnChanged(book.id, replaceCover, !isbnChanged)
           .catch(error => console.warn('[isbn]', error));
       // A cover you photographed is your own copy's, and its front (1.2).
-      if (photographed && cover) {
+      if (photographed && cover && !book.stoddle) {
         await useLibrary.getState().setOwned(book.id, true);
         await useBookCopies.getState().setSide(book.id, 'front', cover);
       }
@@ -423,7 +452,8 @@ export function EditBookScreen({ navigation, route }: Props) {
         <View style={styles.preview}>
           {book?.borrowed ? (
             <>
-              <BookCover
+              <MyCover
+                bookId={book.id}
                 binding={binding}
                 size="title"
                 title={title.trim() || undefined}
@@ -441,12 +471,22 @@ export function EditBookScreen({ navigation, route }: Props) {
                 onPress={() => setChoosing(true)}
                 testID="edit-cover"
               >
-                <BookCover
-                  binding={binding}
-                  size="title"
-                  title={title.trim() || undefined}
-                  image={shownCover}
-                />
+                {wears ? (
+                  <MyCover
+                    bookId={book.id}
+                    binding={binding}
+                    size="title"
+                    title={title.trim() || undefined}
+                    image={shownCover}
+                  />
+                ) : (
+                  <BookCover
+                    binding={binding}
+                    size="title"
+                    title={title.trim() || undefined}
+                    image={shownCover}
+                  />
+                )}
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -536,12 +576,44 @@ export function EditBookScreen({ navigation, route }: Props) {
           />
         </Group>
 
+        {book.joined && book.joined.length > 0 ? (
+          <Group header={`Joined from ${book.joined.length + 1} copies`}>
+            {[
+              {
+                isbn: savedIsbn || null,
+                pages: book.totalPages,
+                which: 'yours',
+              },
+              ...book.joined.map(({ isbn: code, pages: long, joinedAt }) => ({
+                isbn: code,
+                pages: long,
+                which: `joined ${joinedOn(joinedAt)}`,
+              })),
+            ].map((copy, i) => (
+              <Row
+                key={i}
+                title={copy.isbn ? `ISBN ${copy.isbn}` : 'No ISBN'}
+                subtitle={[
+                  copy.pages > 0 ? `${copy.pages} pages` : null,
+                  copy.which,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                left={
+                  <BarcodeIcon color={colors.buckram} size={sizes.rowIcon} />
+                }
+              />
+            ))}
+          </Group>
+        ) : null}
+
         {sheet}
         {scanSheet}
 
         <ActionSheet
           visible={choosing}
           title="Change cover"
+          top={menuTop}
           actions={coverChoices}
           onClose={() => setChoosing(false)}
           // The camera, the photo picker and Open Library's list each open once this sheet has gone.
@@ -555,8 +627,10 @@ export function EditBookScreen({ navigation, route }: Props) {
         <ActionSheet
           visible={withCovers.length > 0}
           title="Pick a cover"
+          top={menuTop}
           actions={withCovers.map(found => ({
-            title: resultLine(found),
+            ...resultRow(found),
+            Icon: PrintBookIcon,
             onPress: () => {
               pick(found).catch(() => {});
             },

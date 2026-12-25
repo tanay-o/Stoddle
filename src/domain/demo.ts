@@ -47,6 +47,8 @@ export const DEMO_SHOWCASE = {
   isbn: '9780141439518',
   totalPages: 432,
 };
+/** Another edition, joined into it already, so Edit book lists two ISBNs. */
+export const DEMO_JOINED = { isbn: '9780199535569', pages: 333 };
 /** The same book typed in again with another page count, so Shelf offers to merge the two. */
 export const DEMO_DOUBLE_PAGES = 448;
 
@@ -927,6 +929,11 @@ export const DEMO_GUIDE: readonly {
         subtitle: 'Shelf offers to merge the two. Every session is kept.',
       },
       {
+        title: 'Two ISBNs, one book',
+        subtitle:
+          'Another edition is joined into Pride and Prejudice: Edit book lists both ISBNs. To join one yourself, paste a list with a book you have, tap it, then Join with my copy.',
+      },
+      {
         title: 'A session waiting',
         subtitle: 'Twelve minutes on the dial. Save it, or discard it.',
       },
@@ -1013,6 +1020,16 @@ export const DEMO_GUIDE: readonly {
         title: 'Covers',
         subtitle:
           'They come one by one if internet lookups are on, and Circe gets a second cover to open.',
+      },
+    ],
+  },
+  {
+    header: 'The new setup',
+    rows: [
+      {
+        title: 'Take setup again',
+        subtitle:
+          'In Settings → Help. Pick Keep my profile to see every page: nothing about your profile changes until the end.',
       },
     ],
   },

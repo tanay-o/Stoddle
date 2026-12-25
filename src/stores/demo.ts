@@ -47,6 +47,7 @@ import {
   DEMO_BORROWED,
   DEMO_COPY,
   DEMO_DOUBLE_PAGES,
+  DEMO_JOINED,
   DEMO_DRAFT,
   DEMO_DRAFT_QUOTE,
   DEMO_FINISHED,
@@ -485,7 +486,12 @@ async function makeBooks(
     const last = Math.max(...sat.map(s => s.endedAt));
     const showcase = await put(
       DEMO_SHOWCASE,
-      { owned: true, pageSet: DEMO_PAGE_BACK.page, pageSetAt: last + 1 },
+      {
+        owned: true,
+        pageSet: DEMO_PAGE_BACK.page,
+        pageSetAt: last + 1,
+        joined: [{ ...DEMO_JOINED, joinedAt: now - 3 * day }],
+      },
       [
         ...sat,
         {
@@ -1114,6 +1120,14 @@ async function removeDemoBook(
         !(part === 'front' && copy.frontSource === 'guess') &&
         !ours.copyPart(copy, part),
     );
+  // The demo joined one edition itself, and its two copies may be merged.
+  const joinedByReader = (book.joined ?? []).some(
+    ({ isbn, pages: long }) =>
+      isbn !== DEMO_JOINED.isbn &&
+      !(isbn === null && long === DEMO_DOUBLE_PAGES) &&
+      !(isbn === DEMO_SHOWCASE.isbn && long === DEMO_SHOWCASE.totalPages) &&
+      !(isbn === null && long === DEMO_SHOWCASE.totalPages),
+  );
   const onOwnList = Object.entries(useLists.getState().members).some(
     ([list, members]) =>
       members.includes(id) &&
@@ -1131,6 +1145,7 @@ async function removeDemoBook(
   const used =
     left.length === 0 ||
     answered ||
+    joinedByReader ||
     reads.length > 0 ||
     sessions.some(s => !ours.session(book, s)) ||
     words.some(w => !ours.word(w)) ||

@@ -15,13 +15,22 @@ import { openProfile } from '../people/openProfile';
 const SHEET_FADE_MS = 350;
 import { timeAgo } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
-import { MoreIcon, PersonAddIcon } from '../../ui/icons';
+import {
+  EyeIcon,
+  EyeOffIcon,
+  MoreIcon,
+  PersonAddIcon,
+  PersonIcon,
+  PersonOffIcon,
+  ShieldIcon,
+} from '../../ui/icons';
 import { insets, makeStyles, spacing, useColors } from '../../ui/theme';
 import { meshErrorText, shortAddress } from '../meshErrorText';
 import type { CirclesParams } from '../circles/CirclesNavigator';
 import { useDialInset } from '../../ui/dialInset';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
 import { useConfirm } from '../../ui/useConfirm';
+import { personTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<CirclesParams, 'Members'>;
 
@@ -78,6 +87,7 @@ export function MembersScreen({ navigation }: Props) {
     return [
       {
         title: 'View profile',
+        Icon: PersonIcon,
         // iOS shows one modal at a time: the sheet waits for this one to fade out.
         onPress: () =>
           setTimeout(
@@ -88,18 +98,23 @@ export function MembersScreen({ navigation }: Props) {
       member.role === 'admin'
         ? {
             title: 'Make a member',
+            Icon: ShieldIcon,
             onPress: () => run(setRole(member.address, 'member')),
           }
         : {
             title: 'Make an admin',
+            Icon: ShieldIcon,
             onPress: () => run(setRole(member.address, 'admin')),
           },
       {
         title: member.hidden ? 'Show on leaderboard' : 'Hide from leaderboard',
+        Icon: member.hidden ? EyeIcon : EyeOffIcon,
         onPress: () => run(setHidden(member.address, !member.hidden)),
       },
       {
         title: 'Remove',
+        Icon: PersonOffIcon,
+        startsGroup: true,
         destructive: true,
         onPress: () => setTimeout(() => confirmRemove(member), SHEET_FADE_MS),
       },
@@ -178,11 +193,15 @@ export function MembersScreen({ navigation }: Props) {
       <ActionSheet
         visible={selected !== null}
         title={selected ? nameOf(selected) : undefined}
-        message={
+        top={
           selected
-            ? `${selected.role === 'admin' ? 'Admin' : 'Member'}${
-                circleName ? ` of ${circleName}` : ''
-              }`
+            ? personTop(
+                selected.address,
+                nameOf(selected),
+                `${selected.role === 'admin' ? 'Admin' : 'Member'}${
+                  circleName ? ` of ${circleName}` : ''
+                }`,
+              )
             : undefined
         }
         actions={selected ? actionsFor(selected) : []}

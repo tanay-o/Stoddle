@@ -4,11 +4,12 @@ import { shownText } from '../../test-support/shownText';
 
 export {};
 
-// The demo's circles talk like people, and search words are what readers type.
+// The demo's circles talk like people, the picks' lines are their books' own, and search words are what readers type.
 const lines = shownText('.').filter(
   l =>
-    !/domain\/(demo|oldDemo|exportData|importCsv)\.ts/.test(l.file) &&
-    !(l.at === 'SETTINGS_INDEX' && /^[a-z]/.test(l.text)),
+    !/domain\/(demo|oldDemo|exportData|importCsv|quotedPicks)\.ts/.test(
+      l.file,
+    ) && !(l.at === 'SETTINGS_INDEX' && /^[a-z]/.test(l.text)),
 );
 /** The words themselves, without the code in a template's `${…}`. */
 const words = (text: string) => {

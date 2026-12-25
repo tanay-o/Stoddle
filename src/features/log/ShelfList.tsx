@@ -10,11 +10,11 @@ import { ScrollView, TextInput, View } from 'react-native';
 import { bindingForTitle } from '../../domain/bindings';
 import type { LibraryBook } from '../../domain/library';
 import { useLibrary } from '../../stores/library';
-import { BookCover } from '../../ui/BookCover';
 import { useDialInset } from '../../ui/dialInset';
 import { Group, Row } from '../../ui/Group';
 import { useMistScroll } from '../../ui/mistScroll';
 import { insets, makeStyles, radius, spacing, useColors } from '../../ui/theme';
+import { MyCover } from '../MyCover';
 
 export interface ShelfRow {
   book: LibraryBook;
@@ -85,7 +85,8 @@ export function ShelfList({
               serif
               subtitle={subtitle}
               left={
-                <BookCover
+                <MyCover
+                  bookId={book.id}
                   binding={book.binding ?? bindingForTitle(book.title)}
                   image={covers[book.id]}
                 />

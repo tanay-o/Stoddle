@@ -84,10 +84,16 @@ export function ScanBookScreen({ navigation }: Props) {
 export function ScanBook({
   onDraft,
   onNoIsbn,
+  bare = false,
 }: {
   onDraft: (draft: BookDraft) => void;
   /** Type it in before any ISBN was read; without it, the button waits for one. */
   onNoIsbn?: () => void;
+  /**
+   * In setup (1.2): no dial or mist, the camera fills its room with the hint over it, and the page
+   * round it has the ways past.
+   */
+  bare?: boolean;
 }) {
   const styles = useStyles();
   const dialPad = useDialInset();
@@ -209,9 +215,10 @@ export function ScanBook({
   const [boxEnd, setBoxEnd] = useState<number | null>(null);
   const tone = mistFor(stage);
   useEffect(() => {
+    if (bare) return;
     if (focused) useScanMist.getState().show({ tone, top: boxEnd });
     else useScanMist.getState().clear();
-  }, [focused, tone, boxEnd]);
+  }, [bare, focused, tone, boxEnd]);
   useEffect(() => () => useScanMist.getState().clear(), []);
   const placeMist = () => {
     measureInWindow(boxRef.current)
@@ -316,9 +323,12 @@ export function ScanBook({
       closeUp
     >
       {device => (
-        <View style={styles.page}>
+        <View style={[styles.page, bare && styles.barePage]}>
           {looking ? (
-            <View style={styles.card} testID="scan-card">
+            <View
+              style={[styles.card, bare && styles.bareCard]}
+              testID="scan-card"
+            >
               <ScanCamera
                 device={device}
                 outputs={[scanner]}
@@ -329,6 +339,19 @@ export function ScanBook({
               <View style={styles.overlay} pointerEvents="none">
                 <View style={styles.frame} />
               </View>
+              {bare ? (
+                <View
+                  style={styles.over}
+                  pointerEvents="none"
+                  accessibilityLiveRegion="polite"
+                >
+                  <Text style={styles.overText} maxFontSizeMultiplier={1.4}>
+                    {step.kind === 'cameraError'
+                      ? step.text
+                      : HINTS[step.kind === 'looking' ? step.hint : 'looking']}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : (
             <Animated.View
@@ -344,18 +367,20 @@ export function ScanBook({
               <Text style={styles.shapeIsbn}>{printedIsbn(step.isbn)}</Text>
             </Animated.View>
           )}
-          <View
-            ref={boxRef}
-            onLayout={placeMist}
-            collapsable={false}
-            style={[styles.box, { marginBottom: dialPad }]}
-          >
-            <View style={styles.said} accessibilityLiveRegion="polite">
-              <View style={[styles.mark, styles[`${tone}Mark`]]} />
-              <View style={styles.saidWords}>{words()}</View>
+          {bare && looking ? null : (
+            <View
+              ref={boxRef}
+              onLayout={placeMist}
+              collapsable={false}
+              style={[styles.box, { marginBottom: bare ? 0 : dialPad }]}
+            >
+              <View style={styles.said} accessibilityLiveRegion="polite">
+                <View style={[styles.mark, styles[`${tone}Mark`]]} />
+                <View style={styles.saidWords}>{words()}</View>
+              </View>
+              {buttons()}
             </View>
-            {buttons()}
-          </View>
+          )}
         </View>
       )}
     </CameraAccess>
@@ -377,6 +402,19 @@ const useStyles = makeStyles((colors, type) => ({
     overflow: 'hidden',
     backgroundColor: colors.cameraBackdrop,
   },
+  barePage: { paddingVertical: 0, paddingHorizontal: spacing.lg },
+  bareCard: { maxHeight: undefined },
+  over: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    // Clear of the light button at the right.
+    paddingRight: sizes.minTap + spacing.md,
+    paddingLeft: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  overText: { ...type.headline, color: colors.onCamera },
   overlay: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',

@@ -15,7 +15,15 @@ import type { LoanExtras } from './loans';
 
 export interface CopyPage {
   key: string;
-  kind: 'from' | 'quote' | 'word' | 'review' | 'note' | 'own' | 'empty';
+  kind:
+    | 'from'
+    | 'quote'
+    | 'word'
+    | 'review'
+    | 'note'
+    | 'own'
+    | 'pick'
+    | 'empty';
   /** Under the book: whose page it is, and which. */
   who: string;
   sub: string;
