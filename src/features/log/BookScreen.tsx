@@ -74,6 +74,7 @@ import { BackBar } from '../../ui/BackButton';
 import { Book3D } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
 import { BookFlyer } from '../../ui/BookFlyer';
+import { CoverTabs } from '../../ui/CoverTabs';
 import type { BookParts } from '../../ui/bookMesh';
 import { keptParts } from '../../ui/bookPartsKept';
 import { IconButton } from '../../ui/IconButton';
@@ -108,7 +109,7 @@ import type { FinishedAnswer } from '../../domain/logDraft';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import { duration, ease, motionTiming } from '../../ui/motion';
 import { meshErrorText } from '../meshErrorText';
-import { makeStyles, sizes, spacing } from '../../ui/theme';
+import { coverSizes, makeStyles, sizes, spacing } from '../../ui/theme';
 import { Marquee } from '../../ui/Marquee';
 import { CoverGlow } from '../../ui/CoverGlow';
 import { circlesOfBook, openCircleFrom } from './bookCircles';
@@ -1178,6 +1179,9 @@ export function BookScreen({ route, navigation }: Props) {
             flyerStyle,
           ]}
         >
+          {copyShown && tabs.length > 0 ? (
+            <CoverTabs tabs={tabs} {...coverSizes.large} />
+          ) : null}
           <BookCover
             binding={binding}
             size="large"

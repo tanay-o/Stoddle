@@ -103,10 +103,14 @@ export async function setCopyStory(
 }
 
 /**
- * Gives an owned book's copy its front, by the same best guess as migration 033, unless it has one.
- * `setOwned` and `putCover` call it, so the copy's cover is written down before another goes on.
+ * Gives an owned book's copy its front, by the same best guess as migration 033, unless it has one:
+ * one book's, or every owned book's. All that puts a cover on a book calls it, so the copy's cover
+ * is written down before another goes on, and an owned book with a cover always has its 3D book.
  */
-export async function noteCopyFront(db: Db, bookId: string): Promise<void> {
+export async function noteCopyFront(
+  db: Db,
+  bookId: string | null,
+): Promise<void> {
   await db.execute(
     `INSERT INTO book_copies (book_id, front, updated_at)
      SELECT b.id, CASE
@@ -117,10 +121,12 @@ export async function noteCopyFront(db: Db, bookId: string): Promise<void> {
                       WHERE u.book_id = b.id AND u.cover_id IS NULL
                       ORDER BY u.unlocked_at, u.rowid LIMIT 1), c.image) END, 0
      FROM books b JOIN book_covers c ON c.book_id = b.id
-     WHERE b.owned = 1 AND b.id = ?
+     WHERE b.owned = 1 AND (b.id = ? OR ? IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM book_copies k
+                       WHERE k.book_id = b.id AND k.front IS NOT NULL)
      ON CONFLICT(book_id) DO UPDATE SET front = excluded.front
        WHERE book_copies.front IS NULL`,
-    [bookId],
+    [bookId, bookId],
   );
 }
 

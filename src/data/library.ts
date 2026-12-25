@@ -509,6 +509,7 @@ export async function wearKeptCovers(db: Db): Promise<number> {
        JOIN edition_images i ON i.cover_id = e.cover_id
        WHERE e.book_id = b.id AND i.image IS NOT NULL)`,
   );
+  await noteCopyFront(db, null);
   const after = await db.execute('SELECT COUNT(*) AS n FROM book_covers');
   return Number(after.rows[0]?.n ?? 0) - Number(before.rows[0]?.n ?? 0);
 }

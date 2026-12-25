@@ -314,7 +314,8 @@ export function demoPages(): DemoPage[] {
         {
           id: 'demo-note',
           item: { kind: 'note', colour: 'normal-Yellow', shape: 'square' },
-          x: 118,
+          // Over the edge, so it shows on the closed book too.
+          x: 160,
           y: 218,
         },
       ],

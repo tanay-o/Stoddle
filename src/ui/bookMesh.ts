@@ -5,6 +5,7 @@
  */
 import {
   BlendMode,
+  ClipOp,
   FilterMode,
   MipmapMode,
   Skia,
@@ -15,6 +16,7 @@ import type {
   SkCanvas,
   SkImage,
   SkPaint,
+  SkPath,
   SkPoint,
 } from '@shopify/react-native-skia';
 
@@ -31,9 +33,10 @@ import {
   shade,
 } from '../domain/book3d';
 import type { BookLayer, BookModel, BookPose, Grid } from '../domain/book3d';
-import { edgeShows, tabPoints } from '../domain/bookTabs';
+import { edgeShows, noteCut, notePlace, tabPoints } from '../domain/bookTabs';
 import type { BookTab } from '../domain/bookTabs';
-import { stationeryColour } from '../domain/stationery';
+import { NOTE_SHAPES, stationeryColour } from '../domain/stationery';
+import { STUCK_SIZE } from '../domain/stuck';
 import { SKIN_SCALE } from './bookSkin';
 import type { BookSkin } from './bookSkin';
 
@@ -142,10 +145,12 @@ function drawMesh(
   );
 }
 
-/** A tab or strip that sticks out of the closed book, ready to draw. */
+/** A tab, a strip or a note that sticks out of the closed book, ready to draw. */
 export interface TabMesh {
   tab: BookTab;
   paint: SkPaint;
+  /** A note's outline, one wide and one tall. */
+  outline: SkPath | null;
 }
 
 export function tabMeshes(tabs: readonly BookTab[]): TabMesh[] {
@@ -153,7 +158,11 @@ export function tabMeshes(tabs: readonly BookTab[]): TabMesh[] {
     const paint = Skia.Paint();
     paint.setAntiAlias(true);
     paint.setColor(Skia.Color(stationeryColour(tab.item.colour).hex));
-    return { tab, paint };
+    const outline =
+      tab.item.kind === 'note'
+        ? Skia.Path.MakeFromSVGString(NOTE_SHAPES[tab.item.shape].path)
+        : null;
+    return { tab, paint, outline };
   });
 }
 const NO_TABS: readonly TabMesh[] = [];
@@ -164,7 +173,7 @@ const AT_EDGE = 0.8;
 
 function drawTab(
   canvas: SkCanvas,
-  { tab, paint }: TabMesh,
+  { tab, paint, outline }: TabMesh,
   model: BookModel,
   block: number[],
   pose: BookPose,
@@ -172,11 +181,27 @@ function drawTab(
   'worklet';
   // The corners: where it leaves the pages and its end, first at one side, then at the other.
   const f = project(tabPoints(model, block, tab), pose);
+  const { kind } = tab.item;
+  if (kind === 'note') {
+    if (!outline) return;
+    const cut = noteCut(tab);
+    canvas.save();
+    canvas.concat(Skia.Matrix(notePlace(tab, f)));
+    canvas.clipRect(
+      Skia.XYWHRect(cut.x, cut.y, cut.width, cut.height),
+      ClipOp.Intersect,
+      true,
+    );
+    canvas.scale(STUCK_SIZE.note.width, STUCK_SIZE.note.height);
+    canvas.drawPath(outline, paint);
+    canvas.restore();
+    return;
+  }
   const at = (a: number, b: number, part: number): SkPoint => ({
     x: f[a * 2] + (f[b * 2] - f[a * 2]) * part,
     y: f[a * 2 + 1] + (f[b * 2 + 1] - f[a * 2 + 1]) * part,
   });
-  const round = ROUND[tab.item.kind];
+  const round = ROUND[kind];
   const along = Math.min(0.5, (round * tab.out) / tab.long);
   const points = [
     at(0, 0, 0),
