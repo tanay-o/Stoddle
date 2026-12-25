@@ -325,6 +325,8 @@ Stoddle picks
 
 Adding a page to a book
 - [ ] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped.
+- [ ] **Bug: moving a sticker draws on the page.** Drawing and adding things are to be two separate steps: while drawing, no tabs, stickers or notes can be added or moved; once drawing is done, they can, and a finger no longer draws.
+  - Open: can the reader go back to drawing afterwards, and do the things already on the page stay put while they do?
 - [ ] **It should be plain that a paper can be moved:** when one is added, it flies in and settles into place.
 - [ ] **Then the whole page is shown,** and the reader adds it to the book from there.
 - [ ] **Bookmarks** join the things you can add to a 3D book. Asked for on 2026-12-24 too ("Bookmarks and similar things that stick out of the pages", above), and still not built.
