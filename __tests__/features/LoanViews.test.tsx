@@ -184,7 +184,10 @@ test('later readers see nothing unless both switches say so, and only from a pho
   });
   await render(<BookLoans bookId="b1" />);
   await press('Give back');
-  const [rating, later] = screen.getAllByRole('switch');
+  const rating = screen.getByRole('switch', { name: 'Rating' });
+  const later = screen.getByRole('switch', {
+    name: 'Let later readers see these',
+  });
   expect(screen.queryByText('With my name')).toBeNull();
   await act(async () => {
     fireEvent(rating, 'valueChange', true);
@@ -200,4 +203,24 @@ test('later readers see nothing unless both switches say so, and only from a pho
     expect.objectContaining({ rating: true, review: false }),
     { pages: [], pass: { later: true, name: false } },
   );
+});
+
+test('the borrower can stop showing the lender the page they are on', async () => {
+  const showPage = jest.fn(async () => {});
+  useLoans.setState({ loans: [loan({})], showPage });
+  await render(<BookLoans bookId="b1" />);
+  const row = screen.getByRole('switch', { name: "Show the page I'm on" });
+  expect(row.props.value).toBe(true);
+  expect(screen.getByText('Dev sees how far you are')).toBeTruthy();
+  await fireEvent(row, 'valueChange', false);
+  expect(showPage).toHaveBeenCalledWith('L1', false);
+
+  await act(async () => {
+    useLoans.setState({ loans: [loan({ pageHidden: true })] });
+  });
+  expect(screen.getByText("Dev can't see how far you are")).toBeTruthy();
+  await act(async () => {
+    useLoans.setState({ loans: [loan({ role: 'lender' })] });
+  });
+  expect(screen.queryByText("Show the page I'm on")).toBeNull();
 });

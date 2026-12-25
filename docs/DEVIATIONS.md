@@ -874,3 +874,8 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **It is never matched with your own copy:** not when adding, importing, searching, restoring or lending, and Shelf never offers to merge the two. A circle's book, or an import, takes a lent book only when you have no copy of your own.
 - **The same copy from the same friend again** goes on in the same book.
 - Loans open before 1.2 keep the book they are joined to, so no reading history is split.
+
+### The page you're on, and what can go with a book (user's decisions, 2026-12-25)
+
+- **The borrower's page is still shared, with a switch that starts on.** Off, nothing more about how far they are is sent, and the lender's phone is told to forget the page it had. This travels as an extra field on `accept`, not as a new signal: 1.1 ignores it and keeps the last page it was told.
+- **Pages, quotes and words are always listed when lending**, each saying so when the book has none. A list that hid its empty kinds left readers not knowing that anything could be sent.

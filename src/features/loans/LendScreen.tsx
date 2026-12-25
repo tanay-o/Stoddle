@@ -315,8 +315,6 @@ function SendWith({
     { what: 'quotes', title: 'Quotes', count: quotes.length },
     { what: 'words', title: 'Words', count: words.length },
   ] as const;
-  const shown = kinds.filter(({ count }) => count > 0);
-  if (shown.length === 0 && !hasEarlier) return null;
   const close = () => setChoosing(null);
   return (
     <>
@@ -324,16 +322,19 @@ function SendWith({
         header="Send with the book"
         footer={`${name} sees these until the book is back with you. Where it came from is never sent.`}
       >
-        {shown.map(({ what, title, count }) => (
+        {/* All three always, so it is plain what can go (1.2, user's decision). */}
+        {kinds.map(({ what, title, count }) => (
           <Row
             key={what}
             title={title}
             value={
-              refs[what].length > 0
+              count === 0
+                ? 'None in this book'
+                : refs[what].length > 0
                 ? `${refs[what].length} of ${count}`
                 : 'None'
             }
-            onPress={() => setChoosing(what)}
+            onPress={count > 0 ? () => setChoosing(what) : undefined}
           />
         ))}
         {hasEarlier ? (

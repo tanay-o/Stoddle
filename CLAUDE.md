@@ -67,7 +67,7 @@ Always:
 - Messages and friend data go only to the nearby people you message or add as friends.
 - Visible nearby is off by default. When on, it sends phones in range that don't know you yet a hello with one profile's name, emoji and colour. Nothing else goes to strangers.
 - Lending sends the friend the book's details and the loan's state, and once they accept, the copy's front, spine, back and condition. With them go only the pages the reader added, quotes and words they tick (all off at first, 20 pages at most), and, when switched on, what earlier readers said later ones may see. Where it came from is never sent.
-- The borrower sends back their progress, and only the extras and pages they tick on Give back. Later readers see those only if the borrower allows it, and their name only with a second switch. Both start off.
+- The borrower sends back their progress, unless they switch off **Show the page I'm on** (on at first), and only the extras and pages they tick on Give back. Later readers see those only if the borrower allows it, and their name only with a second switch. Both start off.
 - What was lent goes from the borrower's phone when the book is back.
 
 ### Open Library

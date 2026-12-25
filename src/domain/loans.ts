@@ -101,6 +101,8 @@ export interface Loan {
   pass?: LoanPass;
   /** The other phone has shown that it knows about files (1.2); 1.1 takes only the cover. */
   peerFiles?: boolean;
+  /** The borrower keeps the page they're on to themselves (1.2). */
+  pageHidden?: boolean;
   /** Restored from an export: history only, never syncs. */
   restored: boolean;
   createdAt: number;
@@ -120,7 +122,14 @@ export type LoanSignal =
       returnBy: number | null;
       from: CardFields;
     })
-  | (Base & { t: 'accept' })
+  | (Base & {
+      t: 'accept';
+      /**
+       * The borrower no longer shows the page they're on (1.2). A phone on 1.1 drops an accept it
+       * has had already, and keeps the last page it was told.
+       */
+      page?: false;
+    })
   | (Base & { t: 'decline' })
   | (Base & { t: 'withdraw' })
   | (Base & { t: 'progress'; progress: LoanProgress })
@@ -261,6 +270,7 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
       return { ...base, t, edition: e, returnBy: parsed.returnBy, from };
     }
     case 'accept':
+      return { ...base, t, ...(parsed.page === false ? { page: false } : {}) };
     case 'decline':
     case 'withdraw':
     case 'returned':
@@ -339,7 +349,10 @@ export function applyLoanSignal(
   }
   switch (s.t) {
     case 'accept':
-      return loan.state === 'offered' ? { ...loan, state: 'active' } : null;
+      if (loan.state === 'offered') return { ...loan, state: 'active' };
+      return s.page === false && loan.state === 'active' && loan.progress
+        ? { ...loan, progress: null, progressAt: null }
+        : null;
     case 'decline':
       return loan.state === 'offered' ? close(loan, 'declined', at) : null;
     case 'progress': {
@@ -402,6 +415,7 @@ export function snapshotFor(
   }
   switch (loan.state) {
     case 'active':
+      if (loan.pageHidden) return { ...base, t: 'accept', page: false };
       return loan.progress
         ? { ...base, t: 'progress', progress: loan.progress }
         : { ...base, t: 'accept' };
@@ -488,9 +502,11 @@ const sameWork = (b: LibraryBook, title: string, author: string) =>
  * The book this copy was on the borrower's shelf the last time the same friend lent it, or null: a
  * lent book is a book of its own (1.2), but the same copy borrowed again goes on where it was.
  */
-export function borrowedBefore<
-  B extends Pick<LibraryBook, 'id' | 'borrowed'>,
->(books: readonly B[], loans: readonly Loan[], loan: Loan): B | null {
+export function borrowedBefore<B extends Pick<LibraryBook, 'id' | 'borrowed'>>(
+  books: readonly B[],
+  loans: readonly Loan[],
+  loan: Loan,
+): B | null {
   const before = loans.filter(
     l =>
       l.id !== loan.id &&

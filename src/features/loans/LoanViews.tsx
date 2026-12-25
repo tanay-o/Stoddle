@@ -29,8 +29,9 @@ import { useBookWords } from '../../stores/words';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Group';
+import { SwitchRow } from '../../ui/FormRows';
 import { ProgressBar } from '../../ui/ProgressBar';
-import { makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, spacing, useColors } from '../../ui/theme';
 import { GiveBackSheet } from './GiveBackSheet';
 import { SentWithBook } from './SentWithBook';
 import { ensureNearby } from '../nearbyGate';
@@ -68,6 +69,7 @@ export function LoanCard({
   since?: boolean;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   const timeZone = deviceTimeZone();
   const now = Date.now();
   const loans = useLoans.getState();
@@ -219,6 +221,21 @@ export function LoanCard({
         <View style={styles.progress}>
           <Text style={styles.sub}>Sending cover… {Math.round(progress)}%</Text>
           <ProgressBar value={progress / 100} thin />
+        </View>
+      ) : null}
+      {loan.role === 'borrower' && loan.state === 'active' && !loan.restored ? (
+        <View style={styles.switch}>
+          <SwitchRow
+            title="Show the page I'm on"
+            detail={
+              loan.pageHidden
+                ? `${name} can't see how far you are`
+                : `${name} sees how far you are`
+            }
+            value={!loan.pageHidden}
+            onChange={shown => act(loans.showPage(loan.id, shown))}
+            trackOn={colors.buckram}
+          />
         </View>
       ) : null}
       {buttons.length > 0 ? (
@@ -417,6 +434,8 @@ const useStyles = makeStyles((colors, type) => ({
   sub: { ...type.footnote, color: colors.faded },
   body: { ...type.subhead, color: colors.ink },
   progress: { gap: spacing.xs },
+  // The row brings its own room at the sides.
+  switch: { marginHorizontal: -spacing.md },
   buttons: {
     flexDirection: 'row',
     flexWrap: 'wrap',

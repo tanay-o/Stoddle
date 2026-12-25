@@ -201,6 +201,17 @@ describe('Send with the book', () => {
   };
   const sent = () => (lend.mock.calls as any[])[0][0].send;
 
+  test('pages, quotes and words are always listed; an empty one says so', async () => {
+    useBookPages.setState({ load: async () => {}, pages: {} });
+    useQuotes.setState({ loaded: true, quotes: [] });
+    await openForm();
+    for (const title of ['Pages you added', 'Quotes', 'Words'])
+      expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.getAllByText('None in this book')).toHaveLength(3);
+    await fireEvent.press(screen.getByText('Quotes'));
+    expect(screen.queryByText('Quotes to send')).toBeNull();
+  });
+
   test('nothing goes unless it is ticked', async () => {
     await openForm();
     await press('button', 'Lend to Ana');

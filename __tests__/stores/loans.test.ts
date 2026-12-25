@@ -386,6 +386,36 @@ describe('borrower', () => {
     });
   });
 
+  test('the page I’m on goes to the lender until I switch it off, and again once on', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    await loans().accept('L1');
+    const { bookId, pageHidden } = (await getLoan(db, 'L1'))!;
+    expect(pageHidden).toBeUndefined();
+    const read = (id: string, endPage: number) =>
+      saveSession(bookId, {
+        id,
+        startPage: 0,
+        endPage,
+        minutes: 20,
+        endedAt: endPage * 1000,
+        source: 'manual',
+      });
+    await loans().showPage('L1', false);
+    expect(last()).toMatchObject({ t: 'accept', page: false });
+    expect(await getLoan(db, 'L1')).toMatchObject({ pageHidden: true });
+    sent = [];
+    await read('s1', 30);
+    await settle();
+    expect(sent.filter(s => s.signal?.t === 'progress')).toEqual([]);
+
+    await loans().showPage('L1', true);
+    expect(last()).toMatchObject({ t: 'progress', progress: { page: 30 } });
+    await read('s2', 45);
+    await settle();
+    expect(last()).toMatchObject({ t: 'progress', progress: { page: 45 } });
+  });
+
   test('give back sends only what I ticked', async () => {
     await befriend();
     await handleLoanSignal(ANA, offer(), 1);

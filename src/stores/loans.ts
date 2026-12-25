@@ -108,6 +108,8 @@ interface LoansState {
   confirmGiveBack(id: string, gotIt: boolean): Promise<void>;
   accept(id: string): Promise<void>;
   decline(id: string): Promise<void>;
+  /** Whether the lender sees the page I'm on. */
+  showPage(id: string, shown: boolean): Promise<void>;
   giveBack(
     id: string,
     pick: GiveBackPick,
@@ -409,6 +411,18 @@ export const useLoans = create<LoansState>()((set, get) => ({
     await send(next, { rc: 'loan', id, t: 'decline' }).catch(warn);
   },
 
+  async showPage(id, shown) {
+    const loan = await getLoan(await db(), id);
+    if (!loan || loan.role !== 'borrower' || loan.state !== 'active') return;
+    const next: Loan = {
+      ...loan,
+      pageHidden: !shown,
+      progress: shown ? progressOf(loan.bookId) : null,
+    };
+    await save(next);
+    await send(next, snapshotFor(next)).catch(warn);
+  },
+
   async giveBack(id, pick, more) {
     const loan = await getLoan(await db(), id);
     if (!loan || loan.role !== 'borrower' || loan.state !== 'active') return;
@@ -562,6 +576,7 @@ async function resendTo(address: string): Promise<void> {
 async function sendProgress(): Promise<void> {
   for (const loan of useLoans.getState().loans) {
     if (loan.role !== 'borrower' || loan.state !== 'active') continue;
+    if (loan.pageHidden) continue;
     const progress = progressOf(loan.bookId);
     if (!progress || sameProgress(progress, loan.progress)) continue;
     const next = { ...loan, progress };
