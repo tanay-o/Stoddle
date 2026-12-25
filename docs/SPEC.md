@@ -363,9 +363,15 @@ Each feature lists what to build and the acceptance criteria that define done; t
 
 ### F1. Onboarding, profiles and friends (0.10.0)
 
-Screens: Welcome ("No account, no email. Your phone is your identity."), seven profile steps (Name and `@handle`, Look, Genres, Read style, Interests, Favourites when lookups are allowed, Who sees what), Permissions explainer, the Stoddle picks (1.2; not on a restored phone, nor with Internet on Never), and Done.
+Setup (redone in 1.2; `src/domain/setupFlow.ts` has the order for each kind of reader): Welcome (**Get started** or **Bring my books**), then one question a page: Name and `@handle`, Look, Genres, the reading goals (F22), Internet, What others see (which asks for Bluetooth), the first book, the Stoddle picks, and a waiting page that opens onto Shelf.
 
-- [ ] First launch walks the seven profile steps (skipping any optional step after Name), starts the mesh on Permissions, saves the `Personal` profile in SQLite alongside `display_name`, and celebrates on Done.
+- [ ] First launch walks those pages. Name and two genres are needed; the rest can be passed. Theme, read style, languages and interests are not asked: they are in Settings and Edit profile. The mesh starts on What others see. The profile, then the goals, then the picks are saved on the last page, and closing the app after the profile is saved loses nothing.
+- [ ] Bring my books takes a Goodreads, StoryGraph or other file, a Stoddle export, or a pasted list. An export brings the profile, so Name, Look and Genres are skipped, and the goals too when it has them. No cover is looked up before the Internet page is answered.
+- [ ] The first book is scanned by its barcode, shown in 3D and put on Reading now; then its front, spine and back can be photographed. A book already on Shelf is used, never doubled, and a finished one stays finished. With no camera, internet or match its title, author and pages are typed. **No book here** passes.
+- [ ] Picks are offered only when no file brought books in, the phone is online and Internet isn't Never. No book or pick is shown before its cover is on the phone.
+- [ ] The waiting page lasts until every cover Shelf shows without See all has been looked for: all of Reading now and the first 10 of each other shelf. The rest come after. Offline or stalled, it offers **Open Stoddle**.
+- [ ] A phone set up before 1.2 is invited once, when nothing else has the reader's attention and never in the launch that asks for goals: keep the profile, make a new one beside it, or start over. Nothing about a profile changes before the end. **Not now** is final; Settings → Help → Take setup again opens it any time.
+- [ ] Start over saves a copy of all the reader's own data first, and can't erase before the file is saved. It says what comes back and what goes for good, and names a circle that would be left with no admin. Setup then opens with the copy ready to bring back.
 - [ ] Upgrading phones with an existing `display_name` migrate their `kv` name, About, picture, symbol, colour and photo into `Personal` once (`migration 015`), pointing all circles at it without showing onboarding again.
 - [ ] Second launch skips onboarding and lands on Log in under 2 seconds on a mid-range phone.
 - [ ] Up to 5 profiles per phone, each with a private label, unique colour and `@handle`, and per-field share switches; each circle and friend sees the profile chosen for them (`rooms.profile_id`, `friends.profile_id`).

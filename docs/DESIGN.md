@@ -283,38 +283,23 @@ Every screen handles the same five states in the same way:
 | Error (blocking) | Its own screen, like Bluetooth denied |
 | Disabled | 40% opacity, and a footer that says why |
 
-### Onboarding (0.10.0)
+### Setup (1.2, user-approved pictures 2026-12-26)
 
-**Welcome** (built)
-- The logo at 120 pt, "Stoddle" in `ceremony`, the tagline "Read near the people you read with." in Montserrat italic `title3`, and "No account, no email. Your reading stays on your phone until you share it." in `bodySerif`.
-- On a first launch the logo doesn't zoom away (section 3): it glides from the middle of the screen into its place and shrinks to 120 pt, then the title, tagline, line and button fade up one after another.
-- One button, "Get started".
-- In 0.5.0 the logo replaces the old blue book icon.
+**Welcome**
+- The logo at 120 pt, "Stoddle" in `ceremony` and the tagline "Read near the people you read with." in Montserrat italic `title3`. **Get started**, and **Bring my books** in the plain style.
+- On a first launch the logo doesn't zoom away (section 3): it glides from the middle of the screen into its place and shrinks to 120 pt, then the words come one after another.
 
-**Seven profile steps (`StepLayout`, 0.10.0)**
-- Every step has a 2 pt `ProgressLine` under the safe area that fills with `spring.glide` (instant under Reduce Motion), a `display` title, optional `body` `faded` hint, `Continue`, and (after Name) a plain `Skip` button underneath. Content enters with `FadeInRight` over `duration.emphasized` (none under Reduce Motion). Steps push with `slide_from_right` (`fade` under Reduce Motion) over `duration.standard`.
-- `ChipGrid`: 44 pt tall wrapping capsules (`radius.chip`, `leaf` on `rule`, filled `buckram` with `onAccent` text and a `ZoomIn` checkmark when selected), staggered in by 40 ms (`FadeInDown`), with `haptics.choose()` on toggle and 40% dim + `haptics.cancel()` past a limit.
-1. **Name (`1/6`):** "What's your name?", hint "Readers nearby see this.", one large `title1` field. As you type, a grey `@handle` tracks `suggestHandle(name)` below it until tapped; tapping opens an editable Handle field (`cleanHandle`) with "Your @handle. Letters, numbers and _." or a red problem line. No Skip.
-2. **Look (`2/6`):** "Pick a look.", a 120 pt `Avatar` preview that pops on change (`ZoomIn.springify()`), three suggested looks built from your name and interests (`suggestLooks`) with "Shuffle" (`haptics.tick()`), "Symbol" (12 line symbols as 44 pt discs), "Colour" (8 bindings). Skip keeps initials.
-3. **Genres (`3/6`):** "What do you read?", hint "Pick a few.", `ChipGrid` of 20 genres. Skip.
-4. **Read style (`4/6`):** "How do you read?", "Format" (three `leaf` tiles for Print, E-book and Audio, filled `buckram` when chosen), "Pace" (three `leaf` radio rows: "A few a year", "About one a month", "Several a month"), and "Languages" (`LanguagePicker` with the device language preselected). Skip.
-   - **`LanguagePicker` (2026-11-30, user's request):** language names in their own scripts as `ChipGrid` chips, 15 ms apart. English, Hindi, Bengali, Marathi, Tamil, Telugu, Malayalam, Gujarati, Kannada, Urdu, Punjabi, Odia, Assamese and Maithili show first. A centred `buckram` chevron under them, with no text or box (as View more on the book view), turns over and shows Sanskrit, Nepali, Konkani, Dogri, Bodo, Spanish, French, German, Italian, Portuguese, Dutch, Chinese, Japanese, Korean and Arabic in the same grid, with `haptics.choose()`; screen readers hear "More languages" or "Fewer languages". A chosen language from behind the arrow always shows, and one unchosen while closed stays until the arrow is used, so no chip moves under a finger.
-5. **Interests (`5/6`):** "Beyond books?", hint "Helps readers find you.", `ChipGrid` of 18 interests. Skip.
-- ~~Favourites~~: removed in 0.11.1 at the user's request; onboarding no longer asks for favourite books. They are set in Me's Favourites box.
-6. **Who sees what (`6/6`):** "Who sees what.", hint "Change it any time in Me.", a live `ShareCardView` (`LinearTransition` over `duration.standard`) above one `Switch` per filled section and the footer "Your name, @handle and look are always shown."
+**Every page after it (`SetupPage`)** is laid out like the reading goals: Back, a short question in `ceremony` centred at the top, at most one line under it, one thing in the middle, the row of seven round steps (`SetupSteps`: done filled `buckram`, now ringed `gilt`), Next, and a quiet way past. The middle scrolls when large text makes it taller than its room.
+- **Name:** one centred `ceremony` field, the @handle under it. **Look:** the picture at 172 pt with others to either side at 0.54; a swipe or tap changes it, a dry line sits under it, **Emoji and colour** opens every choice. **Genres:** `ChipGrid`, centred. **Goals:** `GoalsFlow` with setup's steps in place of its gems. **Internet:** three rows. **What others see:** the `ShareCardView` and two switches.
+- `ChipGrid`: 44 pt tall wrapping capsules, filled `buckram` when chosen, 40 ms apart. `LanguagePicker` (Edit profile) uses it for languages in their own scripts, the rest behind a centred chevron.
+- **First book:** the camera fills the middle with its hint over it. Once the barcode is read there is no row of steps: the 3D book has the page.
+- **Bring my books, Start over and the invitation** use the same page, with no steps. What a file holds is shown as large `goalResult` numbers.
 
-**Permissions** (built; follows Share in 0.10.0)
-- "Your phone will ask for access", then Bluetooth ("To sync with your circle nearby, with no internet.") and Camera ("To scan a friend's code and invite them.").
-- "Continue" starts the mesh with "Starting sync…" and a spinner, then navigates to Done. If the mesh fails: "Sync couldn't start. Check Bluetooth is on, then try again." in the footer.
-
-**Done** (0.10.0)
-- The logo at 120 pt sits in the exact centre of the page, with "You're in." under it. They fade in together once the card has gone (1.1, user's request, 2026-12-19).
-- Centred `ShareCardView` holds for 400 ms, then scales to 0.2 and slides down toward the dial over `duration.emphasized`, followed by `celebrate('goal')` confetti and haptic and "You're in." in `ceremony` for 900 ms before entering the app. Under Reduce Motion it only fades.
-
-**Bluetooth denied** (built)
-- Replaces the whole app whenever Bluetooth access is off.
-- Shows a Bluetooth icon, "Bluetooth Access Is Off", and "To sync with your circles, allow Bluetooth access for Stoddle in Settings."
-- Buttons: "Open Settings" and "Try Again". "Try Again" shows a spinner while it retries.
+**Motion (user's rule 2026-12-26): nothing cross-fades, and anything 3D comes in from off the screen and leaves off it.**
+- **The book (`FlyingBook`)** waits out of sight until it is drawn, then flies in from the right turning 300°, 900 ms. It leaves to the left, turning on, 460 ms, before the camera opens or the page changes. It is one book from "There it is." to its photos.
+- **The ending (`Ending`):** the card flies in from the right, turns until only its edge shows, and the logo turns out of that edge. "You're in." rises from below and drops away, the logo turns and zooms as at launch, and Shelf's books come in from both sides along their own arc (`useFlyIn`), turning to face the reader.
+- **The invitation** slides up and down.
+- Reduce Motion: each of these is a fade.
 
 ### Circles (Home until 0.9)
 
@@ -715,7 +700,7 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 **Import a library** (`ImportScreen`, restore since 0.16.0)
 - **The list** (1.1): "Where are your books?" with Goodreads, StoryGraph, Another phone and Any other file, each with an `InfoIcon` in `buckram`; then "No file?" with **Paste a list**; then **Choose files**. Tapping a source opens a `GrowSheet`: its export page as a plain button, "Get your file" and "Bring it into Stoddle" with numbers running on, what comes across and what stays. The words are in `importSources.ts`.
 - **Paste a list** (1.1, `PasteListScreen`): a box, one book per line, and **Find books**. **Your list** (`PastedBooksScreen`): each book with a 56 × 84 cover, title, author and its shelf in a `buckramSoft` capsule (Want to read to start with). Books fill in as they are found, under a thin bar. Tapping one opens the five shelves, **Choose another match** and **Leave it out**. A book not found has a dashed box with "?". Then **Add 7 books**. **Join** (1.2, user-approved pictures 2026-12-26): a book already on the shelf whose pasted ISBN or page count is new to it can be tapped, and Choose another match offers **Join with my copy** ("On Finished · 99 pages"). Then it is ticked, "One book, with both ISBNs. Tap to undo.", and the row says "Joined with your copy, on Finished" in `buckram` beside the join icon. It is written only by the button, which then reads **Add 2 books, join 1**; after that it stays. Edit book lists "Joined from 2 copies": each ISBN, its pages, and "yours" or the day it was joined. A merge from Shelf is listed the same way.
-- **Importing** (1.1, `ImportingPage`): over the whole app, dial included, while the covers Shelf shows come.
+- **Importing** (1.1, `ImportingPage`): over the whole app, dial included, while the covers Shelf shows without See all come (all of Reading now, the first 10 of each other shelf). Since 1.2 its covers are at most 176 pt tall, 44 pt apart both ways so no sticker reaches another, wear their tabs, and turn up to 30° toward the edges; Open Stoddle runs both rows off the screen, 620 ms.
   - **The mist** (`WaveMist`): the dial's mist at 1.8 × 2.6, with its two waves in `buckram`, behind everything.
   - **Two rows of covers** (`CoverRow`), top left to right, bottom right to left, at 26 pt/s, up to 252 pt tall, 16 pt apart, dimmed by half of `dim`. Reading now, Reading next and the last finished, fetched first of all; Want to read joins when there are fewer than three of those. They start at three covers, each comes in once it is here, and no cover is in both rows. Never a binding.
   - **Under them:** the time left in `title1`, "Getting your shelf ready. 16 of 42 covers.", a thin bar, and room for **Open Stoddle**, which comes when each has been tried, or after 20 s with nothing new, or offline.

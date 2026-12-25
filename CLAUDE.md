@@ -88,6 +88,7 @@ When it is called:
 - Missing covers, for library and circle books, run on their own under Always allow and Ask each time, with no question: at launch, when Shelf opens, when the phone comes back online, when the app comes to the front, and again while the app is open after Open Library couldn't be reached. A book view lookup fills a missing cover the same way. Imports use the same calls.
 - Search (F25): only when the reader taps Search, never while typing. Ask each time asks once a search, which covers its further pages (five books each, the next as the list nears its end, at most 100), their covers, and the description of each book previewed. Covers go by cover id; by ISBN only for a typed ISBN with no cover id. Results are dropped when Search closes.
 - Paste a list: **Find books** looks each pasted line up by its ISBN, or its title and author, and downloads the matches' covers. Ask each time asks once for the whole list. Nothing is sent while typing.
+- In setup, no cover is looked up before the Internet page is answered. A pasted list or a scanned barcode there asks for itself, as elsewhere.
 - After an import or a restore, covers start by themselves, Shelf's first; titles and page counts ask first under Ask each time, then go on at the next launch without asking again.
 - Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Opening one sends nothing, and nothing downloads on its own.
 - A cover a circle member shared by its id is downloaded by that id.

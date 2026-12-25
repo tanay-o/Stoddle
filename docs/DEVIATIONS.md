@@ -945,3 +945,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Two places, for the beta.** On their own shelf comes first; Across your shelves is what picks did before.
 - **The page is not the reader's.** Its line and what is stuck on it come from `domain/pickPage.ts` and are never saved, exported or counted. They are scattered at random, the same way for a title every time. No page can be added to a pick.
 - **New picks by themselves with app updates** are for a later version.
+
+### The new setup (user-approved plan and pictures 2026-12-26)
+
+- **Fewer questions.** Theme, read style, languages, interests and Who sees what left setup. They stay in Settings and Edit profile. Taking setup again keeps what a profile has in them.
+- **The last page waits for covers, not for a set time.** The plan had 5 to 12 seconds. The user chose the Importing page, until each cover Shelf shows without See all has been looked for. Picks further down aren't waited for: this replaces "waits for every pick's cover" above.
+- **Books found in a file are shown as numbers only.** The picture had three covers, but none is downloaded before the Internet page.
+- **Two quarter circles were tried** for the waiting covers and turned down: two straight rows, with smaller books.
+- **One camera at a time.** The barcode camera is unmounted before the page that photographs a book opens, and the 3D book is off the screen by then. Both phones had crashed there before.
+- **Visible nearby** starts on only for a phone being set up. Taken again, setup shows the reader's own choice.
+- **The tips are as they were.** Their words wait for the separate work that explains the dial.
