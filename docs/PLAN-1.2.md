@@ -263,6 +263,14 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - [ ] Which choices could live somewhere else: to be brainstormed with the user. Nothing has moved.
 - Open: does the Edit book page get its cover beside the title? It was in the pictures, not answered.
 
+**From the phone test of main** (user, 2026-12-25; to be built later, nothing is started)
+- [ ] **A little glitchy:** it looks all right overall, but isn't fully smooth yet. Open: on which phone, on which screen, and doing what?
+- [ ] **Internet permission:** make sure it is asked properly. Now the question usually comes only after a tap on a book, and offers Always allow there. Open: when should it be asked instead (during setup, for example)? The question lives in `features/lookupConsent.ts`; `BookScreen.tsx` asks it for a book's details.
+- [ ] **Bluetooth check:** with Bluetooth off, "the 2 lines at the bottom" stay as they are, when they should show that it is off. Open: which lines, on which screen and phone? To look at first: `stores/syncHealth.ts` reads the radio every 10 s and on return, and the dial's red mist and its "Bluetooth is off" capsule show only on nearby screens (`useMistTone.ts`), so not on Shelf.
+- [ ] **Show my name to people nearby is on by default** (Settings → Privacy, Visible nearby; decided by the user). It is off today.
+  - This changes a privacy rule: phones in range that don't know you would get one profile's name, emoji and colour without you turning it on. `CLAUDE.md`, `PRIVACY.md`, the spec, `docs/DEVIATIONS.md`, the store's privacy answers and Reset settings change in the same PR.
+  - Open: do people who already have the app keep their choice, and does setup say it is on, with a way to turn it off there?
+
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
 - Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?
