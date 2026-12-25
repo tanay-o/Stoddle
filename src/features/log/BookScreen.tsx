@@ -613,11 +613,6 @@ export function BookScreen({ route, navigation }: Props) {
     };
   });
 
-  // Another cover is shown without what sticks out of your copy, so that fades on the way.
-  const flyerTabsStyle = useAnimatedStyle(() => ({
-    opacity: 1 - progress.value,
-  }));
-
   const timeZone = deviceTimeZone();
   const stats = useMemo(
     () =>
@@ -1184,12 +1179,8 @@ export function BookScreen({ route, navigation }: Props) {
             flyerStyle,
           ]}
         >
-          {flight.from && tabs.length > 0 ? (
-            <Animated.View
-              style={[StyleSheet.absoluteFill, !copyShown && flyerTabsStyle]}
-            >
-              <CoverTabs tabs={tabs} {...coverSizes.large} />
-            </Animated.View>
+          {copyShown && tabs.length > 0 ? (
+            <CoverTabs tabs={tabs} {...coverSizes.large} />
           ) : null}
           <BookCover
             binding={binding}

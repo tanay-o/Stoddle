@@ -80,12 +80,21 @@ test('a change to a page that was just removed doesn’t bring it back', async (
 });
 
 test('what sticks out of an owned book is read without its photos, and kept up to date', async () => {
+  const cover = 'data:image/jpeg;base64,FRONT';
   for (const id of ['b1', 'b2'])
     await db.execute(
       `INSERT INTO books (id, title, author, total_pages, binding, status, added_at, page_floor, owned)
        VALUES (?, 'Dune', '', 400, 'moss', 'reading', 1, 0, ?)`,
       [id, id === 'b1' ? 1 : 0],
     );
+  await db.execute(
+    'INSERT INTO book_copies (book_id, front, updated_at) VALUES (?, ?, 1)',
+    ['b1', cover],
+  );
+  await db.execute('INSERT INTO book_covers (book_id, image) VALUES (?, ?)', [
+    'b1',
+    cover,
+  ]);
   const stuck = [
     {
       id: 't',
@@ -98,8 +107,11 @@ test('what sticks out of an owned book is read without its photos, and kept up t
   await pages().add('b1', { page: 9, kind: 'written' });
   await pages().add('b2', { page: 3, kind: 'written', stuck });
   expect(pages().stuck).toEqual({
-    b1: [{ id: page.id, page: 3, stuck }],
+    b1: { worn: true, pages: [{ id: page.id, page: 3, stuck }] },
   });
+  await db.execute("UPDATE book_covers SET image = 'other'");
+  await pages().loadStuck();
+  expect(pages().stuck.b1!.worn).toBe(false);
   await pages().remove(page);
   expect(pages().stuck).toEqual({});
 });

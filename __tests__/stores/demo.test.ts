@@ -535,8 +535,10 @@ describe('removing it', () => {
     expect(bookPage(pride(), [])).toBe(0);
     expect(await listWords(db)).toEqual([]);
     expect(await pagesOfBook(db, id)).toEqual([]);
+    // Still owned, with a cover, so its copy has one: it stays a 3D book.
     expect(await getCopy(db, id)).toMatchObject({
-      front: null,
+      front: 'data:demo-front',
+      frontSource: 'guess',
       spine: null,
       back: null,
       cameFrom: null,

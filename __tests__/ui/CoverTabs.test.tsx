@@ -30,17 +30,23 @@ test('a note is drawn in its own shape and colour', async () => {
   expect(fill.payload).toBe(processColor(stationeryColour('neon-Pink').hex));
 });
 
-test('Shelf shows them for every owned book, whichever cover it wears', async () => {
+test('Shelf shows them only for a book you own that wears its own copy’s cover', async () => {
   const before = useLibrary.getState();
   const book = { totalPages: 400, title: 'Dune' };
   useLibrary.setState({
     books: [
       { ...book, id: 'mine', owned: true },
+      { ...book, id: 'other', owned: true },
       { ...book, id: 'not', owned: false },
     ] as typeof before.books,
-    covers: { mine: 'data:another' },
   });
-  useBookPages.setState({ stuck: { mine: pages, not: pages } });
+  useBookPages.setState({
+    stuck: {
+      mine: { worn: true, pages },
+      other: { worn: false, pages },
+      not: { worn: true, pages },
+    },
+  });
   const { result, unmount } = await renderHook(() => useShelfTabs());
   expect(Object.keys(result.current)).toEqual(['mine']);
   expect(result.current.mine).toHaveLength(1);

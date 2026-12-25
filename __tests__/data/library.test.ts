@@ -31,6 +31,7 @@ import {
   putEditionImage,
   putEditions,
 } from '../../src/data/unlocks';
+import { copyFront } from '../../src/data/bookCopies';
 import { addToList } from '../../src/data/lists';
 import { migrate, wipeDb } from '../../src/data/schema';
 import { saveWord } from '../../src/data/words';
@@ -251,6 +252,25 @@ test("a book on its binding wears a cover the phone already has: unlocked, then 
     d: 'data:off',
   });
   expect(await wearKeptCovers(db)).toBe(0);
+});
+
+test('an owned book dressed from a cover the phone holds has its copy’s front, so it is 3D', async () => {
+  const db = await migratedMemoryDb();
+  for (const [id, at] of [
+    ['a', 1],
+    ['b', 2],
+    ['c', 3],
+  ] as const)
+    await insertBook(db, { ...book(id, at), owned: id !== 'c' });
+  await keepCover(db, 'a', 'data:kept', 10);
+  await keepCover(db, 'c', 'data:kept', 10);
+  // One left without a front before.
+  await putCover(db, 'b', 'data:worn');
+  await db.execute("UPDATE book_copies SET front = NULL WHERE book_id = 'b'");
+  await wearKeptCovers(db);
+  expect(await copyFront(db, 'a')).toBe('data:kept');
+  expect(await copyFront(db, 'b')).toBe('data:worn');
+  expect(await copyFront(db, 'c')).toBeNull();
 });
 
 test("the next cover after one taken off: the newest other kept, else the circle's, else none (2026-12-16)", async () => {

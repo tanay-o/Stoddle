@@ -3,6 +3,7 @@
 import type { BloomRow } from '../domain/bloom';
 import type { EditionCover } from '../domain/bookLookup';
 import type { MilestoneKey, Tier, TokenGrant } from '../domain/unlocks';
+import { noteCopyFront } from './bookCopies';
 import type { Db } from './schema';
 
 export type Edition = EditionCover;
@@ -184,6 +185,7 @@ export async function spendBloomAndUnlock(
       'INSERT OR IGNORE INTO book_covers (book_id, image) VALUES (?, ?)',
       [u.bookId, u.image],
     );
+    await noteCopyFront(db, u.bookId);
     await db.execute('COMMIT');
     return 'ok';
   } catch (error) {

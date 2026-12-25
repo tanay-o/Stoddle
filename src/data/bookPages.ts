@@ -52,23 +52,25 @@ export async function pagesOfBook(db: Db, bookId: string): Promise<OwnPage[]> {
 export type PageStuck = Pick<OwnPage, 'id' | 'page' | 'stuck'>;
 
 /**
- * What is stuck on the pages of each owned book, for what sticks out of it on Shelf. The pages'
- * photos and words aren't read.
+ * What is stuck on the pages of each owned book, for the tabs that stick out of it on Shelf. The
+ * pages' photos and words aren't read. `worn` is false while the book wears another cover.
  */
 export async function stuckByBook(
   db: Db,
-): Promise<Record<string, PageStuck[]>> {
+): Promise<Record<string, { worn: boolean; pages: PageStuck[] }>> {
   const { rows } = await db.execute(
-    `SELECT p.id, p.book_id, p.page, p.stuck
+    `SELECT p.id, p.book_id, p.page, p.stuck, w.image = c.front AS worn
      FROM book_pages p
      JOIN books b ON b.id = p.book_id AND b.owned = 1
+     JOIN book_copies c ON c.book_id = p.book_id
+     LEFT JOIN book_covers w ON w.book_id = p.book_id
      WHERE p.stuck <> '[]' ORDER BY p.page, p.created_at, p.id`,
   );
-  const books: Record<string, PageStuck[]> = {};
+  const books: Record<string, { worn: boolean; pages: PageStuck[] }> = {};
   for (const row of rows) {
     const id = String(row.book_id);
-    books[id] ??= [];
-    books[id].push({
+    books[id] ??= { worn: Number(row.worn ?? 0) === 1, pages: [] };
+    books[id].pages.push({
       id: String(row.id),
       page: Number(row.page),
       stuck: readStuck(row.stuck),

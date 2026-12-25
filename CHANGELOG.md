@@ -9,7 +9,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Your copy** (user's request): a book you own keeps its own cover, whichever one it wears. When another cover is on, a small round button at its corner shows your copy; tap it to put your copy's cover back on. With it on, a tap on the cover opens **Your copy**: photograph its front, spine and back, write where it came from, and set its condition. It all stays on this phone and in your export.
 - **Photograph a book** (user's request): a frame on the camera shows where the cover, spine or back goes. Stoddle looks for the book's corners in the photo, and you check them: drag a corner, or drag inside its small square, which is zoomed in, to place it exactly. The picture is then straightened. It works for photos you take and photos you choose, for your copy's sides and for any book's cover. Your copy's spine sets how thick its 3D book is.
 - **Open your copy**: tap the page edges of the 3D book, or the book on Your copy, and it opens. Its pages turn with a drag, a tap or the arrows: where it came from, what the friends who borrowed it left, by page, and an empty page for the next reader.
-- **The 3D book flies** (user's request): it lifts off Shelf, turns on its way and lands with its spine showing, and goes back the same way. Page tabs, strips and sticky notes that hang over a page's edge stick out of the closed book, and on Shelf too, whichever cover it wears. There are no hollow parts from any side. A book you own gives off a faint light of its cover's colour.
+- **The 3D book flies** (user's request): it lifts off Shelf, turns on its way and lands with its spine showing, and goes back the same way. Page tabs, strips and sticky notes that hang over a page's edge stick out of the closed book, and on Shelf too, while it wears your own copy's cover. There are no hollow parts from any side. A book you own gives off a faint light of its cover's colour.
 - **Your copy counts what it holds** (user's request): quotes, words and pages. Tap Quotes or Words to pick which are pages in the book. Its photos are under **Edit**.
 - **Draw on your pages** (user's request): a pen, a highlighter and an eraser, on blank and scanned pages and on photos.
 - **Photo of a page** (user's request): keep a page with a doodle on it as it is, straight from the camera.
@@ -32,6 +32,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ### Fixed
+- **Your copy**: some books you own had a cover but no copy of their own, so they stayed flat. They now get it.
 - **Lending a book** sends your friend your own copy's cover. It used to send whichever cover the book was wearing.
 - **iPhone**: choosing or taking a photo for a book's cover crashed the app. Both now work.
 

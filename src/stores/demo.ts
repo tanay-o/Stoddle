@@ -10,7 +10,7 @@
 import { ulid } from 'ulid';
 import { create } from 'zustand';
 
-import { getCopy, putCopy } from '../data/bookCopies';
+import { getCopy, putCopy, noteCopyFront } from '../data/bookCopies';
 import { bookLookup } from '../data/bookLookup';
 import { deletePage, pagesOfBook, putPage } from '../data/bookPages';
 import { recordMessage, recordName, recordNear } from '../data/people';
@@ -1136,6 +1136,8 @@ async function removeDemoBook(
       if (copy[part] !== null && ours.copyPart(copy, part)) kept[part] = null;
     if (kept.front === null) kept.frontSource = 'guess';
     await putCopy(db, kept);
+    // A book that stays is still owned: its copy takes the cover it wears.
+    await noteCopyFront(db, id);
   }
   // The made-up finish, when the reader has since started the book again.
   for (const read of reads)
