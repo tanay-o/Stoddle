@@ -317,6 +317,8 @@ Stoddle picks
 - [ ] **Readers can add their own pages** to a pick. This changes "never owned or shared" for picks. The user also said "Stoddle picks are the accounts to keep", which probably means they are the reader's to keep: ask.
 - [ ] **Something about the author** in each pick.
 - [ ] **The Stoddle picks shelf sits below Reading next** on Shelf. (The note said "Stadelbeck's", taken to mean Stoddle picks.)
+- [ ] **When a book of the reader's meets a pick** (seen with Pride and Prejudice) and they answer that it is the same copy, the book wears the cover found by its ISBN, not Stoddle's own cover for the pick.
+  - Open: is Stoddle's cover kept as another cover to switch to, or dropped? What if the ISBN has no cover?
 
 Adding a page to a book
 - [ ] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped.
