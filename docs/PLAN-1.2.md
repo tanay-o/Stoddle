@@ -332,6 +332,8 @@ Getting around
 Adding a book
 - [ ] **The plus on the dial** (Add a book) still opens the old Add a book page. It should ask straight away: type it in or scan it.
   - Open: does typing use the new Paste a list way (type a title, it is looked up, tick or cross)? Where do the old page's other choices go?
+- [ ] **After scanning a book, the reader picks where it goes** (which shelf).
+  - Open: when several books are scanned in a row, is it asked for each, or once for all of them?
 
 Messages
 - [ ] **The friends bar at the top does more:** the ring round a friend shows what they are waiting for you to accept. A tap opens a page of everything pending from that person, to accept or deny quickly, such as with a swipe left or right. To be thought through together.
