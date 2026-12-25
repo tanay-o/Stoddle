@@ -324,6 +324,28 @@ describe('dates', () => {
 });
 
 describe('matching', () => {
+  test('giving back says how many pages come with it; an older Stoddle says nothing', () => {
+    const giving = loan({
+      role: 'borrower',
+      state: 'giving_back',
+      extras: {},
+      pagesBack: 3,
+    });
+    const heard = decodeLoanSignal(encodeLoanSignal(snapshotFor(giving)!))!;
+    expect(heard).toMatchObject({ t: 'giveback', pages: 3 });
+    expect(applyLoanSignal(loan(), heard, 10)).toMatchObject({
+      state: 'giving_back',
+      pagesBack: 3,
+    });
+    const old = { rc: 'loan', id: 'L1', t: 'giveback', extras: {} };
+    const plain = decodeLoanSignal(JSON.stringify(old))!;
+    expect(applyLoanSignal(loan(), plain, 10)!.pagesBack).toBeUndefined();
+    for (const pages of [-1, 1.5, 'x', 21])
+      expect(
+        decodeLoanSignal(JSON.stringify({ ...old, pages })),
+      ).not.toHaveProperty('pages');
+  });
+
   test('a borrower who stops showing their page: the lender’s phone forgets it', () => {
     const page30 = {
       page: 30,

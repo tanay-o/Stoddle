@@ -427,14 +427,15 @@ export const useLoans = create<LoansState>()((set, get) => ({
     const loan = await getLoan(await db(), id);
     if (!loan || loan.role !== 'borrower' || loan.state !== 'active') return;
     const extras = await extrasFor(loan.bookId, pick);
+    const pagesBack = await packLeft(loan, more?.pages ?? []);
     const next: Loan = {
       ...loan,
       state: 'giving_back',
       extras,
+      ...(pagesBack > 0 ? { pagesBack } : {}),
       ...(more?.pass.later ? { pass: more.pass } : {}),
     };
     await save(next);
-    if (more?.pages.length) await packLeft(next, more.pages);
     await send(next, snapshotFor(next)).catch(warn);
     if (next.peer.address) await sendNext(next.peer.address).catch(warn);
   },

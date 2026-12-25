@@ -14,6 +14,8 @@ import { readDrawing } from './drawing';
 import { readExtras } from './loans';
 import type { Loan, LoanExtras } from './loans';
 
+export { MOST_PAGES } from './loans';
+
 export const LOAN_FILE_KINDS = [
   'front',
   'spine',
@@ -25,8 +27,6 @@ export const LOAN_FILE_KINDS = [
 ] as const;
 export type LoanFileKind = (typeof LOAN_FILE_KINDS)[number];
 
-/** The most pages that go with one loan, each way. */
-export const MOST_PAGES = 20;
 /** The most files one loan can bring to a phone. */
 export const MOST_FILES = 32;
 /** The largest file kept, in base64 letters: about 3 MB, more than a page's photo with a drawing. */
@@ -258,6 +258,28 @@ export function sendsFiles(loan: Loan): boolean {
   return loan.role === 'lender'
     ? loan.state === 'active' || loan.state === 'giving_back'
     : loan.state === 'giving_back' || loan.state === 'returned';
+}
+
+/** How long after the book is back a page may still be said to be on its way. */
+const LATE_PAGES_MS = 30 * 86_400_000;
+
+/**
+ * The borrower's pages going back with the book, while some are still on their way: how many the
+ * owner's phone has, of how many. Null once all are there, or when none were sent.
+ */
+export function pagesOnTheWay(
+  loan: Loan,
+  files: readonly Pick<LoanFile, 'kind' | 'way' | 'done'>[],
+  now: number,
+): { there: number; all: number } | null {
+  if (loan.restored) return null;
+  if (loan.state !== 'giving_back' && loan.state !== 'returned') return null;
+  if (loan.closedAt !== null && now - loan.closedAt > LATE_PAGES_MS)
+    return null;
+  const left = files.filter(f => f.kind === 'left');
+  const all = loan.role === 'lender' ? loan.pagesBack ?? 0 : left.length;
+  const there = left.filter(f => f.done).length;
+  return there < all ? { there, all } : null;
 }
 
 export interface SentLine {

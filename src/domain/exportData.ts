@@ -442,6 +442,8 @@ export function toAppExport(
         peer: { ...l.peer, address: null },
         coverFileId: null,
         peerFiles: undefined,
+        pageHidden: undefined,
+        pagesBack: undefined,
       })),
       bloom: library.bloom.map(row =>
         PRIVATE_BLOOM.test(row.key)

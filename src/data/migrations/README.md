@@ -37,3 +37,4 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 037 | `loan_files`: what goes with a lent book, each way, until the other phone has it; `loans.pass` and `loans.peer_files`; who left a page (1.2) |
 | 038 | `books.borrowed`, `books.lent_cover`: a friend's copy is a book of its own, in its owner's cover (1.2) |
 | 039 | `loans.page_hidden`: the borrower keeps the page they're on to themselves (1.2) |
+| 040 | `loans.pages_back`: how many pages come back with the book (1.2) |

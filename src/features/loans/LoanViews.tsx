@@ -16,7 +16,7 @@ import {
   returnByFrom,
 } from '../../domain/loans';
 import { inQuotes } from '../../domain/quotes';
-import { sentLines } from '../../domain/loanFiles';
+import { pagesOnTheWay, sentLines } from '../../domain/loanFiles';
 import type { Loan, LoanExtras } from '../../domain/loans';
 import { useOwnPages } from '../../stores/bookPages';
 import { useLibrary } from '../../stores/library';
@@ -86,6 +86,7 @@ export function LoanCard({
   const files = useLoanFiles(s => s.files[loan.id]);
   const going = useLoanFiles(s => s.going[loan.id]);
   const lines = useMemo(() => sentLines(files ?? [], going), [files, going]);
+  const late = pagesOnTheWay(loan, files ?? [], now);
   const [listing, setListing] = useState(false);
   const [givingBack, setGivingBack] = useState(false);
   const [changingDate, setChangingDate] = useState(false);
@@ -183,8 +184,9 @@ export function LoanCard({
   const there = lines.filter(line => line.state === 'there').length;
   const sent =
     lines.length > 0 &&
+    loan.role === 'lender' &&
     (loan.state === 'active' || loan.state === 'giving_back');
-  if (sent && loan.role === 'lender' && loan.peerFiles)
+  if (sent && loan.peerFiles)
     buttons.push({
       title: 'Sent with the book',
       plain: true,
@@ -206,15 +208,20 @@ export function LoanCard({
           You hadn't finished it. Where does it go on your shelf?
         </Text>
       ) : null}
-      {sent && loan.role === 'lender' && !loan.peerFiles ? (
+      {sent && !loan.peerFiles ? (
         <Text style={styles.sub}>
           Only the cover goes until {name} updates Stoddle.
         </Text>
       ) : sent && there < lines.length ? (
         <Text style={styles.sub}>
+          {`${there} of ${lines.length} sent. Keep both phones close.`}
+        </Text>
+      ) : null}
+      {late ? (
+        <Text style={styles.sub}>
           {loan.role === 'lender'
-            ? `${there} of ${lines.length} sent. Keep both phones close.`
-            : 'Your pages are on their way. Keep both phones close.'}
+            ? `${late.there} of ${late.all} pages from ${name} are here. Keep both phones close.`
+            : `${late.there} of ${late.all} pages sent. Keep both phones close.`}
         </Text>
       ) : null}
       {progress !== undefined && progress < 100 ? (
@@ -349,7 +356,14 @@ export function BookLoans({
   const after = useLoans.getState().needsAfterReturn();
   const mine = all.filter(l => l.bookId === bookId);
   const timeZone = deviceTimeZone();
-  const current = mine.filter(l => isOpen(l) || after.some(a => a.id === l.id));
+  const files = useLoanFiles(s => s.files);
+  // One that is back stays here while the borrower's pages are still on their way.
+  const current = mine.filter(
+    l =>
+      isOpen(l) ||
+      after.some(a => a.id === l.id) ||
+      pagesOnTheWay(l, files[l.id] ?? [], Date.now()) !== null,
+  );
   const history = mine
     .map(l => historyLine(l, timeZone))
     .filter((l): l is string => l !== null);

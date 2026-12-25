@@ -42,6 +42,7 @@ async function makePhone(network: FakeMeshNetwork, address: string) {
     memory: typeof import('../../test-support/memoryDb');
     drafts: typeof import('../../src/domain/profiles');
     rules: typeof import('../../src/domain/loans');
+    rulesOfFiles: typeof import('../../src/domain/loanFiles');
   };
   jest.isolateModules(() => {
     own = {
@@ -57,6 +58,7 @@ async function makePhone(network: FakeMeshNetwork, address: string) {
       memory: require('../../test-support/memoryDb'),
       drafts: require('../../src/domain/profiles'),
       rules: require('../../src/domain/loans'),
+      rulesOfFiles: require('../../src/domain/loanFiles'),
     };
   });
   const db = await own.memory.migratedMemoryDb();
@@ -446,6 +448,31 @@ test('a page still on its way when the book is back arrives afterwards', async (
   expect(waiting(ana)).toBe(0);
   const bookId = tanvi.book().id;
   expect(tanvi.pages.useBookPages.getState().pages[bookId]).toHaveLength(1);
+});
+
+test('both phones know how many pages are still on their way, also once the book is back', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const ids = await addPages(ana, page(90), page(91));
+  const left = (phone: Phone) =>
+    phone.rulesOfFiles.pagesOnTheWay(
+      phone.act().loans.find(l => l.id === id)!,
+      phone.files.useLoanFiles.getState().files[id] ?? [],
+      Date.now(),
+    );
+  expect(left(tanvi)).toBeNull();
+  tanvi.mesh.loseFiles(1);
+  await giveBack(id, ids);
+  await tanvi.act().markReturned(id);
+  await settle();
+  expect(left(ana)).toEqual({ there: 1, all: 2 });
+  expect(left(tanvi)).toEqual({ there: 1, all: 2 });
+  jest.advanceTimersByTime(ana.files.TRY_AGAIN_MS + 2000);
+  await settle();
+  expect(left(ana)).toBeNull();
+  expect(left(tanvi)).toBeNull();
 });
 
 test.each([

@@ -220,13 +220,15 @@ export async function packLoan(
   await loadAll();
 }
 
-/** Writes down the borrower's own pages that go back with the book. */
-export async function packLeft(loan: Loan, pageIds: string[]): Promise<void> {
+/** Writes down the borrower's own pages that go back with the book, and says how many. */
+export async function packLeft(loan: Loan, pageIds: string[]): Promise<number> {
   const db = await services().db;
-  const pages = (await pagesOfBook(db, loan.bookId)).filter(
-    p => !p.leftBy && pageIds.includes(p.id),
-  );
-  for (const page of pages.slice(0, MOST_PAGES))
+  const pages = (await pagesOfBook(db, loan.bookId))
+    .filter(p => !p.leftBy && pageIds.includes(p.id))
+    .slice(0, MOST_PAGES);
+  // Only what is ticked now: the app may have been closed halfway through giving back before.
+  await dropFiles(db, loan.id, 'out');
+  for (const page of pages)
     await putFile(db, {
       loanId: loan.id,
       name: fileNameOf(loan.id, 'left', page.id),
@@ -238,6 +240,7 @@ export async function packLeft(loan: Loan, pageIds: string[]): Promise<void> {
       done: false,
     });
   await loadAll();
+  return pages.length;
 }
 
 /** The loan ended: what the lender sent goes from both phones. */

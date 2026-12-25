@@ -158,6 +158,46 @@ test('the lender sees what has arrived and what waits', async () => {
   expect(screen.getByLabelText('Page 58, Waiting its turn')).toBeTruthy();
 });
 
+test('pages still on their way are said on both phones, also once the book is back', async () => {
+  const back = {
+    state: 'returned' as const,
+    closedAt: Date.now(),
+    pagesBack: 3,
+  };
+  const page = (name: string, way: 'in' | 'out', done: boolean) => ({
+    ...file(name, 'Page 58', done),
+    kind: 'left' as const,
+    way,
+  });
+  useLoans.setState({
+    loans: [loan({ ...back, peerFiles: true })],
+    afterDone: { L1: true },
+  });
+  useLoanFiles.setState({
+    files: { L1: [page('a', 'out', true), page('b', 'out', false)] },
+  });
+  await render(<BookLoans bookId="b1" />);
+  expect(
+    screen.getByText('1 of 2 pages sent. Keep both phones close.'),
+  ).toBeTruthy();
+  await act(async () => {
+    useLoans.setState({
+      loans: [loan({ ...back, role: 'lender', peerFiles: true })],
+    });
+    useLoanFiles.setState({ files: { L1: [page('a', 'in', true)] } });
+  });
+  expect(screen.getByText('Back from Dev')).toBeTruthy();
+  expect(
+    screen.getByText('1 of 3 pages from Dev are here. Keep both phones close.'),
+  ).toBeTruthy();
+  await act(async () => {
+    useLoanFiles.setState({
+      files: { L1: ['a', 'b', 'c'].map(n => page(n, 'in', true)) },
+    });
+  });
+  expect(screen.queryByText(/Keep both phones close/)).toBeNull();
+});
+
 test('a friend on an older Stoddle gets only the cover, and the lender is told', async () => {
   useLoans.setState({ loans: [loan({ role: 'lender' })], afterDone: {} });
   useLoanFiles.setState({ files: { L1: [file('a', 'The cover', false)] } });

@@ -10,6 +10,9 @@ import { isBookStatus } from './library';
 import type { BookStatus, LibraryBook } from './library';
 import { localDate, localTime } from './week';
 
+/** The most pages that go with one loan, each way. */
+export const MOST_PAGES = 20;
+
 export const DAY_MS = 86_400_000;
 export const LENDER_REMINDER_DAYS = 3;
 export const BORROWER_REMINDER_DAYS = 7;
@@ -103,6 +106,8 @@ export interface Loan {
   peerFiles?: boolean;
   /** The borrower keeps the page they're on to themselves (1.2). */
   pageHidden?: boolean;
+  /** How many pages the borrower sends back with the book (1.2). */
+  pagesBack?: number;
   /** Restored from an export: history only, never syncs. */
   restored: boolean;
   createdAt: number;
@@ -134,7 +139,13 @@ export type LoanSignal =
   | (Base & { t: 'withdraw' })
   | (Base & { t: 'progress'; progress: LoanProgress })
   | (Base & { t: 'due'; returnBy: number | null })
-  | (Base & { t: 'giveback'; extras: LoanExtras; pass?: LoanPass })
+  | (Base & {
+      t: 'giveback';
+      extras: LoanExtras;
+      pass?: LoanPass;
+      /** How many pages come with it (1.2). */
+      pages?: number;
+    })
   | (Base & { t: 'returned' });
 
 export function encodeLoanSignal(s: LoanSignal): string {
@@ -287,7 +298,19 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
       const x = readExtras(parsed.extras);
       if (!x) return null;
       const pass = readPass(parsed.pass);
-      return { ...base, t, extras: x, ...(pass ? { pass } : {}) };
+      const { pages } = parsed;
+      return {
+        ...base,
+        t,
+        extras: x,
+        ...(pass ? { pass } : {}),
+        ...(isNum(pages) &&
+        Number.isInteger(pages) &&
+        pages > 0 &&
+        pages <= MOST_PAGES
+          ? { pages }
+          : {}),
+      };
     }
     default:
       return null;
@@ -378,6 +401,7 @@ export function applyLoanSignal(
             state: 'giving_back',
             extras: s.extras,
             ...(s.pass ? { pass: s.pass } : {}),
+            ...(s.pages ? { pagesBack: s.pages } : {}),
           }
         : null;
     default:
@@ -425,6 +449,7 @@ export function snapshotFor(
         t: 'giveback',
         extras: loan.extras ?? {},
         ...(loan.pass ? { pass: loan.pass } : {}),
+        ...(loan.pagesBack ? { pages: loan.pagesBack } : {}),
       };
     case 'declined':
       return { ...base, t: 'decline' };
