@@ -21,8 +21,10 @@ export function PickShelfBookScreen({ navigation, route }: Props) {
       books
         .filter(
           b =>
-            !circleId ||
-            !links.some(l => l.bookId === b.id && l.circleId === circleId),
+            // A Stoddle pick is never shared (1.2).
+            !b.stoddle &&
+            (!circleId ||
+              !links.some(l => l.bookId === b.id && l.circleId === circleId)),
         )
         .sort((a, b) => a.title.localeCompare(b.title))
         .map(book => ({

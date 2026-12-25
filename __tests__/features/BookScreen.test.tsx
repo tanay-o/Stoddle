@@ -15,6 +15,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import type { LibraryBook } from '../../src/domain/library';
+import { pickKey } from '../../src/domain/picks';
+import { QUOTED_PICKS } from '../../src/domain/quotedPicks';
 import {
   BookScreen,
   resetBookViewLookups,
@@ -153,6 +155,11 @@ jest.mock('../../src/ui/bookSkin', () => {
     }),
   };
 });
+// What is stuck on its pages is cut out natively too.
+jest.mock('../../src/ui/bookMesh', () => ({
+  ...jest.requireActual('../../src/ui/bookMesh'),
+  tabMeshes: () => [],
+}));
 jest.mock('../../src/ui/pageTypefaces', () => ({
   loadPageTypefaces: async () => {},
 }));
@@ -1416,5 +1423,63 @@ describe('your copy (1.2, F27)', () => {
       );
     });
     expect(button()).toBeNull();
+  });
+});
+
+describe('a Stoddle pick (1.2)', () => {
+  const quoted = QUOTED_PICKS[0]!;
+  const pick = (over: Partial<LibraryBook> = {}) =>
+    book('p1', {
+      status: 'want',
+      pick: true,
+      stoddle: 'shelf',
+      title: quoted.title,
+      author: quoted.author,
+      totalPages: quoted.totalPages,
+      importKey: pickKey(quoted),
+      ...over,
+    });
+  const show = async (over?: Partial<LibraryBook>) => {
+    useLibrary.setState({
+      books: [pick(over)],
+      covers: { p1: 'data:image/jpeg;base64,/9j/PICK' },
+    });
+    await renderBook('p1');
+  };
+
+  test('is a 3D book, labelled a pick, that opens to its line and takes no pages', async () => {
+    await show();
+    expect(screen.getByTestId('book-3d')).toBeTruthy();
+    expect(screen.getByText('Stoddle pick')).toBeTruthy();
+    expect(screen.queryByText('Owned')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Open the book' }));
+      await new Promise<void>(done => setTimeout(done, 900));
+    });
+    expect(screen.getByTestId('inside-copy')).toBeTruthy();
+    expect(screen.getByText(quoted.where)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a page' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit page' })).toBeNull();
+  });
+
+  test('can not be lent, owned or shared', async () => {
+    await show();
+    expect(screen.queryByRole('button', { name: /^Lend / })).toBeNull();
+    await act(() =>
+      fireEvent.press(
+        screen.getByRole('button', { name: `Edit ${quoted.title}` }),
+      ),
+    );
+    expect(screen.queryByText('Mark as owned')).toBeNull();
+    expect(screen.queryByText('Share with a circle…')).toBeNull();
+    // On the picks' own shelf, Want to read is somewhere to move it to.
+    expect(screen.getByText('Stoddle picks')).toBeTruthy();
+  });
+
+  test('stays a pick once it is read', async () => {
+    await show({ status: 'reading', pick: undefined, stoddle: 'spread' });
+    expect(screen.getByText('Stoddle pick')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start reading' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open the book' })).toBeTruthy();
   });
 });

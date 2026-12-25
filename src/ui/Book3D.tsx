@@ -81,6 +81,7 @@ export function Book3D({
   pages,
   condition,
   seed,
+  pickFor = null,
   ready = true,
   onCover,
   onPages,
@@ -102,6 +103,8 @@ export function Book3D({
   condition: CopyCondition | null;
   /** The book's own, so its wear is always the same: its id. */
   seed: string;
+  /** Whom a Stoddle pick is for, on its back ('' without a name); null for any other book. */
+  pickFor?: string | null;
   /** False while the cover flies into place, so nothing is painted under it. */
   ready?: boolean;
   onCover: (from: OpenedFrom) => void;
@@ -121,8 +124,18 @@ export function Book3D({
 }) {
   const reduceMotion = useReducedMotion();
   const look = useMemo(
-    () => ({ title, author, front, spine, back, pages, condition, seed }),
-    [title, author, front, spine, back, pages, condition, seed],
+    () => ({
+      title,
+      author,
+      front,
+      spine,
+      back,
+      pages,
+      condition,
+      seed,
+      pickFor,
+    }),
+    [title, author, front, spine, back, pages, condition, seed, pickFor],
   );
   const [parts, setParts] = useState<BookParts | null>(() => keptParts(look));
   const stuck = useMemo(() => tabMeshes(tabs), [tabs]);

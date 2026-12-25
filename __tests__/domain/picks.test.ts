@@ -1,104 +1,128 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { countedBooks, finishedInYear, pileOf } from '../../src/domain/library';
+import { matchLibraryBook } from '../../src/domain/circleBooks';
+import {
+  countedBooks,
+  finishedInYear,
+  picksShelf,
+  pileOf,
+} from '../../src/domain/library';
+import { matchScan } from '../../src/domain/loans';
 import type { LibraryBook } from '../../src/domain/library';
 import { meStats } from '../../src/domain/meStats';
 import {
-  choosePicks,
   MAX_PICKS,
+  MIN_PICKS,
+  awaitsCover,
+  choosePicks,
+  onPicksShelf,
   pickAsBook,
   pickKey,
-  picksMessage,
+  picksFrom,
+  placePicks,
   planPicks,
-  spreadPicks,
+  quotedPick,
 } from '../../src/domain/picks';
-import type { CatalogPick } from '../../src/domain/picks';
+import { QUOTED_PICKS } from '../../src/domain/quotedPicks';
+import type { QuotedPick } from '../../src/domain/quotedPicks';
 import { GENRES } from '../../src/domain/profiles';
 
 const NOW = Date.UTC(2026, 11, 3, 12);
 let counter = 0;
 const newId = () => `id${++counter}`;
 
-/** 13 books in every genre, `Genre 1` to `Genre 13`. */
-const CATALOG: CatalogPick[] = GENRES.flatMap((genre, g) =>
-  Array.from({ length: 13 }, (_, i) => ({
-    genre,
-    rank: i + 1,
+/** Three books in every genre. */
+const CATALOG: QuotedPick[] = GENRES.flatMap((genre, g) =>
+  Array.from({ length: 3 }, (_, i) => ({
+    genres: [genre],
     title: `${genre} ${i + 1}`,
     author: `Author ${g}`,
     isbn: `978000${String(g).padStart(2, '0')}${String(i).padStart(5, '0')}`,
     workId: `OL${g * 100 + i}W`,
     coverId: g * 100 + i + 1,
     totalPages: 300,
+    quote: 'A line.',
+    where: 'Chapter 1',
+    at: 0.5,
+    gutenberg: 1,
   })),
 );
 
 const titles = (picks: { title: string }[]) => picks.map(p => p.title);
 
 describe('choosePicks', () => {
-  it('takes every book of one genre, best first', () => {
-    expect(titles(choosePicks(['Horror'], CATALOG))).toEqual(
-      Array.from({ length: 13 }, (_, i) => `Horror ${i + 1}`),
-    );
-  });
-
-  it('goes round the genres: the first of each, then the second', () => {
-    const chosen = titles(
-      choosePicks(['Poetry', 'Fantasy', 'Travel'], CATALOG),
-    );
-    expect(chosen).toHaveLength(39);
+  it("goes round the reader's genres, then fills up to 14 from the others", () => {
+    const chosen = titles(choosePicks(['Poetry', 'Fantasy'], CATALOG));
     expect(chosen.slice(0, 6)).toEqual([
       'Fantasy 1',
       'Poetry 1',
-      'Travel 1',
       'Fantasy 2',
       'Poetry 2',
-      'Travel 2',
+      'Fantasy 3',
+      'Poetry 3',
     ]);
+    expect(chosen).toHaveLength(MIN_PICKS);
+    expect(new Set(chosen).size).toBe(MIN_PICKS);
   });
 
-  it('stops at 50, so every genre gets its best', () => {
-    const chosen = choosePicks([...GENRES], CATALOG);
-    expect(chosen).toHaveLength(MAX_PICKS);
-    for (const genre of GENRES)
-      expect(
-        chosen.filter(p => p.genre === genre).length,
-      ).toBeGreaterThanOrEqual(2);
-    expect(chosen.every(p => p.rank <= 3)).toBe(true);
+  it('stops at 27', () => {
+    expect(MAX_PICKS).toBe(27);
+    expect(choosePicks([...GENRES], CATALOG)).toHaveLength(MAX_PICKS);
+    expect(choosePicks([], CATALOG)).toHaveLength(MAX_PICKS);
   });
 
   it('counts a book in two genres once', () => {
-    const shared = { ...CATALOG[0]!, genre: 'Classics' as const, rank: 1 };
-    const catalog = [
-      ...CATALOG.filter(p => !(p.genre === 'Classics' && p.rank === 1)),
-      shared,
-    ];
-    const chosen = choosePicks(['Literary', 'Classics'], catalog);
-    expect(chosen.filter(p => p.workId === shared.workId)).toHaveLength(1);
-    expect(chosen).toHaveLength(25);
+    const both = { ...CATALOG[0]!, genres: ['Fantasy', 'Poetry'] as const };
+    const chosen = choosePicks(['Fantasy', 'Poetry'], [both, ...CATALOG]);
+    expect(chosen.filter(p => p === both)).toHaveLength(1);
   });
 
-  it('uses every genre for a profile with none', () => {
-    expect(choosePicks([], CATALOG)).toHaveLength(MAX_PICKS);
+  it('gives 14 to 27 real books for any one genre, and for all', () => {
+    for (const genres of [[], [...GENRES], ...GENRES.map(genre => [genre])]) {
+      const count = choosePicks(genres).length;
+      expect(count).toBeGreaterThanOrEqual(MIN_PICKS);
+      expect(count).toBeLessThanOrEqual(MAX_PICKS);
+    }
   });
 });
 
-describe('spreadPicks', () => {
+test('every book has its line, place, ID, ISBN and cover', () => {
+  for (const pick of QUOTED_PICKS) {
+    expect(pick.quote.trim()).toBe(pick.quote);
+    expect(pick.quote.length).toBeGreaterThan(10);
+    expect(pick.where).not.toBe('');
+    expect(pick.at).toBeGreaterThan(0);
+    expect(pick.at).toBeLessThan(1);
+    expect(pick.genres.length).toBeGreaterThan(0);
+    expect(pick.workId).toMatch(/^OL\d+W$/);
+    expect(pick.isbn).toMatch(/^97[89]\d{10}$/);
+    expect(pick.coverId).toBeGreaterThan(0);
+    expect(pick.totalPages).toBeGreaterThan(0);
+  }
+  expect(new Set(QUOTED_PICKS.map(pickKey)).size).toBe(QUOTED_PICKS.length);
+});
+
+describe('placePicks', () => {
   const shelves = (n: number) => {
-    const spread = spreadPicks(choosePicks([...GENRES], CATALOG, n));
+    const placed = placePicks(CATALOG.slice(0, n), 'spread');
     return ['reading', 'finished', 'dnf', 'want'].map(
-      status => spread.filter(p => p.status === status).length,
+      status => placed.filter(p => p.status === status).length,
     );
   };
 
-  it('fills Reading now, Finished and Didn’t finish with four each, the rest Want to read', () => {
-    expect(shelves(50)).toEqual([4, 4, 4, 38]);
-    expect(shelves(13)).toEqual([4, 4, 4, 1]);
-    expect(shelves(4)).toEqual([4, 0, 0, 0]);
+  it('spreads up to four on each shelf, the rest on Want to read', () => {
+    expect(shelves(14)).toEqual([4, 4, 4, 2]);
+    expect(shelves(27)).toEqual([4, 4, 4, 15]);
+  });
+
+  it('starts none on their own shelf', () => {
+    const placed = placePicks(CATALOG.slice(0, 14), 'shelf');
+    expect(placed.every(p => p.status === 'want')).toBe(true);
+    expect(placed.some(p => p.page || p.rating || p.stoppedPage)).toBe(false);
   });
 
   it('gives made-up pages inside the book and ratings of 4 to 5, the same each time', () => {
-    const spread = spreadPicks(choosePicks([...GENRES], CATALOG));
-    for (const pick of spread) {
+    const placed = placePicks(CATALOG, 'spread');
+    for (const pick of placed) {
       const page = pick.page ?? pick.stoppedPage;
       if (page !== undefined) {
         expect(page).toBeGreaterThan(0);
@@ -106,15 +130,15 @@ describe('spreadPicks', () => {
       }
       if (pick.rating !== undefined) expect([4, 4.5, 5]).toContain(pick.rating);
     }
-    expect(spreadPicks(choosePicks([...GENRES], CATALOG))).toEqual(spread);
+    expect(placePicks(CATALOG, 'spread')).toEqual(placed);
   });
 });
 
-const PICKS = spreadPicks(choosePicks([...GENRES], CATALOG));
+const PICKS = placePicks(choosePicks([...GENRES], CATALOG), 'spread');
 
 describe('pickAsBook', () => {
   const book = (status: string) =>
-    pickAsBook(PICKS.find(p => p.status === status)!, 'b', NOW);
+    pickAsBook(PICKS.find(p => p.status === status)!, 'b', NOW, 'spread');
 
   it('shows progress through the page floor, with its ISBN', () => {
     const reading = PICKS[0]!;
@@ -126,6 +150,7 @@ describe('pickAsBook', () => {
       finishedAt: null,
       isbn: reading.isbn,
       pick: true,
+      stoddle: 'spread',
     });
   });
 
@@ -154,40 +179,40 @@ describe('pickAsBook', () => {
 
 describe('planPicks', () => {
   it('adds every pick to an empty library, each with its cover id', () => {
-    const plan = planPicks([], PICKS, NOW, newId);
-    expect(plan.add).toHaveLength(50);
+    const plan = planPicks([], PICKS, NOW, newId, 'spread');
+    expect(plan.add).toHaveLength(27);
     expect(plan.already).toBe(0);
     expect(plan.add[0]!.coverId).toBe(PICKS[0]!.coverId);
-    expect(new Set(PICKS.map(pickKey)).size).toBe(50);
+    expect(new Set(PICKS.map(pickKey)).size).toBe(27);
   });
 
   it('skips a pick the library has by its ISBN, whatever its title', () => {
     const own: LibraryBook = {
-      ...pickAsBook(PICKS[0]!, 'mine', 1),
+      ...pickAsBook(PICKS[0]!, 'mine', 1, 'spread'),
       title: 'Something else',
       importKey: null,
       pick: undefined,
     };
-    expect(planPicks([own], PICKS, NOW, newId).already).toBe(1);
+    expect(planPicks([own], PICKS, NOW, newId, 'spread').already).toBe(1);
   });
 
   it('skips a pick already in the library, whatever its pile', () => {
     const own: LibraryBook = {
-      ...pickAsBook(PICKS[0]!, 'mine', 1),
+      ...pickAsBook(PICKS[0]!, 'mine', 1, 'spread'),
       isbn: null,
       title: PICKS[0]!.title.toUpperCase(),
       status: 'finished',
       pick: undefined,
       importKey: null,
     };
-    const plan = planPicks([own], PICKS, NOW, newId);
-    expect(plan.add).toHaveLength(49);
+    const plan = planPicks([own], PICKS, NOW, newId, 'spread');
+    expect(plan.add).toHaveLength(26);
     expect(plan.already).toBe(1);
   });
 });
 
 describe('stats leave picks out', () => {
-  const picks = planPicks([], PICKS, NOW, newId).add.map(a => a.book);
+  const picks = planPicks([], PICKS, NOW, newId, 'spread').add.map(a => a.book);
   const own: LibraryBook = { ...picks[5]!, id: 'own', pick: undefined };
 
   it('countedBooks drops only untouched picks', () => {
@@ -212,16 +237,71 @@ describe('stats leave picks out', () => {
   });
 });
 
-test('the question names the genres the picks are curated from', () => {
-  expect(picksMessage(['Horror'], 13)).toMatch(
-    /^13 books from Horror, to look around with/,
+describe('a pick stays a pick', () => {
+  const made = pickAsBook(
+    placePicks([QUOTED_PICKS[0]!], 'shelf')[0]!,
+    'p',
+    NOW,
+    'shelf',
   );
-  expect(picksMessage(['Sci-fi', 'Fantasy', 'Horror'], 39)).toMatch(
-    /^39 books from Fantasy, Sci-fi and Horror/,
+
+  it('is on its own shelf until it is started or moved, and not on Want to read', () => {
+    expect(onPicksShelf(made)).toBe(true);
+    expect(pileOf([made], 'want')).toEqual([]);
+    expect(picksShelf([made])).toEqual([made]);
+    expect(onPicksShelf({ ...made, status: 'reading' })).toBe(false);
+    expect(pileOf([{ ...made, stoddle: 'spread' }], 'want')).toHaveLength(1);
+  });
+
+  it("keeps its line once it is read; the reader's own copy has none", () => {
+    expect(quotedPick({ stoddle: 'spread', importKey: made.importKey })).toBe(
+      QUOTED_PICKS[0],
+    );
+    expect(quotedPick({ ...made, stoddle: undefined })).toBeNull();
+    expect(quotedPick(null)).toBeNull();
+  });
+
+  it('waits for its cover before it shows', () => {
+    expect(awaitsCover(made, {})).toBe(true);
+    expect(awaitsCover(made, { p: 'data:' })).toBe(false);
+    expect(awaitsCover({ ...made, pick: undefined }, {})).toBe(false);
+  });
+
+  it('is never lent, and never taken for the copy that was scanned or is in a circle', () => {
+    const { isbn, title, author, totalPages } = made;
+    expect(matchScan([made], isbn!, title, author).kind).toBe('new');
+    expect(
+      matchLibraryBook([made], [], null, {
+        title,
+        author,
+        isbn: isbn!,
+        totalPages,
+      }),
+    ).toBeNull();
+  });
+});
+
+test('says truthfully which genres the books are from', () => {
+  const all = (genres: string[]) =>
+    CATALOG.filter(p => p.genres.some(g => genres.includes(g)));
+  expect(picksFrom(['Horror'], all(['Horror']))).toBe(
+    'Chosen for you from Horror, which you like.',
   );
-  expect(picksMessage(['Sci-fi', 'Fantasy', 'Horror', 'Poetry'], 50)).toMatch(
-    /^50 books from your 4 genres/,
+  expect(picksFrom(['Poetry', 'Fantasy'], all(['Poetry', 'Fantasy']))).toBe(
+    'Chosen for you from Fantasy and Poetry, which you like.',
   );
-  expect(picksMessage([], 50)).toMatch(/from every genre/);
-  expect(picksMessage([...GENRES], 50)).toMatch(/from every genre/);
+  expect(picksFrom(['Horror'], choosePicks(['Horror'], CATALOG))).toBe(
+    '3 are from Horror, which you like. The others are from other genres.',
+  );
+  // A genre with no book among them isn't named.
+  expect(picksFrom(['Horror', 'Poetry'], all(['Horror']))).toBe(
+    'Chosen for you from Horror, which you like.',
+  );
+  const four = ['Sci-fi', 'Fantasy', 'Horror', 'Poetry'];
+  expect(picksFrom(four, all(four))).toBe(
+    'Chosen for you from 4 of the genres you like.',
+  );
+  expect(picksFrom([], CATALOG)).toBe(
+    'Books from many genres, to start you off.',
+  );
 });

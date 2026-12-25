@@ -568,7 +568,8 @@ export function matchScan(
   author?: string,
 ): ScanMatch {
   // Someone else's copy is never the one in hand to lend (1.2).
-  const books = all.filter(b => !b.borrowed);
+  // Nor a Stoddle pick, which is no copy at all.
+  const books = all.filter(b => !b.borrowed && !b.stoddle);
   const same = books.find(b => b.isbn === isbn);
   if (same)
     return same.owned
@@ -926,7 +927,7 @@ export function lendableBooks(
     needsScan: 2,
   };
   return books
-    .filter(b => b.owned)
+    .filter(b => b.owned && !b.stoddle)
     .map((book): LendableBook => {
       const open = out.get(book.id);
       if (open) return { book, state: 'lent', lentTo: open.peer.name };

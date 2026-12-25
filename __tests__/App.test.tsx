@@ -113,6 +113,11 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
   await act(async () => {
     await fireEvent.press(last('Continue'));
   });
+  // Stoddle picks are offered last, and can wait.
+  await screen.findByText('Start with books picked for you');
+  await act(async () => {
+    await fireEvent.press(last('Not now'));
+  });
   expect(await screen.findByText("You're in.")).toBeTruthy();
 
   // The dial stands in for a tab bar: it opens on Log and offers the four gems a new phone has,

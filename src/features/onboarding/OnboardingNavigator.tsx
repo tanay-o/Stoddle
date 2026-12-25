@@ -13,6 +13,7 @@ import { InternetScreen } from './InternetScreen';
 import { LookScreen } from './LookScreen';
 import { NameScreen } from './NameScreen';
 import { PermissionsScreen } from './PermissionsScreen';
+import { PicksScreen } from './PicksScreen';
 import { ReadStyleScreen } from './ReadStyleScreen';
 import { RestoreScreen } from './RestoreScreen';
 import { ShareScreen } from './ShareScreen';
@@ -36,6 +37,8 @@ export type OnboardingParams = {
   /** May Stoddle look books up online (1.2). */
   Internet: undefined;
   Permissions: undefined;
+  /** The Stoddle picks, and where they go (1.2). */
+  Picks: undefined;
   Done: undefined;
 };
 
@@ -63,6 +66,7 @@ export function OnboardingNavigator() {
       <Stack.Screen name="Share" component={ShareScreen} />
       <Stack.Screen name="Internet" component={InternetScreen} />
       <Stack.Screen name="Permissions" component={PermissionsScreen} />
+      <Stack.Screen name="Picks" component={PicksScreen} />
       <Stack.Screen
         name="Done"
         component={DoneScreen}

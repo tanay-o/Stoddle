@@ -235,7 +235,7 @@ describe('sweepCovers (2026-12-15)', () => {
       coverFor: async () => null,
     } as unknown as BookLookup);
     useAppearance.setState({ internet: 'never' });
-    await library().addPicks(['Horror']);
+    await library().addPicks(['Horror'], 'spread');
     useAppearance.setState({ internet: 'always' });
     expect(library().picksWithoutCover().length).toBeGreaterThan(0);
     await sweepCovers();
@@ -286,7 +286,7 @@ describe('sweepCovers (2026-12-15)', () => {
 });
 
 test('picks are in the one cover run with every other book (2026-12-16)', async () => {
-  await library().addPicks(['Horror']);
+  await library().addPicks(['Horror'], 'spread');
   expect(
     library()
       .booksWithoutCover()
@@ -472,7 +472,7 @@ describe('Settings → Covers (2026-12-05)', () => {
         return `data:image/jpeg;base64,${book.title}`;
       },
     } as unknown as BookLookup);
-    const { added } = await library().addPicks(['Horror']);
+    const { added } = await library().addPicks(['Horror'], 'spread');
     expect(added).toBeGreaterThan(0);
     const result = await library().retryMissingCovers();
     expect(cover).toHaveBeenCalled();

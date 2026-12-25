@@ -535,7 +535,7 @@ function readBook(v: unknown): LibraryBook {
     stoppedPage: numOrNull(o.stoppedPage),
     dnfReason: strOrNull(o.dnfReason, MAX_LONG),
     importKey: strOrNull(o.importKey),
-    owned: o.owned === true,
+    owned: o.owned === true && o.stoddle == null,
     // Its Open Library ID (2026-12-16), only when it is one.
     ...(typeof o.olWork === 'string' &&
       parseOlWork(o.olWork) && { olWork: parseOlWork(o.olWork)! }),
@@ -547,6 +547,10 @@ function readBook(v: unknown): LibraryBook {
     // A friend's copy (1.2) stays a book of its own.
     ...(o.joined != null &&
       readJoined(o.joined).length > 0 && { joined: readJoined(o.joined) }),
+    // It stays Stoddle's pick (1.2), never the reader's own copy.
+    ...((o.stoddle === 'shelf' || o.stoddle === 'spread') && {
+      stoddle: o.stoddle,
+    }),
     ...(o.borrowed === true && { borrowed: true }),
     ...(o.borrowed === true && o.lentCover === true && { lentCover: true }),
   };
@@ -1011,7 +1015,9 @@ function bookKeys(book: LibraryBook): string[] {
   if (isbn) keys.push(isbn);
   for (const copy of book.joined ?? []) if (copy.isbn) keys.push(copy.isbn);
   // A friend's copy is never the reader's own of the same book (1.2).
-  return book.borrowed ? keys.map(key => `lent:${key}`) : keys;
+  if (book.borrowed) return keys.map(key => `lent:${key}`);
+  // Nor is a Stoddle pick (1.2).
+  return book.stoddle ? keys.map(key => `pick:${key}`) : keys;
 }
 
 const readKey = (bookId: string, finishedAt: number) =>

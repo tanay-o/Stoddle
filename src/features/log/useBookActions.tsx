@@ -11,6 +11,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { bookStats, finishSummary } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
+import { onPicksShelf } from '../../domain/picks';
 import { wholeIn } from '../../domain/typedValue';
 import type {
   BookStatus,
@@ -58,7 +59,7 @@ import {
 } from '../lookupConsent';
 import { meshErrorText } from '../meshErrorText';
 import { FinishSheet } from './FinishSheet';
-import { LOWER_PILES, PILE_TITLES } from './piles';
+import { LOWER_PILES, PICKS_TITLE, PILE_TITLES } from './piles';
 import { StopSheet } from './StopSheet';
 import { bookTop } from '../menuTop';
 
@@ -284,14 +285,14 @@ export function useBookActions({
         key: 'move',
         title: 'Move to…',
         Icon: MoveIcon,
-        value: PILE_TITLES[target.status],
+        value: onPicksShelf(target) ? PICKS_TITLE : PILE_TITLES[target.status],
         onPress: () => {
           setError(null);
           setMoving(target);
         },
       },
-      // A borrowed book is its lender's (1.2).
-      ...(target.borrowed
+      // A borrowed book is its lender's, and a Stoddle pick stays one (1.2).
+      ...(target.borrowed || target.stoddle
         ? []
         : [
             {
@@ -388,7 +389,10 @@ export function useBookActions({
         title="Move to"
         top={moving ? bookTop(moving) : undefined}
         actions={(['reading', ...LOWER_PILES] as BookStatus[])
-          .filter(status => status !== moving?.status)
+          .filter(
+            status =>
+              status !== moving?.status || (moving && onPicksShelf(moving)),
+          )
           .map(status => ({
             title: PILE_TITLES[status],
             Icon: PILE_ICONS[status],

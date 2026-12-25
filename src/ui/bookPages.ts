@@ -26,6 +26,7 @@ import { Platform } from 'react-native';
 import { inQuotes } from '../domain/quotes';
 import { LEAF, seeded, wornOutline } from '../domain/book3d';
 import { photoPlace } from '../domain/bookPages';
+import { PICK_WORDS } from '../domain/pickPage';
 import type { OwnPage } from '../domain/bookPages';
 import type { CopyPage } from '../domain/copyPages';
 import { STUCK_SIZE, lies } from '../domain/stuck';
@@ -269,6 +270,18 @@ function paintOwn(canvas: SkCanvas, page: OwnPage) {
   canvas.restore();
 }
 
+/** A Stoddle pick's line, with where it is in the book under it (1.2). */
+function paintPick(canvas: SkCanvas, page: CopyPage) {
+  const { x, top, wide, tall, sizes, line } = PICK_WORDS;
+  const words = fitted(page.text, sizes, { italic: true, line }, wide, tall);
+  words.paint(canvas, x, top);
+  laid(page.sub, { size: 11, colour: bookPaper.smallInk }, wide).paint(
+    canvas,
+    x,
+    top + words.getHeight() + 8,
+  );
+}
+
 /** A page with what is on it, `pastOf` it wider and taller at the free edges. */
 export function paintPage(page: CopyPage, seed: string): SkImage {
   const { own } = page;
@@ -282,13 +295,14 @@ export function paintPage(page: CopyPage, seed: string): SkImage {
         canvas.translate(0, past);
         canvas.save();
         paper(canvas, `${seed} ${page.key}`);
-        if (own.kind !== 'photo')
+        if (own.kind !== 'photo' && page.kind !== 'pick')
           laid(
             String(own.page),
             { colour: bookPaper.smallInk, size: 13, centred: true },
             LEAF.width,
           ).paint(canvas, 0, LEAF.height - 28);
-        paintOwn(canvas, own);
+        if (page.kind === 'pick') paintPick(canvas, page);
+        else paintOwn(canvas, own);
         // On the paper only: a pen stops at its edge.
         canvas.clipRect(
           Skia.XYWHRect(0, 0, LEAF.width, LEAF.height),

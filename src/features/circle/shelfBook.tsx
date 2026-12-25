@@ -26,7 +26,7 @@ export function ShelfBookGroup({
 }) {
   const book = useLibrary(s => s.books.find(b => b.id === bookId));
   const cover = useLibrary(s => (bookId ? s.covers[bookId] : undefined));
-  const empty = useLibrary(s => s.books.length === 0);
+  const empty = useLibrary(s => s.books.every(b => b.stoddle));
   if (!book)
     return empty ? null : (
       <Group footer="Or type the book in below.">

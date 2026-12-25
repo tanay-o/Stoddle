@@ -24,6 +24,8 @@ export interface BookLook {
   condition: CopyCondition | null;
   /** The book's own, so its wear is always the same: its id. */
   seed: string;
+  /** Whom a Stoddle pick is for, on its back ('' without a name); null for any other book. */
+  pickFor: string | null;
 }
 
 const KEPT = 2;

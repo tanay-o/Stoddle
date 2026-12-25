@@ -53,6 +53,9 @@ function toBook(row: Row): LibraryBook {
     owned: Number(row.owned ?? 0) === 1,
     // Only a pick carries the flag, so a reader's own book reads back as it was written.
     ...(Number(row.pick ?? 0) === 1 && { pick: true }),
+    ...((row.stoddle === 'shelf' || row.stoddle === 'spread') && {
+      stoddle: row.stoddle,
+    }),
     // Likewise its Open Library ID (2026-12-16), only once it has one.
     ...(row.ol_work != null && { olWork: String(row.ol_work) }),
     // The page the reader set (1.1), only once they have.
@@ -131,6 +134,11 @@ export async function insertBook(db: Db, book: LibraryBook): Promise<void> {
     await setOwned(db, book.id, true);
   if (book.pick)
     await db.execute('UPDATE books SET pick = 1 WHERE id = ?', [book.id]);
+  if (book.stoddle)
+    await db.execute('UPDATE books SET stoddle = ? WHERE id = ?', [
+      book.stoddle,
+      book.id,
+    ]);
   if (book.olWork) await setOlWork(db, book.id, book.olWork);
   if (book.pageSet !== undefined)
     await putPageSet(db, book.id, book.pageSet, book.pageSetAt ?? 0);
@@ -223,7 +231,7 @@ export async function putPickCover(
   );
 }
 
-/** Whether you own a copy of the book (0.11.0). */
+/** Whether you own a copy of the book (0.11.0). A Stoddle pick is never owned (1.2). */
 export async function setOwned(
   db: Db,
   id: string,
@@ -231,10 +239,10 @@ export async function setOwned(
 ): Promise<void> {
   // Something of the reader's own: a Stoddle pick becomes their book (2026-12-03).
   await clearPick(db, id);
-  await db.execute('UPDATE books SET owned = ? WHERE id = ?', [
-    owned ? 1 : 0,
-    id,
-  ]);
+  await db.execute(
+    'UPDATE books SET owned = ? WHERE id = ? AND stoddle IS NULL',
+    [owned ? 1 : 0, id],
+  );
   await noteCopyFront(db, id);
 }
 
@@ -256,8 +264,9 @@ export async function importBooks(
     for (const book of books) {
       if (book.importKey) {
         const { rows } = await db.execute(
-          'SELECT 1 FROM books WHERE import_key = ? LIMIT 1',
-          [book.importKey],
+          // The reader's own book and Stoddle's pick of the same one are two books (1.2).
+          'SELECT 1 FROM books WHERE import_key = ? AND (stoddle IS NULL) = ? LIMIT 1',
+          [book.importKey, book.stoddle ? 0 : 1],
         );
         if (rows.length > 0) continue;
       }
@@ -287,9 +296,12 @@ export async function updateBook(db: Db, book: LibraryBook): Promise<void> {
   await db.execute(
     `UPDATE books SET isbn = ?, title = ?, author = ?, total_pages = ?, binding = ?, status = ?,
        added_at = ?, finished_at = ?, page_floor = ?, started_at = ?, rating = ?, review = ?,
-       stopped_page = ?, import_key = ?, dnf_reason = ?
+       stopped_page = ?, import_key = ?, dnf_reason = ?,
+       -- A pick that is started or finished has left the picks' own shelf for good (1.2).
+       stoddle = CASE WHEN stoddle = 'shelf' AND ? = 'want' THEN ? WHEN stoddle IS NULL THEN NULL
+                      ELSE 'spread' END
      WHERE id = ?`,
-    [...rest, id],
+    [...rest, book.status, book.stoddle ?? 'spread', id],
   );
   if (book.olWork !== undefined) await setOlWork(db, book.id, book.olWork);
   if (book.pageSet !== undefined)

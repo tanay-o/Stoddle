@@ -10,6 +10,7 @@ import {
   FilterMode,
   MipmapMode,
   Skia,
+  TextAlign,
   matchFont,
 } from '@shopify/react-native-skia';
 import type { SkCanvas, SkImage } from '@shopify/react-native-skia';
@@ -25,6 +26,7 @@ import {
 } from '../domain/book3d';
 import type { BookModel } from '../domain/book3d';
 import { decoded, painted, pixelsOf } from './painted';
+import { PICK_LOGO } from './pickLogo';
 import { bookPaper } from './theme';
 
 /** Pixels to a point: sharp on a phone, without filling its memory. */
@@ -45,6 +47,7 @@ export interface SkinSides {
   title: string;
   author: string;
   seed: string;
+  pickFor: string | null;
 }
 
 const filled = (colour: string, alpha = 1) => {
@@ -105,6 +108,7 @@ export function makeSkin(model: BookModel, sides: SkinSides): BookSkin {
     canvas.drawColor(Skia.Color(`rgb(${side.join(',')})`), BlendMode.Src);
     fill(canvas, front, width + depth, width, height);
     if (back) fill(canvas, back, 0, width, height);
+    else if (sides.pickFor !== null) pickMark(canvas, sides.pickFor, ink);
     if (spine) fill(canvas, spine, width, depth, height);
     else spineWords(canvas, sides, depth, ink);
     rubWorn(canvas, model, sides.seed);
@@ -128,6 +132,49 @@ export function makeSkin(model: BookModel, sides: SkinSides): BookSkin {
     speckle(canvas, LEAF.width, LEAF.height, `${sides.seed} page`);
   });
   return { strip, inside, edges, page };
+}
+
+const LOGO = { size: 26, foot: 14 } as const;
+const FOR = { size: 13, margin: 20, gap: 5, lines: 2 } as const;
+
+/** At the foot of a Stoddle pick's back: whom it is for, over the Stoddle logo (1.2). */
+function pickMark(canvas: SkCanvas, name: string, ink: string) {
+  const { width, height } = BOOK;
+  const top = height - LOGO.foot - LOGO.size;
+  const logo = decoded(PICK_LOGO);
+  if (logo) {
+    const tint = Skia.Paint();
+    tint.setAntiAlias(true);
+    tint.setColorFilter(
+      Skia.ColorFilter.MakeBlend(Skia.Color(ink), BlendMode.SrcIn),
+    );
+    canvas.drawImageRectOptions(
+      logo,
+      Skia.XYWHRect(0, 0, logo.width(), logo.height()),
+      Skia.XYWHRect((width - LOGO.size) / 2, top, LOGO.size, LOGO.size),
+      FilterMode.Linear,
+      MipmapMode.Linear,
+      tint,
+    );
+    logo.dispose();
+  }
+  if (!name) return;
+  const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+  // A paragraph finds one of the phone's fonts for a name in any script.
+  const words = Skia.ParagraphBuilder.Make({
+    textAlign: TextAlign.Center,
+    maxLines: FOR.lines,
+    ellipsis: '…',
+  })
+    .pushStyle({
+      color: Skia.Color(ink),
+      fontFamilies: [serif],
+      fontSize: FOR.size,
+    })
+    .addText(`For ${name}`)
+    .build();
+  words.layout(width - FOR.margin * 2);
+  words.paint(canvas, FOR.margin, top - FOR.gap - words.getHeight());
 }
 
 /** The title down the spine and the author at its foot, as printed ones run. */

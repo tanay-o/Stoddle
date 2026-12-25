@@ -5,6 +5,7 @@
  */
 import { AppState } from 'react-native';
 import { ulid } from 'ulid';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 
 import { listCircleIds } from '../data/circles';
@@ -65,7 +66,15 @@ import {
 } from '../domain/importCsv';
 import type { ImportContext, ImportedBook } from '../domain/importCsv';
 import { editionToJoin, joinCopies, joinsSomething } from '../domain/joined';
-import { choosePicks, pickKey, planPicks, spreadPicks } from '../domain/picks';
+import {
+  awaitsCover,
+  choosePicks,
+  pickKey,
+  placePicks,
+  planPicks,
+} from '../domain/picks';
+import type { PickPlace } from '../domain/picks';
+import { QUOTED_PICKS } from '../domain/quotedPicks';
 import { PICKS_CATALOG } from '../domain/picksCatalog';
 import { coverOrder, coverPaused, shownOnShelf } from '../domain/coverStatus';
 import type { CoverOutcome } from '../domain/coverStatus';
@@ -245,7 +254,10 @@ interface LibraryState {
    * They pay no Bloom and no stat counts them: they are examples. `missingCovers` is how many
    * still have no cover: the cover run fetches them.
    */
-  addPicks(genres: readonly string[]): Promise<{
+  addPicks(
+    genres: readonly string[],
+    place: PickPlace,
+  ): Promise<{
     added: number;
     already: number;
     missingCovers: number;
@@ -605,8 +617,10 @@ function bindingsLeft(): number {
 
 /** A pick's own Open Library cover id, if it is one. */
 function pickCoverId(book: LibraryBook): number | undefined {
-  if (!book.pick || !book.importKey) return undefined;
-  return PICKS_CATALOG.find(pick => pickKey(pick) === book.importKey)?.coverId;
+  if (!(book.pick || book.stoddle) || !book.importKey) return undefined;
+  const same = (pick: { title: string; author: string }) =>
+    pickKey(pick) === book.importKey;
+  return (QUOTED_PICKS.find(same) ?? PICKS_CATALOG.find(same))?.coverId;
 }
 
 /**
@@ -1012,6 +1026,19 @@ function pickSelected(
   return books.find(b => b.status === 'reading')?.id ?? books[0]?.id ?? null;
 }
 
+/** The books on Shelf and in lists: all but the picks whose covers aren't here yet (1.2). */
+export function useShownBooks(): LibraryBook[] {
+  const books = useLibrary(state => state.books);
+  const covers = useLibrary(state => state.covers);
+  return useMemo(
+    () =>
+      books.some(book => awaitsCover(book, covers))
+        ? books.filter(book => !awaitsCover(book, covers))
+        : books,
+    [books, covers],
+  );
+}
+
 function saveSelected(id: string | null): void {
   db()
     .then(d => kvSet(d, KV_LIBRARY_SELECTED, id ?? ''))
@@ -1152,6 +1179,8 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   },
 
   async setOwned(id, owned) {
+    // A Stoddle pick stays one: it is never owned (1.2).
+    if (get().books.some(b => b.id === id && b.stoddle)) return;
     await setOwnedRow(await db(), id, owned);
     set(state => ({
       books: state.books.map(b => (b.id === id ? { ...b, owned } : b)),
@@ -1299,6 +1328,8 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (!book) return { ok: true };
     const result = moveBook(book, to, Date.now(), pageOf(book));
     if (!result.ok) return result;
+    // Moved to Want to read, a pick leaves the picks' own shelf (1.2).
+    if (book.stoddle) result.book = { ...result.book, stoddle: 'spread' };
     await saveMove(result);
     // A re-read starts at page 0, in the book's circles too (1.1).
     if (result.book.pageSetAt !== book.pageSetAt) await syncBook(id);
@@ -1347,7 +1378,9 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
   },
 
   async importBooks(imported) {
-    const plan = planImport(get().books, imported, importContext(get()));
+    // A Stoddle pick is never the reader's own copy, so theirs comes in beside it (1.2).
+    const own = get().books.filter(book => !book.stoddle);
+    const plan = planImport(own, imported, importContext(get()));
     const made = plan.add.map(book =>
       libraryBookFromImport(book, ulid(Date.now(), Math.random)),
     );
@@ -1391,11 +1424,13 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     if (editions.length > 0) await get().refresh();
   },
 
-  async addPicks(genres) {
-    const picks = spreadPicks(choosePicks(genres, PICKS_CATALOG));
-    const plan = planPicks(get().books, picks, Date.now(), () =>
-      ulid(Date.now(), Math.random),
-    );
+  async addPicks(genres, place) {
+    const picks = placePicks(choosePicks(genres), place);
+    const now = Date.now();
+    // Each id is later than the one before, so a shelf keeps the order they were chosen in.
+    let made = 0;
+    const newId = () => ulid(now + made++, Math.random);
+    const plan = planPicks(get().books, picks, now, newId, place);
     const database = await db();
     const added = new Set(
       await insertImported(
