@@ -316,6 +316,8 @@ Adding a page to a book
 - [ ] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped.
 - [ ] **It should be plain that a paper can be moved:** when one is added, it flies in and settles into place.
 - [ ] **Then the whole page is shown,** and the reader adds it to the book from there.
+- [ ] **Bookmarks** join the things you can add to a 3D book. Asked for on 2026-12-24 too ("Bookmarks and similar things that stick out of the pages", above), and still not built.
+  - Open: is it a ribbon that marks the page you're on and moves with it, one you place on any page, or both?
 
 Goals for the year (2027)
 - [ ] **Once the goals are filled in, the year doesn't show again** on the dial's button.
