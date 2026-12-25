@@ -31,9 +31,11 @@ import {
   canAddProfile,
   cleanHandle,
   freeColour,
+  freeLabel,
+  profileFromDraft,
   suggestHandle,
 } from '../domain/profiles';
-import type { ReaderProfile } from '../domain/profiles';
+import type { OnboardingDraft, ReaderProfile } from '../domain/profiles';
 import type { PastVersion } from '../domain/shareCard';
 import { services } from './services';
 
@@ -56,6 +58,8 @@ interface ProfilesState {
   create(profile: ReaderProfile): Promise<void>;
   /** A new profile copying the active one's name, with a free colour and handle; null at five. */
   add(label: string): Promise<string | null>;
+  /** A new profile from what setup gathered, beside the others; null at five. The one in use stays. */
+  addFromDraft(draft: OnboardingDraft): Promise<string | null>;
   /** A new name or colour keeps the old one as a past version. */
   update(id: string, patch: ProfilePatch): Promise<void>;
   /** Puts a profile first, where it can't be deleted, and switches to it. */
@@ -134,6 +138,34 @@ export const useProfiles = create<ProfilesState>()((set, get) => ({
     await insertProfile(db, profile);
     if (get().profiles.length === 0) await setActiveProfileId(db, profile.id);
     await get().load();
+  },
+
+  async addFromDraft(draft) {
+    const { profiles } = get();
+    if (!canAddProfile(profiles.length)) return null;
+    const made = profileFromDraft(
+      draft,
+      ulid(Date.now(), Math.random),
+      Date.now(),
+    );
+    const colours = profiles.map(p => p.colour);
+    const profile: ReaderProfile = {
+      ...made,
+      label: freeLabel(
+        made.label,
+        profiles.map(p => p.label),
+      ),
+      handle: suggestHandle(
+        made.handle,
+        profiles.map(p => p.handle),
+      ),
+      colour: colours.includes(made.colour)
+        ? freeColour(colours, made.name) ?? made.colour
+        : made.colour,
+    };
+    await insertProfile(await services().db, profile);
+    await get().load();
+    return profile.id;
   },
 
   async add(label) {

@@ -381,6 +381,18 @@ export function emptyDraft(name: string): OnboardingDraft {
   };
 }
 
+/** Setup filled in with a profile the reader has: everything on it, also what setup doesn't ask. */
+export function draftFromProfile(profile: ReaderProfile): OnboardingDraft {
+  const draft: OnboardingDraft & Partial<ReaderProfile> = {
+    ...profile,
+    shares: { ...profile.shares },
+  };
+  delete draft.id;
+  delete draft.label;
+  delete draft.createdAt;
+  return draft;
+}
+
 /** The first profile, Personal, from what onboarding gathered. */
 export function profileFromDraft(
   draft: OnboardingDraft,
