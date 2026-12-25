@@ -18,7 +18,7 @@ import { useDialInset } from '../../ui/dialInset';
 import { Group } from '../../ui/Group';
 import { CheckIcon } from '../../ui/icons';
 import {
-  bindings,
+  pictureColours,
   makeStyles,
   sizes,
   spacing,
@@ -87,20 +87,23 @@ export function PictureScreen(_props: Props) {
         </View>
       </Group>
 
-      <Group header="Colour" {...footer('colour', bindings[shown].label)}>
+      <Group header="Colour" {...footer('colour', pictureColours[shown].label)}>
         <View style={styles.grid} accessibilityRole="radiogroup">
           {BINDING_NAMES.map(each => (
             <Choice
               key={each}
-              label={bindings[each].label}
+              label={pictureColours[each].label}
               picked={colour === each}
               onPress={() => save({ look: { symbol, colour: each } }, 'colour')}
             >
               <View
-                style={[styles.disc, { backgroundColor: bindings[each].light }]}
+                style={[
+                  styles.disc,
+                  { backgroundColor: pictureColours[each].fill },
+                ]}
               >
                 {colour === each && (
-                  <CheckIcon color={colors.onBinding} size={18} />
+                  <CheckIcon color={colors.onPicture} size={18} />
                 )}
               </View>
             </Choice>

@@ -900,3 +900,8 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A new step, May Stoddle look books up online?**, before the access step, with Ask me each time chosen at first. Restored phones get it too. Current readers keep their choice and are not asked.
 - **Show my name to people nearby is a switch on the access step, on at first.** This replaces "Visible nearby is off by default" (0.12.0) for new readers only: it is saved on Continue, and a phone with nothing saved stays off. Reset settings still turns it off.
 - **Once setup ends, phones already in range get the hello** they couldn't have while there was no profile.
+
+### Brighter picture colours (user-approved pictures 2026-12-25)
+
+- **Profile pictures no longer use the cloth bindings' colours.** They have eight light ones (`pictureColours` in `src/ui/theme.ts`), from the brand's yellow and the stationery, with dark initials. Circles, covers, buttons and the accent keep theirs.
+- **The saved and sent names stay** (`ochre` is Sunflower, `buckram` is Sky, and so on), so nobody chooses again and 1.1 understands them. A phone on 1.1 shows its old shade.

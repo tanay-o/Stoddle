@@ -37,7 +37,7 @@ import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
 import { TextPrompt } from '../../ui/TextPrompt';
 import {
-  bindings,
+  pictureColours,
   insets,
   makeStyles,
   spacing,
@@ -242,7 +242,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
               <Pressable
                 key={colour}
                 accessibilityRole="radio"
-                accessibilityLabel={bindings[colour].label}
+                accessibilityLabel={pictureColours[colour].label}
                 accessibilityState={{
                   checked: profile.colour === colour,
                   disabled: taken,
@@ -251,12 +251,12 @@ export function ProfileEditScreen({ navigation, route }: Props) {
                 onPress={() => save({ colour })}
                 style={[
                   styles.swatch,
-                  { backgroundColor: bindings[colour].light },
+                  { backgroundColor: pictureColours[colour].fill },
                   taken && styles.taken,
                 ]}
               >
                 {profile.colour === colour && (
-                  <CheckIcon color={colors.onBinding} size={16} />
+                  <CheckIcon color={colors.onPicture} size={16} />
                 )}
               </Pressable>
             );

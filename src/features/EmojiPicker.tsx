@@ -18,7 +18,7 @@ import { initials } from '../ui/format';
 import { PlusIcon } from '../ui/icons';
 import { duration } from '../ui/motion';
 import {
-  bindings,
+  pictureColours,
   makeStyles,
   radius,
   sizes,
@@ -62,7 +62,7 @@ export function EmojiPicker({
       .catch(error => console.warn('[emoji]', error));
   }, []);
 
-  const background = { backgroundColor: bindings[colour].light };
+  const background = { backgroundColor: pictureColours[colour].fill };
   // The one worn always shows, also when it came with a restored profile.
   const extra =
     symbol && !isSymbolName(symbol) && !own.includes(symbol)
@@ -219,7 +219,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   plus: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.faint },
   initials: {
     ...type.footnote,
-    color: colors.onBinding,
+    color: colors.onPicture,
     fontFamily: fonts.semiBold,
   },
   own: {

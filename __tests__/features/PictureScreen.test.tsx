@@ -63,7 +63,7 @@ test('a symbol and a colour are saved through changeMyProfile', async () => {
     look: { symbol: 'moon', colour: null },
   });
   await act(() => useIdentity.setState({ symbol: 'moon', picture: 'symbol' }));
-  await act(() => fireEvent.press(screen.getByLabelText('Moss')));
+  await act(() => fireEvent.press(screen.getByLabelText('Lime')));
   expect(save).toHaveBeenLastCalledWith({
     look: { symbol: 'moon', colour: 'moss' },
   });
@@ -110,7 +110,7 @@ test('a failure shows in the section that was tapped, not off screen', async () 
 
   save.mockRejectedValueOnce(new Error('Disk full'));
   await act(async () => {
-    fireEvent.press(screen.getByLabelText('Moss'));
+    fireEvent.press(screen.getByLabelText('Lime'));
   });
   expect(placed().failure).toBeGreaterThan(placed().colour);
 });

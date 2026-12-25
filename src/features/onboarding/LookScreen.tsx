@@ -13,7 +13,7 @@ import { Avatar } from '../../ui/Avatar';
 import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
 import {
-  bindings,
+  pictureColours,
   makeStyles,
   sizes,
   spacing,
@@ -74,7 +74,7 @@ export function LookScreen({ navigation }: Props) {
           <Pressable
             key={`${s.symbol}|${s.colour}`}
             accessibilityRole="button"
-            accessibilityLabel={`Suggested look, ${bindings[s.colour].label}${
+            accessibilityLabel={`Suggested look, ${pictureColours[s.colour].label}${
               s.symbol ? `, ${s.symbol}` : ''
             }`}
             onPress={() => pick(s.symbol, s.colour)}
@@ -114,12 +114,12 @@ export function LookScreen({ navigation }: Props) {
             key={colour}
             accessibilityRole="radio"
             accessibilityState={{ checked: draft.colour === colour }}
-            accessibilityLabel={bindings[colour].label}
+            accessibilityLabel={pictureColours[colour].label}
             onPress={() => pick(draft.symbol, colour)}
-            style={[styles.swatch, { backgroundColor: bindings[colour].light }]}
+            style={[styles.swatch, { backgroundColor: pictureColours[colour].fill }]}
           >
             {draft.colour === colour && (
-              <CheckIcon color={colors.onBinding} size={18} />
+              <CheckIcon color={colors.onPicture} size={18} />
             )}
           </Pressable>
         ))}

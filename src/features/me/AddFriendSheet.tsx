@@ -26,7 +26,7 @@ import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
 import { CameraIcon } from '../../ui/icons';
 import {
-  bindings,
+  pictureColours,
   makeStyles,
   radius,
   sizes,
@@ -215,7 +215,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
                   <View
                     style={[
                       styles.dot,
-                      { backgroundColor: bindings[p.colour].light },
+                      { backgroundColor: pictureColours[p.colour].fill },
                     ]}
                   />
                   <Text style={styles.pillText}>{p.label}</Text>

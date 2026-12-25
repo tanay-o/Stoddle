@@ -5,7 +5,7 @@ import { render, screen } from '@testing-library/react-native';
 
 import { bindingForSeed } from '../../src/domain/bindings';
 import { Avatar } from '../../src/ui/Avatar';
-import { bindings } from '../../src/ui/theme';
+import { bindings, pictureColours } from '../../src/ui/theme';
 
 const hidden = { includeHiddenElements: true };
 const background = (testID: string) =>
@@ -15,7 +15,9 @@ const background = (testID: string) =>
 test('with no look, the initials sit on the colour hashed from the seed', async () => {
   await render(<Avatar name="Ada Lovelace" seed="off1ada" />);
   expect(screen.getByText('AL', hidden)).toBeTruthy();
-  expect(background('avatar')).toBe(bindings[bindingForSeed('off1ada')].light);
+  expect(background('avatar')).toBe(
+    pictureColours[bindingForSeed('off1ada')].fill,
+  );
 });
 
 test('a look draws its symbol on its colour, in place of the initials', async () => {
@@ -28,7 +30,7 @@ test('a look draws its symbol on its colour, in place of the initials', async ()
   );
   expect(screen.getByTestId('avatar-symbol-moon', hidden)).toBeTruthy();
   expect(screen.queryByText('AL', hidden)).toBeNull();
-  expect(background('avatar')).toBe(bindings.moss.light);
+  expect(background('avatar')).toBe(pictureColours.moss.fill);
 });
 
 test('a colour without a symbol keeps the initials on that colour', async () => {
@@ -40,5 +42,17 @@ test('a colour without a symbol keeps the initials on that colour', async () => 
     />,
   );
   expect(screen.getByText('AL', hidden)).toBeTruthy();
+  expect(background('avatar')).toBe(pictureColours.plum.fill);
+});
+
+test('a circle’s picture keeps its cloth', async () => {
+  await render(
+    <Avatar
+      name="Sunday Readers"
+      seed="c1"
+      shape="rounded"
+      look={{ symbol: null, colour: 'plum' }}
+    />,
+  );
   expect(background('avatar')).toBe(bindings.plum.light);
 });

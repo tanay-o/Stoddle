@@ -74,6 +74,8 @@ const light = {
   // The same in both themes:
   /** Text on a cloth binding or an avatar: a fresh page, whatever the theme. */
   onBinding: '#FAF5EA',
+  /** Initials and the tick on a picture's colour (`pictureColours`), which are light. */
+  onPicture: '#2B2420',
   /** A soft pill on a cloth binding, such as Log on a circle's card. */
   onBindingSoft: 'rgba(250, 245, 234, 0.18)',
   /** Titles of 20 pt and up set on a binding. */
@@ -518,6 +520,25 @@ export const bindings: Record<BindingName, Binding> = {
   marbledTeal: { label: 'Marbled teal', light: '#33666A', dark: '#173E44' },
   madder: { label: 'Madder', light: '#97484F', dark: '#632934' },
   moss: { label: 'Moss', light: '#566A40', dark: '#2E3D25' },
+};
+
+/**
+ * The eight colours of a profile's picture (1.2), from the brand's yellow and the stationery. Each
+ * keeps the name it is saved and sent under, so nobody has to choose again. A phone on 1.1 shows the
+ * binding of that name instead.
+ */
+export const pictureColours: Record<
+  BindingName,
+  { label: string; fill: string }
+> = {
+  oxblood: { label: 'Peach', fill: '#F2B58A' },
+  bottleGreen: { label: 'Leaf', fill: '#A5CF8E' },
+  buckram: { label: 'Sky', fill: '#8FBCE6' },
+  ochre: { label: 'Sunflower', fill: '#F3BE21' },
+  plum: { label: 'Lilac', fill: '#C3B1E1' },
+  marbledTeal: { label: 'Aqua', fill: '#7CCFC4' },
+  madder: { label: 'Pink', fill: '#EE9DB0' },
+  moss: { label: 'Lime', fill: '#C9D66B' },
 };
 
 export const spacing = {

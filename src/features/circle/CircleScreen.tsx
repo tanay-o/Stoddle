@@ -45,6 +45,7 @@ import { ProgressBar } from '../../ui/ProgressBar';
 import { SkeletonLine } from '../../ui/Skeleton';
 import {
   bindings,
+  pictureColours,
   insets,
   makeStyles,
   radius,
@@ -604,7 +605,7 @@ export function CircleScreen({ navigation }: Props) {
                   <View
                     style={[
                       styles.profileDot,
-                      { backgroundColor: bindings[p.colour].light },
+                      { backgroundColor: pictureColours[p.colour].fill },
                     ]}
                   />
                 }

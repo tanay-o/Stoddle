@@ -123,6 +123,7 @@ The contrast figures are against the light stop, the worse case. Leaf text passe
 Rules for using a binding:
 
 - **Direction.** Gradients run from the light stop at the top left to the dark stop at the bottom right, like light falling on a cover. Nothing else in the app has a gradient.
+- **Profile pictures (1.2)** have their own eight light colours, `pictureColours`: Sunflower, Sky, Peach, Pink, Lilac, Leaf, Aqua and Lime, with `onPicture` initials and tick. Bindings are for books and circles.
 - **Where.** The book cover (Home, Room, Log, Events), the Room title page header, the progress bar fill for that room, and the date tile of that room's events. Nowhere else. A library book with a real cover from the ISBN lookup (0.9.1) wears that instead, on Log only; its progress bar keeps the binding colour.
 - **Texture.** A faint cloth grain (a tiled 64 px PNG at 6% opacity) over the gradient. Optional; drop it if it costs too much on low-end Android.
 - **Progress fill.** The light stop on its own, as a flat colour on paper. Every light stop is at least 4.2:1 on paper, above the 3:1 needed for a bar.
@@ -262,7 +263,7 @@ Since 0.9 the tabs are Circles, Log, Events and Me, and the app opens on Log; si
   - Room: the reader behind steps in and the one in front looks up.
   - Log: the book opens from its spine.
   - Events: the calendar tips like a turned page and its rings hop.
-  - Me: a small nod. **Since 0.11.1 Me is drawn as the profile you're on** (`MeProfileIcon`): a disc 10% larger than the line icons in the profile's binding colour, ringed 1.5 pt in the slot's icon colour, with its emoji at 55% (or its initials). It shows the plain Me icon until profiles load.
+  - Me: a small nod. **Since 0.11.1 Me is drawn as the profile you're on** (`MeProfileIcon`): a disc 10% larger than the line icons in the profile's colour (`pictureColours` since 1.2), ringed 1.5 pt in the slot's icon colour, with its emoji at 55% (or its initials). It shows the plain Me icon until profiles load.
   - The icons don't move when the app opens, only in answer to a touch or a jump from another screen (Home's "Log" pill).
 - **Badges.** On the fan, each tab carries its own. Circles: connection and join requests plus the open circle's unread chat, in the one `buckram` badge with leaf text ("1 request, 3 unread" to a screen reader). Log: a `gilt` dot while the timer runs. Events: a `gilt` dot while a meetup is in event mode. Me: none. At rest the dial shows one `gilt` dot if any other tab has one.
 - **Screen readers.** The dial is one adjustable control called "Tabs", whose value is the open tab and any other tab's badge ("Log. Room, 3 unread"). Swipe up or down to move to the next or previous tab, or use the actions menu: "Go to Events", or "Show all tabs" to open the fan, where each tab is a button.

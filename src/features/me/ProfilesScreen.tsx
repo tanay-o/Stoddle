@@ -10,7 +10,7 @@ import { PageScroll } from '../../ui/PageScroll';
 import { useDialInset } from '../../ui/dialInset';
 import { Group, Row } from '../../ui/Group';
 import { TextPrompt } from '../../ui/TextPrompt';
-import { bindings, insets, makeStyles, spacing } from '../../ui/theme';
+import { pictureColours, insets, makeStyles, spacing } from '../../ui/theme';
 import type { MeParams } from './MeNavigator';
 
 type Props = NativeStackScreenProps<MeParams, 'Profiles'>;
@@ -46,7 +46,7 @@ export function ProfilesScreen({ navigation }: Props) {
               <View
                 style={[
                   styles.dot,
-                  { backgroundColor: bindings[p.colour].light },
+                  { backgroundColor: pictureColours[p.colour].fill },
                 ]}
               />
             }
