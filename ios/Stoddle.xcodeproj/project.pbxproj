@@ -18,6 +18,7 @@
 		F0A700132D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700032D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf */; };
 		F0A700142D0A4B5C00F0A7AA /* Philosopher-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700042D0A4B5C00F0A7AA /* Philosopher-Bold.ttf */; };
 		F0A700152D0A4B5C00F0A7AA /* Caveat-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700052D0A4B5C00F0A7AA /* Caveat-Regular.ttf */; };
+		F0A700192D0A4B5C00F0A7AA /* Shrikhand-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700092D0A4B5C00F0A7AA /* Shrikhand-Regular.ttf */; };
 		F0A700162D0A4B5C00F0A7AA /* EBGaramond-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700062D0A4B5C00F0A7AA /* EBGaramond-Italic.ttf */; };
 		F0A700172D0A4B5C00F0A7AA /* Kalam-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700072D0A4B5C00F0A7AA /* Kalam-Regular.ttf */; };
 		F0A700182D0A4B5C00F0A7AA /* TiroDevaHindi-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = F0A700082D0A4B5C00F0A7AA /* TiroDevaHindi-Italic.ttf */; };
@@ -40,6 +41,7 @@
 		F0A700032D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Montserrat-SemiBold.ttf"; path = "../assets/fonts/Montserrat-SemiBold.ttf"; sourceTree = "<group>"; };
 		F0A700042D0A4B5C00F0A7AA /* Philosopher-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Philosopher-Bold.ttf"; path = "../assets/fonts/Philosopher-Bold.ttf"; sourceTree = "<group>"; };
 		F0A700052D0A4B5C00F0A7AA /* Caveat-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Caveat-Regular.ttf"; path = "../assets/fonts/Caveat-Regular.ttf"; sourceTree = "<group>"; };
+		F0A700092D0A4B5C00F0A7AA /* Shrikhand-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Shrikhand-Regular.ttf"; path = "../assets/fonts/Shrikhand-Regular.ttf"; sourceTree = "<group>"; };
 		F0A700062D0A4B5C00F0A7AA /* EBGaramond-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "EBGaramond-Italic.ttf"; path = "../assets/fonts/EBGaramond-Italic.ttf"; sourceTree = "<group>"; };
 		F0A700072D0A4B5C00F0A7AA /* Kalam-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Kalam-Regular.ttf"; path = "../assets/fonts/Kalam-Regular.ttf"; sourceTree = "<group>"; };
 		F0A700082D0A4B5C00F0A7AA /* TiroDevaHindi-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "TiroDevaHindi-Italic.ttf"; path = "../assets/fonts/TiroDevaHindi-Italic.ttf"; sourceTree = "<group>"; };
@@ -71,6 +73,7 @@
 				F0A700032D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf */,
 				F0A700042D0A4B5C00F0A7AA /* Philosopher-Bold.ttf */,
 				F0A700052D0A4B5C00F0A7AA /* Caveat-Regular.ttf */,
+				F0A700092D0A4B5C00F0A7AA /* Shrikhand-Regular.ttf */,
 				F0A700062D0A4B5C00F0A7AA /* EBGaramond-Italic.ttf */,
 				F0A700072D0A4B5C00F0A7AA /* Kalam-Regular.ttf */,
 				F0A700082D0A4B5C00F0A7AA /* TiroDevaHindi-Italic.ttf */,
@@ -193,6 +196,7 @@
 				F0A700132D0A4B5C00F0A7AA /* Montserrat-SemiBold.ttf in Resources */,
 				F0A700142D0A4B5C00F0A7AA /* Philosopher-Bold.ttf in Resources */,
 				F0A700152D0A4B5C00F0A7AA /* Caveat-Regular.ttf in Resources */,
+				F0A700192D0A4B5C00F0A7AA /* Shrikhand-Regular.ttf in Resources */,
 				F0A700162D0A4B5C00F0A7AA /* EBGaramond-Italic.ttf in Resources */,
 				F0A700172D0A4B5C00F0A7AA /* Kalam-Regular.ttf in Resources */,
 				F0A700182D0A4B5C00F0A7AA /* TiroDevaHindi-Italic.ttf in Resources */,
