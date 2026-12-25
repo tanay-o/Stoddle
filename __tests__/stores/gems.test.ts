@@ -60,9 +60,9 @@ test('facts: alone in your circles with your own meetups earns nothing', () => {
   ).toBe(true);
 });
 
-test('a new phone has Log, Circles, People and Me, with nothing new to show', () => {
-  expect(gems().earned).toEqual(['log', 'circles', 'people', 'me']);
-  expect(gems().seen).toEqual(['log', 'circles', 'people', 'me']);
+test('a new phone has Shelf, Messages, Circles and Me, with nothing new to show', () => {
+  expect(gems().earned).toEqual(['log', 'people', 'circles', 'me']);
+  expect(gems().seen).toEqual(['log', 'people', 'circles', 'me']);
 });
 
 test('Events is earned, saved, and new until the intro has shown it', async () => {
@@ -87,7 +87,7 @@ test('hiding and moving are saved; Me cannot be hidden', async () => {
   await gems().setHidden('me', true);
   await gems().move('me', -1);
   expect(gems().prefs).toEqual({
-    order: ['log', 'circles', 'me', 'people'],
+    order: ['log', 'people', 'me', 'circles'],
     hidden: ['circles'],
   });
   expect(JSON.parse((await kvGet(db, KV_DIAL_GEMS)) ?? '{}')).toEqual(

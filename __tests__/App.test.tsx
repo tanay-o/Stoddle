@@ -114,8 +114,8 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
   expect(labels.filter(Boolean)).toEqual([
     'Show all pages',
     'Go to Shelf',
-    'Go to Circles',
     'Go to Messages',
+    'Go to Circles',
     'Go to Me',
     'Notifications',
     'Search',

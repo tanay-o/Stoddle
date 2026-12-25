@@ -912,3 +912,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - A scanned page, a photo of a page and a quote kept from a scan or a session are finished as they are added. Pages and quotes from before 1.2 count as finished, and editing a finished one doesn't make it a draft again.
 - **Quotes in the copy has a +**, to type one there. Putting it in the book also makes it a page.
 - The page editor's button for stationery is a note, not a plus. A draft keeps its Delete button, which the pictures didn't show.
+
+### The dial's default order (user's decision 2026-12-26)
+
+- **Shelf, Messages, Circles, Events (once earned), Me.** It was Shelf, Circles, Messages, Events, Me. Only the default changed: an order chosen on Me → Dial stays, and Reset settings gives the new one.

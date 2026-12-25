@@ -19,9 +19,9 @@ export interface Gem {
 /** Every gem, in the dial's default order. */
 export const GEMS: readonly Gem[] = [
   { id: 'log', route: 'Log', always: true, hint: '' },
-  { id: 'circles', route: 'Circles', always: true, hint: '' },
   // The id stays 'people': it is stored in kv and in Bloom keys. Only the tab became Messages.
   { id: 'people', route: 'Messages', always: true, hint: '' },
+  { id: 'circles', route: 'Circles', always: true, hint: '' },
   {
     id: 'events',
     route: 'Events',

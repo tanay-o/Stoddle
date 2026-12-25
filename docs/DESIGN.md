@@ -224,7 +224,7 @@ Prompts and errors follow iOS and Apple's Human Interface Guidelines (2026-11-30
 
 ## 2. Screens and behaviour
 
-Since 0.9 the tabs are Circles, Log, Events and Me, and the app opens on Log; since 1.0.0 the default order is Log, Circles, People, Events (once earned) and Me, at the user's request (0.8 had Home, Room, Log, Events and Me; the app has said Circle for Room since 0.7.0). You move between them with **the dial**, one round button at the bottom centre of every tab. It hides when the keyboard is up and in Chat.
+Since 0.9 the tabs are Circles, Log, Events and Me, and the app opens on Log; since 1.2 the default order is Shelf (the Log tab), Messages, Circles, Events (once earned) and Me, at the user's request (from 1.0.0 it was Log, Circles, People, Events and Me; 0.8 had Home, Room, Log, Events and Me; the app has said Circle for Room since 0.7.0). You move between them with **the dial**, one round button at the bottom centre of every tab. It hides when the keyboard is up and in Chat.
 
 **Gems (0.9, at the user's request).** The dial's options are gems: the tabs you have earned and kept on. A new phone has three, Circles, Log and Me. Events is earned once you are in a circle with someone else, or a meetup someone else hosts reaches you, and stays once earned. On Me → Dial you can switch any gem but Me off and change their order. The fan's spread follows the count: 37.5° between neighbours, so three gems spread over 75° and five over 150°. Each gem on the fan is the same round `leaf` disc as before (the user tried cut stones and chose to keep circles).
 
