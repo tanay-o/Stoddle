@@ -33,7 +33,7 @@ The personal library (the Shelf tab; its route is still `Log`).
 - **Edit menu** (`useBookActions.tsx`; a list under the book's cover, `ActionSheet`'s `top`): Log Reading, Change Page…, finish, rate, Edit Book, Move To…, Add to List…,
   Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):
   iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
-  Change Cover, Title, Author, Pages, ISBN (typed since 2026-12-16, asked about on Save); Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (any file or several since 2026-12-15:
+  the title, author and Change cover beside it, then Title, Author, Pages, ISBN (typed since 2026-12-16, asked about on Save); Save in its bar), `AddBookScreen.tsx`, `ScanBookScreen.tsx`, `ImportScreen.tsx` (any file or several since 2026-12-15:
   Goodreads, StoryGraph, other CSVs, Excel, JSON, XML, lists; or restoring a Stoddle export, 0.16.0).
 - **Search** (1.2, F25): `SearchScreen.tsx` (your shelf as you type, then Open Library on Search, in one
   `FlatList`) and `BookPreviewScreen.tsx` (a result, the shelf for it, and adding it). State is in
