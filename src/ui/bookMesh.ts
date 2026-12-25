@@ -30,6 +30,7 @@ import {
   facing,
   leafPoints,
   project,
+  restack,
   shade,
 } from '../domain/book3d';
 import type { BookLayer, BookModel, BookPose, Grid } from '../domain/book3d';
@@ -229,6 +230,23 @@ function drawTab(
   );
 }
 
+/** Where the card strip is, in space and on the canvas. */
+export interface CoverNow {
+  points: number[];
+  flat: number[];
+}
+
+/** Works it out once, for a book drawn in more than one picture. */
+export function coverNow(
+  model: BookModel,
+  pose: BookPose,
+  open: number,
+): CoverNow {
+  'worklet';
+  const points = coverPoints(model, open);
+  return { points, flat: project(points, pose) };
+}
+
 /** Draws the book's own parts, back to front, with its front opened by `open` degrees. */
 export function drawBook(
   canvas: SkCanvas,
@@ -237,11 +255,11 @@ export function drawBook(
   open: number,
   layers: readonly BookLayer[],
   tabs: readonly TabMesh[] = NO_TABS,
+  card: CoverNow = coverNow(parts.model, pose, open),
 ) {
   'worklet';
   const { model } = parts;
-  const cover = coverPoints(model, open);
-  const coverFlat = project(cover, pose);
+  const { points: cover, flat: coverFlat } = card;
   for (const layer of layers) {
     if (layer === 'pages') {
       const block = blockPoints(model, open);
@@ -250,7 +268,7 @@ export function drawBook(
         if (!edgeShows(one.tab.side, pose))
           drawTab(canvas, one, model, block, pose);
       for (const front of [true, false]) {
-        const face = facePoints(model, front, open);
+        const face = facePoints(model, front, open, block);
         const faceFlat = project(face, pose);
         const facingYou = facing(faceFlat, model.face, front);
         if (facingYou.length > 0)
@@ -290,29 +308,56 @@ export function drawBook(
   }
 }
 
-/** Draws a loose page, both sides (which go equally far past the paper), lying `slot` pages down and turned by `turn` degrees. */
-export function drawLeaf(
+/** A loose page: its two sides, which go equally far past the paper. */
+export interface Leaf {
+  front: Mesh;
+  back: Mesh;
+  /** How many pages down it lies, and how far it is turned, in degrees. */
+  slot: number;
+  turn: number;
+}
+
+interface LeafLight {
+  outer: number[] | null;
+  inner: number[] | null;
+}
+
+/**
+ * Draws loose pages in the order given. Those turned as far as the one before them are the same
+ * sheet, higher or lower, and lit the same, so that is worked out once.
+ */
+export function drawLeaves(
   canvas: SkCanvas,
   model: BookModel,
-  front: Mesh,
-  back: Mesh,
-  slot: number,
-  turn: number,
+  leaves: readonly Leaf[],
   open: number,
   pose: BookPose,
 ) {
   'worklet';
-  const points = leafPoints(model, slot, turn, open, front.past);
-  const flat = project(points, pose);
-  for (const outer of [true, false]) {
-    const seen = facing(flat, model.leaf, outer);
-    if (seen.length > 0)
-      drawMesh(
-        canvas,
-        outer ? front : back,
-        flat,
-        seen,
-        shade(points, model.leaf, pose, outer),
-      );
+  let last: {
+    turn: number;
+    past: number;
+    slot: number;
+    points: number[];
+    light: LeafLight;
+  } | null = null;
+  for (const { front, back, slot, turn } of leaves) {
+    const same = last && last.turn === turn && last.past === front.past;
+    const points: number[] =
+      last && same
+        ? restack(last.points, model, last.slot, slot, turn)
+        : leafPoints(model, slot, turn, open, front.past);
+    const light: LeafLight =
+      last && same ? last.light : { outer: null, inner: null };
+    last = { turn, past: front.past, slot, points, light };
+    const flat = project(points, pose);
+    for (const outer of [true, false]) {
+      const seen = facing(flat, model.leaf, outer);
+      if (seen.length === 0) continue;
+      const side = outer ? 'outer' : 'inner';
+      const lit = light[side] ?? shade(points, model.leaf, pose, outer);
+      light[side] = lit;
+      drawMesh(canvas, outer ? front : back, flat, seen, lit);
+    }
   }
 }

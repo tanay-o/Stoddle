@@ -55,7 +55,13 @@ import { useBookPicks } from '../../stores/bookPicks';
 import { useLoans } from '../../stores/loans';
 import { usePageScan } from '../../stores/pageScan';
 import { BackButton } from '../../ui/BackButton';
-import { drawBook, drawLeaf, leafMesh, tabMeshes } from '../../ui/bookMesh';
+import {
+  coverNow,
+  drawBook,
+  drawLeaves,
+  leafMesh,
+  tabMeshes,
+} from '../../ui/bookMesh';
 import type { BookParts, Mesh } from '../../ui/bookMesh';
 import {
   BACK_SCALE,
@@ -236,10 +242,17 @@ export function InsideCopy({
   }, [from, small, width, height]);
   const size = { width, height };
 
+  // Worked out once for both pictures it is in.
+  const card = useDerivedValue(
+    () => coverNow(model, pose.value, cover.value * BOOK.open),
+    [model],
+  );
+
   // The front cover is over the pages until it stands upright, then under them.
   const under = useDerivedValue(() => {
     const [at3d, angle] = [pose.value, cover.value * BOOK.open];
     const closes = fold.value < 1;
+    const strip = card.value;
     return createPicture(canvas => {
       'worklet';
       drawBook(
@@ -251,14 +264,17 @@ export function InsideCopy({
         tabs.filter(
           ({ at: i }) => i > open + NEAR || (closes && i < open - NEAR),
         ),
+        strip,
       );
     }, size);
   }, [parts, tabs, open, width, height]);
   const over = useDerivedValue(() => {
     const [at3d, angle] = [pose.value, cover.value * BOOK.open];
+    const strip = card.value;
     return createPicture(canvas => {
       'worklet';
-      if (angle < 90) drawBook(canvas, parts, at3d, angle, ['outside']);
+      if (angle < 90)
+        drawBook(canvas, parts, at3d, angle, ['outside'], [], strip);
     }, size);
   }, [parts, width, height]);
   const leaves = useDerivedValue(() => {
@@ -267,34 +283,25 @@ export function InsideCopy({
     return createPicture(canvas => {
       'worklet';
       const first = fronts[0].i;
-      const turned = fronts.map(({ i }) => leafTurn(i, place, folded));
-      // The paper under the pages that turn.
-      drawLeaf(canvas, model, back, back, fronts.length, 0, angle, at3d);
-      // Those on the right from the bottom up, then those turned over, the last on top.
-      for (let k = fronts.length - 1; k >= 0; k--)
-        if (turned[k] < 90)
-          drawLeaf(
-            canvas,
-            model,
-            fronts[k].front,
-            fronts[k].back,
-            fronts[k].i - first,
-            turned[k],
-            angle,
-            at3d,
-          );
-      for (let k = 0; k < fronts.length; k++)
-        if (turned[k] >= 90)
-          drawLeaf(
-            canvas,
-            model,
-            fronts[k].front,
-            fronts[k].back,
-            fronts[k].i - first,
-            turned[k],
-            angle,
-            at3d,
-          );
+      const lying = fronts.map(({ i, front, back: other }) => ({
+        front,
+        back: other,
+        slot: i - first,
+        turn: leafTurn(i, place, folded),
+      }));
+      drawLeaves(
+        canvas,
+        model,
+        [
+          // The paper under the pages that turn.
+          { front: back, back, slot: fronts.length, turn: 0 },
+          // Those on the right from the bottom up, then those turned over, the last on top.
+          ...lying.filter(({ turn }) => turn < 90).reverse(),
+          ...lying.filter(({ turn }) => turn >= 90),
+        ],
+        angle,
+        at3d,
+      );
     }, size);
   }, [fronts, back, model, width, height]);
 

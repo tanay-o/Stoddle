@@ -330,10 +330,11 @@ export function facePoints(
   model: BookModel,
   front: boolean,
   open: number,
+  /** The page edges, where the caller has worked them out already. */
+  edges: number[] = blockPoints(model, open),
 ): number[] {
   'worklet';
   const { face, block, wear, frontBend, backBend } = model;
-  const edges = blockPoints(model, open);
   const lying = Math.cos((open * RAD) / 2) ** 2;
   const layer = front ? block.cols * (block.rows + 1) : 0;
   const flatZ = model.blockAt[layer * 3 + 2];
@@ -455,6 +456,30 @@ export function coverPoints(model: BookModel, open: number): number[] {
   return points;
 }
 
+/** How high loose page `i` lies when turned by `turn`: all that tells it from another at that turn. */
+function leafBase(model: BookModel, i: number, turn: number): number {
+  'worklet';
+  const right = Math.cos((turn * RAD) / 2) ** 2;
+  // Under the pages above it on the right; over them once turned.
+  return model.depth / 2 - 0.7 - i * 0.5 * right + (2 + i * 0.6) * (1 - right);
+}
+
+/** Page `from`'s points as page `to`'s, at the same turn: the same sheet, higher or lower. */
+export function restack(
+  points: number[],
+  model: BookModel,
+  from: number,
+  to: number,
+  turn: number,
+): number[] {
+  'worklet';
+  const by = leafBase(model, to, turn) - leafBase(model, from, turn);
+  const moved: number[] = [];
+  for (let k = 0; k < points.length; k += 3)
+    moved.push(points[k], points[k + 1], points[k + 2] + by);
+  return moved;
+}
+
 /**
  * Loose page `i` (0 is on top), turned by `turn` degrees in a book whose front is `open`. `past` is how
  * far its sheet goes beyond the paper on the three free sides, for what sticks out of the page.
@@ -467,14 +492,12 @@ export function leafPoints(
   past = 0,
 ): number[] {
   'worklet';
-  const { depth, leaf, leafBend } = model;
+  const { leaf, leafBend } = model;
   const wide = BOOK.width - FORE;
   const tall = BOOK.height - TRIM;
   const angle = turn * RAD;
   const opened = Math.sin((open * RAD) / 2) ** 2;
-  const right = Math.cos(angle / 2) ** 2;
-  // Under the pages above it on the right; over them once turned.
-  const base = depth / 2 - 0.7 - i * 0.5 * right + (2 + i * 0.6) * (1 - right);
+  const base = leafBase(model, i, turn);
   const points: number[] = [];
   for (let c = 0; c <= leaf.cols; c++) {
     const u = (c / leaf.cols) * (1 + past / wide);
