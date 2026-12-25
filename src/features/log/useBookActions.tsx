@@ -289,18 +289,23 @@ export function useBookActions({
           setMoving(target);
         },
       },
-      {
-        key: 'owned',
-        // A copy of your own (0.11.0): a scanned book starts owned.
-        title: target.owned ? "I don't own it" : 'Mark as owned',
-        Icon: PrintBookIcon,
-        onPress: () => {
-          useLibrary
-            .getState()
-            .setOwned(target.id, !target.owned)
-            .catch(e => setError(meshErrorText(e)));
-        },
-      },
+      // A borrowed book is its lender's (1.2).
+      ...(target.borrowed
+        ? []
+        : [
+            {
+              key: 'owned' as const,
+              // A copy of your own (0.11.0): a scanned book starts owned.
+              title: target.owned ? "I don't own it" : 'Mark as owned',
+              Icon: PrintBookIcon,
+              onPress: () => {
+                useLibrary
+                  .getState()
+                  .setOwned(target.id, !target.owned)
+                  .catch(e => setError(meshErrorText(e)));
+              },
+            },
+          ]),
       {
         key: 'list',
         title: 'Add to a list…',

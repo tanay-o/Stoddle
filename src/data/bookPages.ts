@@ -53,7 +53,8 @@ export type PageStuck = Pick<OwnPage, 'id' | 'page' | 'stuck'>;
 
 /**
  * What is stuck on the pages of each owned book, for the tabs that stick out of it on Shelf. The
- * pages' photos and words aren't read. `worn` is false while the book wears another cover.
+ * pages' photos and words aren't read. `worn` is false while the book wears another cover. A book
+ * borrowed now has its lender's tabs beside the reader's own (1.2).
  */
 export async function stuckByBook(
   db: Db,
@@ -65,6 +66,27 @@ export async function stuckByBook(
      JOIN book_copies c ON c.book_id = p.book_id
      LEFT JOIN book_covers w ON w.book_id = p.book_id
      WHERE p.stuck <> '[]' ORDER BY p.page, p.created_at, p.id`,
+  );
+  const BORROWED = `JOIN books b ON b.id = l.book_id AND b.borrowed = 1
+     JOIN book_covers w ON w.book_id = b.id
+     WHERE l.role = 'borrower' AND l.state IN ('active', 'giving_back')`;
+  const { rows: added } = await db.execute(
+    `SELECT p.id, p.book_id, p.page, p.stuck, 1 AS worn
+     FROM loans l JOIN book_pages p ON p.book_id = l.book_id ${BORROWED}
+       AND p.stuck <> '[]' ORDER BY p.page, p.created_at, p.id`,
+  );
+  // Only the tabs are taken out of each page: a photo of one is large.
+  const part = (path: string) =>
+    `CASE WHEN json_valid(f.body) THEN json_extract(f.body, '$.${path}') END`;
+  const { rows: lent } = await db.execute(
+    `SELECT 'lent ' || ${part('id')} AS id, l.book_id, ${part('page')} AS page,
+       ${part('stuck')} AS stuck, 1 AS worn
+     FROM loans l JOIN loan_files f ON f.loan_id = l.id AND f.way = 'in' AND f.kind = 'page'
+     ${BORROWED} ORDER BY 3, 1`,
+  );
+  rows.push(
+    ...added,
+    ...lent.filter(row => row.id != null && Number(row.page) >= 1),
   );
   const books: Record<string, { worn: boolean; pages: PageStuck[] }> = {};
   for (const row of rows) {

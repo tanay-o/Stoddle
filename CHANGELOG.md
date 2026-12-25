@@ -41,6 +41,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Pages that come back with a book**: both phones say how many are still on their way, also once the book is back, so you don't part too soon.
 - **Show the page I'm on**: a switch on a borrowed book, on at first. Off, your friend no longer sees how far you are.
 - **Lending a book** always lists the pages, quotes and words you can send with it, also when the book has none yet.
+- **Borrowed, a new shelf** just above Lent: the books friends have lent you, and who each is from. They stay on Reading now too.
+- **A borrowed book is your friend's own copy in 3D**, with their tabs and pages, and says whose it is. Its cover can't be changed.
 - **A book a friend lends you is a book of its own, in their cover** (user's request), also when you have the same one in another cover. Your copy, its page and its history stay as they are. The lent one keeps their cover after it goes back. It used to take the place of your own copy, in your cover.
 - **iPhone**: choosing or taking a photo for a book's cover crashed the app. Both now work.
 

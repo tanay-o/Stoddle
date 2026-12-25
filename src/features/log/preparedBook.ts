@@ -5,11 +5,14 @@
  */
 import { useEffect } from 'react';
 
-import { wearsCopy } from '../../domain/bookCopy';
+import { lendersCopy, wearsCopy } from '../../domain/bookCopy';
 import type { BookCopy } from '../../domain/bookCopy';
 import type { LibraryBook } from '../../domain/library';
+import { borrowedOn } from '../../domain/loans';
 import { useBookCopies } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
+import { lentCopyOf } from '../../stores/loanFiles';
+import { useLoans } from '../../stores/loans';
 import { partsFor } from '../../ui/bookPartsKept';
 import type { BookLook } from '../../ui/bookPartsKept';
 
@@ -44,8 +47,13 @@ export function usePreparedBook(bookId: string | null): void {
     const prepare = async () => {
       await useBookCopies.getState().load(bookId);
       const book = useLibrary.getState().books.find(b => b.id === bookId);
-      const copy = useBookCopies.getState().copies[bookId] ?? null;
-      if (!live || !book || !wearsCopy(book.owned, copy, cover)) return;
+      const loan =
+        book?.borrowed && borrowedOn(useLoans.getState().loans, bookId);
+      const copy = loan
+        ? lendersCopy(bookId, cover, await lentCopyOf(loan.id))
+        : useBookCopies.getState().copies[bookId] ?? null;
+      if (!live || !book) return;
+      if (!wearsCopy(book.owned || !!loan, copy, cover)) return;
       const look = lookOf(book, copy);
       if (look) partsFor(look);
     };

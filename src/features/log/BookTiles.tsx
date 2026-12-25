@@ -57,6 +57,7 @@ export function BookTiles({
   timeZone,
   open: startOpen = false,
   always = false,
+  badge,
   extra,
   more,
   history,
@@ -87,6 +88,8 @@ export function BookTiles({
    * the tiles already.
    */
   always?: boolean;
+  /** Under the author on Log: whose copy a borrowed book is. */
+  badge?: ReactNode;
   /** Under the Last read tile: Add the page count, or the running timer. */
   extra?: ReactNode;
   /** More inside View more, after the book's own tiles: Log's stats grids. */
@@ -139,6 +142,7 @@ export function BookTiles({
           <Text style={styles.author} numberOfLines={1}>
             {book.author}
           </Text>
+          {badge}
           <PageLine
             page={page}
             totalPages={book.totalPages}

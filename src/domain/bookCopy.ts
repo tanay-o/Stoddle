@@ -38,6 +38,22 @@ export interface BookCopy {
   updatedAt: number;
 }
 
+/** The lender's copy of a borrowed book, in the cover the book wears, which is theirs (1.2). */
+export const lendersCopy = (
+  bookId: string,
+  worn: string | undefined,
+  lent: Pick<BookCopy, 'spine' | 'back' | 'condition'> | null,
+): BookCopy => ({
+  bookId,
+  front: worn ?? null,
+  frontSource: 'photo',
+  spine: lent?.spine ?? null,
+  back: lent?.back ?? null,
+  cameFrom: null,
+  condition: lent?.condition ?? null,
+  updatedAt: 0,
+});
+
 /** Whether the book shows its own copy's cover: `worn` is the cover it wears. */
 export function wearsCopy(
   owned: boolean | undefined,

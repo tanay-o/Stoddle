@@ -63,6 +63,7 @@ import {
   wearCover as putCoverOn,
 } from '../../stores/bookCopies';
 import { useBookTabs } from '../../stores/bookTabs';
+import { useBorrowedCopy } from '../../stores/borrowed';
 import { useEditionCovers } from '../../stores/editionCovers';
 import type { FindResult } from '../../stores/editionCovers';
 import { useUnlocks } from '../../stores/unlocks';
@@ -309,7 +310,11 @@ export function BookScreen({ route, navigation }: Props) {
     // Only when asked; `items` already has the new cover.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnToWorn]);
-  const copy = useBookCopy(id);
+  const ownCopy = useBookCopy(id);
+  /** The lender's copy, while the book is borrowed (1.2): its 3D book, and its only cover. */
+  const theirs = useBorrowedCopy(id);
+  const copy = theirs?.copy ?? ownCopy;
+  const inHand = book?.owned || theirs !== null;
   /** Its parts, when the book shows its own copy and they are painted: it then flies in 3D. */
   const flies3D = useRef<() => BookParts | null>(() => null);
   const { copyOpen, onPages, inside } = useInsideCopy(
@@ -317,6 +322,9 @@ export function BookScreen({ route, navigation }: Props) {
     copy,
     rootRef,
     coverRef,
+    theirs
+      ? { title: `Inside ${theirs.label}`, pages: theirs.pages }
+      : undefined,
   );
   const consent = useLookupConsent();
   const window = useWindowDimensions();
@@ -737,7 +745,7 @@ export function BookScreen({ route, navigation }: Props) {
             onPress: () => actions.openMove(book),
           },
           // Lend (2026-12-02): not while it is lent out, and never a borrowed book.
-          ...(openLoan
+          ...(openLoan || book.borrowed
             ? []
             : [
                 {
@@ -748,7 +756,8 @@ export function BookScreen({ route, navigation }: Props) {
                     navigation.navigate('Lend', { bookId: book.id }),
                 },
               ]),
-          ...(detailsState !== 'have' || justDone
+          ...((detailsState !== 'have' || justDone) &&
+          !(book.borrowed && detailsState === 'noCover')
             ? [
                 (() => {
                   const kind = detailsState === 'have' ? 'done' : detailsState;
@@ -762,28 +771,39 @@ export function BookScreen({ route, navigation }: Props) {
                           console.warn('[lookup]', error),
                         );
                       else if (kind === 'noCover') setFixingCover(true);
-                      else if (kind === 'off')
+                      else if (kind === 'off') {
+                        const settings = {
+                          text: 'Settings',
+                          isPreferred: true,
+                          onPress: () =>
+                            navigation
+                              .getParent()
+                              ?.navigate('Me', nested('Privacy')),
+                        };
+                        const cancel = {
+                          text: 'Cancel',
+                          style: 'cancel' as const,
+                        };
+                        // A borrowed book keeps its lender's cover.
                         Alert.alert(
                           'Internet lookups are off',
-                          'You can turn them on in Settings to find covers and details, or take a photo of the cover.',
-                          stackedButtons(
-                            {
-                              text: 'Settings',
-                              isPreferred: true,
-                              onPress: () =>
-                                navigation
-                                  .getParent()
-                                  ?.navigate('Me', nested('Privacy')),
-                            },
-                            {
-                              text: 'Take a photo',
-                              onPress: () => {
-                                addCover('camera').catch(() => {});
-                              },
-                            },
-                            { text: 'Cancel', style: 'cancel' },
-                          ),
+                          book.borrowed
+                            ? 'You can turn them on in Settings to find details.'
+                            : 'You can turn them on in Settings to find covers and details, or take a photo of the cover.',
+                          book.borrowed
+                            ? [cancel, settings]
+                            : stackedButtons(
+                                settings,
+                                {
+                                  text: 'Take a photo',
+                                  onPress: () => {
+                                    addCover('camera').catch(() => {});
+                                  },
+                                },
+                                cancel,
+                              ),
                         );
+                      }
                     },
                   };
                 })(),
@@ -824,8 +844,9 @@ export function BookScreen({ route, navigation }: Props) {
       image={cover}
     />
   );
-  const carousel = startKey !== null;
-  const centred = items.find(i => i.key === centreKey);
+  // A borrowed book has one cover, its lender's: there is nothing to turn to.
+  const carousel = startKey !== null && !book.borrowed;
+  const centred = carousel ? items.find(i => i.key === centreKey) : undefined;
   /** The unlock behind the cover in the middle, for when and on which read. */
   const centredUnlock =
     centred?.kind === 'cover'
@@ -870,7 +891,7 @@ export function BookScreen({ route, navigation }: Props) {
     : cover;
   const onCard = centred?.kind === 'pull' || centred?.kind === 'find';
   const copyShown =
-    !(carousel && onCard) && wearsCopy(book.owned, copy, shownCover);
+    !(carousel && onCard) && wearsCopy(inHand, copy, shownCover);
   const copyFront = copy?.front ?? null;
   async function putCopyOn() {
     if (!copyFront) return;
@@ -878,7 +899,7 @@ export function BookScreen({ route, navigation }: Props) {
     setTurnToWorn(n => n + 1);
   }
   const corner =
-    copyFront && !onCard && showsCopyButton(book.owned, copy, shownCover) ? (
+    copyFront && !onCard && showsCopyButton(inHand, copy, shownCover) ? (
       <CopyButton
         image={copyFront}
         onPress={() => {
@@ -887,14 +908,20 @@ export function BookScreen({ route, navigation }: Props) {
       />
     ) : null;
   function openCover(image: string | undefined) {
-    if (copyShown) navigation.navigate('Copy', { id });
+    if (copyShown && theirs)
+      navigation.navigate('LentCopy', { id, loanId: theirs.loan.id });
+    else if (copyShown) navigation.navigate('Copy', { id });
     else openDisplay(image).catch(() => {});
   }
   flies3D.current = () => {
     const look = copyShown ? lookOf(book, copy) : null;
     return look ? keptParts(look) : null;
   };
-  const openHint = copyShown ? 'Opens your copy' : undefined;
+  const openHint = !copyShown
+    ? undefined
+    : theirs
+    ? `Opens ${theirs.label}`
+    : 'Opens your copy';
   const in3D =
     copyShown && copyFront
       ? (flat: React.ReactNode) => (
@@ -1031,7 +1058,11 @@ export function BookScreen({ route, navigation }: Props) {
               <Text style={styles.author} numberOfLines={1}>
                 {book.author}
               </Text>
-              {book.owned ? <OwnedBadge /> : null}
+              {theirs ? (
+                <OwnedBadge label={theirs.label} />
+              ) : book.owned ? (
+                <OwnedBadge />
+              ) : null}
               <PageLine
                 page={stats.page}
                 totalPages={book.totalPages}

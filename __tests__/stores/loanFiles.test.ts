@@ -450,6 +450,34 @@ test('a page still on its way when the book is back arrives afterwards', async (
   expect(tanvi.pages.useBookPages.getState().pages[bookId]).toHaveLength(1);
 });
 
+test('the lender’s tabs and the reader’s own stick out of a borrowed book until it is back', async () => {
+  const tab = (id: string) => [
+    {
+      id,
+      item: { kind: 'tab' as const, colour: 'neon-Pink' as const },
+      side: 'right' as const,
+      at: 0.5,
+    },
+  ];
+  await meet();
+  const [sent] = await addPages(tanvi, page(12, { stuck: tab('t1') as any }));
+  const id = await lend({ pages: [sent!] });
+  await ana.act().accept(id);
+  await settle();
+  await addPages(ana, page(40, { stuck: tab('t2') as any }));
+  const bookId = ana.loan().bookId;
+  const stuck = () => ana.pages.useBookPages.getState().stuck[bookId];
+  expect(stuck()).toMatchObject({
+    worn: true,
+    pages: [{ page: 40 }, { page: 12 }],
+  });
+  await giveBack(id, []);
+  await tanvi.act().markReturned(id);
+  await settle();
+  await ana.pages.useBookPages.getState().loadStuck();
+  expect(stuck()).toBeUndefined();
+});
+
 test('both phones know how many pages are still on their way, also once the book is back', async () => {
   await meet();
   const id = await lend();

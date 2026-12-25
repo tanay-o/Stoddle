@@ -15,6 +15,10 @@ import {
   loanReminderTime,
   matchScan,
   borrowedBefore,
+  borrowedNow,
+  borrowedOn,
+  borrowedShelfCaption,
+  copyOf,
   needsFriendshipExtension,
   returnByFrom,
   snapshotFor,
@@ -568,6 +572,36 @@ describe('the Lent shelf', () => {
   });
   test('a loan whose book is gone from the library is left out', () => {
     expect(lentOut([loan({ bookId: 'gone' })], books)).toEqual([]);
+  });
+  test('Borrowed holds what friends lent me, from Accept until it is back', () => {
+    const loans = [
+      loan({ id: 'a', bookId: 'b1', role: 'borrower', createdAt: 1 }),
+      loan({
+        id: 'b',
+        bookId: 'b2',
+        role: 'borrower',
+        state: 'giving_back',
+        createdAt: 2,
+      }),
+      loan({
+        id: 'c',
+        bookId: 'b3',
+        role: 'borrower',
+        state: 'returned',
+        closedAt: 5,
+      }),
+      loan({ id: 'd', bookId: '', role: 'borrower', state: 'offered' }),
+      loan({ id: 'e', bookId: 'b3' }),
+    ];
+    const out = borrowedNow(loans, books);
+    expect(out.map(x => x.loan.id)).toEqual(['b', 'a']);
+    expect(out.map(x => borrowedShelfCaption(x.loan))).toEqual([
+      'Going back to Ana',
+      'From Ana',
+    ]);
+    expect(copyOf(loans[0])).toBe("Ana's copy");
+    expect(borrowedOn(loans, 'b1')?.id).toBe('a');
+    expect(borrowedOn(loans, 'b3')).toBeNull();
   });
   test('the caption says who has it', () => {
     expect(lentShelfCaption(loan())).toBe('With Ana');

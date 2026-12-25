@@ -880,3 +880,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The borrower's page is still shared, with a switch that starts on.** Off, nothing more about how far they are is sent, and the lender's phone is told to forget the page it had. This travels as an extra field on `accept`, not as a new signal: 1.1 ignores it and keeps the last page it was told.
 - **Pages, quotes and words are always listed when lending**, each saying so when the book has none. A list that hid its empty kinds left readers not knowing that anything could be sent.
 - **Pages still on their way are said on both phones, also after the book is back.** Files go only while the two phones are near each other, and nothing said so once the owner had confirmed. Giving back now also says how many pages come with it, as an extra field that 1.1 ignores.
+
+### The Borrowed shelf, and the lender's copy as the cover (user-approved pictures 2026-12-25)
+
+- **Borrowed books get a shelf**, just above Lent. This replaces "Borrowed books get no shelf" (2026-12-02). It holds only books lent through Stoddle, from Accept until they are back, and each stays on its own shelf too.
+- **A borrowed book has one cover, its lender's**, and while it is borrowed its 3D book is the lender's copy. It has no carousel, no covers to open, no Change cover and no Mark as owned. After it goes back it keeps the flat cover.
+- **Closing a book flies to the shelf on screen**, now that a book can be on two.

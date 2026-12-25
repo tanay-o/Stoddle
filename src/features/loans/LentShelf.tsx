@@ -5,7 +5,7 @@
  * once the friend has accepted it, until it is back (an offer alone keeps it off); the caption says
  * who has it. Tapping a cover opens the loan only (to whom,
  * since when, Return by, the progress seen, and what you can do next), not the book. Hidden when
- * nothing is lent. Borrowed books get no shelf.
+ * nothing is lent. Books you borrow are on the shelf above it (`BorrowedShelf`).
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';

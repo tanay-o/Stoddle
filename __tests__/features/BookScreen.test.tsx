@@ -21,6 +21,7 @@ import {
 } from '../../src/features/log/BookScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { useLibrary } from '../../src/stores/library';
+import { useLoans } from '../../src/stores/loans';
 import { useBloom } from '../../src/stores/bloom';
 import { useBookCopies } from '../../src/stores/bookCopies';
 import { useUnlocks } from '../../src/stores/unlocks';
@@ -143,7 +144,14 @@ async function choose(title: string, bookTitle = 'Book r1') {
 // The 3D copy's pictures are painted natively.
 jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => ({}) };
-  return { makeSkin: () => ({ strip: image, inside: image, edges: image, page: image }) };
+  return {
+    makeSkin: () => ({
+      strip: image,
+      inside: image,
+      edges: image,
+      page: image,
+    }),
+  };
 });
 jest.mock('../../src/ui/pageTypefaces', () => ({
   loadPageTypefaces: async () => {},
@@ -1328,6 +1336,56 @@ describe('your copy (1.2, F27)', () => {
       fireEvent(screen.getByLabelText('Book r1, cover'), 'accessibilityTap');
     });
     expect(navigate).not.toHaveBeenCalledWith('Copy', expect.anything());
+  });
+
+  test('a borrowed book is its lender’s copy in 3D, and its cover can’t be changed', async () => {
+    show(OTHER, false);
+    useLibrary.setState({
+      books: [book('r1', { borrowed: true, lentCover: true })],
+    });
+    useUnlocks.setState({
+      loaded: true,
+      editions: { r1: [{ editionKey: 'e1', coverId: 1, year: 1999 }] },
+    });
+    useLoans.setState({
+      loans: [
+        {
+          id: 'L1',
+          bookId: 'r1',
+          role: 'borrower',
+          state: 'active',
+          peer: { address: 'off1jo', name: 'Jonah', emoji: '', colour: '' },
+          edition: { title: 'Book r1', totalPages: 300 },
+          returnBy: null,
+          progress: null,
+          createdAt: 1,
+          closedAt: null,
+        },
+      ] as any,
+    });
+    await renderBook('r1');
+    expect(screen.getByTestId('book-3d')).toBeTruthy();
+    expect(screen.getByLabelText("Jonah's copy")).toBeTruthy();
+    expect(button()).toBeNull();
+    expect(screen.queryByText(/Find more covers/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lend Book r1' })).toBeNull();
+    await act(async () => {
+      fireEvent(screen.getByLabelText('Book r1, cover'), 'accessibilityTap');
+    });
+    expect(navigate).toHaveBeenCalledWith('LentCopy', {
+      id: 'r1',
+      loanId: 'L1',
+    });
+    await act(() =>
+      fireEvent.press(screen.getByRole('button', { name: 'Edit Book r1' })),
+    );
+    expect(screen.queryByText('Mark as owned')).toBeNull();
+
+    // Back with Jonah: the same cover, flat.
+    await act(async () => useLoans.setState({ loans: [] }));
+    expect(screen.queryByTestId('book-3d')).toBeNull();
+    expect(screen.queryByText(/Find more covers/)).toBeNull();
+    expect(screen.queryByLabelText("Jonah's copy")).toBeNull();
   });
 
   test('in the carousel the button sits on another cover, not on the copy’s own', async () => {

@@ -3,7 +3,7 @@
  * Log: your library and your reading. The curved shelf of books you're reading, the chosen book
  * with its timer, stats and history, your reading across every book, and the other piles on
  * shelves of their own: Reading next, Want to read, Finished and Didn't finish, ten of each with See all,
- * and at the very bottom the Lent shelf while a book is lent out (`loans/LentShelf.tsx`).
+ * and at the very bottom Borrowed and Lent, while a book is borrowed or lent out (`loans/`).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
@@ -31,10 +31,12 @@ import {
 import type { Rect } from '../../domain/coverFlight';
 import type { LibraryBook } from '../../domain/library';
 import { lastRead } from '../../domain/lastRead';
+import { borrowedOn, copyOf } from '../../domain/loans';
 import { localDate } from '../../domain/week';
 import { useCircles } from '../../stores/circles';
 import { sessionsOf, sweepCovers, useLibrary } from '../../stores/library';
 import { useLaunch } from '../../stores/launch';
+import { useLoans } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { Button } from '../../ui/Button';
@@ -44,6 +46,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
+import { OwnedBadge } from '../../ui/OwnedBadge';
 import { GoalPrompt } from '../GoalPrompt';
 import { bindings, makeStyles, shelfBend, spacing } from '../../ui/theme';
 import { tabGems } from '../tabGems';
@@ -55,6 +58,7 @@ import { useDialPageGems, useDialScrollAt } from '../dialPageGems';
 import { openLogFor as openLogPage } from './openLog';
 import type { LogParams } from './LogNavigator';
 import { circlesOfBook, openCircleFrom, readingPainting } from './bookCircles';
+import { BorrowedShelf } from '../loans/BorrowedShelf';
 import { LentShelf } from '../loans/LentShelf';
 import { useMissingCovers } from './useMissingCovers';
 import { BookShelf } from './BookShelf';
@@ -127,7 +131,12 @@ export function LogScreen({ route, navigation }: Props) {
   });
   // Read the middle book's cover colours while Log rests, so its book view opens with them.
   const selectedCover = selectedId ? covers[selectedId] : undefined;
-  const ownedInFront = book?.status === 'reading' && book.owned === true;
+  const loans = useLoans(state => state.loans);
+  /** Whose copy the middle book is, when it is borrowed. */
+  const lender = book ? borrowedOn(loans, book.id) : null;
+  const ownedInFront =
+    book?.status === 'reading' &&
+    (book.owned === true || (book.borrowed === true && lender !== null));
   const [, setColoursRead] = useState(0);
   useEffect(() => {
     if (!selectedCover) return;
@@ -466,6 +475,7 @@ export function LogScreen({ route, navigation }: Props) {
             lastRead={last}
             onOpenCircle={id => openCircleFrom(navigation, id)}
             fade={shelfFocus}
+            badge={lender ? <OwnedBadge label={copyOf(lender)} /> : null}
             timeZone={timeZone}
             extra={
               book.totalPages === 0 && isReading ? (
@@ -560,6 +570,7 @@ export function LogScreen({ route, navigation }: Props) {
             ),
         )}
 
+        <BorrowedShelf tabs={tabs} onOpen={openBook} onHold={holdBook} />
         <LentShelf />
 
         {sheets}

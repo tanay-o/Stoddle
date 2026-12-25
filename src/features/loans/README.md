@@ -11,6 +11,7 @@ Lending (2026-12-02): a reader lends a scanned, owned book to a friend. Decision
   the + in a friend's chat.
 - `LoanViews.tsx`: `LoanCard` (one loan and this side's next steps), `BookLoans` (in the book view),
   `LoanRequests` (in a chat and under Lending on Messages).
+- `BorrowedShelf.tsx`: the Borrowed shelf just above Lent, the books borrowed now (`borrowedNow`).
 - `LentShelf.tsx`: the Lent shelf at the bottom of Log, the books lent out now (`lentOut`: accepted, not yet back), each
   with who has it; a tap opens the loan in a sheet, not the book. Hidden when nothing is lent.
   Borrowed books get no shelf (user, 2026-12-02).

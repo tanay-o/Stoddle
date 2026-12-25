@@ -741,9 +741,29 @@ export function leftInCopy(
  * The books lent out now, newest loan first: on the Lent shelf at the bottom of Log (2026-12-02).
  * Each book stays in its own pile; it only shows here too once the friend has accepted it and the
  * book is no longer with the lender (with the friend, or on its way back). An offer not yet
- * accepted stays off the shelf (user, 2026-12-02). Borrowed books get no shelf.
+ * accepted stays off the shelf (user, 2026-12-02).
  */
-export function lentOut(
+export const lentOut = (loans: Loan[], books: LibraryBook[]) =>
+  withTheFriend('lender', loans, books);
+
+/**
+ * The books borrowed now, newest loan first: on the Borrowed shelf, above Lent (1.2, user's decision
+ * 2026-12-25). Each stays on its own shelf too, from Accept until it is back.
+ */
+export const borrowedNow = (loans: Loan[], books: LibraryBook[]) =>
+  withTheFriend('borrower', loans, books);
+
+/** The open loan a book is borrowed on, or null. */
+export const borrowedOn = (loans: Loan[], bookId: string): Loan | null =>
+  loans.find(
+    l =>
+      l.role === 'borrower' &&
+      l.bookId === bookId &&
+      (l.state === 'active' || l.state === 'giving_back'),
+  ) ?? null;
+
+function withTheFriend(
+  role: Loan['role'],
   loans: Loan[],
   books: LibraryBook[],
 ): { book: LibraryBook; loan: Loan }[] {
@@ -752,8 +772,7 @@ export function lentOut(
   const open = loans
     .filter(
       l =>
-        l.role === 'lender' &&
-        (l.state === 'active' || l.state === 'giving_back'),
+        l.role === role && (l.state === 'active' || l.state === 'giving_back'),
     )
     .sort((a, b) => b.createdAt - a.createdAt);
   for (const loan of open) {
@@ -772,6 +791,19 @@ export function lentShelfCaption(loan: Loan): string {
     ? `${capitalised(name)} is giving it back`
     : `With ${name}`;
 }
+
+/** Whose a borrowed book is, under its cover on the Borrowed shelf. */
+export function borrowedShelfCaption(loan: Loan): string {
+  const name = loan.peer.name || 'your friend';
+  return loan.state === 'giving_back'
+    ? `Going back to ${name}`
+    : `From ${name}`;
+}
+
+/** "Jonah's copy": the badge on a borrowed book. */
+export const copyOf = (loan: Loan): string =>
+  `${capitalised(loan.peer.name || 'your friend')}'s copy`;
+
 const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "Lent on 3 Feb": when the loan began. */

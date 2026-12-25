@@ -472,14 +472,24 @@ async function keepLeft(
   await pages.loadStuck();
 }
 
+/** What was read of a loan's files, for as long as they stay the same: a tap finds the book ready. */
+const readBefore = new WeakMap<LoanFileNote[], LentCopy>();
+const keptCopy = (loanId: string | null): LentCopy | null => {
+  const files = loanId && useLoanFiles.getState().files[loanId];
+  return (files && readBefore.get(files)) || null;
+};
+
 /** What is in the lent book on the borrower's phone. */
 export async function lentCopyOf(loanId: string): Promise<LentCopy> {
+  const before = keptCopy(loanId);
+  if (before) return before;
+  const notes = useLoanFiles.getState().files[loanId];
   const files = await filesIn(await services().db, loanId);
   const one = (kind: LoanFileKind) =>
     files.find(f => f.kind === kind)?.body || null;
   const inside = one('inside');
   const earlier = one('earlier');
-  return {
+  const copy: LentCopy = {
     front: one('front'),
     spine: one('spine'),
     back: one('back'),
@@ -493,12 +503,14 @@ export async function lentCopyOf(loanId: string): Promise<LentCopy> {
       f.kind === 'page' ? readLentPage(f.body) ?? [] : [],
     ),
   };
+  if (notes) readBefore.set(notes, copy);
+  return copy;
 }
 
 /** The lent book, read when it is shown and again as more of it arrives. Null until then. */
 export function useLentCopy(loanId: string | null): LentCopy | null {
   const files = useLoanFiles(state => (loanId ? state.files[loanId] : null));
-  const [copy, setCopy] = useState<LentCopy | null>(null);
+  const [copy, setCopy] = useState<LentCopy | null>(() => keptCopy(loanId));
   useEffect(() => {
     let live = true;
     if (!loanId) setCopy(null);
