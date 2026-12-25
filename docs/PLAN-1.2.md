@@ -311,6 +311,8 @@ Covers and the book view
 - [ ] **Your copy's Edit also has the book's condition in it,** beside the photos of its front, spine and back.
 - [ ] **The colour of the pages can be chosen,** also in Your copy's Edit, and shows on the 3D book.
   - Open: which colours (white, cream, aged, and sprayed edges in bright ones)? Is it only the edges of the closed book, or the paper inside too? Does it go along when the book is lent?
+- [ ] **Bloom for photographing a whole book:** earned once its front, spine and back are all done, not for each one.
+  - Open: how much? Once a book, so taking the photos again earns nothing more? Do books already photographed get it?
 
 Stoddle picks
 - [ ] **No "Open the book"** on them (`BookScreen.tsx`).
