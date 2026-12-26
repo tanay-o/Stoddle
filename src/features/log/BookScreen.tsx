@@ -75,7 +75,6 @@ import { ActionSheet } from '../../ui/ActionSheet';
 import { stackedButtons } from '../../ui/alerts';
 import { BackBar } from '../../ui/BackButton';
 import { Book3D } from '../../ui/Book3D';
-import type { OpenedFrom } from '../../ui/Book3D';
 import { Button } from '../../ui/Button';
 import { BookCover } from '../../ui/BookCover';
 import { BookFlyer } from '../../ui/BookFlyer';
@@ -331,7 +330,6 @@ export function BookScreen({ route, navigation }: Props) {
   const copy = theirs?.copy ?? (book?.stoddle ? pickCopy : ownCopy);
   const inHand = book?.owned || theirs !== null || pick !== null;
   /** How the 3D book lies now, for the button that opens it. */
-  const opener = useRef<(() => OpenedFrom | null) | null>(null);
   /** Its parts, when the book shows its own copy and they are painted: it then flies in 3D. */
   const flies3D = useRef<() => BookParts | null>(() => null);
   const { copyOpen, onPages, inside } = useInsideCopy(
@@ -907,7 +905,9 @@ export function BookScreen({ route, navigation }: Props) {
   const shownCover = carousel
     ? centred?.kind === 'cover'
       ? centred.image
-      : undefined
+      : centred
+      ? undefined
+      : cover
     : cover;
   const onCard = centred?.kind === 'pull' || centred?.kind === 'find';
   const copyShown =
@@ -940,12 +940,13 @@ export function BookScreen({ route, navigation }: Props) {
     const look = copyShown ? lookOf(book, copy, pickName) : null;
     return look ? keptParts(look) : null;
   };
-  const openHint =
-    !copyShown || pick
-      ? undefined
-      : theirs
-      ? `Opens ${theirs.label}`
-      : 'Opens your copy';
+  const openHint = !copyShown
+    ? undefined
+    : pick
+    ? 'Opens the book'
+    : theirs
+    ? `Opens ${theirs.label}`
+    : 'Opens your copy';
   const in3D =
     copyShown && copyFront
       ? (flat: React.ReactNode) => (
@@ -959,9 +960,9 @@ export function BookScreen({ route, navigation }: Props) {
             condition={copy?.condition ?? null}
             seed={book.id}
             pickFor={book.stoddle ? pickName : null}
-            opener={opener}
             ready={landed}
-            onCover={() => openCover(copyFront)}
+            // A 3D book only ever opens in 3D, never as the flat full-size cover (2026-12-26).
+            onCover={from => (pick ? onPages(from) : openCover(copyFront))}
             onPages={onPages}
             away={copyOpen}
             tabs={tabs}
@@ -1106,16 +1107,6 @@ export function BookScreen({ route, navigation }: Props) {
                     title="Start reading"
                     onPress={() => {
                       actions.moveTo(book, 'reading').catch(() => {});
-                    }}
-                  />
-                ) : null}
-                {copyShown && pick ? (
-                  <Button
-                    title="Open the book"
-                    variant="plain"
-                    onPress={() => {
-                      const lies = opener.current?.();
-                      if (lies) onPages(lies);
                     }}
                   />
                 ) : null}

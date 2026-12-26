@@ -845,6 +845,36 @@ describe('Stoddle picks (1.2)', () => {
     expect(screen.queryByText(/once their covers have arrived/)).toBeNull();
   });
 
+  test('their shelf sits below Reading next', async () => {
+    useLibrary.setState(state => ({
+      books: [
+        ...state.books,
+        book('n1', { status: 'next' }),
+        book('p1', {
+          status: 'want',
+          pick: true,
+          stoddle: 'shelf',
+          title: quoted.title,
+          importKey: pickKey(quoted),
+        }),
+      ],
+      covers: { p1: 'data:image/jpeg;base64,/9j/PICK' },
+    }));
+    await renderLog();
+    const shelves = screen
+      .getAllByLabelText(
+        /^(Reading now|Reading next|Stoddle picks|Want to read|Finished)$/,
+      )
+      .map(shelf => shelf.props.accessibilityLabel);
+    expect(shelves).toEqual([
+      'Reading now',
+      'Reading next',
+      'Stoddle picks',
+      'Want to read',
+      'Finished',
+    ]);
+  });
+
   test('they have a shelf of their own, off Want to read', async () => {
     useLibrary.setState(state => ({
       books: [...state.books, starter('p1')],

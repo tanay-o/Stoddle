@@ -46,6 +46,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Shelf never shows one book's cover with another's title.** When the book in the middle left Reading now, or another shelf's book was chosen, its title could stay under the next book's cover. The book beside it now takes its place.
 - **Goal numbers are whole.** Their right side was cut off.
 - **Drawing and adding are apart.** While you draw on a page, nothing can be added or moved, so moving a sticker no longer draws a line.
+- **A tap on a 3D book never opens its flat cover.** It opens your copy, or the pick's pages.
+- **Stoddle picks** sit below Reading next, and open with a tap on the book.
 - **Your copy**: some books you own had a cover but no copy of their own, so they stayed flat. They now get it.
 - **Android is much smoother.** Shelf redrew every book's shadow for each frame, at about 20 frames a second. Now each is drawn once, and the 3D book does less work as it opens.
 - **Bluetooth off** shows within two seconds on Android, by the mist and in words. On Circles and a circle's page the words were hidden behind the status bar.

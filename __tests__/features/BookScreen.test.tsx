@@ -1453,9 +1453,11 @@ describe('a Stoddle pick (1.2)', () => {
     expect(screen.getByText('Stoddle pick')).toBeTruthy();
     expect(screen.queryByText('Owned')).toBeNull();
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Open the book' }));
+      fireEvent(screen.getByTestId('book-3d'), 'accessibilityTap');
       await new Promise<void>(done => setTimeout(done, 900));
     });
+    // Never the flat, full-size cover.
+    expect(screen.queryByRole('button', { name: /full size/ })).toBeNull();
     expect(screen.getByTestId('inside-copy')).toBeTruthy();
     expect(screen.getByText(quoted.where)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a page' })).toBeNull();
@@ -1480,6 +1482,6 @@ describe('a Stoddle pick (1.2)', () => {
     await show({ status: 'reading', pick: undefined, stoddle: 'spread' });
     expect(screen.getByText('Stoddle pick')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start reading' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open the book' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open the book' })).toBeNull();
   });
 });

@@ -388,6 +388,37 @@ export function LogScreen({ route, navigation }: Props) {
     navigation.navigate('Book', { id, from });
   }
 
+  const picksBand =
+    starters.count > 0 ? (
+      <View style={styles.shelfBand}>
+        <ShelfHeading
+          shelf="picks"
+          title={PICKS_TITLE}
+          count={starters.count}
+        />
+        <BookShelf
+          tabs={tabs}
+          label={PICKS_TITLE}
+          covers={covers}
+          books={starters.shown}
+          onOpen={openBook}
+          onHold={holdBook}
+          smallCaption
+          caption={item => [item.title, item.author]}
+          end={
+            starters.more > 0
+              ? {
+                  kind: 'more',
+                  label: `See all ${starters.count}`,
+                  count: starters.count,
+                  onPress: () => navigation.navigate('Pile', { picks: true }),
+                }
+              : undefined
+          }
+        />
+      </View>
+    ) : null;
+
   return (
     <View style={styles.scroll}>
       <ScrollView
@@ -587,41 +618,11 @@ export function LogScreen({ route, navigation }: Props) {
 
         <DoubledBook />
 
-        {starters.count > 0 && (
-          <View style={styles.shelfBand}>
-            <ShelfHeading
-              shelf="picks"
-              title={PICKS_TITLE}
-              count={starters.count}
-            />
-            <BookShelf
-              tabs={tabs}
-              label={PICKS_TITLE}
-              covers={covers}
-              books={starters.shown}
-              onOpen={openBook}
-              onHold={holdBook}
-              smallCaption
-              caption={item => [item.title, item.author]}
-              end={
-                starters.more > 0
-                  ? {
-                      kind: 'more',
-                      label: `See all ${starters.count}`,
-                      count: starters.count,
-                      onPress: () =>
-                        navigation.navigate('Pile', { picks: true }),
-                    }
-                  : undefined
-              }
-            />
-          </View>
-        )}
-
-        {piles.map(
-          pile =>
-            pile.count > 0 && (
-              <View key={pile.status} style={styles.shelfBand}>
+        {/* Stoddle picks sits under Reading next, whether or not that has books (2026-12-26). */}
+        {piles.map(pile => (
+          <React.Fragment key={pile.status}>
+            {pile.count > 0 && (
+              <View style={styles.shelfBand}>
                 <ShelfHeading
                   shelf={pile.status}
                   title={PILE_TITLES[pile.status]}
@@ -651,8 +652,10 @@ export function LogScreen({ route, navigation }: Props) {
                   }
                 />
               </View>
-            ),
-        )}
+            )}
+            {pile.status === 'next' ? picksBand : null}
+          </React.Fragment>
+        ))}
 
         <BorrowedShelf tabs={tabs} onOpen={openBook} onHold={holdBook} />
         <LentShelf />
