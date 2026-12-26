@@ -820,6 +820,8 @@ export function NavDial({
 
   /** The year showing on the face, or null; it waits while the fan is open. */
   const yearRef = useRef<number | null>(null);
+  /** The year that was showing as a swipe began. */
+  const sweptYear = useRef<number | null>(null);
   const openPages = useCallback(() => {
     if (modeRef.current !== 'closed') {
       close(false);
@@ -1141,13 +1143,16 @@ export function NavDial({
   const yearNow = year?.showing && !waitingBook && !bloom ? year.year : null;
   if (mode === 'closed') yearRef.current = yearNow;
   const yearShown = yearRef.current;
+  if (!sweep?.closing) sweptYear.current = yearShown;
 
   if (hidden) return null;
 
   const FaceIcon = ICONS[currentName] ?? LogTabIcon;
   /** What the button shows on a tab while a swipe changes it: what it would show at rest. */
   const swipeFace = (tab: TabName) => {
-    if (yearShown !== null) return <YearDisc year={yearShown} />;
+    // The year goes with the swipe: only the face it leaves can be the year.
+    if (tab === sweep?.from && sweptYear.current !== null)
+      return <YearDisc year={sweptYear.current} />;
     if (waitingBook)
       return <PauseIcon color={colors.buckram} size={sizes.dialIcon} />;
     const Icon = ICONS[tab] ?? LogTabIcon;

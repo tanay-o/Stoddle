@@ -14,14 +14,15 @@ import { useLibrary } from './library';
 import { services } from './services';
 
 export const KV_GOALS_HANDLED = 'reading.goals_handled';
+export const KV_GOALS_FINISHED = 'reading.goals_finished';
 
 interface GoalsPageState {
   visible: boolean;
   /** Read from the phone; nothing opens by itself before that. */
   loaded: boolean;
   handledFor: number | null;
-  /** When goals were last saved, so the dial starts again with the year. */
-  savedAt: number;
+  /** The goal year the questions were last gone through for, whatever was skipped. */
+  finishedFor: number | null;
   load(): Promise<void>;
   show(): void;
   close(): void;
@@ -37,10 +38,18 @@ export const useGoalsPage = create<GoalsPageState>()((set, get) => ({
   visible: false,
   loaded: false,
   handledFor: null,
-  savedAt: 0,
+  finishedFor: null,
   async load() {
-    const year = Number(await kvGet(await services().db, KV_GOALS_HANDLED));
-    set({ handledFor: year > 0 ? year : null, loaded: true });
+    const db = await services().db;
+    const read = async (key: string) => {
+      const year = Number(await kvGet(db, key));
+      return year > 0 ? year : null;
+    };
+    const [handledFor, finishedFor] = await Promise.all([
+      read(KV_GOALS_HANDLED),
+      read(KV_GOALS_FINISHED),
+    ]);
+    set({ handledFor, finishedFor, loaded: true });
   },
   show: () => set({ visible: true }),
   close: () => set({ visible: false }),
@@ -52,7 +61,9 @@ export const useGoalsPage = create<GoalsPageState>()((set, get) => ({
   async save(goals) {
     await useLibrary.getState().setGoals(goals);
     await get().handled();
-    set({ savedAt: Date.now() });
+    const year = goalYear(Date.now(), deviceTimeZone());
+    set({ finishedFor: year });
+    await kvSet(await services().db, KV_GOALS_FINISHED, String(year));
   },
-  forget: () => set({ visible: false, handledFor: null }),
+  forget: () => set({ visible: false, handledFor: null, finishedFor: null }),
 }));
