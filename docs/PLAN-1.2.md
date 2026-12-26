@@ -291,6 +291,10 @@ The notes as they were taken:
 
 Notes only: nothing here is designed or built. Next session: go through them, ask the open questions together, then pictures and a yes before code.
 
+Shelf
+- [ ] **Bug: the wrong title for a cover** (user, 2026-12-26). After reopening Stoddle, without force closing it, Reading now showed one book's cover with another book's title. It must not happen.
+  - To look at first: the cover comes from the shelf's own position (`BookShelf.tsx`), and what is under it from `selectedId` (`LogScreen.tsx`).
+
 Setup
 - [ ] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built.
 - [ ] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. In the app (screenshot, 2026-12-26) the three options are rows of one list with lines between them (`Group` in `InternetScreen.tsx`); the picture draws them with `opts` in its sources. The user expects other pages to differ too, so compare them all, side by side, and list every difference.
