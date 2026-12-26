@@ -6,6 +6,7 @@ import { useNavigationStyles } from '../../ui/navigation';
 import { MessagesScreen } from './MessagesScreen';
 import { DirectChatScreen } from './DirectChatScreen';
 import { NewMessageScreen } from './NewMessageScreen';
+import { WaitingScreen } from './WaitingScreen';
 import { PersonScreen } from '../people/PersonScreen';
 import { ScanCodeScreen } from '../scan/ScanCodeScreen';
 import { LendScreen } from '../loans/LendScreen';
@@ -18,6 +19,8 @@ export type MessagesParams = {
   Person: { address: string };
   /** A conversation with one person (0.10.0). */
   Direct: { address: string };
+  /** Everything one person is waiting for, to answer in one place (F28). */
+  Waiting: { address: string };
   /** Scan a person's or a circle's code (0.12.0). */
   ScanCode: undefined;
   /** Lend a book to the friend in this chat (2026-12-02). */
@@ -46,6 +49,12 @@ export function MessagesNavigator() {
         name="Direct"
         component={DirectChatScreen}
         options={{ ...solidHeader, title: '' }}
+      />
+      <Stack.Screen
+        name="Waiting"
+        component={WaitingScreen}
+        // Rows answer with a swipe, so here only the left edge goes back.
+        options={{ title: '', fullScreenGestureEnabled: false }}
       />
       <Stack.Screen
         name="ScanCode"

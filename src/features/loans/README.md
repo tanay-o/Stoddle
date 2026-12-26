@@ -10,7 +10,8 @@ Lending (2026-12-02): a reader lends a scanned, owned book to a friend. Decision
   first. Registered as `Lend` in both the Log and Messages stacks; opened from the book's Lend gem and
   the + in a friend's chat.
 - `LoanViews.tsx`: `LoanCard` (one loan and this side's next steps), `BookLoans` (in the book view),
-  `LoanRequests` (in a chat and under Lending on Messages).
+  `LoanRequests` (in a chat).
+- `answerLoan.ts`: yes or no to an offer or a book coming back, for the card and for a friend's page on Messages.
 - `BorrowedShelf.tsx`: the Borrowed shelf just above Lent, the books borrowed now (`borrowedNow`).
 - `WhatCameBack.tsx`: what a friend left in a book, to put in it or delete (`stores/cameBack` opens it).
 - `LentShelf.tsx`: the Lent shelf at the bottom of Log, the books lent out now (`lentOut`: accepted, not yet back), each

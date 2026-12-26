@@ -541,6 +541,18 @@ export const pictureColours: Record<
   moss: { label: 'Lime', fill: '#C9D66B' },
 };
 
+/**
+ * The friends bar's ring (F28): a colour for each kind of thing waiting, and the dot for nearby.
+ * Deep where the pictures' colours are light, so one is never taken for the other (user's
+ * request, 2026-12-26), and the same in light and dark. Each is 3:1 on every page and card.
+ */
+export const waitingColours = {
+  book: '#CC5410',
+  message: '#0F7F78',
+  request: '#8A55CE',
+  nearby: '#3F8A35',
+};
+
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -810,6 +822,8 @@ export const sizes = {
   avatarLarge: 72,
   /** A conversation in the Messages inbox (0.10.0). */
   avatarInbox: 48,
+  /** What a row on a friend's page is about, in a ring of its kind's colour (F28). */
+  waitingIcon: 40,
   /** Your own picture, centred, on onboarding and Me (0.10.0). */
   avatarHero: 120,
   /** The line icon of an empty state. */

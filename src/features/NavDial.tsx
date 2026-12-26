@@ -321,9 +321,13 @@ export function NavDial({
   const options = descriptors[state.routes[state.index].key].options;
   // A conversation gets the whole screen: the dial would cover its message field. Read from the
   // navigation state, so it is back on a page opened from the conversation, such as the person's.
+  // A friend's page has its own button at the foot, in the dial's place (F28).
+  const messagesPage =
+    currentName === 'Messages'
+      ? openScreen(state.routes[state.index])
+      : undefined;
   const inConversation =
-    currentName === 'Messages' &&
-    openScreen(state.routes[state.index]) === 'Direct';
+    messagesPage === 'Direct' || messagesPage === 'Waiting';
   // On a screen that works over the nearby mesh, the mist shows how nearby sync is.
   const mistTone = useMistTone(
     isNearbyScreen(currentName, openScreen(state.routes[state.index])),

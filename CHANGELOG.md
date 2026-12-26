@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **The friends bar shows what each friend waits for** (user's request): the ring round a face on Messages has a colour for a book, a message and a request. Tap it to answer everything from that person on one page, with the buttons or a swipe: right accepts, left declines. A green dot means nearby. Someone who isn't a friend yet joins the bar while they wait for an answer.
 - **Adding a book asks which way** (user's request): the plus offers **Type it in**, which opens Search, or **Scan it**. A scanned book gets its own page: photograph its front, spine and back, or skip that, then pick its shelf. **Scan another** goes straight on to the next book, with the same shelf ticked.
 - **Pick a shelf in one tap** (user's request): the menu with each shelf's symbol now opens from Search and after a scan too, and a tap on a shelf adds the book.
 - **Making a page, step by step** (user's request): write, draw, then add things, with a round tick after each. You can go back to drawing at any time, and what is stuck on stays put meanwhile. Last you see the whole page and put it in the book.

@@ -18,6 +18,8 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 
 `EdgeSwipe.tsx` is the swipe in from the screen's edge (1.2). Wrap a page that draws its own Back in `EdgeBack`, with the same `onBack`; stack pages have the native swipe. The page on top takes the edges from the one under it. A page's own sideways gesture must wait for the edges: `requireToFail: useWaitForEdges()`, or `edgeRefs` with `Gesture.Pan()`.
 
+`WaitingRing.tsx` is the ring round someone's picture (F28), a colour for each kind of thing waiting (`waitingColours`), and `AnswerSwipe.tsx` a card answered with a swipe.
+
 ## Motion and feel
 
 - `motion.ts`: durations, easings and springs (`motionTiming`, `spring.glide`); respect

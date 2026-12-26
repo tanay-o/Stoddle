@@ -495,6 +495,14 @@ function shortDate(at: number, timeZone: string): string {
   }).format(at);
 }
 
+/** The friend waits for your answer: a book offered to you, or yours being given back. */
+export const waitsForMe = (
+  loan: Pick<Loan, 'restored' | 'role' | 'state'>,
+): boolean =>
+  !loan.restored &&
+  ((loan.role === 'borrower' && loan.state === 'offered') ||
+    (loan.role === 'lender' && loan.state === 'giving_back'));
+
 /** "Return by 3 Feb", or once past "Return by was 3 Feb". Never "overdue". */
 export function dueLabel(
   returnBy: number | null,
