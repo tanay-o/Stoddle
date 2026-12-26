@@ -38,7 +38,6 @@ import {
 } from 'react-native';
 import type { AccessibilityActionEvent, ViewStyle } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { CommonActions } from '@react-navigation/native';
 import {
   GestureDetector,
   useCompetingGestures,
@@ -122,6 +121,7 @@ import {
   useDialScrollSignal,
 } from './dialPageGems';
 import { MeProfileIcon } from './MeProfileIcon';
+import { goToTab, openScreen } from './goToTab';
 import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
@@ -284,17 +284,6 @@ export interface NavDialProps extends BottomTabBarProps {
   intro?: boolean;
   /** False while something covers the dial, so Bloom earned waits for it (the launch reveal). */
   signalReady?: boolean;
-}
-
-/**
- * The screen a tab has open. A tab not navigated inside has no stack state yet: it is on the
- * screen it was opened with, else its first.
- */
-function openScreen(route: BottomTabBarProps['state']['routes'][number]) {
-  const stack = route.state;
-  if (stack) return stack.routes[stack.index ?? stack.routes.length - 1]?.name;
-  const params = route.params as { screen?: string } | undefined;
-  return params?.screen ?? TAB_ROOTS[route.name as TabName];
 }
 
 export function NavDial({
@@ -640,30 +629,8 @@ export function NavDial({
 
   /** Goes to a gem's tab the way the stock tab bar does, so listeners and pop-to-top still work. */
   const go = useCallback(
-    (index: number, after?: () => void, params?: object) => {
-      const routeIndex = state.routes.findIndex(r => r.name === names[index]);
-      const route = state.routes[routeIndex];
-      if (!route) return;
-      const event = navigation.emit({
-        type: 'tabPress',
-        target: route.key,
-        canPreventDefault: true,
-      });
-      if (state.index !== routeIndex && !event.defaultPrevented) {
-        // `after` runs once there: a secondary gem picked on another tab's ring.
-        const navigate = () => {
-          navigation.dispatch({
-            ...CommonActions.navigate(route.name, params ?? route.params),
-            target: state.key,
-          });
-          after?.();
-        };
-        // An open Log reading page closes first, asking when something was typed.
-        const leave = useLogPage.getState().leave;
-        if (leave) leave(navigate);
-        else navigate();
-      }
-    },
+    (index: number, after?: () => void, params?: object) =>
+      goToTab({ navigation, state }, names[index], after, params),
     [navigation, state, names],
   );
 
