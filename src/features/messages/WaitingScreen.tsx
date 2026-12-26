@@ -55,7 +55,7 @@ import type { MessagesParams } from './MessagesNavigator';
 
 type Props = NativeStackScreenProps<MessagesParams, 'Waiting'>;
 
-/** From this text size the two buttons stand one over the other. */
+/** From this text size the two buttons stand one over the other, and the last one scrolls too. */
 const STACK_FROM = 1.5;
 
 const warn = (error: unknown) => console.warn('[waiting]', error);
@@ -90,6 +90,15 @@ export function WaitingScreen({ navigation, route }: Props) {
   const name =
     knownName(person) || theirs?.name || firstName || shortAddress(address);
   const openChat = () => navigation.navigate('Direct', { address });
+  const big = useWindowDimensions().fontScale >= STACK_FROM;
+  const message = (
+    <Button
+      variant="plain"
+      title={`Message ${name}`}
+      icon={<ChatIcon color={colors.buckram} size={sizes.menuIcon} />}
+      onPress={openChat}
+    />
+  );
 
   return (
     <View style={styles.page}>
@@ -138,6 +147,7 @@ export function WaitingScreen({ navigation, route }: Props) {
                     : '1 new message'
                 }
                 line={chat.spoiler ? 'Spoiler' : chat.last ?? ''}
+                lines={2}
               />
               <ChevronRightIcon color={colors.faint} size={sizes.searchIcon} />
             </View>
@@ -146,15 +156,13 @@ export function WaitingScreen({ navigation, route }: Props) {
         {theirs ? null : (
           <Text style={styles.none}>Nothing is waiting from {name}.</Text>
         )}
+        {big ? message : null}
       </PageScroll>
-      <View style={[styles.foot, { paddingBottom: bottom + spacing.sm }]}>
-        <Button
-          variant="plain"
-          title={`Message ${name}`}
-          icon={<ChatIcon color={colors.buckram} size={sizes.menuIcon} />}
-          onPress={openChat}
-        />
-      </View>
+      {big ? null : (
+        <View style={[styles.foot, { paddingBottom: bottom + spacing.sm }]}>
+          {message}
+        </View>
+      )}
     </View>
   );
 }
@@ -297,13 +305,22 @@ function Row({
   );
 }
 
-function Words({ title, line }: { title: string; line: string }) {
+function Words({
+  title,
+  line,
+  lines,
+}: {
+  title: string;
+  line: string;
+  /** The most lines a message's own words take. */
+  lines?: number;
+}) {
   const styles = useStyles();
   return (
     <View style={styles.words}>
       <Text style={styles.title}>{title}</Text>
       {line ? (
-        <Text style={styles.line} numberOfLines={4}>
+        <Text style={styles.line} numberOfLines={lines}>
           {line}
         </Text>
       ) : null}
