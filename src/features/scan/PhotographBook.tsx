@@ -24,7 +24,7 @@ import type { CameraPhotoOutput } from 'react-native-vision-camera';
 import { PAGE_PHOTO } from '../../domain/bookPages';
 import { frameFor, inPhoto } from '../../domain/bookCorners';
 import type { Quad } from '../../domain/bookCorners';
-import { COPY_SIDES } from '../../domain/bookCopy';
+import { COPY_SIDES, SIDE_NAMES } from '../../domain/bookCopy';
 import type { CopySide } from '../../domain/bookCopy';
 import { useBookPhoto } from '../../stores/bookPhoto';
 import type { BookPhotoRequest } from '../../stores/bookPhoto';
@@ -56,11 +56,6 @@ const PICTURE = 3 / 4;
 /** The tallest the sides are together at the end. */
 const JACKET = 250;
 
-const NAMES: Record<CopySide, string> = {
-  front: 'Front',
-  spine: 'Spine',
-  back: 'Back',
-};
 const AIM: Record<CopySide, string> = {
   front: 'Lay the book flat and fit its front in the frame.',
   spine: 'Stand the book up and fit its spine in the frame.',
@@ -282,7 +277,9 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
           maxFontSizeMultiplier={1.4}
         >
           {step === 'corners'
-            ? `${copy ? NAMES[side] : request.page ? 'Page' : 'Cover'} corners`
+            ? `${
+                copy ? SIDE_NAMES[side] : request.page ? 'Page' : 'Cover'
+              } corners`
             : copy
             ? 'Photograph my copy'
             : 'Photograph the cover'}
@@ -378,7 +375,11 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
           onPhotos={() => {
             pickAnother().catch(() => {});
           }}
-          onSkip={copy && side !== 'front' ? () => goOn(done) : null}
+          onSkip={
+            copy && (side !== 'front' || request.skipFront)
+              ? () => goOn(done)
+              : null
+          }
           onTake={capture}
         />
       )}
@@ -450,8 +451,8 @@ function Aim({
                 value,
                 label:
                   done[value] && value !== side
-                    ? `${NAMES[value]} ✓`
-                    : NAMES[value],
+                    ? `${SIDE_NAMES[value]} ✓`
+                    : SIDE_NAMES[value],
               }))}
             />
           ) : null}
@@ -603,8 +604,8 @@ function Together({
               accessibilityRole="button"
               accessibilityLabel={
                 retakes[side]
-                  ? `${NAMES[side]}, move its corners`
-                  : `${NAMES[side]}, photograph it again`
+                  ? `${SIDE_NAMES[side]}, move its corners`
+                  : `${SIDE_NAMES[side]}, photograph it again`
               }
               onPress={() => onSide(side)}
             >

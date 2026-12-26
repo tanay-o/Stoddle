@@ -6,9 +6,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
-import { insertBook, listBooks, listCovers } from '../../src/data/library';
-import { configureServices } from '../../src/stores/services';
-import { migratedMemoryDb } from '../../test-support/memoryDb';
 import { AddBookScreen } from '../../src/features/log/AddBookScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { useLibrary } from '../../src/stores/library';
@@ -21,6 +18,7 @@ jest.mock('react-native-keyboard-controller', () => {
 const COVER = 'data:image/jpeg;base64,/9j/AAAA';
 const popTo = jest.fn();
 const navigate = jest.fn();
+const replace = jest.fn();
 const addBook = jest.fn(async () => ({ ok: true as const, id: 'b1' }));
 const setInternet = jest.fn(async () => {});
 const fetchDetails = jest.fn(async () => true);
@@ -40,7 +38,7 @@ async function renderAdd(params?: object) {
       }}
     >
       <AddBookScreen
-        navigation={{ popTo, navigate, replace: jest.fn() } as any}
+        navigation={{ popTo, navigate, replace } as any}
         route={{ params } as any}
       />
     </SafeAreaProvider>,
@@ -78,7 +76,9 @@ beforeEach(() => {
 
 test('Find online opens Search with what was typed, and sends nothing itself', async () => {
   await renderAdd();
-  await act(() => fireEvent.changeText(screen.getByLabelText('Title'), 'dune '));
+  await act(() =>
+    fireEvent.changeText(screen.getByLabelText('Title'), 'dune '),
+  );
   await act(() =>
     fireEvent.changeText(screen.getByLabelText('Author'), 'Herbert'),
   );
@@ -120,36 +120,55 @@ test('another title typed over it is another book: the ID is left out', async ()
     olWork: 'OL893414W',
   });
   await act(() => fireEvent.changeText(screen.getByLabelText('Title'), 'Emma'));
-  await act(() => fireEvent.press(screen.getByText('Add to my shelf')));
+  await press('Add to my shelf');
+  await press('Reading next');
   expect(addBook).toHaveBeenCalledWith({
     title: 'Emma',
     author: 'Frank Herbert',
     totalPages: 604,
+    status: 'next',
   });
 });
 
-test('a scanned book filled in from Open Library fetches its details and editions once added', async () => {
+test('a scanned book goes on to its photos, with what was typed', async () => {
   await renderAdd({
     isbn: '9780441172719',
     title: 'Dune',
     author: 'Frank Herbert',
-    totalPages: 604,
     lookedUp: true,
+    cover: COVER,
+    lastShelf: 'want',
   });
-  await act(() => fireEvent.press(screen.getByText('Add to my shelf')));
-  expect(fetchDetails).toHaveBeenCalledWith('b1');
-});
-
-test('a scanned book opens straight on its free unlock', async () => {
-  await renderAdd({
+  expect(screen.queryByText('Add to my shelf')).toBeNull();
+  await press('Next');
+  expect(replace).toHaveBeenCalledWith('ScannedBook', {
     isbn: '9780441172719',
     title: 'Dune',
     author: 'Frank Herbert',
-    totalPages: 604,
+    totalPages: 0,
+    cover: COVER,
+    lookedUp: true,
+    lastShelf: 'want',
   });
-  await act(() => fireEvent.press(screen.getByText('Add to my shelf')));
-  expect(popTo).toHaveBeenCalledWith('LogHome');
-  expect(navigate).toHaveBeenCalledWith('Book', { id: 'b1', unlock: true });
+  expect(addBook).not.toHaveBeenCalled();
+});
+
+test('only Reading now needs the page count', async () => {
+  await renderAdd({ title: 'Dune', author: 'Frank Herbert' });
+  await press('Add to my shelf');
+  await press('Reading now');
+  expect(
+    screen.getByText('Total pages needs a whole number, 1 or more.'),
+  ).toBeTruthy();
+  expect(addBook).not.toHaveBeenCalled();
+  await press('Add to my shelf');
+  await press('Want to read');
+  expect(addBook).toHaveBeenCalledWith({
+    title: 'Dune',
+    author: 'Frank Herbert',
+    totalPages: 0,
+    status: 'want',
+  });
 });
 
 test('a book typed in by hand sends nothing once added', async () => {
@@ -161,8 +180,10 @@ test('a book typed in by hand sends nothing once added', async () => {
   await act(() =>
     fireEvent.changeText(screen.getByLabelText('Total pages'), '10'),
   );
-  await act(() => fireEvent.press(screen.getByText('Add to my shelf')));
+  await press('Add to my shelf');
+  await press('Reading now');
   expect(addBook).toHaveBeenCalled();
+  expect(popTo).toHaveBeenCalledWith('LogHome');
   expect(fetchDetails).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();
 });
@@ -178,8 +199,6 @@ test('Find online is not offered with lookups off, or for a scanned book', async
 });
 
 describe('a book already on the shelf', () => {
-  const ISBN = '9780441172719';
-  const OTHER = '9780141439587';
   const mine = (over: object = {}) =>
     ({
       id: 'mine',
@@ -230,56 +249,15 @@ describe('a book already on the shelf', () => {
       ),
     ).toBeTruthy();
     await choose('Add as a new book');
-    expect(addBook).toHaveBeenCalledWith(params);
-  });
-
-  test('another edition says so', async () => {
-    useLibrary.setState({ books: [mine({ isbn: OTHER })] });
-    await renderAdd({ ...params, isbn: ISBN });
-    await press('Add to my shelf');
-    expect(screen.getByText(/a different edition, with its own ISBN/)).toBeTruthy();
-  });
-
-  test('your copy gains the scanned ISBN, and the cover it lacked, and keeps the rest', async () => {
-    const db = await migratedMemoryDb();
-    configureServices({ db: Promise.resolve(db) } as any);
-    const shelved = {
-      ...mine({ totalPages: 412, rating: 4, status: 'finished' }),
-      binding: null,
-      addedAt: 1,
-      finishedAt: 5,
-      pageFloor: 0,
-      startedAt: 2,
-      review: null,
-      stoppedPage: null,
-      dnfReason: null,
-    };
-    await insertBook(db, shelved);
-    useLibrary.setState({ books: [shelved] });
-    await renderAdd({ ...params, isbn: ISBN, cover: COVER });
-    await press('Add to my shelf');
-    await choose('Use my copy');
-    expect(await listBooks(db)).toEqual([
-      expect.objectContaining({
-        id: 'mine',
-        isbn: ISBN,
-        owned: true,
-        totalPages: 412,
-        rating: 4,
-        status: 'finished',
-      }),
-    ]);
-    expect(await listCovers(db)).toEqual({ mine: COVER });
-    expect(navigate).toHaveBeenCalledWith('Book', { id: 'mine' });
+    await choose('Finished');
+    expect(addBook).toHaveBeenCalledWith({ ...params, status: 'finished' });
   });
 
   test('a book with a mistake in it says that first', async () => {
     useLibrary.setState({ books: [mine()] });
-    await renderAdd({ ...params, totalPages: undefined });
+    await renderAdd({ ...params, author: undefined });
     await press('Add to my shelf');
-    expect(
-      screen.getByText('Total pages needs a whole number, 1 or more.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Add the author first.')).toBeTruthy();
     expect(addBook).not.toHaveBeenCalled();
   });
 });

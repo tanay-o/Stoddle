@@ -52,9 +52,12 @@ const DUNE = '9780441172719';
 const replace = jest.fn();
 let lookup: { online: jest.Mock; find: jest.Mock };
 
-async function scanCode(code: string) {
+async function scanCode(code: string, params?: object) {
   await render(
-    <ScanBookScreen navigation={{ replace } as any} route={{} as any} />,
+    <ScanBookScreen
+      navigation={{ replace } as any}
+      route={{ params } as any}
+    />,
   );
   await act(async () => scan(code));
 }
@@ -164,17 +167,29 @@ test('online: it asks first, and only sends the ISBN once you agree', async () =
   expect(lookup.find).not.toHaveBeenCalled();
   await act(() => fireEvent.press(screen.getByText('Allow once')));
   expect(lookup.find).toHaveBeenCalledWith(DUNE);
-  expect(replace).toHaveBeenCalledWith('AddBook', {
+  expect(replace).toHaveBeenCalledWith('ScannedBook', {
     isbn: DUNE,
     title: 'Dune',
     author: 'Frank Herbert',
     totalPages: 896,
     lookedUp: true,
+  });
+});
+
+test('a book found without its author still opens the form, with the shelf used last', async () => {
+  lookup.find.mockResolvedValue({ title: 'Dune', totalPages: null } as any);
+  await scanCode(DUNE, { lastShelf: 'want' });
+  await act(() => fireEvent.press(screen.getByText('Allow once')));
+  expect(replace).toHaveBeenCalledWith('AddBook', {
+    isbn: DUNE,
+    title: 'Dune',
+    lastShelf: 'want',
+    lookedUp: true,
     note: 'Filled in from Open Library. Have a look before you add it.',
   });
 });
 
-test('online: the cover the lookup found goes into the form', async () => {
+test('online: the cover the lookup found goes with the book', async () => {
   lookup.find.mockResolvedValue({
     title: 'Dune',
     author: 'Frank Herbert',
@@ -185,7 +200,7 @@ test('online: the cover the lookup found goes into the form', async () => {
   await scanCode(DUNE);
   await act(() => fireEvent.press(screen.getByText('Allow once')));
   expect(replace).toHaveBeenCalledWith(
-    'AddBook',
+    'ScannedBook',
     expect.objectContaining({ cover: 'data:image/jpeg;base64,/9j/AAAA' }),
   );
 });
@@ -228,7 +243,7 @@ test('a failed lookup can be tried again without asking twice', async () => {
   await act(async () => fireEvent.press(screen.getByText('Try again')));
   expect(lookup.find).toHaveBeenCalledTimes(2);
   expect(replace).toHaveBeenCalledWith(
-    'AddBook',
+    'ScannedBook',
     expect.objectContaining({ title: 'Dune' }),
   );
 });
@@ -298,7 +313,7 @@ test('with lookups always allowed, it looks the ISBN up without asking', async (
   expect(screen.queryByText(LOOKUP_CONSENT.message)).toBeNull();
   expect(lookup.find).toHaveBeenCalledWith(DUNE);
   expect(replace).toHaveBeenCalledWith(
-    'AddBook',
+    'ScannedBook',
     expect.objectContaining({ title: 'Dune' }),
   );
 });

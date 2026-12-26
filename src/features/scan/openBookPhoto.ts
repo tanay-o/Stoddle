@@ -67,6 +67,7 @@ export function photographCopy({
   source: PhotoSource;
   pages: number;
   take: readonly CopySide[];
+  skipFront?: boolean;
   have: Partial<Record<CopySide, string>>;
   onPhoto: (side: CopySide, image: string) => Promise<void>;
 }): Promise<void> {

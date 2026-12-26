@@ -941,3 +941,27 @@ describe('the title under Reading now is always the middle cover’s (2026-12-26
     expect(shown()).toEqual({ cover: 'Book r2', title: 'Book r2' });
   });
 });
+
+describe('the plus', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test.each([
+    ['Type it in', 'Search'],
+    ['Scan it', 'ScanBook'],
+  ])('%s opens %s once the menu has gone', async (choice, screenName) => {
+    await renderLog();
+    await act(async () => {
+      fireEvent.press(screen.getAllByLabelText('Add a book')[0]!);
+    });
+    expect(screen.getByText('Which way is easier?')).toBeTruthy();
+    navigate.mockClear();
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: choice }));
+    });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    expect(navigate).toHaveBeenCalledWith(screenName);
+  });
+});

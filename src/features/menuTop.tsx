@@ -14,7 +14,7 @@ import { useLibrary } from '../stores/library';
 import type { SheetTop } from '../ui/ActionSheet';
 import { Avatar } from '../ui/Avatar';
 import { BookCover } from '../ui/BookCover';
-import { CameraIcon } from '../ui/icons';
+import { CameraIcon, PlusIcon } from '../ui/icons';
 import { coverSizes, makeStyles, radius, sizes, useColors } from '../ui/theme';
 import { MyCover } from './MyCover';
 import { PersonAvatar } from './PersonAvatar';
@@ -100,14 +100,29 @@ export const imageTop = (
   line: line || undefined,
 });
 
+/** A book that isn't here yet: a dashed cover with a plus. */
+export const newBookTop = (line: string): SheetTop => ({
+  picture: <NoCover plus />,
+  size: coverSizes.menu,
+  line,
+});
+
 /** A dashed place for a cover there isn't yet. */
-function NoCover({ photo = false }: { photo?: boolean }) {
+function NoCover({
+  photo = false,
+  plus = false,
+}: {
+  photo?: boolean;
+  plus?: boolean;
+}) {
   const styles = useStyles();
   const colors = useColors();
   return (
     <View testID="menu-no-cover" style={[styles.none, coverSizes.menu]}>
       {photo ? (
         <CameraIcon size={sizes.menuCircle} color={colors.faded} />
+      ) : plus ? (
+        <PlusIcon size={sizes.menuCircle} color={colors.faded} />
       ) : null}
     </View>
   );

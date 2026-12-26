@@ -5,6 +5,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Adding a book asks which way** (user's request): the plus offers **Type it in**, which opens Search, or **Scan it**. A scanned book gets its own page: photograph its front, spine and back, or skip that, then pick its shelf. **Scan another** goes straight on to the next book, with the same shelf ticked.
+- **Pick a shelf in one tap** (user's request): the menu with each shelf's symbol now opens from Search and after a scan too, and a tap on a shelf adds the book.
+- **A mark on books with a photo missing** (user's request): a book you own shows a small camera until its front, spine and back are all photographed. Tap it to see what is missing and add it.
 - **Swipe from the edge of the screen** (user's request): on iPhone, swipe in from the right edge for the next tab and from the left edge for the one before, in your dial's order. The dial's button changes colour as you go. On a page you opened, a swipe in from the left edge goes back, and Log reading keeps your session. On Android, changing tabs this way comes later.
 - **Paste a list finds books as you type** (user's request): type a title, go to the next line, and tick or cross what was found. A cross shows the next match, and typing the author is the last resort. Pasting a whole list still works, and the line you type on stays over the keyboard.
 - **A new setup** (user's request): one short question a page. Bring your books first, from Goodreads, StoryGraph, another phone, a file or a pasted list. Scan the book you're reading, see it in 3D and photograph it if you like. Then Stoddle waits for the covers your Shelf shows and opens onto it. If you already use Stoddle you are asked once whether to take it: keep your profile, make another, or start over with a saved copy. It is always in Settings → Help.

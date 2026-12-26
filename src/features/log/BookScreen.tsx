@@ -44,7 +44,12 @@ import {
 } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
 import { detailsStatus } from '../../domain/detailsState';
-import { lendersCopy, showsCopyButton, wearsCopy } from '../../domain/bookCopy';
+import {
+  lendersCopy,
+  missingSides,
+  showsCopyButton,
+  wearsCopy,
+} from '../../domain/bookCopy';
 import { pickPage } from '../../domain/pickPage';
 import { lastRead } from '../../domain/lastRead';
 import { bookStats } from '../../domain/library';
@@ -130,6 +135,7 @@ import {
 } from '../lookupConsent';
 import { BookTiles, PageLine } from './BookTiles';
 import { CopyButton } from './CopyButton';
+import { MissingPhotos } from './MissingPhotos';
 import { CoverDisplay } from './CoverDisplay';
 import { useAppearance } from '../../stores/appearance';
 import { bindingReason, bindingReasonText } from '../../domain/coverStatus';
@@ -919,13 +925,18 @@ export function BookScreen({ route, navigation }: Props) {
     await wearCover(copyFront);
     setTurnToWorn(n => n + 1);
   }
+  /** Photos are only asked for of a book the reader owns. */
+  const mine = Boolean(book?.owned) && !theirs && !pick;
   const corner =
-    copyFront &&
-    !pick &&
-    !onCard &&
-    showsCopyButton(inHand, copy, shownCover) ? (
+    mine && copyShown ? (
+      <MissingPhotos book={book} copy={copy} onNote={actions.setError} />
+    ) : copyFront &&
+      !pick &&
+      !onCard &&
+      showsCopyButton(inHand, copy, shownCover) ? (
       <CopyButton
         image={copyFront}
+        missing={mine && missingSides(copy).length > 0}
         onPress={() => {
           putCopyOn().catch(() => {});
         }}

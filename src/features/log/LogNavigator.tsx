@@ -29,6 +29,9 @@ import { PICKS_TITLE, PILE_TITLES } from './piles';
 import type { BookStatus } from '../../domain/library';
 import { useLists } from '../../stores/lists';
 import { ScanBookScreen } from './ScanBookScreen';
+import { ScannedBookScreen } from './ScannedBookScreen';
+import { afterScan } from './afterScan';
+import type { NewBook } from './useAddBook';
 import { SearchScreen } from './SearchScreen';
 import { LendScreen } from '../loans/LendScreen';
 import type { LendParams } from '../loans/LendScreen';
@@ -60,7 +63,12 @@ export interface BookDraft {
   olWork?: string;
   /** The shelf chosen for it in Search's preview (1.2); Reading now if left out. */
   status?: BookStatus;
+  /** The shelf the book scanned before it went on, ticked in the menu. */
+  lastShelf?: BookStatus;
 }
+
+/** A scanned book whose title and author are known, on its way to the shelf (1.2). */
+export type ScannedBook = NewBook & { isbn: string; lastShelf?: BookStatus };
 
 export type LogParams = BloomParams & {
   /** `scrollTop` brings Log back to its top, where the chosen book shows. */
@@ -86,7 +94,9 @@ export type LogParams = BloomParams & {
   Import: undefined;
   /** Import a library's Paste a list (1.1), and the books found for it. */
   PasteList: undefined;
-  ScanBook: undefined;
+  ScanBook: { lastShelf?: BookStatus } | undefined;
+  /** A book just scanned: its photos, then its shelf (1.2). */
+  ScannedBook: ScannedBook;
   /** Lend a book to a friend (2026-12-02): scan the copy, pick the friend, Return by. */
   Lend: LendParams;
   /** See all: one pile's books, one of your lists' (0.10.0), or the Stoddle picks shelf's (1.2). */
@@ -184,7 +194,12 @@ export function LogNavigator() {
           <LendScreen
             params={route.params}
             onDone={() => navigation.goBack()}
-            onAddFirst={draft => navigation.replace('AddBook', draft)}
+            onAddFirst={draft => {
+              const next = afterScan(draft);
+              if (next.screen === 'ScannedBook')
+                navigation.replace(next.screen, next.params);
+              else navigation.replace(next.screen, next.params);
+            }}
           />
         )}
       </Stack.Screen>
@@ -192,6 +207,11 @@ export function LogNavigator() {
         name="ScanBook"
         component={ScanBookScreen}
         options={{ ...solidHeader, title: 'Scan a book' }}
+      />
+      <Stack.Screen
+        name="ScannedBook"
+        component={ScannedBookScreen}
+        options={{ ...solidHeader, title: 'Found it' }}
       />
       <Stack.Screen
         name="Notifications"

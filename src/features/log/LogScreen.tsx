@@ -44,14 +44,17 @@ import {
 import { useLaunch } from '../../stores/launch';
 import { useLoans } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
+import { ActionSheet } from '../../ui/ActionSheet';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { Button } from '../../ui/Button';
 import { useShelfTabs } from '../../stores/bookTabs';
 import { usePreparedBook } from './preparedBook';
 import { formatDate } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
+import { BarcodeIcon, SearchIcon } from '../../ui/icons';
 import { OwnedBadge } from '../../ui/OwnedBadge';
 import { bindings, makeStyles, shelfBend, spacing } from '../../ui/theme';
+import { newBookTop } from '../menuTop';
 import { tabGems } from '../tabGems';
 import { useTabBadges } from '../useTabBadges';
 import { useLookupConsent } from '../lookupConsent';
@@ -241,8 +244,43 @@ export function LogScreen({ route, navigation }: Props) {
     if (scrollTop) scrollRef.current?.scrollTo({ y: 0, animated: true });
   }, [scrollTop]);
 
-  const addBook = () => navigation.navigate('AddBook');
+  // The plus asks which way first (the user's design, 2026-12-26).
+  const [adding, setAdding] = useState(false);
+  const afterAdding = useRef<(() => void) | null>(null);
+  const addBook = () => setAdding(true);
   const scanBook = () => navigation.navigate('ScanBook');
+  const addMenu = (
+    <ActionSheet
+      visible={adding}
+      title="Add a book"
+      top={newBookTop('Which way is easier?')}
+      actions={[
+        {
+          title: 'Type it in',
+          detail: 'Find it by title, author or ISBN',
+          Icon: SearchIcon,
+          onPress: () => {
+            afterAdding.current = () => navigation.navigate('Search');
+          },
+        },
+        {
+          title: 'Scan it',
+          detail: 'The barcode on its back',
+          Icon: BarcodeIcon,
+          onPress: () => {
+            afterAdding.current = scanBook;
+          },
+        },
+      ]}
+      onClose={() => setAdding(false)}
+      // iOS opens no screen while the menu is still closing.
+      onDismissed={() => {
+        const run = afterAdding.current;
+        afterAdding.current = null;
+        run?.();
+      }}
+    />
+  );
   // The starter library (Stoddle picks).
   const picks = usePicks(ask);
   const consent = useLookupConsent();
@@ -335,7 +373,7 @@ export function LogScreen({ route, navigation }: Props) {
           />
           <Pressable
             accessibilityRole="button"
-            onPress={addBook}
+            onPress={() => navigation.navigate('Search')}
             hitSlop={spacing.sm}
             style={styles.typeIt}
           >
@@ -343,6 +381,7 @@ export function LogScreen({ route, navigation }: Props) {
           </Pressable>
         </ScrollView>
         {sheet}
+        {addMenu}
         {picks.sheet}
       </View>
     );
@@ -663,6 +702,7 @@ export function LogScreen({ route, navigation }: Props) {
         {sheets}
       </ScrollView>
       {sheet}
+      {addMenu}
     </View>
   );
 }

@@ -449,6 +449,7 @@ Every screen handles the same five states in the same way:
 
 **Your copy** (1.2, F27; mock-up approved 2026-12-24)
 - **The round button:** 50 pt with a 2 pt `gilt` rim, 21 pt out over the top right corner of the cover in the middle (`copyButton`). It shows the top of your copy's cover. It is there on every cover but the copy's own, and never on the pull card or the Find more covers box. A tap puts the copy's cover on, and the carousel turns to it.
+- **A photo missing** (user's rule, 2026-12-26): a 22 pt `buckram` camera on the round button's lower right (`copyCamera`). With the copy's cover on, a 44 pt `leaf` button with a `gilt` rim and a camera beside the 3D book's top right corner (`missingMark`), out from it, so it is on neither the book nor a tab. It stays still while the book turns. Its menu is titled with what is missing, "Spine and back missing".
 - **With the copy's cover on** there is no button. A tap opens Your copy; other covers still open full size.
 - **The page:** its own bar with Back and "Your copy"; the 3D book, title, and author with the page count; three `leaf` tiles with the number of Quotes, Words and Pages, friends' counted too, and under them "2 quotes and 1 word are pages in the book"; then **Where it came from** (a note, and Condition: New, Like new, Good, A little worn, Well read, slid along a `StageBar`) with the footer "Where it came from stays on this phone. Condition goes along when you lend the book."
 - **Photographing a side, or any book's cover** (mock-up approved 2026-12-24; `scan/PhotographBook.tsx`):
@@ -476,10 +477,17 @@ Every screen handles the same five states in the same way:
 **Other covers** (1.0.0, at the user's request): a dozen covers picked at random from all the book's editions on Open Library, ones not shown yet this launch, one at a time. Each turns over (a 420 ms flip from its back, growing from 0.85×) with a firm tap as it arrives, with "Cover 2 of 12" under it, then **Use this cover**, **Next cover** (or, after the twelfth, **More covers**, the next random dozen) and **Done**. When every cover has been shown it starts over. The book's own cover stays until **Use this cover**.
 - **The details tiles**, opened, with the **This book** grid in View more.
 
-**Add a book** (0.9)
+**Adding a book** (1.2, user-approved pictures 2026-12-26)
+- **The plus** opens a menu, "Add a book", under a dashed cover with a plus: **Type it in** opens Search, **Scan it** opens the scanner.
+- **The shelf menu** (`log/ShelfMenu.tsx`): the book's cover standing out of it, then Reading now, Reading next, Want to read, Finished and Didn't finish, each with its symbol. A tap on a shelf is the choice; there is no second button. Move to, Search's preview, the form and a scanned book share it.
+- **A scanned book** (`log/ScannedBookScreen.tsx`, titled Found it, then Your copy): its cover at the menu's size beside its title, author and pages; **Photograph your copy** with a dashed place for each side in its own shape; **Photograph it** and, under it in words only, **Skip for now**. With a photo taken, **Add to my shelf** takes their place. The buttons rest at the foot of a tall screen and follow the rest on a short one. A book already on the shelf says so first.
+- **The shelf is the last step** and saves everything. Reading now asks for the page count when it isn't known. Going back with photos taken asks first.
+- **Added to Reading now:** the book, in 3D when its front was photographed, with **Open the book** and **Scan another**, whose menu ticks the same shelf.
+
+**Add a book** (0.9), the form
 - A cover preview in the title's binding, or the real cover when the lookup found one.
 - **ISBN:** locked. With no scan, an accent row "Scan the barcode" and the footer "Optional. The ISBN can only come from the barcode, so scan it to add one." After a scan, the printed ISBN with "Scanned" and a footer saying where the details came from.
-- **Book:** title, author, total pages. "Add to my shelf".
+- **Book:** title, author, total pages. "Add to my shelf" opens the shelf menu (1.2); only Reading now needs the page count. For a scanned book it is **Next**, to its photos.
 - **Find online** (1.2): opens Search with the title and author typed so far. Not for a scanned book, or with lookups set to Never.
 - A footnote: "Your library stays on this phone. A book only reaches a circle when you start reading one of that circle's books."
 
@@ -488,8 +496,8 @@ Every screen handles the same five states in the same way:
 - **On your shelf** shows as you type: five books, then "Show all 12". Each row has the cover (56 × 84), title, author, and its shelf, with the page for a book on Reading now.
 - **From Open Library** comes after Search: the same rows with "1969 · 279 pages", and "On your shelf" in `buckram` on one you have. Five placeholder rows stand in while five books load, and each cover takes the place of its own placeholder as it comes. A book with no cover shows its binding. If the words in the field have changed since, the heading says what the results are for.
 - **Under the list:** the next five loading, "The next books didn't come" with Try again, a tinted **Show more** after every 20 books, or at 100 books "Try a more exact title."
-- **Other states:** "Find any book" with nothing typed, "No books found" with Type the book in, "You're offline" with Try again, and "Internet lookups are off" with Open Settings. Your shelf still works in all of them.
-- **The preview** (titled Book): the cover at 180 × 264, title, author, year and pages; a **Shelf** row starting on Want to read, which opens the shelves as a sheet; **Add to my shelf**; then About this book. Once added it says where, with **Open my copy**. A book without its author, or without pages for Reading now, says so and opens Add a book filled in.
+- **Other states:** "Find any book" with nothing typed, "No books found", "You're offline" with Try again, and "Internet lookups are off" with Open Settings, all three with **Fill it in yourself**, which opens the form with the words typed as its title. Your shelf still works in all of them.
+- **The preview** (titled Book): the cover at 180 × 264, title, author, year and pages; **Add to my shelf**, which opens the shelf menu; then About this book. Once added it says where, with **Open my copy**. A book without its author, or without pages for Reading now, says so and opens Add a book filled in.
 
 **Scan a page** (1.1, F12; mock-up approved 2026-12-20). Opens over the current screen, Log reading included. The bar has the Back arrow (1.2), the title and, once a page is read, Done.
 
@@ -518,7 +526,7 @@ Every screen handles the same five states in the same way:
 - Blurred and Too dark show on Android only: an iPhone's reader doesn't say how the picture looks, so an iPhone goes straight to "Can't read it yet".
 - Online: the panel shows "ISBN 978-0-441-17271-9", then the internet question and what it sends, with **Allow once**, **Always allow** and **Don't allow** stacked. Nothing is sent before one of the first two. Don't allow opens the form with "Fill in the details yourself."
 - Offline: straight to Add a book, with "You're offline, so fill in the details yourself."
-- After the lookup: Add a book filled in, with the cover if Open Library has one, and "Filled in from Open Library. Check the details before you add it.", or "Open Library doesn't know this ISBN…" or "Couldn't reach Open Library…" with the form empty.
+- After the lookup: the scanned book's page (1.2), or Add a book when its title or author is missing, or "Open Library doesn't know this ISBN…" or "Couldn't reach Open Library…" with the form empty.
 
 **Log reading page** (0.13.0, at the user's request; full screen with wheels and dial gems in 0.14.0)
 - **From an earlier page** (1.1): Change beside "From page" takes a disc you haven't turned back with it. Done on a session that ends before your page asks "Move Your Page Back to 430?", with **Move to 430**, **Stay on 883** and **Cancel**; the first two save.

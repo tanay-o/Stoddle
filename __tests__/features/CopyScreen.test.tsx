@@ -15,6 +15,7 @@ import { useBookPicks } from '../../src/stores/bookPicks';
 import { useLoans } from '../../src/stores/loans';
 import { useQuotes } from '../../src/stores/quotes';
 import { useWords } from '../../src/stores/words';
+import { photographCopy } from '../../src/features/scan/openBookPhoto';
 import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/ui/bookSkin', () => {
@@ -38,6 +39,7 @@ jest.mock('../../src/ui/bookPages', () => {
 });
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographPage: jest.fn(),
+  photographCopy: jest.fn(async () => {}),
 }));
 
 const FRONT = 'data:image/jpeg;base64,/9j/FRONT';
@@ -275,4 +277,48 @@ test('a swipe in from the left edge goes back', async () => {
   await open();
   await swipeBack('copy-page');
   expect(goBack).toHaveBeenCalledTimes(1);
+});
+
+describe('photos still missing', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test('a guessed front counts as missing, and the mark takes what is', async () => {
+    await open({ back: 'data:back' });
+    await press('Front and spine missing');
+    await press('Take the photos');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    expect(photographCopy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source: 'camera',
+        take: ['front', 'spine'],
+        skipFront: true,
+        pages: 544,
+      }),
+    );
+  });
+
+  test('a photo that does not work is said on the page', async () => {
+    jest
+      .mocked(photographCopy)
+      .mockRejectedValueOnce(Object.assign(new Error('no'), {}));
+    await open({ frontSource: 'photo', back: 'data:back' });
+    await press('Spine missing');
+    await press('Take the photo');
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+    expect(screen.getByText("That photo didn't work. Try again.")).toBeTruthy();
+  });
+
+  test('with all three there is no mark', async () => {
+    await open({
+      frontSource: 'photo',
+      spine: 'data:spine',
+      back: 'data:back',
+    });
+    expect(screen.queryByLabelText(/missing$/)).toBeNull();
+  });
 });
