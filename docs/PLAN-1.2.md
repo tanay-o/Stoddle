@@ -261,7 +261,7 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 **Your own pages in your copy** (joins step 7a; built on `feat/book-pages`, 2026-12-25, except drawing, tabs on the closed book and picking saved quotes)
 - [x] If you own the book, you can add your own pages to it, among the ones earlier readers left.
 - [x] An actual page of the book can be added when you have the copy with you.
-- [ ] You can scribble on the notes. (Pages can be drawn on; the notes stuck on them can't yet.)
+- [x] You can scribble on the notes. Built on `feat/page-steps` (Write on a note).
 - [ ] Bookmarks and similar things that stick out of the pages and can be placed anywhere.
 - Proposed, not agreed: the empty page at the end opens Add Page.
 - Answered on 2026-12-25: only the quotes and words the reader picks go inside, and tabs show on the closed book (next entry).
@@ -335,7 +335,7 @@ Shelf
 Setup
 - [x] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built. **Built** on `feat/setup-picture`, with own letters and a colour dragged round the picture; pictures approved 2026-12-26, phone check pending.
 - [x] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. In the app (screenshot, 2026-12-26) the three options are rows of one list with lines between them (`Group` in `InternetScreen.tsx`); the picture draws them with `opts` in its sources. The user expects other pages to differ too, so compare them all, side by side, and list every difference. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
-- [ ] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
+- [x] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
   - Answered on 2026-12-27: it is Getting your shelf ready, and the books stay flat. See the notes of 27 December, below.
 - [ ] **The walkthrough at the start** is to be rethought. Gems not explored yet show a star or something like it, and exploring them earns Bloom. It also prompts the reader to use swipes to get around.
   - Open: how much Bloom, and once for each gem?
@@ -383,7 +383,7 @@ Adding a page to a book
 
 Goals for the year (2027)
 - [x] **Once the goals are filled in, the year doesn't show again** on the dial's button. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
-- [ ] **Going back to a question:** a tap on a gem already answered goes back to it, and so does a swipe from the edge. The tap is **built** on `fix/phone-notes-1.2`; the swipe waits for the edge swipes (step 2).
+- [x] **Going back to a question:** a tap on a gem already answered goes back to it, and so does a swipe from the edge. **Built** on `fix/phone-notes-1.2` and `feat/edge-swipes`, phone check pending.
 - [x] **Bug: numbers are cut off on the right** on the last page of the goals, "That is 2027, then." (screenshot, 2026-12-26). The 3 of 13, the 6 and the 0 of 30 lose their right side in a straight line; the 4 is whole. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
   - Likely cause, not tested: Shrikhand leans to the right, past the width the text is given, and the number is set hard against that edge (`goalResult` in `GoalsFlow.tsx`). Give it room on the right, and check every other place with these figures: the number being dragged, the year on the dial and on Me's card.
 
@@ -424,21 +424,21 @@ Messages
 Notes and a plan only: nothing here is designed or built. **All of it goes into 1.2 (user's decision), so 1.2 goes to testers once it is done, not by 28 December.** The user answered the questions below the same day; what is marked Proposed is not agreed yet.
 
 Small fixes, clear enough to build without pictures
-- [ ] **The camera's guide is dashed, not dotted,** when photographing a book's front, spine and back. This replaces the dotted rectangle asked for on 2026-12-26.
+- [x] **The camera's guide is dashed, not dotted,** when photographing a book's front, spine and back. This replaces the dotted rectangle asked for on 2026-12-26. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
   - Where: `strokeDasharray={[0.1, 9]}` in `features/scan/PhotographBook.tsx`, and the words "dotted rectangle" in the changelog.
-- [ ] **Shelf's arrow turns into an up arrow in its place.** The arrow under Reading now opens the book's details. Once open, an up arrow stays at the very spot that was tapped and closes them again. The arrow at the bottom of the details stays where it is too.
+- [x] **Shelf's arrow turns into an up arrow in its place.** The arrow under Reading now opens the book's details. Once open, an up arrow stays at the very spot that was tapped and closes them again. The arrow at the bottom of the details stays where it is too. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
   - Where: `BookTiles.tsx`. Today there is one arrow, and it moves to the bottom as the details open.
-- [ ] **The bar under the middle book sits a little lower on the smaller shelves** (every shelf but Reading now). It sometimes touches the tabs, strips and notes that stick out of a book.
+- [x] **The bar under the middle book sits a little lower on the smaller shelves** (every shelf but Reading now). It sometimes touches the tabs, strips and notes that stick out of a book. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
   - Where: `mark` in `BookShelf.tsx`. Check it against the longest tab at a book's foot, and that the title under it still has room.
-- [ ] **Setup's picks page says what they are.** "Some famous books to start?" is wrong: they are Stoddle picks, chosen from the genres the reader likes.
+- [x] **Setup's picks page says what they are.** "Some famous books to start?" is wrong: they are Stoddle picks, chosen from the genres the reader likes. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
   - Proposed title: "Your Stoddle picks", with "Chosen for you from Classics and Poetry, which you like." under it (`picksFrom` in `domain/picks.ts` writes that line already).
   - Where: `PicksScreen.tsx`. Look for the same idea elsewhere: "The books Stoddle put on your shelf to start with" in `ReadingSettingsScreen.tsx`. Words follow `docs/VOICE.md`.
-- [ ] **Getting your shelf ready: the books stay straight.** The two rows that pass while the covers come in turn up to 30 degrees toward the screen's edges. They are always seen flat, from straight above.
+- [x] **Getting your shelf ready: the books stay straight.** The two rows that pass while the covers come in turn up to 30 degrees toward the screen's edges. They are always seen flat, from straight above. **Built** on `fix/phone-notes-2026-12-27`, phone check pending. They also pass faster, 40 points a second in place of 26.
   - This is the screen the user means by "the books appearing" in the notes of 26 December (Setup, above), and it answers the open question there.
   - **The reader can drag a row back** to see the books that have gone past, but not ahead to ones that haven't come in yet. The rows keep their directions: the top one left to right, the bottom one right to left.
   - Proposed: after letting go, the row waits a moment, then goes on from there.
   - Where: `TURN` and `Place` in `CoverRow.tsx`; `ImportingPage.tsx` takes no touches on the rows today. A place reuses its view for the next cover, so dragging back needs the covers that went past (`shown`) drawn again.
-- [ ] **Long publisher names are shown in full.** They are cut off after two lines on Shelf and three in the book view.
+- [x] **Long publisher names are shown in full.** They are cut off after two lines on Shelf and three in the book view. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
   - Where: the Published tile in `BookTiles.tsx`. Check it with a very long name, the year after it, and the largest text size, with the tile beside it as tall.
 
 Pictures and a yes first

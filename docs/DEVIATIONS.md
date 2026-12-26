@@ -1015,3 +1015,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The keyboard opens on letters, not on emoji.** Neither phone lets an app open the emoji keyboard through React Native, so a line says to use the emoji key.
 - **The plus in Picture and Edit profile takes letters too,** so they can be changed outside setup. The approved pictures show only setup.
 - **What may leave the phone** now says "emoji or letters" in `CLAUDE.md`.
+
+### Fixes from the phone (user's requests 2026-12-27)
+
+- **Getting your shelf ready lies flat.** The covers no longer turn toward the screen's edges, which 1.2 had added. They pass at 40 points a second, not the 26 chosen earlier so titles could be read: the user asked for faster, and a row can now be dragged back.
+- **A row can't be dragged ahead,** because the next book is only chosen as it comes in. Going back stops at the first full screen of books.
+- **Two arrows on an open book on Shelf.** The first stays where it was tapped, and the one after the details stays too.
