@@ -974,3 +974,12 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Each tab's page moves itself** (`TabEdges`). The tab navigator's own animation is fixed and draws nothing: swapping it between the dial's fade and the swipe's slide left pages invisible on a phone, which Jest can't show.
 - **Goals in setup** has its own swipe instead of the stack's, so it goes back a question at a time, as its arrow does.
 - **Jest runs without gesture-handler's root view check,** because pages are tested on their own, without `App`'s `GestureHandlerRootView`.
+
+### Adding a book, and photos that are missing (user-approved design 2026-12-26)
+
+- **Type it in opens Search,** not the form or Paste a list (user's choice). The form stays for a book Search can't bring.
+- **Books are scanned one at a time,** and nothing is saved before the shelf is picked, so photos taken until then are only in memory.
+- **Only scanned books are asked for photos,** because scanning is what marks a book as owned.
+- **The front can be skipped** when a whole copy is photographed from a scan or the mark. In Your copy's Edit it still can't.
+- **The mark is beside the 3D book too** (user's rule). It replaces the note that a missing photo wouldn't show there. Shelf's small covers never show it.
+- **Hand-typed books pick a shelf too.** They always went to Reading now.

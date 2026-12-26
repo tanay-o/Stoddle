@@ -354,7 +354,7 @@ Covers and the book view
   - Open: which colours (white, cream, aged, and sprayed edges in bright ones)? Is it only the edges of the closed book, or the paper inside too? Does it go along when the book is lent?
 - [x] **The guide in the camera is a dotted rectangle** when photographing a book's front, spine and back (`features/scan/PhotographBook.tsx`). **Fixed** on `fix/phone-notes-1.2`, phone check pending.
   - Open: does Scan a page get the same guide?
-- [ ] **A book with no photo of its spine or back asks for it.** Not on the 3D book itself (user), but somewhere it is seen.
+- [x] **A book with no photo of its spine or back asks for it.** Not on the 3D book itself (user), but somewhere it is seen. **Built** on `feat/add-a-book`, phone check pending.
   - Proposed, not agreed: a line under the 3D book in Your copy, naming what is missing and the Bloom for all three (next note). A tap opens the camera for that side, and the line goes once all three are done.
   - Open: can it be put away for good, by a reader who doesn't want to?
 - [ ] **Bloom for photographing a whole book:** earned once its front, spine and back are all done, not for each one.
@@ -392,11 +392,11 @@ Getting around
   - Open: which swiping? The edge swipes (step 2) are not built, so it isn't those.
 
 Adding a book
-- [ ] **The plus on the dial** (Add a book) still opens the old Add a book page. It should ask straight away: type it in or scan it.
+- [x] **The plus on the dial** (Add a book) still opens the old Add a book page. It should ask straight away: type it in or scan it. **Built** on `feat/add-a-book`, phone check pending.
   - Open: does typing use the new Paste a list way (type a title, it is looked up, tick or cross)? Where do the old page's other choices go?
-- [ ] **After scanning a book, the reader picks where it goes** (which shelf).
+- [x] **After scanning a book, the reader picks where it goes** (which shelf). **Built** on `feat/add-a-book`, phone check pending.
   - Open: when several books are scanned in a row, is it asked for each, or once for all of them?
-- [ ] **After scanning a book, the reader is asked to photograph its front, back and spine.** Now the scan puts it straight on a shelf and nothing more is asked.
+- [x] **After scanning a book, the reader is asked to photograph its front, back and spine.** Now the scan puts it straight on a shelf and nothing more is asked. **Built** on `feat/add-a-book`, phone check pending.
   - Proposed, not agreed: scan, pick the shelf (the note above), then the photos, which can be skipped. A skipped side is asked for again later ("A book with no photo of its spine or back", under Covers).
   - Open: only for books the reader owns, since only those have a 3D copy? So does it ask "Do you own it?" first? What about several books scanned in a row?
 - [x] **Search stops at 20 books,** and more come only after a tap. Now the next five load as the list nears its end, up to 100. **Fixed** on `fix/phone-notes-1.2`, phone check pending.

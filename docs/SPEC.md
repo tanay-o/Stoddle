@@ -575,17 +575,19 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 ### F25. Search for a book (1.2)
 
-- [ ] A Search gem on Shelf, and Find online in Add a book, open Search.
+- [ ] A Search gem on Shelf, Type it in on the plus, and Look online in Add a book open Search.
 - [ ] Your own shelf is searched as you type, by title, author or ISBN, and nothing is sent.
 - [ ] Tapping Search asks Open Library, as the Internet setting allows. Books come five at a time with their covers, and the next five load near the end of the list. At 20 books it stops, and **Show more** brings up to 20 more, 100 at most.
 - [ ] Typing an ISBN finds that book with that edition's cover.
-- [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description, where you choose a shelf and add it.
+- [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description. Add to my shelf opens the shelves as a menu, and a tap on one adds it there.
+- [ ] With nothing found, offline or with lookups off, **Fill it in yourself** opens the form with the words typed as its title.
 - [ ] A failed page keeps the books already listed and offers Try again.
 
 ### F27. Your copy (1.2)
 
 - [ ] A book you own keeps its copy's own cover, whichever cover it wears. The app guesses which one it is, and a photo corrects it.
 - [ ] With another cover on, a round button at the cover's corner shows your copy. A tap puts your copy's cover on the book everywhere, and the other cover is kept.
+- [ ] While its front, spine or back isn't photographed, a book you own shows a mark: a small camera on the round button, or, with your copy's cover on, a round camera beside the 3D book, in the book view and in Your copy. A tap on that one names what is missing and takes or chooses the photos. A guessed front counts as missing. Books that aren't owned, borrowed books and Stoddle picks never show it.
 - [ ] With your copy's cover on, a tap opens Your copy: how many quotes, words and pages it holds, where it came from, and its condition. Its photos are under Edit, and its condition is there too.
 - [ ] Photographing a cover or a side shows a frame where it goes. The app finds the book's four corners in the photo when it can, the reader moves them with a close-up of each, and the picture is straightened to the book's own shape. A photographed spine sets the 3D book's thickness.
 - [ ] With your copy's cover on, the book is drawn in 3D. Its thickness comes from its page count and its wear from its condition. A drag turns it, and a tap on its pages opens it.

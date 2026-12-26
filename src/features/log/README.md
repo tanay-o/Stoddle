@@ -66,6 +66,11 @@ switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never
 1.2: **Your copy** (F27). `CopyButton.tsx` is the round button on a cover that isn't your copy's own;
 `CopyScreen.tsx` (route `Copy`) is the copy's page, with `CameFromSheet.tsx` for its note. Rules are in
 `domain/bookCopy.ts`, state in `stores/bookCopies.ts`, whose `wearCover` puts a cover on a book.
+`MissingPhotos.tsx` is the mark beside the 3D book while a side isn't photographed.
+
+Adding a book (1.2): the plus on `LogScreen` asks for Search or a scan. `afterScan.ts` sends a scan to
+`ScannedBookScreen.tsx` (photos, then the shelf) or, with its title or author missing, to the form first.
+`ShelfMenu.tsx` picks a shelf everywhere, and `useAddBook.tsx` offers your own copy and adds the book.
 
 Opening the copy (1.2): `useInsideCopy.tsx` gathers its pages (`domain/copyPages.ts`) and opens
 `InsideCopy.tsx` over the book view or `CopyScreen`, from where the closed book is.

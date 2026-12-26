@@ -925,6 +925,11 @@ export const DEMO_GUIDE: readonly {
           'Tap the 3D book. Tap Quotes or Words to pick which are pages in it, or to finish a draft quote, and Edit for its photos.',
       },
       {
+        title: 'Photos still missing',
+        subtitle:
+          'Frankenstein, Circe and Ulysses are yours, with no photos yet. Open one and tap the small camera beside it.',
+      },
+      {
         title: 'The same book twice',
         subtitle: 'Shelf offers to merge the two. Every session is kept.',
       },
