@@ -283,6 +283,10 @@ test.each([
 test('picks: how many, where they go, or not now', async () => {
   useOnboardingDraft.getState().patch({ genres: ['Fantasy', 'Horror'] });
   await render(<PicksScreen navigation={navigation} route={route} />);
+  expect(screen.getByText('Your Stoddle picks')).toBeTruthy();
+  expect(
+    screen.getByText(/from Fantasy and Horror, which you like\./),
+  ).toBeTruthy();
   expect(screen.getByText('14')).toBeTruthy();
   await tap('Across your shelves');
   await press('Add them');

@@ -298,7 +298,9 @@ test('Reset asks before resetting settings', async () => {
     screen.getByText(/Your books, circles, messages and profiles stay/),
   ).toBeTruthy();
   await act(() =>
-    fireEvent.press(screen.getAllByRole('button', { name: 'Reset settings' }).at(-1)!),
+    fireEvent.press(
+      screen.getAllByRole('button', { name: 'Reset settings' }).at(-1)!,
+    ),
   );
   expect(resetSettings).toHaveBeenCalled();
 });
@@ -440,10 +442,9 @@ test('Reading offers Remove Stoddle picks only while a pick is left, and asks fi
 
   useLibrary.setState({ books: [pick, { id: 'q', pick: true } as never, own] });
   await show(ReadingSettingsScreen);
+  expect(screen.getByText(/^Stoddle chose these for you\./)).toBeTruthy();
   await press('Remove Stoddle picks');
-  expect(
-    screen.getByText(/2 picks you haven't touched will go/),
-  ).toBeTruthy();
+  expect(screen.getByText(/2 picks you haven't touched will go/)).toBeTruthy();
   expect(removePicks).not.toHaveBeenCalled();
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Remove picks' })),
@@ -536,8 +537,6 @@ describe('Covers (2026-12-05; every binding counts and says why, 2026-12-15)', (
     await show(CoversScreen);
     await press('Find missing covers');
     expect(retryMissingCovers).not.toHaveBeenCalled();
-    expect(
-      screen.getByText(/You can change it in Privacy/),
-    ).toBeTruthy();
+    expect(screen.getByText(/You can change it in Privacy/)).toBeTruthy();
   });
 });
