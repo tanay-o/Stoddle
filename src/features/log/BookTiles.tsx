@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A book's details. On Log: the title on one line (scrolling when it is too long), the author
- * under it, and a line of how far you are through the book. View more (an arrow) opens, with a
- * fade and a glide, a 2 × 2 bento of small tiles (when you last read it, who published it and
+ * under it, and a line of how far you are through the book. An arrow, which stays where it is, opens
+ * with a fade and a glide a 2 × 2 bento of small tiles (when you last read it, who published it and
  * when, when you started and the circles it counts in, as small badges), then your rating, the ISBN, the circles by
  * name, its subjects and the description, then whatever the screen adds and the history. The book
  * view shows it open, with no heading: it has its own over the tiles.
@@ -101,7 +101,6 @@ export function BookTiles({
   onExpand?: (open: boolean) => void;
 }) {
   const styles = useStyles();
-  const colors = useColors();
   const headingStyle = useAnimatedStyle(() => {
     const f = fade ? fade.value : 1;
     return { opacity: f, transform: [{ translateY: (1 - f) * 4 }] };
@@ -113,17 +112,6 @@ export function BookTiles({
     if (!held) setOpened(next);
     onExpand?.(next);
   };
-  // The chevron turns over as View more opens, in step with the tiles fading in.
-  const turn = useSharedValue(open ? 1 : 0);
-  useEffect(() => {
-    turn.value = withTiming(open ? 1 : 0, {
-      duration: duration.standard,
-      easing: ease.out,
-    });
-  }, [open, turn]);
-  const chevronStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${turn.value * 180}deg` }],
-  }));
   const [allText, setAllText] = useState(false);
   const isbn = book.isbn ?? isbnOfImport(book);
   const isReading = book.status === 'reading';
@@ -155,6 +143,10 @@ export function BookTiles({
         </Animated.View>
       )}
 
+      {always ? null : (
+        <Arrow testID="details-arrow" open={open} onPress={setOpen} />
+      )}
+
       {open && (
         <Animated.View
           style={styles.grid}
@@ -175,10 +167,7 @@ export function BookTiles({
               {extra}
             </Tile>
             <Tile label="Published" bento={!always}>
-              <Text
-                style={published ? styles.value : styles.quiet}
-                numberOfLines={always ? 3 : 2}
-              >
+              <Text style={published ? styles.value : styles.quiet}>
                 {published || 'Not looked up yet'}
               </Text>
             </Tile>
@@ -246,26 +235,54 @@ export function BookTiles({
           ) : null}
           {more}
           {history}
-        </Animated.View>
-      )}
-
-      {always ? null : (
-        <Animated.View layout={LinearTransition.duration(duration.standard)}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen(!open)}
-            accessibilityLabel={open ? 'Show less' : 'Show more'}
-            style={({ pressed }) => [styles.more, pressed && styles.pressed]}
-            hitSlop={(sizes.minTap - sizes.rowIcon) / 2}
-          >
-            <Animated.View style={chevronStyle}>
-              <ChevronDownIcon color={colors.buckram} size={sizes.rowIcon} />
-            </Animated.View>
-          </Pressable>
+          {always ? null : (
+            <Arrow testID="details-arrow-end" open onPress={setOpen} />
+          )}
         </Animated.View>
       )}
     </View>
+  );
+}
+
+/**
+ * Opens and closes the details. It turns over where it is, so a second tap in the same place closes
+ * them again; another stands after them (user's request, 2026-12-27).
+ */
+function Arrow({
+  open,
+  onPress,
+  testID,
+}: {
+  open: boolean;
+  onPress: (open: boolean) => void;
+  testID: string;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    turn.value = withTiming(open ? 1 : 0, {
+      duration: duration.standard,
+      easing: ease.out,
+    });
+  }, [open, turn]);
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${turn.value * 180}deg` }],
+  }));
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      onPress={() => onPress(!open)}
+      accessibilityLabel={open ? 'Show less' : 'Show more'}
+      style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+      hitSlop={(sizes.minTap - sizes.rowIcon) / 2}
+    >
+      <Animated.View style={chevronStyle}>
+        <ChevronDownIcon color={colors.buckram} size={sizes.rowIcon} />
+      </Animated.View>
+    </Pressable>
   );
 }
 

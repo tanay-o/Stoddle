@@ -95,7 +95,7 @@ test('View more can be opened from outside, as a swipe up does', async () => {
   const onExpand = jest.fn();
   await tiles({ expanded: true, onExpand, history: <Text>Pages 30–58</Text> });
   expect(screen.getByText('Pages 30–58')).toBeTruthy();
-  await act(() => fireEvent.press(screen.getByLabelText('Show less')));
+  await act(() => fireEvent.press(screen.getByTestId('details-arrow')));
   expect(onExpand).toHaveBeenCalledWith(false);
 });
 
@@ -120,22 +120,45 @@ test('View more shows the rating, ISBN, subjects and the description, three line
   expect(
     screen.getByText('A desert planet.').props.numberOfLines,
   ).toBeUndefined();
-  await act(() => fireEvent.press(screen.getByLabelText('Show less')));
+  await act(() => fireEvent.press(screen.getByTestId('details-arrow')));
   expect(screen.queryByText('4.5 stars')).toBeNull();
 });
 
-test('a long publisher keeps to two lines on Log, so the bento stays even', async () => {
+test.each([
+  ['on Log', { open: true }],
+  ['in the book view', { always: true }],
+])('a long publisher is shown in full %s', async (_, where) => {
+  const publisher =
+    'The Society for the Publication of Very Long Names of Publishers and Their Sons, Inc.';
   await tiles({
     details: {
-      publisher: 'Sterling Publishing Co., Inc.',
+      publisher,
       published: '1813',
       subjects: [],
       description: null,
       fetchedAt: 1,
     } as never,
-    open: true,
+    ...where,
   });
   expect(
-    screen.getByText('Sterling Publishing Co., Inc., 1813').props.numberOfLines,
-  ).toBe(2);
+    screen.getByText(`${publisher}, 1813`).props.numberOfLines,
+  ).toBeUndefined();
+});
+
+test('open, the arrow that was tapped stays and closes it, and so does one at the end', async () => {
+  await tiles({ history: <Text>Pages 30–58</Text> });
+  const arrow = () => screen.getByTestId('details-arrow');
+  expect(screen.queryByTestId('details-arrow-end')).toBeNull();
+  for (const close of ['details-arrow', 'details-arrow-end']) {
+    await act(() => fireEvent.press(arrow()));
+    expect(arrow().props.accessibilityLabel).toBe('Show less');
+    // Before the details, where it was; the other comes after them.
+    const drawn = JSON.stringify(screen.toJSON());
+    const at = (what: string) => drawn.indexOf(what);
+    expect(at('"details-arrow"')).toBeLessThan(at('bento-tile'));
+    expect(at('"details-arrow-end"')).toBeGreaterThan(at('Pages 30–58'));
+    await act(() => fireEvent.press(screen.getByTestId(close)));
+    expect(screen.queryByText('Pages 30–58')).toBeNull();
+    expect(arrow().props.accessibilityLabel).toBe('Show more');
+  }
 });

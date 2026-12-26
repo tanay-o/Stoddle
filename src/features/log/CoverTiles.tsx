@@ -68,10 +68,7 @@ export function CoverTiles({
         <>
           <View style={styles.row}>
             <Tile label="Edition">
-              <Text
-                style={published ? styles.value : styles.quiet}
-                numberOfLines={3}
-              >
+              <Text style={published ? styles.value : styles.quiet}>
                 {published || 'Not known'}
               </Text>
             </Tile>

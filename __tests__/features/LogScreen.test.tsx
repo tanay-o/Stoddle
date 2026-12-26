@@ -536,9 +536,7 @@ test('View more leaves the painting as it was', async () => {
   );
   await resize(900);
   expect(tall()).toBe(closed);
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Show less' })),
-  );
+  await act(() => fireEvent.press(screen.getByTestId('details-arrow')));
   await resize(420);
   expect(tall()).toBe(closed + 20);
 });
@@ -633,7 +631,7 @@ describe('Reading now (0.9.2)', () => {
     await renderLog();
     await swipe('more');
     expect(screen.getByText('Pages 30–58')).toBeTruthy();
-    expect(screen.getByLabelText('Show less')).toBeTruthy();
+    expect(screen.getAllByLabelText('Show less')).toHaveLength(2);
   });
 
   test('swiping the middle cover down opens Log reading', async () => {
