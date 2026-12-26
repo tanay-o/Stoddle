@@ -958,6 +958,10 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The tips are as they were.** Their words wait for the separate work that explains the dial.
 - **Paste a list looks books up as they are entered** (user's decision 2026-12-26). It used to send nothing before Find books. Now each title goes when the reader goes to the next line, after the same question, asked once a list. The first idea, a page of titles and then a page of authors, was turned down: ticking or crossing comes first and typing last.
 - **A list left halfway is kept** until it is added, Stoddle closes, or Reset this phone.
+
+### Fixes from the phone (user's requests 2026-12-26)
+
 - **Search stops at 20 books.** Five still come at a time as the list nears its end, but past 20 only a tap on Show more goes on, 20 at a time, up to 100. Pages holding only books already listed count too, so one scroll can no longer ask for page after page.
 - **Joining two copies of a book** keeps the cover of the edition with an ISBN when the other has none or is a Stoddle pick. The other cover is kept to switch to. A cover the reader photographed is never replaced.
+- **Things that repeat by themselves have a limit.** A lending file the other phone never confirms goes five times, then waits until the two meet again ten minutes or more later; it went every two minutes for as long as they were near. Sync that keeps stopping starts again at once only the first time, then after 5, 15, 30 and 60 seconds; it used to start again at every check, ten seconds apart. Missing covers keep trying every ten minutes at most while the app is open, as decided on 2026-12-16.
 - **Setup's Internet choices keep their own words.** The approved picture's differ, but what is built says more exactly what each choice sends.
