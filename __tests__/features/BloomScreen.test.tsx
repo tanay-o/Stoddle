@@ -16,6 +16,7 @@ import { addDays, localDate } from '../../src/domain/week';
 import { useBloom } from '../../src/stores/bloom';
 import { useLibrary } from '../../src/stores/library';
 import { useUnlocks } from '../../src/stores/unlocks';
+import { swipeBack } from '../../test-support/swipeBack';
 
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const NOW = Date.now();
@@ -144,7 +145,9 @@ test('with four rows there is nothing more to view', async () => {
 test('an empty ledger says so', async () => {
   setRows([]);
   await render_();
-  expect(screen.getByText('Nothing yet. Read a little and it starts to grow.')).toBeTruthy();
+  expect(
+    screen.getByText('Nothing yet. Read a little and it starts to grow.'),
+  ).toBeTruthy();
 });
 
 test('the four ways that pay most, with View more for the rest', async () => {
@@ -218,4 +221,33 @@ test('rows from another day leave today whole', async () => {
   setRows(earnings(1, '2000-01-01'));
   await renderList('earn');
   expect(screen.getByText('Chat messages: 10 of 10 today')).toBeTruthy();
+});
+
+test('a swipe in from the left edge goes back when Bloom opened over a book', async () => {
+  setRows([]);
+  await render(
+    <BloomScreen
+      navigation={{ navigate, goBack } as any}
+      route={{} as any}
+      over
+    />,
+  );
+  await swipeBack('bloom-page');
+  expect(goBack).toHaveBeenCalledTimes(1);
+  await render(
+    <BloomListScreen
+      navigation={{ goBack } as any}
+      route={{ params: { list: 'history' } } as any}
+      over
+    />,
+  );
+  await swipeBack('bloom-page');
+  expect(goBack).toHaveBeenCalledTimes(2);
+});
+
+test('in Me it leaves the swipe to the stack, so it goes back once', async () => {
+  setRows([]);
+  await render_();
+  await swipeBack('bloom-page');
+  expect(goBack).not.toHaveBeenCalled();
 });

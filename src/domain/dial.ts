@@ -157,11 +157,10 @@ export function flickTilt(dx: number, max: number): number {
 
 /**
  * A screen's own gems, the secondary nav (0.15.0). At rest they sit round the dial a little nearer
- * its centre than the tabs do, and fade after `REST_MS`. While the dial is held or open they sit on
+ * its centre than the tabs do, and stay. While the dial is held or open they sit on
  * an outer ring above the tabs, but only once a tab's gem has been held for `SUB_GEM_HOLD_MS`.
  */
 export const REST_RADIUS = 88;
-export const REST_MS = 5000;
 /** Holding a tab's gem this long in the open fan brings out its sub-gems on the outer ring. */
 export const SUB_GEM_HOLD_MS = 330;
 

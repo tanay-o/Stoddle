@@ -489,7 +489,7 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - Since 0.15.0 the open dial put the open screen's sub-gems on the outer ring at once, and resting the thumb on any tab swapped in that tab's ring. Now the fan opens with no outer ring. Resting the thumb on a tab's gem for 0.33 s (`SUB_GEM_HOLD_MS`; 0.75 s until the user shortened it on 2026-12-04), or long-pressing it in the tapped-open fan, brings its sub-gems out with a firm haptic; the open tab works the same way. Once one ring is out, sliding onto another tab shows that tab's at once, with the usual tick, until the fan closes.
 - Before a hold, lifting anywhere beyond a tab picks the tab, since there is no ring to pick from.
 - Screen readers get a "Show <tab> gems" action on each tab's gem in the open fan; the dial's per-gem actions are unchanged.
-- The gems resting round the closed dial are unchanged: they rest for five seconds, hide on scroll down and come back on scroll up.
+- The gems resting round the closed dial are unchanged: they rest for five seconds, hide on scroll down and come back on scroll up. (Since 2026-12-26, at the user's request, they no longer go by themselves: only scrolling down hides them.)
 
 ## Log reading disc: tinted rings and an arced button row (user's decision 2026-12-03)
 
@@ -921,8 +921,8 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 
 - **Questions on a full page, not a sheet with four rows.** One goal to a page, its number dragged instead of typed, with a small line that changes with it.
 - **New authors instead of pages a year** (user's decision). An import has no pages, so a pages goal would have started wrong for many readers.
-- **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 27 seconds each, by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
-- **The year leaves the dial once goals are filled in** (user's request 2026-12-26). Me, Shelf's View more and Settings still open them.
+- **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 3 seconds of the year and 27 of the icon (user's request 2026-12-26; it was 27 each), by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
+- **The year leaves the dial once the questions are finished,** skipped or not (user's request 2026-12-26). `reading.goals_finished` holds the year they were last finished for. A swipe to another tab ends the year's turn; only a tap opens the goals. Me, Shelf's View more and Settings still open them.
 - **Asked once, then each January.** The first plan asked again a week after Not now; the approved draft asks once.
 - **Shrikhand, for the goals' figures only** (user's choice, OFL, bundled). Nothing else uses it. The figures don't grow with the text size, as they fill the page already; every one is also read out.
 - **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.
@@ -965,3 +965,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Joining two copies of a book** keeps the cover of the edition with an ISBN when the other has none or is a Stoddle pick. The other cover is kept to switch to. A cover the reader photographed is never replaced.
 - **Things that repeat by themselves have a limit.** A lending file the other phone never confirms goes five times, then waits until the two meet again ten minutes or more later; it went every two minutes for as long as they were near. Sync that keeps stopping starts again at once only the first time, then after 5, 15, 30 and 60 seconds; it used to start again at every check, ten seconds apart. Missing covers keep trying every ten minutes at most while the app is open, as decided on 2026-12-16.
 - **Setup's Internet choices keep their own words.** The approved picture's differ, but what is built says more exactly what each choice sends.
+
+### Edge swipes (user-approved design 2026-12-26)
+
+- **Changing tabs is off on Android** (`TAB_SWIPE_ON` in `domain/edgeSwipe.ts`, user's decision). With gesture navigation Android may keep both edges for its own Back. It is switched on once a phone shows that a swipe from each edge reaches the app. Android's own Back is unchanged.
+- **The full-size cover closes with the swipe too** (user's decision), and still has no arrow.
+- **Where the edge does nothing:** the cover pull while its card opens, the importing page, the ending, and setup's pages while a restore is under way. Setup's native swipe used to work during a restore, though its arrow was off.
+- **Each tab's page moves itself** (`TabEdges`). The tab navigator's own animation is fixed and draws nothing: swapping it between the dial's fade and the swipe's slide left pages invisible on a phone, which Jest can't show.
+- **Animations on iPhone go straight to the screen** (`reanimated.staticFeatureFlags` in `package.json`, `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS`). Reanimated holds its updates back while React puts a new page in place, which froze the dial's button for 85 to 170 ms in the middle of a swipe (measured in the simulator); with it, none. It covers every movement and fade in the app, and needs `pod install` and a new build. Android's twin is off until it is tried on a phone.
+- **Goals in setup** has its own swipe instead of the stack's, so it goes back a question at a time, as its arrow does.
+- **Jest runs without gesture-handler's root view check,** because pages are tested on their own, without `App`'s `GestureHandlerRootView`.

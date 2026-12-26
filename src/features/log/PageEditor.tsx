@@ -25,6 +25,7 @@ import type { OwnPage, TextMark } from '../../domain/bookPages';
 import { rubbedOut, withStroke } from '../../domain/drawing';
 import type { Stroke } from '../../domain/drawing';
 import type { Stuck } from '../../domain/stuck';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackButton } from '../../ui/BackButton';
 import { Button } from '../../ui/Button';
 import {
@@ -180,7 +181,8 @@ export function PageEditor({
   const below = Math.max(0, high - foot);
 
   return (
-    <View
+    <EdgeBack
+      onBack={onDone}
       style={[StyleSheet.absoluteFill, styles.all, { paddingTop: insets.top }]}
       accessibilityViewIsModal
       onAccessibilityEscape={onDone}
@@ -329,7 +331,7 @@ export function PageEditor({
           {full ? 'This page is full. Rub something out first.' : note}
         </Text>
       ) : null}
-    </View>
+    </EdgeBack>
   );
 }
 

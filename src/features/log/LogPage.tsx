@@ -65,6 +65,7 @@ import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
 import { useLogPage } from '../../stores/logPage';
 import type { LogPageRequest } from '../../stores/logPage';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { haptics } from '../../ui/haptics';
 import { motionTiming } from '../../ui/motion';
 import {
@@ -613,7 +614,10 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   );
 
   return (
-    <View
+    <EdgeBack
+      onBack={leavePage}
+      disabled={minimized}
+      after="return"
       style={StyleSheet.absoluteFill}
       pointerEvents={minimized ? 'none' : 'box-none'}
       accessibilityElementsHidden={minimized}
@@ -779,7 +783,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
       {!lookingUp && !minimized && !scanning && <KeyboardToolbar />}
       {sheet}
       {scanSheet}
-    </View>
+    </EdgeBack>
   );
 }
 

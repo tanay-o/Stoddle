@@ -13,6 +13,7 @@ import { useQuotes } from '../../src/stores/quotes';
 import { configureServices } from '../../src/stores/services';
 import { useWords } from '../../src/stores/words';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
+import { swipeBack } from '../../test-support/swipeBack';
 
 let db: Db;
 beforeEach(async () => {
@@ -35,10 +36,11 @@ beforeEach(async () => {
   });
 });
 
+const goBack = jest.fn();
 const open = async (what: 'quotes' | 'words') => {
   await render(
     <CopyPicksScreen
-      navigation={{ goBack: jest.fn() } as any}
+      navigation={{ goBack } as any}
       route={{ params: { id: 'b1', what } } as any}
     />,
   );
@@ -119,4 +121,10 @@ test('a quote left halfway is a draft, and its tick makes it a page of the book'
     screen.getByRole('checkbox', { name: '“She is tolerable”, No page' }),
   ).toBeChecked();
   expect(await listPicks(db)).toHaveLength(1);
+});
+
+test('a swipe in from the left edge goes back', async () => {
+  await open('words');
+  await swipeBack('copy-picks');
+  expect(goBack).toHaveBeenCalledTimes(1);
 });

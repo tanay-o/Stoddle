@@ -6,7 +6,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { INTRO, REST_MS } from '../../src/domain/dial';
+import { INTRO } from '../../src/domain/dial';
 import { NEW_MEMORY } from '../../src/domain/walkthroughs';
 import { NavDial, resetDialIntro } from '../../src/features/NavDial';
 import {
@@ -173,15 +173,15 @@ test("resting gems don't fade while a walkthrough shows", async () => {
   await setup();
   expect(useWalkthroughs.getState().active).toBe('basics');
   await act(async () => {
-    jest.advanceTimersByTime(REST_MS + 10);
+    jest.advanceTimersByTime(60_000);
   });
   expect(screen.getByRole('button', { name: 'Scan a book' })).toBeTruthy();
-  // Once it ends, they rest as usual and then fade.
+  // Once it ends they stay, as they always do.
   await act(async () => {
     useWalkthroughs.setState({ active: null });
   });
   await act(async () => {
-    jest.advanceTimersByTime(REST_MS + 10);
+    jest.advanceTimersByTime(60_000);
   });
-  expect(screen.queryByRole('button', { name: 'Scan a book' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Scan a book' })).toBeTruthy();
 });

@@ -5,9 +5,9 @@
  */
 import React, { useContext } from 'react';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { EdgeBack } from '../../../ui/EdgeSwipe';
 import { BackBar } from '../../../ui/BackButton';
 import { BloomSky } from '../../../ui/BloomSky';
 import { useDialInset } from '../../../ui/dialInset';
@@ -15,23 +15,29 @@ import { makeStyles, spacing } from '../../../ui/theme';
 
 export function BloomPage({
   onBack,
+  over = false,
   children,
 }: {
   onBack: () => void;
+  /** It opened over a book, where the stack has no swipe back. */
+  over?: boolean;
   children: ReactNode;
 }) {
   const styles = useBloomPageStyles();
   const top = useContext(SafeAreaInsetsContext)?.top ?? 0;
   return (
-    <View
+    <EdgeBack
       style={styles.page}
       testID="bloom-page"
+      onBack={onBack}
+      // Pushed in Me, it has the stack's own swipe.
+      disabled={!over}
       onAccessibilityEscape={onBack}
     >
       <BloomSky />
       <BackBar top={top} onPress={onBack} />
       {children}
-    </View>
+    </EdgeBack>
   );
 }
 

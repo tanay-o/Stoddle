@@ -55,6 +55,7 @@ import { useBookPages } from '../../stores/bookPages';
 import { useBookPicks } from '../../stores/bookPicks';
 import { useLoans } from '../../stores/loans';
 import { usePageScan } from '../../stores/pageScan';
+import { EdgeSwipeView, edgeRefs, useEdgeSwipe } from '../../ui/EdgeSwipe';
 import { BackButton } from '../../ui/BackButton';
 import {
   coverNow,
@@ -508,7 +509,14 @@ export function InsideCopy({
   }, []);
 
   const across = width * DRAG_WIDE;
+  const edge = useEdgeSwipe({
+    left: true,
+    onSwipe: close,
+    after: 'return',
+    testID: 'inside-copy',
+  });
   const pan = Gesture.Pan()
+    .requireExternalGestureToFail(...edgeRefs(edge.gestures))
     .activeOffsetX([-DRAG_FROM, DRAG_FROM])
     .maxPointers(1)
     .onUpdate(event => {
@@ -537,8 +545,9 @@ export function InsideCopy({
   const wordsStyle = useAnimatedStyle(() => ({ opacity: words.value }));
 
   return (
-    <Animated.View
+    <EdgeSwipeView
       style={[StyleSheet.absoluteFill, styles.over, allStyle]}
+      edge={edge}
       accessibilityViewIsModal
       onAccessibilityEscape={close}
       testID="inside-copy"
@@ -772,7 +781,7 @@ export function InsideCopy({
           onDone={() => setEditing(null)}
         />
       )}
-    </Animated.View>
+    </EdgeSwipeView>
   );
 }
 

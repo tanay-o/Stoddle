@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The year on the dial (F22): from late December to the end of January it takes turns with the open
- * page's icon, 27 seconds each, until the year's goals are filled in (2026-12-26).
+ * The year on the dial (F22): from late December to the end of January it shows for 3 seconds, then
+ * the open page's icon for 27, and so on, until the year's questions are finished. A swipe to
+ * another tab ends the year's turn (2026-12-26).
  */
 import { useEffect, useState } from 'react';
 
-import { DIAL_TURN_MS, dialYear, goalYear, hasGoals } from '../../domain/goals';
+import {
+  DIAL_ICON_MS,
+  DIAL_YEAR_MS,
+  dialYear,
+  goalYear,
+  hasGoals,
+} from '../../domain/goals';
 import { deviceTimeZone } from '../../stores/device';
 import { useGoalsPage } from '../../stores/goalsPage';
 import { useLibrary } from '../../stores/library';
+import { useTabSwipe } from '../tabSwipe';
 
 export interface DialYear {
   year: number;
@@ -16,29 +24,47 @@ export interface DialYear {
   showing: boolean;
 }
 
-export function useDialYear(): DialYear | null {
-  const savedAt = useGoalsPage(state => state.savedAt);
+/** `ready` once the dial can be seen: the year's first turn waits for it. */
+export function useDialYear(ready = true): DialYear | null {
+  const loaded = useGoalsPage(state => state.loaded);
   const handledFor = useGoalsPage(state => state.handledFor);
+  const finishedFor = useGoalsPage(state => state.finishedFor);
   const filled = useLibrary(state => hasGoals(state.goals));
+  const starts = ready && loaded;
   const now = (showing: boolean): DialYear | null => {
     const year = dialYear(Date.now(), deviceTimeZone());
     if (year === null) return null;
-    // Last year's goals don't count: they are asked again in January.
-    const answered =
-      (handledFor ?? 0) >= goalYear(Date.now(), deviceTimeZone());
-    return filled && answered ? null : { year, showing };
+    // Last year's answers don't count: they are asked again in January.
+    const asked = goalYear(Date.now(), deviceTimeZone());
+    const finished =
+      (finishedFor ?? 0) >= asked || (filled && (handledFor ?? 0) >= asked);
+    return finished ? null : { year, showing };
   };
-  const [turn, setTurn] = useState(() => now(true));
+  const [turn, setTurn] = useState(() => now(starts));
   useEffect(() => {
-    let showing = true;
-    setTurn(now(showing));
-    const timer = setInterval(() => {
-      showing = !showing;
+    if (!starts) {
+      setTurn(now(false));
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const take = (showing: boolean) => {
+      clearTimeout(timer);
       setTurn(now(showing));
-    }, DIAL_TURN_MS);
-    return () => clearInterval(timer);
+      timer = setTimeout(
+        () => take(!showing),
+        showing ? DIAL_YEAR_MS : DIAL_ICON_MS,
+      );
+    };
+    take(true);
+    const swiped = useTabSwipe.subscribe((state, before) => {
+      if (state.slide && !before.slide) take(false);
+    });
+    return () => {
+      clearTimeout(timer);
+      swiped();
+    };
     // `now` reads the clock itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedAt, handledFor, filled]);
+  }, [starts, handledFor, finishedFor, filled]);
   return turn;
 }

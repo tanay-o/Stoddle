@@ -27,6 +27,7 @@ import type { PullChoice, Tier } from '../../domain/unlocks';
 import { useAppearance } from '../../stores/appearance';
 import { useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackBar } from '../../ui/BackButton';
 import { Confetti } from '../../ui/Confetti';
 import { Foil } from '../../ui/Foil';
@@ -214,9 +215,12 @@ export function CoverPullScreen({ route, navigation }: Props) {
 
   if (!book) return null;
   return (
-    <View
+    <EdgeBack
       style={styles.root}
       testID="cover-pull"
+      onBack={() => navigation.goBack()}
+      // The reveal plays to its end.
+      disabled={stage.kind === 'reveal'}
       onAccessibilityEscape={() => {
         // The reveal plays to its end, as it does for everyone.
         if (stage.kind !== 'reveal') navigation.goBack();
@@ -310,7 +314,7 @@ export function CoverPullScreen({ route, navigation }: Props) {
         pieces={confetti.pieces}
         gilt={confetti.gilt}
       />
-    </View>
+    </EdgeBack>
   );
 }
 

@@ -20,6 +20,7 @@ import { useLibrary } from '../../src/stores/library';
 import { usePageScan } from '../../src/stores/pageScan';
 import { useUnlocks } from '../../src/stores/unlocks';
 import { photographCover } from '../../src/features/scan/openBookPhoto';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographCover: jest.fn(async () => 'data:image/jpeg;base64,/9j/PHOTO'),
@@ -574,4 +575,13 @@ test('a book that was never joined shows only its own ISBN', async () => {
   await renderEdit();
   expect(screen.getByTestId('edit-isbn')).toBeTruthy();
   expect(screen.queryByText(/^Joined from/)).toBeNull();
+});
+
+test('a swipe in from the left edge does what Back does, asking first', async () => {
+  await renderEdit();
+  await swipeBack('edit-book');
+  expect(goBack).toHaveBeenCalledTimes(1);
+  await act(() => fireEvent.changeText(screen.getByLabelText('Title'), 'New'));
+  await swipeBack('edit-book');
+  expect(goBack).toHaveBeenCalledTimes(1);
 });

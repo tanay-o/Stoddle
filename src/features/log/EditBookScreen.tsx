@@ -35,6 +35,7 @@ import { toIsbn13 } from '../../domain/isbn';
 import { useBookCopies } from '../../stores/bookCopies';
 import { linksOf, useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { ActionSheet } from '../../ui/ActionSheet';
 import type { SheetAction } from '../../ui/ActionSheet';
 import { BackButton } from '../../ui/BackButton';
@@ -224,13 +225,14 @@ export function EditBookScreen({ navigation, route }: Props) {
   // A book removed meanwhile still leaves the way back.
   if (!book) {
     return (
-      <View
+      <EdgeBack
         style={styles.page}
         testID="edit-book"
+        onBack={() => navigation.goBack()}
         onAccessibilityEscape={() => navigation.goBack()}
       >
         <EditBookBar onBack={() => navigation.goBack()} />
-      </View>
+      </EdgeBack>
     );
   }
 
@@ -457,9 +459,10 @@ export function EditBookScreen({ navigation, route }: Props) {
     );
 
   return (
-    <View
+    <EdgeBack
       style={styles.page}
       testID="edit-book"
+      onBack={leave}
       onAccessibilityEscape={() => navigation.goBack()}
     >
       <EditBookBar
@@ -665,7 +668,7 @@ export function EditBookScreen({ navigation, route }: Props) {
           onClose={online.close}
         />
       </KeyboardAwareScrollView>
-    </View>
+    </EdgeBack>
   );
 }
 

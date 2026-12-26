@@ -12,6 +12,7 @@ import { COPY_SIDES } from '../../domain/bookCopy';
 import type { BookCopy, CopySide } from '../../domain/bookCopy';
 import { useBookCopies, useBookCopy } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
 import { Group, Row } from '../../ui/Group';
@@ -105,9 +106,10 @@ export function CopyEditScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View
+    <EdgeBack
       style={styles.page}
       testID="copy-edit"
+      onBack={() => navigation.goBack()}
       onAccessibilityEscape={() => navigation.goBack()}
     >
       <CopyBar title="Edit your copy" onBack={() => navigation.goBack()} />
@@ -193,7 +195,7 @@ export function CopyEditScreen({ navigation, route }: Props) {
           run?.();
         }}
       />
-    </View>
+    </EdgeBack>
   );
 }
 

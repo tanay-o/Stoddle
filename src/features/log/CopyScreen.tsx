@@ -24,6 +24,7 @@ import { usePickables } from '../../stores/bookPicks';
 import { useBookTabs } from '../../stores/bookTabs';
 import { useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { Book3D } from '../../ui/Book3D';
 import type { OpenedFrom } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
@@ -105,8 +106,9 @@ export function CopyScreen({ navigation, route }: Props) {
     />
   );
   return (
-    <View
+    <EdgeBack
       ref={rootRef}
+      onBack={() => navigation.goBack()}
       collapsable={false}
       style={styles.page}
       testID="copy-page"
@@ -237,7 +239,7 @@ export function CopyScreen({ navigation, route }: Props) {
         onClose={() => setRating(false)}
       />
       {inside}
-    </View>
+    </EdgeBack>
   );
 }
 

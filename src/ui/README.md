@@ -16,6 +16,8 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 
 `BackButton.tsx` is the way back a page draws itself, where there is no stack header: `BackButton`, and `BackBar` with its bar.
 
+`EdgeSwipe.tsx` is the swipe in from the screen's edge (1.2). Wrap a page that draws its own Back in `EdgeBack`, with the same `onBack`; stack pages have the native swipe. The page on top takes the edges from the one under it. A page's own sideways gesture must wait for the edges: `requireToFail: useWaitForEdges()`, or `edgeRefs` with `Gesture.Pan()`.
+
 ## Motion and feel
 
 - `motion.ts`: durations, easings and springs (`motionTiming`, `spring.glide`); respect
@@ -28,7 +30,7 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 
 Book covers (`BookCover`, `BindingFill`, `CoverGlow`, `Foil`), people (`Avatar`), lists and forms
 (`Group`/`Row`, `FormRows`, `SegmentedControl`, `Chips`, `WheelPicker`, `StarRating`),
-prompts and sheets (`ActionSheet`, a menu when it has a `top`, `StageBar` (named stages on a bar), `GrowSheet`, `TextPrompt`, `NumberPrompt`), `NumberWheel` (a number dragged up or down, a tick each), `CentreWipe` (shows its children in a circle growing from a point), and the rest:
+prompts and sheets (`ActionSheet`, a menu when it has a `top`, `StageBar` (named stages on a bar), `GrowSheet`, `TextPrompt`, `NumberPrompt`), `NumberWheel` (a number dragged up or down, a tick each), `CentreWipe` (shows its children in a circle growing from a point), `DiscWipe` (the same for a round button's face, only scaled, so it stays smooth), and the rest:
 `Button`, `Badge`, `EmptyState`, `Skeleton`, `ProgressBar`, `Marquee`, `DateTile`, `BarChart` (minutes as bars) and `WeeklyChart` on it,
 `StatusLine`, `icons.tsx` (24-box stroke icons; add new ones with `Icon`), `TabIcons.tsx`,
 `measure.ts`, `dialInset.ts` (space for the floating dial), `DialMist.tsx` (the mist behind it, a Skia shader in `mistShader.ts` coloured by its `tone`, with an optional capsule above the dial) with `mistScroll.ts`, `WaveMist.tsx` (the same mist over a whole page, 1.1), `navigation.ts`, `format.ts`,

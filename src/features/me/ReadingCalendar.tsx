@@ -23,6 +23,7 @@ import {
 import { localDate } from '../../domain/week';
 import type { LibrarySession } from '../../stores/library';
 import { deviceTimeZone } from '../../stores/stats';
+import { edgeRefs, useWaitForEdges } from '../../ui/EdgeSwipe';
 import { dateFromIso, formatMinutes } from '../../ui/format';
 import { haptics } from '../../ui/haptics';
 import { ChevronRightIcon } from '../../ui/icons';
@@ -106,7 +107,9 @@ export function ReadingCalendar({
     setChosen(null);
   }
 
+  const edges = useWaitForEdges();
   const swipe = Gesture.Pan()
+    .requireExternalGestureToFail(...edgeRefs(edges))
     .activeOffsetX([-20, 20])
     .failOffsetY([-12, 12])
     .onEnd(event => {

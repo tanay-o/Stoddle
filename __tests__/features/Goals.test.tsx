@@ -4,11 +4,12 @@ import { BackHandler, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 
-import { DIAL_TURN_MS, NO_GOALS } from '../../src/domain/goals';
+import { DIAL_ICON_MS, DIAL_YEAR_MS, NO_GOALS } from '../../src/domain/goals';
 import { DialYearFace } from '../../src/features/goals/DialYearFace';
 import { FOLD_MS, GoalsFlow } from '../../src/features/goals/GoalsFlow';
 import { GOALS_ASK_MS, GoalsHost } from '../../src/features/goals/GoalsHost';
 import { GoalsCard } from '../../src/features/goals/GoalsCard';
+import { useTabSwipe } from '../../src/features/tabSwipe';
 import { useDialYear } from '../../src/features/goals/useDialYear';
 import { useCrashReport } from '../../src/stores/crashReport';
 import { useGoalsPage } from '../../src/stores/goalsPage';
@@ -22,6 +23,7 @@ import { NEW_MEMORY } from '../../src/domain/walkthroughs';
 import { haptics } from '../../src/ui/haptics';
 import { NUMBER_STEP } from '../../src/ui/NumberWheel';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -38,7 +40,7 @@ beforeEach(async () => {
     visible: false,
     loaded: true,
     handledFor: null,
-    savedAt: 0,
+    finishedFor: null,
   });
   useLibrary.setState({
     books: [],
@@ -161,6 +163,16 @@ describe('the questions', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
     back.mockRestore();
+  });
+
+  test('a swipe in from the left edge goes a question back, then leaves', async () => {
+    await show();
+    await press('Next');
+    expect(screen.getByLabelText('Question 2 of 4')).toBeTruthy();
+    await swipeBack('goals-flow');
+    expect(screen.getByLabelText('Question 1 of 4')).toBeTruthy();
+    await swipeBack('goals-flow');
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
   test('a tap on an answered gem goes back to its question, also from the end', async () => {
@@ -290,48 +302,81 @@ test('Me’s card shows a ring for each goal set, and opens the questions', asyn
   expect(screen.getByText('Set a reading goal')).toBeTruthy();
 });
 
-test('once the year’s goals are filled in, the dial no longer shows the year', async () => {
-  function Probe() {
-    return <Text testID="turn">{JSON.stringify(useDialYear())}</Text>;
-  }
-  const turn = () => JSON.parse(screen.getByTestId('turn').props.children);
+/** The year on the dial, as it takes turns. */
+function Probe({ ready }: { ready?: boolean }) {
+  const turn = useDialYear(ready);
+  return (
+    <>
+      <Text testID="turn">{JSON.stringify(turn)}</Text>
+      <DialYearFace year={turn?.showing ? turn.year : null}>
+        <Text>icon</Text>
+      </DialYearFace>
+    </>
+  );
+}
+const turnNow = () => JSON.parse(screen.getByTestId('turn').props.children);
+
+test('once the year’s questions are finished, the dial no longer shows the year', async () => {
   // Last year's goals, not yet looked at for this one.
   useLibrary.setState({ goals: { ...NO_GOALS, books: 12 } });
-  useGoalsPage.setState({ handledFor: 2026 });
+  useGoalsPage.setState({ loaded: true, handledFor: 2026, finishedFor: 2026 });
   await render(<Probe />);
-  expect(turn()).toEqual({ year: 2027, showing: true });
-  await act(() => useGoalsPage.getState().save({ ...NO_GOALS, books: 20 }));
-  expect(turn()).toBeNull();
-  await pass(DIAL_TURN_MS * 2);
-  expect(turn()).toBeNull();
-  // Every goal taken away: the year is offered again.
+  expect(turnNow()).toEqual({ year: 2027, showing: true });
+  // Opened, and left before the end: it still shows.
+  await act(() => useGoalsPage.getState().handled());
+  await act(() => useLibrary.setState({ goals: NO_GOALS }));
+  expect(turnNow()).toEqual({ year: 2027, showing: true });
+  // Finished with everything skipped counts too.
   await act(() => useGoalsPage.getState().save(NO_GOALS));
-  expect(turn()).toEqual({ year: 2027, showing: true });
+  expect(turnNow()).toBeNull();
+  await pass(DIAL_YEAR_MS + DIAL_ICON_MS);
+  expect(turnNow()).toBeNull();
+  // Still so when Stoddle opens again.
+  useGoalsPage.setState({ handledFor: null, finishedFor: null });
+  await act(() => useGoalsPage.getState().load());
+  expect(turnNow()).toBeNull();
 });
 
-test('the year and the icon take turns, 27 seconds each, until February', async () => {
-  function Probe() {
-    const turn = useDialYear();
-    return (
-      <>
-        <Text testID="turn">{JSON.stringify(turn)}</Text>
-        <DialYearFace year={turn?.showing ? turn.year : null}>
-          <Text>icon</Text>
-        </DialYearFace>
-      </>
-    );
-  }
-  const turn = () => JSON.parse(screen.getByTestId('turn').props.children);
+test('the year shows for 3 seconds and the icon for 27, until February', async () => {
+  useGoalsPage.setState({ loaded: true });
   await render(<Probe />);
-  expect(turn()).toEqual({ year: 2027, showing: true });
+  expect(turnNow()).toEqual({ year: 2027, showing: true });
   expect(screen.getByText('27')).toBeTruthy();
-  await pass(DIAL_TURN_MS);
-  expect(turn().showing).toBe(false);
+  await pass(3000);
+  expect(turnNow().showing).toBe(false);
   await pass(1000);
   expect(screen.queryByText('27')).toBeNull();
-  await pass(DIAL_TURN_MS);
-  expect(turn().showing).toBe(true);
+  await pass(25_900);
+  expect(turnNow().showing).toBe(false);
+  await pass(200);
+  expect(turnNow().showing).toBe(true);
   jest.setSystemTime(new Date(2027, 1, 1, 0, 1));
-  await pass(DIAL_TURN_MS);
-  expect(turn()).toBeNull();
+  await pass(3000);
+  expect(turnNow()).toBeNull();
+});
+
+test('its 3 seconds start once the dial can be seen', async () => {
+  useGoalsPage.setState({ loaded: true });
+  await render(<Probe ready={false} />);
+  await pass(10_000);
+  expect(turnNow().showing).toBe(false);
+  await screen.rerender(<Probe ready />);
+  expect(turnNow().showing).toBe(true);
+});
+
+test('a swipe to another tab ends the year’s turn, and the icon has its 27 seconds', async () => {
+  useGoalsPage.setState({ loaded: true });
+  await render(<Probe />);
+  await pass(1000);
+  await act(() =>
+    useTabSwipe.setState({
+      slide: { from: 'Log', to: 'Messages', edge: 'right' },
+    }),
+  );
+  expect(turnNow().showing).toBe(false);
+  await pass(26_900);
+  expect(turnNow().showing).toBe(false);
+  await pass(200);
+  expect(turnNow().showing).toBe(true);
+  useTabSwipe.setState({ slide: null });
 });

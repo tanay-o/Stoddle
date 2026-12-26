@@ -522,7 +522,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 ### F19. Back and swipes (1.2)
 
 - [ ] Every page you opened shows the same Back arrow at the top left, goes back with a swipe in from the left edge, and with Android's back. Screen readers' escape does the same.
-- [ ] On a tab's first page, a swipe in from the right edge goes to the next tab and from the left edge to the one before, in the dial's order. At the first and last tab it bounces back.
+- [ ] On a tab's first page, a swipe in from the right edge goes to the next tab and from the left edge to the one before, in the dial's order. At the first and last tab it bounces back. Off on Android until it is tried on a phone (`docs/DEVIATIONS.md`).
 
 ### F20. Shelf shadows (1.2)
 
@@ -543,8 +543,8 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] The page opens from the year on the dial, Me, Shelf's View more and Settings → Reading. By itself it opens once, on the first open of 1.2, then each January. It never opens by itself over Log reading, a walkthrough, another question or the keyboard, nor in the launch that asked about a crash or finished setup.
 - [ ] Goals set or changed in December are for the year ahead, and aren't asked about again that January. A goal the reader already had is filled in.
 - [ ] Setup asks them after Interests. Skipping them all counts as an answer.
-- [ ] From 25 December to 31 January the dial's button shows the year for 27 seconds, then the open tab's icon for 27 seconds, with the colours inverted. A tap on the year opens the goals; holding always opens the tabs. A waiting session and Bloom come first.
-- [ ] Once any goal is set for the year ahead, the year no longer shows on the dial. In the questions, a tap on an answered gem goes back to that question.
+- [ ] From 25 December to 31 January the dial's button shows the year for 3 seconds, then the open tab's icon for 27 seconds, with the colours inverted. A swipe to another tab ends the year's turn. A tap on the year opens the goals; holding always opens the tabs. A waiting session and Bloom come first.
+- [ ] Once the questions are finished for the year ahead, even with all of them skipped, the year no longer shows on the dial. In the questions, a tap on an answered gem goes back to that question.
 - [ ] Me shows a ring for each goal that is set, under the calendar. Shelf's View more lists them with their counts.
 - [ ] Reaching the books or new authors goal by finishing a book is celebrated. There are no notifications, and no words about falling behind.
 - [ ] Goals stay on the phone, and go only into the reader's own Stoddle export. A restore fills only the goals the phone has none for.

@@ -13,6 +13,7 @@ import { usePageScan } from '../../src/stores/pageScan';
 import type { PageScanRequest } from '../../src/stores/pageScan';
 import { useQuotes } from '../../src/stores/quotes';
 import { useWords } from '../../src/stores/words';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -372,4 +373,17 @@ test('a borrowed book’s page can’t be added, and its photo is never held', a
   expect(field()).toBeTruthy();
   expect(screen.queryByText('Add to your copy')).toBeNull();
   expect(mockPhoto.getFileDataAsync).not.toHaveBeenCalled();
+});
+
+test('a swipe in from the left edge leaves the page corners, then the scanner', async () => {
+  await open();
+  await take();
+  await press('Add to your copy');
+  await press('As a photo');
+  await swipeBack('page-photo');
+  expect(screen.queryByText('Page corners')).toBeNull();
+  expect(usePageScan.getState().open).not.toBeNull();
+  await swipeBack('scan-page');
+  await act(async () => jest.advanceTimersByTime(700));
+  expect(usePageScan.getState().open).toBeNull();
 });

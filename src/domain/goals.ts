@@ -167,8 +167,9 @@ export function parseMoreGoals(raw: string | null): Omit<Goals, 'books'> {
   return { authors, days, minutes };
 }
 
-/** How long the dial shows the year, then the open page's icon, and so on. */
-export const DIAL_TURN_MS = 27_000;
+/** How long the dial shows the year, and then the open page's icon, and so on. */
+export const DIAL_YEAR_MS = 3_000;
+export const DIAL_ICON_MS = 27_000;
 
 /** The year as the dial and Me write it: 27 for 2027. */
 export const shortYear = (year: number): string =>

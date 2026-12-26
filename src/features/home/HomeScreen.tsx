@@ -16,6 +16,7 @@ import { Card, Group } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
 import { tabGems } from '../tabGems';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
+import { PAGE_GEMS_SPACE } from '../NavDial';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { SkeletonLine } from '../../ui/Skeleton';
 import {
@@ -334,7 +335,10 @@ export function HomeScreen({ navigation }: Props) {
               <Button title="Create a circle" onPress={create} />
               <Button title="Join a circle" variant="plain" onPress={join} />
             </EmptyState>
-            <OfflineProtocolBadge style={{ paddingBottom: dialPad }} />
+            {/* Nothing scrolls here, so the dial's gems never move off it. */}
+            <OfflineProtocolBadge
+              style={{ paddingBottom: dialPad + PAGE_GEMS_SPACE }}
+            />
           </>
         ) : (
           <PageScroll

@@ -25,7 +25,7 @@ import {
   KeyboardAwareScrollView,
   KeyboardStickyView,
 } from 'react-native-keyboard-controller';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePhotoOutput } from 'react-native-vision-camera';
 import type { CameraPhotoOutput } from 'react-native-vision-camera';
@@ -48,6 +48,7 @@ import { useLibrary } from '../../stores/library';
 import { usePageScan } from '../../stores/pageScan';
 import type { PageScanRequest } from '../../stores/pageScan';
 import { useQuotes } from '../../stores/quotes';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackButton } from '../../ui/BackButton';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
@@ -409,7 +410,8 @@ function ScanPage({ request }: { request: PageScanRequest }) {
   const number = page?.number ?? null;
 
   return (
-    <Animated.View
+    <EdgeBack
+      onBack={() => leave()}
       // Log reading's disc rolls away under it first.
       entering={FadeIn.delay(request.overLog ? duration.standard : 0).duration(
         duration.quick,
@@ -630,7 +632,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
         />
       )}
       {sheet}
-    </Animated.View>
+    </EdgeBack>
   );
 }
 

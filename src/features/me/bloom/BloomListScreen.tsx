@@ -129,10 +129,14 @@ function Ways({ rows }: { rows: BloomRow[] }) {
 export function BloomListScreen({
   navigation,
   route,
-}: NativeStackScreenProps<BloomParams, 'BloomList'>) {
+  over,
+}: NativeStackScreenProps<BloomParams, 'BloomList'> & {
+  /** Opened over a book, where the stack has no swipe back (1.2). */
+  over?: boolean;
+}) {
   const rows = useBloom(state => state.rows);
   return (
-    <BloomPage onBack={() => navigation.goBack()}>
+    <BloomPage over={over} onBack={() => navigation.goBack()}>
       {route.params.list === 'history' ? (
         <History rows={rows} />
       ) : (

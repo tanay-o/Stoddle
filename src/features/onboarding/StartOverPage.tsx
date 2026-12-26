@@ -4,11 +4,12 @@
  * erase. Setup opens after it with the copy ready (`BringBackScreen`).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Text, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
 
 import { useCircles } from '../../stores/circles';
 import { circlesLeftAlone, useStartOver } from '../../stores/startOver';
 import { Button } from '../../ui/Button';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { haptics } from '../../ui/haptics';
 import { HoldToConfirm } from '../../ui/HoldToConfirm';
 import { CheckIcon } from '../../ui/icons';
@@ -83,59 +84,66 @@ export function StartOverPage({ onLeave }: { onLeave: () => void }) {
     id => circles.find(circle => circle.id === id)?.name ?? 'A circle',
   );
   return (
-    <SetupPage
-      title="Start over"
+    <EdgeBack
       onBack={cancel}
-      backDisabled={busy}
-      note={error}
-      action={
-        saved ? (
-          <HoldToConfirm
-            label="Hold to erase this phone"
-            holdMs={HOLD_MS}
-            ticks={8}
-            danger
-            disabled={busy}
-            onConfirm={erase}
-          />
-        ) : (
-          <Button
-            title="Save a copy first"
-            busy={busy}
-            onPress={() => {
-              save();
-            }}
-          />
-        )
-      }
-      skip="Cancel"
-      onSkip={cancel}
+      disabled={busy}
+      style={whole.page}
+      testID="start-over"
     >
-      <View style={styles.box}>
-        <Text style={styles.head}>Comes back</Text>
-        <Text style={styles.text}>
-          Books, sessions, quotes, words, lists, your copies and their photos,
-          goals, Bloom and profiles.
-        </Text>
-      </View>
-      <View style={styles.box}>
-        <Text style={[styles.head, styles.gone]}>Goes for good</Text>
-        <Text style={styles.text}>
-          Circles, friends, messages, meetups, and the link to books on loan.
-        </Text>
-        {names.map((name, i) => (
-          <Text key={alone[i]} style={styles.text}>
-            {name} would have no admin. Make someone else one first.
+      <SetupPage
+        title="Start over"
+        onBack={cancel}
+        backDisabled={busy}
+        note={error}
+        action={
+          saved ? (
+            <HoldToConfirm
+              label="Hold to erase this phone"
+              holdMs={HOLD_MS}
+              ticks={8}
+              danger
+              disabled={busy}
+              onConfirm={erase}
+            />
+          ) : (
+            <Button
+              title="Save a copy first"
+              busy={busy}
+              onPress={() => {
+                save();
+              }}
+            />
+          )
+        }
+        skip="Cancel"
+        onSkip={cancel}
+      >
+        <View style={styles.box}>
+          <Text style={styles.head}>Comes back</Text>
+          <Text style={styles.text}>
+            Books, sessions, quotes, words, lists, your copies and their photos,
+            goals, Bloom and profiles.
           </Text>
-        ))}
-      </View>
-      {saved ? (
-        <View style={styles.saved} accessibilityLiveRegion="polite">
-          <CheckIcon color={colors.buckram} size={sizes.rowIcon} />
-          <Text style={styles.savedText}>Your copy is saved.</Text>
         </View>
-      ) : null}
-    </SetupPage>
+        <View style={styles.box}>
+          <Text style={[styles.head, styles.gone]}>Goes for good</Text>
+          <Text style={styles.text}>
+            Circles, friends, messages, meetups, and the link to books on loan.
+          </Text>
+          {names.map((name, i) => (
+            <Text key={alone[i]} style={styles.text}>
+              {name} would have no admin. Make someone else one first.
+            </Text>
+          ))}
+        </View>
+        {saved ? (
+          <View style={styles.saved} accessibilityLiveRegion="polite">
+            <CheckIcon color={colors.buckram} size={sizes.rowIcon} />
+            <Text style={styles.savedText}>Your copy is saved.</Text>
+          </View>
+        ) : null}
+      </SetupPage>
+    </EdgeBack>
   );
 }
 
@@ -157,3 +165,5 @@ const useStyles = makeStyles((colors, type) => ({
   savedText: { ...type.headline, color: colors.buckram, flexShrink: 1 },
   text: { ...type.body, color: colors.faded },
 }));
+
+const whole = StyleSheet.create({ page: { flex: 1 } });
