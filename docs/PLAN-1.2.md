@@ -442,13 +442,13 @@ Small fixes, clear enough to build without pictures
   - Where: the Published tile in `BookTiles.tsx`. Check it with a very long name, the year after it, and the largest text size, with the tile beside it as tall.
 
 Pictures and a yes first
-- [ ] **Making a page is one walkthrough,** whichever way it starts: Blank page, Photo of a page or Scan the text.
+- [x] **Making a page is one walkthrough,** whichever way it starts: Blank page, Photo of a page or Scan the text. **Built** on `feat/page-walkthrough`, pictures approved 2026-12-27, phone check pending.
   - The order: write, photograph or scan, then draw, then stickers, then the whole page, then where it goes, then Put in the book.
   - **Stickers are a step of their own,** always offered before the page is added, and can be skipped. Today the packages only lie under the page. As the step opens, the page shrinks into a corner at the bottom and the stationery takes the whole screen, as the store does when a package is tapped (user, 2026-12-27). **Add to page** brings the page up out of the corner with the thing on it. Proposed: **Add more** tucks it away again.
   - **While writing, the tick never overlaps the keyboard** (user, 2026-12-27). Today it rides just above it (`KeyboardStickyView` in `PageEditor.tsx`), so check the gap on a phone. Drawing can be skipped too, and going back to an earlier step still works.
   - **"Which page is it?" goes.** Where the page belongs is asked last: **At the front**, **On a page**, which then asks for the number, or **At the back**. The number is the page itself, not the one before it: 58 makes it page 58. It is picked on a small wheel that shows one number above and one below, or typed after a tap on it (user, 2026-12-27). So a first page with no number printed on it, a dedication say, needs none.
   - Where: `domain/pageSteps.ts` (a photo starts at adding things today, and writing goes past drawing), `PageEditor.tsx`, and the question in `InsideCopy.tsx`, asked before the page is made. Scan the text comes through `usePageScan`.
-  - To settle when building: a page always has a number of 1 or more in the database, in what is lent and in exports, so the front and the back need a way to be kept that a phone on 1.1 can still read. A draft must also be kept before its place is known.
+  - Settled: the front is kept as page 0 and the back as page 1,000,000 (`domain/pagePlace.ts`), so nothing changes in the database, in lending or in exports. 1.1 has no pages, so no older phone reads them. A draft waits on the page being read, and shows no number.
 - [x] **The book view is rethought.** **Built** on `feat/book-view`, pictures approved 2026-12-27, phone check pending. The 3D book comes first. The book view is the page a book opens to from Shelf (`BookScreen.tsx`), not Your copy's.
   - **In the middle:** the 3D book, or the current cover if the book has no 3D copy.
   - **On the left:** the other covers you have, stacked like cards. A tap on the stack opens it out to the left, and you scroll to pick one.

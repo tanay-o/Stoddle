@@ -2,12 +2,17 @@
 /** Picking something to stick on a page (1.2, F24). What is drawn is tested in `stationeryScene`. */
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act as rnAct,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { StationeryStore } from '../../src/features/log/StationeryStore';
-import { swipeBack } from '../../test-support/swipeBack';
+import type { StoreHandle } from '../../src/features/log/StationeryStore';
 
 jest.mock('../../src/ui/stationerySkin', () => ({
   makeStationerySkin: () => ({}),
@@ -20,13 +25,13 @@ const metrics = {
   insets: { top: 47, bottom: 34, left: 0, right: 0 },
 };
 const onPick = jest.fn();
-const onClose = jest.fn();
+const store = React.createRef<StoreHandle>();
 beforeEach(async () => {
   jest.clearAllMocks();
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <GestureHandlerRootView>
-        <StationeryStore onPick={onPick} onClose={onClose} />
+        <StationeryStore ref={store} onPick={onPick} />
       </GestureHandlerRootView>
     </SafeAreaProvider>,
   );
@@ -81,23 +86,25 @@ test('the bag is reached without a swipe, and holds strips only', async () => {
   });
 });
 
-test.each([
-  ['Back', () => fireEvent.press(screen.getByLabelText('Back'))],
-  ['a swipe in from the left edge', () => swipeBack('stationery-store')],
-])('%s closes the open package first, then the store', async (_, back) => {
+test('Back closes the open package, then is the page’s', async () => {
   await fireEvent.press(screen.getByText('Open'));
+  let took: boolean | undefined;
+  const back = () =>
+    rnAct(async () => {
+      took = store.current!.back();
+    });
   await back();
-  expect(onClose).not.toHaveBeenCalled();
+  expect(took).toBe(true);
   expect(screen.getByText('Open')).toBeTruthy();
   await back();
-  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(took).toBe(false);
 });
 
-test('it opens at the package that was tapped, still closed', async () => {
+test('it opens at the package that was used last, still closed', async () => {
   await render(
     <SafeAreaProvider initialMetrics={metrics}>
       <GestureHandlerRootView>
-        <StationeryStore first={1} onPick={onPick} onClose={onClose} />
+        <StationeryStore first={1} onPick={onPick} />
       </GestureHandlerRootView>
     </SafeAreaProvider>,
   );

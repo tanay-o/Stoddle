@@ -41,10 +41,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { BOOK, drawOrder, dragPages, leafTurn } from '../../domain/book3d';
 import type { BookPose } from '../../domain/book3d';
-import { pageFits } from '../../domain/bookPages';
 import { bookTabs } from '../../domain/bookTabs';
 import type { OwnPage } from '../../domain/bookPages';
 import type { CopyPage } from '../../domain/copyPages';
+import { firstPlace } from '../../domain/pagePlace';
+import type { PageStep } from '../../domain/pageSteps';
 import {
   BOOK_CLOSES,
   BOOK_OPENS,
@@ -52,6 +53,7 @@ import {
 } from '../../domain/motionValues';
 import { useLibrary } from '../../stores/library';
 import { useBookPages } from '../../stores/bookPages';
+import type { NewPage } from '../../stores/bookPages';
 import { useBookPicks } from '../../stores/bookPicks';
 import { useLoans } from '../../stores/loans';
 import { usePageScan } from '../../stores/pageScan';
@@ -92,8 +94,6 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
-import { parseWholeNumber } from '../../ui/NumberPrompt';
-import { TextPrompt } from '../../ui/TextPrompt';
 import { useConfirm } from '../../ui/useConfirm';
 import { photographPage } from '../scan/openBookPhoto';
 import { OwnPageEditor } from './OwnPageEditor';
@@ -170,11 +170,10 @@ export function InsideCopy({
   const closing = useRef(false);
   const { ask, sheet } = useConfirm();
   const about = useLibrary(state => state.books.find(b => b.id === seed));
-  const [numbering, setNumbering] = useState(false);
-  /** The photo waiting for its page's number; null for a blank page. */
-  const photoPage = useRef<string | null>(null);
   /** The page being edited. The book behind it waits, and is painted again once it is done. */
   const [editing, setEditing] = useState<string | null>(null);
+  /** The step it is opened at; the first when null. */
+  const [step, setStep] = useState<PageStep | null>(null);
   const held = useRef(latest);
   if (editing === null) held.current = latest;
   const pages = held.current;
@@ -210,7 +209,7 @@ export function InsideCopy({
     const near: { i: number; front: Mesh; back: Mesh }[] = [];
     for (let i = first; i <= last; i++) {
       const each = pages[i];
-      const of = `${each.text} ${each.own?.updatedAt}`;
+      const of = `${each.text} ${each.own?.updatedAt} ${each.own?.draft}`;
       let meshes = before.get(each.key);
       if (!meshes || meshes.of !== of) {
         const past = pastOf(each);
@@ -353,6 +352,29 @@ export function InsideCopy({
     wanted.current = `own ${added.id}`;
     setAsked(n => n + 1);
   };
+  function edit(one: OwnPage, opensAt: PageStep | null = null) {
+    setStep(opensAt);
+    setEditing(one.id);
+  }
+  /** Every new page is made the same way (user, 2026-12-27), and asked last where it goes. */
+  function make(added: OwnPage) {
+    show(added);
+    edit(added);
+  }
+  function begin(content: Omit<NewPage, 'page' | 'draft'>) {
+    useBookPages
+      .getState()
+      .add(seed, {
+        ...content,
+        page: firstPlace(readAt, totalPages),
+        draft: true,
+      })
+      .then(make)
+      .catch(error => {
+        console.warn('[bookPages]', error);
+        setNote("That didn't save. Try again.");
+      });
+  }
   function addPage() {
     haptics.choose();
     setNote(null);
@@ -361,28 +383,20 @@ export function InsideCopy({
       message: staysNote,
       top: about ? bookTop(about) : undefined,
       action: {
-        title: 'Scan the text',
-        Icon: TextIcon,
-        detail: "The page's words, to read and mark",
-        onPress: () =>
-          usePageScan.getState().show({
-            bookId: seed,
-            what: 'page',
-            page: readAt,
-            toCopy: show,
-          }),
+        title: 'Blank page',
+        Icon: PencilIcon,
+        detail: 'Write or draw on it',
+        onPress: () => begin({ kind: 'written' }),
       },
       more: [
         {
           title: 'Photo of a page',
           Icon: PhotoIcon,
-          detail: 'For a page with a doodle on it',
+          detail: 'Kept as it looks',
           onPress: () => {
             photographPage()
               .then(photo => {
-                if (!photo) return;
-                photoPage.current = photo;
-                setNumbering(true);
+                if (photo) begin({ kind: 'photo', photo });
               })
               .catch(error => {
                 console.warn('[bookPages]', error);
@@ -391,30 +405,20 @@ export function InsideCopy({
           },
         },
         {
-          title: 'Blank page',
-          Icon: PencilIcon,
-          detail: 'To write and draw on',
-          onPress: () => {
-            photoPage.current = null;
-            setNumbering(true);
-          },
+          title: 'Scan the text',
+          Icon: TextIcon,
+          detail: 'The words, without the photo',
+          onPress: () =>
+            usePageScan.getState().show({
+              bookId: seed,
+              what: 'page',
+              page: readAt,
+              toCopy: make,
+            }),
         },
       ],
       afterClose: true,
     });
-  }
-  function finishPage(draft: OwnPage) {
-    useBookPages
-      .getState()
-      .finish(draft)
-      .then(() => {
-        haptics.logged();
-        AccessibilityInfo.announceForAccessibility('In the book');
-      })
-      .catch(error => {
-        console.warn('[bookPages]', error);
-        setNote("That didn't save. Try again.");
-      });
   }
   function removePage(gone: OwnPage) {
     useBookPages
@@ -658,7 +662,11 @@ export function InsideCopy({
                 compact
                 maxScale={MOST_TEXT}
                 icon={<CheckIcon color={colors.onAccent} size={16} />}
-                onPress={() => finishPage(own)}
+                onPress={() => {
+                  haptics.choose();
+                  // Where it goes is asked first.
+                  edit(own, 'place');
+                }}
               />
             ) : null}
             <Button
@@ -668,7 +676,7 @@ export function InsideCopy({
               maxScale={MOST_TEXT}
               onPress={() => {
                 haptics.choose();
-                setEditing(own.id);
+                edit(own);
               }}
             />
             <Button
@@ -738,46 +746,15 @@ export function InsideCopy({
           onPress={() => turnTo(open + 1)}
         />
       </Animated.View>
-      <TextPrompt
-        visible={numbering}
-        heading="Which page is it?"
-        message="Your page goes there, among the others."
-        label="Page"
-        action="Add"
-        invalid={
-          totalPages > 0
-            ? `The page needs to be from 1 to ${totalPages}.`
-            : 'The page needs to be 1 or more.'
-        }
-        initial={readAt > 0 ? String(readAt) : ''}
-        parse={text => {
-          const value = parseWholeNumber(text);
-          return value !== null && pageFits(value, totalPages) ? value : null;
-        }}
-        keyboardType="number-pad"
-        onCancel={() => setNumbering(false)}
-        onSave={async value => {
-          const added = await useBookPages
-            .getState()
-            .add(
-              seed,
-              photoPage.current
-                ? { page: value, kind: 'photo', photo: photoPage.current }
-                : { page: value, kind: 'written', draft: true },
-            );
-          show(added);
-          setNumbering(false);
-          // A blank page is for writing on; a photo already has what it was taken for.
-          if (!photoPage.current) setEditing(added.id);
-          photoPage.current = null;
-        }}
-      />
       {sheet}
       {edited && (
         <OwnPageEditor
           key={edited.id}
           page={edited}
           totalPages={totalPages}
+          readAt={readAt}
+          parts={parts}
+          startAt={step ?? undefined}
           onDone={() => setEditing(null)}
         />
       )}

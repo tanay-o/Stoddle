@@ -5,6 +5,7 @@
  * out of copyright. `stores/demo.ts` adds it all and takes it off again; `DEMO_GUIDE` tells the reader
  * what there is and where.
  */
+import { FRONT_PAGE } from './pagePlace';
 import { asLetters } from './profile';
 import type { ProfileLook } from './profile';
 import type { TextMark } from './bookPages';
@@ -270,6 +271,15 @@ export function demoPages(): DemoPage[] {
       page: 171,
       kind: 'written',
       text: 'Ask Jonah what he made of the letter.',
+      marks: [],
+      stuck: [],
+      drawing: [],
+    },
+    {
+      // At the front, where no page has a number.
+      page: FRONT_PAGE,
+      kind: 'written',
+      text: 'For whoever reads this next. Start with the letters.',
       marks: [],
       stuck: [],
       drawing: [],
@@ -949,7 +959,7 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'Inside it',
         subtitle:
-          'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note with writing on it, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own: write, draw, then add things from the packages. Page 171 is a draft: put it in the book when it is done.',
+          'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note with writing on it, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own: write, draw, add stickers, then say where it goes. One page is at the front, and one is a draft: put it in the book when it is done.',
       },
       {
         title: 'Your copy',

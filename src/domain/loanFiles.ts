@@ -6,6 +6,7 @@
  * says in its loan signals which it has saved (`have`): the SDK confirms a file before the app has it.
  * Everything read here was sent by another phone, so it is checked.
  */
+import { hasPlace } from './pagePlace';
 import { PAGE_KINDS, LONGEST_TEXT, readMarks, readStuck } from './bookPages';
 import type { OwnPage } from './bookPages';
 import { isCopyCondition } from './bookCopy';
@@ -179,7 +180,7 @@ export function readLentPage(body: string): LentPage | null {
   const known = PAGE_KINDS.find(k => k === kind);
   if (!known || typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id))
     return null;
-  if (!Number.isInteger(page) || Number(page) < 1) return null;
+  if (!hasPlace(page)) return null;
   const picture = typeof photo === 'string' && PHOTO.test(photo) ? photo : null;
   if (known === 'photo' && !picture) return null;
   const text =
@@ -188,7 +189,7 @@ export function readLentPage(body: string): LentPage | null {
       : value.text.slice(0, LONGEST_TEXT);
   return {
     id,
-    page: Number(page),
+    page,
     kind: known,
     text,
     marks: readMarks(value.marks, text),

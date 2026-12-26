@@ -60,7 +60,7 @@ test('a page from another phone keeps only what this one can draw', () => {
   });
   expect(readLentPage(JSON.stringify(page))!.text).toHaveLength(8000);
   for (const bad of [
-    { ...page, page: 0 },
+    { ...page, page: -1 },
     { ...page, kind: 'film' },
     { ...page, id: '../a' },
     { ...page, kind: 'photo', photo: 'https://example.com/a.jpg' },

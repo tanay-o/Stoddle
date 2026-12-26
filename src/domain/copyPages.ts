@@ -10,6 +10,7 @@ import type { OwnPage } from './bookPages';
 import { pickKey } from './bookPicks';
 import type { BookPick, Pickable } from './bookPicks';
 import type { LentCopy } from './loanFiles';
+import { placeName } from './pagePlace';
 import { leftKey } from './loans';
 import type { LoanExtras } from './loans';
 
@@ -196,7 +197,7 @@ export const ownPage = (own: OwnPage): CopyPage => ({
     ? 'A page you scanned'
     : 'Your page',
   ...(own.leftBy ? { locked: true } : {}),
-  sub: own.draft ? `Page ${own.page}. Only on this phone` : `Page ${own.page}`,
+  sub: own.draft ? 'Only on this phone' : placeName(own.page),
   heading: null,
   text: own.text,
   word: null,

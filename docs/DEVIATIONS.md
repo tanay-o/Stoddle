@@ -1037,3 +1037,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **An opened cover never goes on a 3D book.** 3D is only for copies the reader owns and photographed, which can be lent.
 - **The 3D copy is never merged with the other covers.** It is always a 3D book, by itself, left of the cover the book wears, with the others further left. A copy whose cover was never kept among them shows too.
 - **After a save that earned a cover,** the book's page opens with the plus in view, as before, but no longer turned to a card.
+
+### Making a page is one walk (user's decisions 2026-12-27)
+
+- **Every new page goes through the same steps,** also a photo and a scanned text, which were added straight away before. All three are drafts until the last step.
+- **"Which page is it?" is gone.** Where a page goes is asked last, and can be the front or the back, for a page with no number. "On a page" is that exact page, not the one after it.
+- **The front is kept as page 0 and the back as page 1,000,000.** Everything that sorts by page is then right, and the database, lending and exports need nothing new. No released version has pages of your own.
+- **Stationery fills the screen as a step,** in place of the packages in a list under the page (`PackageShelf.tsx`, removed).
+- **The pencil on the Write and Add steps is gone:** Draw is always a step, and Back goes to it.
+- **Scan the text, from inside the copy, no longer asks text or photo:** Photo of a page is beside it in the menu. **Add to your copy** in the scanner elsewhere still asks, and still needs a number.
+- **A quote or word kept from a draft has no page,** since its place is only a guess, unless the page was scanned with its number.

@@ -335,8 +335,7 @@ test('the scanned text goes into your copy as a page, once, and scanning goes on
 });
 
 test('as a photo: its corners are checked first, and only the flat page is kept', async () => {
-  const toCopy = jest.fn();
-  await open({ toCopy });
+  await open();
   await take();
   await press('Add to your copy');
   await press('As a photo');
@@ -349,10 +348,29 @@ test('as a photo: its corners are checked first, and only the flat page is kept'
     kind: 'photo',
     photo: 'data:image/jpeg;base64,FLAT',
   });
-  // Opened from the copy, it closes and says which page it was.
-  expect(usePageScan.getState().open).toBeNull();
-  expect(toCopy).toHaveBeenCalledWith(expect.objectContaining({ id: 'new' }));
 });
+
+test.each([
+  ['with its number read', null, 57],
+  ['without one, at the front until the reader says', NO_NUMBER, 0],
+])(
+  'from the copy, the words are a draft to finish there, %s',
+  async (_, seen, at) => {
+    if (seen) found(seen);
+    const toCopy = jest.fn();
+    await open({ toCopy });
+    await take();
+    await press('Add to your copy');
+    await act(async () => jest.advanceTimersByTime(700));
+    expect(addPage).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ page: at, kind: 'printed', draft: true }),
+    );
+    // It closes and says which page it was.
+    expect(usePageScan.getState().open).toBeNull();
+    expect(toCopy).toHaveBeenCalledWith(expect.objectContaining({ id: 'new' }));
+  },
+);
 
 test('a page without its number asks for it before it goes into the copy', async () => {
   found(NO_NUMBER);

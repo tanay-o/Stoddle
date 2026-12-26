@@ -16,10 +16,13 @@ import {
 export function RoundButton({
   sign,
   label,
+  small = false,
   onPress,
 }: {
   sign: 'pencil' | 'tick';
   label: string;
+  /** Beside other things, such as the page over the keyboard. */
+  small?: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
@@ -37,12 +40,13 @@ export function RoundButton({
       style={({ pressed }) => [
         styles.round,
         tick && styles.tick,
+        small && styles.small,
         pressed && (tick ? styles.tickPressed : styles.pressed),
       ]}
     >
       <Sign
         color={tick ? colors.onAccent : colors.buckram}
-        size={tick ? 28 : sizes.rowIcon}
+        size={tick && !small ? 28 : sizes.rowIcon}
       />
     </Pressable>
   );
@@ -64,5 +68,6 @@ const useStyles = makeStyles(colors => ({
     height: sizes.iconButton,
     backgroundColor: colors.buckram,
   },
+  small: { width: sizes.minTap, height: sizes.minTap },
   tickPressed: { backgroundColor: colors.buckramPressed },
 }));

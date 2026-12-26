@@ -22,6 +22,7 @@ import {
 } from '../data/loanFiles';
 import type { LoanFileNote } from '../data/loanFiles';
 import { getLoan, loansWithPeer } from '../data/loans';
+import { placeName } from '../domain/pagePlace';
 import type { OwnPage } from '../domain/bookPages';
 import {
   MOST_FILES,
@@ -124,7 +125,7 @@ const PLACE: Record<LoanFileKind, number> = {
 };
 
 const pageLabel = ({ page, kind }: Pick<LentPage, 'page' | 'kind'>) =>
-  kind === 'photo' ? `Page ${page}, a photo` : `Page ${page}`;
+  kind === 'photo' ? `${placeName(page)}, a photo` : placeName(page);
 
 const JPEG = /^data:image\/(jpeg|png);base64,/;
 const EARLIER = 'What earlier readers left';

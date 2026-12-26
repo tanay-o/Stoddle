@@ -161,6 +161,7 @@ test('the first book has reading, a page moved back, quotes, words and a story t
     ...DEMO_COPY,
   });
   expect((await pagesOfBook(db, id)).map(p => [p.page, p.kind])).toEqual([
+    [0, 'written'],
     [5, 'printed'],
     [8, 'photo'],
     [58, 'written'],
@@ -184,6 +185,7 @@ test('without its pictures the rest of the demo is still added', async () => {
   expect(library().books).toHaveLength(6);
   expect((await getCopy(db, pride().id))?.spine).toBeNull();
   expect((await pagesOfBook(db, pride().id)).map(p => p.kind)).toEqual([
+    'written',
     'printed',
     'written',
     'written',

@@ -37,6 +37,7 @@ import {
   pagesOf,
   readable,
 } from '../../domain/pageText';
+import { FRONT_PAGE } from '../../domain/pagePlace';
 import { LONGEST_TEXT } from '../../domain/bookPages';
 import { paragraphsOf } from '../../domain/paragraphs';
 import { SAMPLE_PAGE } from '../../domain/samplePage';
@@ -338,11 +339,14 @@ function ScanPage({ request }: { request: PageScanRequest }) {
 
   /** Puts the page in the copy. From inside the copy the scanner then closes on it. */
   async function addToCopy(content: Omit<NewPage, 'page'>) {
-    const number = page?.number ?? null;
+    // Made in the copy, it is a draft until the reader says where it goes, the last thing asked.
+    const number = page?.number ?? (request.toCopy ? FRONT_PAGE : null);
     if (number === null) throw new Error('A page needs its number');
-    const made = await useBookPages
-      .getState()
-      .add(request.bookId, { ...content, page: number });
+    const made = await useBookPages.getState().add(request.bookId, {
+      ...content,
+      page: number,
+      ...(request.toCopy ? { draft: true } : {}),
+    });
     haptics.logged();
     setShot(null);
     setAdded(true);
@@ -354,7 +358,7 @@ function ScanPage({ request }: { request: PageScanRequest }) {
   function askHow() {
     const number = page?.number ?? null;
     Keyboard.dismiss();
-    if (number === null) {
+    if (number === null && !request.toCopy) {
       setError('Set the page number first.');
       return;
     }
@@ -373,6 +377,8 @@ function ScanPage({ request }: { request: PageScanRequest }) {
         );
       },
     };
+    // The words were asked for there; Photo of a page is beside it.
+    if (request.toCopy) return asText.onPress();
     const photo = taken.current;
     const asPhoto = photo && {
       title: 'As a photo',

@@ -29,7 +29,10 @@ export interface TextMark {
 export interface OwnPage {
   id: string;
   bookId: string;
-  /** The book's page it belongs to. Every page has one (user's decision, 2026-12-23). */
+  /**
+   * The book's page it belongs to, or its front or back (`pagePlace`). Every page has a place (user's
+   * decisions, 2026-12-23 and 27); a draft's is only where it would go, until the reader says.
+   */
   page: number;
   kind: PageKind;
   /** Empty on a photo. */

@@ -3,14 +3,20 @@
  * Things to stick on a page (1.2, F24; the user's design, 2026-12-25). They come in two packages: a
  * snap pouch of sticky notes and page tabs, and a see-through bag of paper strips. A package turns
  * with a finger and opens with a tap; its colours come out over it, and the one in front is given
- * back. Whoever opened the store puts it on the page and keeps it.
+ * back. It fills the screen under the page's bar (1.2), and leaves room for the page tucked away in the
+ * corner beside its button. Whoever opened the store puts what is picked on the page and keeps it.
  *
  * Nothing is drawn while nothing moves. With Reduce Motion a package is open or closed at once.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   AccessibilityInfo,
-  BackHandler,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,8 +69,7 @@ import type {
   Stationery,
   StationeryKind,
 } from '../../domain/stationery';
-import { EdgeSwipeView, edgeRefs, useEdgeSwipe } from '../../ui/EdgeSwipe';
-import { BackBar } from '../../ui/BackButton';
+import { edgeRefs, useWaitForEdges } from '../../ui/EdgeSwipe';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
 import { ease, motionTiming } from '../../ui/motion';
@@ -101,15 +106,25 @@ const itemOf = (
   return kind === 'note' ? { kind, colour, shape } : { kind, colour };
 };
 
+export interface StoreHandle {
+  /** Closes the open package. False when none is open: Back is the page's. */
+  back(): boolean;
+}
+
 export function StationeryStore({
+  ref,
   first = 0,
+  top = 0,
+  beside = 0,
   onPick,
-  onClose,
 }: {
+  ref?: React.Ref<StoreHandle>;
   /** The package in front as it opens. */
   first?: number;
+  /** The room of the bar over it, and of the page beside its button. */
+  top?: number;
+  beside?: number;
   onPick: (item: Stationery) => void;
-  onClose: () => void;
 }) {
   const styles = useStyles();
   const colors = useColors();
@@ -202,21 +217,14 @@ export function StationeryStore({
     stage.value = withTiming(1, opens);
     AccessibilityInfo.announceForAccessibility(`${shown.name} opened`);
   }
-  function back() {
-    if (!open) return onClose();
+  function back(): boolean {
+    if (!open) return false;
     haptics.cancel();
     setOpen(false);
     stage.value = withTiming(0, opens);
+    return true;
   }
-  const backNow = useRef(back);
-  backNow.current = back;
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      backNow.current();
-      return true;
-    });
-    return () => sub.remove();
-  }, []);
+  useImperativeHandle(ref, () => ({ back }));
 
   function letGo(at: number) {
     if (open) bringColour(at);
@@ -240,14 +248,9 @@ export function StationeryStore({
 
   const last = (open ? STATIONERY_COLOURS : STATIONERY_PACKAGES).length - 1;
   const step = (open ? STEP.pieces : STEP.packages) * scale;
-  const edge = useEdgeSwipe({
-    left: true,
-    onSwipe: back,
-    after: 'return',
-    testID: 'stationery-store',
-  });
+  const edges = useWaitForEdges();
   const pan = Gesture.Pan()
-    .requireExternalGestureToFail(...edgeRefs(edge.gestures))
+    .requireExternalGestureToFail(...edgeRefs(edges))
     .activeOffsetX([-DRAG_FROM, DRAG_FROM])
     .maxPointers(1)
     .onStart(() => {
@@ -284,14 +287,10 @@ export function StationeryStore({
   }
 
   return (
-    <EdgeSwipeView
-      style={[StyleSheet.absoluteFill, styles.page]}
-      edge={edge}
-      accessibilityViewIsModal
-      onAccessibilityEscape={back}
+    <View
+      style={[StyleSheet.absoluteFill, { paddingTop: top }]}
       testID="stationery-store"
     >
-      <BackBar top={insets.top} onPress={back} />
       <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
         <View
           style={styles.stage}
@@ -395,19 +394,20 @@ export function StationeryStore({
             />
           </>
         )}
-        <Button
-          title={open ? 'Add to page' : 'Open'}
-          onPress={() =>
-            open ? onPick(itemOf(kind, colour, shape)) : openPackage()
-          }
-        />
+        <View style={{ marginLeft: beside }}>
+          <Button
+            title={open ? 'Add to page' : 'Open'}
+            onPress={() =>
+              open ? onPick(itemOf(kind, colour, shape)) : openPackage()
+            }
+          />
+        </View>
       </View>
-    </EdgeSwipeView>
+    </View>
   );
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  page: { zIndex: 4, backgroundColor: colors.paper },
   stage: { flex: 1 },
   foot: {
     justifyContent: 'flex-end',

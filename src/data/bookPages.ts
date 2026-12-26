@@ -11,6 +11,7 @@ import {
 } from '../domain/bookPages';
 import type { OwnPage } from '../domain/bookPages';
 import { readDrawing } from '../domain/drawing';
+import { hasPlace } from '../domain/pagePlace';
 import { unwritten } from '../domain/stuck';
 import { clearPick } from './library';
 import type { Db, Row } from './schema';
@@ -88,7 +89,7 @@ export async function stuckByBook(
   );
   rows.push(
     ...added,
-    ...lent.filter(row => row.id != null && Number(row.page) >= 1),
+    ...lent.filter(row => row.id != null && hasPlace(row.page)),
   );
   const books: Record<string, { worn: boolean; pages: PageStuck[] }> = {};
   for (const row of rows) {
@@ -160,6 +161,19 @@ export async function changePage(
       now,
       id,
     ],
+  );
+}
+
+/** Where the page goes in the book (1.2). */
+export async function movePage(
+  db: Db,
+  id: string,
+  page: number,
+  now: number,
+): Promise<void> {
+  await db.execute(
+    'UPDATE book_pages SET page = ?, updated_at = ? WHERE id = ?',
+    [page, now, id],
   );
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** The bar over a page or a note being made (1.2, F24): Back, its name, Undo and Redo. */
+/** The bar over a page or a note being made (1.2, F24): Back, its name, then Undo and Redo, or a word. */
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -18,11 +18,14 @@ export function MakingBar({
   title,
   onBack,
   undoes,
+  word = null,
 }: {
   title: string;
   onBack: () => void;
   /** Null where there is nothing to undo; the title stays in the middle. */
   undoes: Undoes | null;
+  /** In their place: Skip, or Done. */
+  word?: { title: string; onPress: () => void } | null;
 }) {
   const styles = useStyles();
   return (
@@ -34,11 +37,25 @@ export function MakingBar({
         style={styles.title}
         accessibilityRole="header"
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
         maxFontSizeMultiplier={1.4}
       >
         {title}
       </Text>
       <View style={[styles.side, styles.right]}>
+        {word && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={word.onPress}
+            hitSlop={{ left: spacing.md }}
+            style={styles.wordIn}
+          >
+            <Text style={styles.word} maxFontSizeMultiplier={1.4}>
+              {word.title}
+            </Text>
+          </Pressable>
+        )}
         {undoes && (
           <>
             <Step
@@ -108,5 +125,7 @@ const useStyles = makeStyles((colors, type) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  wordIn: { minHeight: sizes.minTap, justifyContent: 'center' },
+  word: { ...type.headline, color: colors.buckram },
   off: { opacity: 0.3 },
 }));

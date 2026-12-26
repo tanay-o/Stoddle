@@ -23,6 +23,7 @@ import type {
 } from '@shopify/react-native-skia';
 import { Platform } from 'react-native';
 
+import { printedOn } from '../domain/pagePlace';
 import { inQuotes } from '../domain/quotes';
 import { LEAF, seeded, wornOutline } from '../domain/book3d';
 import { photoPlace } from '../domain/bookPages';
@@ -356,9 +357,10 @@ export function paintPage(page: CopyPage, seed: string): SkImage {
         canvas.translate(0, past);
         canvas.save();
         paper(canvas, `${seed} ${page.key}`);
-        if (own.kind !== 'photo' && page.kind !== 'pick')
+        const number = printedOn(own);
+        if (number !== null && own.kind !== 'photo' && page.kind !== 'pick')
           laid(
-            String(own.page),
+            String(number),
             { colour: bookPaper.smallInk, size: 13, centred: true },
             LEAF.width,
           ).paint(canvas, 0, LEAF.height - 28);

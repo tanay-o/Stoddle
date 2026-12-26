@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Canvas, Image } from '@shopify/react-native-skia';
 
+import { placeName } from '../../domain/pagePlace';
 import { LEAF } from '../../domain/book3d';
 import type { OwnPage } from '../../domain/bookPages';
 import { ownPage } from '../../domain/copyPages';
@@ -103,8 +104,8 @@ export function PickPages({
           const on = chosen.includes(page.id);
           const name =
             page.kind === 'photo'
-              ? `Page ${page.page}, a photo`
-              : `Page ${page.page}`;
+              ? `${placeName(page.page)}, a photo`
+              : placeName(page.page);
           return (
             <Pressable
               accessibilityRole="checkbox"
