@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Picture, from Me: the emoji and colour your circles see, or your initials. Every choice saves at
+ * Picture, from Me: the emoji or letters your circles see, and their colour. Every choice saves at
  * once through `changeMyProfile`.
  */
 import React, { useState } from 'react';
@@ -29,7 +29,7 @@ import type { MeParams } from './MeNavigator';
 
 type Props = NativeStackScreenProps<MeParams, 'Picture'>;
 
-export const PICTURE_FOOTER = 'Your circles see your emoji, or your initials.';
+export const PICTURE_FOOTER = 'Your circles see your emoji or letters.';
 
 /** A symbol or colour choice: a tap target, the disc inside its ring. */
 const TILE = sizes.minTap;

@@ -2,6 +2,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { OWN_WRONG } from '../../src/features/EmojiPicker';
 import { PictureScreen } from '../../src/features/me/PictureScreen';
 import { changeMyProfile } from '../../src/stores/circles';
 import { kvGet } from '../../src/data/kv';
@@ -51,7 +52,7 @@ async function renderPicture() {
 test('the screen says who sees what', async () => {
   await renderPicture();
   expect(
-    screen.getByText('Your circles see your emoji, or your initials.'),
+    screen.getByText('Your circles see your emoji or letters.'),
   ).toBeTruthy();
   expect(screen.queryByText(/photo/i)).toBeNull();
 });
@@ -118,10 +119,13 @@ test('a failure shows in the section that was tapped, not off screen', async () 
 describe('your own emoji (1.1)', () => {
   const type = async (text: string) => {
     await act(() =>
-      fireEvent.press(screen.getByLabelText('Add your own emoji')),
+      fireEvent.press(screen.getByLabelText('Add your own emoji or letters')),
     );
     await act(() =>
-      fireEvent.changeText(screen.getByLabelText('Your own emoji'), text),
+      fireEvent.changeText(
+        screen.getByLabelText('Your own emoji or letters'),
+        text,
+      ),
     );
     await act(async () => fireEvent.press(screen.getByText('Add')));
   };
@@ -132,7 +136,7 @@ describe('your own emoji (1.1)', () => {
     expect(save).toHaveBeenLastCalledWith({
       look: { symbol: '🌻', colour: null },
     });
-    expect(screen.queryByLabelText('Your own emoji')).toBeNull();
+    expect(screen.queryByLabelText('Your own emoji or letters')).toBeNull();
     expect(screen.getByRole('radio', { name: '🌻' })).toBeTruthy();
     expect(await kvGet(db, 'profile_own_emoji')).toBe('["🌻"]');
   });
@@ -147,11 +151,18 @@ describe('your own emoji (1.1)', () => {
 
   test('anything else is refused, in words', async () => {
     await renderPicture();
-    await type('hi');
-    expect(
-      screen.getByText("That isn't a single emoji. Try another."),
-    ).toBeTruthy();
+    await type('hello');
+    expect(screen.getByText(OWN_WRONG)).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  test('up to three letters are taken too, even an emoji’s name (1.2)', async () => {
+    await renderPicture();
+    await type('cat');
+    expect(save).toHaveBeenLastCalledWith({
+      look: { symbol: 'letters:cat', colour: null },
+    });
+    expect(screen.getByRole('radio', { name: 'cat' })).toBeTruthy();
   });
 
   test('one of the ten, typed, is that one', async () => {

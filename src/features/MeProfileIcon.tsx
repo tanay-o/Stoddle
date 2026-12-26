@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Me on the nav dial (0.11.1, at the user's request): the profile you're on, as its emoji on its
- * colour (or its initials), ringed in the dial's own colour for the slot, so each
+ * colour (or its letters), ringed in the dial's own colour for the slot, so each
  * profile feels like its own. Before profiles load it is the plain Me icon.
  */
 import React from 'react';
 import { Text, View } from 'react-native';
 
+import { lettersOf } from '../domain/profile';
 import { useProfiles } from '../stores/profiles';
+import { letterScale } from '../ui/Avatar';
 import { EmojiFace } from '../ui/EmojiFace';
 import { initials } from '../ui/format';
 import { MeTabIcon } from '../ui/TabIcons';
@@ -22,6 +24,8 @@ export function MeProfileIcon(props: TabIconProps) {
   const styles = useStyles();
   const profile = useProfiles(state => (state.loaded ? state.active() : null));
   if (!profile) return <MeTabIcon {...props} />;
+  const letters = lettersOf(profile.symbol);
+  const shown = letters ?? initials(profile.name);
   const size = props.size * DISC_SCALE;
   const round = {
     width: size,
@@ -38,14 +42,14 @@ export function MeProfileIcon(props: TabIconProps) {
       importantForAccessibility="no-hide-descendants"
       style={[styles.disc, round]}
     >
-      {profile.symbol ? (
+      {profile.symbol && letters === null ? (
         <EmojiFace symbol={profile.symbol} size={size * 0.55} />
       ) : (
         <Text
-          style={[styles.initials, { fontSize: size * 0.38 }]}
+          style={[styles.initials, { fontSize: size * letterScale(shown) }]}
           allowFontScaling={false}
         >
-          {initials(profile.name)}
+          {shown}
         </Text>
       )}
     </View>

@@ -3,6 +3,7 @@ import React from 'react';
 import { Text, View } from 'react-native';
 
 import { bindingForSeed } from '../domain/bindings';
+import { lettersOf } from '../domain/profile';
 import type { ProfileLook } from '../domain/profile';
 import { EmojiFace } from './EmojiFace';
 import { initials } from './format';
@@ -11,9 +12,13 @@ import { bindings, makeStyles, pictureColours, radius, sizes } from './theme';
 /** How big an emoji is beside the circle it sits in. */
 const EMOJI_SCALE = 0.5;
 
+/** How big letters are beside their circle: three need more room than two. */
+export const letterScale = (letters: string): number =>
+  Array.from(letters).length > 2 ? 0.32 : 0.39;
+
 /**
- * Someone's picture, the same on every phone: their emoji on their colour, or else their
- * initials on it. The colour is theirs when they chose one, else hashed from the seed.
+ * Someone's picture, the same on every phone: their emoji or own letters on their colour, or else
+ * their initials on it. The colour is theirs when they chose one, else hashed from the seed.
  */
 export function Avatar({
   name,
@@ -30,6 +35,8 @@ export function Avatar({
   shape?: 'round' | 'rounded';
 }) {
   const styles = useStyles();
+  const letters = lettersOf(look?.symbol);
+  const shown = letters ?? initials(name);
   const colour = look?.colour ?? bindingForSeed(seed);
   // A circle's picture is its cloth, in the cloth's own colour.
   const cloth = shape === 'rounded';
@@ -48,7 +55,7 @@ export function Avatar({
       importantForAccessibility="no-hide-descendants"
       style={[styles.circle, round]}
     >
-      {look?.symbol ? (
+      {look?.symbol && letters === null ? (
         <View testID={`avatar-symbol-${look.symbol}`}>
           <EmojiFace symbol={look.symbol} size={size * EMOJI_SCALE} />
         </View>
@@ -59,10 +66,10 @@ export function Avatar({
           style={[
             styles.text,
             cloth && styles.onCloth,
-            { fontSize: size * 0.39 },
+            { fontSize: size * letterScale(shown) },
           ]}
         >
-          {initials(name)}
+          {shown}
         </Text>
       )}
     </View>

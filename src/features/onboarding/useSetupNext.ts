@@ -12,7 +12,7 @@ import { useLibrary } from '../../stores/library';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import type { OnboardingParams } from './OnboardingNavigator';
 
-const ROUTES: Record<SetupPage, keyof OnboardingParams> = {
+const ROUTES = {
   name: 'Name',
   look: 'Look',
   genres: 'Genres',
@@ -22,7 +22,7 @@ const ROUTES: Record<SetupPage, keyof OnboardingParams> = {
   book: 'FirstBook',
   picks: 'Picks',
   closing: 'Closing',
-};
+} as const satisfies Record<SetupPage, keyof OnboardingParams>;
 
 /** `from` is the page being left; null starts at the first. */
 export function useSetupNext(from: SetupPage | null): () => void {

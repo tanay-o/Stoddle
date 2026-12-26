@@ -56,7 +56,7 @@ const isRegional = (c: number | undefined) => between(c, 0x1f1e6, 0x1f1ff);
 const isSkinTone = (c: number | undefined) => between(c, 0x1f3fb, 0x1f3ff);
 const isTag = (c: number | undefined) => between(c, 0xe0020, 0xe007e);
 
-function isPictograph(c: number | undefined): boolean {
+export function isPictograph(c: number | undefined): boolean {
   for (let i = 0; i < PICTOGRAPHS.length; i += 2)
     if (between(c, PICTOGRAPHS[i]!, PICTOGRAPHS[i + 1]!)) return true;
   return false;

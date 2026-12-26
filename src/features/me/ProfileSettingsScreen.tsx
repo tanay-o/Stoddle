@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import type { PictureKind } from '../../domain/profile';
+import { lettersOf } from '../../domain/profile';
+import type { PictureKind, ProfileSymbol } from '../../domain/profile';
 import { useBloom } from '../../stores/bloom';
 import { useIdentity } from '../../stores/identity';
 import { useProfiles } from '../../stores/profiles';
@@ -13,10 +14,15 @@ import { MyCodeSheet } from './MyCodeSheet';
 import { SettingsPage } from './SettingsPage';
 
 /** What the Picture row says. */
-const PICTURE_LABELS: Record<PictureKind, string> = {
-  initials: 'Initials',
-  symbol: 'Emoji',
-};
+const pictureLabel = (
+  picture: PictureKind,
+  symbol: ProfileSymbol | null,
+): string =>
+  picture === 'initials'
+    ? 'Initials'
+    : lettersOf(symbol) === null
+    ? 'Emoji'
+    : 'Letters';
 
 export function ProfileSettingsScreen({
   navigation,
@@ -24,6 +30,7 @@ export function ProfileSettingsScreen({
   const name = useIdentity(state => state.name);
   const about = useIdentity(state => state.about);
   const picture = useIdentity(state => state.picture);
+  const symbol = useIdentity(state => state.symbol);
   const bloom = useBloom(state => state.balance);
   const profileCount = useProfiles(state => state.profiles.length);
   const [showCode, setShowCode] = useState(false);
@@ -34,7 +41,7 @@ export function ProfileSettingsScreen({
       <Group>
         <Row
           title="Picture"
-          value={PICTURE_LABELS[picture]}
+          value={pictureLabel(picture, symbol)}
           chevron
           onPress={() => navigation.navigate('Picture')}
         />
