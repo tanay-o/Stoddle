@@ -62,7 +62,8 @@ export function WaitingRing({
         ) : (
           kinds.map((kind, i) => (
             <Circle
-              key={kind}
+              // Made anew when the parts change: the drawing keeps an old gap otherwise.
+              key={`${kind}-${kinds.length}`}
               cx={middle}
               cy={middle}
               r={r}

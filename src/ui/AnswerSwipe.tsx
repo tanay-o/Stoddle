@@ -6,10 +6,13 @@
  */
 import React, { useRef } from 'react';
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { useAnimatedReaction } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedStyle,
+} from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -77,17 +80,21 @@ function Behind({
       if (past && before === false) scheduleOnRN(haptics.swipe);
     },
   );
+  // Both sides are as wide as the card and lie over each other: only the one swiped to shows.
+  const shown = useAnimatedStyle(() => ({
+    opacity: (yes ? x.value : -x.value) > 0 ? 1 : 0,
+  }));
   return (
-    <View
+    <Animated.View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.behind, yes ? styles.yes : styles.no]}
+      style={[styles.behind, yes ? styles.yes : styles.no, shown]}
     >
       <Mark color={ink} size={sizes.rowIcon} />
       <Text style={[styles.label, { color: ink }]} maxFontSizeMultiplier={1.3}>
         {label}
       </Text>
-    </View>
+    </Animated.View>
   );
 }
 
