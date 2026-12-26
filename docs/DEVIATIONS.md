@@ -965,3 +965,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Joining two copies of a book** keeps the cover of the edition with an ISBN when the other has none or is a Stoddle pick. The other cover is kept to switch to. A cover the reader photographed is never replaced.
 - **Things that repeat by themselves have a limit.** A lending file the other phone never confirms goes five times, then waits until the two meet again ten minutes or more later; it went every two minutes for as long as they were near. Sync that keeps stopping starts again at once only the first time, then after 5, 15, 30 and 60 seconds; it used to start again at every check, ten seconds apart. Missing covers keep trying every ten minutes at most while the app is open, as decided on 2026-12-16.
 - **Setup's Internet choices keep their own words.** The approved picture's differ, but what is built says more exactly what each choice sends.
+
+### Edge swipes (user-approved design 2026-12-26)
+
+- **Changing tabs is off on Android** (`TAB_SWIPE_ON` in `domain/edgeSwipe.ts`, user's decision). With gesture navigation Android may keep both edges for its own Back. It is switched on once a phone shows that a swipe from each edge reaches the app. Android's own Back is unchanged.
+- **The full-size cover closes with the swipe too** (user's decision), and still has no arrow.
+- **Where the edge does nothing:** the cover pull while its card opens, the importing page, the ending, and setup's pages while a restore is under way. Setup's native swipe used to work during a restore, though its arrow was off.
+- **Goals in setup** has its own swipe instead of the stack's, so it goes back a question at a time, as its arrow does.
+- **Jest runs without gesture-handler's root view check,** because pages are tested on their own, without `App`'s `GestureHandlerRootView`.

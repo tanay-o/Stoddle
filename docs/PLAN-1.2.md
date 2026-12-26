@@ -109,7 +109,7 @@ Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 - **Tests:** each page in the table renders the arrow, and it goes back.
 
 ### 2. Edge swipes (F19)
-**Where it stands (2026-12-26):** the design is approved. Only the rules are built (`src/domain/edgeSwipe.ts`, tested, on `feat/edge-swipes`, no PR). Put off to a later session by the user. Whether it goes into 1.2 is the user's choice.
+**Where it stands (2026-12-26):** built on `feat/edge-swipes`, on top of `fix/phone-notes-1.2`, no PR. It has run only in tests, never on a phone. Changing tabs is off on Android until the trial below. The full-size cover closes with the swipe too (user's decision). Whether it goes into 1.2 is the user's choice.
 
 **The approved design**
 - **Edges:** 24 points wide on each side. Between them every swipe is the page's own.
@@ -120,8 +120,8 @@ Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 - **Going back:** the left edge does what the page's Back does.
 - **Reduce Motion:** nothing follows the thumb, and the tab changes with a quick fade.
 
-**Build it in this order, each with its tests first**
-1. **Android trial, before anything else.** With gesture navigation on, Android may take both edges for its own Back. Does a swipe from the right edge on a tab's first page reach the app, and one from the left? If not, stop and take the options to the user.
+**How it was built, each with its tests first**
+1. **Android trial: still to do** (the user chose to build first and check Android later). With gesture navigation on, Android may take both edges for its own Back. Does a swipe from the right edge on a tab's first page reach the app, and one from the left? If not, stop and take the options to the user.
 2. **Share the dial's tab change.** `go` in `NavDial.tsx` sends `tabPress`, lets an open Log reading page close first (`useLogPage`'s `leave`), then navigates. Pull it out so the swipe uses the same code.
 3. **The gesture,** one file in `src/ui/`, drawn once in `renderDial` in `MainTabs.tsx`. The order is `gems`, so a reader's own order and hidden tabs are followed. It is off while the dial is hidden or its fan is open, while an overlay is up, and on any page that isn't its tab's first (`TAB_ROOTS`; a tab nothing has navigated in has no stack state, see `openScreen` in `NavDial.tsx`).
 4. **The slide.** The tab navigator runs each scene from -1 to 1 by the **navigator's** order (Log, Circles, Messages, Events, Me), not the dial's. A slide taken straight from that comes from the wrong side for some tabs, so the side must come from the swipe. A tab opened for the first time mounts as it slides in: check it doesn't stutter.

@@ -18,6 +18,7 @@ Screens, by area. Each area has a navigator (a native stack) and its own README.
 | `walkthrough/` | The walkthroughs' dimmed overlay, the targets screens mark, and the visit and milestone hooks (spec F10) |
 
 Top-level files: `MainTabs.tsx` and `NavDial.tsx` (the nav dial in place of a tab bar, with `DialReadout.tsx` naming what the thumb is on; it steps aside for Log reading's disc and shows ⏸ while a session waits),
+`goToTab.ts` (the one way to change tabs), `TabEdges.tsx` (a tab's page following a swipe from the edge), `tabSwipe.ts` and `useSlide.ts` (the slide, from the swiped side), `DialSwipeFace.tsx` (the dial's two colours on that swipe),
 `tabBadges.ts` and `useTabBadges.ts` (the dial's numbers and dots: each notification counts once, on the tab where it opens, and moves to the gem that holds it), `dialPageGems.tsx` (a screen's own gems round the dial),
 `lookupConsent.ts` (asking before an Open Library lookup), `navigationRef.ts` (`goTo` across tabs, and `nested`: every jump into a tab uses one of them, or
 the tab's first page is left out and there is no way back),

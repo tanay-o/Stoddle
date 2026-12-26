@@ -16,6 +16,8 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 
 `BackButton.tsx` is the way back a page draws itself, where there is no stack header: `BackButton`, and `BackBar` with its bar.
 
+`EdgeSwipe.tsx` is the swipe in from the screen's edge (1.2). Wrap a page that draws its own Back in `EdgeBack`, with the same `onBack`; stack pages have the native swipe. The page on top takes the edges from the one under it. A page's own sideways gesture must wait for the edges: `requireToFail: useWaitForEdges()`, or `edgeRefs` with `Gesture.Pan()`.
+
 ## Motion and feel
 
 - `motion.ts`: durations, easings and springs (`motionTiming`, `spring.glide`); respect

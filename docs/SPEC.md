@@ -522,7 +522,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 ### F19. Back and swipes (1.2)
 
 - [ ] Every page you opened shows the same Back arrow at the top left, goes back with a swipe in from the left edge, and with Android's back. Screen readers' escape does the same.
-- [ ] On a tab's first page, a swipe in from the right edge goes to the next tab and from the left edge to the one before, in the dial's order. At the first and last tab it bounces back.
+- [ ] On a tab's first page, a swipe in from the right edge goes to the next tab and from the left edge to the one before, in the dial's order. At the first and last tab it bounces back. Off on Android until it is tried on a phone (`docs/DEVIATIONS.md`).
 
 ### F20. Shelf shadows (1.2)
 
