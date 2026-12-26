@@ -43,6 +43,8 @@ interface Props {
   note?: string | null;
   /** The middle fills its room and scrolls nothing: a camera, or a 3D book. */
   fill?: boolean;
+  /** The keyboard is up for the picture: Next stands right on it, without the steps. */
+  typing?: boolean;
   children?: ReactNode;
 }
 
@@ -63,6 +65,7 @@ export function SetupPage({
   action,
   note,
   fill = false,
+  typing = false,
   children,
 }: Props) {
   const styles = useStyles();
@@ -112,7 +115,7 @@ export function SetupPage({
             {note}
           </Text>
         ) : null}
-        {page ? <SetupSteps page={page} /> : null}
+        {page && !typing ? <SetupSteps page={page} /> : null}
         {action ??
           (onNext ? (
             <Button
@@ -125,7 +128,11 @@ export function SetupPage({
           ) : null)}
       </View>
       <View
-        style={{ minHeight: dialBottom(insets.bottom) + spacing.xl }}
+        style={{
+          minHeight: typing
+            ? spacing.md
+            : dialBottom(insets.bottom) + spacing.xl,
+        }}
         pointerEvents="box-none"
       >
         {skip && onSkip ? (

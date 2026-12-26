@@ -191,6 +191,11 @@ describe('the picture', () => {
     // Back to the row, not out, with the new one in it.
     expect(goBack).not.toHaveBeenCalled();
     expect(screen.getByRole('radio', { name: '🦊' })).toBeChecked();
+    // It opens on it, after the ten, so nothing else is put on as it settles.
+    expect(screen.getByTestId('looks').props.contentOffset).toEqual({
+      x: 1800,
+      y: 0,
+    });
   });
 
   test('colour: a tap on one, or the handle dragged past others', async () => {
