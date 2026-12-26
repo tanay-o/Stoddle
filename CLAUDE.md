@@ -58,14 +58,14 @@ Always:
 
 - Keep the SDK's internet and Nostr transports off, and never call `enableTelemetry`.
 - Keep app data out of cloud backups and device transfers.
-- There are no profile photos: a picture is initials or an emoji.
+- There are no profile photos: a picture is initials, up to three letters of your own, or an emoji.
 - A scanned page is read on the phone (`modules/page-text`) and its photo is deleted straight after, also when reading fails. It is kept only when the reader picks **As a photo** in Add to your copy, or **Photo of a page** inside the book: the straightened page then stays on the phone, in the app's database and the reader's own export. It is sent only as a page the reader ticks when lending or giving back that book (below).
 
 ### Over the nearby mesh
 
 - Circle data goes to the circle's members. A circle book's cover, whatever its source (Open Library, an opened edition, a photo), goes to them as an SDK data attachment, late joiners included.
 - Messages and friend data go only to the nearby people you message or add as friends.
-- Visible nearby is a switch in setup, on at first there. A phone set up before 1.2 keeps what it had, and Reset settings turns it off. When on, it sends phones in range that don't know you yet a hello with one profile's name, emoji and colour. Nothing else goes to strangers.
+- Visible nearby is a switch in setup, on at first there. A phone set up before 1.2 keeps what it had, and Reset settings turns it off. When on, it sends phones in range that don't know you yet a hello with one profile's name, emoji or letters, and colour. Nothing else goes to strangers.
 - Lending sends the friend the book's details and the loan's state, and once they accept, the copy's front, spine, back and condition. With them go only the pages the reader added, quotes and words they tick (all off at first, 20 pages at most), and, when switched on, what earlier readers said later ones may see. Where it came from is never sent.
 - The borrower sends back their progress, unless they switch off **Show the page I'm on** (on at first), and only the extras and pages they tick on Give back. Later readers see those only if the borrower allows it, and their name only with a second switch. Both start off.
 - What was lent goes from the borrower's phone when the book is back.

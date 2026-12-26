@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** The reader's own emoji in the pickers (1.1), kept on this phone. A profile keeps its own anyway. */
+/** The reader's own emoji (1.1) and letters (1.2) in the pickers, kept on this phone. A profile keeps its own anyway. */
 import { create } from 'zustand';
 
 import { kvGet, kvSet } from '../data/kv';

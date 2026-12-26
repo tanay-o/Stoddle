@@ -19,6 +19,8 @@ import { FirstBookScreen } from './FirstBookScreen';
 import { GenresScreen } from './GenresScreen';
 import { GoalsScreen } from './GoalsScreen';
 import { InternetScreen } from './InternetScreen';
+import { LookColourScreen } from './LookColourScreen';
+import { LookPickScreen } from './LookPickScreen';
 import { LookScreen } from './LookScreen';
 import { NameScreen } from './NameScreen';
 import { NearbyScreen } from './NearbyScreen';
@@ -35,6 +37,9 @@ export type OnboardingParams = {
   BringBack: undefined;
   Name: undefined;
   Look: undefined;
+  /** Which letters, or which emoji. */
+  LookPick: { kind: 'text' | 'emoji' };
+  LookColour: undefined;
   Genres: undefined;
   Goals: undefined;
   Internet: undefined;
@@ -74,7 +79,22 @@ export function OnboardingNavigator() {
         <Stack.Screen name="PasteList" component={SetupPasteList} />
         <Stack.Screen name="BringBack" component={BringBackScreen} />
         <Stack.Screen name="Name" component={NameScreen} />
-        <Stack.Screen name="Look" component={LookScreen} />
+        {/* A swipe picks something on these three, so only the left edge goes back. */}
+        <Stack.Screen
+          name="Look"
+          component={LookScreen}
+          options={{ fullScreenGestureEnabled: false }}
+        />
+        <Stack.Screen
+          name="LookPick"
+          component={LookPickScreen}
+          options={{ fullScreenGestureEnabled: false }}
+        />
+        <Stack.Screen
+          name="LookColour"
+          component={LookColourScreen}
+          options={{ fullScreenGestureEnabled: false }}
+        />
         <Stack.Screen name="Genres" component={GenresScreen} />
         <Stack.Screen
           name="Goals"

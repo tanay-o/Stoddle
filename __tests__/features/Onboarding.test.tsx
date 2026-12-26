@@ -4,12 +4,21 @@ import React from 'react';
 import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import {
+  fireGestureHandler,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
+
+import { asLetters, lettersOf } from '../../src/domain/profile';
+import { EMOJI_WRONG } from '../../src/features/EmojiPicker';
 import { setBookLookup } from '../../src/data/bookLookup';
 import { pickImportFiles } from '../../src/data/pickCsv';
 import { BringBackScreen } from '../../src/features/onboarding/BringBackScreen';
 import { BringScreen } from '../../src/features/onboarding/BringScreen';
 import { GenresScreen } from '../../src/features/onboarding/GenresScreen';
 import { InternetScreen } from '../../src/features/onboarding/InternetScreen';
+import { LookColourScreen } from '../../src/features/onboarding/LookColourScreen';
+import { LookPickScreen } from '../../src/features/onboarding/LookPickScreen';
 import { LookScreen } from '../../src/features/onboarding/LookScreen';
 import { NameScreen } from '../../src/features/onboarding/NameScreen';
 import { NearbyScreen } from '../../src/features/onboarding/NearbyScreen';
@@ -111,15 +120,102 @@ test('taken again: Back leaves setup, and a profile keeps its handle with a new 
   expect(goBack).not.toHaveBeenCalled();
 });
 
-test('look: a tap on another picture wears it', async () => {
-  useOnboardingDraft.getState().patch({ name: 'Ana', handle: 'ana' });
-  await render(<LookScreen navigation={navigation} route={route} />);
-  const looks = screen.getAllByRole('radio');
-  expect(looks.length).toBeGreaterThan(3);
-  await act(() => fireEvent.press(looks[2]));
-  expect(draft().symbol).not.toBeNull();
-  await press('Next');
-  expect(mockNavigate).toHaveBeenCalledWith('Genres');
+describe('the picture', () => {
+  const pick = (kind: 'text' | 'emoji') =>
+    render(
+      <LookPickScreen
+        navigation={navigation}
+        route={{ params: { kind } } as never}
+      />,
+    );
+  beforeEach(() =>
+    useOnboardingDraft
+      .getState()
+      .patch({ name: 'Mo Okafor', handle: 'mo', colour: 'oxblood' }),
+  );
+
+  test('text or emoji: each is as it was when the reader comes back to it', async () => {
+    useOnboardingDraft
+      .getState()
+      .patch({ symbol: asLetters('M'), picture: 'symbol', colour: 'plum' });
+    await render(<LookScreen navigation={navigation} route={route} />);
+    expect(screen.getByRole('radio', { name: 'Text' })).toBeChecked();
+    await act(() =>
+      fireEvent.press(screen.getByRole('radio', { name: 'Emoji' })),
+    );
+    expect(lettersOf(draft().symbol)).toBeNull();
+    expect(draft()).toMatchObject({ picture: 'symbol' });
+    expect(draft().symbol).not.toBeNull();
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('look-swipe'), [
+        { translationX: 0 },
+        { translationX: 60 },
+      ]);
+    });
+    expect(draft()).toMatchObject({ symbol: 'letters:M', colour: 'plum' });
+    await press('Next');
+    expect(mockNavigate).toHaveBeenCalledWith('LookPick', { kind: 'text' });
+  });
+
+  test('letters: three at most, and the name’s own stay initials', async () => {
+    await pick('text');
+    const field = screen.getByLabelText('Your letters');
+    expect(field.props.value).toBe('MO');
+    await act(() => fireEvent.changeText(field, 'Moss'));
+    expect(draft()).toMatchObject({
+      symbol: 'letters:Mos',
+      picture: 'symbol',
+    });
+    await act(() => fireEvent.changeText(field, 'MO'));
+    expect(draft()).toMatchObject({ symbol: null, picture: 'initials' });
+    await act(() => fireEvent.changeText(field, ''));
+    expect(draft()).toMatchObject({ symbol: null, picture: 'initials' });
+    await press('Next');
+    expect(mockNavigate).toHaveBeenCalledWith('LookColour');
+  });
+
+  test('emoji: a tap wears one, and another comes from the keyboard', async () => {
+    useOnboardingDraft.getState().patch({ symbol: 'owl', picture: 'symbol' });
+    await pick('emoji');
+    await act(() => fireEvent.press(screen.getByLabelText('Moon')));
+    expect(draft().symbol).toBe('moon');
+    await tap('Use another emoji');
+    const field = screen.getByLabelText('Your emoji');
+    await act(() => fireEvent.changeText(field, '🌙k'));
+    expect(screen.getByText(EMOJI_WRONG)).toBeTruthy();
+    expect(draft().symbol).toBe('moon');
+    await act(() => fireEvent.changeText(field, '🌙🦊'));
+    expect(screen.queryByText(EMOJI_WRONG)).toBeNull();
+    expect(draft().symbol).toBe('🦊');
+    await press('Back');
+    // Back to the row, not out, with the new one in it.
+    expect(goBack).not.toHaveBeenCalled();
+    expect(screen.getByRole('radio', { name: '🦊' })).toBeChecked();
+    // It opens on it, after the ten, so nothing else is put on as it settles.
+    expect(screen.getByTestId('looks').props.contentOffset).toEqual({
+      x: 1800,
+      y: 0,
+    });
+  });
+
+  test('colour: a tap on one, or the handle dragged past others', async () => {
+    await render(<LookColourScreen navigation={navigation} route={route} />);
+    expect(screen.getByText('Peach')).toBeTruthy();
+    await act(() => fireEvent.press(screen.getByLabelText('Sky')));
+    expect(screen.getByText('Sky')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Sky' })).toBeChecked();
+    const middle = 167;
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('colour-drag'), [
+        { x: middle + 138, y: middle },
+        { x: middle + 98, y: middle + 98 },
+        { x: middle + 10, y: middle + 138 },
+      ]);
+    });
+    expect(screen.getByText('Lilac')).toBeTruthy();
+    await press('Next');
+    expect(mockNavigate).toHaveBeenCalledWith('Genres');
+  });
 });
 
 test('genres: two are needed (2026-12-16), with no way past', async () => {

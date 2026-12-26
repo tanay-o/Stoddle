@@ -65,7 +65,12 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
 
   await fireEvent.changeText(await screen.findByLabelText('Your name'), 'Ada');
   await press('Next');
-  await screen.findByText('Pick a look.');
+  // The picture: letters or an emoji, which, and its colour.
+  await screen.findByText('Text or emoji?');
+  await press('Next');
+  await screen.findByText('Your letters.');
+  await press('Next');
+  await screen.findByText('Now a colour.');
   await press('Next');
   await screen.findByText('What do you read?');
   await press('Fantasy');

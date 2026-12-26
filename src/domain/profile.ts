@@ -3,6 +3,7 @@
 import type { BindingName } from './bindings';
 import { isBindingName } from './bindings';
 import { singleEmoji } from './emoji';
+import { cleanLetters } from './letters';
 
 /**
  * The ten profile emojis (0.11.1, the user's pick), in the order the pickers show them. Each
@@ -25,7 +26,8 @@ export type SymbolName = (typeof SYMBOLS)[number];
 
 /**
  * A profile's emoji: one of the ten by its name, or since 1.1 any other single emoji as itself.
- * A phone with an older version doesn't know the second kind and shows initials.
+ * Since 1.2 it can also be the reader's own letters, up to three, as `letters:MO`.
+ * A phone with an older version doesn't know the later kinds and shows initials.
  */
 export type ProfileSymbol = SymbolName | (string & {});
 
@@ -73,11 +75,26 @@ const OLD_SYMBOLS: Record<string, SymbolName> = {
   flower: 'blossom',
 };
 
-/** A name this version knows, an older symbol's emoji, any single emoji, or null. */
+const LETTERS = 'letters:';
+
+/** Letters as they are kept and sent, or null when there are none to show. */
+export function asLetters(text: string): ProfileSymbol | null {
+  const letters = cleanLetters(text);
+  return letters === '' ? null : LETTERS + letters;
+}
+
+/** The letters a picture shows, or null when it is an emoji or none. */
+export const lettersOf = (
+  symbol: ProfileSymbol | null | undefined,
+): string | null =>
+  symbol?.startsWith(LETTERS) ? symbol.slice(LETTERS.length) : null;
+
+/** A name this version knows, an older symbol's emoji, any single emoji, own letters, or null. */
 export function toSymbol(value: unknown): ProfileSymbol | null {
   if (isSymbolName(value)) return value;
   if (typeof value !== 'string') return null;
   if (Object.hasOwn(OLD_SYMBOLS, value)) return OLD_SYMBOLS[value]!;
+  if (value.startsWith(LETTERS)) return asLetters(value.slice(LETTERS.length));
   const emoji = singleEmoji(value);
   return SYMBOLS.find(name => EMOJI[name] === emoji) ?? emoji;
 }
@@ -88,12 +105,12 @@ export const emojiOf = (symbol: ProfileSymbol): string =>
 
 /** What a screen reader says: it names the reader's own emoji itself. */
 export const emojiLabel = (symbol: ProfileSymbol): string =>
-  isSymbolName(symbol) ? EMOJI_LABELS[symbol] : symbol;
+  isSymbolName(symbol) ? EMOJI_LABELS[symbol] : lettersOf(symbol) ?? symbol;
 
 /** As many of the reader's own emoji are kept in the picker. */
 export const OWN_EMOJI_MAX = 12;
 
-/** The picker's own emoji with one more, newest last; the oldest makes room. */
+/** The picker's own emoji and letters with one more, newest last; the oldest makes room. */
 export function withOwnEmoji(
   own: ProfileSymbol[],
   symbol: ProfileSymbol,

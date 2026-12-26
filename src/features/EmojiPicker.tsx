@@ -2,14 +2,23 @@
 /**
  * The profile emoji picker, the same in Picture, Edit profile and onboarding (1.1): initials where
  * offered, the ten, the reader's own, and a plus. The plus opens a field in place that takes one
- * emoji from the keyboard; it joins the others and is picked at once.
+ * emoji or up to three letters; it joins the others and is picked at once.
  */
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 
 import type { BindingName } from '../domain/bindings';
-import { SYMBOLS, emojiLabel, isSymbolName, toSymbol } from '../domain/profile';
+import { singleEmoji } from '../domain/emoji';
+import { cleanLetters } from '../domain/letters';
+import {
+  SYMBOLS,
+  asLetters,
+  emojiLabel,
+  isSymbolName,
+  lettersOf,
+  toSymbol,
+} from '../domain/profile';
 import type { ProfileSymbol } from '../domain/profile';
 import { useOwnEmoji } from '../stores/ownEmoji';
 import { Button } from '../ui/Button';
@@ -35,6 +44,9 @@ const FIELD_MAX = 40;
 
 export const EMOJI_HELP = 'Use the emoji key on your keyboard.';
 export const EMOJI_WRONG = "That isn't a single emoji. Try another.";
+export const OWN_HELP = 'One emoji, or up to three letters.';
+export const OWN_WRONG =
+  'It takes one emoji, or up to three letters. Try again.';
 
 export function EmojiPicker({
   symbol,
@@ -70,7 +82,13 @@ export function EmojiPicker({
       : own;
 
   function add() {
-    const emoji = toSymbol(draft);
+    const text = draft.trim();
+    // Words such as cat are names of emoji too, so what was typed is told apart first.
+    const emoji = singleEmoji(text)
+      ? toSymbol(text)
+      : cleanLetters(text) === text
+      ? asLetters(text)
+      : null;
     if (!emoji) {
       setWrong(true);
       return;
@@ -110,13 +128,19 @@ export function EmojiPicker({
             }
           >
             <View style={[styles.disc, background]}>
-              <EmojiFace symbol={each} size={DISC * 0.52} />
+              {lettersOf(each) === null ? (
+                <EmojiFace symbol={each} size={DISC * 0.52} />
+              ) : (
+                <Text style={styles.initials} allowFontScaling={false}>
+                  {lettersOf(each)}
+                </Text>
+              )}
             </View>
           </Tile>
         ))}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add your own emoji"
+          accessibilityLabel="Add your own emoji or letters"
           accessibilityState={{ expanded: adding }}
           onPress={() => {
             setAdding(!adding);
@@ -134,11 +158,11 @@ export function EmojiPicker({
           entering={reduceMotion ? undefined : FadeIn.duration(duration.quick)}
           style={styles.own}
         >
-          <Text style={styles.title}>Your own emoji</Text>
+          <Text style={styles.title}>Your own emoji or letters</Text>
           <View style={styles.line}>
             <TextInput
-              accessibilityLabel="Your own emoji"
-              accessibilityHint={EMOJI_HELP}
+              accessibilityLabel="Your own emoji or letters"
+              accessibilityHint={OWN_HELP}
               autoFocus
               value={draft}
               onChangeText={text => {
@@ -164,7 +188,7 @@ export function EmojiPicker({
             style={wrong ? styles.wrong : styles.help}
             accessibilityLiveRegion="polite"
           >
-            {wrong ? EMOJI_WRONG : EMOJI_HELP}
+            {wrong ? OWN_WRONG : OWN_HELP}
           </Text>
         </Animated.View>
       )}

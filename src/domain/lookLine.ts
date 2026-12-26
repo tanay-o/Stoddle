@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The small dry line beside the picture in setup (1.2). Pure. */
-import { isSymbolName } from './profile';
+import { isSymbolName, lettersOf } from './profile';
 import type { ProfileSymbol, SymbolName } from './profile';
 
 const LINES: Record<SymbolName, string> = {
@@ -17,7 +17,7 @@ const LINES: Record<SymbolName, string> = {
 };
 
 export const lookLine = (symbol: ProfileSymbol | null): string =>
-  symbol === null
+  symbol === null || lettersOf(symbol) !== null
     ? 'Like a name inside the cover.'
     : isSymbolName(symbol)
     ? LINES[symbol]

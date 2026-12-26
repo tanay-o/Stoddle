@@ -13,7 +13,12 @@ import { create } from 'zustand';
 import { getCopy, putCopy, noteCopyFront } from '../data/bookCopies';
 import { bookLookup } from '../data/bookLookup';
 import { deletePage, pagesOfBook, putPage } from '../data/bookPages';
-import { recordMessage, recordName, recordNear } from '../data/people';
+import {
+  recordMessage,
+  recordName,
+  recordNear,
+  recordProfile,
+} from '../data/people';
 import { markChatRead } from '../data/circles';
 import {
   insertOutboundDirect,
@@ -673,10 +678,11 @@ async function makeCircles(
 /** The made-up people, what they wrote, and their friendships. */
 async function makePeople(now: number, made: DemoMade): Promise<void> {
   const db = await services().db;
-  for (const { address, name, kind, at } of demoPeople(now)) {
+  for (const { address, name, kind, at, look } of demoPeople(now)) {
     if (kind === 'messaged') await recordMessage(db, address, at);
     if (kind === 'nearby') await recordNear(db, address, at);
-    if (name) await recordName(db, address, name, at);
+    if (name && look) await recordProfile(db, address, name, look, '', at);
+    else if (name) await recordName(db, address, name, at);
   }
 
   const me = services().mesh.address() ?? '';

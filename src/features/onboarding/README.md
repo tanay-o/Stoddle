@@ -7,7 +7,9 @@ next. What was answered is kept in `../../stores/onboardingDraft.ts` and saved o
 - `WelcomeScreen.tsx` takes the launch logo over, on `OnboardingLayout.tsx`.
 - `BringScreen.tsx` brings books in with `../log/pickBooks.ts` (shared with Import your books); `SetupPaste.tsx` wraps Paste a
   list; `BringBackScreen.tsx` is the first page after Start over; `useBringBack.ts` restores an export.
-- `NameScreen.tsx`, `LookScreen.tsx`, `GenresScreen.tsx`, `GoalsScreen.tsx` (`../goals/GoalsFlow.tsx`), `InternetScreen.tsx`,
+- The picture is `LookScreen.tsx` (text or emoji), `LookPickScreen.tsx` (which) and `LookColourScreen.tsx` with `ColourRing.tsx`
+  (`../../domain/colourRing.ts` has its angles). Own letters are `../../domain/letters.ts`.
+- `NameScreen.tsx`, `GenresScreen.tsx`, `GoalsScreen.tsx` (`../goals/GoalsFlow.tsx`), `InternetScreen.tsx`,
   `NearbyScreen.tsx`, `PicksScreen.tsx`. `ChipGrid.tsx` and `LanguagePicker.tsx` are also used by Edit profile.
 - `FirstBookScreen.tsx`: scan, type, then the book (`FlyingBook.tsx`) and its photos. **Only one camera may be alive, and no 3D
   book under it:** both phones have crashed there. `OnboardingNavigator.tsx` mounts `PhotographBookHost`, as `MainTabs` does; the

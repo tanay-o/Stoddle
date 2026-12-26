@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { singleEmoji } from '../../src/domain/emoji';
 import {
   ABOUT_MAX,
   EMOJI,
-  SYMBOLS,
-  cleanAbout,
-  emojiOf,
   OWN_EMOJI_MAX,
+  SYMBOLS,
+  asLetters,
+  cleanAbout,
+  emojiLabel,
+  emojiOf,
+  lettersOf,
   parseLook,
   withOwnEmoji,
 } from '../../src/domain/profile';
@@ -60,6 +64,23 @@ test('any single emoji is kept as itself, and one of the ten by its name (1.1)',
   expect(emojiOf('owl')).toBe('🦉');
   expect(parseLook('🌻🌻', 'plum').symbol).toBeNull();
   expect(parseLook('constructor', 'plum').symbol).toBeNull();
+});
+
+test('own letters travel in the emoji’s place, and an emoji’s name is never taken for them (1.2)', () => {
+  const mo = asLetters('MO');
+  expect(parseLook(mo, 'plum').symbol).toBe(mo);
+  expect(lettersOf(mo)).toBe('MO');
+  expect(emojiLabel(mo!)).toBe('MO');
+  expect(lettersOf(asLetters('cat'))).toBe('cat');
+  expect(lettersOf('cat')).toBeNull();
+  expect(lettersOf(null)).toBeNull();
+  expect(asLetters('  ')).toBeNull();
+  // From another phone: cut to three, and nothing when none is a letter.
+  expect(lettersOf(parseLook('letters:ABCDEF', 'plum').symbol)).toBe('ABC');
+  expect(parseLook('letters:', 'plum').symbol).toBeNull();
+  expect(parseLook('letters:🦊', 'plum').symbol).toBeNull();
+  // What a version before this makes of them: not a name, not one emoji, so initials.
+  expect(singleEmoji(mo)).toBeNull();
 });
 
 test('the picker keeps your own emoji once each, the newest of them', () => {

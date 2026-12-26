@@ -1,272 +1,179 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Setup's picture (1.2): yours in the middle, large, with others to either side. A swipe or a tap
- * changes it; Emoji and colour opens every choice.
+ * Setup's picture, first question (1.2, user-approved pictures 2026-12-26): letters or an emoji.
+ * A tap or a swipe picks one; it grows and gets a ring. Which letters or emoji is `LookPickScreen`,
+ * and the colour `LookColourScreen`.
  */
-import React, { useRef, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
-import type { ComponentRef } from 'react';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
-import Animated, {
-  Extrapolation,
-  interpolate,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useSharedValue,
-} from 'react-native-reanimated';
-import type { SharedValue } from 'react-native-reanimated';
+import React, { useState } from 'react';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  withSpring,
+} from 'react-native-reanimated';
 
-import { BINDING_NAMES } from '../../domain/bindings';
 import type { BindingName } from '../../domain/bindings';
-import { lookLine } from '../../domain/lookLine';
+import { lettersOf } from '../../domain/profile';
 import type { ProfileSymbol } from '../../domain/profile';
 import { suggestLooks } from '../../domain/profiles';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { Avatar } from '../../ui/Avatar';
-import { GrowSheet } from '../../ui/GrowSheet';
 import { haptics } from '../../ui/haptics';
-import { CheckIcon } from '../../ui/icons';
-import {
-  makeStyles,
-  pictureColours,
-  sizes,
-  spacing,
-  useColors,
-} from '../../ui/theme';
-import { EmojiPicker } from '../EmojiPicker';
+import { spring } from '../../ui/motion';
+import { makeStyles, spacing } from '../../ui/theme';
 import type { OnboardingParams } from './OnboardingNavigator';
 import { SetupPage } from './SetupPage';
-import { useSetupNext } from './useSetupNext';
 
 type Props = NativeStackScreenProps<OnboardingParams, 'Look'>;
-
-const DISC = 44;
-const PICTURE = 172;
-/** From one picture's middle to the next. */
-export const LOOK_STEP = 180;
-const SIDE_SCALE = 0.54;
-
+type Kind = 'text' | 'emoji';
 interface Look {
   symbol: ProfileSymbol | null;
   colour: BindingName;
 }
-const same = (a: Look, b: Look) =>
-  a.symbol === b.symbol && a.colour === b.colour;
+
+const CHOSEN = 150;
+const OTHER = 126;
+/** How far a swipe goes before it counts. */
+const SWIPE = 24;
+
+const kindOf = (symbol: ProfileSymbol | null): Kind =>
+  symbol === null || lettersOf(symbol) !== null ? 'text' : 'emoji';
 
 export function LookScreen({ navigation }: Props) {
   const styles = useStyles();
-  const colors = useColors();
   const { width } = useWindowDimensions();
   const { draft, patch } = useOnboardingDraft();
-  const goOn = useSetupNext('look');
-  const row = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [choosing, setChoosing] = useState(false);
-  /** Yours first, then others; kept while the page is open, so nothing moves under the thumb. */
-  const [looks, setLooks] = useState<Look[]>(() => {
-    const mine: Look = { symbol: draft.symbol, colour: draft.colour };
-    const others = [0, 1, 2].flatMap(seed =>
-      suggestLooks(draft.name, draft.interests, seed),
-    );
-    return [mine, ...others].filter(
-      (look, i, all) => all.findIndex(other => same(other, look)) === i,
-    );
+  const kind = kindOf(draft.symbol);
+  const worn: Look = { symbol: draft.symbol, colour: draft.colour };
+  /** The one that isn't worn, so going back to it finds it as it was. */
+  const [other, setOther] = useState<Look>(() => {
+    const [text, emoji] = suggestLooks(draft.name, draft.interests, 0);
+    return kind === 'text' ? emoji : { ...text, symbol: null };
   });
-  const [at, setAt] = useState(0);
-  const x = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler(event => {
-    x.value = event.contentOffset.x;
-  });
+  // Both side by side also on the narrowest phone.
+  const fit = Math.min(1, (width - 2 * spacing.lg) / (CHOSEN + OTHER + 48));
 
-  function wear(look: Look) {
+  function choose(next: Kind) {
+    if (next === kind) return;
+    haptics.choose();
+    setOther(worn);
     patch({
-      symbol: look.symbol,
-      colour: look.colour,
-      picture: look.symbol ? 'symbol' : 'initials',
+      ...other,
+      picture: other.symbol === null ? 'initials' : 'symbol',
     });
   }
-  function rest(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const next = Math.max(
-      0,
-      Math.min(
-        looks.length - 1,
-        Math.round(event.nativeEvent.contentOffset.x / LOOK_STEP),
-      ),
-    );
-    if (next === at) return;
-    haptics.choose();
-    setAt(next);
-    wear(looks[next]);
-  }
-  function goTo(index: number) {
-    row.current?.scrollTo({ x: index * LOOK_STEP, animated: true });
-    if (index === at) return;
-    haptics.choose();
-    setAt(index);
-    wear(looks[index]);
-  }
-  /** A choice from the sheet takes the middle one's place. */
-  function change(look: Look) {
-    haptics.choose();
-    setLooks(all => all.map((old, i) => (i === at ? look : old)));
-    wear(look);
-  }
 
-  const look: Look = { symbol: draft.symbol, colour: draft.colour };
+  const swipe = Gesture.Pan()
+    .withTestId('look-swipe')
+    .runOnJS(true)
+    .activeOffsetX([-SWIPE, SWIPE])
+    .failOffsetY([-SWIPE, SWIPE])
+    // The one the finger pulls towards the middle.
+    .onStart(event => choose(event.translationX < 0 ? 'emoji' : 'text'));
+
   return (
     <SetupPage
       page="look"
-      title="Pick a look."
+      title="Text or emoji?"
       onBack={() => navigation.goBack()}
-      onNext={goOn}
+      onNext={() => navigation.navigate('LookPick', { kind })}
     >
-      <Animated.ScrollView
-        ref={row as never}
-        testID="looks"
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        snapToInterval={LOOK_STEP}
-        decelerationRate="fast"
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        onMomentumScrollEnd={rest}
-        style={styles.row}
-        contentContainerStyle={{ paddingHorizontal: (width - LOOK_STEP) / 2 }}
-      >
-        {looks.map((each, i) => (
-          <Place key={i} index={i} x={x}>
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: i === at }}
-              accessibilityLabel={`${pictureColours[each.colour].label}, ${
-                each.symbol ?? 'your initials'
-              }`}
-              onPress={() => goTo(i)}
+      <GestureDetector gesture={swipe}>
+        <View
+          style={styles.row}
+          accessibilityRole="radiogroup"
+          collapsable={false}
+        >
+          {(['text', 'emoji'] as const).map(each => (
+            <Choice
+              key={each}
+              label={each === 'text' ? 'Text' : 'Emoji'}
+              chosen={each === kind}
+              fit={fit}
+              onPress={() => choose(each)}
             >
               <Avatar
                 name={draft.name}
                 seed={draft.handle}
-                size={PICTURE}
-                look={each}
+                size={CHOSEN * fit}
+                look={each === kind ? worn : other}
               />
-            </Pressable>
-          </Place>
-        ))}
-      </Animated.ScrollView>
-      <Text style={styles.line} maxFontSizeMultiplier={1.3}>
-        {lookLine(draft.symbol)}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => setChoosing(true)}
-        style={styles.more}
-      >
-        <Text style={styles.moreText}>Emoji and colour</Text>
-      </Pressable>
-      <GrowSheet
-        visible={choosing}
-        from={null}
-        title="Emoji and colour"
-        done
-        onClose={() => setChoosing(false)}
-      >
-        <View style={styles.preview}>
-          <Avatar
-            name={draft.name}
-            seed={draft.handle}
-            size={sizes.avatarLarge}
-            look={look}
-          />
-        </View>
-        <EmojiPicker
-          symbol={draft.symbol}
-          colour={draft.colour}
-          onPick={symbol => change({ ...look, symbol })}
-        />
-        <View style={styles.grid}>
-          {BINDING_NAMES.map(colour => (
-            <Pressable
-              key={colour}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: draft.colour === colour }}
-              accessibilityLabel={pictureColours[colour].label}
-              onPress={() => change({ ...look, colour })}
-              style={[
-                styles.swatch,
-                { backgroundColor: pictureColours[colour].fill },
-              ]}
-            >
-              {draft.colour === colour && (
-                <CheckIcon color={colors.onPicture} size={18} />
-              )}
-            </Pressable>
+            </Choice>
           ))}
         </View>
-      </GrowSheet>
+      </GestureDetector>
     </SetupPage>
   );
 }
 
-/** One picture: whole in the middle, small and faint a step away. */
-function Place({
-  index,
-  x,
+function Choice({
+  label,
+  chosen,
+  fit,
+  onPress,
   children,
 }: {
-  index: number;
-  x: SharedValue<number>;
+  label: string;
+  chosen: boolean;
+  fit: number;
+  onPress: () => void;
   children: React.ReactNode;
 }) {
   const styles = useStyles();
+  const still = useReducedMotion();
+  const size = CHOSEN * fit;
   const pose = useAnimatedStyle(() => {
-    const away = Math.abs(x.value / LOOK_STEP - index);
+    const scale = chosen ? 1 : OTHER / CHOSEN;
     return {
-      opacity: interpolate(away, [0, 1], [1, 0.55], Extrapolation.CLAMP),
-      transform: [
-        {
-          scale: interpolate(
-            away,
-            [0, 1],
-            [1, SIDE_SCALE],
-            Extrapolation.CLAMP,
-          ),
-        },
-      ],
+      opacity: chosen ? 1 : 0.6,
+      transform: [{ scale: still ? scale : withSpring(scale, spring.glide) }],
     };
   });
-  return <Animated.View style={[styles.place, pose]}>{children}</Animated.View>;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: chosen }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={styles.choice}
+    >
+      <Animated.View
+        style={[
+          styles.ring,
+          { borderRadius: size / 2 + RING_OUT },
+          chosen && styles.ringOn,
+          pose,
+        ]}
+      >
+        {children}
+      </Animated.View>
+      <Text
+        style={[styles.label, chosen && styles.labelOn]}
+        maxFontSizeMultiplier={1.6}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
 }
 
+const RING = 3;
+const RING_GAP = 5;
+const RING_OUT = RING + RING_GAP;
+
 const useStyles = makeStyles((colors, type) => ({
-  // Edge to edge, over the page's own margins.
-  row: { flexGrow: 0, marginHorizontal: -spacing.lg, marginTop: spacing.lg },
-  place: { width: LOOK_STEP, alignItems: 'center' },
-  line: {
-    ...type.caption,
-    color: colors.faded,
-    maxWidth: 110,
-    marginTop: spacing.md,
-  },
-  more: {
-    alignSelf: 'center',
-    minHeight: sizes.minTap,
+  row: {
+    flexDirection: 'row',
     justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+    gap: spacing.sm,
+    paddingVertical: spacing.lg,
+    marginHorizontal: -spacing.md,
   },
-  moreText: { ...type.headline, color: colors.buckram },
-  preview: { alignItems: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  swatch: {
-    width: DISC,
-    height: DISC,
-    borderRadius: DISC / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  choice: { alignItems: 'center', gap: spacing.md },
+  ring: { padding: RING_GAP, borderWidth: RING, borderColor: colors.none },
+  ringOn: { borderColor: colors.buckram },
+  label: { ...type.body, color: colors.faded },
+  labelOn: { ...type.headline, color: colors.ink },
 }));
