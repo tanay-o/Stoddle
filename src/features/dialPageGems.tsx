@@ -199,7 +199,7 @@ export function DialPageGemsProvider({
 
 /**
  * Takes a scroll view's offset and shows or hides the open screen's gems on the dial: down the page
- * hides them, back up shows them for another rest (`scrollGemsStep`). For a scroll view that
+ * hides them, back up shows them again (`scrollGemsStep`). For a scroll view that
  * already reads its own offset; others use `useDialScroll`.
  */
 export function useDialScrollAt(): (y: number) => void {

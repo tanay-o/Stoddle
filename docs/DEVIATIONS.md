@@ -489,7 +489,7 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - Since 0.15.0 the open dial put the open screen's sub-gems on the outer ring at once, and resting the thumb on any tab swapped in that tab's ring. Now the fan opens with no outer ring. Resting the thumb on a tab's gem for 0.33 s (`SUB_GEM_HOLD_MS`; 0.75 s until the user shortened it on 2026-12-04), or long-pressing it in the tapped-open fan, brings its sub-gems out with a firm haptic; the open tab works the same way. Once one ring is out, sliding onto another tab shows that tab's at once, with the usual tick, until the fan closes.
 - Before a hold, lifting anywhere beyond a tab picks the tab, since there is no ring to pick from.
 - Screen readers get a "Show <tab> gems" action on each tab's gem in the open fan; the dial's per-gem actions are unchanged.
-- The gems resting round the closed dial are unchanged: they rest for five seconds, hide on scroll down and come back on scroll up.
+- The gems resting round the closed dial are unchanged: they rest for five seconds, hide on scroll down and come back on scroll up. (Since 2026-12-26, at the user's request, they no longer go by themselves: only scrolling down hides them.)
 
 ## Log reading disc: tinted rings and an arced button row (user's decision 2026-12-03)
 

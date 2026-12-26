@@ -39,6 +39,8 @@ export interface Slide {
 
 /** The dial's two colours: following the thumb, then closing to the middle. */
 export interface Sweep {
+  /** Which swipe it is (`sweepTurn`): the colours move for one swipe at a time. */
+  id: number;
   from: TabName;
   to: TabName;
   closing: boolean;
@@ -62,6 +64,16 @@ export const useTabSwipe = create<TabSwipeState>()(set => ({
   sweep: null,
   setSweep: sweep => set({ sweep }),
 }));
+
+/**
+ * The swipe the colours below move for now, and the last one that let go to change tabs. The colours
+ * move on the UI thread and the logos are drawn by React a little later, so a face checks that they
+ * are its own swipe's: another swipe can start before it goes.
+ */
+export const sweepTurn = makeMutable(0);
+export const sweepWent = makeMutable(0);
+/** The tab a swipe has just left: its page takes no more colours while it slides away. */
+export const sweepLeft = makeMutable('');
 
 /** How far the thumb has pulled, 0 to 1: the first colour comes in from the rim with it. */
 export const sweepAlong = makeMutable(0);
@@ -87,14 +99,24 @@ const ICON_FROM = 1.22;
 /** How many of the two that end last, the main colour and the icon, are done. */
 const sweepDone = makeMutable(0);
 
-const sweepOver = () => {
-  useTabSwipe.getState().setSweep(null);
-  sweepAlong.value = 0;
+/** The colours go back out to the rim when a swipe is called off. */
+const GOES_BACK = {
+  duration: duration.standard,
+  easing: ease.out,
+  reduceMotion: ReduceMotion.Never,
 };
 
-/** The faces as a swipe starts. */
+/** Takes a swipe's face off the button, unless another swipe's is on it by now. */
+export function dropSweep(id: number): void {
+  const { sweep, setSweep } = useTabSwipe.getState();
+  if (sweep?.id === id) setSweep(null);
+}
+
+/** A new swipe takes the colours over, from the start. */
 export function beginSweep(): void {
   'worklet';
+  sweepTurn.value += 1;
+  sweepAlong.value = 0;
   sweepOld.value = 1;
   sweepMain.value = 1;
   sweepIcon.value = ICON_FROM;
@@ -104,14 +126,17 @@ export function beginSweep(): void {
  * The thumb has let go. It runs here, on the UI thread, so the colours move at once, however long
  * the new tab takes to draw. The face goes only when both the colour and the icon are done.
  */
-export function closeSweep(): void {
+export function closeSweep(tab: string): void {
   'worklet';
+  const id = sweepTurn.value;
+  sweepLeft.value = tab;
   const done = (finished?: boolean) => {
     'worklet';
     if (!finished) return;
     sweepDone.value += 1;
-    if (sweepDone.value === 2) scheduleOnRN(sweepOver);
+    if (sweepDone.value === 2) scheduleOnRN(dropSweep, id);
   };
+  sweepWent.value = id;
   sweepDone.value = 0;
   sweepOld.value = withTiming(0, OLD_CLOSES);
   sweepMain.value = withDelay(
@@ -124,6 +149,15 @@ export function closeSweep(): void {
     withSpring(1, spring.pop, done),
     ReduceMotion.Never,
   );
+}
+
+/** Called off: the colour goes back out to the rim, and then the face goes. */
+export function callOffSweep(): void {
+  'worklet';
+  const id = sweepTurn.value;
+  sweepAlong.value = withTiming(0, GOES_BACK, finished => {
+    if (finished) scheduleOnRN(dropSweep, id);
+  });
 }
 
 /**

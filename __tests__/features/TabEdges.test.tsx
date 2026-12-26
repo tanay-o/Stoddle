@@ -24,7 +24,12 @@ import {
 } from '../../src/features/dialPageGems';
 import { TAB_ROOTS } from '../../src/features/tabGems';
 import type { TabName } from '../../src/features/tabBadges';
-import { TAB_SCENES, tabMove, useTabSwipe } from '../../src/features/tabSwipe';
+import {
+  TAB_SCENES,
+  sweepLeft,
+  tabMove,
+  useTabSwipe,
+} from '../../src/features/tabSwipe';
 import type { Slide } from '../../src/features/tabSwipe';
 import { useSlide } from '../../src/features/useSlide';
 import { useLogPage } from '../../src/stores/logPage';
@@ -126,6 +131,7 @@ async function swipe(
 
 beforeEach(() => {
   pressed.mockClear();
+  sweepLeft.value = '';
   useTabSwipe.setState({ around: null, slide: null, sweep: null });
   useLogPage.setState({ open: null, minimized: false, leave: null });
 });
@@ -236,6 +242,46 @@ test('with Reduce Motion the tab changes, and the dial has no colours', async ()
   await swipe('right');
   expect(currentTab()).toBe('Messages');
   expect(sweeps).not.toHaveBeenCalledWith(expect.anything());
+});
+
+test('the button never keeps a swipe’s logos once another tab is reached on the dial', async () => {
+  await start();
+  await act(async () =>
+    useTabSwipe.setState({
+      sweep: { id: -1, from: 'Log', to: 'Messages', closing: true },
+    }),
+  );
+  await act(async () => (nav.navigate as (n: string) => void)('Me'));
+  await settle();
+  expect(useTabSwipe.getState().sweep).toBeNull();
+  expect(screen.queryByTestId('dial-swipe')).toBeNull();
+});
+
+test('nor when Log reading asks first and you stay, then swipe again', async () => {
+  await start();
+  useLogPage.setState({ leave: jest.fn() });
+  await swipe('right');
+  expect(currentTab()).toBe('Log');
+  expect(useTabSwipe.getState().sweep).toBeNull();
+  useLogPage.setState({ leave: null });
+  for (const tab of ['Messages', 'Circles']) {
+    await swipe('right');
+    expect(currentTab()).toBe(tab);
+    expect(useTabSwipe.getState().sweep).toBeNull();
+  }
+});
+
+test('nor after a quick left and right, ending in one called off', async () => {
+  await start();
+  await swipe('right');
+  await swipe('left');
+  await swipe('right', { moved: 30 });
+  await swipe('right');
+  await swipe('right', { moved: 30 });
+  await screen.rerender(<App />);
+  await settle();
+  expect(currentTab()).toBe('Messages');
+  expect(screen.queryByTestId('dial-swipe')).toBeNull();
 });
 
 describe('how the pages move', () => {

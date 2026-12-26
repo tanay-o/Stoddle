@@ -7,7 +7,7 @@
  *   the gem it points at. Lift to go there; lift near the centre to cancel.
  * - Tap it and the fan stays open: tap a tab, turn the dial, or tap outside to close.
  * - A screen's own gems, the secondary nav (0.15.0), rest round the dial a little nearer its centre
- *   and fade after five seconds; scrolling the screen down hides them and back up shows them again
+ *   and stay; scrolling the screen down hides them and back up shows them again
  *   (`useDialScroll`). Held or open, the fan shows no outer ring at first: rest the thumb on a
  *   tab's gem for `SUB_GEM_HOLD_MS` (or long-press it in the tapped-open fan) and, with a buzz, its
  *   gems come out on an outer ring above the tabs. After that, any tab the thumb moves onto shows
@@ -23,6 +23,7 @@
 import React, {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -83,7 +84,6 @@ import {
   optionTravel,
   INTRO,
   OUTER,
-  REST_MS,
   REST_RADIUS,
   SUB_GEM_HOLD_MS,
   pickRings,
@@ -126,7 +126,7 @@ import {
 import { MeProfileIcon } from './MeProfileIcon';
 import { DialSwipeFace } from './DialSwipeFace';
 import { goToTab, openScreen } from './goToTab';
-import { useTabSwipe } from './tabSwipe';
+import { dropSweep, useTabSwipe } from './tabSwipe';
 import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
@@ -166,7 +166,8 @@ const HOLD_MS = 220;
 const FOLLOW_FROM = 8;
 /** How far apart, in progress, each gem leaves the dial, from left to right. */
 const STAGGER = 0.06;
-const RIBBON = { width: 10, height: 16, out: 9 };
+/** The bookmark on the rim: `out` is how much of it stands outside the button. */
+const RIBBON = { width: 10, height: 16, out: 9, edge: 1.5 };
 const DOT = 8;
 const LIT_SCALE = 1.15;
 const HELD_SCALE = 0.92;
@@ -403,8 +404,8 @@ export function NavDial({
     if (page) setShownPage(page);
   }, [page]);
 
-  // They rest for five seconds each time a new screen sets them, then fade; a hold or a tap shows
-  // them again on the outer ring. With a screen reader on they stay.
+  // They stay for as long as the screen does (user, 2026-12-26): only its own scrolling hides them,
+  // and the open fan covers for them. With a screen reader on they always stay.
   const [screenReader, setScreenReader] = useState(false);
   useEffect(() => {
     let live = true;
@@ -423,33 +424,16 @@ export function NavDial({
     };
   }, []);
   const [resting, setResting] = useState(true);
-  const restTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stopRest = useCallback(() => {
-    if (restTimer.current) clearTimeout(restTimer.current);
-    restTimer.current = null;
-  }, []);
-  // While a walkthrough shows, they stay resting so its steps can point at them; once it ends they
-  // rest for the usual five seconds.
+  // A new screen shows its own, and so does a walkthrough, whose steps point at them.
   const walkthroughOn = useWalkthroughs(s => s.active !== null);
   useEffect(() => {
-    if (!pageOwner) return;
-    setResting(true);
-    stopRest();
-    if (screenReader || walkthroughOn) return;
-    restTimer.current = setTimeout(() => setResting(false), REST_MS);
-    return stopRest;
-  }, [pageOwner, screenReader, walkthroughOn, stopRest]);
-  // Scrolling the screen hides them on the way down and brings them back for another rest on the
-  // way up (`useDialScroll`). With a screen reader on they stay.
+    if (pageOwner) setResting(true);
+  }, [pageOwner, screenReader, walkthroughOn]);
+  // Scrolling the screen hides them on the way down and brings them back on the way up
+  // (`useDialScroll`).
   useDialScrollSignal(signal => {
     if (screenReader || walkthroughOn) return;
-    stopRest();
-    if (signal === 'hide') {
-      setResting(false);
-      return;
-    }
-    setResting(true);
-    restTimer.current = setTimeout(() => setResting(false), REST_MS);
+    setResting(signal === 'show');
   });
   const restingShown = page !== null && resting;
   useEffect(() => {
@@ -671,15 +655,6 @@ export function NavDial({
     [stopIntro, hideFan, aimAt, current, changeMode, putRingAway],
   );
 
-  /**
-   * Opening the dial puts the resting gems away; a held gem brings its tab's out on the outer ring.
-   */
-  const openRings = useCallback(() => {
-    putRingAway();
-    stopRest();
-    if (!screenReader) setResting(false);
-  }, [putRingAway, stopRest, screenReader]);
-
   const choose = useCallback(
     (index: number) => {
       stopIntro();
@@ -733,9 +708,9 @@ export function NavDial({
     stopIntro();
     haptics.open();
     setLit(-1);
-    openRings();
+    putRingAway();
     changeMode('held');
-  }, [stopIntro, changeMode, openRings]);
+  }, [stopIntro, changeMode, putRingAway]);
 
   // The launch intro, quick and in place: the half-page fades in at full size as the gems fan
   // straight out of the dial, they rest for a moment, then fold straight back as it fades. The dial
@@ -820,18 +795,21 @@ export function NavDial({
 
   /** The year showing on the face, or null; it waits while the fan is open. */
   const yearRef = useRef<number | null>(null);
-  /** The year that was showing as a swipe began. */
-  const sweptYear = useRef<number | null>(null);
+  /** The year that was showing as a swipe began, and which swipe. */
+  const sweptYear = useRef<{ id: number; year: number | null }>({
+    id: 0,
+    year: null,
+  });
   const openPages = useCallback(() => {
     if (modeRef.current !== 'closed') {
       close(false);
       return;
     }
     haptics.open();
-    openRings();
+    putRingAway();
     showFan();
     changeMode('sticky');
-  }, [showFan, changeMode, close, openRings]);
+  }, [showFan, changeMode, close, putRingAway]);
   const onTap = useCallback(() => {
     // With a session waiting, a tap goes back to it; holding still opens the tabs.
     if (modeRef.current === 'closed' && waitingRef.current) {
@@ -1090,6 +1068,11 @@ export function NavDial({
   }, [swipes, currentName, before, next, goTo, prepare]);
   useEffect(() => () => useTabSwipe.getState().setAround(null), []);
   const sweep = useTabSwipe(s => s.sweep);
+  // A tab reached any other way: a swipe's face still on the button would show the wrong one.
+  useLayoutEffect(() => {
+    const { sweep: on } = useTabSwipe.getState();
+    if (on && on.to !== currentName) dropSweep(on.id);
+  }, [currentName]);
 
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: Math.max(
@@ -1143,7 +1126,8 @@ export function NavDial({
   const yearNow = year?.showing && !waitingBook && !bloom ? year.year : null;
   if (mode === 'closed') yearRef.current = yearNow;
   const yearShown = yearRef.current;
-  if (!sweep?.closing) sweptYear.current = yearShown;
+  if (sweep && sweptYear.current.id !== sweep.id)
+    sweptYear.current = { id: sweep.id, year: yearShown };
 
   if (hidden) return null;
 
@@ -1151,8 +1135,8 @@ export function NavDial({
   /** What the button shows on a tab while a swipe changes it: what it would show at rest. */
   const swipeFace = (tab: TabName) => {
     // The year goes with the swipe: only the face it leaves can be the year.
-    if (tab === sweep?.from && sweptYear.current !== null)
-      return <YearDisc year={sweptYear.current} />;
+    if (tab === sweep?.from && sweptYear.current.year !== null)
+      return <YearDisc year={sweptYear.current.year} />;
     if (waitingBook)
       return <PauseIcon color={colors.buckram} size={sizes.dialIcon} />;
     const Icon = ICONS[tab] ?? LogTabIcon;
@@ -1413,9 +1397,6 @@ export function NavDial({
             onAccessibilityAction={onAccessibilityAction}
             testID="nav-dial"
           >
-            <Animated.View style={[StyleSheet.absoluteFill, ribbonStyle]}>
-              <Ribbon color={colors.buckram} />
-            </Animated.View>
             <DialBloomFace signal={bloom}>
               <Animated.View style={faceOn}>
                 {waitingBook && !open ? (
@@ -1447,12 +1428,16 @@ export function NavDial({
               />
             </DialYearFace>
             {sweep && !bloom ? (
-              <DialSwipeFace
-                key={`${sweep.from}-${sweep.to}`}
-                sweep={sweep}
-                face={swipeFace}
-              />
+              <DialSwipeFace key={sweep.id} sweep={sweep} face={swipeFace} />
             ) : null}
+            {/* Over every face, so its end is never cut off. */}
+            <Animated.View
+              style={[styles.rim, ribbonStyle]}
+              pointerEvents="none"
+              testID="nav-dial-ribbon"
+            >
+              <Ribbon color={colors.buckram} edge={colors.leaf} />
+            </Animated.View>
             {closedDot && !open ? (
               <View
                 style={[styles.dot, styles.dialDot]}
@@ -2065,29 +2050,44 @@ function Glow({
   );
 }
 
-/** A bookmark ribbon on the dial's rim: its swallowtail points out, its end toward the centre is round. */
-function Ribbon({ color }: { color: string }) {
-  const { width, height } = RIBBON;
+/**
+ * A bookmark ribbon on the dial's rim: its swallowtail points out, its end toward the centre is
+ * round. That end has a thin edge in the button's colour, unseen on the button itself, so the
+ * ribbon still reads as one piece while the button wears the accent (the year, a swipe).
+ */
+function Ribbon({ color, edge }: { color: string; edge: string }) {
+  const { width, height, out, edge: line } = RIBBON;
   const notch = 4;
   const round = width / 2;
+  const end = `V${height - round} A${round} ${round} 0 0 1 0 ${height - round}`;
   return (
-    <Svg width={width} height={height} style={rimStyle}>
+    <Svg
+      width={width + line * 2}
+      height={height + line}
+      viewBox={`${-line} 0 ${width + line * 2} ${height + line}`}
+      style={ribbonPlace}
+    >
       <Path
-        d={`M0 0 L${width / 2} ${notch} L${width} 0 V${
-          height - round
-        } A${round} ${round} 0 0 1 0 ${height - round} Z`}
+        d={`M${width} ${out + line} ${end} V${out + line}`}
+        fill="none"
+        stroke={edge}
+        strokeWidth={line * 2}
+      />
+      <Path
+        d={`M0 0 L${width / 2} ${notch} L${width} 0 ${end} Z`}
         fill={color}
       />
     </Svg>
   );
 }
 
-const rimStyle: ViewStyle = {
+const ribbonPlace: ViewStyle = {
   position: 'absolute',
   top: -RIBBON.out,
-  left: DIAL / 2 - RIBBON.width / 2,
+  left: (DIAL - RIBBON.width) / 2 - RIBBON.edge,
 };
 
+const EDGE = StyleSheet.hairlineWidth * 2;
 const useStyles = makeStyles(colors => ({
   scrim: { backgroundColor: colors.dim },
   track: { position: 'absolute' },
@@ -2149,6 +2149,14 @@ const useStyles = makeStyles(colors => ({
     backgroundColor: colors.leaf,
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderColor: colors.rule,
+  },
+  // The whole button, its border too, so the ribbon turns about the button's true middle.
+  rim: {
+    position: 'absolute',
+    left: -EDGE,
+    top: -EDGE,
+    width: DIAL,
+    height: DIAL,
   },
   face: {
     ...StyleSheet.absoluteFill,

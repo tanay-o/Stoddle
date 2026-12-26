@@ -11,11 +11,9 @@ import React from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
-  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
 
 import { DiscWipe } from '../ui/DiscWipe';
 import { makeStyles, sizes } from '../ui/theme';
@@ -25,7 +23,8 @@ import {
   sweepIcon,
   sweepMain,
   sweepOld,
-  useTabSwipe,
+  sweepTurn,
+  sweepWent,
 } from './tabSwipe';
 import type { Sweep } from './tabSwipe';
 
@@ -41,24 +40,23 @@ export function DialSwipeFace({
   face: (tab: TabName) => ReactNode;
 }) {
   const styles = useStyles();
+  const { id, closing } = sweep;
 
-  // Called off: gone once the colour is back at the rim.
-  const goes = () => {
-    if (!useTabSwipe.getState().sweep?.closing)
-      useTabSwipe.getState().setSweep(null);
-  };
-  useAnimatedReaction(
-    () => sweepAlong.value,
-    (now, before) => {
-      if (now === 0 && before !== null && before > 0) scheduleOnRN(goes);
-    },
+  // Another swipe can take the colours before this face has gone. It then stands as its own swipe
+  // left it: the new tab's face, or the old one if it was called off.
+  const left = useDerivedValue(() =>
+    closing || sweepWent.value === id ? 0 : 1,
   );
-
-  const old = useDerivedValue(
-    () => (1 - COMES_IN * sweepAlong.value) * sweepOld.value,
+  const old = useDerivedValue(() =>
+    sweepTurn.value === id
+      ? (1 - COMES_IN * sweepAlong.value) * sweepOld.value
+      : left.value,
+  );
+  const main = useDerivedValue(() =>
+    sweepTurn.value === id ? sweepMain.value : left.value,
   );
   const settling = useAnimatedStyle(() => ({
-    transform: [{ scale: sweepIcon.value }],
+    transform: [{ scale: sweepTurn.value === id ? sweepIcon.value : 1 }],
   }));
   const size = sizes.dial;
   return (
@@ -66,10 +64,10 @@ export function DialSwipeFace({
       <View style={[styles.disc, styles.button]}>
         <Animated.View style={settling}>{face(sweep.to)}</Animated.View>
       </View>
-      <DiscWipe open={sweepMain} size={size}>
+      <DiscWipe open={main} size={size}>
         <View style={[styles.disc, styles.main]} />
       </DiscWipe>
-      <DiscWipe open={old} size={size}>
+      <DiscWipe open={old} size={size} testID="dial-swipe-old">
         <View style={[styles.disc, styles.button]}>{face(sweep.from)}</View>
       </DiscWipe>
     </View>
