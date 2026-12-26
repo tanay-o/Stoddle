@@ -9,22 +9,22 @@ import type { SetupPage } from '../../domain/setupFlow';
 import {
   BarcodeIcon,
   GlobeIcon,
-  PaletteIcon,
+  NearbyIcon,
   PersonIcon,
   PrintBookIcon,
-  StarIcon,
-  BluetoothIcon,
+  SmileIcon,
+  TargetIcon,
 } from '../../ui/icons';
 import type { IconProps } from '../../ui/icons';
 import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
 
 const ICONS: Record<(typeof SETUP_STEPS)[number], ComponentType<IconProps>> = {
   name: PersonIcon,
-  look: PaletteIcon,
+  look: SmileIcon,
   genres: PrintBookIcon,
-  goals: StarIcon,
+  goals: TargetIcon,
   internet: GlobeIcon,
-  nearby: BluetoothIcon,
+  nearby: NearbyIcon,
   book: BarcodeIcon,
 };
 export const STEP_SIZE = 40;

@@ -19,11 +19,11 @@ import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { useProfiles } from '../../stores/profiles';
 import { draftForAgain } from '../../stores/saveAgain';
 import { invitationDue, useSetupAgain } from '../../stores/setupAgain';
-import { Group, Row } from '../../ui/Group';
 import { PersonIcon, PlusIcon, AgainIcon } from '../../ui/icons';
 import { duration } from '../../ui/motion';
 import { makeStyles, sizes, useColors } from '../../ui/theme';
 import { useQuiet } from '../useQuiet';
+import { SetupCard, SetupCards } from './SetupCard';
 import { SetupPage } from './SetupPage';
 import { StartOverPage } from './StartOverPage';
 
@@ -94,33 +94,31 @@ function Invitation() {
       title="Stoddle has a new start."
       line="A minute or two. Your books stay."
       skip="Not now"
+      strongSkip
       onSkip={dismiss}
     >
-      <Group>
-        <Row
+      <SetupCards>
+        <SetupCard
           title="Keep my profile"
           subtitle="Look it over, change what you like"
           left={<PersonIcon {...icon} />}
-          chevron
           onPress={() => begin('keep')}
         />
         {canAddProfile(profiles) ? (
-          <Row
+          <SetupCard
             title="Make a new profile"
             subtitle="Beside this one, with the same books"
             left={<PlusIcon {...icon} />}
-            chevron
             onPress={() => begin('new')}
           />
         ) : null}
-        <Row
+        <SetupCard
           title="Start over"
           subtitle="Save a copy, erase, bring it back"
           left={<AgainIcon {...icon} />}
-          chevron
           onPress={() => setStartingOver(true)}
         />
-      </Group>
+      </SetupCards>
     </SetupPage>
   );
 }

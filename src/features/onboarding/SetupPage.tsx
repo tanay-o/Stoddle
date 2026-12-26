@@ -33,6 +33,8 @@ interface Props {
   busy?: boolean;
   /** The quiet words under Next. */
   skip?: string;
+  /** The words under Next in the accent, where nothing filled is over them. */
+  strongSkip?: boolean;
   onSkip?: () => void;
   /** In place of Next. */
   action?: ReactNode;
@@ -55,6 +57,7 @@ export function SetupPage({
   quiet,
   busy,
   skip,
+  strongSkip,
   onSkip,
   action,
   note,
@@ -124,7 +127,10 @@ export function SetupPage({
             disabled={busy}
             style={styles.skip}
           >
-            <Text style={styles.skipText} maxFontSizeMultiplier={1.4}>
+            <Text
+              style={[styles.skipText, strongSkip && styles.strong]}
+              maxFontSizeMultiplier={1.4}
+            >
               {skip}
             </Text>
           </Pressable>
@@ -173,4 +179,5 @@ const useStyles = makeStyles((colors, type) => ({
     marginTop: spacing.xs,
   },
   skipText: { ...type.body, color: colors.faded },
+  strong: { ...type.headline, color: colors.buckram },
 }));

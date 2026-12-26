@@ -281,6 +281,30 @@ test('a file lost on the way goes again after a while, and is kept once', async 
   expect(await inside(id)).toMatchObject({ front: FRONT, spine: SPINE });
 });
 
+test('a file never confirmed stops after five tries, until the two meet again later', async () => {
+  await meet();
+  const id = await lend();
+  ana.mesh.loseFiles(1000);
+  await ana.act().accept(id);
+  await settle();
+  const later = async () => {
+    jest.advanceTimersByTime(tanvi.files.TRY_AGAIN_MS + 2000);
+    await settle();
+  };
+  const fronts = () => went.filter(name => name === 'jpg').length;
+  for (let i = 0; i < 5; i++) await later();
+  expect(fronts()).toBe(tanvi.files.MOST_TRIES);
+  // Out of range for a moment isn't a new meeting.
+  await meet();
+  for (let i = 0; i < 6; i++) await later();
+  expect(fronts()).toBe(tanvi.files.MOST_TRIES);
+
+  ana.mesh.loseFiles(0);
+  await meet();
+  expect(waiting(tanvi)).toBe(0);
+  expect((await inside(id)).front).toBe(FRONT);
+});
+
 test('an answer that got lost: the file sent again changes nothing, and is ticked off', async () => {
   await meet();
   const id = await lend();

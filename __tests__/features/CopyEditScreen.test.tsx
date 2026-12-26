@@ -140,3 +140,15 @@ test('a refused library says what to do', async () => {
     screen.getByText('To choose a photo, allow photos in Settings.'),
   ).toBeTruthy();
 });
+
+test('its condition is here too, and shows what it is', async () => {
+  useBookCopies.setState({ setStory });
+  await open({ condition: 'good' });
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'Condition, Good' }));
+  });
+  await act(async () => {
+    fireEvent.press(screen.getByRole('button', { name: 'Not set' }));
+  });
+  expect(setStory).toHaveBeenCalledWith('b1', { condition: null });
+});

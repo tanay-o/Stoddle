@@ -11,13 +11,15 @@ import { circlesLeftAlone, useStartOver } from '../../stores/startOver';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
 import { HoldToConfirm } from '../../ui/HoldToConfirm';
-import { makeStyles, radius, spacing } from '../../ui/theme';
+import { CheckIcon } from '../../ui/icons';
+import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 import { SetupPage } from './SetupPage';
 
 const HOLD_MS = 2000;
 
 export function StartOverPage({ onLeave }: { onLeave: () => void }) {
   const styles = useStyles();
+  const colors = useColors();
   const saved = useStartOver(state => state.copy !== null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +85,6 @@ export function StartOverPage({ onLeave }: { onLeave: () => void }) {
   return (
     <SetupPage
       title="Start over"
-      line={saved ? 'Your copy is saved.' : null}
       onBack={cancel}
       backDisabled={busy}
       note={error}
@@ -128,6 +129,12 @@ export function StartOverPage({ onLeave }: { onLeave: () => void }) {
           </Text>
         ))}
       </View>
+      {saved ? (
+        <View style={styles.saved} accessibilityLiveRegion="polite">
+          <CheckIcon color={colors.buckram} size={sizes.rowIcon} />
+          <Text style={styles.savedText}>Your copy is saved.</Text>
+        </View>
+      ) : null}
     </SetupPage>
   );
 }
@@ -135,11 +142,18 @@ export function StartOverPage({ onLeave }: { onLeave: () => void }) {
 const useStyles = makeStyles((colors, type) => ({
   box: {
     backgroundColor: colors.leaf,
-    borderRadius: radius.lg,
+    borderRadius: radius.bubble,
     padding: spacing.md,
     gap: spacing.xs,
   },
   head: { ...type.headline, color: colors.ink },
   gone: { color: colors.danger },
+  saved: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  savedText: { ...type.headline, color: colors.buckram, flexShrink: 1 },
   text: { ...type.body, color: colors.faded },
 }));

@@ -57,6 +57,13 @@ import { services } from './services';
 const warn = (error: unknown) => console.warn('[loanFiles]', error);
 /** A file sent but not on the other phone's list by now goes again. */
 export const TRY_AGAIN_MS = 2 * 60_000;
+/**
+ * How often one file sets out while the two are together. After that it waits for the next meeting:
+ * a phone that never says it has a file would otherwise be sent it for as long as it is near.
+ */
+export const MOST_TRIES = 5;
+/** Seen again this long after its last try is a new meeting; sooner, only a gap in the radio. */
+const NEW_MEETING_MS = 10 * 60_000;
 
 /** What the lender ticked under Send with the book. All of it starts off. */
 export interface LendPick {
@@ -272,13 +279,15 @@ interface Going {
 const going = new Map<string, Going>();
 /** When a file last went out whole. */
 const sentAt = new Map<string, number>();
+/** How often each file has set out since the two met, and when last. */
+const tries = new Map<string, { peer: string; count: number; at: number }>();
 const looking = new Set<string>();
 const lookAgain = new Set<string>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function forgetSending(): void {
   for (const timer of timers.values()) clearTimeout(timer);
-  for (const memory of [near, going, sentAt, looking, lookAgain, timers])
+  for (const memory of [near, going, sentAt, tries, looking, lookAgain, timers])
     memory.clear();
 }
 
@@ -321,6 +330,8 @@ async function sendOne(peer: string): Promise<void> {
     if (!sendsFiles(loan)) continue;
     for (const file of files[loan.id] ?? []) {
       if (file.way !== 'out' || file.done) continue;
+      const tried = tries.get(file.name)?.count ?? 0;
+      if (tried >= MOST_TRIES) continue;
       if (now - (sentAt.get(file.name) ?? -Infinity) < TRY_AGAIN_MS) {
         waits = true;
         continue;
@@ -333,6 +344,7 @@ async function sendOne(peer: string): Promise<void> {
         name: file.name,
         at: now,
       };
+      tries.set(file.name, { peer, count: tried + 1, at: now });
       going.set(peer, mine);
       showGoing(loan.id, { name: file.name, percentage: 0 });
       try {
@@ -558,6 +570,9 @@ export function attachLoanFiles(
   };
   mesh.on('neighbor_seen', ({ address }) => {
     near.add(address);
+    const now = Date.now();
+    for (const [name, { peer, at }] of tries)
+      if (peer === address && now - at >= NEW_MEETING_MS) tries.delete(name);
     sendNext(address).catch(warn);
   });
   mesh.on('neighbor_lost', ({ address }) => {

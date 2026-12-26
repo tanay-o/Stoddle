@@ -16,7 +16,6 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bindingForTitle } from '../../domain/bindings';
-import { CONDITION_NAMES, COPY_CONDITIONS } from '../../domain/bookCopy';
 import { picksLine } from '../../domain/bookPicks';
 import { leftInCopy } from '../../domain/loans';
 import { useBookCopies, useBookCopy } from '../../stores/bookCopies';
@@ -25,7 +24,6 @@ import { usePickables } from '../../stores/bookPicks';
 import { useBookTabs } from '../../stores/bookTabs';
 import { useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
-import { ActionSheet } from '../../ui/ActionSheet';
 import { Book3D } from '../../ui/Book3D';
 import type { OpenedFrom } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
@@ -35,13 +33,11 @@ import { HeaderButton } from '../../ui/HeaderButton';
 import { useMistScroll } from '../../ui/mistScroll';
 import { makeStyles, radius, sizes, spacing, tabular } from '../../ui/theme';
 import { CameFromSheet } from './CameFromSheet';
+import { ConditionSheet, conditionName } from './ConditionSheet';
 import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
-import { BlockIcon } from '../../ui/icons';
-import { copyTop } from '../menuTop';
-import { StageBar } from '../../ui/StageBar';
 
 type Props = NativeStackScreenProps<LogParams, 'Copy'>;
 
@@ -99,7 +95,7 @@ export function CopyScreen({ navigation, route }: Props) {
         console.warn('[copy]', error);
         setNote("That didn't save. Try again.");
       });
-  const condition = copy?.condition ? CONDITION_NAMES[copy.condition] : null;
+  const condition = conditionName(copy);
   const flat = (
     <BookCover
       binding={book.binding ?? bindingForTitle(book.title)}
@@ -231,36 +227,15 @@ export function CopyScreen({ navigation, route }: Props) {
           saveStory({ cameFrom: text });
         }}
       />
-      <ActionSheet
+      <ConditionSheet
         visible={rating}
-        title="Condition"
-        message="The older it is, the more worn it looks."
-        top={copyTop(book, copy?.front)}
-        actions={[
-          {
-            title: 'Not set',
-            Icon: BlockIcon,
-            chosen: !copy?.condition,
-            staysOpen: true,
-            onPress: () => {
-              saveStory({ condition: null });
-            },
-          },
-        ]}
-        cancelTitle="Done"
+        book={book}
+        copy={copy}
+        onChange={value => {
+          saveStory({ condition: value });
+        }}
         onClose={() => setRating(false)}
-      >
-        <StageBar
-          label="Condition"
-          stages={COPY_CONDITIONS.map(value => CONDITION_NAMES[value])}
-          value={
-            copy?.condition ? COPY_CONDITIONS.indexOf(copy.condition) : null
-          }
-          onChange={stage => {
-            saveStory({ condition: COPY_CONDITIONS[stage] });
-          }}
-        />
-      </ActionSheet>
+      />
       {inside}
     </View>
   );

@@ -5,7 +5,7 @@
  * Bluetooth question.
  */
 import React, { useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { profileFromDraft } from '../../domain/profiles';
@@ -15,9 +15,8 @@ import { useIdentity } from '../../stores/identity';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { useProfiles } from '../../stores/profiles';
 import { SwitchRow } from '../../ui/FormRows';
-import { Group } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
-import { useColors } from '../../ui/theme';
+import { makeStyles, useColors } from '../../ui/theme';
 import { ShareCardView } from '../ShareCardView';
 import type { OnboardingParams } from './OnboardingNavigator';
 import { SetupPage } from './SetupPage';
@@ -27,6 +26,7 @@ type Props = NativeStackScreenProps<OnboardingParams, 'Nearby'>;
 
 export function NearbyScreen({ navigation }: Props) {
   const colors = useColors();
+  const styles = useStyles();
   const goOn = useSetupNext('nearby');
   const startMesh = useIdentity(state => state.startMesh);
   const status = useIdentity(state => state.meshStatus);
@@ -99,7 +99,7 @@ export function NearbyScreen({ navigation }: Props) {
       }}
     >
       <ShareCardView card={shareCard(profile, [])} seed={profile.handle} />
-      <Group footer="Next, your phone asks about Bluetooth. That is how it finds friends nearby.">
+      <View>
         <SwitchRow
           title="Show my name to people nearby"
           value={visible}
@@ -117,7 +117,15 @@ export function NearbyScreen({ navigation }: Props) {
             trackOn={colors.buckram}
           />
         ) : null}
-      </Group>
+      </View>
+      <Text style={styles.next}>
+        Next, your phone asks about Bluetooth. That is how it finds friends
+        nearby.
+      </Text>
     </SetupPage>
   );
 }
+
+const useStyles = makeStyles((colors, type) => ({
+  next: { ...type.footnote, color: colors.faded, textAlign: 'center' },
+}));

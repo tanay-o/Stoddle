@@ -158,13 +158,46 @@ test('a page of books already listed goes straight on to the next', async () => 
   expect(now().hits).toHaveLength(10);
 });
 
+test('it waits at 20 books, however often the end is reached, until Show more', async () => {
+  searchPage.mockImplementation(async (_query: string, page: number) => ({
+    hits: five(page),
+    total: 49534,
+  }));
+  await now().search('dune');
+  for (let i = 0; i < 10; i++) await now().more();
+  expect(searchPage).toHaveBeenCalledTimes(4);
+  expect(now()).toMatchObject({ waits: true, done: false, loading: false });
+  expect(now().hits).toHaveLength(20);
+
+  await now().showMore();
+  for (let i = 0; i < 10; i++) await now().more();
+  expect(searchPage).toHaveBeenCalledTimes(8);
+  expect(now().hits).toHaveLength(40);
+
+  // A new search starts at 20 again.
+  await now().search('emma');
+  for (let i = 0; i < 10; i++) await now().more();
+  expect(searchPage).toHaveBeenCalledTimes(12);
+});
+
+test('pages with only books already listed stop asking at the same place', async () => {
+  searchPage.mockImplementation(async () => ({ hits: five(1), total: 49534 }));
+  await now().search('dune');
+  await now().more();
+  expect(searchPage).toHaveBeenCalledTimes(4);
+  expect(now().waits).toBe(true);
+});
+
 test('it stops at 100 books and says there are more', async () => {
   searchPage.mockImplementation(async (_query: string, page: number) => ({
     hits: five(page),
     total: 49534,
   }));
   await now().search('dune');
-  for (let i = 0; i < 25; i++) await now().more();
+  for (let i = 0; i < 25; i++) {
+    await now().more();
+    await now().showMore();
+  }
   expect(searchPage).toHaveBeenCalledTimes(20);
   expect(now()).toMatchObject({ done: true, cut: true });
 });

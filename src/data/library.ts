@@ -397,7 +397,8 @@ export async function mergeBooks(
   plan: MergePlan,
   now: number,
 ): Promise<void> {
-  const { keepId, dropId, book, reads, dropSessions, settled } = plan;
+  const { keepId, dropId, book, reads, dropSessions, settled, wearsDropped } =
+    plan;
   const ids = [keepId, dropId];
   await db.execute('BEGIN');
   try {
@@ -458,8 +459,18 @@ export async function mergeBooks(
       'SELECT image FROM book_covers WHERE book_id = ?',
       [keepId],
     );
-    if (image != null && mine.rows[0]?.image !== image)
-      await keepCover(db, keepId, String(image), now);
+    const own = mine.rows[0]?.image;
+    if (image != null && own !== image) {
+      // The edition's own cover goes on, but never over one the reader photographed.
+      const photographed = copy?.frontSource === 'photo' && copy.front === own;
+      if (wearsDropped && !photographed) {
+        await db.execute('UPDATE book_covers SET image = ? WHERE book_id = ?', [
+          String(image),
+          keepId,
+        ]);
+        if (own != null) await keepCover(db, keepId, String(own), now);
+      } else await keepCover(db, keepId, String(image), now);
+    }
     // Your copy (1.2): what one lacks comes from the other, and the front not kept stays a cover.
     if (copy && otherCopy) {
       const one = fillCopy(copy, otherCopy);

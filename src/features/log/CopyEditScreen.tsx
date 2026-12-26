@@ -2,6 +2,7 @@
 /**
  * Edit your copy (1.2): a photo of each side of the book you own. A tap on a side photographs it
  * again or chooses a photo; Photograph my copy takes the sides that are missing, one after another.
+ * Its condition is here too (2026-12-26).
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
@@ -13,6 +14,7 @@ import { useBookCopies, useBookCopy } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
+import { Group, Row } from '../../ui/Group';
 import { useDialInset } from '../../ui/dialInset';
 import { CameraIcon, PhotoIcon, PlusIcon } from '../../ui/icons';
 import { useMistScroll } from '../../ui/mistScroll';
@@ -28,6 +30,7 @@ import {
 import { photoErrorCode } from '../photoPicker';
 import { photographCopy } from '../scan/openBookPhoto';
 import type { PhotoSource } from '../scan/openBookPhoto';
+import { ConditionSheet, conditionName } from './ConditionSheet';
 import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
 import { copyTop, imageTop } from '../menuTop';
@@ -52,6 +55,8 @@ export function CopyEditScreen({ navigation, route }: Props) {
   const book = useLibrary(state => state.books.find(b => b.id === id));
   const copy = useBookCopy(id);
   const [note, setNote] = useState<string | null>(null);
+  const [rating, setRating] = useState(false);
+  const condition = conditionName(copy);
   /** The side whose photo is being chosen, and what to open once its sheet has gone. */
   const [choosing, setChoosing] = useState<CopySide | null>(null);
   const afterChoose = useRef<(() => void) | null>(null);
@@ -131,7 +136,33 @@ export function CopyEditScreen({ navigation, route }: Props) {
             </Text>
           ) : null}
         </View>
+        <Group>
+          <Row
+            title="Condition"
+            value={condition ?? 'Not set'}
+            accessibilityLabel={`Condition, ${condition ?? 'not set'}`}
+            onPress={() => setRating(true)}
+          />
+        </Group>
       </ScrollView>
+      {book ? (
+        <ConditionSheet
+          visible={rating}
+          book={book}
+          copy={copy}
+          onChange={value => {
+            setNote(null);
+            useBookCopies
+              .getState()
+              .setStory(id, { condition: value })
+              .catch(error => {
+                console.warn('[copy]', error);
+                setNote("That didn't save. Try again.");
+              });
+          }}
+          onClose={() => setRating(false)}
+        />
+      ) : null}
       <ActionSheet
         visible={choosing !== null}
         title={choosing ? SIDE_NAMES[choosing] : undefined}

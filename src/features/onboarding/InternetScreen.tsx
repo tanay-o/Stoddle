@@ -11,10 +11,10 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { InternetChoice } from '../../domain/look';
 import { useAppearance } from '../../stores/appearance';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
-import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
 import { makeStyles } from '../../ui/theme';
 import type { OnboardingParams } from './OnboardingNavigator';
+import { SetupCard, SetupCards } from './SetupCard';
 import { SetupPage } from './SetupPage';
 import { useSetupNext } from './useSetupNext';
 
@@ -53,9 +53,9 @@ export function InternetScreen({ navigation }: Props) {
         goOn();
       }}
     >
-      <Group>
+      <SetupCards>
         {CHOICES.map(({ value, title, subtitle }) => (
-          <Row
+          <SetupCard
             key={value}
             title={title}
             subtitle={subtitle}
@@ -69,7 +69,7 @@ export function InternetScreen({ navigation }: Props) {
             }}
           />
         ))}
-      </Group>
+      </SetupCards>
       <Text style={styles.sent}>
         Open Library gets the book's ISBN, title and author, or its number
         there. Nothing else.

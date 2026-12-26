@@ -250,6 +250,16 @@ test('a page opens to write on; Draw brings out the tools', async () => {
   expect(screen.queryByRole('radio', { name: 'Pen' })).toBeNull();
 });
 
+test('nothing is added while drawing, and nothing is drawn while things are moved', async () => {
+  const add = () => screen.queryByRole('button', { name: 'Add to page' });
+  expect(add()).toBeTruthy();
+  await pressRole('tab', 'Draw');
+  expect(add()).toBeNull();
+  await pressRole('tab', 'Write');
+  expect(add()).toBeTruthy();
+  expect(screen.queryByTestId('draw-here')).toBeNull();
+});
+
 test('a stroke is kept in the page’s points and the chosen colour, and Undo takes it back', async () => {
   await pressRole('tab', 'Draw');
   await pressRole('radio', 'Red');

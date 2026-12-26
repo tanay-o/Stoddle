@@ -166,6 +166,20 @@ describe('Search', () => {
     expect(useBookSearch.getState().hits).toHaveLength(10);
   });
 
+  test('after 20 books the next come only from Show more', async () => {
+    await openSearch();
+    await type('found');
+    await press('Search');
+    const more = () => screen.queryByRole('button', { name: 'Show more' });
+    expect(more()).toBeNull();
+    for (let i = 0; i < 6; i++) await nearEnd();
+    expect(searchPage).toHaveBeenCalledTimes(4);
+    expect(more()).toBeTruthy();
+    await press('Show more');
+    expect(searchPage).toHaveBeenLastCalledWith('found', 5);
+    expect(more()).toBeNull();
+  });
+
   test("the keyboard's Search key searches too", async () => {
     await openSearch();
     await type('found');
