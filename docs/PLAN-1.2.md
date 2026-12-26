@@ -444,8 +444,9 @@ Small fixes, clear enough to build without pictures
 Pictures and a yes first
 - [ ] **Making a page is one walkthrough,** whichever way it starts: Blank page, Photo of a page or Scan the text.
   - The order: write, photograph or scan, then draw, then stickers, then the whole page, then where it goes, then Put in the book.
-  - **Stickers are a step of their own,** always offered before the page is added, and can be skipped. Today the packages only lie under the page. As the step opens, the page shrinks into a corner at the bottom and the stationery takes the whole screen, as the store does when a package is tapped (user, 2026-12-27). Proposed: **Add to page** brings the page back with the thing on it, and **Add more** tucks it away again. Drawing can be skipped too, and going back to an earlier step still works.
-  - **"Which page is it?" goes.** Where the page belongs is asked last: **At the front**, **At a page**, which then asks for the number, or **At the back**. The number is the page itself, not the one before it: 58 makes it page 58 (user, 2026-12-27). So a first page with no number printed on it, a dedication say, needs none.
+  - **Stickers are a step of their own,** always offered before the page is added, and can be skipped. Today the packages only lie under the page. As the step opens, the page shrinks into a corner at the bottom and the stationery takes the whole screen, as the store does when a package is tapped (user, 2026-12-27). **Add to page** brings the page up out of the corner with the thing on it. Proposed: **Add more** tucks it away again.
+  - **While writing, the tick never overlaps the keyboard** (user, 2026-12-27). Today it rides just above it (`KeyboardStickyView` in `PageEditor.tsx`), so check the gap on a phone. Drawing can be skipped too, and going back to an earlier step still works.
+  - **"Which page is it?" goes.** Where the page belongs is asked last: **At the front**, **On a page**, which then asks for the number, or **At the back**. The number is the page itself, not the one before it: 58 makes it page 58. It is picked on a small wheel that shows one number above and one below, or typed after a tap on it (user, 2026-12-27). So a first page with no number printed on it, a dedication say, needs none.
   - Where: `domain/pageSteps.ts` (a photo starts at adding things today, and writing goes past drawing), `PageEditor.tsx`, and the question in `InsideCopy.tsx`, asked before the page is made. Scan the text comes through `usePageScan`.
   - To settle when building: a page always has a number of 1 or more in the database, in what is lent and in exports, so the front and the back need a way to be kept that a phone on 1.1 can still read. A draft must also be kept before its place is known.
 - [ ] **The book view is rethought.** The 3D book comes first. The book view is the page a book opens to from Shelf (`BookScreen.tsx`), not Your copy's.
@@ -455,11 +456,10 @@ Pictures and a yes first
   - The same for books with and without a 3D copy.
   - **No gradient:** the foil on the card, and the whole page where a cover is opened, use the theme's plain colours. Bloom's own pages keep their sky.
   - This answers "Find more covers: the gradient doesn't look right" and most of "Opening a cover is to be rethought as a whole", both from 26 December.
-  - **How a cover opens is rethought too** (user, 2026-12-27, asked which way every cover should open: "Rethink this. What else can we add to show a new cover?"). Until pictures are approved it opens quietly, with one tap felt. The user turned down a dust jacket, a parcel and a bookshop shelf the same day. Drawn in their place, none agreed:
-    - D. Peel it off: the old cover comes off your 3D book from the corner, under your finger, and the new one is beneath it.
-    - E. Give it a spin: a flick spins the book too fast to read, and it stops on the new cover.
-    - F. Run the pages: the book opens, its pages run past, and it shuts with the new cover on.
-    - G. Printed for you: the cover's yellow, pink and blue inks fly in one at a time and land on a bare book.
+  - **How a cover opens is rethought too** (user, 2026-12-27, asked which way every cover should open: "Rethink this. What else can we add to show a new cover?"). Until pictures are approved it opens quietly, with one tap felt. The user turned down a dust jacket, a parcel and a bookshop shelf, and chose **Peel it off** the same day: the old cover comes off your 3D book from the corner, under your finger, and the new one is beneath it.
+    - **The plus gets one cover, with nothing to choose between** (user, 2026-12-27). `CoverPullScreen.tsx` opens first and loads it, then the peel starts. The row of sealed posters goes, and so does "2 of 3" on the book's own page.
+    - Proposed: the Bloom is spent as the peel starts. A cover that doesn't load says so there, with Try again, and spends nothing.
+    - To change with it: "Find more covers downloads one cover for each of a book's next three locked editions" in `CLAUDE.md` and `docs/DEVIATIONS.md` becomes one cover.
   - To show in the pictures: where the price, "2 of 3" while covers download, and "Not enough Bloom yet" go; the stack with one cover, with many, and with none; how a cover is put on; dark mode; the largest text size.
   - Where: `EditionCarousel.tsx`, `FindMoreCard.tsx`, `PullCard.tsx`, `CoverPullScreen.tsx`, `UnlockReveal.tsx`, `ui/Foil.tsx`.
 - [x] **Rarities go, all of it:** the names, the stamps, the foil, the odds and the different feel. Every cover opens the same way. This answers the open question under "No rarity on covers" (26 December). **Built** on `feat/no-rarities`, phone check pending. The sealed card's foil waits for the book view's pictures.
@@ -470,6 +470,7 @@ Pictures and a yes first
 - [ ] **Genres, then subjects, in Book details.** First the genre in Stoddle's own genre names, then a few tidied subjects as small labels, with no repeats and no library codes.
   - Today it is one line of up to 8 subjects as Open Library words them (`readableSubjects` in `domain/bookLookup.ts`, shown in `BookTiles.tsx`).
   - Proposed: a tested list in `src/domain/` that turns Open Library's subjects into Stoddle's genres. A book none of them fits shows no genre, not a guess. It uses what is on the phone already, with no new lookup.
+  - A book shows every genre that fits it, three at most (user, 2026-12-27).
 
 To talk through first
 - [ ] **Haptics, first in setup, then more prominent through the whole app.** The user chose moments and choices: every choice, step, tick, thing that lands and thing that finishes. Plain buttons and links stay silent.
@@ -483,7 +484,7 @@ To talk through first
 
 The order to build it in, each on its own branch, one on top of the other
 1. `fix/phone-notes-2026-12-27`: the six small fixes. **Built 2026-12-27.**
-2. One set of pictures for the page walkthrough, the book view, ways to open a cover, and genres. Wait for a clear yes on each. **Drawn 2026-12-27, waiting for the user's answers.** To settle with them: whether the 3D book wears another cover that is put on (today the book goes flat), and whether a book may show two genres.
+2. One set of pictures for the page walkthrough, the book view, ways to open a cover, and genres. Wait for a clear yes on each. **Drawn 2026-12-27, waiting for the user's answers.** To settle with them: whether the 3D book wears another cover that is put on (today the book goes flat), and whether anything below the cover changes.
 3. `feat/no-rarities`, before the book view, so the new view is never built around them. **Built 2026-12-27.**
 4. `feat/book-view`.
 5. `feat/page-walkthrough`.
