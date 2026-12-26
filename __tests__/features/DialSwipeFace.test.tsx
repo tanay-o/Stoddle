@@ -5,7 +5,15 @@ import { Text } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 
 import { DialSwipeFace } from '../../src/features/DialSwipeFace';
-import { sweepAlong, useTabSwipe } from '../../src/features/tabSwipe';
+import {
+  beginSweep,
+  closeSweep,
+  sweepAlong,
+  sweepIcon,
+  sweepMain,
+  sweepOld,
+  useTabSwipe,
+} from '../../src/features/tabSwipe';
 import type { Sweep } from '../../src/features/tabSwipe';
 
 const drag: Sweep = { from: 'Log', to: 'Me', closing: false };
@@ -23,13 +31,15 @@ test('it holds the old face and the new one while the thumb moves', async () => 
   expect(useTabSwipe.getState().sweep).toBe(drag);
 });
 
-test('once the colours have closed it goes, ready for the next swipe', async () => {
-  const { rerender } = await render(<DialSwipeFace sweep={drag} face={face} />);
+test('once the colours have closed and the icon has settled it goes, ready for the next swipe', async () => {
+  await render(<DialSwipeFace sweep={drag} face={face} />);
+  beginSweep();
+  expect([sweepOld.value, sweepMain.value]).toEqual([1, 1]);
+  expect(sweepIcon.value).toBeGreaterThan(1);
   sweepAlong.value = 0.8;
-  const closing = { ...drag, closing: true };
-  useTabSwipe.setState({ sweep: closing });
-  await rerender(<DialSwipeFace sweep={closing} face={face} />);
-  await act(async () => {});
+  // The gesture closes it itself, before the new tab is drawn.
+  await act(async () => closeSweep());
+  expect([sweepOld.value, sweepMain.value, sweepIcon.value]).toEqual([0, 0, 1]);
   expect(useTabSwipe.getState().sweep).toBeNull();
   expect(sweepAlong.value).toBe(0);
 });

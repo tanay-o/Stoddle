@@ -66,6 +66,9 @@ export interface EdgeSwipeOptions {
   /** How far the page follows from each edge, in points. */
   leftMost?: number;
   rightMost?: number;
+  /** Worklets: a swipe has started, and one that counts has let go. Both run before any drawing. */
+  begins?: (edge: Edge) => void;
+  letsGo?: (edge: Edge) => void;
   /** The thumb has started a swipe. */
   onStart?: (edge: Edge) => void;
   /** It let go far or fast enough. */
@@ -96,6 +99,8 @@ export function useEdgeSwipe(options: EdgeSwipeOptions): EdgeSwipe {
     leftMost = PULL_MOST,
     rightMost = PULL_MOST,
     after = 'stay',
+    begins,
+    letsGo,
     testID = 'edge',
   } = options;
   const [covers, setCovers] = useState(0);
@@ -124,7 +129,18 @@ export function useEdgeSwipe(options: EdgeSwipeOptions): EdgeSwipe {
     else latest.current.onCancel?.(edge);
   }, []);
 
-  const shared = { width, still, pull, along, after, started, ended, testID };
+  const shared = {
+    width,
+    still,
+    pull,
+    along,
+    after,
+    begins,
+    letsGo,
+    started,
+    ended,
+    testID,
+  };
   const fromLeft = useEdge({
     ...shared,
     edge: 'left',
@@ -150,6 +166,8 @@ function useEdge({
   pull,
   along,
   after,
+  begins,
+  letsGo,
   started,
   ended,
   testID,
@@ -162,6 +180,8 @@ function useEdge({
   pull: SharedValue<number>;
   along: SharedValue<number>;
   after: 'stay' | 'return' | 'caller';
+  begins?: (edge: Edge) => void;
+  letsGo?: (edge: Edge) => void;
   started: (edge: Edge) => void;
   ended: (edge: Edge, counts: boolean) => void;
   testID: string;
@@ -180,6 +200,7 @@ function useEdge({
     failOffsetY: [-FAIL_Y, FAIL_Y],
     onActivate: () => {
       'worklet';
+      begins?.(edge);
       scheduleOnRN(started, edge);
     },
     onUpdate: event => {
@@ -200,6 +221,7 @@ function useEdge({
           width,
         });
       const back = { duration: duration.standard, easing: ease.out };
+      if (counts) letsGo?.(edge);
       if (!counts) {
         pull.value = withSpring(0, spring.pop);
         along.value = withTiming(0, back);

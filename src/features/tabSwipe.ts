@@ -5,12 +5,19 @@
  * slides out or in when the tab changes (`tabMove`).
  */
 import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
-import { makeMutable } from 'react-native-reanimated';
+import {
+  ReduceMotion,
+  makeMutable,
+  withDelay,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { create } from 'zustand';
 
 import { SLIDE_MS } from '../domain/edgeSwipe';
 import type { Edge } from '../domain/edgeSwipe';
-import { duration, ease } from '../ui/motion';
+import { duration, ease, spring } from '../ui/motion';
 import type { TabName } from './tabBadges';
 
 /** What the dial knows. */
@@ -58,6 +65,66 @@ export const useTabSwipe = create<TabSwipeState>()(set => ({
 
 /** How far the thumb has pulled, 0 to 1: the first colour comes in from the rim with it. */
 export const sweepAlong = makeMutable(0);
+
+/** How much of the old face and of the main colour is left on the button, and the new icon's size. */
+export const sweepOld = makeMutable(1);
+export const sweepMain = makeMutable(1);
+export const sweepIcon = makeMutable(1);
+
+const OLD_CLOSES = {
+  duration: 300,
+  easing: ease.inOut,
+  reduceMotion: ReduceMotion.Never,
+};
+const MAIN_AFTER_MS = 130;
+const MAIN_CLOSES = {
+  duration: 360,
+  easing: ease.inOut,
+  reduceMotion: ReduceMotion.Never,
+};
+/** The new icon starts this large and settles. */
+const ICON_FROM = 1.22;
+/** How many of the two that end last, the main colour and the icon, are done. */
+const sweepDone = makeMutable(0);
+
+const sweepOver = () => {
+  useTabSwipe.getState().setSweep(null);
+  sweepAlong.value = 0;
+};
+
+/** The faces as a swipe starts. */
+export function beginSweep(): void {
+  'worklet';
+  sweepOld.value = 1;
+  sweepMain.value = 1;
+  sweepIcon.value = ICON_FROM;
+}
+
+/**
+ * The thumb has let go. It runs here, on the UI thread, so the colours move at once, however long
+ * the new tab takes to draw. The face goes only when both the colour and the icon are done.
+ */
+export function closeSweep(): void {
+  'worklet';
+  const done = (finished?: boolean) => {
+    'worklet';
+    if (!finished) return;
+    sweepDone.value += 1;
+    if (sweepDone.value === 2) scheduleOnRN(sweepOver);
+  };
+  sweepDone.value = 0;
+  sweepOld.value = withTiming(0, OLD_CLOSES);
+  sweepMain.value = withDelay(
+    MAIN_AFTER_MS,
+    withTiming(0, MAIN_CLOSES, done),
+    ReduceMotion.Never,
+  );
+  sweepIcon.value = withDelay(
+    OLD_CLOSES.duration,
+    withSpring(1, spring.pop, done),
+    ReduceMotion.Never,
+  );
+}
 
 /**
  * The navigator only keeps the page that leaves on screen until the change is over. It draws

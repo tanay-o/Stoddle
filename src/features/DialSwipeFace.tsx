@@ -5,45 +5,32 @@
  * and the new tab's icon settles. Called off, the colour goes back out to the rim.
  *
  * Three discs, one over the other: the new face, then the main colour, then the old face, and the
- * two on top shrink to nothing.
+ * two on top shrink to nothing. `closeSweep` moves them, from the gesture itself.
  */
-import React, { useEffect } from 'react';
+import React from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
-  ReduceMotion,
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
-  useSharedValue,
-  withDelay,
-  withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { CentreWipe } from '../ui/CentreWipe';
-import { ease, spring } from '../ui/motion';
+import { DiscWipe } from '../ui/DiscWipe';
 import { makeStyles, sizes } from '../ui/theme';
 import type { TabName } from './tabBadges';
-import { sweepAlong, useTabSwipe } from './tabSwipe';
+import {
+  sweepAlong,
+  sweepIcon,
+  sweepMain,
+  sweepOld,
+  useTabSwipe,
+} from './tabSwipe';
 import type { Sweep } from './tabSwipe';
 
 /** How far in from the rim the first colour comes while the thumb moves. */
 const COMES_IN = 0.24;
-const FIRST = {
-  duration: 300,
-  easing: ease.inOut,
-  reduceMotion: ReduceMotion.Never,
-};
-const SECOND_AFTER_MS = 130;
-const SECOND = {
-  duration: 360,
-  easing: ease.inOut,
-  reduceMotion: ReduceMotion.Never,
-};
-/** The new icon starts this large and settles. */
-const ICON_FROM = 1.22;
 
 export function DialSwipeFace({
   sweep,
@@ -54,31 +41,6 @@ export function DialSwipeFace({
   face: (tab: TabName) => ReactNode;
 }) {
   const styles = useStyles();
-  const { closing } = sweep;
-  const first = useSharedValue(1);
-  const second = useSharedValue(1);
-  const icon = useSharedValue(ICON_FROM);
-
-  useEffect(() => {
-    const over = () => {
-      useTabSwipe.getState().setSweep(null);
-      sweepAlong.value = 0;
-    };
-    if (!closing) return;
-    first.value = withTiming(0, FIRST);
-    icon.value = withDelay(
-      FIRST.duration,
-      withSpring(1, spring.pop),
-      ReduceMotion.Never,
-    );
-    second.value = withDelay(
-      SECOND_AFTER_MS,
-      withTiming(0, SECOND, done => {
-        if (done) scheduleOnRN(over);
-      }),
-      ReduceMotion.Never,
-    );
-  }, [closing, first, second, icon]);
 
   // Called off: gone once the colour is back at the rim.
   const goes = () => {
@@ -93,10 +55,10 @@ export function DialSwipeFace({
   );
 
   const old = useDerivedValue(
-    () => (1 - COMES_IN * sweepAlong.value) * first.value,
+    () => (1 - COMES_IN * sweepAlong.value) * sweepOld.value,
   );
   const settling = useAnimatedStyle(() => ({
-    transform: [{ scale: icon.value }],
+    transform: [{ scale: sweepIcon.value }],
   }));
   const size = sizes.dial;
   return (
@@ -104,12 +66,12 @@ export function DialSwipeFace({
       <View style={[styles.disc, styles.button]}>
         <Animated.View style={settling}>{face(sweep.to)}</Animated.View>
       </View>
-      <CentreWipe open={second} width={size} height={size}>
+      <DiscWipe open={sweepMain} size={size}>
         <View style={[styles.disc, styles.main]} />
-      </CentreWipe>
-      <CentreWipe open={old} width={size} height={size}>
+      </DiscWipe>
+      <DiscWipe open={old} size={size}>
         <View style={[styles.disc, styles.button]}>{face(sweep.from)}</View>
-      </CentreWipe>
+      </DiscWipe>
     </View>
   );
 }

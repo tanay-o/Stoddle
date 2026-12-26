@@ -24,7 +24,13 @@ import { EdgeSwipeView, useEdgeSwipe } from '../ui/EdgeSwipe';
 import { haptics } from '../ui/haptics';
 import { duration, ease } from '../ui/motion';
 import { useColors } from '../ui/theme';
-import { sweepAlong, tabMove, useTabSwipe } from './tabSwipe';
+import {
+  beginSweep,
+  closeSweep,
+  sweepAlong,
+  tabMove,
+  useTabSwipe,
+} from './tabSwipe';
 
 export function TabEdges({
   tab,
@@ -41,6 +47,10 @@ export function TabEdges({
   const beside = (edge: Edge) =>
     (edge === 'right' ? around?.next : around?.before) ?? null;
 
+  // The dial's colours, only when there is a tab to go to.
+  const fromLeft = !still && beside('left') !== null;
+  const fromRight = !still && beside('right') !== null;
+
   const edge = useEdgeSwipe({
     left: around !== null,
     right: around !== null,
@@ -50,6 +60,14 @@ export function TabEdges({
     along: sweepAlong,
     after: 'caller',
     testID: `tab-${tab}`,
+    begins: from => {
+      'worklet';
+      if (from === 'left' ? fromLeft : fromRight) beginSweep();
+    },
+    letsGo: from => {
+      'worklet';
+      if (from === 'left' ? fromLeft : fromRight) closeSweep();
+    },
     onStart: from => {
       const to = beside(from);
       if (!around?.current || !to) return;
