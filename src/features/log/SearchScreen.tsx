@@ -105,7 +105,8 @@ export function SearchScreen({ navigation, route }: Props) {
   const consent = useLookupConsent();
   const books = useLibrary(state => state.books);
   const libraryCovers = useLibrary(state => state.covers);
-  const { asked, hits, covers, loading, error, done, cut } = useBookSearch();
+  const { asked, hits, covers, loading, error, done, cut, waits } =
+    useBookSearch();
   const [query, setQuery] = useState(route.params?.query ?? '');
   const [offline, setOffline] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -304,6 +305,20 @@ export function SearchScreen({ navigation, route }: Props) {
         ListFooterComponent={
           <>
             {loading && <LoadingRows first={hits.length === 0} />}
+            {waits && (
+              <View style={styles.more}>
+                <Button
+                  title="Show more"
+                  variant="plain"
+                  onPress={() => {
+                    useBookSearch
+                      .getState()
+                      .showMore()
+                      .catch(failure => console.warn('[search]', failure));
+                  }}
+                />
+              </View>
+            )}
             {cut && (
               <Text style={styles.quiet}>
                 These are the first {hits.length}. Try a more exact title.
@@ -624,6 +639,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     fontFamily: fonts.semiBold,
     color: colors.buckram,
   },
+  more: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
   all: {
     minHeight: sizes.row,
     alignItems: 'center',

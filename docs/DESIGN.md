@@ -479,7 +479,7 @@ Every screen handles the same five states in the same way:
 - **The field:** a `leaf` field with the magnifier, "Title, author or ISBN", × to clear, and a Search button beside it, which drops under the field at the largest text sizes. The keyboard's key says Search too.
 - **On your shelf** shows as you type: five books, then "Show all 12". Each row has the cover (56 × 84), title, author, and its shelf, with the page for a book on Reading now.
 - **From Open Library** comes after Search: the same rows with "1969 · 279 pages", and "On your shelf" in `buckram` on one you have. Five placeholder rows stand in while five books load, and each cover takes the place of its own placeholder as it comes. A book with no cover shows its binding. If the words in the field have changed since, the heading says what the results are for.
-- **Under the list:** the next five loading, "The next books didn't come" with Try again, or at 100 books "Try a more exact title."
+- **Under the list:** the next five loading, "The next books didn't come" with Try again, a tinted **Show more** after every 20 books, or at 100 books "Try a more exact title."
 - **Other states:** "Find any book" with nothing typed, "No books found" with Type the book in, "You're offline" with Try again, and "Internet lookups are off" with Open Settings. Your shelf still works in all of them.
 - **The preview** (titled Book): the cover at 180 × 264, title, author, year and pages; a **Shelf** row starting on Want to read, which opens the shelves as a sheet; **Add to my shelf**; then About this book. Once added it says where, with **Open my copy**. A book without its author, or without pages for Reading now, says so and opens Add a book filled in.
 

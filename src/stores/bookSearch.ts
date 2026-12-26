@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Search (F25, 1.2): Open Library's answers to one search, five books at a time, each with its
- * cover. Call `search` only once the reader has agreed: that yes covers its further pages, covers
+ * cover, and twenty at most until the reader asks for more. Call `search` only once the reader has agreed: that yes covers its further pages, covers
  * and descriptions. Everything here is let go when Search closes; only a book you add is kept.
  */
 import { create } from 'zustand';
@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import { bookLookup, toLookupError } from '../data/bookLookup';
 import type { LookupError } from '../data/bookLookup';
 import type { SearchHit } from '../domain/bookLookup';
-import { addHits, hitKey, isLastPage } from '../domain/bookSearch';
+import { PAGES_A_TAP, addHits, hitKey, isLastPage } from '../domain/bookSearch';
 import { coversAllowed } from '../domain/look';
 import { useAppearance } from './appearance';
 
@@ -28,11 +28,15 @@ interface BookSearchState {
   error: LookupError | null;
   /** No more pages to ask for. */
   done: boolean;
+  /** Twenty more are listed: the next come only when the reader asks (`showMore`). */
+  waits: boolean;
   /** Books Open Library has beyond the ones listed when `done`. */
   cut: boolean;
   search(query: string): Promise<void>;
   /** The next five, as the list nears its end. Waits for `retry` after a failure. */
   more(): Promise<void>;
+  /** Show more was tapped: twenty more, five at a time. */
+  showMore(): Promise<void>;
   retry(): Promise<void>;
   describe(key: string): Promise<void>;
   /** Search closed, or its words were cleared. */
@@ -47,6 +51,7 @@ const EMPTY = {
   loading: false,
   error: null,
   done: false,
+  waits: false,
   cut: false,
 };
 
@@ -54,6 +59,8 @@ const EMPTY = {
 let run = 0;
 /** The last page that came. */
 let page = 0;
+/** The page the list stops at until Show more is tapped. */
+let stopAt = PAGES_A_TAP;
 /**
  * The end was reached while a page was loading. The list says so once a height, and the
  * placeholders are as tall as the books that take their place, so it wouldn't say it again.
@@ -82,8 +89,8 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
   }
 
   async function load(): Promise<void> {
-    const { asked, loading, done } = get();
-    if (asked === null || loading || done || !allowed()) return;
+    const { asked, loading, done, waits } = get();
+    if (asked === null || loading || done || waits || !allowed()) return;
     const mine = run;
     wanted = false;
     set({ loading: true, error: null });
@@ -97,11 +104,13 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
         const hits = addHits(before, got.hits);
         const last = isLastPage(page, got.hits.length, got.total);
         const fresh = hits.slice(before.length);
-        if (fresh.length === 0 && !last && allowed()) continue;
+        const waiting = !last && page >= stopAt;
+        if (fresh.length === 0 && !last && !waiting && allowed()) continue;
         set({
           hits,
           loading: false,
           done: last,
+          waits: waiting,
           cut: last && got.hits.length > 0 && got.total > hits.length,
         });
         fresh.forEach(hit => getCover(hit, mine));
@@ -119,6 +128,7 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
     async search(query) {
       run += 1;
       page = 0;
+      stopAt = PAGES_A_TAP;
       set({ ...EMPTY, asked: query.trim() });
       await load();
     },
@@ -126,6 +136,13 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
     async more() {
       if (get().loading) wanted = true;
       else if (get().error === null) await load();
+    },
+
+    async showMore() {
+      if (!get().waits) return;
+      stopAt += PAGES_A_TAP;
+      set({ waits: false });
+      await load();
     },
 
     retry: load,

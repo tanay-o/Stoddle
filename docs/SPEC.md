@@ -577,7 +577,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] A Search gem on Shelf, and Find online in Add a book, open Search.
 - [ ] Your own shelf is searched as you type, by title, author or ISBN, and nothing is sent.
-- [ ] Tapping Search asks Open Library, as the Internet setting allows. Books come five at a time with their covers, and the next five load near the end of the list.
+- [ ] Tapping Search asks Open Library, as the Internet setting allows. Books come five at a time with their covers, and the next five load near the end of the list. At 20 books it stops, and **Show more** brings up to 20 more, 100 at most.
 - [ ] Typing an ISBN finds that book with that edition's cover.
 - [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description, where you choose a shelf and add it.
 - [ ] A failed page keeps the books already listed and offers Try again.
