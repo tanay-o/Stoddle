@@ -994,3 +994,15 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The closed book leaves the writing out:** nobody could read it, and Shelf stays quick.
 - **Tabs and strips can't be written on.**
 - **No privacy rule changed.** A note's writing is part of its page, which leaves the phone only when the reader ticks it.
+
+### The friends bar (user-approved pictures 2026-12-26)
+
+- **Lending is gone from Messages.** Offers and books coming back are on the friend's ring and page. The chat keeps its own lending card, and notifications open what they did.
+- **A ring means an answer is wanted.** "You're friends now", a loan accepted or closed, a friendship to review and meetups get no ring and stay under Waiting for you.
+- **Only a message opens the chat,** not the page (user's choice).
+- **The ring's colours are their own,** the same in light and dark (user's request), so they are never read as somebody's picture colour or as the theme's accent.
+- **A swipe answers at once,** as its button does, with no question and no undo.
+- **On that page only the left edge goes back.** Elsewhere on iPhone a pushed page goes back with a swipe from anywhere, which would fight with accepting.
+- **An offered book has no cover yet,** because the cover comes after accepting. Its row shows the Lend icon.
+- **The demo has no circle invite.** Accepting one needs the other phone, and the demo's people have none.
+- **No privacy rule changed.** The bar uses only what is on the phone.

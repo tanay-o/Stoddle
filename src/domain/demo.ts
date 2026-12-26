@@ -1008,6 +1008,11 @@ export const DEMO_GUIDE: readonly {
         subtitle: 'A circle with no book, only a chat.',
       },
       {
+        title: 'The friends bar',
+        subtitle:
+          'On Messages, the ring round a face shows what they wait for. Wren has a book and a message, Marlow a book, Tessa a request. Tap one and answer with the buttons or a swipe.',
+      },
+      {
         title: 'Messages',
         subtitle:
           "A spoiler from Wren, and one to Marlow that didn't send. These people are made up, so nobody answers.",

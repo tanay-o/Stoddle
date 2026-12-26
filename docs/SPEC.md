@@ -601,6 +601,17 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] A friend on 1.1 still gets the cover.
 - [ ] Not Owned hides the copy and deletes nothing.
 
+### F28. The friends bar (1.2)
+
+- [ ] The bar at the top of Messages is one row, dragged left and right: people waiting for an answer, then those nearby, then other friends, then Add friend.
+- [ ] The ring round a picture has a part for each kind waiting: a book (offered or coming back), an unread message, a request (friend, circle invite, asking to join your circle). Nothing waiting: a thin, quiet ring. The colours are the same in light, dark and every theme, and never a picture's colour. A green dot means nearby.
+- [ ] Someone who is neither a friend nor nearby is in the bar while they wait. Someone blocked never is.
+- [ ] A tap opens their page when there is something to accept or decline, and the chat otherwise, also for a message alone.
+- [ ] Their page lists everything from them, each answered with its buttons or a swipe: right accepts, left declines. Both do the same thing, once. An answer that fails leaves the row there.
+- [ ] A screen reader hears what waits and who is nearby.
+- [ ] Waiting for you keeps what isn't one person's ask: meetups, news and friendships to review. The bell on Shelf still lists everything.
+- [ ] Nothing new is sent.
+
 ## Stats engine
 
 All formulas live in `src/domain/stats.ts` as pure functions of `(sessions, days, pageFloor, book, schedule, now, timeZone)`; `now` and `timeZone` are parameters so tests are deterministic.
