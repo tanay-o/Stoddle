@@ -274,7 +274,6 @@ describe('spend runs in the same queue as earnings', () => {
       spendBloomAndUnlock(database, {
         bookId: 'b',
         coverId: 1,
-        tier: 'rare',
         readNumber: 1,
         image: 'data:1',
         cost: { ...unlockRow('b', 1, NOW, 'UTC'), amount: -60 },

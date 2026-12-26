@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The moments the app celebrates, and the haptic each one plays. Pure data, no I/O. */
-import type { Tier } from './unlocks';
-
 export type CelebrationKind = 'bookAdded' | 'finished' | 'circle' | 'goal';
 
 /** One beat of a haptic pattern: a tap, or a held buzz for `duration` ms. */
@@ -36,7 +34,12 @@ const hum = (
  */
 export const HAPTIC_PATTERNS: Record<CelebrationKind, HapticBeat[]> = {
   bookAdded: [tap(0, 0.5), hum(40, 700, 0.45, 0.2), tap(780, 1, 0.7)],
-  finished: [tap(0, 0.5), tap(110, 0.75), tap(220, 1, 0.7), hum(330, 380, 0.55)],
+  finished: [
+    tap(0, 0.5),
+    tap(110, 0.75),
+    tap(220, 1, 0.7),
+    hum(330, 380, 0.55),
+  ],
   circle: [tap(0, 0.85, 0.6), tap(150, 0.85, 0.6), hum(300, 320, 0.5)],
   goal: [
     tap(0, 0.5),
@@ -48,39 +51,8 @@ export const HAPTIC_PATTERNS: Record<CelebrationKind, HapticBeat[]> = {
   ],
 };
 
-/** An unlock's haptic, longer the rarer the cover: Legendary plays the longest. */
-export const UNLOCK_HAPTICS: Record<Tier, HapticBeat[]> = {
-  common: [tap(0, 0.6)],
-  uncommon: [tap(0, 0.6), tap(120, 0.85, 0.6)],
-  rare: [tap(0, 0.6), tap(110, 0.8), tap(220, 1, 0.7), hum(330, 300, 0.5)],
-  legendary: [
-    tap(0, 0.6),
-    tap(100, 0.8),
-    tap(200, 1, 0.8),
-    hum(300, 600, 0.6),
-    tap(950, 1, 0.9),
-    hum(1000, 300, 0.4),
-  ],
-};
-
-/**
- * An unlock's confetti: none for Common, a small puff for Uncommon, a gilt burst for Rare, and the
- * full fall in gilt and the accent for Legendary.
- */
-export function unlockConfetti(
-  tier: Tier,
-): { pieces: number; gilt: boolean } | null {
-  switch (tier) {
-    case 'common':
-      return null;
-    case 'uncommon':
-      return { pieces: 12, gilt: false };
-    case 'rare':
-      return { pieces: 28, gilt: true };
-    case 'legendary':
-      return { pieces: 64, gilt: true };
-  }
-}
+/** A cover opened: one short tap, the same for every cover. */
+export const UNLOCK_HAPTIC: HapticBeat[] = [tap(0, 0.6)];
 
 /** Confetti marks the milestones; a book added only plays its haptic. */
 export function hasConfetti(kind: CelebrationKind): boolean {

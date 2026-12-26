@@ -2,11 +2,11 @@
 /**
  * The cover pull's posters (0.10.0): up to five sealed edition posters and the team's poster, side
  * by side in a row that scrolls sideways and snaps one poster to the middle, with the shelf's
- * haptic each time one arrives there. The poster in the middle rises to full size and shows three
- * facts under it: its year, its pages and the rarity it opens as. A tap on it chooses it; the
+ * haptic each time one arrives there. The poster in the middle rises to full size and shows the
+ * facts under it: its year and pages first. A tap on it chooses it; the
  * team's poster says "Coming soon" and can't be chosen. Posters stay sealed (foil, no picture):
  * a cover is only fetched once it is opened. Each is whole, with a rim, and nothing is laid over
- * it; the poster in the middle lights its rim and a soft glow behind it in its rarity's colour.
+ * it; the poster in the middle lights its rim and a soft glow behind it in the accent.
  */
 import React, { useCallback, useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
@@ -22,13 +22,11 @@ import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { languageName } from '../../domain/bookLookup';
-import { TIER_NAMES } from '../../domain/unlocks';
 import type { PullChoice } from '../../domain/unlocks';
 import { CoverGlow } from '../../ui/CoverGlow';
 import { Foil } from '../../ui/Foil';
 import { haptics } from '../../ui/haptics';
 import { makeStyles, radius, spacing, useColors } from '../../ui/theme';
-import { tierColor } from '../../ui/tiers';
 import { CARD } from './LockedCard';
 
 const SIDE_SCALE = 0.82;
@@ -39,7 +37,7 @@ const SIDE_SCALE = 0.82;
 const STEP = (CARD.width * (1 + SIDE_SCALE)) / 2 + spacing.lg;
 
 /**
- * What a poster shows about its edition: year, pages and rarity always (a dash for what isn't
+ * What a poster shows about its edition: year and pages always (a dash for what isn't
  * known), then publisher, language and ISBN when the edition gives them (0.11.0).
  */
 export function posterFacts(
@@ -49,12 +47,10 @@ export function posterFacts(
     return [
       { label: 'Year', value: '—' },
       { label: 'Pages', value: '—' },
-      { label: 'Rarity', value: 'Coming soon' },
     ];
   return [
     { label: 'Year', value: choice.year ? String(choice.year) : '—' },
     { label: 'Pages', value: choice.pages ? String(choice.pages) : '—' },
-    { label: 'Rarity', value: TIER_NAMES[choice.tier] },
     ...(choice.publisher
       ? [{ label: 'Publisher', value: choice.publisher }]
       : []),
@@ -106,9 +102,8 @@ export function PosterPicker({
       {centred?.kind === 'edition' ? (
         <View style={styles.glowSlot} pointerEvents="none">
           <CoverGlow
-            key={centred.tier}
             binding={null}
-            color={tierColor(colors, centred.tier)}
+            color={colors.buckram}
             width={CARD.width}
             height={CARD.height}
           />
@@ -131,11 +126,7 @@ export function PosterPicker({
             index={i}
             x={x}
             centred={i === index}
-            rim={
-              choice.kind === 'edition' && i === index
-                ? tierColor(colors, choice.tier)
-                : null
-            }
+            lit={choice.kind === 'edition' && i === index}
             onPress={() => {
               if (i !== indexRef.current) return;
               if (choice.kind === 'team') {
@@ -157,12 +148,7 @@ export function PosterPicker({
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
-                style={[
-                  styles.factValue,
-                  f.label === 'Rarity' && centred.kind === 'edition'
-                    ? { color: tierColor(colors, centred.tier) }
-                    : null,
-                ]}
+                style={styles.factValue}
               >
                 {f.value}
               </Text>
@@ -184,15 +170,15 @@ function Poster({
   index,
   x,
   centred,
-  rim,
+  lit,
   onPress,
 }: {
   choice: PullChoice;
   index: number;
   x: SharedValue<number>;
   centred: boolean;
-  /** The rarity's colour for the rim of the poster in the middle; none for the rest. */
-  rim: string | null;
+  /** The poster in the middle has the accent on its rim. */
+  lit: boolean;
   onPress: () => void;
 }) {
   const styles = useStyles();
@@ -240,7 +226,7 @@ function Poster({
         onPress={onPress}
         style={({ pressed }) => [
           styles.poster,
-          rim ? { borderColor: rim } : null,
+          lit && styles.lit,
           pressed && centred && !team && styles.pressed,
         ]}
       >
@@ -279,10 +265,11 @@ const useStyles = makeStyles((colors, type) => ({
     borderRadius: radius.fore,
     overflow: 'hidden',
     backgroundColor: colors.leaf,
-    // The rim: a pale edge on every poster, lit in the rarity's colour on the one in the middle.
+    // The rim: a pale edge on every poster, in the accent on the one in the middle.
     borderWidth: 2,
     borderColor: colors.onBindingSoft,
   },
+  lit: { borderColor: colors.buckram },
   pressed: { transform: [{ scale: 0.97 }] },
   posterFace: {
     flex: 1,

@@ -870,7 +870,6 @@ async function dressDemo(): Promise<void> {
       .unlock(
         finished!.id,
         coverId,
-        Math.random,
         readNumberOf(finished!.id, useLibrary.getState().reads),
       ),
   );

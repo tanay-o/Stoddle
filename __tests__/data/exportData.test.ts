@@ -13,6 +13,7 @@ import {
   putCover,
   putSession,
 } from '../../src/data/library';
+import { listUnlocks } from '../../src/data/unlocks';
 import { getCopy, putCopy } from '../../src/data/bookCopies';
 import { addToList, createList } from '../../src/data/lists';
 import { putFile } from '../../src/data/loanFiles';
@@ -339,7 +340,7 @@ test('an older export wearing an unlocked cover gives the copy its own one', asy
   await from.execute(
     `INSERT INTO cover_unlocks (book_id, cover_id, tier, read_number, unlocked_at, image)
      VALUES ('b1', NULL, NULL, 1, 5, 'data:image/jpeg;base64,OWNN'),
-            ('b1', 7, 'normal', 1, 6, 'data:image/jpeg;base64,AAAA')`,
+            ('b1', 7, 'rare', 1, 6, 'data:image/jpeg;base64,AAAA')`,
   );
   const read = readAppExport(
     JSON.stringify(toAppExport(await gatherExport(from, []), 100, '1.1.0')),
@@ -348,6 +349,11 @@ test('an older export wearing an unlocked cover gives the copy its own one', asy
   const to = await migratedMemoryDb();
   await applyRestore(to, planRestore(await readPhoneState(to), read.data));
   expect((await getCopy(to, 'b1'))?.front).toBe('data:image/jpeg;base64,OWNN');
+  // Rarities went in 1.2; what an old cover had is kept, and nothing shows it.
+  expect((await listUnlocks(to)).map(u => [u.coverId, u.tier])).toEqual([
+    [null, null],
+    [7, 'rare'],
+  ]);
 });
 
 /** The old profile in a file, and a phone just set up again with a new one. */

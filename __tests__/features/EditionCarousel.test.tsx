@@ -12,7 +12,6 @@ const cover = (key: string): CarouselItem => ({
   kind: 'cover',
   key,
   image: `data:image/jpeg;base64,/9j/${key}`,
-  tier: null,
   coverId: null,
   current: key === 'a',
 });

@@ -513,14 +513,15 @@ describe('the editions carousel', () => {
     expect(screen.getByText('Your cover')).toBeTruthy();
     expect(screen.getByText('Came with the book')).toBeTruthy();
     await turn('decrement');
-    expect(screen.getByText('Rare')).toBeTruthy();
+    expect(screen.getByText('Another edition')).toBeTruthy();
+    expect(screen.queryByText('Rare')).toBeNull();
     expect(screen.getByText('Opened, not in use')).toBeTruthy();
   });
 
-  test('an unlocked cover sits on the left, shows its tier and can go on, keeping the old one', async () => {
+  test('an unlocked cover sits on the left and can go on, keeping the old one', async () => {
     await renderBook('r1');
     await turn('decrement');
-    expect(screen.getByText('Edition 1 of 3 · Rare')).toBeTruthy();
+    expect(screen.getByText('Edition 1 of 3')).toBeTruthy();
     const keepWorn = jest.fn(async () => {});
     useUnlocks.setState({ keepWorn });
     await act(() =>

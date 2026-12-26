@@ -6,7 +6,6 @@ import { triggerPattern } from 'react-native-haptic-feedback';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { LibraryBook } from '../../src/domain/library';
-import { TIER_NAMES, rollTier } from '../../src/domain/unlocks';
 import { CoverPullScreen } from '../../src/features/log/CoverPullScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { useBloom } from '../../src/stores/bloom';
@@ -107,15 +106,16 @@ beforeEach(() => {
   );
 });
 
-test('it offers three sealed posters and the team poster, the middle one with its year, pages and rarity', async () => {
+test('it offers three sealed posters and the team poster, the middle one with its year and pages', async () => {
   await renderPull();
   expect(screen.getByText('Choose a cover')).toBeTruthy();
   expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(3);
   expect(
     screen.getByLabelText('A cover from the Stoddle team, coming soon'),
   ).toBeTruthy();
-  for (const label of ['Year', 'Pages', 'Rarity'])
+  for (const label of ['Year', 'Pages'])
     expect(screen.getByText(label)).toBeTruthy();
+  expect(screen.queryByText('Rarity')).toBeNull();
   // 0.11.0: three more details about the edition in the middle.
   for (const label of ['Publisher', 'Language', 'ISBN'])
     expect(screen.getByText(label)).toBeTruthy();
@@ -153,43 +153,28 @@ test('only editions whose cover is on the phone are offered (2026-12-16)', async
   expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(1);
 });
 
-test('the poster opens as the rarity it showed, with its own draw', async () => {
+test('the poster opens its own cover, on the read it was opened on', async () => {
   const unlock = unlockWith({
     ok: true,
-    tier: 'rare',
     image: 'data:image/jpeg;base64,/9j/C',
   });
   await renderPull();
-  const label = screen.getAllByLabelText(/^Poster 1\./)[0]!.props
-    .accessibilityLabel as string;
-  const shown = /Rarity (\w+)/.exec(label)![1];
   await pickFirst();
-  expect(unlock).toHaveBeenCalledWith(
-    'r1',
-    expect.any(Number),
-    expect.any(Function),
-    1,
-  );
-  const calls = unlock.mock.calls as unknown as [
-    string,
-    number,
-    () => number,
-  ][];
-  const draw = calls[0]![2];
-  expect(TIER_NAMES[rollTier(draw)]).toBe(shown);
+  expect(unlock).toHaveBeenCalledWith('r1', expect.any(Number), 1);
 });
 
 test('after the reveal the cover can be admired, then Keep current leaves it off', async () => {
   unlockWith({
     ok: true,
-    tier: 'legendary',
     image: 'data:image/jpeg;base64,/9j/C',
   });
   await renderPull();
   await pickFirst();
   await wait(4000);
   expect(screen.getByTestId('cover-admire')).toBeTruthy();
-  expect(screen.getAllByText('Legendary').length).toBeGreaterThan(0);
+  // Its edition, and no rarity.
+  expect(screen.getByText(/pages · Penguin · English$/)).toBeTruthy();
+  expect(screen.queryByText(/Common|Uncommon|Rare|Legendary/)).toBeNull();
   expect(jest.mocked(triggerPattern)).toHaveBeenCalled();
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Keep the old one' })),
@@ -201,7 +186,6 @@ test('after the reveal the cover can be admired, then Keep current leaves it off
 test('Use this cover puts it on, keeping the old one', async () => {
   unlockWith({
     ok: true,
-    tier: 'common',
     image: 'data:image/jpeg;base64,/9j/C',
   });
   const keepWorn = jest.fn(async () => {});
@@ -237,14 +221,14 @@ test('a cover no longer on the phone says so and stays on the posters', async ()
 
 test('with lookups off a cover on the phone still opens: nothing is sent', async () => {
   useAppearance.setState({ internet: 'never' });
-  const unlock = unlockWith({ ok: true, tier: 'rare', image: 'x' });
+  const unlock = unlockWith({ ok: true, image: 'x' });
   await renderPull();
   await pickFirst();
   expect(unlock).toHaveBeenCalled();
 });
 
 test('the team poster cannot be opened', async () => {
-  const unlock = unlockWith({ ok: true, tier: 'rare', image: 'x' });
+  const unlock = unlockWith({ ok: true, image: 'x' });
   withEditions([]);
   await renderPull();
   // Nothing locked: no posters at all.
@@ -285,7 +269,6 @@ test('Back and escape leave while the posters wait to be chosen', async () => {
 test('no way out while the cover is revealed; then escape keeps the current one', async () => {
   unlockWith({
     ok: true,
-    tier: 'legendary',
     image: 'data:image/jpeg;base64,/9j/C',
   });
   await renderPull();

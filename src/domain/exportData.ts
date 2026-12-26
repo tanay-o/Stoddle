@@ -44,7 +44,6 @@ import type { BookQuote } from './quotes';
 import { isFeeling } from './sessionNotes';
 import type { SessionNotes } from './sessionNotes';
 import type { Session } from './types';
-import type { Tier } from './unlocks';
 import { localDate } from './week';
 import type { BookWord } from './words';
 
@@ -70,7 +69,8 @@ export interface ListPlace {
 export interface ExportedUnlock {
   bookId: string;
   coverId: number | null;
-  tier: Tier | null;
+  /** The rarity from before 1.2, so an old cover comes back as it was. */
+  tier: string | null;
   readNumber: number;
   unlockedAt: number;
   image: string;
@@ -712,14 +712,15 @@ function readEdition(v: unknown): EditionCover {
   return edition;
 }
 
-const TIERS: Tier[] = ['common', 'uncommon', 'rare', 'legendary'];
+/** The rarities covers were opened with before 1.2. */
+const OLD_TIERS = ['common', 'uncommon', 'rare', 'legendary'];
 
 function readUnlock(v: unknown): ExportedUnlock {
   const o = obj(v);
   return {
     bookId: str(o.bookId),
     coverId: numOrNull(o.coverId),
-    tier: TIERS.find(t => t === o.tier) ?? null,
+    tier: OLD_TIERS.find(t => t === o.tier) ?? null,
     readNumber: num(o.readNumber),
     unlockedAt: num(o.unlockedAt),
     image: image(o.image),

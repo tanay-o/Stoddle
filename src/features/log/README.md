@@ -28,7 +28,7 @@ The personal library (the Shelf tab; its route is still `Log`).
   details gem from `DetailsGem.tsx` while details are missing).
 - **The cover pull** (`CoverPullScreen.tsx`, route `CoverPull`; Back until a cover is revealed): the card flies to the middle, fans into
   posters (`PosterPicker.tsx`: up to three sealed editions whose covers are on the phone, with year,
-  pages and rarity, and a team
+  and pages, and a team
   poster coming soon), opens with `UnlockReveal.tsx` (foil face that charges, then opens), then `CoverAdmire.tsx` (tilt sheen).
 - **Edit menu** (`useBookActions.tsx`; a list under the book's cover, `ActionSheet`'s `top`): Log Reading, Change Page…, finish, rate, Edit Book, Move To…, Add to List…,
   Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):

@@ -343,7 +343,7 @@ Setup
 Covers and the book view
 - [ ] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
 - [ ] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
-- [ ] **No rarity on covers:** Common and the rest go, as they sound vain.
+- [x] **No rarity on covers:** Common and the rest go, as they sound vain.
   - Open: the tiers also set a cover's odds, stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it? Answered on 2026-12-27: all of it.
 - [x] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
   - Open: what does a tap do on a book that isn't 3D?
@@ -455,9 +455,13 @@ Pictures and a yes first
   - The same for books with and without a 3D copy.
   - **No gradient:** the foil on the card, and the whole page where a cover is opened, use the theme's plain colours. Bloom's own pages keep their sky.
   - This answers "Find more covers: the gradient doesn't look right" and most of "Opening a cover is to be rethought as a whole", both from 26 December.
+  - **How a cover opens is rethought too** (user, 2026-12-27, asked which way every cover should open: "Rethink this. What else can we add to show a new cover?"). Until pictures are approved it opens quietly, with one tap felt. Ideas to draw, none agreed:
+    1. The dust jacket: the new cover flies in as an open paper jacket and wraps round your 3D book, front, spine, then back.
+    2. The parcel: a book in plain paper and ribbon flies in. You pull the ribbon and the paper falls off the screen.
+    3. The bookshop shelf: the covers stand with only their spines showing. You pull one out and it turns to face you. It would take the place of the row of sealed posters.
   - To show in the pictures: where the price, "2 of 3" while covers download, and "Not enough Bloom yet" go; the stack with one cover, with many, and with none; how a cover is put on; dark mode; the largest text size.
   - Where: `EditionCarousel.tsx`, `FindMoreCard.tsx`, `PullCard.tsx`, `CoverPullScreen.tsx`, `UnlockReveal.tsx`, `ui/Foil.tsx`.
-- [ ] **Rarities go, all of it:** the names, the stamps, the foil, the odds and the different feel. Every cover opens the same way. This answers the open question under "No rarity on covers" (26 December).
+- [x] **Rarities go, all of it:** the names, the stamps, the foil, the odds and the different feel. Every cover opens the same way. This answers the open question under "No rarity on covers" (26 December). **Built** on `feat/no-rarities`, phone check pending. The sealed card's foil waits for the book view's pictures.
   - The price doesn't change: every cover already costs 20 Bloom. The note of 26 December says the tiers set the price, which is wrong.
   - Covers already opened stay, with their dates; only the rarity isn't shown.
   - Proposed: the database column and old exports stay readable, and nothing new is written there. No migration that drops anything.
@@ -468,15 +472,18 @@ Pictures and a yes first
 
 To talk through first
 - [ ] **Haptics, first in setup, then more prominent through the whole app.** The user chose moments and choices: every choice, step, tick, thing that lands and thing that finishes. Plain buttons and links stay silent.
-  - Proposed for setup: a tick on each step forward, softer going back; choosing a card, a genre, a language or a colour; a book found by its barcode; each photo taken; a knock as the 3D book lands; Your shelf is ready; You're in.
-  - Proposed for the rest: a page put in the book, a sticker landing (built already), a tab changed by a swipe, a menu's tick, a book put on a shelf, a goal's number passing ten, a message sent, and a book or page that arrives from a friend.
-  - Setup already has some (cards, genres, colours). Steps have none; `SetupPage.tsx` is the one place for all of them.
-  - The names stay in `src/ui/haptics.ts`, and the Haptics switch in Settings turns all of it off. **Go through the list with the user before building, and try it on the phone.**
+  - **The list, gone through with the user on 2026-12-27.** Built last, so it covers the new screens too.
+    - Setup: a light tick for the next step, a softer one for going back and for skipping, and a knock as the 3D book lands.
+    - The app: a knock as a book is moved to another shelf, a light double tap as a book, a page or a message from a friend arrives while Stoddle is open, and a knock as the 3D book lands in the book view and back on Shelf.
+    - Choices get firmer everywhere: `haptics.choose` goes from light to medium.
+    - Not a choice in a pop-up menu: the user left it out.
+  - Felt already: a card, genre, language or colour chosen, a barcode read, a photo taken, Your shelf is ready, You're in, a page put in the book, a sticker landing, a tab changed by a swipe, a goal's number passing ten, and a message sent.
+  - Steps have none today; `SetupPage.tsx` is the one place for all of them. The names stay in `src/ui/haptics.ts`, and the Haptics switch in Settings turns all of it off. Try it on the phone.
 
 The order to build it in, each on its own branch, one on top of the other
-1. `fix/phone-notes-2026-12-27`: the six small fixes.
-2. One set of pictures for the page walkthrough, the book view with opening a cover, and genres. Wait for a clear yes on each.
-3. `feat/no-rarities`, before the book view, so the new view is never built around them.
+1. `fix/phone-notes-2026-12-27`: the six small fixes. **Built 2026-12-27.**
+2. One set of pictures for the page walkthrough, the book view, three ways to open a cover, and genres. Wait for a clear yes on each.
+3. `feat/no-rarities`, before the book view, so the new view is never built around them. **Built 2026-12-27.**
 4. `feat/book-view`.
 5. `feat/page-walkthrough`.
 6. `feat/genres`.

@@ -5,7 +5,7 @@
  * sealed edition posters and the team's poster (`PosterPicker`). The poster tapped is opened: Bloom
  * is spent and its cover, already on the phone, kept (`useUnlocks.unlock`; 2026-12-16: nothing is
  * sent), the card
- * charges and opens to the cover with the rarity stamp and confetti (`UnlockReveal`), then the cover can be
+ * charges and opens to the cover (`UnlockReveal`), then the cover can be
  * admired (`CoverAdmire`) and worn or kept. A failed opening says why and spends nothing.
  */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -21,15 +21,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bindingForTitle } from '../../domain/bindings';
-import { unlockConfetti } from '../../domain/celebrations';
 import { pullChoices, readNumberOf } from '../../domain/unlocks';
-import type { PullChoice, Tier } from '../../domain/unlocks';
-import { useAppearance } from '../../stores/appearance';
+import type { PullChoice } from '../../domain/unlocks';
 import { useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
 import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackBar } from '../../ui/BackButton';
-import { Confetti } from '../../ui/Confetti';
 import { Foil } from '../../ui/Foil';
 import { haptics } from '../../ui/haptics';
 import { motionTiming } from '../../ui/motion';
@@ -51,13 +48,11 @@ type Stage =
   | {
       kind: 'reveal';
       choice: Extract<PullChoice, { kind: 'edition' }>;
-      tier: Tier;
       image: string;
     }
   | {
       kind: 'admire';
       choice: Extract<PullChoice, { kind: 'edition' }>;
-      tier: Tier;
       image: string;
     };
 
@@ -73,16 +68,9 @@ export function CoverPullScreen({ route, navigation }: Props) {
   const editions = useUnlocks(state => state.editions[id]);
   const unlocks = useUnlocks(state => state.unlocks);
   const ready = useUnlocks(state => state.ahead.ready[id]);
-  const celebrations = useAppearance(state => state.celebrations);
   const [stage, setStage] = useState<Stage>({ kind: 'arrive' });
   const [note, setNote] = useState<string | null>(null);
-  const [confetti, setConfetti] = useState({
-    burst: 0,
-    pieces: 0,
-    gilt: false,
-  });
-
-  /** Drawn once when the pull opens, so the posters and their rarities hold still. */
+  /** Drawn once when the pull opens, so the posters hold still. */
   const [choices] = useState<PullChoice[]>(() => {
     const done = new Set(
       unlocks.filter(u => u.bookId === id).map(u => u.coverId),
@@ -148,13 +136,13 @@ export function CoverPullScreen({ route, navigation }: Props) {
       ReturnType<ReturnType<typeof useUnlocks.getState>['unlock']>
     >;
     try {
-      result = await useUnlocks.getState().unlock(
-        id,
-        choice.coverId,
-        // The poster's own draw, so it opens as the rarity it showed.
-        () => choice.roll,
-        readNumberOf(id, useLibrary.getState().reads),
-      );
+      result = await useUnlocks
+        .getState()
+        .unlock(
+          id,
+          choice.coverId,
+          readNumberOf(id, useLibrary.getState().reads),
+        );
     } catch {
       haptics.notEnough();
       setNote("This cover didn't open. No Bloom was spent. Try again.");
@@ -170,7 +158,6 @@ export function CoverPullScreen({ route, navigation }: Props) {
       setStage({
         kind: 'reveal',
         choice,
-        tier: result.tier,
         image: result.image,
       });
     } else {
@@ -204,10 +191,7 @@ export function CoverPullScreen({ route, navigation }: Props) {
     () =>
       stage.kind === 'admire'
         ? posterFacts(stage.choice)
-            .filter(
-              f =>
-                f.label !== 'Rarity' && f.label !== 'ISBN' && f.value !== '—',
-            )
+            .filter(f => f.label !== 'ISBN' && f.value !== '—')
             .map(f => (f.label === 'Pages' ? `${f.value} pages` : f.value))
         : [],
     [stage],
@@ -272,15 +256,9 @@ export function CoverPullScreen({ route, navigation }: Props) {
         <View style={styles.centre}>
           <UnlockReveal
             foil
-            tier={stage.tier}
             image={stage.image}
             title={book.title}
             binding={binding}
-            onStamp={tier => {
-              const size = unlockConfetti(tier);
-              if (size && celebrations)
-                setConfetti(c => ({ burst: c.burst + 1, ...size }));
-            }}
             onRevealed={() =>
               setStage(s =>
                 s.kind === 'reveal' ? { ...s, kind: 'admire' } : s,
@@ -295,7 +273,6 @@ export function CoverPullScreen({ route, navigation }: Props) {
           image={stage.image}
           title={book.title}
           binding={binding}
-          tier={stage.tier}
           facts={facts}
           onUse={() => {
             wear(stage.image).catch(() => {});
@@ -309,11 +286,6 @@ export function CoverPullScreen({ route, navigation }: Props) {
           <BackBar top={insets.top} onPress={() => navigation.goBack()} />
         </View>
       )}
-      <Confetti
-        burst={confetti.burst}
-        pieces={confetti.pieces}
-        gilt={confetti.gilt}
-      />
     </EdgeBack>
   );
 }

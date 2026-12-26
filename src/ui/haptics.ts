@@ -6,8 +6,7 @@
  */
 import { trigger, triggerPattern } from 'react-native-haptic-feedback';
 
-import { HAPTIC_PATTERNS, UNLOCK_HAPTICS } from '../domain/celebrations';
-import type { Tier } from '../domain/unlocks';
+import { HAPTIC_PATTERNS, UNLOCK_HAPTIC } from '../domain/celebrations';
 import type { CelebrationKind } from '../domain/celebrations';
 import type { StepFeel } from '../domain/disc';
 
@@ -87,8 +86,8 @@ export const haptics = {
   bloomEarned: () => play('impactLight'),
   /** A hold on a locked cover without the Bloom for it: a short "no". */
   notEnough: () => play('notificationError'),
-  /** A cover's tier stamps on: longer the rarer it is. */
-  unlocked: (tier: Tier) => {
-    if (enabled) triggerPattern(UNLOCK_HAPTICS[tier], options);
+  /** A cover opens. */
+  unlocked: () => {
+    if (enabled) triggerPattern(UNLOCK_HAPTIC, options);
   },
 };

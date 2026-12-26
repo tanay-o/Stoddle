@@ -34,6 +34,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Join two copies of a book** (user's request): when a book in a pasted list is on your shelf already, tap it and choose **Join with my copy**. It stays one book, with both ISBNs. Edit book lists the ISBN of each copy joined, also after merging a book that is on your shelf twice.
 
 ### Changed
+- **Covers have no rarity** (user's request): Common, Uncommon, Rare and Legendary are gone. Every cover opens the same way, for the same 20 Bloom, and the ones you opened stay.
 - **The small buttons round the dial stay** (user's request). They no longer fade after five seconds; scrolling down still tucks them away, and scrolling up brings them back.
 - **The dial starts with Shelf, then Messages, Circles, Events and Me** (user's request). If you have moved your gems on Me → Dial, your own order stays.
 - **Every menu in one style** (user's request): each pop-up menu is now a list with icons, with the book's cover or the person's picture beside its title. What is chosen now has a tick, and long lists scroll.

@@ -8,25 +8,22 @@ import { CHARGE_MS, UnlockReveal } from '../../src/features/log/UnlockReveal';
 beforeEach(() => {
   jest.useFakeTimers();
   jest.mocked(trigger).mockClear();
+  jest.mocked(triggerPattern).mockClear();
 });
 afterEach(() => jest.useRealTimers());
 
 function reveal(
   extra: Partial<React.ComponentProps<typeof UnlockReveal>> = {},
 ) {
-  const onStamp = jest.fn();
   const onRevealed = jest.fn();
   return {
-    onStamp,
     onRevealed,
     ui: (
       <UnlockReveal
         foil
-        tier="rare"
         image="data:image/jpeg;base64,/9j/C"
         title="Dune"
         binding="oxblood"
-        onStamp={onStamp}
         onRevealed={onRevealed}
         {...extra}
       />
@@ -34,32 +31,32 @@ function reveal(
   };
 }
 
-test('it charges with ticks, opens, then stamps once and hands over', async () => {
-  const { ui, onStamp, onRevealed } = reveal();
+test('it charges with ticks, opens, is felt once and hands over', async () => {
+  const opened = jest.mocked(triggerPattern);
+  const { ui, onRevealed } = reveal();
   await render(ui);
   expect(screen.getByTestId('unlock-rim')).toBeTruthy();
-  expect(onStamp).not.toHaveBeenCalled();
+  expect(opened).not.toHaveBeenCalled();
   // Three ticks while it charges.
   await act(async () => {
     jest.advanceTimersByTime(CHARGE_MS - 1);
   });
   expect(jest.mocked(trigger).mock.calls.length).toBeGreaterThanOrEqual(3);
-  expect(onStamp).not.toHaveBeenCalled();
+  expect(opened).not.toHaveBeenCalled();
   await act(async () => {
     jest.advanceTimersByTime(1 + 250);
   });
-  expect(onStamp).toHaveBeenCalledTimes(1);
-  expect(onStamp).toHaveBeenCalledWith('rare');
-  expect(screen.getByText('Rare')).toBeTruthy();
+  expect(opened).toHaveBeenCalledTimes(1);
   expect(onRevealed).not.toHaveBeenCalled();
   await act(async () => {
     jest.advanceTimersByTime(1100);
   });
   expect(onRevealed).toHaveBeenCalledTimes(1);
-  expect(onStamp).toHaveBeenCalledTimes(1);
+  expect(opened).toHaveBeenCalledTimes(1);
 });
 
 test('a screen that re-renders mid-charge does not restart it', async () => {
+  const opened = jest.mocked(triggerPattern);
   const first = reveal();
   const { rerender } = await render(first.ui);
   await act(async () => {
@@ -67,13 +64,13 @@ test('a screen that re-renders mid-charge does not restart it', async () => {
   });
   await rerender(reveal().ui);
   await act(async () => {
-    jest.advanceTimersByTime(CHARGE_MS - 300 + 250);
+    jest.advanceTimersByTime(CHARGE_MS - 300 + 249);
   });
-  expect(first.onStamp).not.toHaveBeenCalled();
+  expect(opened).not.toHaveBeenCalled();
   await act(async () => {
-    jest.advanceTimersByTime(0);
+    jest.advanceTimersByTime(1);
   });
-  expect(screen.getByText('Rare')).toBeTruthy();
+  expect(opened).toHaveBeenCalledTimes(1);
 });
 
 test('Use this cover and Keep current show when nothing hands over', async () => {
@@ -87,16 +84,15 @@ test('Use this cover and Keep current show when nothing hands over', async () =>
 });
 
 describe('with Reduce Motion', () => {
-  test('it stamps at once, still with the haptic, and never charges', async () => {
+  test('it opens at once, still with the haptic, and never charges', async () => {
     const reanimated = require('react-native-reanimated');
     const spy = jest
       .spyOn(reanimated, 'useReducedMotion')
       .mockReturnValue(true);
-    const { ui, onStamp } = reveal();
+    const { ui } = reveal();
     await render(ui);
-    expect(onStamp).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Rare')).toBeTruthy();
-    expect(jest.mocked(triggerPattern)).toHaveBeenCalled();
+    expect(jest.mocked(triggerPattern)).toHaveBeenCalledTimes(1);
+    expect(trigger).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 });

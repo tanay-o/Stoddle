@@ -30,7 +30,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import type { BindingName } from '../../domain/bindings';
 import { settleIndex } from '../../domain/shelf';
-import type { CarouselItem, Tier } from '../../domain/unlocks';
+import type { CarouselItem } from '../../domain/unlocks';
 import { carouselCaption } from '../../domain/unlocks';
 import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { BookCover } from '../../ui/BookCover';
@@ -226,12 +226,9 @@ export function EditionCarousel({
     },
   });
 
-  const item = items[index];
-  const tier: Tier | null = item?.kind === 'cover' ? item.tier : null;
   const caption = carouselCaption(
     index,
     count,
-    tier,
     items.some(i => i.kind === 'pull' || i.kind === 'find'),
   );
 

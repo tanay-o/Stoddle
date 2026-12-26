@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Cover unlocks: reading milestones, keyed by (book, read number, milestone), pay Bloom
- * (`./bloom`), and Bloom unlocks a book's real edition covers with a random rarity. The keys mean
+ * (`./bloom`), and Bloom opens a book's real edition covers, all alike since 1.2. The keys mean
  * back-pay, retries and edits that lower progress never pay twice or take anything away. The
  * random source is a parameter. `TokenGrant` names a milestone; 1.0.0 kept them as tokens.
  */
@@ -13,16 +13,6 @@ import type { BookStatus } from './library';
 import { currentPage, streak } from './stats';
 import { localDate } from './week';
 import type { Session } from './types';
-
-export type Tier = 'common' | 'uncommon' | 'rare' | 'legendary';
-export const TIERS: Tier[] = ['common', 'uncommon', 'rare', 'legendary'];
-
-export const TIER_NAMES: Record<Tier, string> = {
-  common: 'Common',
-  uncommon: 'Uncommon',
-  rare: 'Rare',
-  legendary: 'Legendary',
-};
 
 export type QuarterKey = 'q25' | 'q50' | 'q75';
 export type MilestoneKey =
@@ -38,14 +28,6 @@ export interface TokenGrant {
   milestone: MilestoneKey;
   betterOdds: boolean;
 }
-
-/** The chance of each rarity when a cover is unlocked. */
-export const TIER_ODDS: Record<Tier, number> = {
-  common: 0.5,
-  uncommon: 0.3,
-  rare: 0.15,
-  legendary: 0.05,
-};
 
 const QUARTERS: [QuarterKey, number][] = [
   ['q25', 0.25],
@@ -98,17 +80,6 @@ export function readNumberOf(
   return earlierReads.filter(read => read.bookId === bookId).length + 1;
 }
 
-/** The rarity of one unlock, from `random()` in [0, 1). */
-export function rollTier(random: () => number): Tier {
-  const r = random();
-  let edge = 0;
-  for (const tier of TIERS) {
-    edge += TIER_ODDS[tier];
-    if (r < edge) return tier;
-  }
-  return 'legendary';
-}
-
 /**
  * What every book has earned on its current read: for back-pay on the first launch and after each
  * save. A re-read counts only its own sessions (those since it started), and a book still waiting
@@ -150,7 +121,6 @@ export type CarouselItem =
       key: string;
       image: string;
       /** Null for "Your cover". */
-      tier: Tier | null;
       coverId: number | null;
       current: boolean;
     }
@@ -211,7 +181,7 @@ export function editionsToFetch<E extends { coverId: number }>(
  */
 export function carouselItems(
   wearing: string | null,
-  unlocks: { coverId: number | null; tier: Tier | null; image: string }[],
+  unlocks: { coverId: number | null; image: string }[],
   editions: { coverId: number; year: number | null }[],
   ahead: { ready: Set<number>; tried: Set<number> } = {
     ready: new Set(),
@@ -224,7 +194,6 @@ export function carouselItems(
       kind: 'cover',
       key: u.coverId === null ? `own:${own++}` : `c:${u.coverId}`,
       image: u.image,
-      tier: u.coverId === null ? null : u.tier,
       coverId: u.coverId,
       current: wearing !== null && u.image === wearing,
     }),
@@ -239,7 +208,6 @@ export function carouselItems(
           kind: 'cover',
           key: 'worn',
           image: wearing,
-          tier: null,
           coverId: null,
           current: true,
         };
@@ -266,9 +234,7 @@ export function carouselItems(
 export const PULL_POSTERS = 3;
 
 /**
- * One poster on the cover pull. An edition poster shows its year, pages and the rarity it opens as:
- * `roll` is the random draw that rarity came from, so the unlock can be given the same draw and
- * open exactly what the poster promised. The team poster is a place kept for a cover the Stoddle
+ * One poster on the cover pull. An edition poster shows its year and pages. The team poster is a place kept for a cover the Stoddle
  * team makes; it shows "Coming soon" and can't be picked yet.
  */
 export type PullChoice =
@@ -283,14 +249,12 @@ export type PullChoice =
       /** An Open Library language code, like `eng`. */
       language: string | null;
       isbn: string | null;
-      tier: Tier;
-      roll: number;
     }
   | { kind: 'team'; key: 'team' };
 
 /**
  * The posters of a cover pull: up to `PULL_POSTERS` locked editions chosen at random (no repeats),
- * each with its rarity drawn now, then the team poster. Nothing locked, no posters. Only editions
+ * then the team poster. Nothing locked, no posters. Only editions
  * whose cover the phone holds are passed in (2026-12-16), so opening one sends nothing.
  */
 export function pullChoices(
@@ -311,7 +275,6 @@ export function pullChoices(
   while (pool.length > 0 && picked.length < max) {
     const at = Math.min(pool.length - 1, Math.floor(random() * pool.length));
     const [edition] = pool.splice(at, 1);
-    const roll = random();
     picked.push({
       kind: 'edition',
       key: `c:${edition!.coverId}`,
@@ -321,8 +284,6 @@ export function pullChoices(
       publisher: edition!.publisher ?? null,
       language: edition!.language ?? null,
       isbn: edition!.isbn ?? null,
-      tier: rollTier(() => roll),
-      roll,
     });
   }
   return [...picked, { kind: 'team', key: 'team' }];
@@ -337,18 +298,15 @@ export function carouselStart(items: CarouselItem[]): number {
 }
 
 /**
- * The lines under the carousel: which edition is in the middle (with its tier once unlocked), what
+ * The lines under the carousel: which edition is in the middle, what
  * an unlock costs in Bloom, or that none are left to unlock.
  */
 export function carouselCaption(
   index: number,
   count: number,
-  tier: Tier | null,
   anyLocked: boolean,
 ): { line: string; waiting: string | null } {
-  const line = `Edition ${index + 1} of ${count}${
-    tier ? ` · ${TIER_NAMES[tier]}` : ''
-  }`;
+  const line = `Edition ${index + 1} of ${count}`;
   if (!anyLocked)
     return {
       line,

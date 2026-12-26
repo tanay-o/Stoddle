@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
-  TIER_ODDS,
   carouselCaption,
   carouselItems,
   carouselStart,
@@ -12,10 +11,8 @@ import {
   progressTokens,
   pullChoices,
   readNumberOf,
-  rollTier,
   streakMilestone,
 } from '../../src/domain/unlocks';
-import type { Tier } from '../../src/domain/unlocks';
 
 /** A seeded random source (Park–Miller), so the odds test is the same every run. */
 function seeded(seed: number): () => number {
@@ -94,34 +91,6 @@ test('the read number counts earlier reads of that book only', () => {
   expect(readNumberOf('z', reads)).toBe(1);
 });
 
-describe('rollTier', () => {
-  test('the odds are 50 / 30 / 15 / 5', () => {
-    expect(TIER_ODDS).toEqual({
-      common: 0.5,
-      uncommon: 0.3,
-      rare: 0.15,
-      legendary: 0.05,
-    });
-  });
-  test('over 100,000 seeded rolls each tier comes up as often as its odds', () => {
-    const random = seeded(42);
-    const counts: Record<Tier, number> = {
-      common: 0,
-      uncommon: 0,
-      rare: 0,
-      legendary: 0,
-    };
-    const n = 100_000;
-    for (let i = 0; i < n; i++) counts[rollTier(random)] += 1;
-    for (const tier of Object.keys(counts) as Tier[])
-      expect(Math.abs(counts[tier] / n - TIER_ODDS[tier])).toBeLessThan(0.01);
-  });
-  test('the bottom of the range is Common and the top Legendary', () => {
-    expect(rollTier(() => 0)).toBe('common');
-    expect(rollTier(() => 0.999999)).toBe('legendary');
-  });
-});
-
 describe('libraryTokens: what every book has earned on its current read', () => {
   const session = (endPage: number, endedAt: number) => ({
     id: `s${endedAt}`,
@@ -180,8 +149,8 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
     { editionKey: 'e3', coverId: 13, year: 2001 },
   ];
   const unlocks = [
-    { coverId: null, tier: null, image: 'data:mine' },
-    { coverId: 12, tier: 'rare' as const, image: 'data:12' },
+    { coverId: null, image: 'data:mine' },
+    { coverId: 12, image: 'data:12' },
   ];
   /** These editions' covers are on the phone (2026-12-16). */
   const onPhone = (list: { coverId: number }[]) => {
@@ -196,7 +165,6 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
         kind: 'cover',
         key: 'c:12',
         image: 'data:12',
-        tier: 'rare',
         coverId: 12,
         current: false,
       },
@@ -204,7 +172,6 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
         kind: 'cover',
         key: 'own:0',
         image: 'data:mine',
-        tier: null,
         coverId: null,
         current: true,
       },
@@ -214,8 +181,8 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
   test('no pull tile once every edition is unlocked', () => {
     const all = [
       ...unlocks,
-      { coverId: 11, tier: 'common' as const, image: 'data:11' },
-      { coverId: 13, tier: 'common' as const, image: 'data:13' },
+      { coverId: 11, image: 'data:11' },
+      { coverId: 13, image: 'data:13' },
     ];
     expect(
       carouselItems('data:mine', all, editions).some(i => i.kind === 'pull'),
@@ -272,7 +239,6 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
       kind: 'cover',
       key: 'worn',
       image: 'data:new',
-      tier: null,
       coverId: null,
       current: true,
     });
@@ -311,21 +277,20 @@ describe('carouselItems: the book view big cover as a carousel of editions', () 
 });
 
 describe('carouselCaption', () => {
-  test('which edition, with its tier once unlocked', () => {
-    expect(carouselCaption(2, 41, 'rare', true)).toEqual({
-      line: 'Edition 3 of 41 · Rare',
+  test('which edition, and no rarity', () => {
+    expect(carouselCaption(2, 41, true)).toEqual({
+      line: 'Edition 3 of 41',
       waiting: 'Open for 20 Bloom',
     });
-    expect(carouselCaption(0, 41, null, true).line).toBe('Edition 1 of 41');
   });
   test('the price in Bloom', () => {
-    expect(carouselCaption(0, 4, null, true)).toEqual({
+    expect(carouselCaption(0, 4, true)).toEqual({
       line: 'Edition 1 of 4',
       waiting: 'Open for 20 Bloom',
     });
   });
   test('when nothing is left to unlock', () => {
-    expect(carouselCaption(0, 4, null, false)).toEqual({
+    expect(carouselCaption(0, 4, false)).toEqual({
       line: 'Edition 1 of 4',
       waiting: "You've opened every cover",
     });
@@ -490,7 +455,7 @@ describe('pullChoices: the three posters of a cover pull', () => {
     );
   });
 
-  test('each poster shows its year, pages and the rarity it will open as', () => {
+  test('each poster shows its year and pages, and has no rarity', () => {
     const [first] = pullChoices(locked.slice(0, 1), seeded(1));
     expect(first).toMatchObject({
       kind: 'edition',
@@ -499,7 +464,7 @@ describe('pullChoices: the three posters of a cover pull', () => {
       year: 1990,
       pages: null,
     });
-    if (first?.kind !== 'edition') throw new Error('expected an edition');
-    expect(rollTier(() => first.roll)).toBe(first.tier);
+    expect(first).not.toHaveProperty('tier');
+    expect(first).not.toHaveProperty('roll');
   });
 });

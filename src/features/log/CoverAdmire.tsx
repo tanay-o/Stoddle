@@ -2,7 +2,7 @@
 /**
  * A cover just opened, to admire (0.10.0): alone in the middle of the screen with room all round,
  * a deep layered shadow under it, and a sheen of light across it that moves as the phone tilts or a
- * finger drags it, like a foil card held to the light. Its rarity and edition sit underneath, then
+ * finger drags it, like a foil card held to the light. Its edition sits underneath, then
  * Use this cover and Keep current. With Reduce Motion the cover stays still and only fades in.
  */
 import React, { useEffect, useState } from 'react';
@@ -28,8 +28,6 @@ import Svg, {
 
 import type { BindingName } from '../../domain/bindings';
 import { TILT } from '../../domain/tilt';
-import { TIER_NAMES } from '../../domain/unlocks';
-import type { Tier } from '../../domain/unlocks';
 import { coverColoursLater, knownCoverColours } from '../../data/coverColours';
 import { BookCover } from '../../ui/BookCover';
 import { IconButton } from '../../ui/IconButton';
@@ -42,7 +40,6 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
-import { tierColor } from '../../ui/tiers';
 import { CARD } from './LockedCard';
 import { useCoverLean } from './useCoverLean';
 
@@ -53,7 +50,6 @@ export function CoverAdmire({
   image,
   title,
   binding,
-  tier,
   facts,
   onUse,
   onKeep,
@@ -61,7 +57,6 @@ export function CoverAdmire({
   image: string;
   title: string;
   binding: BindingName;
-  tier: Tier;
   /** The edition's year and pages, as shown on its poster. */
   facts: string[];
   onUse: () => void;
@@ -327,9 +322,6 @@ export function CoverAdmire({
         </View>
       </GestureDetector>
       <View style={styles.lines}>
-        <Text style={[styles.tier, { color: tierColor(colors, tier) }]}>
-          {TIER_NAMES[tier]}
-        </Text>
         {facts.length > 0 ? (
           <Text style={styles.facts}>{facts.join(' · ')}</Text>
         ) : null}
@@ -377,7 +369,6 @@ const useStyles = makeStyles((colors, type) => ({
     overflow: 'visible',
   },
   lines: { alignItems: 'center', gap: spacing.xs },
-  tier: { ...type.headline2 },
   facts: { ...type.subhead, color: colors.faded },
   choices: {
     flexDirection: 'row',

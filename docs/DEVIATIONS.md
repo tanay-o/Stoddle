@@ -1021,3 +1021,10 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Getting your shelf ready lies flat.** The covers no longer turn toward the screen's edges, which 1.2 had added. They pass at 40 points a second, not the 26 chosen earlier so titles could be read: the user asked for faster, and a row can now be dragged back.
 - **A row can't be dragged ahead,** because the next book is only chosen as it comes in. Going back stops at the first full screen of books.
 - **Two arrows on an open book on Shelf.** The first stays where it was tapped, and the one after the details stays too.
+
+### Covers have no rarity (user's decision 2026-12-27)
+
+- **All of it went:** the names, the odds, the stamp, and the colours, confetti and haptics that came with them, and the Debug screen's buttons to force one. The user found them vain. This replaces the rarities under "Cover unlocks" and "The cover pull" above.
+- **What an old cover had is kept, and shown nowhere.** The `tier` column of `cover_unlocks` stays, new covers leave it empty, and exports and restores still carry an old value, so nothing is lost and there is no migration.
+- **`better_odds` stays** on 1.0's tokens: it is how the move to Bloom knows what each was worth.
+- **For now a cover opens quietly:** it charges, opens and is felt once, as Common did. The user asked to rethink how a cover is shown, so what replaces it, and the sealed card's foil, wait for pictures and a yes.
