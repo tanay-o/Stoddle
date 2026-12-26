@@ -15,6 +15,7 @@ import { useOwnPages } from '../../stores/bookPages';
 import { useLibrary } from '../../stores/library';
 import { useLentCopy } from '../../stores/loanFiles';
 import { useLoans } from '../../stores/loans';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { Book3D } from '../../ui/Book3D';
 import type { OpenedFrom } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
@@ -83,8 +84,9 @@ export function LentCopyScreen({ navigation, route }: Props) {
     />
   );
   return (
-    <View
+    <EdgeBack
       ref={rootRef}
+      onBack={() => navigation.goBack()}
       collapsable={false}
       style={styles.page}
       testID="lent-copy"
@@ -145,7 +147,7 @@ export function LentCopyScreen({ navigation, route }: Props) {
         </Text>
       </ScrollView>
       {inside}
-    </View>
+    </EdgeBack>
   );
 }
 

@@ -53,6 +53,7 @@ import {
   startIndex,
 } from '../../domain/shelf';
 import { swipeIntent } from '../../domain/coverSwipe';
+import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { duration, ease, motionTiming, spring } from '../../ui/motion';
 import { BookCover } from '../../ui/BookCover';
 import { haptics } from '../../ui/haptics';
@@ -309,7 +310,9 @@ export function BookShelf<B extends ShelfBook>({
   );
 
   const panStart = useSharedValue(0);
+  const edges = useWaitForEdges();
   const pan = usePanGesture({
+    requireToFail: edges,
     activeOffsetX: [-PAN_START, PAN_START],
     failOffsetY: [-PAN_FAIL_Y, PAN_FAIL_Y],
     onActivate: event => {

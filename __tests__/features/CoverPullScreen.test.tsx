@@ -12,6 +12,7 @@ import { useAppearance } from '../../src/stores/appearance';
 import { useBloom } from '../../src/stores/bloom';
 import { useLibrary } from '../../src/stores/library';
 import { useUnlocks } from '../../src/stores/unlocks';
+import { swipeBack } from '../../test-support/swipeBack';
 
 const book: LibraryBook = {
   id: 'r1',
@@ -277,6 +278,8 @@ test('Back and escape leave while the posters wait to be chosen', async () => {
   expect(goBack).toHaveBeenCalledTimes(1);
   await escape();
   expect(goBack).toHaveBeenCalledTimes(2);
+  await swipeBack('cover-pull');
+  expect(goBack).toHaveBeenCalledTimes(3);
 });
 
 test('no way out while the cover is revealed; then escape keeps the current one', async () => {
@@ -290,6 +293,7 @@ test('no way out while the cover is revealed; then escape keeps the current one'
   expect(screen.queryByTestId('cover-admire')).toBeNull();
   expect(back()).toBeNull();
   await escape();
+  await swipeBack('cover-pull');
   expect(goBack).not.toHaveBeenCalled();
   await wait(4000);
   expect(screen.getByTestId('cover-admire')).toBeTruthy();

@@ -15,11 +15,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  useSharedValue,
-} from 'react-native-reanimated';
+import { FadeIn, FadeOut, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { CommonResolutions, usePhotoOutput } from 'react-native-vision-camera';
@@ -32,6 +28,7 @@ import { COPY_SIDES } from '../../domain/bookCopy';
 import type { CopySide } from '../../domain/bookCopy';
 import { useBookPhoto } from '../../stores/bookPhoto';
 import type { BookPhotoRequest } from '../../stores/bookPhoto';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackButton } from '../../ui/BackButton';
 import { findBook, openPhoto, sizeOf, straighten } from '../../ui/bookPhoto';
 import type { BookPhoto } from '../../ui/bookPhoto';
@@ -261,8 +258,10 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
 
   const last = again || !copy;
   return (
-    <Animated.View
+    <EdgeBack
       entering={FadeIn.duration(duration.quick)}
+      onBack={back}
+      after="return"
       exiting={FadeOut.duration(duration.quick)}
       style={[
         styles.page,
@@ -383,7 +382,7 @@ function PhotographBook({ request }: { request: BookPhotoRequest }) {
           onTake={capture}
         />
       )}
-    </Animated.View>
+    </EdgeBack>
   );
 }
 

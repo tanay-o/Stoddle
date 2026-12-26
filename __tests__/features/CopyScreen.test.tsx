@@ -15,6 +15,7 @@ import { useBookPicks } from '../../src/stores/bookPicks';
 import { useLoans } from '../../src/stores/loans';
 import { useQuotes } from '../../src/stores/quotes';
 import { useWords } from '../../src/stores/words';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => null };
@@ -268,4 +269,10 @@ test('quotes, words and pages are counted with what friends left, and a tap open
   await press('Pages, 1');
   expect(await screen.findByTestId('inside-copy')).toBeTruthy();
   expect(screen.getByText('Your page')).toBeTruthy();
+});
+
+test('a swipe in from the left edge goes back', async () => {
+  await open();
+  await swipeBack('copy-page');
+  expect(goBack).toHaveBeenCalledTimes(1);
 });

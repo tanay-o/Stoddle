@@ -41,6 +41,7 @@ import { useWalkthroughs } from '../../src/stores/walkthroughs';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { fitCover } from '../../src/domain/coverFlight';
 import { coverSizes, spacing } from '../../src/ui/theme';
+import { swipeBack } from '../../test-support/swipeBack';
 
 /** Stands in for the dial: draws the gems the screen hands it, as buttons. */
 function GemsProbe() {
@@ -1484,4 +1485,16 @@ describe('a Stoddle pick (1.2)', () => {
     expect(screen.queryByRole('button', { name: 'Start reading' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open the book' })).toBeNull();
   });
+});
+
+test('a swipe in from the left edge goes back, and from the full-size cover only puts it back', async () => {
+  await renderBook('r1');
+  goBack.mockClear();
+  await swipeBack('book-view');
+  expect(goBack).toHaveBeenCalledTimes(1);
+  await tapCover(screen.getByLabelText('Book r1, cover'));
+  await swipeBack('cover-display');
+  await act(() => new Promise<void>(done => setTimeout(done, 600)));
+  expect(screen.queryByTestId('cover-display')).toBeNull();
+  expect(goBack).toHaveBeenCalledTimes(1);
 });

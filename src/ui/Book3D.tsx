@@ -31,6 +31,7 @@ import {
 import type { BookPose } from '../domain/book3d';
 import type { BookTab } from '../domain/bookTabs';
 import type { CopyCondition } from '../domain/bookCopy';
+import { edgeRefs, useWaitForEdges } from './EdgeSwipe';
 import { drawBook, tabMeshes } from './bookMesh';
 import type { BookParts } from './bookMesh';
 import { keptParts, partsFor } from './bookPartsKept';
@@ -191,6 +192,7 @@ export function Book3D({
     };
   }, [opener, parts, turn]);
 
+  const edges = useWaitForEdges();
   if (!drawn) return <>{children}</>;
 
   const asItLies = (at: number): OpenedFrom => ({
@@ -213,6 +215,7 @@ export function Book3D({
     );
   };
   const pan = Gesture.Pan()
+    .requireExternalGestureToFail(...edgeRefs(edges))
     .activeOffsetX([-DRAG_FROM, DRAG_FROM])
     .failOffsetY([-SCROLL_FROM, SCROLL_FROM])
     .onStart(() => {

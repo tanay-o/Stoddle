@@ -26,6 +26,7 @@ import { useOnboardingDraft } from '../../src/stores/onboardingDraft';
 import { useSetupAgain } from '../../src/stores/setupAgain';
 import { useStartOver } from '../../src/stores/startOver';
 import { useWalkthroughs } from '../../src/stores/walkthroughs';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -281,5 +282,15 @@ describe('the invitation', () => {
     expect(screen.getByText('Hold to erase this phone')).toBeTruthy();
     await press('Cancel');
     expect(useStartOver.getState().copy).toBeNull();
+  });
+
+  test('a swipe in from the left edge leaves Start over, as Back does', async () => {
+    useSetupAgain.setState({ seen: 1, inviting: true });
+    await render(<InvitationHost wait={false} />);
+    await act(async () => {
+      fireEvent.press(screen.getByText('Start over'));
+    });
+    await swipeBack('start-over');
+    expect(screen.getByText('Stoddle has a new start.')).toBeTruthy();
   });
 });

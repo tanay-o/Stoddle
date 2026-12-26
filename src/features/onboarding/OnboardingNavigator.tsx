@@ -76,7 +76,12 @@ export function OnboardingNavigator() {
         <Stack.Screen name="Name" component={NameScreen} />
         <Stack.Screen name="Look" component={LookScreen} />
         <Stack.Screen name="Genres" component={GenresScreen} />
-        <Stack.Screen name="Goals" component={GoalsScreen} />
+        <Stack.Screen
+          name="Goals"
+          component={GoalsScreen}
+          // Its own swipe goes back a question at a time, as its Back does (1.2).
+          options={{ gestureEnabled: false }}
+        />
         <Stack.Screen name="Internet" component={InternetScreen} />
         <Stack.Screen name="Nearby" component={NearbyScreen} />
         <Stack.Screen name="FirstBook" component={FirstBookScreen} />

@@ -32,6 +32,7 @@ import type { BindingName } from '../../domain/bindings';
 import { settleIndex } from '../../domain/shelf';
 import type { CarouselItem, Tier } from '../../domain/unlocks';
 import { carouselCaption } from '../../domain/unlocks';
+import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { BookCover } from '../../ui/BookCover';
 import { haptics } from '../../ui/haptics';
 import { motionTiming, spring } from '../../ui/motion';
@@ -189,7 +190,9 @@ export function EditionCarousel({
     if (at >= 0 && at !== indexRef.current) goToRef.current(at);
   }, [startKey, turn]);
 
+  const edges = useWaitForEdges();
   const pan = usePanGesture({
+    requireToFail: edges,
     activeOffsetX: [-SWIPE_FROM, SWIPE_FROM],
     failOffsetY: [-SWIPE_FROM, SWIPE_FROM],
     onActivate: event => {

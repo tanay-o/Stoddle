@@ -14,6 +14,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import { edgeRefs, useWaitForEdges } from '../../ui/EdgeSwipe';
 import { spring } from '../../ui/motion';
 
 /** How far a finger tilts the cover, in degrees at most. */
@@ -49,7 +50,9 @@ export function TiltCover({
     return Math.max(-MAX_TILT, Math.min(MAX_TILT, v));
   };
 
+  const edges = useWaitForEdges();
   const pan = Gesture.Pan()
+    .requireExternalGestureToFail(...edgeRefs(edges))
     .enabled(tilt && !reduceMotion)
     .minDistance(4)
     .failOffsetX(onSwipeDown ? [-1000, 1000] : [-SWIPE_FROM, SWIPE_FROM])

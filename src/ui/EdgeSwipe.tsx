@@ -247,20 +247,23 @@ export function EdgeBack({
   onBack,
   disabled = false,
   after,
+  testID = 'edge-back',
   ...view
 }: {
   onBack: () => void;
   /** While Back is off, such as during a restore. */
   disabled?: boolean;
   after?: 'stay' | 'return';
-} & ComponentProps<typeof Animated.View>) {
+  /** Names its gesture too. */
+  testID?: string;
+} & Omit<ComponentProps<typeof Animated.View>, 'testID'>) {
   const edge = useEdgeSwipe({
     left: !disabled,
     onSwipe: onBack,
     after,
-    testID: 'edge-back',
+    testID,
   });
-  return <EdgeSwipeView edge={edge} {...view} />;
+  return <EdgeSwipeView edge={edge} testID={testID} {...view} />;
 }
 
 /** The edges' gestures round a page, for its own sideways ones to wait for: `requireToFail`. */

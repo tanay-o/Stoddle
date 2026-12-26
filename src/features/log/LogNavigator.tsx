@@ -200,14 +200,16 @@ export function LogNavigator() {
       />
       <Stack.Screen
         name="Bloom"
-        component={BloomScreen}
         options={{ ...BLOOM_OPTIONS, ...OVER_THE_BOOK }}
-      />
+      >
+        {props => <BloomScreen {...props} over />}
+      </Stack.Screen>
       <Stack.Screen
         name="BloomList"
-        component={BloomListScreen}
         options={props => ({ ...bloomListOptions(props), ...OVER_THE_BOOK })}
-      />
+      >
+        {props => <BloomListScreen {...props} over />}
+      </Stack.Screen>
       <Stack.Screen
         name="Book"
         component={BookScreen}

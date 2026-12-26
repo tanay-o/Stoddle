@@ -17,6 +17,7 @@ import { useBookPicks } from '../../src/stores/bookPicks';
 import { useLoans } from '../../src/stores/loans';
 import { useQuotes } from '../../src/stores/quotes';
 import { useWords } from '../../src/stores/words';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/ui/bookSkin', () => {
   const image = { makeShaderOptions: () => null };
@@ -191,4 +192,11 @@ test('once the book is back only your own pages are there', async () => {
   await screen.findByTestId('inside-copy');
   expect(screen.getByText('Page 30')).toBeTruthy();
   expect(screen.queryByText("Tanvi's page")).toBeNull();
+});
+
+test('a swipe in from the left edge goes back', async () => {
+  goBack.mockClear();
+  await open();
+  await swipeBack('lent-copy');
+  expect(goBack).toHaveBeenCalledTimes(1);
 });

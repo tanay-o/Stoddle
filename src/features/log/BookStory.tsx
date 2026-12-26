@@ -32,6 +32,7 @@ import type {
 } from '../../domain/readingStats';
 import { FEELING_LABELS } from '../../domain/sessionNotes';
 import { localDate } from '../../domain/week';
+import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { formatDate, formatMinutes } from '../../ui/format';
 import { haptics } from '../../ui/haptics';
 import { makeStyles, spacing, tabular, useColors } from '../../ui/theme';
@@ -169,7 +170,9 @@ function Story({
     );
 
   // Sideways slides are the chart's; up and down still scroll the page.
+  const edges = useWaitForEdges();
   const slide = usePanGesture({
+    requireToFail: edges,
     testID: 'story-slide',
     activeOffsetX: [-SLIDE_START, SLIDE_START],
     failOffsetY: [-SLIDE_START, SLIDE_START],

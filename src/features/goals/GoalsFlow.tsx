@@ -41,6 +41,7 @@ import {
 } from '../../domain/goalQuestions';
 import { GOAL_KINDS, hasGoals, shortYear } from '../../domain/goals';
 import type { GoalKind, Goals } from '../../domain/goals';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackBar } from '../../ui/BackButton';
 import { CentreWipe } from '../../ui/CentreWipe';
 import { dialBottom } from '../../ui/dialInset';
@@ -210,9 +211,12 @@ export function GoalsFlow({
   const foot = gemsBottom + GEM + spacing.md;
 
   return (
-    <View
+    <EdgeBack
       style={styles.page}
       testID="goals-flow"
+      onBack={back}
+      disabled={folding}
+      after="return"
       accessibilityViewIsModal
       onAccessibilityEscape={back}
     >
@@ -375,7 +379,7 @@ export function GoalsFlow({
           </Text>
         </Pressable>
       ) : null}
-    </View>
+    </EdgeBack>
   );
 }
 

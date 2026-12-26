@@ -41,7 +41,11 @@ const PREVIEW_ROWS = 4;
 
 export function BloomScreen({
   navigation,
-}: NativeStackScreenProps<BloomParams, 'Bloom'>) {
+  over,
+}: NativeStackScreenProps<BloomParams, 'Bloom'> & {
+  /** Opened over a book, where the stack has no swipe back (1.2). */
+  over?: boolean;
+}) {
   const page = useBloomPageStyles();
   const styles = useStyles();
   const padding = useBloomPadding();
@@ -55,7 +59,7 @@ export function BloomScreen({
   const history = useMemo(() => visibleHistory(rows), [rows]);
 
   return (
-    <BloomPage onBack={() => navigation.goBack()}>
+    <BloomPage over={over} onBack={() => navigation.goBack()}>
       <ScrollView
         {...mistScroll}
         style={page.scroll}

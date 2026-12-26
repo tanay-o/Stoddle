@@ -13,6 +13,7 @@ import {
 } from '../../src/features/scan/openBookPhoto';
 import { useBookPhoto } from '../../src/stores/bookPhoto';
 import { findBook, openPhoto, straighten } from '../../src/ui/bookPhoto';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -285,5 +286,14 @@ test('Android’s Back goes from the corners to the camera, then out', async () 
   await act(async () => {
     handlers[handlers.length - 1]!({} as any);
   });
+  expect(await done).toBeNull();
+});
+
+test('a swipe in from the left edge goes from the corners to the camera, then out', async () => {
+  const { done } = await begin(() => photographCover('camera', 300));
+  await press('Take the photo');
+  await swipeBack('photograph-book');
+  expect(screen.getByTestId('camera')).toBeTruthy();
+  await swipeBack('photograph-book');
   expect(await done).toBeNull();
 });

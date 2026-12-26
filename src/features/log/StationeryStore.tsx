@@ -63,6 +63,7 @@ import type {
   Stationery,
   StationeryKind,
 } from '../../domain/stationery';
+import { EdgeSwipeView, edgeRefs, useEdgeSwipe } from '../../ui/EdgeSwipe';
 import { BackBar } from '../../ui/BackButton';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
@@ -236,7 +237,14 @@ export function StationeryStore({
 
   const last = (open ? STATIONERY_COLOURS : STATIONERY_PACKAGES).length - 1;
   const step = (open ? STEP.pieces : STEP.packages) * scale;
+  const edge = useEdgeSwipe({
+    left: true,
+    onSwipe: back,
+    after: 'return',
+    testID: 'stationery-store',
+  });
   const pan = Gesture.Pan()
+    .requireExternalGestureToFail(...edgeRefs(edge.gestures))
     .activeOffsetX([-DRAG_FROM, DRAG_FROM])
     .maxPointers(1)
     .onStart(() => {
@@ -273,8 +281,9 @@ export function StationeryStore({
   }
 
   return (
-    <View
+    <EdgeSwipeView
       style={[StyleSheet.absoluteFill, styles.page]}
+      edge={edge}
       accessibilityViewIsModal
       onAccessibilityEscape={back}
       testID="stationery-store"
@@ -390,7 +399,7 @@ export function StationeryStore({
           }
         />
       </View>
-    </View>
+    </EdgeSwipeView>
   );
 }
 

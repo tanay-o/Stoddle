@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { frameFor } from '../../domain/bookCorners';
 import type { Quad } from '../../domain/bookCorners';
 import { PAGE_PHOTO } from '../../domain/bookPages';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackButton } from '../../ui/BackButton';
 import { findBook, openPhoto, straighten } from '../../ui/bookPhoto';
 import type { BookPhoto } from '../../ui/bookPhoto';
@@ -75,7 +76,8 @@ export function PagePhoto({
   }
 
   return (
-    <View
+    <EdgeBack
+      onBack={onBack}
       style={[
         StyleSheet.absoluteFill,
         styles.page,
@@ -114,7 +116,7 @@ export function PagePhoto({
           }}
         />
       </View>
-    </View>
+    </EdgeBack>
   );
 }
 

@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { StationeryStore } from '../../src/features/log/StationeryStore';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/ui/stationerySkin', () => ({
   makeStationerySkin: () => ({}),
@@ -80,8 +81,10 @@ test('the bag is reached without a swipe, and holds strips only', async () => {
   });
 });
 
-test('Back closes the open package first, then the store', async () => {
-  const back = () => fireEvent.press(screen.getByLabelText('Back'));
+test.each([
+  ['Back', () => fireEvent.press(screen.getByLabelText('Back'))],
+  ['a swipe in from the left edge', () => swipeBack('stationery-store')],
+])('%s closes the open package first, then the store', async (_, back) => {
   await fireEvent.press(screen.getByText('Open'));
   await back();
   expect(onClose).not.toHaveBeenCalled();

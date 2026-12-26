@@ -22,6 +22,7 @@ import { NEW_MEMORY } from '../../src/domain/walkthroughs';
 import { haptics } from '../../src/ui/haptics';
 import { NUMBER_STEP } from '../../src/ui/NumberWheel';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock(
   'react-native-safe-area-context',
@@ -161,6 +162,16 @@ describe('the questions', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
     back.mockRestore();
+  });
+
+  test('a swipe in from the left edge goes a question back, then leaves', async () => {
+    await show();
+    await press('Next');
+    expect(screen.getByLabelText('Question 2 of 4')).toBeTruthy();
+    await swipeBack('goals-flow');
+    expect(screen.getByLabelText('Question 1 of 4')).toBeTruthy();
+    await swipeBack('goals-flow');
+    expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
   test('a tap on an answered gem goes back to its question, also from the end', async () => {

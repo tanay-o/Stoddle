@@ -71,6 +71,7 @@ import type { FindResult } from '../../stores/editionCovers';
 import { useUnlocks } from '../../stores/unlocks';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { deviceLocale, deviceTimeZone } from '../../stores/stats';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { stackedButtons } from '../../ui/alerts';
 import { BackBar } from '../../ui/BackButton';
@@ -985,8 +986,10 @@ export function BookScreen({ route, navigation }: Props) {
   );
 
   return (
-    <View
+    <EdgeBack
       ref={rootRef}
+      onBack={() => navigation.goBack()}
+      disabled={leaving}
       style={styles.root}
       collapsable={false}
       testID="book-view"
@@ -1340,7 +1343,7 @@ export function BookScreen({ route, navigation }: Props) {
           run?.();
         }}
       />
-    </View>
+    </EdgeBack>
   );
 }
 

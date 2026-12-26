@@ -4,8 +4,9 @@
  * Back, a short question at the top, one thing in the middle, the row of steps, and Next. What is
  * in the middle scrolls when it is taller than its room, as with large text.
  */
-import React from 'react';
+import React, { useContext, useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { NavigationContext } from '@react-navigation/native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -66,6 +67,13 @@ export function SetupPage({
 }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  // The stack's swipe stops with the arrow, so a restore isn't left halfway. Start over is in no
+  // stack and has its own.
+  const navigation = useContext(NavigationContext);
+  useEffect(() => {
+    if (backDisabled !== undefined)
+      navigation?.setOptions?.({ gestureEnabled: !backDisabled });
+  }, [navigation, backDisabled]);
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.page}>
       {onBack ? (

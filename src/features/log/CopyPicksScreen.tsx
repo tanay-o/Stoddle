@@ -5,7 +5,7 @@
  * takes its tick away.
  */
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { inQuotes } from '../../domain/quotes';
@@ -14,6 +14,7 @@ import { leftKey } from '../../domain/loans';
 import { useBookPicks, usePickables } from '../../stores/bookPicks';
 import { useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { useDialInset } from '../../ui/dialInset';
 import { Group } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
@@ -87,9 +88,10 @@ export function CopyPicksScreen({ navigation, route }: Props) {
   }
 
   return (
-    <View
+    <EdgeBack
       style={styles.page}
       testID="copy-picks"
+      onBack={() => navigation.goBack()}
       onAccessibilityEscape={() => navigation.goBack()}
     >
       <CopyBar
@@ -163,7 +165,7 @@ export function CopyPicksScreen({ navigation, route }: Props) {
           </Group>
         ))}
       </ScrollView>
-    </View>
+    </EdgeBack>
   );
 }
 

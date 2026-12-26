@@ -16,6 +16,7 @@ import { LEAF } from '../../src/domain/book3d';
 import type { Stroke } from '../../src/domain/drawing';
 import type { Stuck } from '../../src/domain/stuck';
 import { PageEditor } from '../../src/features/log/PageEditor';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/ui/bookPages', () => ({
   FOOT: 34,
@@ -164,6 +165,11 @@ test('Back on Android leaves the page', () => {
     ([name]) => name === 'hardwareBackPress',
   )!;
   expect((handler as () => boolean)()).toBe(true);
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+test('a swipe in from the left edge leaves the page', async () => {
+  await swipeBack('page-editor');
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 

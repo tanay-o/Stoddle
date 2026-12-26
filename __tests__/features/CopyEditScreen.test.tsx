@@ -11,6 +11,7 @@ import { CopyEditScreen } from '../../src/features/log/CopyEditScreen';
 import { photographCopy } from '../../src/features/scan/openBookPhoto';
 import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographCopy: jest.fn(),
@@ -151,4 +152,11 @@ test('its condition is here too, and shows what it is', async () => {
     fireEvent.press(screen.getByRole('button', { name: 'Not set' }));
   });
   expect(setStory).toHaveBeenCalledWith('b1', { condition: null });
+});
+
+test('a swipe in from the left edge goes back', async () => {
+  goBack.mockClear();
+  await open();
+  await swipeBack('copy-edit');
+  expect(goBack).toHaveBeenCalledTimes(1);
 });

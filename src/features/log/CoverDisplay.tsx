@@ -21,6 +21,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { BindingName } from '../../domain/bindings';
 import { fitCover, flightPose } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
+import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BookCover } from '../../ui/BookCover';
 import { CoverGlow } from '../../ui/CoverGlow';
 import { useCoverLean } from './useCoverLean';
@@ -115,9 +116,11 @@ export function CoverDisplay({
   const scale = LARGE.width > 0 ? to.width / LARGE.width : 1;
 
   return (
-    <View
+    <EdgeBack
       style={StyleSheet.absoluteFill}
       testID="cover-display"
+      onBack={close}
+      after="return"
       onAccessibilityEscape={close}
     >
       <Animated.View
@@ -181,7 +184,7 @@ export function CoverDisplay({
           </Animated.View>
         </GestureDetector>
       </Animated.View>
-    </View>
+    </EdgeBack>
   );
 }
 

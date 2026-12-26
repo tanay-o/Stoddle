@@ -29,6 +29,7 @@ import {
   useCurrentPageGems,
 } from '../../src/features/dialPageGems';
 import { define, searchWeb } from '../../src/native/dictionary';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/native/dictionary', () => ({
   canDefine: jest.fn(async () => true),
@@ -238,6 +239,7 @@ test('Back with nothing typed just closes', async () => {
 
 test.each([
   ['Back', pressBack],
+  ['a swipe in from the left edge', () => swipeBack('log-page')],
   [
     'escape',
     () =>

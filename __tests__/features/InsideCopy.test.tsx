@@ -21,6 +21,7 @@ import { photographPage } from '../../src/features/scan/openBookPhoto';
 import { usePageScan } from '../../src/stores/pageScan';
 import type { BookParts } from '../../src/ui/bookMesh';
 import { paintPage } from '../../src/ui/bookPages';
+import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/ui/bookPages', () => ({
   paintPage: jest.fn(() => ({ makeShaderOptions: () => null })),
@@ -350,4 +351,13 @@ test('a page a friend left can be taken out and put back, never edited', async (
   await press('Undo');
   expect(putBack).toHaveBeenCalled();
   useBookPages.setState({ remove: real.remove, putBack: real.putBack });
+});
+
+test('a swipe in from the left edge closes the book', async () => {
+  await open();
+  await swipeBack('inside-copy');
+  await act(async () => {
+    jest.advanceTimersByTime(3000);
+  });
+  expect(onClosed).toHaveBeenCalledTimes(1);
 });
