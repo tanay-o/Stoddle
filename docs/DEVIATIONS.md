@@ -489,7 +489,7 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - Since 0.15.0 the open dial put the open screen's sub-gems on the outer ring at once, and resting the thumb on any tab swapped in that tab's ring. Now the fan opens with no outer ring. Resting the thumb on a tab's gem for 0.33 s (`SUB_GEM_HOLD_MS`; 0.75 s until the user shortened it on 2026-12-04), or long-pressing it in the tapped-open fan, brings its sub-gems out with a firm haptic; the open tab works the same way. Once one ring is out, sliding onto another tab shows that tab's at once, with the usual tick, until the fan closes.
 - Before a hold, lifting anywhere beyond a tab picks the tab, since there is no ring to pick from.
 - Screen readers get a "Show <tab> gems" action on each tab's gem in the open fan; the dial's per-gem actions are unchanged.
-- The gems resting round the closed dial are unchanged: they rest for five seconds, hide on scroll down and come back on scroll up.
+- The gems resting round the closed dial are unchanged: they rest for five seconds, hide on scroll down and come back on scroll up. (Since 2026-12-26, at the user's request, they no longer go by themselves: only scrolling down hides them.)
 
 ## Log reading disc: tinted rings and an arced button row (user's decision 2026-12-03)
 
@@ -972,6 +972,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The full-size cover closes with the swipe too** (user's decision), and still has no arrow.
 - **Where the edge does nothing:** the cover pull while its card opens, the importing page, the ending, and setup's pages while a restore is under way. Setup's native swipe used to work during a restore, though its arrow was off.
 - **Each tab's page moves itself** (`TabEdges`). The tab navigator's own animation is fixed and draws nothing: swapping it between the dial's fade and the swipe's slide left pages invisible on a phone, which Jest can't show.
+- **Animations on iPhone go straight to the screen** (`reanimated.staticFeatureFlags` in `package.json`, `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS`). Reanimated holds its updates back while React puts a new page in place, which froze the dial's button for 85 to 170 ms in the middle of a swipe (measured in the simulator); with it, none. It covers every movement and fade in the app, and needs `pod install` and a new build. Android's twin is off until it is tried on a phone.
 - **Goals in setup** has its own swipe instead of the stack's, so it goes back a question at a time, as its arrow does.
 - **Jest runs without gesture-handler's root view check,** because pages are tested on their own, without `App`'s `GestureHandlerRootView`.
 

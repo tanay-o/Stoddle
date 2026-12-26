@@ -15,7 +15,7 @@ import {
 } from 'react-native-gesture-handler/jest-utils';
 import { trigger } from 'react-native-haptic-feedback';
 
-import { INTRO, REST_MS, SUB_GEM_HOLD_MS } from '../../src/domain/dial';
+import { INTRO, SUB_GEM_HOLD_MS } from '../../src/domain/dial';
 import {
   NavDial,
   dialSceneStyle,
@@ -536,7 +536,8 @@ describe("a screen's own gems", () => {
     );
     await act(() => fireEvent.press(screen.getByLabelText('Close pages')));
     expect(screen.queryAllByTestId('outer-gem')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: 'Edit Dune' })).toBeNull();
+    // Closed without a choice, they are back round the dial.
+    expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
   });
 
   test('a tap on the outer ring runs the gem and closes the dial', async () => {
@@ -553,49 +554,27 @@ describe("a screen's own gems", () => {
     expect(screen.queryAllByTestId('outer-gem')).toHaveLength(0);
   });
 
-  test('resting gems fade after five seconds and stop taking taps', async () => {
+  test('resting gems never go by themselves', async () => {
     jest.useFakeTimers();
     const { view } = setup({ pageGems });
     await view;
-    expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
     await act(async () => {
-      jest.advanceTimersByTime(REST_MS + 10);
+      jest.advanceTimersByTime(10 * 60_000);
     });
-    expect(screen.queryByRole('button', { name: 'Edit Dune' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
     jest.useRealTimers();
   });
 
-  test('scrolling down hides them, and scrolling back up shows them for another rest', async () => {
+  test('scrolling down hides them, and scrolling back up brings them back to stay', async () => {
     jest.useFakeTimers();
     const { view } = setup({ pageGems });
     await view;
-    expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
     await scrollTo(100);
     expect(screen.queryByRole('button', { name: 'Edit Dune' })).toBeNull();
     await scrollTo(60);
-    expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
-    // A new rest: almost five seconds on, they are still there.
     await act(async () => {
-      jest.advanceTimersByTime(REST_MS - 100);
+      jest.advanceTimersByTime(60_000);
     });
-    expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
-    await act(async () => {
-      jest.advanceTimersByTime(200);
-    });
-    expect(screen.queryByRole('button', { name: 'Edit Dune' })).toBeNull();
-    jest.useRealTimers();
-  });
-
-  test('after they fade, scrolling up brings them back', async () => {
-    jest.useFakeTimers();
-    const { view } = setup({ pageGems });
-    await view;
-    await scrollTo(300);
-    await act(async () => {
-      jest.advanceTimersByTime(REST_MS + 10);
-    });
-    expect(screen.queryByRole('button', { name: 'Edit Dune' })).toBeNull();
-    await scrollTo(0);
     expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
     jest.useRealTimers();
   });
@@ -608,20 +587,6 @@ describe("a screen's own gems", () => {
     await view;
     await scrollTo(400);
     expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
-  });
-
-  test('a screen reader keeps them resting', async () => {
-    jest
-      .spyOn(AccessibilityInfo, 'isScreenReaderEnabled')
-      .mockResolvedValueOnce(true);
-    jest.useFakeTimers();
-    const { view } = setup({ pageGems });
-    await view;
-    await act(async () => {
-      jest.advanceTimersByTime(REST_MS + 10);
-    });
-    expect(screen.getByRole('button', { name: 'Edit Dune' })).toBeTruthy();
-    jest.useRealTimers();
   });
 
   test('the dial offers each gem as an action', async () => {
@@ -993,7 +958,6 @@ describe('a number follows the path down the dial', () => {
   });
 
   test('the closed dial shows a dot once the bell has tucked away', async () => {
-    jest.useFakeTimers();
     const { view } = setup({
       index: 1,
       badges: { Log: one },
@@ -1001,11 +965,8 @@ describe('a number follows the path down the dial', () => {
     });
     await view;
     expect(screen.queryByTestId('nav-dial-dot', hidden)).toBeNull();
-    await act(async () => {
-      jest.advanceTimersByTime(REST_MS + 10);
-    });
+    await scrollTo(100);
     expect(screen.getByTestId('nav-dial-dot', hidden)).toBeTruthy();
-    jest.useRealTimers();
   });
 });
 

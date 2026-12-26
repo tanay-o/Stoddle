@@ -16,7 +16,7 @@ import {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { shortYear } from '../../domain/goals';
-import { CentreWipe } from '../../ui/CentreWipe';
+import { DiscWipe } from '../../ui/DiscWipe';
 import { ease } from '../../ui/motion';
 import { makeStyles, sizes } from '../../ui/theme';
 
@@ -65,13 +65,13 @@ export function DialYearFace({
   const size = sizes.dial;
   return (
     <View style={styles.face} pointerEvents="none" testID="dial-year">
-      <CentreWipe open={yearOpen} width={size} height={size}>
+      <DiscWipe open={yearOpen} size={size}>
         <YearDisc year={under} />
-      </CentreWipe>
+      </DiscWipe>
       {year === null ? (
-        <CentreWipe open={iconOpen} width={size} height={size}>
+        <DiscWipe open={iconOpen} size={size}>
           <View style={[styles.disc, styles.icon]}>{children}</View>
-        </CentreWipe>
+        </DiscWipe>
       ) : null}
     </View>
   );
