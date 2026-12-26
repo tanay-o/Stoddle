@@ -15,7 +15,13 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { LEAF } from '../../domain/book3d';
 import { STROKE_POINTS } from '../../domain/drawing';
 import type { Ink, Stroke } from '../../domain/drawing';
-import { drawDrawing, drawStroke, inkPaint } from '../../ui/pageDrawing';
+import type { NoteShape } from '../../domain/stationery';
+import {
+  clipToNote,
+  drawDrawing,
+  drawStroke,
+  inkPaint,
+} from '../../ui/pageDrawing';
 
 /** Null rubs out. */
 export type Tool = Ink | null;
@@ -26,23 +32,30 @@ export function Drawing({
   tool,
   live,
   scale,
+  room = LEAF,
+  note,
 }: {
   strokes: readonly Stroke[];
   tool: Tool;
   live: SharedValue<number[]>;
   scale: number;
+  /** How large what it is drawn on is, in its own points: the page, unless given. */
+  room?: { width: number; height: number };
+  /** The shape of the sticky note it is on, which nothing goes past. */
+  note?: NoteShape;
 }) {
-  const [width, height] = [LEAF.width * scale, LEAF.height * scale];
+  const [width, height] = [room.width * scale, room.height * scale];
   const done = useMemo(
     () =>
       createPicture(
         canvas => {
           canvas.scale(scale, scale);
+          if (note) clipToNote(canvas, note);
           drawDrawing(canvas, strokes);
         },
         { width, height },
       ),
-    [strokes, scale, width, height],
+    [strokes, scale, width, height, note],
   );
   const paint = useMemo(() => (tool ? inkPaint(tool) : null), [tool]);
   const drawn = useDerivedValue(() => {
@@ -52,11 +65,12 @@ export function Drawing({
         'worklet';
         if (!paint || points.length < 2) return;
         canvas.scale(scale, scale);
+        if (note) clipToNote(canvas, note);
         drawStroke(canvas, points, paint);
       },
       { width, height },
     );
-  }, [paint, scale, width, height]);
+  }, [paint, scale, width, height, note]);
   // The stroke just drawn stays under the finger until it is one of those on the page.
   useEffect(() => {
     live.value = [];
@@ -73,16 +87,16 @@ export function Drawing({
   );
 }
 
-/** Takes the finger over the whole page while the reader draws. */
+/** Takes the finger over the whole page, or note, while the reader draws. */
 export function DrawHere({
-  page,
+  label,
   live,
   scale,
   erasing,
   onDrawn,
 }: {
-  /** The page's number, for a screen reader. */
-  page: number;
+  /** What it is, for a screen reader. */
+  label: string;
   live: SharedValue<number[]>;
   scale: number;
   erasing: boolean;
@@ -141,7 +155,7 @@ export function DrawHere({
         collapsable={false}
         style={StyleSheet.absoluteFill}
         accessible
-        accessibilityLabel={`Page ${page}, to draw on`}
+        accessibilityLabel={`${label}, to draw on`}
       />
     </GestureDetector>
   );

@@ -30,6 +30,18 @@ export const ERASER = 7;
 /** The most kept on one page: far more than a full one, and little enough to send and to paint. */
 export const MOST_STROKES = 600;
 export const MOST_POINTS = 8000;
+/** What can be drawn on: how large it is, and the most it holds. */
+export interface Room {
+  width: number;
+  height: number;
+  strokes: number;
+  points: number;
+}
+export const PAGE_ROOM: Room = {
+  ...LEAF,
+  strokes: MOST_STROKES,
+  points: MOST_POINTS,
+};
 /** A finger that doesn't lift starts a new stroke after this many. */
 export const STROKE_POINTS = 600;
 /** Points nearer than this to the line without them are left out. */
@@ -83,16 +95,17 @@ export function thinned(points: readonly number[]): number[] {
 const pointsOf = (strokes: readonly Stroke[]) =>
   strokes.reduce((n, s) => n + s.points.length / 2, 0);
 
-/** The drawing with one more stroke; null when the page can hold no more. */
+/** The drawing with one more stroke; null when what it is on can hold no more. */
 export function withStroke(
   strokes: readonly Stroke[],
   ink: Ink,
   drawn: readonly number[],
+  room: Room = PAGE_ROOM,
 ): Stroke[] | null {
   if (drawn.length < 2) return [...strokes];
   const stroke = { ...ink, points: thinned(drawn) } as Stroke;
   const next = [...strokes, stroke];
-  return next.length > MOST_STROKES || pointsOf(next) > MOST_POINTS
+  return next.length > room.strokes || pointsOf(next) > room.points
     ? null
     : next;
 }
@@ -143,7 +156,7 @@ export function strokePath(points: readonly number[]): string {
 }
 
 /** A drawing as it was saved or sent, without what this version can't draw. */
-export function readDrawing(value: unknown): Stroke[] {
+export function readDrawing(value: unknown, room: Room = PAGE_ROOM): Stroke[] {
   let saved: unknown = value;
   if (typeof value === 'string')
     try {
@@ -153,8 +166,8 @@ export function readDrawing(value: unknown): Stroke[] {
     }
   if (!Array.isArray(saved)) return [];
   const strokes: Stroke[] = [];
-  let left = MOST_POINTS;
-  for (const one of saved.slice(0, MOST_STROKES)) {
+  let left = room.points;
+  for (const one of saved.slice(0, room.strokes)) {
     if (typeof one !== 'object' || one === null) continue;
     const { tool, colour, points } = one as Record<string, unknown>;
     if (
@@ -167,7 +180,7 @@ export function readDrawing(value: unknown): Stroke[] {
     left -= points.length / 2;
     if (left < 0) break;
     const inside = (points as number[]).map((n, i) =>
-      Math.max(-PAST, Math.min((i % 2 ? LEAF.height : LEAF.width) + PAST, n)),
+      Math.max(-PAST, Math.min((i % 2 ? room.height : room.width) + PAST, n)),
     );
     const pen = PEN_COLOURS.find(c => c === colour);
     const marker = MARKER_COLOURS.find(c => c === colour);

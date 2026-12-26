@@ -213,7 +213,9 @@ class PageField(context: Context) : AppCompatEditText(context) {
     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
       picking = false
       // After Cut, Copy and Paste, before what other apps add.
-      menu.add(Menu.NONE, HIGHLIGHT, ORDER, highlightTitle).setShowAsAction(SHOWN)
+      // A sticky note has no highlighter for its words.
+      if (colourNames.isNotEmpty())
+        menu.add(Menu.NONE, HIGHLIGHT, ORDER, highlightTitle).setShowAsAction(SHOWN)
       menu.add(Menu.NONE, REMOVE, ORDER, removeTitle).setShowAsAction(SHOWN)
       actionTitles.forEachIndexed { i, title ->
         menu.add(Menu.NONE, FIRST_ACTION + i, ORDER, title).setShowAsAction(SHOWN)

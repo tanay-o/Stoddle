@@ -9,9 +9,10 @@ import { AccessibilityInfo, AppState, StyleSheet, View } from 'react-native';
 import { ulid } from 'ulid';
 
 import type { OwnPage } from '../../domain/bookPages';
+import type { Stationery } from '../../domain/stationery';
 import { stickOn } from '../../domain/stuck';
 import type { Stuck } from '../../domain/stuck';
-import { useBookPages } from '../../stores/bookPages';
+import { dragIsNews, useBookPages } from '../../stores/bookPages';
 import { useQuotes } from '../../stores/quotes';
 import { haptics } from '../../ui/haptics';
 import { keepWord } from './keepWord';
@@ -32,9 +33,14 @@ export function OwnPageEditor({
   totalPages: number;
   onDone: () => void;
 }) {
-  const [adding, setAdding] = useState(false);
+  /** The package the store opens at, while it is open. */
+  const [adding, setAdding] = useState<number | null>(null);
+  const [arriving, setArriving] = useState<string | null>(null);
+  const [hint, setHint] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const typed = useRef<Pick<OwnPage, 'text' | 'marks'> | null>(null);
+  const typed = useRef<Partial<
+    Pick<OwnPage, 'text' | 'marks' | 'stuck'>
+  > | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const change = (
@@ -98,22 +104,43 @@ export function OwnPageEditor({
       setNote("That didn't save. Try again.");
     }
   }
-  const stick = (stuck: Stuck[]) => change({ stuck });
+  /** Keeps what is typed until typing pauses. */
+  function later(to: Partial<Pick<OwnPage, 'text' | 'marks' | 'stuck'>>) {
+    typed.current = { ...typed.current, ...to };
+    setNote(null);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => saveNow.current(), SAVE_AFTER_MS);
+  }
+  function stick(stuck: Stuck[], typing = false) {
+    if (typing) return later({ stuck });
+    // Newer than what a note's last letters left waiting.
+    if (typed.current) delete typed.current.stuck;
+    change({ stuck });
+  }
+  function add(item: Stationery) {
+    const added = stickOn(page.stuck, item, ulid(Date.now(), Math.random));
+    setAdding(null);
+    setArriving(added.id);
+    stick([...page.stuck, added]);
+    dragIsNews()
+      .then(setHint)
+      .catch(error => console.warn('[bookPages]', error));
+  }
 
   return (
     <View style={[StyleSheet.absoluteFill, styles.over]}>
       <PageEditor
         page={page}
         note={note}
-        onStuck={stick}
-        onAdd={() => setAdding(true)}
-        onDraw={drawing => change({ drawing })}
-        onChange={(text, marks) => {
-          typed.current = { text, marks };
-          setNote(null);
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => saveNow.current(), SAVE_AFTER_MS);
+        arriving={arriving}
+        hint={hint}
+        onStuck={(stuck, typing) => {
+          setHint(false);
+          stick(stuck, typing);
         }}
+        onAdd={setAdding}
+        onDraw={drawing => change({ drawing })}
+        onChange={(text, marks) => later({ text, marks })}
         onAction={(id, words) => {
           keep(id, words).catch(() => {});
         }}
@@ -129,16 +156,11 @@ export function OwnPageEditor({
           onDone();
         }}
       />
-      {adding && (
+      {adding !== null && (
         <StationeryStore
-          onPick={item => {
-            stick([
-              ...page.stuck,
-              stickOn(page.stuck, item, ulid(Date.now(), Math.random)),
-            ]);
-            setAdding(false);
-          }}
-          onClose={() => setAdding(false)}
+          first={adding}
+          onPick={add}
+          onClose={() => setAdding(null)}
         />
       )}
     </View>

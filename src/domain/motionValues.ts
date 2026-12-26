@@ -49,6 +49,9 @@ export const BOOK_CLOSES = {
 export const PAGE_TURN_MS = 620;
 /** A package of things to stick opens, or closes (1.2). */
 export const PACKAGE_MS = 900;
+/** A new note, tab or strip flying in to its page, and a note growing to be written on (1.2). */
+export const PIECE_FLIES_MS = 700;
+export const NOTE_GROWS_MS = 420;
 
 /** Exits are about 20% shorter than the matching entrance. */
 export function exitMs(entranceMs: number): number {

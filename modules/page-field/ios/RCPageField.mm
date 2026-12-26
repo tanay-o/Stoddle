@@ -269,11 +269,14 @@ static NSArray<NSString *> *RCStrings(const std::vector<std::string> &values)
     options = UIMenuOptionsDisplayAsPalette;
   }
   NSMutableArray<UIMenuElement *> *ours = [NSMutableArray new];
-  [ours addObject:[UIMenu menuWithTitle:RCTNSStringFromString(props.highlightTitle)
-                                  image:nil
-                             identifier:nil
-                                options:options
-                               children:pens]];
+  // A sticky note has no highlighter for its words.
+  if (pens.count > 0) {
+    [ours addObject:[UIMenu menuWithTitle:RCTNSStringFromString(props.highlightTitle)
+                                    image:nil
+                               identifier:nil
+                                  options:options
+                                 children:pens]];
+  }
   BOOL marked = NO;
   for (NSDictionary *stretch in [self marksIn:range]) {
     marked = marked || [stretch[@"name"] length] > 0;

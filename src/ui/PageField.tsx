@@ -32,6 +32,7 @@ export interface PageFieldHandle {
 
 const TITLES = HIGHLIGHTERS.map(name => name[0].toUpperCase() + name.slice(1));
 const VALUES = HIGHLIGHTERS.map(name => highlighters[name]);
+const NONE: string[] = [];
 
 export function PageField({
   ref,
@@ -49,7 +50,8 @@ export function PageField({
 }: {
   ref?: Ref<PageFieldHandle>;
   text: string;
-  marks: readonly TextMark[];
+  /** Left out where words can't be highlighted, as on a sticky note. */
+  marks?: readonly TextMark[];
   /** What VoiceOver and TalkBack call it. */
   label: string;
   /** Written by hand, or printed. */
@@ -85,7 +87,7 @@ export function PageField({
       ref={field}
       style={style}
       initialText={text}
-      initialMarks={JSON.stringify(marks)}
+      initialMarks={JSON.stringify(marks ?? [])}
       label={label}
       fontFamily={pageFonts[hand].family}
       hindiFamily={pageFonts[hand].hindi}
@@ -93,9 +95,9 @@ export function PageField({
       lineHeight={lineHeight}
       ink={hand === 'written' ? bookPaper.pen : bookPaper.darkInk}
       caret={bookPaper.pen}
-      colourNames={HIGHLIGHTERS}
-      colourTitles={TITLES}
-      colourValues={VALUES}
+      colourNames={marks ? HIGHLIGHTERS : NONE}
+      colourTitles={marks ? TITLES : NONE}
+      colourValues={marks ? VALUES : NONE}
       highlightTitle="Highlight"
       removeTitle="Remove highlight"
       actionIds={actions.map(({ id }) => id)}

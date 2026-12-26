@@ -102,9 +102,12 @@ const itemOf = (
 };
 
 export function StationeryStore({
+  first = 0,
   onPick,
   onClose,
 }: {
+  /** The package in front as it opens. */
+  first?: number;
   onPick: (item: Stationery) => void;
   onClose: () => void;
 }) {
@@ -114,7 +117,7 @@ export function StationeryStore({
   const { fontScale } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
 
-  const [front, setFront] = useState(0);
+  const [front, setFront] = useState(first);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<StationeryKind>('note');
   const [shape, setShape] = useState<NoteShape>('square');
@@ -122,7 +125,7 @@ export function StationeryStore({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const shown = STATIONERY_PACKAGES[front];
 
-  const packageAt = useSharedValue(0);
+  const packageAt = useSharedValue(first);
   const colourAt = useSharedValue(0);
   const stage = useSharedValue(0);
   const dragFrom = useSharedValue(0);
@@ -167,9 +170,9 @@ export function StationeryStore({
       if (before !== null && now !== before) scheduleOnRN(setColour, now);
     },
   );
-  const first = useRef(true);
+  const fresh = useRef(true);
   useEffect(() => {
-    if (first.current) first.current = false;
+    if (fresh.current) fresh.current = false;
     else haptics.tick();
   }, [colour]);
 

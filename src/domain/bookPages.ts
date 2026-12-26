@@ -5,11 +5,12 @@
  * on it. They stay on this phone, unless the reader sends some with a book they lend or give back.
  */
 import { LEAF } from './book3d';
+import { readDrawing } from './drawing';
 import type { Stroke } from './drawing';
 import { NOTE_SHAPES, STATIONERY_COLOURS } from './stationery';
 import type { ColourId, NoteShape, Stationery } from './stationery';
-import { movedTo } from './stuck';
-import type { Side, Stuck } from './stuck';
+import { NOTE_ROOM, movedTo, written } from './stuck';
+import type { Side, Stuck, StuckNote } from './stuck';
 
 export const PAGE_KINDS = ['printed', 'written', 'photo'] as const;
 export type PageKind = (typeof PAGE_KINDS)[number];
@@ -109,13 +110,19 @@ const SIDES: readonly Side[] = ['right', 'top', 'bottom'];
 /** What is stuck on a page as it was saved, each put back where it may be. */
 export function readStuck(value: unknown): Stuck[] {
   return listIn(value).flatMap((one): Stuck[] => {
-    const { id, item: saved, x, y, side, at } = fields(one);
+    const { id, item: saved, x, y, side, at, text, drawing } = fields(one);
     const item = readItem(saved);
     if (!item || typeof id !== 'string') return [];
-    if (item.kind === 'note')
-      return Number.isFinite(x) && Number.isFinite(y)
-        ? [movedTo({ id, item, x: 0, y: 0 }, Number(x), Number(y))]
-        : [];
+    if (item.kind === 'note') {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return [];
+      const note = movedTo({ id, item, x: 0, y: 0 }, Number(x), Number(y));
+      return [
+        written(note as StuckNote, {
+          text: typeof text === 'string' ? text : '',
+          drawing: readDrawing(drawing, NOTE_ROOM),
+        }),
+      ];
+    }
     const edge = SIDES.find(s => s === side);
     return edge && Number.isFinite(at)
       ? [{ id, item, side: edge, at: clamp(0, 1, Number(at)) }]

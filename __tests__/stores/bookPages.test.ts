@@ -2,7 +2,7 @@
 /** Your own copy's pages (1.2, F24), in the real database. */
 import { pagesOfBook } from '../../src/data/bookPages';
 import type { Db } from '../../src/data/schema';
-import { useBookPages } from '../../src/stores/bookPages';
+import { dragIsNews, useBookPages } from '../../src/stores/bookPages';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 
@@ -114,4 +114,36 @@ test('what sticks out of an owned book is read without its photos, and kept up t
   expect(pages().stuck.b1!.worn).toBe(false);
   await pages().remove(page);
   expect(pages().stuck).toEqual({});
+});
+
+test('what is written on a note is saved with its page, and left out of the closed book', async () => {
+  await db.execute(
+    `INSERT INTO books (id, title, author, total_pages, status, owned, added_at)
+     VALUES ('b9', 'Emma', 'Jane Austen', 300, 'reading', 1, 1)`,
+  );
+  await db.execute("INSERT INTO book_copies (book_id, updated_at) VALUES ('b9', 1)");
+  const at = {
+    id: 'n',
+    item: {
+      kind: 'note' as const,
+      colour: 'normal-Yellow' as const,
+      shape: 'square' as const,
+    },
+    x: 80,
+    y: 80,
+  };
+  await pages().add('b9', {
+    page: 3,
+    kind: 'written',
+    stuck: [{ ...at, text: 'Mud!' }],
+  });
+  expect((await pagesOfBook(db, 'b9'))[0]!.stuck).toEqual([
+    { ...at, text: 'Mud!' },
+  ]);
+  expect(pages().stuck.b9!.pages[0]!.stuck).toEqual([at]);
+});
+
+test('that a thing can be moved is news only once', async () => {
+  expect(await dragIsNews()).toBe(true);
+  expect(await dragIsNews()).toBe(false);
 });
