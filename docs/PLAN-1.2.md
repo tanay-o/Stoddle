@@ -109,7 +109,7 @@ Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 - **Tests:** each page in the table renders the arrow, and it goes back.
 
 ### 2. Edge swipes (F19)
-**Where it stands (2026-12-26):** built on `feat/edge-swipes`, on top of `fix/phone-notes-1.2`, no PR. It has run only in tests, never on a phone. Changing tabs is off on Android until the trial below. The full-size cover closes with the swipe too (user's decision). Whether it goes into 1.2 is the user's choice.
+**Where it stands (2026-12-26):** built on `feat/edge-swipes`, merged in #79. Tried on an iPhone, never on Android. Changing tabs is off on Android until the trial below. The full-size cover closes with the swipe too (user's decision). Whether it goes into 1.2 is the user's choice.
 
 **The approved design**
 - **Edges:** 24 points wide on each side. Between them every swipe is the page's own.
@@ -336,7 +336,7 @@ Setup
 - [x] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built. **Built** on `feat/setup-picture`, with own letters and a colour dragged round the picture; pictures approved 2026-12-26, phone check pending.
 - [x] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. In the app (screenshot, 2026-12-26) the three options are rows of one list with lines between them (`Group` in `InternetScreen.tsx`); the picture draws them with `opts` in its sources. The user expects other pages to differ too, so compare them all, side by side, and list every difference. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
 - [ ] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
-  - Open: is that a book seen straight on, with only its page tabs showing at the top?
+  - Answered on 2026-12-27: it is Getting your shelf ready, and the books stay flat. See the notes of 27 December, below.
 - [ ] **The walkthrough at the start** is to be rethought. Gems not explored yet show a star or something like it, and exploring them earns Bloom. It also prompts the reader to use swipes to get around.
   - Open: how much Bloom, and once for each gem?
 
@@ -344,7 +344,7 @@ Covers and the book view
 - [ ] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
 - [ ] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
 - [ ] **No rarity on covers:** Common and the rest go, as they sound vain.
-  - Open: the tiers also set what a cover costs in Bloom, its stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it?
+  - Open: the tiers also set a cover's odds, stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it? Answered on 2026-12-27: all of it.
 - [x] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
   - Open: what does a tap do on a book that isn't 3D?
 - [ ] **Holding a 3D book opens its settings:** "basically the edit book thing".
@@ -418,6 +418,70 @@ Messages
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
 - Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?
+
+**From the phone test of main with all of 1.2 so far** (user, 2026-12-27; an iPhone build of d2f2246)
+
+Notes and a plan only: nothing here is designed or built. **All of it goes into 1.2 (user's decision), so 1.2 goes to testers once it is done, not by 28 December.** The user answered the questions below the same day; what is marked Proposed is not agreed yet.
+
+Small fixes, clear enough to build without pictures
+- [ ] **The camera's guide is dashed, not dotted,** when photographing a book's front, spine and back. This replaces the dotted rectangle asked for on 2026-12-26.
+  - Where: `strokeDasharray={[0.1, 9]}` in `features/scan/PhotographBook.tsx`, and the words "dotted rectangle" in the changelog.
+- [ ] **Shelf's arrow turns into an up arrow in its place.** The arrow under Reading now opens the book's details. Once open, an up arrow stays at the very spot that was tapped and closes them again. The arrow at the bottom of the details stays where it is too.
+  - Where: `BookTiles.tsx`. Today there is one arrow, and it moves to the bottom as the details open.
+- [ ] **The bar under the middle book sits a little lower on the smaller shelves** (every shelf but Reading now). It sometimes touches the tabs, strips and notes that stick out of a book.
+  - Where: `mark` in `BookShelf.tsx`. Check it against the longest tab at a book's foot, and that the title under it still has room.
+- [ ] **Setup's picks page says what they are.** "Some famous books to start?" is wrong: they are Stoddle picks, chosen from the genres the reader likes.
+  - Proposed title: "Your Stoddle picks", with "Chosen for you from Classics and Poetry, which you like." under it (`picksFrom` in `domain/picks.ts` writes that line already).
+  - Where: `PicksScreen.tsx`. Look for the same idea elsewhere: "The books Stoddle put on your shelf to start with" in `ReadingSettingsScreen.tsx`. Words follow `docs/VOICE.md`.
+- [ ] **Getting your shelf ready: the books stay straight.** The two rows that pass while the covers come in turn up to 30 degrees toward the screen's edges. They are always seen flat, from straight above.
+  - This is the screen the user means by "the books appearing" in the notes of 26 December (Setup, above), and it answers the open question there.
+  - **The reader can drag a row back** to see the books that have gone past, but not ahead to ones that haven't come in yet. The rows keep their directions: the top one left to right, the bottom one right to left.
+  - Proposed: after letting go, the row waits a moment, then goes on from there.
+  - Where: `TURN` and `Place` in `CoverRow.tsx`; `ImportingPage.tsx` takes no touches on the rows today. A place reuses its view for the next cover, so dragging back needs the covers that went past (`shown`) drawn again.
+- [ ] **Long publisher names are shown in full.** They are cut off after two lines on Shelf and three in the book view.
+  - Where: the Published tile in `BookTiles.tsx`. Check it with a very long name, the year after it, and the largest text size, with the tile beside it as tall.
+
+Pictures and a yes first
+- [ ] **Making a page is one walkthrough,** whichever way it starts: Blank page, Photo of a page or Scan the text.
+  - The order: write, photograph or scan, then draw, then stickers, then the whole page, then where it goes, then Put in the book.
+  - **Stickers are a step of their own,** always offered before the page is added, and can be skipped. Today the packages only lie under the page. Drawing can be skipped too, and going back to an earlier step still works.
+  - **"Which page is it?" goes.** Where the page belongs is asked last: **At the front**, **After a page**, which then asks for the number, or **At the back**. So a first page with no number printed on it, a dedication say, needs none.
+  - Where: `domain/pageSteps.ts` (a photo starts at adding things today, and writing goes past drawing), `PageEditor.tsx`, and the question in `InsideCopy.tsx`, asked before the page is made. Scan the text comes through `usePageScan`.
+  - To settle when building: a page always has a number of 1 or more in the database, in what is lent and in exports, so the front and the back need a way to be kept that a phone on 1.1 can still read. A draft must also be kept before its place is known.
+- [ ] **The book view is rethought.** The 3D book comes first.
+  - **In the middle:** the 3D book, or the current cover if the book has no 3D copy.
+  - **On the left:** the other covers you have, stacked like cards. A tap on the stack opens it out to the left, and you scroll to pick one.
+  - **On the right:** only a plus, with a dashed edge. It does what the card there does today: finds more covers, then opens one for Bloom.
+  - The same for books with and without a 3D copy.
+  - **No gradient:** the foil on the card, and the whole page where a cover is opened, use the theme's plain colours. Bloom's own pages keep their sky.
+  - This answers "Find more covers: the gradient doesn't look right" and most of "Opening a cover is to be rethought as a whole", both from 26 December.
+  - To show in the pictures: where the price, "2 of 3" while covers download, and "Not enough Bloom yet" go; the stack with one cover, with many, and with none; how a cover is put on; dark mode; the largest text size.
+  - Where: `EditionCarousel.tsx`, `FindMoreCard.tsx`, `PullCard.tsx`, `CoverPullScreen.tsx`, `UnlockReveal.tsx`, `ui/Foil.tsx`.
+- [ ] **Rarities go, all of it:** the names, the stamps, the foil, the odds and the different feel. Every cover opens the same way. This answers the open question under "No rarity on covers" (26 December).
+  - The price doesn't change: every cover already costs 20 Bloom. The note of 26 December says the tiers set the price, which is wrong.
+  - Covers already opened stay, with their dates; only the rarity isn't shown.
+  - Proposed: the database column and old exports stay readable, and nothing new is written there. No migration that drops anything.
+  - Where: `domain/unlocks.ts`, `domain/celebrations.ts`, `ui/tiers.ts`, `CoverTiles.tsx`, `CoverAdmire.tsx`, `PosterPicker.tsx`, the Bloom words, `docs/SPEC.md`.
+- [ ] **Genres, then subjects, in Book details.** First the genre in Stoddle's own genre names, then a few tidied subjects as small labels, with no repeats and no library codes.
+  - Today it is one line of up to 8 subjects as Open Library words them (`readableSubjects` in `domain/bookLookup.ts`, shown in `BookTiles.tsx`).
+  - Proposed: a tested list in `src/domain/` that turns Open Library's subjects into Stoddle's genres. A book none of them fits shows no genre, not a guess. It uses what is on the phone already, with no new lookup.
+
+To talk through first
+- [ ] **Haptics, first in setup, then more prominent through the whole app.** The user chose moments and choices: every choice, step, tick, thing that lands and thing that finishes. Plain buttons and links stay silent.
+  - Proposed for setup: a tick on each step forward, softer going back; choosing a card, a genre, a language or a colour; a book found by its barcode; each photo taken; a knock as the 3D book lands; Your shelf is ready; You're in.
+  - Proposed for the rest: a page put in the book, a sticker landing (built already), a tab changed by a swipe, a menu's tick, a book put on a shelf, a goal's number passing ten, a message sent, and a book or page that arrives from a friend.
+  - Setup already has some (cards, genres, colours). Steps have none; `SetupPage.tsx` is the one place for all of them.
+  - The names stay in `src/ui/haptics.ts`, and the Haptics switch in Settings turns all of it off. **Go through the list with the user before building, and try it on the phone.**
+
+The order to build it in, each on its own branch, one on top of the other
+1. `fix/phone-notes-2026-12-27`: the six small fixes.
+2. One set of pictures for the page walkthrough, the book view with opening a cover, and genres. Wait for a clear yes on each.
+3. `feat/no-rarities`, before the book view, so the new view is never built around them.
+4. `feat/book-view`.
+5. `feat/page-walkthrough`.
+6. `feat/genres`.
+7. `feat/haptics`, last, so it covers the new screens too.
+8. The demo shows each new state (`makeDemo`), then the phone checks, then the release.
 
 ## Verification
 
