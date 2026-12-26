@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { LEAF } from '../../src/domain/book3d';
+import type { Stroke } from '../../src/domain/drawing';
 import {
+  NOTE_LETTERS,
   STUCK_SIZE,
+  fitsNote,
   gripOf,
   lies,
   movedTo,
   stickOn,
+  unwritten,
+  written,
 } from '../../src/domain/stuck';
-import type { Stuck } from '../../src/domain/stuck';
+import type { Stuck, StuckNote } from '../../src/domain/stuck';
 
 const note = stickOn(
   [],
@@ -63,4 +68,28 @@ test('a new one doesn’t land on the last one of its kind', () => {
     const places = here.map(s => `${lies(s).x},${lies(s).y}`);
     expect(new Set(places).size).toBe(4);
   }
+});
+
+const doodle: Stroke = { tool: 'pen', colour: 'red', points: [10, 10, 40, 40] };
+
+test('a note keeps what is written on it when it is moved', () => {
+  const said = written(note as StuckNote, { text: 'Mud!', drawing: [doodle] });
+  expect(movedTo(said, 60, 60)).toMatchObject({
+    text: 'Mud!',
+    drawing: [doodle],
+  });
+  expect(unwritten(said)).toEqual(note);
+  expect(unwritten(tab)).toBe(tab);
+});
+
+test('a note with nothing on it is saved as notes always were', () => {
+  expect(written(note as StuckNote, { text: '  \n', drawing: [] })).toEqual(
+    note,
+  );
+});
+
+test('a note is cut at its last letter, never through an emoji', () => {
+  const long = `${'a'.repeat(NOTE_LETTERS - 1)}🙂`;
+  expect(fitsNote(long)).toBe('a'.repeat(NOTE_LETTERS - 1));
+  expect(fitsNote('short')).toBe('short');
 });

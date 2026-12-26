@@ -7,6 +7,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 ### Added
 - **Adding a book asks which way** (user's request): the plus offers **Type it in**, which opens Search, or **Scan it**. A scanned book gets its own page: photograph its front, spine and back, or skip that, then pick its shelf. **Scan another** goes straight on to the next book, with the same shelf ticked.
 - **Pick a shelf in one tap** (user's request): the menu with each shelf's symbol now opens from Search and after a scan too, and a tap on a shelf adds the book.
+- **Making a page, step by step** (user's request): write, draw, then add things, with a round tick after each. You can go back to drawing at any time, and what is stuck on stays put meanwhile. Last you see the whole page and put it in the book.
+- **Write on sticky notes** (user's request): tap a note, then **Write**. It fills the screen to be typed and drawn on, and its words shrink to fit.
+- **Things fly onto the page** (user's request): notes, tabs and strips are picked from their packages under the page, fly in and settle where you can drag them.
 - **A mark on books with a photo missing** (user's request): a book you own shows a small camera until its front, spine and back are all photographed. Tap it to see what is missing and add it.
 - **Swipe from the edge of the screen** (user's request): on iPhone, swipe in from the right edge for the next tab and from the left edge for the one before, in your dial's order. The dial's button changes colour as you go. On a page you opened, a swipe in from the left edge goes back, and Log reading keeps your session. On Android, changing tabs this way comes later.
 - **Paste a list finds books as you type** (user's request): type a title, go to the next line, and tick or cross what was found. A cross shows the next match, and typing the author is the last resort. Pasting a whole list still works, and the line you type on stays over the keyboard.

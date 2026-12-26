@@ -92,3 +92,17 @@ test.each([
   await back();
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+test('it opens at the package that was tapped, still closed', async () => {
+  await render(
+    <SafeAreaProvider initialMetrics={metrics}>
+      <GestureHandlerRootView>
+        <StationeryStore first={1} onPick={onPick} onClose={onClose} />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>,
+  );
+  expect(stage().props.accessibilityValue.text).toBe(
+    'See-through bag, Paper strips',
+  );
+  expect(screen.getByText('Open')).toBeTruthy();
+});

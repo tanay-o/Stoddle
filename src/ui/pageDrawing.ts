@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Painting what a reader drew on a page (1.2), the same on the page being drawn on and in the book. */
 import {
+  ClipOp,
   PaintStyle,
   Skia,
   StrokeCap,
@@ -10,6 +11,9 @@ import type { SkCanvas, SkPaint } from '@shopify/react-native-skia';
 
 import { MARKER_COVERS, STROKE_WIDE, strokePath } from '../domain/drawing';
 import type { Ink, Stroke } from '../domain/drawing';
+import { NOTE_SHAPES } from '../domain/stationery';
+import type { NoteShape } from '../domain/stationery';
+import { NOTE_ROOM } from '../domain/stuck';
 import { highlighters, pens } from './theme';
 
 export const inkColour = (ink: Ink): string =>
@@ -41,4 +45,15 @@ export function drawStroke(
 export function drawDrawing(canvas: SkCanvas, strokes: readonly Stroke[]) {
   for (const stroke of strokes)
     drawStroke(canvas, stroke.points, inkPaint(stroke));
+}
+
+/** Keeps what is drawn next inside a note's outline. The canvas is in `NOTE_ROOM`'s points. */
+export function clipToNote(canvas: SkCanvas, shape: NoteShape) {
+  'worklet';
+  const { width, height } = NOTE_ROOM;
+  const outline = Skia.Path.MakeFromSVGString(NOTE_SHAPES[shape].path);
+  if (!outline) return;
+  canvas.scale(width, height);
+  canvas.clipPath(outline, ClipOp.Intersect, true);
+  canvas.scale(1 / width, 1 / height);
 }

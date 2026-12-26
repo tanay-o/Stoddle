@@ -9,7 +9,8 @@ import {
   readStuck,
 } from '../../src/domain/bookPages';
 import type { OwnPage } from '../../src/domain/bookPages';
-import type { Stuck } from '../../src/domain/stuck';
+import { NOTE_LETTERS, NOTE_ROOM } from '../../src/domain/stuck';
+import type { Stuck, StuckNote } from '../../src/domain/stuck';
 
 const page = (id: string, n: number, createdAt: number): OwnPage => ({
   id,
@@ -101,4 +102,34 @@ test('a photo lies in the middle of its page, whole, whatever its shape', () => 
     expect(at.y * 2 + at.height).toBeCloseTo(LEAF.height);
     expect(at.width / at.height).toBeCloseTo(w! / h!);
   }
+});
+
+test('what is written on a note comes back, cut to what a note holds', () => {
+  const at = {
+    id: 'n',
+    item: { kind: 'note', colour: 'normal-Yellow', shape: 'square' },
+    x: 80,
+    y: 80,
+  };
+  const stroke = { tool: 'pen', colour: 'blue', points: [1, 1, 9, 9] };
+  expect(readStuck([{ ...at, text: 'Mud!', drawing: [stroke] }])).toEqual([
+    { ...at, text: 'Mud!', drawing: [stroke] },
+  ]);
+  expect(readStuck([{ ...at, text: 7, drawing: 'no' }])).toEqual([at]);
+  const [full] = readStuck([
+    {
+      ...at,
+      text: 'a'.repeat(900),
+      drawing: [
+        ...Array.from({ length: 500 }, () => stroke),
+        { ...stroke, points: [9999, 9999] },
+      ],
+    },
+  ]) as StuckNote[];
+  expect(full!.text).toHaveLength(NOTE_LETTERS);
+  expect(full!.drawing).toHaveLength(NOTE_ROOM.strokes);
+  const [far] = readStuck([
+    { ...at, drawing: [{ ...stroke, points: [9999, 9999] }] },
+  ]) as StuckNote[];
+  expect(far!.drawing![0]!.points[0]).toBeLessThan(NOTE_ROOM.width + 10);
 });

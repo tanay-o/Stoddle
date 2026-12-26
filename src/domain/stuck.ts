@@ -5,15 +5,27 @@
  * beside the page. A finger moves them on the UI thread, so the moving is a worklet.
  */
 import { LEAF } from './book3d';
+import type { Room, Stroke } from './drawing';
 import type { Stationery, StationeryKind } from './stationery';
 
 export type Side = 'right' | 'top' | 'bottom';
 type Note = Extract<Stationery, { kind: 'note' }>;
 type Edged = Exclude<Stationery, { kind: 'note' }>;
 
+/** What the reader wrote and drew on a note, the drawing in `NOTE_ROOM`'s points. */
+export interface Writing {
+  text?: string;
+  drawing?: Stroke[];
+}
+export type StuckNote = {
+  id: string;
+  item: Note;
+  /** The middle of the note. */
+  x: number;
+  y: number;
+} & Writing;
 export type Stuck =
-  /** `x`, `y`: the middle of the note. */
-  | { id: string; item: Note; x: number; y: number }
+  | StuckNote
   /** `at`: how far along the edge, from 0 to 1. */
   | { id: string; item: Edged; side: Side; at: number };
 
@@ -23,6 +35,43 @@ export const STUCK_SIZE = {
   tab: { width: 29, height: 18, out: 17 },
   strip: { width: 19.7, height: 100, out: 20 },
 } as const;
+
+/**
+ * A note's own points: two to each of the page's, so a pen is finer on a note than on the page. It
+ * holds little enough for many notes to be painted and sent with a page.
+ */
+export const NOTE_ROOM: Room = {
+  width: STUCK_SIZE.note.width * 2,
+  height: STUCK_SIZE.note.height * 2,
+  strokes: 120,
+  points: 1500,
+};
+/** The most letters a note holds. */
+export const NOTE_LETTERS = 200;
+
+/** The first letters a note has room for, never half of an emoji. */
+export const fitsNote = (text: string): string =>
+  text.slice(0, NOTE_LETTERS).replace(/[\uD800-\uDBFF]$/, '');
+
+/** A note with this on it; a part left empty isn't kept. */
+export function written(
+  note: StuckNote,
+  { text = '', drawing = [] }: Writing,
+): StuckNote {
+  const { id, item, x, y } = note;
+  return {
+    id,
+    item,
+    x,
+    y,
+    ...(text.trim() ? { text: fitsNote(text) } : {}),
+    ...(drawing.length > 0 ? { drawing } : {}),
+  };
+}
+
+/** Without what is written on it: where it is, and how it looks from afar. */
+export const unwritten = (stuck: Stuck): Stuck =>
+  'x' in stuck ? written(stuck, {}) : stuck;
 
 /** The ends of an edge, where the paper is worn and nothing sticks. */
 const END = 14;

@@ -127,6 +127,20 @@ export const NOTE_SHAPES = {
   flower: { name: 'Flower', path: flower() },
 } as const;
 export type NoteShape = keyof typeof NOTE_SHAPES;
+/** Where words go on each: a box inside its outline, as left, top, right and bottom. */
+export const NOTE_WORDS: Record<
+  NoteShape,
+  readonly [number, number, number, number]
+> = {
+  square: [0.09, 0.09, 0.91, 0.91],
+  circle: [0.18, 0.18, 0.82, 0.82],
+  heart: [0.17, 0.2, 0.83, 0.6],
+  star: [0.29, 0.36, 0.71, 0.72],
+  arrow: [0.05, 0.28, 0.78, 0.72],
+  bubble: [0.08, 0.09, 0.92, 0.67],
+  cloud: [0.15, 0.32, 0.85, 0.82],
+  flower: [0.25, 0.25, 0.75, 0.75],
+};
 export const NOTE_SHAPE_IDS = Object.keys(NOTE_SHAPES) as NoteShape[];
 
 export type StationeryKind = 'note' | 'tab' | 'strip';

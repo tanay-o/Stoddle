@@ -18,6 +18,7 @@ import {
 import type { Changeable, PageStuck } from '../data/bookPages';
 import { LONGEST_TEXT, inBookOrder } from '../domain/bookPages';
 import type { OwnPage } from '../domain/bookPages';
+import { kvGet, kvSet } from '../data/kv';
 import { services } from './services';
 
 const db = () => services().db;
@@ -133,6 +134,17 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
     },
   };
 });
+
+/** That a thing stuck on a page can be moved, said once on this phone (1.2). */
+export const KV_DRAG_TOLD = 'pages.drag_told';
+
+/** Whether to say it now: true only the first time. */
+export async function dragIsNews(): Promise<boolean> {
+  const at = await db();
+  if ((await kvGet(at, KV_DRAG_TOLD)) !== null) return false;
+  await kvSet(at, KV_DRAG_TOLD, '1');
+  return true;
+}
 
 const NONE: readonly OwnPage[] = [];
 

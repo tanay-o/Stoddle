@@ -11,6 +11,7 @@ import {
 } from '../domain/bookPages';
 import type { OwnPage } from '../domain/bookPages';
 import { readDrawing } from '../domain/drawing';
+import { unwritten } from '../domain/stuck';
 import { clearPick } from './library';
 import type { Db, Row } from './schema';
 
@@ -96,7 +97,8 @@ export async function stuckByBook(
     books[id].pages.push({
       id: String(row.id),
       page: Number(row.page),
-      stuck: readStuck(row.stuck),
+      // Nobody can read a note on a closed book.
+      stuck: readStuck(row.stuck).map(unwritten),
     });
   }
   return books;

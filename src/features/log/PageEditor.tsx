@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * One page of your copy, out of the book to be edited (1.2, F27; the user's design, 2026-12-25). The
- * words are in the phone's own text field, laid where the page in the book has them. Everything is
- * told as it is changed, so Back never loses work.
+ * One page of your copy, out of the book to be made or edited (1.2, F24; the user's designs, 2026-12-25
+ * and 26). It is written on, drawn on, then has things added, one step at a time (`domain/pageSteps`),
+ * and is shown whole last. The words are in the phone's own text field, laid where the page in the book
+ * has them. Everything is told as it is changed, so Back never loses work.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   Image as Photo,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -16,17 +16,16 @@ import {
 } from 'react-native';
 import { Canvas, Image } from '@shopify/react-native-skia';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
-import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LEAF } from '../../domain/book3d';
 import { photoPlace } from '../../domain/bookPages';
 import type { OwnPage, TextMark } from '../../domain/bookPages';
-import { rubbedOut, withStroke } from '../../domain/drawing';
 import type { Stroke } from '../../domain/drawing';
-import type { Stuck } from '../../domain/stuck';
+import { backFrom, firstStep, nextStep } from '../../domain/pageSteps';
+import type { PageStep } from '../../domain/pageSteps';
+import type { Stuck, StuckNote } from '../../domain/stuck';
 import { EdgeBack } from '../../ui/EdgeSwipe';
-import { BackButton } from '../../ui/BackButton';
 import { Button } from '../../ui/Button';
 import {
   FOOT,
@@ -37,21 +36,26 @@ import {
   paintPaper,
 } from '../../ui/bookPages';
 import { sizeOf } from '../../ui/bookPhoto';
-import { CheckIcon, NoteIcon, RedoIcon, UndoIcon } from '../../ui/icons';
+import { CheckIcon } from '../../ui/icons';
 import { PageField } from '../../ui/PageField';
 import type { FieldState, PageFieldHandle } from '../../ui/PageField';
-import { SegmentedControl } from '../../ui/SegmentedControl';
 import {
   bookPaper,
   pageFonts,
   makeStyles,
+  radius,
   sizes,
   spacing,
   useColors,
 } from '../../ui/theme';
 import { DrawHere, Drawing } from './DrawOnPage';
-import { DrawTools, FIRST_HELD, inkOf } from './DrawTools';
+import { DrawTools } from './DrawTools';
+import { MakingBar } from './MakingBar';
+import { NoteEditor, noteWide } from './NoteEditor';
+import { PackageShelf } from './PackageShelf';
+import { RoundButton } from './RoundButton';
 import { StuckOnPage } from './StuckOnPage';
+import { useStrokes } from './useStrokes';
 
 /** How much of the screen's width the page takes: the rest is for what sticks out of it. */
 const WIDE = 264 / 360;
@@ -63,8 +67,8 @@ const SMALLEST = 9;
 /** The page number's size, as the book paints it. */
 const NUMBER_SIZE = 13;
 
-/** How many changes to a drawing can be undone. */
-const UNDOS = 50;
+/** The height kept for the bar over the page, and the packages and buttons under it. */
+const ROUND_IT = 318;
 
 const ACTIONS = [
   { id: 'quote', title: 'Keep quote' },
@@ -74,6 +78,8 @@ const ACTIONS = [
 export function PageEditor({
   page,
   note,
+  arriving = null,
+  hint = false,
   onStuck,
   onAdd,
   onDraw,
@@ -85,10 +91,17 @@ export function PageEditor({
   page: OwnPage;
   /** Said under the page: what was kept, or what went wrong. */
   note: string | null;
-  /** The notes, tabs and strips on it, when one is moved or taken off. */
-  onStuck: (stuck: Stuck[]) => void;
-  /** Opens the things to stick on it. */
-  onAdd: () => void;
+  /** The thing just added to it, which flies in. */
+  arriving?: string | null;
+  /** Says once that what was added can be moved. */
+  hint?: boolean;
+  /**
+   * The notes, tabs and strips on it, when one is moved, written on or taken off. `typing` while a
+   * note is still open, so its letters can be saved together.
+   */
+  onStuck: (stuck: Stuck[], typing?: boolean) => void;
+  /** Opens the things to stick on it, at a package. */
+  onAdd: (first: number) => void;
   /** What is drawn on it, after each stroke. */
   onDraw: (drawing: Stroke[]) => void;
   onChange: (text: string, marks: TextMark[]) => void;
@@ -100,10 +113,14 @@ export function PageEditor({
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const field = useRef<PageFieldHandle>(null);
   const [state, setState] = useState<FieldState | null>(null);
-  const scale = (width * WIDE) / LEAF.width;
+  // As wide as the design has it, or as a short phone leaves room for: it is as large in every step.
+  const scale = Math.min(
+    (width * WIDE) / LEAF.width,
+    (height - insets.top - insets.bottom - ROUND_IT) / LEAF.height,
+  );
   const wide = LEAF.width * scale;
   const tall = LEAF.height * scale;
   const paper = useMemo(
@@ -119,297 +136,314 @@ export function PageEditor({
     return size && photoPlace(size.width, size.height);
   }, [page.photo]);
 
+  const photo = page.kind === 'photo';
+  const [step, setStep] = useState<PageStep>(firstStep(photo));
+  function go(to: PageStep) {
+    field.current?.blur();
+    setStep(to);
+  }
+  function back() {
+    const to = backFrom(step, photo);
+    if (to) go(to);
+    else onDone();
+  }
   // A page with nothing on it opens ready to write on.
-  const [empty] = useState(page.kind !== 'photo' && page.text === '');
+  const [empty] = useState(!photo && page.text === '');
   useEffect(() => {
     if (empty) field.current?.focus();
   }, [empty]);
 
-  const [drawing, setDrawing] = useState(false);
-  const [held, setHeld] = useState(FIRST_HELD);
-  const [full, setFull] = useState(false);
-  const ink = useMemo(() => inkOf(held), [held]);
-  const live = useSharedValue<number[]>([]);
-  /** The drawing as it was before each change, and those undone. */
-  const [before, setBefore] = useState<Stroke[][]>([]);
-  const [undone, setUndone] = useState<Stroke[][]>([]);
-  // The eraser can answer several times before the page is drawn again.
-  const strokes = useRef(page.drawing);
-  strokes.current = page.drawing;
-  function draw(next: Stroke[]) {
-    strokes.current = next;
-    onDraw(next);
-  }
-  function drawn(points: number[]) {
-    const now = strokes.current;
-    const next = ink ? withStroke(now, ink, points) : rubbedOut(now, points);
-    setFull(next === null);
-    if (!next) {
-      live.value = [];
-      return;
-    }
-    if (next.length === now.length) return;
-    setBefore(all => [...all, now].slice(-UNDOS));
-    setUndone([]);
-    draw(next);
-  }
-  function step(back: boolean) {
-    const [from, to] = back ? [setBefore, setUndone] : [setUndone, setBefore];
-    const next = (back ? before : undone).at(-1);
-    if (!next) return;
-    const now = strokes.current;
-    from(all => all.slice(0, -1));
-    to(all => [...all, now]);
-    setFull(false);
-    draw(next);
-  }
-  const words = page.kind !== 'photo';
+  const drawing = useStrokes(page.drawing, onDraw);
 
-  const doneNow = useRef(onDone);
-  doneNow.current = onDone;
+  /** The sticky note that fills the screen, and where the page is, for it to grow from. */
+  const [writing, setWriting] = useState<string | null>(null);
+  const [pageTop, setPageTop] = useState(0);
+  const open = page.stuck.find(
+    (s): s is StuckNote => s.id === writing && 'x' in s,
+  );
+  const withNote = (next: StuckNote) =>
+    page.stuck.map(s => (s.id === next.id ? next : s));
+  const last = useRef<StuckNote | null>(null);
+
+  const backNow = useRef(back);
+  backNow.current = back;
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      doneNow.current();
+      backNow.current();
       return true;
     });
     return () => sub.remove();
   }, []);
 
-  /** Where Write and Draw end, and the room under them: the keyboard covers that much first. */
-  const [high, setHigh] = useState(0);
-  const [foot, setFoot] = useState(0);
-  const below = Math.max(0, high - foot);
+  const pencil = (
+    <RoundButton sign="pencil" label="Draw" onPress={() => go('draw')} />
+  );
+  const said = drawing.full
+    ? 'This page is full. Rub something out first.'
+    : note;
+  const undoes =
+    step === 'draw'
+      ? drawing
+      : step === 'write'
+      ? {
+          undo: () => field.current?.undo(),
+          redo: () => field.current?.redo(),
+          canUndo: state?.canUndo ?? false,
+          canRedo: state?.canRedo ?? false,
+        }
+      : null;
 
   return (
-    <EdgeBack
-      onBack={onDone}
-      style={[StyleSheet.absoluteFill, styles.all, { paddingTop: insets.top }]}
-      accessibilityViewIsModal
-      onAccessibilityEscape={onDone}
-      onLayout={event => setHigh(event.nativeEvent.layout.height)}
-      testID="page-editor"
-    >
-      <View style={styles.bar}>
-        <BackButton onPress={onDone} />
-        <Text
-          style={styles.title}
-          accessibilityRole="header"
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.4}
+    <View style={[StyleSheet.absoluteFill, styles.over]}>
+      <EdgeBack
+        onBack={back}
+        after={backFrom(step, photo) ? 'return' : undefined}
+        style={[
+          StyleSheet.absoluteFill,
+          styles.all,
+          { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.md },
+        ]}
+        accessibilityViewIsModal
+        accessibilityElementsHidden={open !== undefined}
+        importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
+        onAccessibilityEscape={back}
+        testID="page-editor"
+      >
+        <MakingBar
+          title={step === 'whole' ? '' : `Page ${page.page}`}
+          onBack={back}
+          undoes={undoes}
+        />
+        <View
+          style={[styles.page, { width: wide, height: tall }]}
+          onLayout={({ nativeEvent: { layout } }) => setPageTop(layout.y)}
         >
-          {`Page ${page.page}`}
-        </Text>
-        <Step
-          label="Add to page"
-          // Drawing and adding are two steps: what is added now couldn't be moved (2026-12-26).
-          hidden={drawing}
-          onPress={() => {
-            field.current?.blur();
-            onAdd();
-          }}
-        />
-        <Step
-          label="Undo"
-          hidden={!words && !drawing}
-          disabled={drawing ? before.length === 0 : !state?.canUndo}
-          onPress={() => (drawing ? step(true) : field.current?.undo())}
-        />
-        <Step
-          label="Redo"
-          hidden={!words && !drawing}
-          disabled={drawing ? undone.length === 0 : !state?.canRedo}
-          onPress={() => (drawing ? step(false) : field.current?.redo())}
-        />
-      </View>
-      <View style={[styles.page, { width: wide, height: tall }]}>
-        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Image image={paper} x={0} y={0} width={wide} height={tall} />
-        </Canvas>
-        {page.kind === 'photo' ? (
-          page.photo && place ? (
-            <Photo
-              accessible
-              accessibilityLabel={`Your photo of page ${page.page}`}
-              source={{ uri: page.photo }}
-              fadeDuration={0}
+          <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Image image={paper} x={0} y={0} width={wide} height={tall} />
+          </Canvas>
+          {photo ? (
+            page.photo && place ? (
+              <Photo
+                accessible
+                accessibilityLabel={`Your photo of page ${page.page}`}
+                source={{ uri: page.photo }}
+                fadeDuration={0}
+                style={[
+                  styles.field,
+                  {
+                    left: place.x * scale,
+                    top: place.y * scale,
+                    width: place.width * scale,
+                    height: place.height * scale,
+                  },
+                ]}
+              />
+            ) : null
+          ) : (
+            <View
               style={[
                 styles.field,
                 {
-                  left: place.x * scale,
-                  top: place.y * scale,
-                  width: place.width * scale,
-                  height: place.height * scale,
+                  left: OWN.margin * scale,
+                  top: OWN.top * scale,
+                  width: wide - OWN.margin * scale * 2,
+                  height: tall - (OWN.top + FOOT) * scale,
                 },
               ]}
-            />
-          ) : null
-        ) : (
-          <PageField
-            key={page.id}
-            ref={field}
-            style={[
-              styles.field,
-              {
-                left: OWN.margin * scale,
-                top: OWN.top * scale,
-                width: wide - OWN.margin * scale * 2,
-                height: tall - (OWN.top + FOOT) * scale,
-              },
-            ]}
-            text={page.text}
-            marks={page.marks}
-            label={`Page ${page.page}`}
-            hand={page.kind === 'written' ? 'written' : 'printed'}
-            size={letters * scale}
-            lineHeight={letters * OWN_LINE * scale}
-            actions={ACTIONS}
-            onChange={onChange}
-            onState={setState}
-            onAction={(id, words) =>
-              onAction(id as (typeof ACTIONS)[number]['id'], words)
-            }
-          />
-        )}
-        {page.kind === 'photo' ? null : (
-          <Text
-            style={[
-              styles.number,
-              { bottom: 12 * scale, fontSize: NUMBER_SIZE * scale },
-            ]}
-            allowFontScaling={false}
-          >
-            {page.page}
-          </Text>
-        )}
-        <Drawing strokes={page.drawing} tool={ink} live={live} scale={scale} />
-        <StuckOnPage stuck={page.stuck} scale={scale} onChange={onStuck} />
-        {drawing ? (
-          <DrawHere
-            page={page.page}
-            live={live}
+              pointerEvents={step === 'write' ? 'auto' : 'none'}
+            >
+              <PageField
+                key={page.id}
+                ref={field}
+                style={StyleSheet.absoluteFill}
+                text={page.text}
+                marks={page.marks}
+                label={`Page ${page.page}`}
+                hand={page.kind === 'written' ? 'written' : 'printed'}
+                size={letters * scale}
+                lineHeight={letters * OWN_LINE * scale}
+                actions={ACTIONS}
+                onChange={onChange}
+                onState={setState}
+                onAction={(id, words) =>
+                  onAction(id as (typeof ACTIONS)[number]['id'], words)
+                }
+              />
+            </View>
+          )}
+          {photo ? null : (
+            <Text
+              style={[
+                styles.number,
+                { bottom: 12 * scale, fontSize: NUMBER_SIZE * scale },
+              ]}
+              allowFontScaling={false}
+            >
+              {page.page}
+            </Text>
+          )}
+          <Drawing
+            strokes={page.drawing}
+            tool={drawing.ink}
+            live={drawing.live}
             scale={scale}
-            erasing={ink === null}
-            onDrawn={drawn}
           />
-        ) : null}
-      </View>
-      {/* Up with the keyboard, which has no way of its own to be put away on an iPhone. */}
-      <KeyboardStickyView
-        style={styles.modes}
-        offset={{ closed: 0, opened: below - spacing.sm }}
-        onLayout={({ nativeEvent: { layout } }) =>
-          setFoot(layout.y + layout.height)
-        }
-      >
-        <SegmentedControl
-          options={[
-            { value: 'words', label: words ? 'Write' : 'Move' },
-            { value: 'draw', label: 'Draw' },
-          ]}
-          value={drawing ? 'draw' : 'words'}
-          onChange={mode => {
-            if (mode === 'draw') field.current?.blur();
-            setDrawing(mode === 'draw');
+          <StuckOnPage
+            stuck={page.stuck}
+            scale={scale}
+            fixed={step !== 'add'}
+            arriving={arriving}
+            onChange={onStuck}
+            onWrite={one => {
+              last.current = null;
+              setWriting(one.id);
+            }}
+          />
+          {step === 'draw' ? (
+            <DrawHere
+              label={`Page ${page.page}`}
+              live={drawing.live}
+              scale={scale}
+              erasing={drawing.ink === null}
+              onDrawn={drawing.drawn}
+            />
+          ) : null}
+          {hint && step === 'add' ? (
+            <View style={styles.hint} pointerEvents="none">
+              <Text
+                style={styles.hintText}
+                maxFontSizeMultiplier={1.3}
+                numberOfLines={1}
+                accessibilityLiveRegion="polite"
+              >
+                Drag it where you like
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.middle}>
+          {step === 'draw' ? (
+            <DrawTools held={drawing.held} onHold={drawing.setHeld} />
+          ) : null}
+          {said ? (
+            <Text style={styles.note} accessibilityLiveRegion="polite">
+              {said}
+            </Text>
+          ) : null}
+          {step === 'add' ? <PackageShelf onOpen={onAdd} /> : null}
+        </View>
+
+        {step === 'write' ? (
+          // Up with the keyboard, which has no way of its own to be put away on an iPhone.
+          <KeyboardStickyView
+            offset={{ closed: 0, opened: insets.bottom + spacing.sm }}
+            style={[styles.foot, styles.apart]}
+          >
+            {pencil}
+            <RoundButton
+              sign="tick"
+              label="Done writing"
+              onPress={() => go(nextStep(step))}
+            />
+          </KeyboardStickyView>
+        ) : step === 'draw' ? (
+          <View style={[styles.foot, styles.centred]}>
+            <RoundButton
+              sign="tick"
+              label="Done drawing"
+              onPress={() => go(nextStep(step))}
+            />
+          </View>
+        ) : step === 'add' ? (
+          <View style={styles.foot}>
+            {pencil}
+            <View style={styles.wide}>
+              <Button
+                title={page.stuck.length > 0 ? 'Done' : 'Skip'}
+                variant={page.stuck.length > 0 ? 'primary' : 'plain'}
+                onPress={() => go(nextStep(step))}
+              />
+            </View>
+          </View>
+        ) : (
+          <View style={styles.putIn}>
+            <Button
+              title={onPutIn ? 'Put in the book' : 'Done'}
+              icon={
+                onPutIn ? (
+                  <CheckIcon color={colors.onAccent} size={20} />
+                ) : undefined
+              }
+              onPress={onPutIn ?? onDone}
+            />
+            {onPutIn ? (
+              <Text style={styles.draft}>
+                Until then it stays a draft, only on this phone.
+              </Text>
+            ) : null}
+          </View>
+        )}
+      </EdgeBack>
+      {open ? (
+        <NoteEditor
+          key={open.id}
+          note={open}
+          from={{
+            x: (width - wide) / 2 + open.x * scale,
+            y: pageTop + open.y * scale,
+            width: noteWide(scale),
+          }}
+          onChange={next => {
+            last.current = next;
+            onStuck(withNote(next), true);
+          }}
+          onDone={() => {
+            // Its last letters may still be waiting to be saved.
+            if (last.current) onStuck(withNote(last.current));
+            setWriting(null);
           }}
         />
-      </KeyboardStickyView>
-      {drawing ? <DrawTools held={held} onHold={setHeld} /> : null}
-      {onPutIn && !drawing ? (
-        <View style={styles.putIn}>
-          <Button
-            title="Put in the book"
-            icon={<CheckIcon color={colors.onAccent} size={20} />}
-            onPress={onPutIn}
-          />
-          <Text style={styles.draft}>
-            Until then it stays a draft, only on this phone.
-          </Text>
-        </View>
       ) : null}
-      {note || full ? (
-        <Text style={styles.note} accessibilityLiveRegion="polite">
-          {full ? 'This page is full. Rub something out first.' : note}
-        </Text>
-      ) : null}
-    </EdgeBack>
-  );
-}
-
-const STEPS = { 'Add to page': NoteIcon, Undo: UndoIcon, Redo: RedoIcon };
-
-function Step({
-  label,
-  hidden = false,
-  disabled = false,
-  onPress,
-}: {
-  label: keyof typeof STEPS;
-  /** Its place is kept, so the title stays in the middle. */
-  hidden?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  const Sign = STEPS[label];
-  if (hidden) return <View style={styles.step} />;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.step, disabled && styles.off]}
-    >
-      <Sign color={colors.buckram} size={sizes.rowIcon} />
-    </Pressable>
+    </View>
   );
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  all: { backgroundColor: colors.paper, zIndex: 2 },
-  bar: {
-    minHeight: sizes.minTap,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  title: {
-    ...type.navTitle,
-    color: colors.ink,
-    flex: 1,
-    textAlign: 'center',
-    // Level with the three buttons on the right, so it stays in the middle.
-    paddingLeft: sizes.minTap * 2,
-  },
-  step: {
-    width: sizes.minTap,
-    height: sizes.minTap,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  off: { opacity: 0.3 },
-  page: { alignSelf: 'center', marginTop: spacing.xl },
+  over: { zIndex: 2 },
+  all: { backgroundColor: colors.paper },
+  // Over what follows, so a thing at the page's foot isn't under the packages.
+  page: { alignSelf: 'center', marginTop: spacing.lg, zIndex: 1 },
   field: { position: 'absolute' },
+  hint: {
+    position: 'absolute',
+    top: -spacing.md,
+    alignSelf: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.capsule,
+    backgroundColor: colors.ink,
+  },
+  hintText: { ...type.subhead, color: colors.paper },
+  middle: { flex: 1, paddingTop: spacing.md, paddingBottom: spacing.sm },
   note: {
     ...type.subhead,
     color: colors.faded,
     textAlign: 'center',
-    marginTop: spacing.lg,
-    paddingHorizontal: spacing.lg,
-  },
-  modes: {
-    alignSelf: 'center',
-    width: 180,
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-  },
-  putIn: {
-    gap: spacing.sm,
     marginTop: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
+  foot: {
+    minHeight: sizes.iconButton,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.row,
+    paddingHorizontal: spacing.md,
+  },
+  apart: { justifyContent: 'space-between' },
+  centred: { justifyContent: 'center' },
+  wide: { flex: 1 },
+  putIn: { gap: spacing.sm, paddingHorizontal: spacing.md },
   draft: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   number: {
     position: 'absolute',

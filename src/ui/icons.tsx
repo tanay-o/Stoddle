@@ -728,6 +728,17 @@ export function TextIcon(props: IconProps) {
   );
 }
 
+/** Typing, beside the pens on a sticky note. */
+export function TypeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <Path d="M5.5 8V5.5h13V8" />
+      <Path d="M12 5.5v13" />
+      <Path d="M9.5 18.5h5" />
+    </Icon>
+  );
+}
+
 export function PersonIcon(props: IconProps) {
   return (
     <Icon {...props}>

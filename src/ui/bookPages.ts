@@ -29,10 +29,12 @@ import { photoPlace } from '../domain/bookPages';
 import { PICK_WORDS } from '../domain/pickPage';
 import type { OwnPage } from '../domain/bookPages';
 import type { CopyPage } from '../domain/copyPages';
-import { STUCK_SIZE, lies } from '../domain/stuck';
-import type { Stuck } from '../domain/stuck';
+import { NOTE_ROOM, STUCK_SIZE, lies } from '../domain/stuck';
+import { NOTE_WORDS } from '../domain/stationery';
+import type { NoteShape } from '../domain/stationery';
+import type { Stuck, StuckNote } from '../domain/stuck';
 import { pageTypefaces } from './pageTypefaces';
-import { drawDrawing } from './pageDrawing';
+import { clipToNote, drawDrawing } from './pageDrawing';
 import { decoded, painted } from './painted';
 import { drawStationery } from './stationeryScene';
 import { stationeryLook } from './stationerySkin';
@@ -171,6 +173,59 @@ function paper(canvas: SkCanvas, seed: string) {
 export const pastOf = (page: CopyPage): number =>
   page.own?.stuck.length ? PAST : 0;
 
+/** The letters on a sticky note, from a word or two to a full one, in `NOTE_ROOM`'s points. */
+const NOTE_SIZES = [
+  30, 26, 23, 20, 17.5, 15, 13, 11.5, 10, 9, 8, 7, 6, 5, 4,
+] as const;
+export const NOTE_LINE = 1.1;
+
+/** Where words go on a note of this shape, in `NOTE_ROOM`'s points. */
+export function noteWords(shape: NoteShape) {
+  const [left, top, right, bottom] = NOTE_WORDS[shape];
+  return {
+    x: left * NOTE_ROOM.width,
+    y: top * NOTE_ROOM.height,
+    width: (right - left) * NOTE_ROOM.width,
+    height: (bottom - top) * NOTE_ROOM.height,
+  };
+}
+
+const noteStyle = {
+  hand: 'written',
+  colour: bookPaper.pen,
+  line: NOTE_LINE,
+} as const;
+
+/** The largest letters a note's words fit it in, with no word broken if that can be helped. */
+export function noteWordSize(text: string, shape: NoteShape): number {
+  const { width, height } = noteWords(shape);
+  return (
+    NOTE_SIZES.find(size => {
+      const words = laid(text, { ...noteStyle, size }, width);
+      return (
+        words.getHeight() <= height && words.getMinIntrinsicWidth() <= width
+      );
+    }) ?? NOTE_SIZES[NOTE_SIZES.length - 1]
+  );
+}
+
+/** What is on a note, never past its outline. The canvas is in `NOTE_ROOM`'s points. */
+export function drawNoteWriting(
+  canvas: SkCanvas,
+  { item, text, drawing }: Pick<StuckNote, 'item' | 'text' | 'drawing'>,
+) {
+  if (!text && !drawing) return;
+  canvas.save();
+  clipToNote(canvas, item.shape);
+  if (text) {
+    const { x, y, width } = noteWords(item.shape);
+    const size = noteWordSize(text, item.shape);
+    laid(text, { ...noteStyle, size }, width).paint(canvas, x, y);
+  }
+  drawDrawing(canvas, drawing ?? []);
+  canvas.restore();
+}
+
 function drawStuck(canvas: SkCanvas, stuck: readonly Stuck[]) {
   for (const one of stuck) {
     const { x, y, roll } = lies(one);
@@ -183,6 +238,12 @@ function drawStuck(canvas: SkCanvas, stuck: readonly Stuck[]) {
       y: 0,
       scale: STUCK_SIZE[one.item.kind].width / look.piece.width,
     });
+    if ('x' in one) {
+      const { width, height } = STUCK_SIZE.note;
+      canvas.translate(-width / 2, -height / 2);
+      canvas.scale(width / NOTE_ROOM.width, height / NOTE_ROOM.height);
+      drawNoteWriting(canvas, one);
+    }
     canvas.restore();
   }
 }

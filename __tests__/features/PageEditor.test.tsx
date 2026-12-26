@@ -24,6 +24,10 @@ jest.mock('../../src/ui/bookPages', () => ({
   OWN_LINE: 1.36,
   PAGE_SCALE: 3.5,
   ownWordSize: () => 17,
+  NOTE_LINE: 1.1,
+  noteWordSize: () => 30,
+  noteWords: () => ({ x: 10, y: 10, width: 100, height: 100 }),
+  drawNoteWriting: () => {},
   paintPaper: jest.fn(() => null),
 }));
 jest.mock(
@@ -43,8 +47,12 @@ jest.mock(
 jest.mock('../../src/ui/bookPhoto', () => ({ sizeOf: () => null }));
 jest.mock('../../src/ui/stationerySkin', () => ({
   stationeryLook: () => ({ piece: { width: 100 } }),
+  makeStationerySkin: () => ({}),
 }));
-jest.mock('../../src/ui/stationeryScene', () => ({ drawStationery: () => {} }));
+jest.mock('../../src/ui/stationeryScene', () => ({
+  drawStationery: () => {},
+  drawPackage: () => {},
+}));
 
 const onAdd = jest.fn();
 const onDraw = jest.fn();
@@ -173,13 +181,16 @@ test('a swipe in from the left edge leaves the page', async () => {
   expect(onDone).toHaveBeenCalledTimes(1);
 });
 
-test('+ opens the things to stick on the page', async () => {
-  await fireEvent.press(screen.getByRole('button', { name: 'Add to page' }));
-  expect(onAdd).toHaveBeenCalledTimes(1);
-  expect(Commands.blurField).toHaveBeenCalledTimes(1);
+test('the tick puts the keyboard away and brings out the packages; a tap opens the store there', async () => {
+  expect(screen.queryByTestId('package-shelf')).toBeNull();
+  await pressRole('button', 'Done writing');
+  expect(Commands.blurField).toHaveBeenCalled();
+  await pressRole('button', 'See-through bag, Paper strips');
+  expect(onAdd).toHaveBeenCalledWith(1);
 });
 
 test('what is stuck on is named, and one can be taken off without a finger', async () => {
+  await pressRole('button', 'Done writing');
   const note = screen.getByLabelText('Neon pink sticky note');
   expect(screen.getByLabelText('Blue page tab')).toBeTruthy();
   await fireEvent(note, 'accessibilityAction', {
@@ -247,27 +258,117 @@ const finger = (...points: [number, number][]) =>
     ]);
   });
 
-test('a page opens to write on; Draw brings out the tools', async () => {
+test('a page opens to write on; the pencil brings out the tools, and its tick the packages', async () => {
   expect(screen.queryByTestId('draw-here')).toBeNull();
-  await pressRole('tab', 'Draw');
+  await pressRole('button', 'Draw');
   expect(screen.getByTestId('draw-here')).toBeTruthy();
   expect(screen.getByRole('radio', { name: 'Pen' })).toBeChecked();
-  await pressRole('tab', 'Write');
-  expect(screen.queryByRole('radio', { name: 'Pen' })).toBeNull();
+  await pressRole('button', 'Done drawing');
+  expect(screen.queryByTestId('draw-here')).toBeNull();
+  expect(screen.getByTestId('package-shelf')).toBeTruthy();
+  // Drawing can be gone back to at any time.
+  await pressRole('button', 'Draw');
+  expect(screen.getByTestId('draw-here')).toBeTruthy();
 });
 
-test('nothing is added while drawing, and nothing is drawn while things are moved', async () => {
-  const add = () => screen.queryByRole('button', { name: 'Add to page' });
-  expect(add()).toBeTruthy();
-  await pressRole('tab', 'Draw');
-  expect(add()).toBeNull();
-  await pressRole('tab', 'Write');
-  expect(add()).toBeTruthy();
+test('things on the page can be moved only while things are added', async () => {
+  const can = () =>
+    screen
+      .getByLabelText('Neon pink sticky note')
+      .props.accessibilityActions.map((a: { label: string }) => a.label);
+  expect(can()).toEqual([]);
+  await pressRole('button', 'Draw');
+  expect(can()).toEqual([]);
+  await pressRole('button', 'Done drawing');
+  expect(can()).toEqual(['Write', 'Take off']);
+});
+
+test('Back goes one step back before it leaves the page', async () => {
+  await pressRole('button', 'Done writing');
+  await pressRole('button', 'Done');
+  expect(screen.queryByTestId('package-shelf')).toBeNull();
+  await pressRole('button', 'Back');
+  expect(screen.getByTestId('package-shelf')).toBeTruthy();
+  await pressRole('button', 'Back');
+  expect(onDone).not.toHaveBeenCalled();
+  await pressRole('button', 'Back');
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+const openNote = async () => {
+  await pressRole('button', 'Done writing');
+  await fireEvent(
+    screen.getByLabelText('Neon pink sticky note'),
+    'accessibilityAction',
+    { nativeEvent: { actionName: 'write' } },
+  );
+};
+const noteField = () =>
+  screen
+    .getByTestId('note-editor')
+    .queryAll(node => node.type === 'StoddlePageField')[0];
+
+test('a note is typed on, without a highlighter, and told as it is typed', async () => {
+  await openNote();
+  expect(noteField().props).toMatchObject({
+    label: 'Sticky note',
+    colourNames: [],
+    actionIds: [],
+  });
+  await act(async () => {
+    noteField().props.onFieldChange({
+      nativeEvent: { text: 'Mud!', marks: '[]' },
+    });
+  });
+  expect(onStuck).toHaveBeenLastCalledWith(
+    [{ ...stuck[0], text: 'Mud!' }, stuck[1]],
+    true,
+  );
+  await pressRole('button', 'Done');
+  expect(onStuck).toHaveBeenLastCalledWith([
+    { ...stuck[0], text: 'Mud!' },
+    stuck[1],
+  ]);
+  expect(screen.queryByTestId('note-editor')).toBeNull();
+});
+
+test('a note says when it can hold no more letters', async () => {
+  await openNote();
+  await act(async () => {
+    noteField().props.onFieldChange({
+      nativeEvent: { text: 'a'.repeat(201), marks: '[]' },
+    });
+  });
+  expect(
+    screen.getByText("A note holds 200 letters. The rest won't be kept."),
+  ).toBeTruthy();
+  expect(onStuck.mock.lastCall![0][0].text).toHaveLength(200);
+});
+
+test('a note is drawn on in its own points, and Back on Android goes to the page', async () => {
+  await openNote();
   expect(screen.queryByTestId('draw-here')).toBeNull();
+  await pressRole('radio', 'Pen');
+  expect(screen.getByRole('radio', { name: 'Type' })).not.toBeChecked();
+  await act(async () => {
+    fireGestureHandler(getByGestureTestId('draw'), [
+      { state: State.BEGAN, x: 20, y: 20 },
+      { state: State.ACTIVE, x: 60, y: 60 },
+      { state: State.END, x: 60, y: 60 },
+    ]);
+  });
+  const [drawn] = onStuck.mock.lastCall![0] as [{ drawing: Stroke[] }];
+  expect(drawn.drawing).toHaveLength(1);
+  const handler = listen.mock.lastCall![1] as () => boolean;
+  await act(async () => {
+    handler();
+  });
+  expect(screen.queryByTestId('note-editor')).toBeNull();
+  expect(onDone).not.toHaveBeenCalled();
 });
 
 test('a stroke is kept in the page’s points and the chosen colour, and Undo takes it back', async () => {
-  await pressRole('tab', 'Draw');
+  await pressRole('button', 'Draw');
   await pressRole('radio', 'Red');
   await finger([10, 10], [10, 40], [40, 40]);
   const [drawn] = onDraw.mock.calls[0]![0] as Stroke[];
@@ -279,7 +380,7 @@ test('a stroke is kept in the page’s points and the chosen colour, and Undo ta
 });
 
 test('each tool keeps its own colour, and the eraser has none', async () => {
-  await pressRole('tab', 'Draw');
+  await pressRole('button', 'Draw');
   await pressRole('radio', 'Red');
   await pressRole('radio', 'Highlighter');
   expect(screen.getByRole('radio', { name: 'Yellow' })).toBeChecked();
@@ -289,17 +390,16 @@ test('each tool keeps its own colour, and the eraser has none', async () => {
   expect(screen.getByRole('radio', { name: 'Red' })).toBeChecked();
 });
 
-test('a draft can be put in the book from its page, unless it is being drawn on', async () => {
+test('the whole page comes last, with Put in the book and nothing to change', async () => {
   const putIn = () => screen.queryByRole('button', { name: 'Put in the book' });
+  expect(putIn()).toBeNull();
+  await pressRole('button', 'Done writing');
+  expect(putIn()).toBeNull();
+  await pressRole('button', 'Done');
   expect(
     screen.getByText('Until then it stays a draft, only on this phone.'),
   ).toBeTruthy();
-  await act(async () => {
-    fireEvent.press(putIn()!);
-  });
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  await pressRole('button', 'Put in the book');
   expect(onPutIn).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    fireEvent.press(screen.getByRole('tab', { name: 'Draw' }));
-  });
-  expect(putIn()).toBeNull();
 });
