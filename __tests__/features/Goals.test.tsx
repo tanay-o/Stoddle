@@ -163,6 +163,22 @@ describe('the questions', () => {
     back.mockRestore();
   });
 
+  test('a tap on an answered gem goes back to its question, also from the end', async () => {
+    await show();
+    await land('goals-books', 23);
+    await press('Next');
+    await press('Next');
+    expect(screen.queryByRole('button', { name: /How many days/ })).toBeNull();
+    await press('Back to: How many books in 2027?');
+    expect(
+      screen.getByRole('adjustable', { name: 'How many books in 2027?' }).props
+        .accessibilityValue.text,
+    ).toMatch(/^24 books in 2027/);
+    for (let i = 0; i < 4; i++) await press('Next');
+    await press('Back to: How many new authors in 2027?');
+    expect(screen.getByLabelText('Question 2 of 4')).toBeTruthy();
+  });
+
   test('a screen reader moves the number one at a time', async () => {
     await show();
     const wheel = screen.getByRole('adjustable');
@@ -272,6 +288,25 @@ test('Me’s card shows a ring for each goal set, and opens the questions', asyn
   expect(useGoalsPage.getState().visible).toBe(true);
   await act(() => useLibrary.setState({ goals: NO_GOALS }));
   expect(screen.getByText('Set a reading goal')).toBeTruthy();
+});
+
+test('once the year’s goals are filled in, the dial no longer shows the year', async () => {
+  function Probe() {
+    return <Text testID="turn">{JSON.stringify(useDialYear())}</Text>;
+  }
+  const turn = () => JSON.parse(screen.getByTestId('turn').props.children);
+  // Last year's goals, not yet looked at for this one.
+  useLibrary.setState({ goals: { ...NO_GOALS, books: 12 } });
+  useGoalsPage.setState({ handledFor: 2026 });
+  await render(<Probe />);
+  expect(turn()).toEqual({ year: 2027, showing: true });
+  await act(() => useGoalsPage.getState().save({ ...NO_GOALS, books: 20 }));
+  expect(turn()).toBeNull();
+  await pass(DIAL_TURN_MS * 2);
+  expect(turn()).toBeNull();
+  // Every goal taken away: the year is offered again.
+  await act(() => useGoalsPage.getState().save(NO_GOALS));
+  expect(turn()).toEqual({ year: 2027, showing: true });
 });
 
 test('the year and the icon take turns, 27 seconds each, until February', async () => {

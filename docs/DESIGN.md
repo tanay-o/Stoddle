@@ -686,6 +686,7 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 **The goals questions** (`goals/GoalsFlow.tsx`, 1.2)
 - A full page with no dial. Back at the top left, the question in `ceremony`, the number in the middle with its neighbours fading above and below, and a small line in `caption` at the left.
 - At the foot, four gems of 48 pt, each a circle of its own, 14 pt apart: the current one has a `gilt` ring, answered ones are filled with the accent, later ones are `leaf` with a faded icon. Under them **Next**, then **Skip this one**.
+- A tap on an answered gem goes back to its question.
 - The end lists the chosen goals. The gems stand round the tick at 88 pt from its centre, 48° apart.
 - **Me's card** (`GoalsCard`, under the calendar): the short year at the left, and a ring for each goal that is set, with "3" over "of 7" inside. A ring has a step for each book, author or day up to 12, and fills in `gilt`.
 

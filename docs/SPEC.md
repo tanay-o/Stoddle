@@ -544,6 +544,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] Goals set or changed in December are for the year ahead, and aren't asked about again that January. A goal the reader already had is filled in.
 - [ ] Setup asks them after Interests. Skipping them all counts as an answer.
 - [ ] From 25 December to 31 January the dial's button shows the year for 27 seconds, then the open tab's icon for 27 seconds, with the colours inverted. A tap on the year opens the goals; holding always opens the tabs. A waiting session and Bloom come first.
+- [ ] Once any goal is set for the year ahead, the year no longer shows on the dial. In the questions, a tap on an answered gem goes back to that question.
 - [ ] Me shows a ring for each goal that is set, under the calendar. Shelf's View more lists them with their counts.
 - [ ] Reaching the books or new authors goal by finishing a book is celebrated. There are no notifications, and no words about falling behind.
 - [ ] Goals stay on the phone, and go only into the reader's own Stoddle export. A restore fills only the goals the phone has none for.

@@ -922,6 +922,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Questions on a full page, not a sheet with four rows.** One goal to a page, its number dragged instead of typed, with a small line that changes with it.
 - **New authors instead of pages a year** (user's decision). An import has no pages, so a pages goal would have started wrong for many readers.
 - **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 27 seconds each, by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
+- **The year leaves the dial once goals are filled in** (user's request 2026-12-26). Me, Shelf's View more and Settings still open them.
 - **Asked once, then each January.** The first plan asked again a week after Not now; the approved draft asks once.
 - **Shrikhand, for the goals' figures only** (user's choice, OFL, bundled). Nothing else uses it. The figures don't grow with the text size, as they fill the page already; every one is also read out.
 - **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.

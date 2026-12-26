@@ -82,7 +82,7 @@ const TURN = { ...MOVE, easing: ease.inOut };
 export function GoalsFlow({
   year,
   initial,
-  turnsInto = null,
+  turnsInto: yearAfter = null,
   steps,
   onDone,
   onLeave,
@@ -90,7 +90,7 @@ export function GoalsFlow({
   /** The year the goals are for. */
   year: number;
   initial: Goals;
-  /** The year the tick turns into as it folds, when the dial is about to show it. */
+  /** The year the tick turns into as it folds, when the dial shows it: only with no goal set. */
   turnsInto?: number | null;
   /**
    * Setup's row of steps, in place of the questions' own gems. Setup goes on after the last answer:
@@ -117,6 +117,7 @@ export function GoalsFlow({
     minutes: initial.minutes ?? goalStart('minutes'),
   }));
   const [folding, setFolding] = useState(false);
+  const turnsInto = hasGoals(goals) ? null : yearAfter;
   const kind = GOAL_KINDS[step] as GoalKind | undefined;
   const ended = kind === undefined;
   const end = useSharedValue(0);
@@ -293,12 +294,21 @@ export function GoalsFlow({
           ]}
         />
       )}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         {(steps ? [] : GOAL_KINDS).map((each, i) => (
           <Gem
             key={each}
             icon={ICONS[each]}
             index={i}
+            label={`Back to: ${goalQuestion(each, year)}`}
+            onPress={
+              i < step && !folding
+                ? () => {
+                    haptics.choose();
+                    setStep(i);
+                  }
+                : undefined
+            }
             state={
               ended ? 'arc' : i < step ? 'done' : i === step ? 'now' : 'next'
             }
@@ -375,6 +385,8 @@ type GemState = 'next' | 'now' | 'done' | 'arc';
 function Gem({
   icon: IconOf,
   index,
+  label,
+  onPress,
   state,
   folding,
   still,
@@ -383,6 +395,9 @@ function Gem({
 }: {
   icon: ComponentType<IconProps>;
   index: number;
+  label: string;
+  /** Goes back to its question; only once that is answered. */
+  onPress?: () => void;
   state: GemState;
   folding: boolean;
   still: boolean;
@@ -438,6 +453,7 @@ function Gem({
   return (
     <Animated.View
       testID={`goals-gem-${index}`}
+      pointerEvents={onPress ? 'auto' : 'none'}
       style={[
         styles.gem,
         state === 'done' && styles.gemDone,
@@ -446,7 +462,16 @@ function Gem({
         place,
       ]}
     >
-      <IconOf color={tint} size={sizes.rowIcon} />
+      <Pressable
+        accessible={!!onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={!onPress}
+        onPress={onPress}
+        style={styles.gemPress}
+      >
+        <IconOf color={tint} size={sizes.rowIcon} />
+      </Pressable>
     </Animated.View>
   );
 }
@@ -506,6 +531,11 @@ const useStyles = makeStyles((colors, type) => ({
     justifyContent: 'center',
   },
   gemNow: { borderWidth: 2, borderColor: colors.gilt },
+  gemPress: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   gemDone: { backgroundColor: colors.buckram, borderColor: colors.buckram },
   next: {
     position: 'absolute',
