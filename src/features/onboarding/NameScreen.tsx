@@ -119,13 +119,15 @@ export function NameScreen({ navigation }: Props) {
 
 const useStyles = makeStyles((colors, type) => ({
   name: {
-    ...type.ceremony,
+    ...type.title2,
     // Its own line height would cut the letters off on Android.
     lineHeight: undefined,
     color: colors.ink,
     textAlign: 'center',
     paddingVertical: spacing.sm,
     marginTop: spacing.xl,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.rule,
   },
   handle: { ...type.body, color: colors.faded, textAlign: 'center' },
   handleInput: {

@@ -13,6 +13,12 @@ import { toIsbn13 } from './isbn';
 /** At most this many pages of results, 100 books: past that, a more exact title finds it sooner. */
 export const MAX_SEARCH_PAGES = 20;
 
+/**
+ * How many pages come as the list nears its end, 20 books: then it waits for a tap on Show more,
+ * which brings as many again (user's decision 2026-12-26).
+ */
+export const PAGES_A_TAP = 4;
+
 /** How many of your own books show before Show all. */
 export const SHELF_MATCHES = 5;
 
@@ -47,7 +53,8 @@ export function ownCopy<B extends ShelfCopy & { olWork?: string | null }>(
   books: B[],
   hit: SearchHit,
 ): B | null {
-  const byWork = hit.workId && books.find(b => !b.borrowed && b.olWork === hit.workId);
+  const byWork =
+    hit.workId && books.find(b => !b.borrowed && b.olWork === hit.workId);
   if (byWork) return byWork;
   const { title, author, isbn, totalPages } = hit;
   return (

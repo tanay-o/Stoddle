@@ -199,6 +199,8 @@ export function PageEditor({
         </Text>
         <Step
           label="Add to page"
+          // Drawing and adding are two steps: what is added now couldn't be moved (2026-12-26).
+          hidden={drawing}
           onPress={() => {
             field.current?.blur();
             onAdd();

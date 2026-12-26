@@ -532,13 +532,11 @@ function Side({
   );
 }
 
-/** Where the book goes: a thin line, heavy corners, and the rest dimmed. */
+/** Where the book goes: a dotted rectangle, and the rest dimmed (user's choice, 2026-12-26). */
 function Frame({ quad, view }: { quad: Quad; view: Room }) {
   const colors = useColors();
   const [x, y] = [quad[0] * view.width, quad[1] * view.height];
   const [right, foot] = [quad[4] * view.width, quad[5] * view.height];
-  const r = radius.spine;
-  const arm = Math.min(26, (right - x) * 0.36);
   return (
     <Svg
       style={StyleSheet.absoluteFill}
@@ -558,21 +556,12 @@ function Frame({ quad, view }: { quad: Quad; view: Room }) {
         height={foot - y}
         fill="none"
         stroke={colors.onCamera}
-        strokeOpacity={0.55}
-      />
-      <Path
-        fill="none"
-        stroke={colors.onCamera}
-        strokeWidth={4}
+        strokeWidth={3}
         strokeLinecap="round"
-        d={
-          `M${x} ${y + arm}V${y + r}q0 ${-r} ${r} ${-r}H${x + arm}` +
-          `M${right - arm} ${y}H${right - r}q${r} 0 ${r} ${r}V${y + arm}` +
-          `M${right} ${foot - arm}V${foot - r}q0 ${r} ${-r} ${r}H${
-            right - arm
-          }` +
-          `M${x + arm} ${foot}H${x + r}q${-r} 0 ${-r} ${-r}V${foot - arm}`
-        }
+        // Dots: strokes of no length with round ends.
+        strokeDasharray={[0.1, 9]}
+        rx={radius.spine}
+        testID="photo-guide"
       />
     </Svg>
   );

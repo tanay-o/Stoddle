@@ -58,6 +58,7 @@ import { useLookupConsent } from '../lookupConsent';
 import { PicksOffer } from '../PicksOffer';
 import { usePicks } from '../usePicks';
 import { coversAllowed } from '../../domain/look';
+import { startIndex } from '../../domain/shelf';
 import { useDialPageGems, useDialScrollAt } from '../dialPageGems';
 import { openLogFor as openLogPage } from './openLog';
 import type { LogParams } from './LogNavigator';
@@ -126,11 +127,28 @@ export function LogScreen({ route, navigation }: Props) {
   /** How present Reading now's middle book is: its heading and the glow fade with it. */
   const shelfFocus = useSharedValue(1);
 
+  const reading = useMemo(() => pileOf(books, 'reading'), [books]);
+  /** Where the middle book stood, so its neighbour takes its place when it leaves the shelf. */
+  const middleAt = useRef<number | null>(null);
+  const chosenAt = reading.findIndex(b => b.id === selectedId);
+  // The middle book is always one on Reading now, so the cover there and the lines under it are
+  // never two different books (2026-12-26). With none on it, the chosen book shows alone.
   const book =
+    reading[
+      chosenAt >= 0
+        ? chosenAt
+        : Math.min(
+            middleAt.current ?? startIndex(reading.length),
+            reading.length - 1,
+          )
+    ] ??
     books.find(b => b.id === selectedId) ??
-    books.find(b => b.status === 'reading') ??
     books[0] ??
     null;
+  const bookAt = book ? reading.indexOf(book) : -1;
+  useEffect(() => {
+    if (bookAt >= 0) middleAt.current = bookAt;
+  }, [bookAt]);
   /** Set once Log has drawn a book, so a painting there from the start doesn't fade in at launch. */
   const paintingSeen = useRef(false);
   const hasBook = book !== null;
@@ -138,7 +156,7 @@ export function LogScreen({ route, navigation }: Props) {
     if (hasBook) paintingSeen.current = true;
   });
   // Read the middle book's cover colours while Log rests, so its book view opens with them.
-  const selectedCover = selectedId ? covers[selectedId] : undefined;
+  const selectedCover = book ? covers[book.id] : undefined;
   const loans = useLoans(state => state.loans);
   /** Whose copy the middle book is, when it is borrowed. */
   const lender = book ? borrowedOn(loans, book.id) : null;
@@ -170,7 +188,6 @@ export function LogScreen({ route, navigation }: Props) {
   }, [selectedCover, ownedInFront]);
   const tabs = useShelfTabs();
   usePreparedBook(ownedInFront ? book.id : null);
-  const reading = useMemo(() => pileOf(books, 'reading'), [books]);
   const readingCount = reading.length;
   const markCoversReady = useLaunch(state => state.markCoversReady);
   // The launch waits for Reading now's first covers; with none on it there is nothing to wait for.
@@ -371,6 +388,37 @@ export function LogScreen({ route, navigation }: Props) {
     navigation.navigate('Book', { id, from });
   }
 
+  const picksBand =
+    starters.count > 0 ? (
+      <View style={styles.shelfBand}>
+        <ShelfHeading
+          shelf="picks"
+          title={PICKS_TITLE}
+          count={starters.count}
+        />
+        <BookShelf
+          tabs={tabs}
+          label={PICKS_TITLE}
+          covers={covers}
+          books={starters.shown}
+          onOpen={openBook}
+          onHold={holdBook}
+          smallCaption
+          caption={item => [item.title, item.author]}
+          end={
+            starters.more > 0
+              ? {
+                  kind: 'more',
+                  label: `See all ${starters.count}`,
+                  count: starters.count,
+                  onPress: () => navigation.navigate('Pile', { picks: true }),
+                }
+              : undefined
+          }
+        />
+      </View>
+    ) : null;
+
   return (
     <View style={styles.scroll}>
       <ScrollView
@@ -570,41 +618,11 @@ export function LogScreen({ route, navigation }: Props) {
 
         <DoubledBook />
 
-        {starters.count > 0 && (
-          <View style={styles.shelfBand}>
-            <ShelfHeading
-              shelf="picks"
-              title={PICKS_TITLE}
-              count={starters.count}
-            />
-            <BookShelf
-              tabs={tabs}
-              label={PICKS_TITLE}
-              covers={covers}
-              books={starters.shown}
-              onOpen={openBook}
-              onHold={holdBook}
-              smallCaption
-              caption={item => [item.title, item.author]}
-              end={
-                starters.more > 0
-                  ? {
-                      kind: 'more',
-                      label: `See all ${starters.count}`,
-                      count: starters.count,
-                      onPress: () =>
-                        navigation.navigate('Pile', { picks: true }),
-                    }
-                  : undefined
-              }
-            />
-          </View>
-        )}
-
-        {piles.map(
-          pile =>
-            pile.count > 0 && (
-              <View key={pile.status} style={styles.shelfBand}>
+        {/* Stoddle picks sits under Reading next, whether or not that has books (2026-12-26). */}
+        {piles.map(pile => (
+          <React.Fragment key={pile.status}>
+            {pile.count > 0 && (
+              <View style={styles.shelfBand}>
                 <ShelfHeading
                   shelf={pile.status}
                   title={PILE_TITLES[pile.status]}
@@ -634,8 +652,10 @@ export function LogScreen({ route, navigation }: Props) {
                   }
                 />
               </View>
-            ),
-        )}
+            )}
+            {pile.status === 'next' ? picksBand : null}
+          </React.Fragment>
+        ))}
 
         <BorrowedShelf tabs={tabs} onOpen={openBook} onHold={holdBook} />
         <LentShelf />

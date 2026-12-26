@@ -38,6 +38,11 @@ export interface MergePlan {
   dropSessions: string[];
   /** Rows of 0 Bloom: what either copy was paid for is never paid again. */
   settled: BloomRow[];
+  /**
+   * The book wears the going copy's cover: that one is the edition with an ISBN, and the staying
+   * one has none or is a Stoddle pick (user's decision 2026-12-26). The other cover is kept.
+   */
+  wearsDropped: boolean;
 }
 
 /** The pile a merged book is on: the first of these either copy is on. */
@@ -368,6 +373,8 @@ export function planMerge(
     book,
     reads,
     dropSessions,
+    wearsDropped:
+      drop.isbn !== null && !drop.pick && (keep.isbn === null || !!keep.pick),
     settled: settle(
       book,
       drop.id,

@@ -24,6 +24,8 @@ const warn = (error: unknown) => console.warn('[syncHealth]', error);
 
 /** How often the radio and the mesh are looked at while the app is in front. */
 export const CHECK_MS = 10_000;
+/** Sync that ran this long since it last stopped counts as steady again. */
+const STEADY_MS = 5 * 60_000;
 /** How often the radio alone is: Android never says when Bluetooth goes off or on (1.2). */
 export const RADIO_MS = 2_000;
 
@@ -170,6 +172,9 @@ export function attachSyncHealth(): () => void {
   let radio: ReturnType<typeof setInterval> | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let checking = false;
+  /** How often sync has lately stopped by itself, and when last: each time it waits longer. */
+  let stops = 0;
+  let stoppedAt = 0;
 
   const clearRetry = () => {
     if (retry) clearTimeout(retry);
@@ -186,7 +191,7 @@ export function attachSyncHealth(): () => void {
       if (!inFront || useIdentity.getState().meshStatus !== 'failed') return;
       useSyncHealth.setState({ attempt: attempt + 1 });
       useIdentity.getState().startMesh().catch(warn);
-    }, retryDelay(attempt));
+    }, retryDelay(Math.max(attempt, stops - 1)));
   };
 
   const check = async () => {
@@ -206,9 +211,13 @@ export function attachSyncHealth(): () => void {
       ) {
         // A pause or a restart may have begun meanwhile; those set the status first.
         if (!inFront || useIdentity.getState().meshStatus !== 'running') return;
-        // Stopped without anyone asking (the phone, the SDK): say so, and start again.
+        // Stopped without anyone asking (the phone, the SDK): say so, and start again, at once the
+        // first time and then as `retryDelay` says, so it never restarts at every check.
+        const now = Date.now();
+        stops = now - stoppedAt > STEADY_MS ? 1 : stops + 1;
+        stoppedAt = now;
         useIdentity.setState({ meshStatus: 'failed' });
-        await useIdentity.getState().startMesh();
+        if (stops === 1) await useIdentity.getState().startMesh();
       } else if (identity.meshStatus === 'failed') {
         scheduleRetry();
       }

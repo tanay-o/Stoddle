@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { setBookLookup } from '../../src/data/bookLookup';
@@ -280,6 +287,63 @@ test('the cover itself opens Change Cover', async () => {
   expect(screen.getByText('Look online')).toBeTruthy();
   expect(screen.getByText('Choose a binding')).toBeTruthy();
   expect(screen.getByText('Remove cover')).toBeTruthy();
+});
+
+describe('the cover beside the title (1.2)', () => {
+  const words = () => within(screen.getByTestId('edit-book-words'));
+  const usual = Dimensions.get('window');
+  /** Under Jest the phone's text is twice its usual size unless told otherwise. */
+  const textSize = (fontScale: number) =>
+    act(() => Dimensions.set({ window: { ...usual, fontScale } }));
+
+  beforeEach(() => textSize(1));
+  afterAll(() => Dimensions.set({ window: usual }));
+
+  test('the title, author and Change cover stand beside the cover', async () => {
+    await renderEdit();
+    expect(words().getByText('Dune')).toBeTruthy();
+    expect(words().getByText('Frank Herbert')).toBeTruthy();
+    expect(words().getByText('Change cover')).toBeTruthy();
+    expect(screen.getByTestId('edit-book-top')).toHaveStyle({
+      flexDirection: 'row',
+    });
+  });
+
+  test('they follow what is typed, and an empty one leaves no gap', async () => {
+    await renderEdit();
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Title'), 'Dune Messiah'),
+    );
+    await act(() => fireEvent.changeText(screen.getByLabelText('Author'), ' '));
+    expect(words().getByText('Dune Messiah')).toBeTruthy();
+    expect(words().queryByText('Dune')).toBeNull();
+    expect(screen.queryByTestId('edit-book-author')).toBeNull();
+  });
+
+  test('a book with no cover yet has the same words', async () => {
+    useLibrary.setState({ covers: {} });
+    await renderEdit();
+    expect(words().getByText('Dune')).toBeTruthy();
+    expect(words().getByText('Change cover')).toBeTruthy();
+  });
+
+  test('a borrowed book has its note there, and nothing to change', async () => {
+    useLibrary.setState({ books: [{ ...dune, borrowed: true }] });
+    await renderEdit();
+    expect(words().getByText('Dune')).toBeTruthy();
+    expect(
+      words().getByText('It keeps the cover of the copy you borrowed.'),
+    ).toBeTruthy();
+    expect(words().queryByText('Change cover')).toBeNull();
+  });
+
+  test('at the largest text sizes the words go under the cover', async () => {
+    await textSize(2);
+    await renderEdit();
+    expect(screen.getByTestId('edit-book-top')).toHaveStyle({
+      flexDirection: 'column',
+    });
+  });
 });
 
 test('opened from No Cover Found, Change Cover is already open', async () => {

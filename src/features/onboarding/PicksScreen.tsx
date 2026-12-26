@@ -11,11 +11,11 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { choosePicks } from '../../domain/picks';
 import type { PickPlace } from '../../domain/picks';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
-import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
 import { makeStyles, spacing } from '../../ui/theme';
 import { PICK_PLACES, aboutPicks } from '../usePicks';
 import type { OnboardingParams } from './OnboardingNavigator';
+import { SetupCard, SetupCards } from './SetupCard';
 import { SetupPage } from './SetupPage';
 import { useSetupNext } from './useSetupNext';
 
@@ -45,9 +45,9 @@ export function PicksScreen({ navigation }: Props) {
         {chosen.length}
       </Text>
       <Text style={styles.why}>{aboutPicks(genres, chosen)}</Text>
-      <Group footer="They stay out of your stats until you read one, and you can remove them in Settings.">
+      <SetupCards>
         {PICK_PLACES.map(each => (
-          <Row
+          <SetupCard
             key={each.place}
             title={each.title}
             selected={place === each.place}
@@ -57,7 +57,11 @@ export function PicksScreen({ navigation }: Props) {
             }}
           />
         ))}
-      </Group>
+      </SetupCards>
+      <Text style={styles.foot}>
+        They stay out of your stats until you read one, and you can remove them
+        in Settings.
+      </Text>
     </SetupPage>
   );
 }
@@ -69,5 +73,6 @@ const useStyles = makeStyles((colors, type) => ({
     textAlign: 'center',
     marginTop: spacing.md,
   },
+  foot: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   why: { ...type.body, color: colors.faded, textAlign: 'center' },
 }));

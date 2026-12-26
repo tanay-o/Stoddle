@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Animated, {
   useAnimatedStyle,
@@ -136,11 +136,13 @@ export function WelcomeScreen({ navigation }: Props) {
             title="Get started"
             onPress={() => navigation.navigate('Name')}
           />
-          <Button
-            title="Bring my books"
-            variant="plain"
+          <Pressable
+            accessibilityRole="button"
             onPress={() => navigation.navigate('Bring')}
-          />
+            style={styles.bring}
+          >
+            <Text style={styles.bringText}>Bring my books</Text>
+          </Pressable>
         </>
       }
     >
@@ -167,16 +169,18 @@ export function WelcomeScreen({ navigation }: Props) {
   );
 }
 
-const useStyles = makeStyles((colors, type, fonts) => ({
+const useStyles = makeStyles((colors, type) => ({
   // Above the words, so the large logo passes over them while it settles.
   logoBox: { marginBottom: spacing.sm, zIndex: 1 },
   logo: { width: sizes.logo, height: sizes.logo, tintColor: colors.logo },
   appear: { alignSelf: 'stretch' },
   title: { ...type.ceremony, color: colors.ink, textAlign: 'center' },
-  tagline: {
-    ...type.title3,
-    fontFamily: fonts.italic,
-    color: colors.ink,
-    textAlign: 'center',
+  bring: {
+    alignSelf: 'center',
+    minHeight: sizes.minTap,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
+  bringText: { ...type.headline, color: colors.buckram },
+  tagline: { ...type.body, color: colors.faded, textAlign: 'center' },
 }));

@@ -14,10 +14,8 @@ import { BOOK_STATUSES } from '../../domain/library';
 import { planRestoreFrom } from '../../stores/exportData';
 import { useLibrary } from '../../stores/library';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
-import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
-import { InfoIcon } from '../../ui/icons';
-import { makeStyles, sizes, useColors } from '../../ui/theme';
+import { makeStyles } from '../../ui/theme';
 import { ImportSourceSheet } from '../log/ImportSourceSheet';
 import { alreadyLine } from '../log/ImportScreen';
 import { IMPORT_SOURCES } from '../log/importSources';
@@ -28,6 +26,7 @@ import type { PickedBooks, PickedExport } from '../log/pickBooks';
 import { RestorePreview } from '../log/RestorePreview';
 import { Counts } from './Counts';
 import type { OnboardingParams } from './OnboardingNavigator';
+import { SetupCard, SetupCards } from './SetupCard';
 import { SetupPage } from './SetupPage';
 import { bringBack } from './useBringBack';
 import { useSetupNext } from './useSetupNext';
@@ -38,7 +37,6 @@ const SITES = { goodreads: 'From Goodreads.', storygraph: 'From StoryGraph.' };
 
 export function BringScreen({ navigation }: Props) {
   const styles = useStyles();
-  const colors = useColors();
   const goOn = useSetupNext(null);
   const [picked, setPicked] = useState<PickedBooks | PickedExport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -145,24 +143,23 @@ export function BringScreen({ navigation }: Props) {
       onSkip={goOn}
       note={error}
     >
-      <Group footer="Tap one to see how to get your file.">
+      <SetupCards>
         {IMPORT_SOURCES.map(guide => (
-          <Row
+          <SetupCard
             key={guide.id}
             title={guide.name}
             subtitle={guide.subtitle}
-            right={<InfoIcon color={colors.buckram} size={sizes.rowIcon} />}
             accessibilityLabel={guide.label}
             onPress={() => setSource(guide)}
           />
         ))}
-        <Row
+        <SetupCard
           title="Paste a list"
           subtitle="Or type the titles"
-          chevron
           onPress={() => navigation.navigate('PasteList')}
         />
-      </Group>
+      </SetupCards>
+      <Text style={styles.already}>Tap one to see how to get your file.</Text>
       <ImportSourceSheet source={source} onClose={() => setSource(null)} />
     </SetupPage>
   );

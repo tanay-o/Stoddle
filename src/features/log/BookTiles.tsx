@@ -135,7 +135,10 @@ export function BookTiles({
   return (
     <View style={styles.grid}>
       {always ? null : (
-        <Animated.View style={[styles.heading, headingStyle]}>
+        <Animated.View
+          testID="reading-title"
+          style={[styles.heading, headingStyle]}
+        >
           <Marquee style={styles.title} header>
             {book.title}
           </Marquee>

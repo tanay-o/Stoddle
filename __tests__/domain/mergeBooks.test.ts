@@ -376,3 +376,15 @@ test('both ISBNs stay on the merged book', () => {
     { isbn: '9780340960196', pages: 604, joinedAt: NOW },
   ]);
 });
+
+test("the joined book wears the ISBN's cover, not a pick's or an edition's without one", () => {
+  const wears = (a: object, b: object) =>
+    merge(book('a', a), book('b', b), { sessions: [], onLoan: ['a'] })
+      .wearsDropped;
+  const isbn = '9780141439518';
+  expect(wears({ isbn: null }, { isbn })).toBe(true);
+  expect(wears({ isbn, pick: true }, { isbn })).toBe(true);
+  expect(wears({ isbn }, { isbn })).toBe(false);
+  expect(wears({ isbn }, { isbn: null })).toBe(false);
+  expect(wears({ isbn: null }, { isbn, pick: true })).toBe(false);
+});

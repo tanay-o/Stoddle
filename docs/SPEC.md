@@ -544,6 +544,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] Goals set or changed in December are for the year ahead, and aren't asked about again that January. A goal the reader already had is filled in.
 - [ ] Setup asks them after Interests. Skipping them all counts as an answer.
 - [ ] From 25 December to 31 January the dial's button shows the year for 27 seconds, then the open tab's icon for 27 seconds, with the colours inverted. A tap on the year opens the goals; holding always opens the tabs. A waiting session and Bloom come first.
+- [ ] Once any goal is set for the year ahead, the year no longer shows on the dial. In the questions, a tap on an answered gem goes back to that question.
 - [ ] Me shows a ring for each goal that is set, under the calendar. Shelf's View more lists them with their counts.
 - [ ] Reaching the books or new authors goal by finishing a book is celebrated. There are no notifications, and no words about falling behind.
 - [ ] Goals stay on the phone, and go only into the reader's own Stoddle export. A restore fills only the goals the phone has none for.
@@ -576,7 +577,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] A Search gem on Shelf, and Find online in Add a book, open Search.
 - [ ] Your own shelf is searched as you type, by title, author or ISBN, and nothing is sent.
-- [ ] Tapping Search asks Open Library, as the Internet setting allows. Books come five at a time with their covers, and the next five load near the end of the list.
+- [ ] Tapping Search asks Open Library, as the Internet setting allows. Books come five at a time with their covers, and the next five load near the end of the list. At 20 books it stops, and **Show more** brings up to 20 more, 100 at most.
 - [ ] Typing an ISBN finds that book with that edition's cover.
 - [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description, where you choose a shelf and add it.
 - [ ] A failed page keeps the books already listed and offers Try again.
@@ -585,7 +586,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 
 - [ ] A book you own keeps its copy's own cover, whichever cover it wears. The app guesses which one it is, and a photo corrects it.
 - [ ] With another cover on, a round button at the cover's corner shows your copy. A tap puts your copy's cover on the book everywhere, and the other cover is kept.
-- [ ] With your copy's cover on, a tap opens Your copy: how many quotes, words and pages it holds, where it came from, and its condition. Its photos are under Edit.
+- [ ] With your copy's cover on, a tap opens Your copy: how many quotes, words and pages it holds, where it came from, and its condition. Its photos are under Edit, and its condition is there too.
 - [ ] Photographing a cover or a side shows a frame where it goes. The app finds the book's four corners in the photo when it can, the reader moves them with a close-up of each, and the picture is straightened to the book's own shape. A photographed spine sets the 3D book's thickness.
 - [ ] With your copy's cover on, the book is drawn in 3D. Its thickness comes from its page count and its wear from its condition. A drag turns it, and a tap on its pages opens it.
 - [ ] Inside are where it came from, then what earlier readers left, as pages that turn.

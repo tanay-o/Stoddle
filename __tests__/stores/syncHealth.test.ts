@@ -154,6 +154,17 @@ test('a mesh that stopped by itself is noticed and started again', async () => {
   await expect(mesh.isRunning()).resolves.toBe(true);
 });
 
+test('a mesh that keeps stopping is started again less and less often', async () => {
+  for (let i = 0; i < 60; i++) {
+    if (identity().meshStatus === 'running') mesh.stall();
+    await jest.advanceTimersByTimeAsync(CHECK_MS);
+    await settle();
+  }
+  // Ten minutes: every check would have been 60 starts.
+  expect(start.mock.calls.length).toBeLessThan(16);
+  expect(start.mock.calls.length).toBeGreaterThan(5);
+});
+
 test('a mesh the reader paused (idle) is left alone', async () => {
   await mesh.stop();
   useIdentity.setState({ meshStatus: 'idle' });

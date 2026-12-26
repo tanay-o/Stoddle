@@ -289,8 +289,8 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 - [x] The Edit menu is a list with an icon for each choice, 48 pt a row. Reading comes first, Remove from shelf is on its own at the end, and Change page, Move to and Your rating say what they are now.
 - [x] The book's front cover rises out of the box beside its title and author, so you always know which book you are editing.
 - [ ] Which choices could live somewhere else: to be brainstormed with the user. Nothing has moved.
-- [ ] The Edit book page gets its cover beside the title, author and Change cover, as in the pictures (user's yes, 2026-12-26). Branch `feat/edit-book-cover`.
-- Next feature after it: edge swipes, step 2, then 2b (user, 2026-12-26). The design is approved; the build is put off to a later session.
+- [x] The Edit book page has its cover beside the title, author and Change cover, as in the pictures (user's yes, 2026-12-26). Built on `feat/edit-book-cover`; phone check owed.
+- Next feature after it: edge swipes, step 2, then 2b (user, 2026-12-26). The design is approved.
 
 **From the phone test of main** (user, 2026-12-25)
 

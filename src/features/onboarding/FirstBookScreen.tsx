@@ -8,10 +8,16 @@
  * photographs a book can be opened, and that page is over this one until it closes. The 3D book has
  * flown off before then, so it isn't painted again under the camera with every photo.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { ComponentRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import type { TextInput } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import type { TextInputProps } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -22,8 +28,6 @@ import { useBookCopies, useBookCopy } from '../../stores/bookCopies';
 import { ownCopy, shelveNew, shelveOwn } from '../../stores/firstBook';
 import type { HeldBook } from '../../stores/firstBook';
 import { useLibrary } from '../../stores/library';
-import { TextRow } from '../../ui/FormRows';
-import { Group } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
 import { CameraIcon, CheckIcon } from '../../ui/icons';
 import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
@@ -241,41 +245,61 @@ function TypeIt({
       onSkip={onSkip}
       note={error}
     >
-      <Group>
-        <TextRow
-          label="Title"
-          placeholder="Title"
-          value={title}
-          onChangeText={setTitle}
-          returnKeyType="next"
-          onSubmitEditing={() => authorRef.current?.focus()}
-          submitBehavior="submit"
-        />
-        <TextRow
-          ref={authorRef}
-          label="Author"
-          placeholder="Author"
-          value={author}
-          onChangeText={setAuthor}
-          autoCapitalize="words"
-          returnKeyType="next"
-          onSubmitEditing={() => pagesRef.current?.focus()}
-          submitBehavior="submit"
-        />
-        <TextRow
-          ref={pagesRef}
-          label="Total pages"
-          placeholder="320"
-          value={pages}
-          onChangeText={text => setPages(text.replace(/[^0-9]/g, ''))}
-          keyboardType="number-pad"
-          returnKeyType="done"
-          onSubmitEditing={put}
-        />
-      </Group>
+      <Line
+        label="Title"
+        placeholder="What it is called"
+        value={title}
+        onChangeText={setTitle}
+        returnKeyType="next"
+        onSubmitEditing={() => authorRef.current?.focus()}
+        submitBehavior="submit"
+      />
+      <Line
+        ref={authorRef}
+        label="Author"
+        placeholder="Who wrote it"
+        value={author}
+        onChangeText={setAuthor}
+        autoCapitalize="words"
+        returnKeyType="next"
+        onSubmitEditing={() => pagesRef.current?.focus()}
+        submitBehavior="submit"
+      />
+      <Line
+        ref={pagesRef}
+        label="Pages"
+        placeholder="How many"
+        value={pages}
+        onChangeText={text => setPages(text.replace(/[^0-9]/g, ''))}
+        keyboardType="number-pad"
+        returnKeyType="done"
+        onSubmitEditing={put}
+      />
     </SetupPage>
   );
 }
+
+/** One thing to fill in: its name over it, and a line under it. */
+const Line = forwardRef<
+  ComponentRef<typeof TextInput>,
+  Omit<TextInputProps, 'style'> & { label: string }
+>(function LineInput({ label, ...input }, ref) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.line}>
+      <Text style={styles.lineLabel}>{label}</Text>
+      <TextInput
+        ref={ref}
+        accessibilityLabel={label}
+        placeholderTextColor={colors.faint}
+        selectionColor={colors.buckram}
+        style={styles.lineInput}
+        {...input}
+      />
+    </View>
+  );
+});
 
 /**
  * The book, from the moment it is read to its photos: one 3D book the whole way. It flies off before
@@ -468,6 +492,17 @@ function HeldPage({
 }
 
 const useStyles = makeStyles((colors, type) => ({
+  line: { borderBottomWidth: 1, borderBottomColor: colors.rule },
+  lineLabel: { ...type.subhead, color: colors.faded },
+  lineInput: {
+    ...type.title3,
+    // Its own line height would cut the letters off on Android.
+    lineHeight: undefined,
+    color: colors.ink,
+    minHeight: sizes.minTap,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: 0,
+  },
   stage: { flex: 1 },
   words: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: 2 },
   bookTitle: { ...type.title2, color: colors.ink, textAlign: 'center' },
