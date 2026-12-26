@@ -74,10 +74,15 @@ Adding a book (1.2): the plus on `LogScreen` asks for Search or a scan. `afterSc
 
 Opening the copy (1.2): `useInsideCopy.tsx` gathers its pages (`domain/copyPages.ts`) and opens
 `InsideCopy.tsx` over the book view or `CopyScreen`, from where the closed book is.
-`PageEditor.tsx` edits one page in the phone's own text field (`src/ui/PageField.tsx`), and
+`PageEditor.tsx` makes one page in steps (`domain/pageSteps.ts`): written on in the phone's own text
+field (`src/ui/PageField.tsx`), drawn on (`DrawOnPage.tsx`, `useStrokes.ts`), added to, then whole.
+`NoteEditor.tsx` does the same for a sticky note that fills the screen. `MakingBar.tsx` and
+`RoundButton.tsx` are shared by both.
 `OwnPageEditor.tsx` wires it to `stores/bookPages.ts` and the stationery: typing is saved when it pauses,
 and on leaving. The book behind it isn't painted again until editing is done.
 
 `StationeryStore.tsx` (1.2) is where notes, tabs and strips are picked: it gives back a `Stationery` item
-(`domain/stationery.ts`). `StuckOnPage.tsx` shows and moves those on the page being
-edited; where each may go is `domain/stuck.ts`.
+(`domain/stationery.ts`). `PackageShelf.tsx` lists its packages under the page and
+opens it at one. `StuckOnPage.tsx` flies in, shows and moves those on the page being made; where each may
+go, and what a note holds, is `domain/stuck.ts`. `drawNoteWriting` in `ui/bookPages.ts` paints a note's
+writing, the same there and in the open book.

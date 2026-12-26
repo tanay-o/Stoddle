@@ -983,3 +983,13 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The front can be skipped** when a whole copy is photographed from a scan or the mark. In Your copy's Edit it still can't.
 - **The mark is beside the 3D book too** (user's rule). It replaces the note that a missing photo wouldn't show there. Shelf's small covers never show it.
 - **Hand-typed books pick a shelf too.** They always went to Reading now.
+
+### Making a page in steps, and writing on notes (user-approved design 2026-12-26)
+
+- **The Write and Draw switch is gone.** A page goes from writing to drawing to adding things to the whole page, and Back goes one step back before it leaves. A photo starts with adding.
+- **Things to add are always shown in their packages** (user's rule), never as icons. The list under the page scrolls sideways, with two for now, and a tap opens the store as it was.
+- **What is written on a note is saved inside the page's `stuck`,** so the database didn't change and older notes read as before. A version from before this leaves the writing out of a page it is sent.
+- **A note holds 200 letters, 120 strokes and 1,500 points,** so many can be painted and sent with a page. A drawing on one is in the note's own points, two to each of the page's, which makes a pen finer there.
+- **The closed book leaves the writing out:** nobody could read it, and Shelf stays quick.
+- **Tabs and strips can't be written on.**
+- **No privacy rule changed.** A note's writing is part of its page, which leaves the phone only when the reader ticks it.

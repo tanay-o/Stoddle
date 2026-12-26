@@ -333,9 +333,11 @@ export function demoPages(): DemoPage[] {
         {
           id: 'demo-note',
           item: { kind: 'note', colour: 'normal-Yellow', shape: 'square' },
-          // Over the edge, so it shows on the closed book too.
+          // Over the edge, so it shows on the closed book too, without what is on it.
           x: 160,
           y: 218,
+          text: 'Worth it!',
+          drawing: SMILE,
         },
       ],
     },
@@ -773,6 +775,20 @@ export function demoLoans(now: number, ids: DemoBookIds): Loan[] {
   ];
 }
 
+/** On the demo's sticky note, under its words, in the note's own points. */
+const SMILE: Stroke[] = [
+  {
+    tool: 'pen',
+    colour: 'red',
+    points: [
+      60, 62, 48, 66, 42, 78, 46, 91, 58, 97, 71, 93, 77, 81, 73, 68, 60, 62,
+    ],
+  },
+  { tool: 'pen', colour: 'red', points: [54, 75, 54.5, 75] },
+  { tool: 'pen', colour: 'red', points: [66, 75, 66.5, 75] },
+  { tool: 'pen', colour: 'red', points: [51, 84, 59, 90, 68, 84] },
+];
+
 /** The page Jonah left in Pride and Prejudice when it came back. */
 export const DEMO_LEFT_PAGE: DemoPage = {
   page: 58,
@@ -917,7 +933,7 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'Inside it',
         subtitle:
-          'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own. Page 171 is a draft: put it in the book when it is done.',
+          'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note with writing on it, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own: write, draw, then add things from the packages. Page 171 is a draft: put it in the book when it is done.',
       },
       {
         title: 'Your copy',

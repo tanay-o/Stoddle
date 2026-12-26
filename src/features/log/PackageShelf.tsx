@@ -21,7 +21,7 @@ import type { StationerySkin } from '../../ui/stationerySkin';
 import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
 
 /** The room a package takes, in the store's points, with where its middle is. */
-const TILE = { width: 196, height: 196, middle: 88 };
+const TILE = { width: 196, height: 196, middle: 98 };
 /** They are never larger than in the store. */
 const LARGEST = 1;
 

@@ -562,6 +562,9 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] In a book you own, + inside your copy adds a page: scan one of the book's, or start a blank one. It goes among the others by its page number.
 - [ ] After Scan a page, **Add to your copy** adds the page as text or as a photo. The photo's corners are checked first, and only the straightened page is kept, on this phone. If the photo isn't picked, it is deleted.
 - [ ] A page's words can be typed, and highlighted in four colours. Selected words can be kept as a quote or a word.
+- [ ] A page is made in steps: write, draw, add things, then the whole page. A tick ends writing and drawing, and adding can be skipped. The pencil goes back to drawing at any time. What is stuck on moves only while things are added.
+- [ ] Things to add are shown in their packages, in a list under the page that scrolls sideways. What is picked flies in, and the first time a line says it can be dragged.
+- [ ] A sticky note can be typed and drawn on: 200 letters at most, shrunk to fit, and never past its shape. It fills the screen meanwhile. Its writing shows in the open book, not on the closed one, and goes with its page when that is lent, given back or exported.
 - [ ] Sticky notes, page tabs and strips can be stuck on it, moved and taken off. They show on the page in the 3D book, and past its edge, also when the book is closed and on Shelf.
 - [ ] Changes save by themselves. A deleted page can be put back with Undo.
 - [ ] A page can be drawn on with a pen, a highlighter and an eraser, with Undo and Redo.

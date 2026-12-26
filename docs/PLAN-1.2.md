@@ -372,11 +372,11 @@ Stoddle picks
   - Open: is Stoddle's cover kept as another cover to switch to, or dropped? What if the ISBN has no cover?
 
 Adding a page to a book
-- [ ] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped.
+- [x] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped. **Built** on `feat/page-steps`, phone check pending.
 - [x] **Bug: moving a sticker draws on the page.** Drawing and adding things are to be two separate steps: while drawing, no tabs, stickers or notes can be added or moved; once drawing is done, they can, and a finger no longer draws. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
-  - Open: can the reader go back to drawing afterwards, and do the things already on the page stay put while they do?
-- [ ] **It should be plain that a paper can be moved:** when one is added, it flies in and settles into place.
-- [ ] **Then the whole page is shown,** and the reader adds it to the book from there.
+  - Decided: they can go back to drawing at any time, and what is on the page stays put meanwhile.
+- [x] **It should be plain that a paper can be moved:** when one is added, it flies in and settles into place. **Built** on `feat/page-steps`, phone check pending.
+- [x] **Then the whole page is shown,** and the reader adds it to the book from there. **Built** on `feat/page-steps`, phone check pending.
 - [ ] **Bookmarks** join the things you can add to a 3D book. Asked for on 2026-12-24 too ("Bookmarks and similar things that stick out of the pages", above), and still not built.
   - Two kinds (user, 2026-12-26): loose bookmarks you add, and **ribbon bookmarks** fixed to the spine, as in a bound book, which lie between the pages and mark your place.
   - Open: does the ribbon move by itself to the page you're on, or do you place it? One ribbon a book or more, and in which colours? Does its end hang out of the closed book, on Shelf too?
