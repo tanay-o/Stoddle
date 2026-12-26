@@ -69,6 +69,7 @@ import {
   shelfCurve,
   shelfFocus as focusLook,
   shelfFoot,
+  shelfMark,
   sizes,
   spacing,
   tabular,
@@ -540,7 +541,7 @@ export function BookShelf<B extends ShelfBook>({
                     else if (action === 'log' || action === 'more')
                       swiped(action);
                   }}
-                  style={styles.book}
+                  style={[styles.book, { gap: shelfMark[size] }]}
                 >
                   <View
                     ref={view => {
@@ -585,7 +586,7 @@ export function BookShelf<B extends ShelfBook>({
                 accessibilityRole="button"
                 accessibilityLabel={end.label}
                 onPress={end.onPress}
-                style={styles.book}
+                style={[styles.book, { gap: shelfMark[size] }]}
               >
                 <View style={[styles.endCover, box]}>
                   {end.kind === 'add' ? (
@@ -701,7 +702,7 @@ const useStyles = makeStyles((colors, type) => ({
     alignSelf: 'flex-start',
     gap: GAP,
   },
-  book: { alignItems: 'center', gap: 6 },
+  book: { alignItems: 'center' },
   mark: { width: 40, height: 2, borderRadius: 1 },
   markOn: { backgroundColor: colors.gilt },
   endCover: {

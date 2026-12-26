@@ -749,6 +749,12 @@ export const shelfCurve = { lift: 7, tilt: 5, shrink: 0.06 };
 export const shelfFoot = { reading: spacing.sm, pile: spacing.md };
 
 /**
+ * How far under its book the bar of the middle one is. The smaller shelves' is lower, clear of the
+ * tabs, strips and notes that stick out of a book's foot (user's request, 2026-12-27).
+ */
+export const shelfMark = { reading: 6, pile: spacing.row };
+
+/**
  * Reading now's middle cover is a fifth bigger than its neighbours, which stand back to make room
  * (user's request, 2026-12-16). It grows and shrinks with the scroll; the other shelves stay even.
  */
