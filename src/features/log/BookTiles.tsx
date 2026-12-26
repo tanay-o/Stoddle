@@ -4,10 +4,10 @@
  * under it, and a line of how far you are through the book. An arrow, which stays where it is, opens
  * with a fade and a glide a 2 × 2 bento of small tiles (when you last read it, who published it and
  * when, when you started and the circles it counts in, as small badges), then your rating, the ISBN, the circles by
- * name, its subjects and the description, then whatever the screen adds and the history. The book
+ * name, its genres and a few subjects, the description, then whatever the screen adds and the history. The book
  * view shows it open, with no heading: it has its own over the tiles.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, {
@@ -21,6 +21,7 @@ import Animated, {
 import type { SharedValue } from 'react-native-reanimated';
 
 import type { BindingName } from '../../domain/bindings';
+import { bookGenres, bookSubjects, pickedFor } from '../../domain/bookGenres';
 import type { BookDetails } from '../../domain/bookLookup';
 import { readableSubjects } from '../../domain/bookLookup';
 import { isbnOfImport } from '../../domain/importCsv';
@@ -115,7 +116,15 @@ export function BookTiles({
   const [allText, setAllText] = useState(false);
   const isbn = book.isbn ?? isbnOfImport(book);
   const isReading = book.status === 'reading';
-  const subjects = readableSubjects(details?.subjects);
+  const { genres, subjects } = useMemo(() => {
+    const said = readableSubjects(details?.subjects);
+    const kinds = bookGenres({
+      subjects: said,
+      published: details?.published,
+      known: pickedFor(book.olWork),
+    });
+    return { genres: kinds, subjects: bookSubjects(said, kinds, book.title) };
+  }, [details?.subjects, details?.published, book.olWork, book.title]);
   const published = [details?.publisher, details?.published]
     .filter(Boolean)
     .join(', ');
@@ -212,9 +221,14 @@ export function BookTiles({
               </Text>
             </Tile>
           )}
+          {genres.length > 0 && (
+            <Tile wide label={genres.length > 1 ? 'Genres' : 'Genre'}>
+              <Labels words={genres} strong />
+            </Tile>
+          )}
           {subjects.length > 0 && (
             <Tile wide label="Subjects">
-              <Text style={styles.value}>{subjects.join(' · ')}</Text>
+              <Labels words={subjects} />
             </Tile>
           )}
           {details?.description ? (
@@ -336,6 +350,35 @@ export function PageLine({
 }
 
 /** One tile of a grid: a `leaf` card with a small label over its content. */
+/** Words on small labels, read out as one line. */
+function Labels({
+  words,
+  strong = false,
+}: {
+  words: readonly string[];
+  /** In the theme's colour: what kind of book it is. */
+  strong?: boolean;
+}) {
+  const styles = useStyles();
+  return (
+    <View
+      style={styles.labels}
+      accessible
+      accessibilityLabel={words.join(', ')}
+    >
+      {words.map(word => (
+        <Text
+          key={word}
+          style={[styles.word, strong && styles.strong]}
+          numberOfLines={1}
+        >
+          {word}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 export function Tile({
   label,
   wide,
@@ -407,6 +450,28 @@ const useStyles = makeStyles((colors, type) => ({
   bentoLabel: { letterSpacing: 0.6 },
   of: { ...type.footnote, ...tabular, color: colors.faded },
   value: { ...type.headline, color: colors.ink },
+  labels: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  word: {
+    ...type.subhead,
+    color: colors.ink,
+    maxWidth: '100%',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.row,
+    borderRadius: radius.bubble,
+    overflow: 'hidden',
+    backgroundColor: colors.paper,
+  },
+  strong: {
+    ...type.headline,
+    ...{ fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
+    color: colors.buckram,
+    backgroundColor: colors.buckramSoft,
+  },
   quiet: { ...type.subhead, color: colors.faded },
   body: { ...type.bodySerif, color: colors.ink },
   link: { ...type.subhead, color: colors.buckram },

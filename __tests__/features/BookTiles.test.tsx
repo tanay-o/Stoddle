@@ -114,7 +114,11 @@ test('View more shows the rating, ISBN, subjects and the description, three line
   expect(screen.getByText('Chilton Books, 1965')).toBeTruthy();
   expect(screen.getByText('4.5 stars')).toBeTruthy();
   expect(screen.getByText('9780441172719')).toBeTruthy();
-  expect(screen.getByText('Science fiction · Deserts')).toBeTruthy();
+  // Its genre in Stoddle's own words, and what is left as subjects.
+  expect(screen.getByText('Genre')).toBeTruthy();
+  expect(screen.getByText('Sci-fi')).toBeTruthy();
+  expect(screen.getByLabelText('Deserts')).toBeTruthy();
+  expect(screen.queryByText(/Science fiction/)).toBeNull();
   expect(screen.getByText('A desert planet.').props.numberOfLines).toBe(3);
   await act(() => fireEvent.press(screen.getByText('Read all')));
   expect(

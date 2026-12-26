@@ -401,7 +401,8 @@ export interface WorkHit {
   subjects: string[];
 }
 
-const MAX_SUBJECTS = 8;
+/** Enough to tell a book's genres by (1.2, `bookGenres`): the first few are often shelf words. */
+export const MAX_SUBJECTS = 40;
 const MAX_DESCRIPTION = 2000;
 const WORK_KEY = /^\/works\/OL\d{1,12}W$/;
 const ISBN = /^[0-9]{9}[0-9X]$|^[0-9]{13}$/;

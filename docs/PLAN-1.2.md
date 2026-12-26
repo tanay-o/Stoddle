@@ -468,7 +468,7 @@ Pictures and a yes first
   - Covers already opened stay, with their dates; only the rarity isn't shown.
   - Proposed: the database column and old exports stay readable, and nothing new is written there. No migration that drops anything.
   - Where: `domain/unlocks.ts`, `domain/celebrations.ts`, `ui/tiers.ts`, `CoverTiles.tsx`, `CoverAdmire.tsx`, `PosterPicker.tsx`, the Bloom words, `docs/SPEC.md`.
-- [ ] **Genres, then subjects, in Book details.** First the genre in Stoddle's own genre names, then a few tidied subjects as small labels, with no repeats and no library codes.
+- [x] **Genres, then subjects, in Book details.** **Built** on `feat/genres`, pictures approved 2026-12-27, phone check pending. First the genre in Stoddle's own genre names, then a few tidied subjects as small labels, with no repeats and no library codes.
   - Today it is one line of up to 8 subjects as Open Library words them (`readableSubjects` in `domain/bookLookup.ts`, shown in `BookTiles.tsx`).
   - Proposed: a tested list in `src/domain/` that turns Open Library's subjects into Stoddle's genres. A book none of them fits shows no genre, not a guess. It uses what is on the phone already, with no new lookup.
   - A book shows every genre that fits it, three at most (user, 2026-12-27).

@@ -1047,3 +1047,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The pencil on the Write and Add steps is gone:** Draw is always a step, and Back goes to it.
 - **Scan the text, from inside the copy, no longer asks text or photo:** Photo of a page is beside it in the menu. **Add to your copy** in the scanner elsewhere still asks, and still needs a number.
 - **A quote or word kept from a draft has no page,** since its place is only a guess, unless the page was scanned with its number.
+
+### Genres in Book details (user's decisions 2026-12-27)
+
+- **Every genre that fits, three at most,** in Stoddle's own names, then up to four subjects on labels. The line of eight subjects as Open Library words them is gone. A book nothing fits shows no genre.
+- **Worked out on the phone** (`domain/bookGenres.ts`), with no new lookup. The same details lookup now keeps 40 subjects, not 8: the first few are often shelf words. A book looked up before has its 8 until **Look up details again**.
+- **A Stoddle pick's genres come from the user's own list,** by its work ID, before its subjects.
+- **Checked against that list:** of its 186 books with subjects, the rules alone find the listed genre for 154, and 12 get none. The others mostly get another true one, such as Biography for a memoir.
+- **A story or poems first published before 1930 is a Classic,** and a classic isn't also Historical: its past was the present when it was written.
