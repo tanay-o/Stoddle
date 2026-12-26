@@ -37,7 +37,7 @@ export const INTERNET_FOOTER =
 
 /** Exactly what Visible nearby sends, for the footer. */
 export const VISIBLE_NEARBY_FOOTER =
-  "With this on, phones near you that don't know you yet get one hello: this profile's name, emoji and colour, and the time. People you blocked get nothing. You see others' names only while yours is on. Turn it off and their names are forgotten.";
+  "With this on, phones near you that don't know you yet get one hello: this profile's name, emoji or letters, colour, and the time. People you blocked get nothing. You see others' names only while yours is on. Turn it off and their names are forgotten.";
 
 const warn = (error: unknown) => console.warn('[privacy]', error);
 

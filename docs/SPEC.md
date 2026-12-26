@@ -367,6 +367,7 @@ Setup (redone in 1.2; `src/domain/setupFlow.ts` has the order for each kind of r
 
 - [ ] First launch walks those pages. Name and two genres are needed; the rest can be passed. Theme, read style, languages and interests are not asked: they are in Settings and Edit profile. The mesh starts on What others see. The profile, then the goals, then the picks are saved on the last page, and closing the app after the profile is saved loses nothing.
 - [ ] Bring my books takes a Goodreads, StoryGraph or other file, a Stoddle export, or a pasted list. An export brings the profile, so Name, Look and Genres are skipped, and the goals too when it has them. No cover is looked up before the Internet page is answered.
+- [ ] Look is three steps under one icon: text or emoji (a tap or a swipe); then up to three letters typed on the picture, or an emoji from the row or the keyboard; then a colour, by dragging the round handle round the eight or tapping one. Going back loses nothing.
 - [ ] The first book is scanned by its barcode, shown in 3D and put on Reading now; then its front, spine and back can be photographed. A book already on Shelf is used, never doubled, and a finished one stays finished. With no camera, internet or match its title, author and pages are typed. **No book here** passes.
 - [ ] Picks are offered only when no file brought books in, the phone is online and Internet isn't Never. No book or pick is shown before its cover is on the phone.
 - [ ] The waiting page lasts until every cover Shelf shows without See all has been looked for: all of Reading now and the first 10 of each other shelf. The rest come after. Offline or stalled, it offers **Open Stoddle**.
@@ -509,7 +510,8 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [x] Me, from the top: a smaller picture with your name, About and Bloom, and an edit button for your default profile, What others see and Friends; your three numbers; a calendar of the days you read, with your streak; View more stats, which opens Reading stats in place; current reads; your shelves; then favourites.
 - [x] The streak counts days in a row with reading: 1 the first day, 2 if you read the next.
 - [x] Your picture can be any one emoji, not only the ten.
-- [x] No profile photos: a picture is your initials or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
+- [ ] It can also be up to three letters of your own, in any script (1.2). They are kept and sent in the emoji's place, as `letters:MO`; a version before 1.2 shows initials. Letters that are the name's own initials stay initials, and follow the name.
+- [x] No profile photos: a picture is your initials, your own letters (1.2) or an emoji. A photo already there goes back to one of those and is deleted. A photo of a book's cover stays possible.
 
 ### F17. Send feedback and crash reports (1.1)
 

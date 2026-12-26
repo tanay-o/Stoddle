@@ -17,7 +17,7 @@ import { SettingsPage } from './SettingsPage';
 export const WHAT_LEAVES = [
   'To your circles, nearby: what you share there, such as chat, your pages, meetups, covers and the profile that circle sees.',
   'To people you message or add as friends, nearby: your messages and the card you show them.',
-  "With Visible nearby on: phones in range that don't know you get one profile's name, emoji and colour.",
+  "With Visible nearby on: phones in range that don't know you get one profile's name, emoji or letters, and colour.",
   "To Open Library, only if you allow lookups: a book's ISBN, or its title and author, and Open Library's own numbers for it. That brings back its details and covers.",
   "Search the web and Source code hand a word or this app's page to your browser only when you tap them. Export saves a file where you choose.",
   'Send feedback and a crash report open another app, such as your mail, only when you tap them. Nothing goes until you send it there.',

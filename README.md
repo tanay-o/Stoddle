@@ -68,7 +68,7 @@ Your reading stays on your phone until you share it. Here is everything that can
 | Chat, pages and progress, meetups, quotes, covers, and the profile you chose for that circle | Members of that circle, nearby | When you're in range of each other |
 | Messages, and the card you show | Friends and people you message, nearby | When they're in range |
 | A lent book's details, the loan's state and its cover | The friend you lend it to | When you lend it |
-| One profile's name, emoji and colour | Phones nearby that don't know you yet | Only with **Visible nearby** on (it starts off) |
+| One profile's name, emoji or letters, and colour | Phones nearby that don't know you yet | Only with **Visible nearby** on (it starts off) |
 | A book's ISBN, or its title and author, the words you search for, and Open Library's numbers for the book and its covers | [Open Library](https://openlibrary.org) | When you're online and **Internet lookups** isn't set to Never |
 | A word you're looking up | Your browser | Only when you tap **Search the web** |
 | Your own reading, as a file | Wherever you save it | Only when you tap **Export your data** |

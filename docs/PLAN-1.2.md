@@ -333,7 +333,7 @@ Shelf
   - To look at first: the cover comes from the shelf's own position (`BookShelf.tsx`), and what is under it from `selectedId` (`LogScreen.tsx`).
 
 Setup
-- [ ] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built.
+- [x] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built. **Built** on `feat/setup-picture`, with own letters and a colour dragged round the picture; pictures approved 2026-12-26, phone check pending.
 - [x] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. In the app (screenshot, 2026-12-26) the three options are rows of one list with lines between them (`Group` in `InternetScreen.tsx`); the picture draws them with `opts` in its sources. The user expects other pages to differ too, so compare them all, side by side, and list every difference. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
 - [ ] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
   - Open: is that a book seen straight on, with only its page tabs showing at the top?

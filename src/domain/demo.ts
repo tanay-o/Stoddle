@@ -5,6 +5,8 @@
  * out of copyright. `stores/demo.ts` adds it all and takes it off again; `DEMO_GUIDE` tells the reader
  * what there is and where.
  */
+import { asLetters } from './profile';
+import type { ProfileLook } from './profile';
 import type { TextMark } from './bookPages';
 import type { Stroke } from './drawing';
 import type { FriendState } from './friends';
@@ -461,6 +463,8 @@ export interface DemoPerson {
   name: string | null;
   kind: 'member' | 'messaged' | 'nearby';
   at: number;
+  /** Their picture, where it isn't their initials. */
+  look?: ProfileLook;
 }
 
 export function demoPeople(now: number): DemoPerson[] {
@@ -469,8 +473,20 @@ export function demoPeople(now: number): DemoPerson[] {
     { address: DEMO_ELINOR, name: 'Elinor', kind: 'member', at: ago(12) },
     { address: DEMO_JONAH, name: 'Jonah', kind: 'member', at: ago(19) },
     { address: DEMO_MARLOW, name: 'Marlow', kind: 'messaged', at: ago(3) },
-    { address: DEMO_WREN, name: 'Wren', kind: 'messaged', at: ago(0.2) },
-    { address: DEMO_TESSA, name: 'Tessa', kind: 'nearby', at: ago(1) },
+    {
+      address: DEMO_WREN,
+      name: 'Wren',
+      kind: 'messaged',
+      at: ago(0.2),
+      look: { symbol: 'owl', colour: 'buckram' },
+    },
+    {
+      address: DEMO_TESSA,
+      name: 'Tessa',
+      kind: 'nearby',
+      at: ago(1),
+      look: { symbol: asLetters('TES'), colour: 'plum' },
+    },
     { address: DEMO_STRANGER, name: null, kind: 'nearby', at: ago(2) },
   ];
 }
@@ -1056,6 +1072,11 @@ export const DEMO_GUIDE: readonly {
         title: 'Take setup again',
         subtitle:
           'In Settings → Help. Pick Keep my profile to see every page: nothing about your profile changes until the end.',
+      },
+      {
+        title: 'Your picture',
+        subtitle:
+          'In setup, choose text or an emoji, then drag the colour round. On Messages, Wren wears an emoji and Tessa has letters of their own.',
       },
     ],
   },

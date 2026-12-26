@@ -1006,3 +1006,12 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **An offered book has no cover yet,** because the cover comes after accepting. Its row shows the Lend icon.
 - **The demo has no circle invite.** Accepting one needs the other phone, and the demo's people have none.
 - **No privacy rule changed.** The bar uses only what is on the phone.
+
+### Setup's picture, and your own letters (user-approved pictures 2026-12-26)
+
+- **Pick a look is three steps now** (user's request): text or emoji, which, then the colour. Emoji and colour, the sheet with everything at once, is gone from setup.
+- **Letters go where the emoji goes,** as `letters:MO`, in the profile, the hello, circles, cards and exports. Nothing in the database changed. A version before 1.2 doesn't know them and shows initials (user's choice).
+- **Letters are cleaned here and on arrival:** three at most, marks that belong to a letter not counted, and no spaces, emoji or characters nobody can see.
+- **The keyboard opens on letters, not on emoji.** Neither phone lets an app open the emoji keyboard through React Native, so a line says to use the emoji key.
+- **The plus in Picture and Edit profile takes letters too,** so they can be changed outside setup. The approved pictures show only setup.
+- **What may leave the phone** now says "emoji or letters" in `CLAUDE.md`.
