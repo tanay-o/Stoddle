@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A book's covers in the book view (1.2; the user's design, 2026-12-27). The one it wears is in the
- * middle, the others lie in a stack on its left, and a dashed plus on its right opens one more. A
+ * middle, the others lie in a stack on its left, and a dashed plus on its right opens one more. The
+ * reader's own copy is a 3D book wherever it is, and never in the stack: while the book wears another
+ * cover it stands by itself on the left of it, with the stack beyond. A
  * tap on the stack, or a swipe, opens it out into a row to turn through: the cover in the middle can
  * be put on. Turned back to the one the book wears, the others gather into the stack again.
  *
@@ -9,7 +11,13 @@
  * wears, the row is a stack; one step away it is all out. Nothing fades, and nothing moves by itself.
  */
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -51,22 +59,58 @@ const SEEN = 3;
 const LEAN = 5;
 const UNDER = 4;
 
+/** The two labels under the covers on the left are one over the other: each reaches away from it. */
+const HIT_UP = { top: spacing.md, left: spacing.sm, right: spacing.sm };
+const HIT_DOWN = { bottom: spacing.md, left: spacing.sm, right: spacing.sm };
+
 /** The room beside the middle cover, and how wide the stack and the plus are in it. */
 const beside = (width: number) => {
   const room = Math.max(0, (width - CARD.width) / 2);
   return { room, small: Math.max(30, Math.min(SMALL, room - 2 * CLEAR)) };
 };
 
-/** Where the top cover of the stack lies, for one that flies to it, from the middle cover's place. */
-export function stackSpot(width: number): { x: number; scale: number } {
-  const { room, small } = beside(width);
-  return {
-    x: -(CARD.width + room) / 2,
-    scale: small / CARD.width,
-  };
+/** The gap between the 3D copy and what is on either side of it. */
+const NEXT_TO = 9;
+
+interface Spot {
+  x: number;
+  y: number;
+  scale: number;
+  roll: number;
+  /** How many covers of the stack lie on it. */
+  over: number;
 }
 
-const asItIs = (flat: React.ReactNode) => flat;
+/**
+ * Where a cover lies while the row is closed, from the middle cover's place. `over` counts the covers
+ * of the stack on top of it. With the 3D copy standing beside the middle cover (`copyBeside`), the
+ * stack is on its far side, coming in from the edge of the screen.
+ */
+export function stackSpot(width: number, copyBeside: boolean, over = 0): Spot {
+  const { room, small } = beside(width);
+  const x = copyBeside
+    ? copySpot(width).x - (copyWide(width) + small) / 2 - NEXT_TO
+    : -(CARD.width + room) / 2;
+  return {
+    x: x + UNDER - over * UNDER,
+    y: over * 1.5,
+    scale: small / CARD.width,
+    roll: 2 - over * LEAN,
+    over,
+  };
+}
+const copyWide = (width: number) =>
+  Math.max(30, Math.min(SMALL, beside(width).room - 44));
+const copySpot = (width: number): Spot => ({
+  x: -(CARD.width + copyWide(width)) / 2 - NEXT_TO,
+  y: 0,
+  scale: copyWide(width) / CARD.width,
+  roll: 0,
+  over: 0,
+});
+
+const isCopy = (item: CarouselItem | undefined) =>
+  item?.kind === 'cover' && item.copy === true;
 
 export function EditionCarousel({
   title,
@@ -90,7 +134,7 @@ export function EditionCarousel({
   items: CarouselItem[];
   /** Sits at the corner of the cover in the middle. */
   corner?: React.ReactNode;
-  /** Draws the cover in the middle as the book it is (1.2), from the flat one it is given. */
+  /** Draws the reader's own copy as the book it is (1.2), from the flat cover it is given. */
   in3D?: (flat: React.ReactNode) => React.ReactNode;
   /** What a tap on the middle cover does, for screen readers. */
   openHint?: string;
@@ -118,6 +162,9 @@ export function EditionCarousel({
   const { room, small } = beside(width);
   const last = items.length - 1;
   const worn = items[last]?.key;
+  /** The 3D copy stands on the left of the cover the book wears. */
+  const copyBeside = last > 0 && isCopy(items[last - 1]);
+  const stacked = copyBeside ? last - 1 : last;
   /** The cover in the middle by its key, so it stays there as others arrive; null for the worn one. */
   const [centre, setCentre] = useState<string | null>(null);
   const found = centre === null ? last : items.findIndex(i => i.key === centre);
@@ -231,7 +278,9 @@ export function EditionCarousel({
   });
 
   const open = index !== last;
-  const others = last === 1 ? '1 cover' : `${last} covers`;
+  const others =
+    (copyBeside ? `${stacked} more cover` : `${stacked} cover`) +
+    (stacked === 1 ? '' : 's');
   /** Kept while the row gathers, so the words don't go before their place does. */
   const saidRef = useRef<CarouselItem | null>(null);
   if (open) saidRef.current = items[index]!;
@@ -245,6 +294,24 @@ export function EditionCarousel({
   const rightStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: room * out.value }],
   }));
+
+  const cover = (it: CarouselItem, tapped: boolean) => {
+    const drawn = (
+      <BookCover
+        binding={binding}
+        size="large"
+        title={title}
+        image={it.kind === 'cover' ? it.image : undefined}
+      />
+    );
+    return tapped ? (
+      <TiltCover tilt={false} onTap={onOpen} label={title} hint={openHint}>
+        {drawn}
+      </TiltCover>
+    ) : (
+      drawn
+    );
+  };
 
   return (
     <View style={styles.box}>
@@ -261,39 +328,38 @@ export function EditionCarousel({
                 pos={pos}
                 out={out}
                 left={width / 2 - CARD.width / 2}
-                spot={stackSpot(width)}
+                spot={
+                  copyBeside && i === last - 1
+                    ? copySpot(width)
+                    : stackSpot(width, copyBeside, stacked - 1 - i)
+                }
               >
+                {isCopy(it) && in3D ? (
+                  // The same book in every place, so it is never painted again on the way.
+                  <View
+                    pointerEvents={i === index ? 'auto' : 'none'}
+                    accessibilityElementsHidden={i !== index}
+                    importantForAccessibility={
+                      i === index ? 'auto' : 'no-hide-descendants'
+                    }
+                  >
+                    {in3D(cover(it, true))}
+                  </View>
+                ) : i === index ? (
+                  cover(it, true)
+                ) : (
+                  cover(it, false)
+                )}
                 {i === index ? (
-                  <>
-                    {(in3D ?? asItIs)(
-                      <TiltCover
-                        tilt={false}
-                        onTap={onOpen}
-                        label={title}
-                        hint={openHint}
-                      >
-                        <BookCover
-                          binding={binding}
-                          size="large"
-                          title={title}
-                          image={it.kind === 'cover' ? it.image : undefined}
-                        />
-                      </TiltCover>,
-                    )}
-                    {corner}
-                  </>
+                  corner
                 ) : (
                   <Pressable
                     accessible={false}
-                    onPress={() => goTo(open ? i : last - 1)}
-                  >
-                    <BookCover
-                      binding={binding}
-                      size="large"
-                      title={title}
-                      image={it.kind === 'cover' ? it.image : undefined}
-                    />
-                  </Pressable>
+                    style={StyleSheet.absoluteFill}
+                    onPress={() =>
+                      goTo(open || i === last - 1 ? i : stacked - 1)
+                    }
+                  />
                 )}
               </Slot>
             ),
@@ -308,18 +374,34 @@ export function EditionCarousel({
               accessibilityElementsHidden={open}
               importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
             >
-              <Pressable
-                testID="cover-stack"
-                accessibilityRole="button"
-                accessibilityLabel={`Your other covers, ${last}`}
-                accessibilityHint="Opens them out to choose one"
-                onPress={() => goTo(last - 1)}
-                hitSlop={spacing.sm}
-              >
-                <Text style={styles.count} maxFontSizeMultiplier={1.4}>
-                  {others}
-                </Text>
-              </Pressable>
+              {copyBeside ? (
+                <Pressable
+                  testID="cover-copy"
+                  accessibilityRole="button"
+                  accessibilityLabel="Your copy"
+                  accessibilityHint="Brings it to the middle"
+                  onPress={() => goTo(last - 1)}
+                  hitSlop={HIT_UP}
+                >
+                  <Text style={styles.copyName} maxFontSizeMultiplier={1.4}>
+                    Your copy
+                  </Text>
+                </Pressable>
+              ) : null}
+              {stacked > 0 ? (
+                <Pressable
+                  testID="cover-stack"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Your other covers, ${stacked}`}
+                  accessibilityHint="Opens them out to choose one"
+                  onPress={() => goTo(stacked - 1)}
+                  hitSlop={HIT_DOWN}
+                >
+                  <Text style={styles.count} maxFontSizeMultiplier={1.4}>
+                    {others}
+                  </Text>
+                </Pressable>
+              ) : null}
             </Animated.View>
           ) : null}
           {canOpen ? (
@@ -417,8 +499,8 @@ function Slot({
   pos: SharedValue<number>;
   out: SharedValue<number>;
   left: number;
-  /** Where the top of the stack lies. */
-  spot: { x: number; scale: number };
+  /** Where it lies while the row is closed. */
+  spot: Spot;
   children: React.ReactNode;
 }) {
   const styles = useStyles();
@@ -432,8 +514,7 @@ function Slot({
       scale: 1 - SHRINK * Math.abs(near),
     };
     const o = index === last ? 1 : out.value;
-    // How many covers lie on it in the stack.
-    const over = last - 1 - index;
+    const { over } = spot;
     const seen =
       o >= 1 ? Math.abs(d) <= REACH + 0.5 : over < SEEN || Math.abs(d) < REACH;
     const mix = (stacked: number, spread: number) =>
@@ -441,10 +522,10 @@ function Slot({
     return {
       opacity: seen && (o > 0 || over < SEEN) ? 1 : 0,
       transform: [
-        { translateX: mix(spot.x - over * UNDER + UNDER, row.x) },
-        { translateY: mix(over * 1.5, row.y) },
+        { translateX: mix(spot.x, row.x) },
+        { translateY: mix(spot.y, row.y) },
         { scale: mix(spot.scale, row.scale) },
-        { rotateZ: `${mix(2 - over * LEAN, 0)}deg` },
+        { rotateZ: `${mix(spot.roll, 0)}deg` },
       ],
     };
   });
@@ -469,6 +550,7 @@ const useStyles = makeStyles((colors, type) => ({
     paddingTop: spacing.sm + spacing.xs,
   },
   beside: { position: 'absolute', right: 0, alignItems: 'center' },
+  copyName: { ...type.footnote, color: colors.ink, textAlign: 'center' },
   count: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   info: { overflow: 'hidden' },
   // Out of the flow, so it is measured whole while its place is still closed.

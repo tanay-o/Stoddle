@@ -244,11 +244,6 @@ export function BookScreen({ route, navigation }: Props) {
     () => allUnlocks.filter(u => u.bookId === id),
     [allUnlocks, id],
   );
-  /** Every cover the book has, the one it wears last. */
-  const items = useMemo(
-    () => carouselItems(cover ?? null, covers),
-    [cover, covers],
-  );
   /** The plus shows while one of the book's editions is still to be opened. */
   const canOpen = useMemo(
     () =>
@@ -280,7 +275,12 @@ export function BookScreen({ route, navigation }: Props) {
   const pickName = useProfiles(state => state.active()?.name ?? '');
   const copy = theirs?.copy ?? (book?.stoddle ? pickCopy : ownCopy);
   const inHand = book?.owned || theirs !== null || pick !== null;
-  /** How the 3D book lies now, for the button that opens it. */
+  const copyFront = copy?.front ?? null;
+  /** Every cover the book has, the one it wears last. */
+  const items = useMemo(
+    () => carouselItems(cover ?? null, covers, inHand ? copyFront : null),
+    [cover, covers, inHand, copyFront],
+  );
   /** Its parts, when the book shows its own copy and they are painted: it then flies in 3D. */
   const flies3D = useRef<() => BookParts | null>(() => null);
   const { copyOpen, onPages, inside } = useInsideCopy(
@@ -820,6 +820,10 @@ export function BookScreen({ route, navigation }: Props) {
   /** What is said under a cover that isn't on the book. */
   function linesOf(item: CarouselItem) {
     if (item.kind !== 'cover') return { name: 'Cloth binding', opened: '' };
+    if (item.copy)
+      return pick
+        ? { name: 'Stoddle pick', opened: 'Came with the book' }
+        : { name: 'Your copy', opened: 'The book you own' };
     const edition = editions?.find(e => e.coverId === item.coverId);
     const at = covers.find(u => u.image === item.image)?.unlockedAt ?? 0;
     return {
@@ -835,7 +839,11 @@ export function BookScreen({ route, navigation }: Props) {
   /** The plus was tapped: the next cover opens over the page, from this cover's place. */
   async function openAnother() {
     const place = await measureInWindow(coverRef.current);
-    navigation.navigate('CoverPull', { id, from: place });
+    navigation.navigate('CoverPull', {
+      id,
+      from: place,
+      copyBeside: Boolean(inHand && copyFront) && copyFront !== cover,
+    });
   }
 
   /** A tap on the cover: show it on its own, growing from where it sits. */
@@ -860,7 +868,6 @@ export function BookScreen({ route, navigation }: Props) {
   // button puts it on. Only the copy's own cover is ever a 3D book (user, 2026-12-27).
   const shownCover = centred.kind === 'cover' ? centred.image : undefined;
   const copyShown = wearsCopy(inHand, copy, shownCover);
-  const copyFront = copy?.front ?? null;
   async function putCopyOn() {
     if (!copyFront) return;
     await wearCover(copyFront);
@@ -897,7 +904,7 @@ export function BookScreen({ route, navigation }: Props) {
     ? `Opens ${theirs.label}`
     : 'Opens your copy';
   const in3D =
-    copyShown && copyFront
+    inHand && copyFront && (carousel || copyShown)
       ? (flat: React.ReactNode) => (
           <Book3D
             title={book.title}

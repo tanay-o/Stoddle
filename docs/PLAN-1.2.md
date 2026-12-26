@@ -459,6 +459,7 @@ Pictures and a yes first
   - **How a cover opens is rethought too** (user, 2026-12-27, asked which way every cover should open: "Rethink this. What else can we add to show a new cover?"). Until pictures are approved it opens quietly, with one tap felt. The user turned down a dust jacket, a parcel and a bookshop shelf, and chose **Peel it off** the same day: the old cover comes off from the corner, under your finger, and the new one is beneath it.
     - **The plus gets one cover, with nothing to choose between** (user, 2026-12-27). `CoverPullScreen.tsx` opens first and loads it, then the peel starts. The row of sealed posters goes, and so does "2 of 3" on the book's own page.
     - Proposed: the Bloom is spent as the peel starts. A cover that doesn't load says so there, with Try again, and spends nothing.
+    - The 3D copy is always shown on the left while another cover is on, by itself, with the other covers further left; it is never one of the stack (user, 2026-12-27, after trying it on a simulator).
     - An opened cover never goes on the 3D book (user, 2026-12-27): 3D is only for copies you own, scanned, and can lend. The flat cover is what peels.
   - To show in the pictures: where the price, "2 of 3" while covers download, and "Not enough Bloom yet" go; the stack with one cover, with many, and with none; how a cover is put on; dark mode; the largest text size.
   - Where: `EditionCarousel.tsx`, `FindMoreCard.tsx`, `PullCard.tsx`, `CoverPullScreen.tsx`, `UnlockReveal.tsx`, `ui/Foil.tsx`.

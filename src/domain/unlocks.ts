@@ -123,6 +123,8 @@ export type CarouselItem =
       /** Null for "Your cover". */
       coverId: number | null;
       current: boolean;
+      /** The front of the reader's own copy (1.2), a 3D book. Its key is always `copy`. */
+      copy?: true;
     }
   | { kind: 'binding'; key: 'binding'; current: true };
 
@@ -166,37 +168,48 @@ export function editionsToFetch<E extends { coverId: number }>(
 
 /**
  * The covers a book has (1.2): those opened or kept, in the order they came (`unlocks` come oldest
- * first), then the one it wears now, or its cloth, always last. The book view stacks the others on
- * the left of it. An opened edition has the key `c:<cover id>`, so the page can follow it.
+ * first), then the reader's own copy, then the one it wears now, or its cloth, always last. The book
+ * view stacks the first ones on the left. The copy (`copyFront`, for a book with one in 3D) is never
+ * among them: it stands by itself between them and the cover the book wears, or is that cover
+ * (user, 2026-12-27). An opened edition has the key `c:<cover id>`, so the page can follow it.
  */
 export function carouselItems(
   wearing: string | null,
   unlocks: { coverId: number | null; image: string }[],
+  copyFront: string | null = null,
 ): CarouselItem[] {
+  type Cover = Extract<CarouselItem, { kind: 'cover' }>;
   let own = 0;
-  const unlocked: Extract<CarouselItem, { kind: 'cover' }>[] = unlocks.map(
-    u => ({
+  const all: Cover[] = unlocks.map(u => ({
+    kind: 'cover',
+    key: u.coverId === null ? `own:${own++}` : `c:${u.coverId}`,
+    image: u.image,
+    coverId: u.coverId,
+    current: wearing !== null && u.image === wearing,
+  }));
+  /** The one with this picture, kept or not. */
+  const of = (image: string, key: string): Cover =>
+    all.find(u => u.image === image) ?? {
       kind: 'cover',
-      key: u.coverId === null ? `own:${own++}` : `c:${u.coverId}`,
-      image: u.image,
-      coverId: u.coverId,
-      current: wearing !== null && u.image === wearing,
-    }),
-  );
-  const wornAt = unlocked.findIndex(u => u.current);
+      key,
+      image,
+      coverId: null,
+      current: image === wearing,
+    };
+  const copy: Cover | null = copyFront
+    ? { ...of(copyFront, 'copy'), key: 'copy', copy: true }
+    : null;
   const worn: CarouselItem =
-    wornAt >= 0
-      ? unlocked[wornAt]!
-      : wearing === null
+    wearing === null
       ? { kind: 'binding', key: 'binding', current: true }
-      : {
-          kind: 'cover',
-          key: 'worn',
-          image: wearing,
-          coverId: null,
-          current: true,
-        };
-  return [...unlocked.filter((_, i) => i !== wornAt), worn];
+      : copy?.current
+      ? copy
+      : of(wearing, 'worn');
+  return [
+    ...all.filter(u => u !== worn && !u.current && u.image !== copyFront),
+    ...(copy && copy !== worn ? [copy] : []),
+    worn,
+  ];
 }
 
 /** What the phone knows of a book's edition covers: `ready` can be opened, `tried` were asked for. */

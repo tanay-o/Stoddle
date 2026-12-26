@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -43,6 +43,7 @@ const Covers = ({
       onIndex={onIndex}
       linesOf={item => ({ name: `Edition ${item.key}`, opened: 'Opened' })}
       onUse={onUse}
+      in3D={flat => <View testID="book-3d">{flat}</View>}
     />
   </GestureHandlerRootView>
 );
@@ -121,6 +122,50 @@ test('covers arriving leave the worn one in the middle', async () => {
   await act(() => view.rerender(<Covers items={[X, Y, WORN]} />));
   expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
   expect(styleOf('a').zIndex).toBeGreaterThan(styleOf('y').zIndex as number);
+});
+
+describe('with a 3D copy', () => {
+  const COPY = { ...cover('copy'), copy: true } as CarouselItem;
+  const xOf = (key: string) =>
+    (styleOf(key).transform as { translateX?: number }[]).find(
+      t => t.translateX !== undefined,
+    )!.translateX!;
+
+  test('it stands by itself left of the worn cover, in 3D, with the others beyond it', async () => {
+    await render(<Covers items={[X, Y, COPY, WORN]} />);
+    expect(
+      screen.getAllByTestId('book-3d', { includeHiddenElements: true }),
+    ).toHaveLength(1);
+    expect(screen.getByText('Your copy')).toBeTruthy();
+    // It isn't counted with them.
+    expect(screen.getByText('2 more covers')).toBeTruthy();
+    expect(xOf('copy')).toBeLessThan(xOf('a'));
+    expect(xOf('y')).toBeLessThan(xOf('copy'));
+  });
+
+  test('a tap on it brings it to the middle, a tap on the others the first of them', async () => {
+    await render(<Covers items={[X, Y, COPY, WORN]} />);
+    await act(() => fireEvent.press(screen.getByTestId('cover-copy')));
+    expect(onIndex).toHaveBeenLastCalledWith(2);
+    await turn('increment');
+    await tapStack();
+    expect(onIndex).toHaveBeenLastCalledWith(1);
+  });
+
+  test('worn, it is in the middle with only the others on its left', async () => {
+    await render(
+      <Covers items={[X, Y, { ...COPY, current: true } as CarouselItem]} />,
+    );
+    expect(screen.queryByText('Your copy')).toBeNull();
+    expect(screen.getByText('2 covers')).toBeTruthy();
+    expect(screen.getByTestId('book-3d')).toBeTruthy();
+  });
+
+  test('alone beside the worn cover, no others are counted', async () => {
+    await render(<Covers items={[COPY, WORN]} />);
+    expect(screen.getByText('Your copy')).toBeTruthy();
+    expect(screen.queryByTestId('cover-stack')).toBeNull();
+  });
 });
 
 describe('the plus', () => {

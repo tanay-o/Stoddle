@@ -104,7 +104,12 @@ export type LogParams = BloomParams & {
   /** The book view; `from` is where the tapped cover sat in the window, for it to grow from. */
   Book: { id: string; from?: Rect | null };
   /** Opening a cover, over the book view; `from` is where the book's cover sits in the window. */
-  CoverPull: { id: string; from?: Rect | null };
+  CoverPull: {
+    id: string;
+    from?: Rect | null;
+    /** The 3D copy stands beside the cover, so the other covers are further off. */
+    copyBeside?: boolean;
+  };
   /** The bell's list (0.12.0): everything waiting for you. */
   Notifications: undefined;
 };

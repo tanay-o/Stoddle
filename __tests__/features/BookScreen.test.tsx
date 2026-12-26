@@ -512,6 +512,7 @@ describe("the book's covers (1.2)", () => {
     expect(navigate).toHaveBeenCalledWith('CoverPull', {
       id: 'r1',
       from: null,
+      copyBeside: false,
     });
   });
 
@@ -1321,7 +1322,7 @@ describe('your copy (1.2, F27)', () => {
     await renderBook('r1');
     expect(button()).toBeTruthy();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('cover-stack'));
+      fireEvent.press(screen.getByTestId('cover-copy'));
     });
     expect(button()).toBeNull();
   });

@@ -112,7 +112,7 @@ async function findCover(id: string): Promise<Next | Stage> {
 }
 
 export function CoverPullScreen({ route, navigation }: Props) {
-  const { id, from } = route.params;
+  const { id, from, copyBeside = false } = route.params;
   const styles = useStyles();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -213,7 +213,7 @@ export function CoverPullScreen({ route, navigation }: Props) {
           motionTiming('standard', 'in', reduceMotion),
         );
         if (from && !reduceMotion) {
-          const stack = stackSpot(width);
+          const stack = stackSpot(width, copyBeside);
           flyTo(
             wearing.current
               ? place

@@ -161,6 +161,28 @@ describe('carouselItems: every cover a book has, the one it wears last', () => {
     ]);
   });
 
+  test('the reader’s own copy is never among the others: it is next to the worn cover', () => {
+    const kept = [
+      unlock(null, 'data:copy'),
+      unlock(2, 'data:b'),
+      unlock(3, 'data:c'),
+    ];
+    const items = carouselItems('data:b', kept, 'data:copy');
+    expect(items.map(i => i.key)).toEqual(['c:3', 'copy', 'c:2']);
+    expect(items[1]).toMatchObject({ copy: true, current: false });
+    // Also when its cover was never kept among them.
+    expect(
+      carouselItems('data:b', kept.slice(1), 'data:copy').map(i => i.key),
+    ).toEqual(['c:3', 'copy', 'c:2']);
+  });
+
+  test('a book wearing its own copy’s cover has it in the middle, once', () => {
+    const kept = [unlock(null, 'data:copy'), unlock(2, 'data:b')];
+    const items = carouselItems('data:copy', kept, 'data:copy');
+    expect(items.map(i => i.key)).toEqual(['c:2', 'copy']);
+    expect(items[1]).toMatchObject({ copy: true, current: true });
+  });
+
   test('a book in its cloth shows the binding as its own cover', () => {
     expect(carouselItems(null, [])).toEqual([
       { kind: 'binding', key: 'binding', current: true },

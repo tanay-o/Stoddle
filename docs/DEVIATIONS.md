@@ -1035,4 +1035,5 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **One cover is downloaded, not three.** A tap on the plus uses a cover already on the phone, else downloads the next locked edition's. "Find more covers downloads one cover for each of a book's next three locked editions" in `CLAUDE.md` changed with it. Covers downloaded three at a time before stay on the phone and open first, with nothing sent.
 - **The Bloom is spent at the first pull,** not when the cover is off: the corner shows the new cover, so what is seen is paid for and kept.
 - **An opened cover never goes on a 3D book.** 3D is only for copies the reader owns and photographed, which can be lent.
+- **The 3D copy is never merged with the other covers.** It is always a 3D book, by itself, left of the cover the book wears, with the others further left. A copy whose cover was never kept among them shows too.
 - **After a save that earned a cover,** the book's page opens with the plus in view, as before, but no longer turned to a card.
