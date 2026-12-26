@@ -32,7 +32,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bookLookup } from '../../data/bookLookup';
 import { inQuotes } from '../../domain/quotes';
-import { openLibraryLanguage, pickEditions } from '../../domain/bookLookup';
+import { openLibraryLanguage } from '../../domain/bookLookup';
 import { bindingForTitle } from '../../domain/bindings';
 import { BOOK, asTurned } from '../../domain/book3d';
 import {
@@ -53,12 +53,9 @@ import {
 import { pickPage } from '../../domain/pickPage';
 import { lastRead } from '../../domain/lastRead';
 import { bookStats } from '../../domain/library';
-import {
-  MAX_EDITIONS,
-  carouselItems,
-  carouselStart,
-} from '../../domain/unlocks';
-import { UNLOCK_COST } from '../../domain/bloom';
+import { carouselItems, coverLeft, lockedEditions } from '../../domain/unlocks';
+import type { CarouselItem } from '../../domain/unlocks';
+import { localDate } from '../../domain/week';
 import { useBookQuotes } from '../../stores/quotes';
 import { shareWithCircle } from '../../stores/circle';
 import { useCircles } from '../../stores/circles';
@@ -72,7 +69,6 @@ import { useBookTabs, usePick } from '../../stores/bookTabs';
 import { useProfiles } from '../../stores/profiles';
 import { useBorrowedCopy } from '../../stores/borrowed';
 import { useEditionCovers } from '../../stores/editionCovers';
-import type { FindResult } from '../../stores/editionCovers';
 import { useUnlocks } from '../../stores/unlocks';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { deviceLocale, deviceTimeZone } from '../../stores/stats';
@@ -84,14 +80,13 @@ import { Book3D } from '../../ui/Book3D';
 import { Button } from '../../ui/Button';
 import { BookCover } from '../../ui/BookCover';
 import { BookFlyer } from '../../ui/BookFlyer';
+import { formatDate } from '../../ui/format';
 import { CoverTabs } from '../../ui/CoverTabs';
 import type { BookParts } from '../../ui/bookMesh';
 import { keptParts } from '../../ui/bookPartsKept';
-import { IconButton } from '../../ui/IconButton';
 import { OwnedBadge } from '../../ui/OwnedBadge';
 import {
   CameraIcon,
-  CheckIcon,
   GlobeIcon,
   LendIcon,
   MoveIcon,
@@ -129,7 +124,6 @@ import { CoverGlow } from '../../ui/CoverGlow';
 import { circlesOfBook, openCircleFrom } from './bookCircles';
 import {
   BOOK_VIEW_CONSENT,
-  LOOKUPS_OFF_FIND,
   confirmLookup,
   useLookupConsent,
 } from '../lookupConsent';
@@ -145,7 +139,7 @@ import type { PhotoSource } from '../scan/openBookPhoto';
 import { DETAILS_DONE_MS, DETAILS_ICONS, DETAILS_LABELS } from './DetailsGem';
 import { CoverTiles } from './CoverTiles';
 import { EditionCarousel } from './EditionCarousel';
-import { CARD } from './LockedCard';
+import { CARD } from './coverCard';
 import { SessionHistory } from './SessionHistory';
 import { BookStoryCard } from './BookStory';
 import { BookStatsGrid } from './StatGrids';
@@ -166,16 +160,6 @@ type Props = NativeStackScreenProps<LogParams, 'Book'>;
 const FADE_MS = duration.standard;
 /** A drawing of the 3D book needs a frame or two before it shows. */
 const FLYER_DRAWN_MS = 48;
-
-/** What a Find more covers tap that found none says under the carousel (2026-12-16). */
-const FIND_NOTES: Record<Exclude<FindResult, 'done'>, string> = {
-  none: 'Open Library has no more covers for this book.',
-  off: LOOKUPS_OFF_FIND,
-  offline:
-    "You're offline. You can look for more covers when you're back online.",
-  busy: 'Open Library is busy. Try again in a few minutes.',
-  failed: "Open Library didn't answer. Try again.",
-};
 
 /** Books whose details and editions this launch has already tried to fetch. */
 const triedLookup = new Set<string>();
@@ -244,9 +228,8 @@ export function BookScreen({ route, navigation }: Props) {
   const allUnlocks = useUnlocks(state => state.unlocks);
   const balance = useBloom(state => state.balance);
   const ahead = useUnlocks(state => state.ahead);
-  /** This book's locked covers downloading now, from a Find more covers tap. */
+  /** This book's next cover downloading now, from a tap on the plus. */
   const finding = useEditionCovers(state => state.finding[id] ?? null);
-  const [findNote, setFindNote] = useState<string | null>(null);
   // A cover put on is no longer offered to open (2026-12-16): what's ready is read again.
   const wornBefore = useRef(cover);
   useEffect(() => {
@@ -257,73 +240,34 @@ export function BookScreen({ route, navigation }: Props) {
       .refresh()
       .catch(error => console.warn('[editions]', error));
   }, [cover]);
-  /** At most ten editions, every one already unlocked kept. */
-  const shown = useMemo(() => {
-    if (!editions) return [];
-    const keep = new Set(
-      allUnlocks
-        .filter(u => u.bookId === id && u.coverId !== null)
-        .map(u => u.coverId!),
-    );
-    return pickEditions(editions, {
-      max: MAX_EDITIONS,
-      language: openLibraryLanguage(deviceLocale()),
-      keep,
-    });
-  }, [editions, allUnlocks, id]);
+  const covers = useMemo(
+    () => allUnlocks.filter(u => u.bookId === id),
+    [allUnlocks, id],
+  );
+  /** Every cover the book has, the one it wears last. */
   const items = useMemo(
+    () => carouselItems(cover ?? null, covers),
+    [cover, covers],
+  );
+  /** The plus shows while one of the book's editions is still to be opened. */
+  const canOpen = useMemo(
     () =>
-      carouselItems(
-        cover ?? null,
-        allUnlocks.filter(u => u.bookId === id),
-        shown,
+      coverLeft(
+        lockedEditions(
+          editions ?? [],
+          new Set(covers.map(u => u.coverId)),
+          openLibraryLanguage(deviceLocale()),
+        ),
         {
           ready: new Set(ahead.ready[id] ?? []),
           tried: new Set([...ahead.downloaded, ...ahead.missing]),
         },
+        !lookupsNever,
       ),
-    [cover, allUnlocks, shown, id, ahead],
+    [editions, covers, ahead, id, lookupsNever],
   );
-  /**
-   * The card the carousel opens on, chosen once everything it shows has loaded: the cover the book
-   * wears; sent here to unlock (a save or a scan that earned Bloom), the pull card.
-   * It is a key, so cards arriving later never shift it.
-   */
-  const ready = unlocksLoaded && (editions?.length ?? 0) > 0;
-  function openingKey(): string | null {
-    const wearing = carouselStart(items);
-    const at =
-      route.params.unlock && balance >= UNLOCK_COST.normal
-        ? Math.max(
-            wearing,
-            items.findIndex(i => i.kind === 'pull'),
-          )
-        : wearing;
-    return items[at]?.key ?? null;
-  }
-  // Editions already on the phone: the carousel is there from the first frame, so the cover never
-  // swaps from a single cover to the carousel while it flies in.
-  const [startKey, setStartKey] = useState<string | null>(() =>
-    ready ? openingKey() : null,
-  );
-  const [centreKey, setCentreKey] = useState<string | null>(startKey);
-  useEffect(() => {
-    if (!ready || startKey !== null) return;
-    const key = openingKey();
-    setStartKey(key);
-    setCentreKey(key);
-    // Once, when ready.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
-  /** Your copy's cover was put on: the carousel turns to the cover the book wears now. */
-  const [turnToWorn, setTurnToWorn] = useState(0);
-  useEffect(() => {
-    if (turnToWorn === 0) return;
-    const key = items[carouselStart(items)]?.key ?? null;
-    if (key !== null && startKey !== null) setStartKey(key);
-    // Only when asked; `items` already has the new cover.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnToWorn]);
+  /** The cover in the middle by its key; null while it is the one the book wears. */
+  const [centreKey, setCentreKey] = useState<string | null>(null);
   const ownCopy = useBookCopy(id);
   /** The lender's copy, while the book is borrowed (1.2): its 3D book, and its only cover. */
   const theirs = useBorrowedCopy(id);
@@ -675,12 +619,7 @@ export function BookScreen({ route, navigation }: Props) {
   // the main colours of the cover in the middle; cloth gives its binding. They go as it closes.
   const bookBinding = book ? book.binding ?? bindingForTitle(book.title) : null;
   const rimItem = items.find(i => i.key === centreKey);
-  const rimImage =
-    startKey !== null
-      ? rimItem?.kind === 'cover'
-        ? rimItem.image
-        : undefined
-      : cover;
+  const rimImage = rimItem?.kind === 'cover' ? rimItem.image : cover;
   // Decoding the cover in JS stalls the screen, so it waits until the cover has landed; until then
   // (and for a cover not read yet) the rims take the binding.
   const [, setColoursRead] = useState(0);
@@ -869,22 +808,32 @@ export function BookScreen({ route, navigation }: Props) {
       image={cover}
     />
   );
-  // A borrowed book has one cover, its lender's: there is nothing to turn to.
-  const carousel = startKey !== null && !book.borrowed;
-  const centred = carousel ? items.find(i => i.key === centreKey) : undefined;
+  // A borrowed book has one cover, its lender's: there is nothing to turn to, or to open.
+  const carousel =
+    unlocksLoaded && !book.borrowed && (canOpen || items.length > 1);
+  const centred = items.find(i => i.key === centreKey) ?? items.at(-1)!;
   /** The unlock behind the cover in the middle, for when and on which read. */
   const centredUnlock =
-    centred?.kind === 'cover'
+    centred.kind === 'cover'
       ? allUnlocks.find(u => u.bookId === id && u.image === centred.image)
       : undefined;
-  /** The Find more covers box was tapped: this book's next covers download (2026-12-16). */
-  async function findMore() {
-    setFindNote(null);
-    const result = await useEditionCovers.getState().findMore(id);
-    if (result !== 'done') setFindNote(FIND_NOTES[result]);
+  /** What is said under a cover that isn't on the book. */
+  function linesOf(item: CarouselItem) {
+    if (item.kind !== 'cover') return { name: 'Cloth binding', opened: '' };
+    const edition = editions?.find(e => e.coverId === item.coverId);
+    const at = covers.find(u => u.image === item.image)?.unlockedAt ?? 0;
+    return {
+      name:
+        [edition?.year, edition?.publisher].filter(Boolean).join(' · ') ||
+        (item.coverId === null ? 'Your cover' : 'Another edition'),
+      opened:
+        item.coverId !== null && at > 0
+          ? `Opened ${formatDate(localDate(at, timeZone))}`
+          : 'Came with the book',
+    };
   }
-  /** The pull card was tapped: the cover pull opens over the book view, from the card's place. */
-  async function openPull() {
+  /** The plus was tapped: the next cover opens over the page, from this cover's place. */
+  async function openAnother() {
     const place = await measureInWindow(coverRef.current);
     navigation.navigate('CoverPull', { id, from: place });
   }
@@ -908,32 +857,20 @@ export function BookScreen({ route, navigation }: Props) {
   }
 
   // Your copy (1.2, F27): a tap on its own cover opens its page; over any other cover, the round
-  // button puts it on and turns the carousel to it.
-  const shownCover = carousel
-    ? centred?.kind === 'cover'
-      ? centred.image
-      : centred
-      ? undefined
-      : cover
-    : cover;
-  const onCard = centred?.kind === 'pull' || centred?.kind === 'find';
-  const copyShown =
-    !(carousel && onCard) && wearsCopy(inHand, copy, shownCover);
+  // button puts it on. Only the copy's own cover is ever a 3D book (user, 2026-12-27).
+  const shownCover = centred.kind === 'cover' ? centred.image : undefined;
+  const copyShown = wearsCopy(inHand, copy, shownCover);
   const copyFront = copy?.front ?? null;
   async function putCopyOn() {
     if (!copyFront) return;
     await wearCover(copyFront);
-    setTurnToWorn(n => n + 1);
   }
   /** Photos are only asked for of a book the reader owns. */
   const mine = Boolean(book?.owned) && !theirs && !pick;
   const corner =
     mine && copyShown ? (
       <MissingPhotos book={book} copy={copy} onNote={actions.setError} />
-    ) : copyFront &&
-      !pick &&
-      !onCard &&
-      showsCopyButton(inHand, copy, shownCover) ? (
+    ) : copyFront && !pick && showsCopyButton(inHand, copy, shownCover) ? (
       <CopyButton
         image={copyFront}
         missing={mine && missingSides(copy).length > 0}
@@ -1061,33 +998,23 @@ export function BookScreen({ route, navigation }: Props) {
                 title={book.title}
                 binding={binding}
                 items={items}
-                startKey={startKey}
-                balance={balance}
-                onHowToEarn={() => navigation.navigate('Bloom')}
-                turn={turnToWorn}
                 corner={corner}
                 in3D={in3D}
                 openHint={openHint}
+                canOpen={canOpen}
+                balance={balance}
+                onHowToEarn={() => navigation.navigate('Bloom')}
+                onPlus={() => {
+                  openAnother().catch(() => {});
+                }}
                 onOpen={() => openCover(shownCover)}
-                onIndex={index => setCentreKey(items[index]?.key ?? null)}
-                onPull={() => {
-                  openPull().catch(() => {});
+                onIndex={at => setCentreKey(items[at]?.key ?? null)}
+                linesOf={linesOf}
+                onUse={item => {
+                  if (item.kind === 'cover')
+                    wearCover(item.image).catch(() => {});
                 }}
-                onFind={() => {
-                  findMore().catch(error => console.warn('[editions]', error));
-                }}
-                finding={finding}
-                notice={findNote}
               />
-              {centred?.kind === 'cover' && !centred.current ? (
-                <IconButton
-                  label="Use this cover"
-                  icon={CheckIcon}
-                  onPress={() => {
-                    wearCover(centred.image).catch(() => {});
-                  }}
-                />
-              ) : null}
             </View>
           )}
 
@@ -1205,7 +1132,7 @@ export function BookScreen({ route, navigation }: Props) {
             }
             notes={savedThoughts(ownSessions)}
             cover={
-              centred && centred.kind !== 'pull' && centred.kind !== 'find' ? (
+              carousel ? (
                 <CoverTiles
                   item={centred}
                   edition={
@@ -1219,11 +1146,7 @@ export function BookScreen({ route, navigation }: Props) {
                 />
               ) : null
             }
-            noCover={
-              centred?.kind === 'pull'
-                ? 'Open this cover to see its details.'
-                : 'No cover details for this book yet.'
-            }
+            noCover="No cover details for this book yet."
             onOpenSession={openSession}
           />
           {ownSessions.length > 0 ? (
@@ -1390,17 +1313,6 @@ const useStyles = makeStyles((colors, type) => ({
     width: CARD.width,
     height: CARD.height + 2 * spacing.md,
     marginBottom: -(CARD.height + 2 * spacing.md) - spacing.lg,
-  },
-  /** The reveal sits over the carousel's middle card until it is chosen or kept. */
-  reveal: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingTop: spacing.md,
-    alignItems: 'center',
-    backgroundColor: colors.paper,
-    zIndex: 10,
   },
   carousel: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md },
   headingRow: {

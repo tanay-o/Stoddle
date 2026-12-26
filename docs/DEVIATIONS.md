@@ -1027,4 +1027,12 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **All of it went:** the names, the odds, the stamp, and the colours, confetti and haptics that came with them, and the Debug screen's buttons to force one. The user found them vain. This replaces the rarities under "Cover unlocks" and "The cover pull" above.
 - **What an old cover had is kept, and shown nowhere.** The `tier` column of `cover_unlocks` stays, new covers leave it empty, and exports and restores still carry an old value, so nothing is lost and there is no migration.
 - **`better_odds` stays** on 1.0's tokens: it is how the move to Bloom knows what each was worth.
-- **For now a cover opens quietly:** it charges, opens and is felt once, as Common did. The user asked to rethink how a cover is shown, so what replaces it, and the sealed card's foil, wait for pictures and a yes.
+- **How a cover is shown was rethought too:** see the next section.
+
+### One cover at a time, peeled off (user's decisions 2026-12-27)
+
+- **The plus gives one cover, with no choice.** This replaces the sealed card, Find more covers, the row of posters and the reveal above. The user turned down a dust jacket, a parcel and a bookshop shelf, and chose to peel the old cover off the new one.
+- **One cover is downloaded, not three.** A tap on the plus uses a cover already on the phone, else downloads the next locked edition's. "Find more covers downloads one cover for each of a book's next three locked editions" in `CLAUDE.md` changed with it. Covers downloaded three at a time before stay on the phone and open first, with nothing sent.
+- **The Bloom is spent at the first pull,** not when the cover is off: the corner shows the new cover, so what is seen is paid for and kept.
+- **An opened cover never goes on a 3D book.** 3D is only for copies the reader owns and photographed, which can be lent.
+- **After a save that earned a cover,** the book's page opens with the plus in view, as before, but no longer turned to a card.

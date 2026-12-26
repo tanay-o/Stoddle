@@ -905,6 +905,8 @@ export const bookPaper = {
   pen: '#23395B',
   marker: 'rgba(233, 201, 90, 0.53)',
 };
+/** The back of a cover as it is peeled off (1.2): plain card, the same in every theme. */
+export const coverBack = '#F0E8D6';
 /** The demo's drawn book (1.2): its cloth and gilt, and the light over the photo of its page. */
 export const demoCloth = {
   cloth: '#5B2333',
@@ -1002,12 +1004,10 @@ export const painting = {
 };
 
 /**
- * Gradient stops (0.10.0), kept here so they can be tuned in one place. `foil` is the sealed pull
- * card and the face-down posters; `bloomSky` is the Bloom pages' moving
- * background; `reflection` is the sheen across a cover being admired.
+ * Gradient stops (0.10.0), kept here so they can be tuned in one place: the Bloom pages' moving
+ * background.
  */
 export const gradients = {
-  foil: ['#EAD7A4', '#C9A24E', '#9B3D63', '#35557F'],
   /** The Bloom pages' sky: a gradient over the whole screen, and the patches that drift on it. */
   bloomSky: {
     light: {
@@ -1019,22 +1019,4 @@ export const gradients = {
       blobs: ['#562A40', '#24352B', '#3A2F1A'],
     },
   },
-  /** Behind a cover being admired, when its own colours aren't known yet (0.11.0). */
-  admire: {
-    light: ['#F4EEE2', '#EAD7A4', '#DCE2EA'],
-    dark: ['#1E1B17', '#3A2F1A', '#2C3648'],
-  },
-  /**
-   * Colour and opacity apart: react-native-svg ignores the alpha of an rgba `stopColor`, which
-   * painted the sheen solid white over the cover.
-   */
-  reflection: [
-    { offset: 0, color: '#FFFFFF', opacity: 0 },
-    { offset: 0.42, color: '#FFFFFF', opacity: 0.08 },
-    { offset: 0.5, color: '#FFFFFF', opacity: 0.38 },
-    { offset: 0.58, color: '#FFFFFF', opacity: 0.08 },
-    { offset: 1, color: '#FFFFFF', opacity: 0 },
-  ],
-  /** The shade on the side of a leaning cover turned away from the light. */
-  shade: '#000000',
 } as const;

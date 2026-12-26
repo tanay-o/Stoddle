@@ -1,27 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
-  carouselCaption,
   carouselItems,
-  carouselStart,
+  coverLeft,
+  coverToOpen,
   editionsToFetch,
   libraryTokens,
   lockedEditions,
   milestonesReached,
   opensToUnlock,
   progressTokens,
-  pullChoices,
   readNumberOf,
   streakMilestone,
 } from '../../src/domain/unlocks';
-
-/** A seeded random source (Park–Miller), so the odds test is the same every run. */
-function seeded(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a * 48271) % 2147483647;
-    return (a - 1) / 2147483646;
-  };
-}
 
 describe('milestonesReached', () => {
   test('60% of a book with a page count has passed the first two quarters', () => {
@@ -142,158 +132,69 @@ describe('libraryTokens: what every book has earned on its current read', () => 
   });
 });
 
-describe('carouselItems: the book view big cover as a carousel of editions', () => {
-  const editions = [
-    { editionKey: 'e1', coverId: 11, year: 1965 },
-    { editionKey: 'e2', coverId: 12, year: null },
-    { editionKey: 'e3', coverId: 13, year: 2001 },
-  ];
-  const unlocks = [
-    { coverId: null, image: 'data:mine' },
-    { coverId: 12, image: 'data:12' },
-  ];
-  /** These editions' covers are on the phone (2026-12-16). */
-  const onPhone = (list: { coverId: number }[]) => {
-    const ids = new Set(list.map(e => e.coverId));
-    return { ready: ids, tried: ids };
-  };
-  test('unlocked covers on the left in the order unlocked, the worn one in the middle, one pull tile on the right', () => {
-    expect(
-      carouselItems('data:mine', unlocks, editions, onPhone(editions)),
-    ).toEqual([
+describe('carouselItems: every cover a book has, the one it wears last', () => {
+  const unlock = (coverId: number | null, image: string) => ({
+    coverId,
+    image,
+  });
+
+  test('the others in the order they were opened, then the worn one', () => {
+    const items = carouselItems('data:b', [
+      unlock(null, 'data:a'),
+      unlock(2, 'data:b'),
+      unlock(3, 'data:c'),
+    ]);
+    expect(items.map(i => i.key)).toEqual(['own:0', 'c:3', 'c:2']);
+    expect(items.map(i => i.current)).toEqual([false, false, true]);
+  });
+
+  test('a cover the book wears that was never kept still shows', () => {
+    expect(carouselItems('data:x', [unlock(3, 'data:c')])).toEqual([
+      expect.objectContaining({ key: 'c:3', current: false }),
       {
         kind: 'cover',
-        key: 'c:12',
-        image: 'data:12',
-        coverId: 12,
-        current: false,
-      },
-      {
-        kind: 'cover',
-        key: 'own:0',
-        image: 'data:mine',
+        key: 'worn',
+        image: 'data:x',
         coverId: null,
         current: true,
       },
-      { kind: 'pull', key: 'pull', lockedCount: 2 },
     ]);
   });
-  test('no pull tile once every edition is unlocked', () => {
-    const all = [
-      ...unlocks,
-      { coverId: 11, image: 'data:11' },
-      { coverId: 13, image: 'data:13' },
-    ];
-    expect(
-      carouselItems('data:mine', all, editions).some(i => i.kind === 'pull'),
-    ).toBe(false);
-  });
-  test('seven locked editions still make a single pull tile', () => {
-    const seven = Array.from({ length: 7 }, (_, i) => ({
-      editionKey: `x${i}`,
-      coverId: 100 + i,
-      year: null,
-    }));
-    const items = carouselItems(null, [], seven, onPhone(seven));
-    expect(items).toEqual([
-      { kind: 'binding', key: 'binding', current: true },
-      { kind: 'pull', key: 'pull', lockedCount: 7 },
-    ]);
-  });
-  test('the pull card counts only covers on the phone (2026-12-16)', () => {
-    const items = carouselItems(null, [], editions, {
-      ready: new Set([13]),
-      tried: new Set([11, 13]),
-    });
-    expect(items.at(-1)).toEqual({ kind: 'pull', key: 'pull', lockedCount: 1 });
-  });
-  test('none on the phone: the Find more covers box, for up to three not yet tried', () => {
-    const seven = Array.from({ length: 7 }, (_, i) => ({
-      editionKey: `x${i}`,
-      coverId: 100 + i,
-      year: null,
-    }));
-    expect(carouselItems(null, [], seven).at(-1)).toEqual({
-      kind: 'find',
-      key: 'find',
-      toFind: 3,
-    });
-    // Two found missing: one left to try.
-    expect(
-      carouselItems(null, [], editions, {
-        ready: new Set(),
-        tried: new Set([11, 13]),
-      }).at(-1),
-    ).toEqual({ kind: 'find', key: 'find', toFind: 1 });
-  });
-  test('every locked edition tried and none on the phone: no box and no pull card', () => {
-    const items = carouselItems(null, [], editions, {
-      ready: new Set(),
-      tried: new Set([11, 12, 13]),
-    });
-    expect(items.map(i => i.kind)).toEqual(['binding']);
-  });
-  test('a cover the book wears that was never kept still shows, in the middle', () => {
-    const items = carouselItems('data:new', unlocks, editions);
-    expect(items[carouselStart(items)]).toEqual({
-      kind: 'cover',
-      key: 'worn',
-      image: 'data:new',
-      coverId: null,
-      current: true,
-    });
-    expect(carouselStart(items)).toBe(2);
-  });
+
   test('a book in its cloth shows the binding as its own cover', () => {
-    const items = carouselItems(null, [], editions.slice(0, 1));
-    expect(items[0]).toEqual({
-      kind: 'binding',
-      key: 'binding',
-      current: true,
-    });
-    expect(carouselStart(items)).toBe(0);
-  });
-  test('wearing an unlocked cover puts it in the middle, with your old cover on the left', () => {
-    const items = carouselItems(
-      'data:12',
-      unlocks,
-      editions,
-      onPhone(editions),
-    );
-    expect(items.map(i => i.key)).toEqual(['own:0', 'c:12', 'pull']);
-    expect(carouselStart(items)).toBe(1);
-  });
-  test('the middle card is the worn one however late the unlocks arrive', () => {
-    const early = carouselItems('data:mine', [], editions);
-    const late = carouselItems('data:mine', unlocks, editions);
-    expect(early[carouselStart(early)]!.key).toBe('worn');
-    expect(late[carouselStart(late)]!.key).toBe('own:0');
-    expect(late[carouselStart(late)]).toMatchObject({ image: 'data:mine' });
-  });
-  test('an unlocked edition keeps the key c:<cover id>, so the carousel can follow it', () => {
-    const after = carouselItems('data:mine', unlocks, editions);
-    expect(after.some(i => i.key === 'c:12' && i.kind === 'cover')).toBe(true);
+    expect(carouselItems(null, [])).toEqual([
+      { kind: 'binding', key: 'binding', current: true },
+    ]);
   });
 });
 
-describe('carouselCaption', () => {
-  test('which edition, and no rarity', () => {
-    expect(carouselCaption(2, 41, true)).toEqual({
-      line: 'Edition 3 of 41',
-      waiting: 'Open for 20 Bloom',
-    });
+describe('the plus beside a book', () => {
+  const locked = [{ coverId: 1 }, { coverId: 2 }];
+  const ahead = (ready: number[], tried: number[]) => ({
+    ready: new Set(ready),
+    tried: new Set(tried),
   });
-  test('the price in Bloom', () => {
-    expect(carouselCaption(0, 4, true)).toEqual({
-      line: 'Edition 1 of 4',
-      waiting: 'Open for 20 Bloom',
-    });
+
+  test('shows while a cover was never asked for, or is on the phone', () => {
+    expect(coverLeft(locked, ahead([], []))).toBe(true);
+    expect(coverLeft(locked, ahead([], [1]))).toBe(true);
+    expect(coverLeft(locked, ahead([2], [1, 2]))).toBe(true);
   });
-  test('when nothing is left to unlock', () => {
-    expect(carouselCaption(0, 4, false)).toEqual({
-      line: 'Edition 1 of 4',
-      waiting: "You've opened every cover",
-    });
+
+  test('goes once every edition is opened, or has no picture', () => {
+    expect(coverLeft([], ahead([], []))).toBe(false);
+    expect(coverLeft(locked, ahead([], [1, 2]))).toBe(false);
+  });
+
+  test('with lookups off, only for a cover on the phone', () => {
+    expect(coverLeft(locked, ahead([], []), false)).toBe(false);
+    expect(coverLeft(locked, ahead([1], [1]), false)).toBe(true);
+  });
+
+  test('opens one cover, the first on the phone: there is no choice', () => {
+    expect(coverToOpen(locked, new Set([2]))).toEqual({ coverId: 2 });
+    expect(coverToOpen(locked, new Set([1, 2]))).toEqual({ coverId: 1 });
+    expect(coverToOpen(locked, new Set())).toBeNull();
   });
 });
 
@@ -358,34 +259,19 @@ describe('opensToUnlock: a save that paid this book a reading milestone opens it
   });
 });
 
-describe('editionsToFetch: three locked covers kept on the phone (2026-12-16)', () => {
+describe('editionsToFetch: one cover at a time (1.2)', () => {
   const locked = [1, 2, 3, 4, 5].map(coverId => ({ coverId }));
-  test('none on the phone: the first three not yet tried', () => {
-    expect(editionsToFetch(locked, new Set(), new Set())).toEqual(
-      locked.slice(0, 3),
-    );
+  const next = (ready: number[], tried: number[]) =>
+    editionsToFetch(locked, new Set(ready), new Set(tried)).map(e => e.coverId);
+  test('none on the phone: the first not yet tried', () => {
+    expect(next([], [])).toEqual([1]);
+    expect(next([], [1, 2])).toEqual([3]);
   });
-  test('one missing is skipped for the next', () => {
-    expect(
-      editionsToFetch(locked, new Set(), new Set([2])).map(e => e.coverId),
-    ).toEqual([1, 3, 4]);
-  });
-  test('only what is short of three, and nothing once three are ready', () => {
-    expect(
-      editionsToFetch(locked, new Set([1, 2]), new Set([1, 2])).map(
-        e => e.coverId,
-      ),
-    ).toEqual([3]);
-    expect(
-      editionsToFetch(locked, new Set([1, 2, 3]), new Set([1, 2, 3])),
-    ).toEqual([]);
+  test('one is on the phone: nothing more', () => {
+    expect(next([4], [4])).toEqual([]);
   });
   test('a downloaded cover the book wears is tried but not ready: the next is fetched', () => {
-    expect(
-      editionsToFetch(locked, new Set([2, 3]), new Set([1, 2, 3])).map(
-        e => e.coverId,
-      ),
-    ).toEqual([4]);
+    expect(next([], [1])).toEqual([2]);
   });
   test('lockedEditions leaves out the unlocked', () => {
     const editions = [11, 12, 13].map(coverId => ({
@@ -396,75 +282,5 @@ describe('editionsToFetch: three locked covers kept on the phone (2026-12-16)', 
     expect(
       lockedEditions(editions, new Set([12, null]), null).map(e => e.coverId),
     ).toEqual([11, 13]);
-  });
-});
-
-describe('pullChoices: the three posters of a cover pull', () => {
-  const locked = Array.from({ length: 7 }, (_, i) => ({
-    editionKey: `e${i}`,
-    coverId: 200 + i,
-    year: 1990 + i,
-    pages: i === 0 ? undefined : 300 + i,
-  }));
-
-  test('seven locked editions make three posters, then the team poster', () => {
-    const choices = pullChoices(locked, seeded(7));
-    expect(choices).toHaveLength(4);
-    expect(choices.slice(0, 3).every(c => c.kind === 'edition')).toBe(true);
-    expect(choices[3]).toEqual({ kind: 'team', key: 'team' });
-    const ids = choices.flatMap(c => (c.kind === 'edition' ? [c.coverId] : []));
-    expect(new Set(ids).size).toBe(3);
-  });
-
-  test('two locked editions make two posters, then the team poster', () => {
-    const choices = pullChoices(locked.slice(0, 2), seeded(7));
-    expect(choices.map(c => c.kind)).toEqual(['edition', 'edition', 'team']);
-  });
-
-  test('each poster carries its publisher, language and ISBN when the edition gives them', () => {
-    const [first] = pullChoices(
-      [
-        {
-          coverId: 9,
-          year: 2001,
-          pages: 320,
-          publisher: 'Gollancz',
-          language: 'eng',
-          isbn: '9780575094185',
-        },
-      ],
-      seeded(7),
-    );
-    expect(first).toMatchObject({
-      kind: 'edition',
-      publisher: 'Gollancz',
-      language: 'eng',
-      isbn: '9780575094185',
-    });
-    const [bare] = pullChoices([{ coverId: 9, year: null }], seeded(7));
-    expect(bare).toMatchObject({ publisher: null, language: null, isbn: null });
-  });
-
-  test('nothing locked: no posters at all, not even the team one', () => {
-    expect(pullChoices([], seeded(7))).toEqual([]);
-  });
-
-  test('the same seed makes the same posters', () => {
-    expect(pullChoices(locked, seeded(3))).toEqual(
-      pullChoices(locked, seeded(3)),
-    );
-  });
-
-  test('each poster shows its year and pages, and has no rarity', () => {
-    const [first] = pullChoices(locked.slice(0, 1), seeded(1));
-    expect(first).toMatchObject({
-      kind: 'edition',
-      key: 'c:200',
-      coverId: 200,
-      year: 1990,
-      pages: null,
-    });
-    expect(first).not.toHaveProperty('tier');
-    expect(first).not.toHaveProperty('roll');
   });
 });

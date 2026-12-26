@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as library from '../../src/stores/library';
 import { unlockAfterSave } from '../../src/features/log/unlockAfterSave';
+import { useAppearance } from '../../src/stores/appearance';
 import { useBloom } from '../../src/stores/bloom';
 import { useUnlocks } from '../../src/stores/unlocks';
 
@@ -20,11 +21,11 @@ beforeEach(() => {
   useBloom.setState({ balance: 60 });
 });
 
-test('a save that crossed a quarter opens the book on its locked card', () => {
+test('a save that crossed a quarter opens the book, where the plus is', () => {
   jest.spyOn(library, 'lastEarnedReading').mockReturnValue([q50]);
   const navigate = jest.fn();
   expect(unlockAfterSave('b', navigate)).toBe(true);
-  expect(navigate).toHaveBeenCalledWith('Book', { id: 'b', unlock: true });
+  expect(navigate).toHaveBeenCalledWith('Book', { id: 'b' });
 });
 
 test('a save that earned nothing stays on Log', () => {
@@ -42,9 +43,17 @@ test('a save that crossed a quarter with less than 20 Bloom stays on Log', () =>
   expect(navigate).not.toHaveBeenCalled();
 });
 
-test('a save with no locked cover on the phone stays on Log (2026-12-16)', () => {
+test('a cover still to download counts, unless lookups are off', () => {
   jest.spyOn(library, 'lastEarnedReading').mockReturnValue([q50]);
   useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
-  const navigate = jest.fn();
-  expect(unlockAfterSave('b', navigate)).toBe(false);
+  useAppearance.setState({ internet: 'always' });
+  expect(unlockAfterSave('b', jest.fn())).toBe(true);
+  useAppearance.setState({ internet: 'never' });
+  expect(unlockAfterSave('b', jest.fn())).toBe(false);
+});
+
+test('a book with every cover opened stays on Log', () => {
+  jest.spyOn(library, 'lastEarnedReading').mockReturnValue([q50]);
+  useUnlocks.setState({ ahead: { downloaded: [], missing: [1], ready: {} } });
+  expect(unlockAfterSave('b', jest.fn())).toBe(false);
 });

@@ -1,25 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The book view's big cover as a carousel of the book's editions: the cover in the middle full
- * size, its neighbours peeking smaller on a curve. Unlocked covers show their picture; while any
- * edition is locked, one sealed pull card sits last and opens the cover pull (0.10.0); while none
- * of the locked covers is on the phone, the dotted Find more covers box sits there (2026-12-16). A sideways swipe turns it and settles on the kit's glide with a tick per cover; the
- * cover in the middle tilts under a resting finger and comes closer when tapped. Screen readers turn
- * it from the line under it. `corner` is the round copy button (1.2) on the cover in the middle.
+ * A book's covers in the book view (1.2; the user's design, 2026-12-27). The one it wears is in the
+ * middle, the others lie in a stack on its left, and a dashed plus on its right opens one more. A
+ * tap on the stack, or a swipe, opens it out into a row to turn through: the cover in the middle can
+ * be put on. Turned back to the one the book wears, the others gather into the stack again.
+ *
+ * Everything follows one number, `pos`, the cover in the middle: at the last one, which the book
+ * wears, the row is a stack; one step away it is all out. Nothing fades, and nothing moves by itself.
  */
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withSpring,
@@ -31,22 +27,44 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { BindingName } from '../../domain/bindings';
 import { settleIndex } from '../../domain/shelf';
 import type { CarouselItem } from '../../domain/unlocks';
-import { carouselCaption } from '../../domain/unlocks';
 import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { BookCover } from '../../ui/BookCover';
+import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
+import { CheckIcon } from '../../ui/icons';
 import { motionTiming, spring } from '../../ui/motion';
-import { makeStyles, spacing } from '../../ui/theme';
-import { FindMoreCard } from './FindMoreCard';
-import { CARD } from './LockedCard';
-import { PullCard } from './PullCard';
+import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
+import { CARD } from './coverCard';
+import { CoverPlus } from './CoverPlus';
 import { SWIPE_FROM, TiltCover } from './TiltCover';
 
-/** How far apart the covers sit (with clear paper between them), and how the curve shrinks and drops them. */
+/** How far apart the covers sit in the row, and how the curve shrinks and drops them. */
 const STEP = 176;
 const SHRINK = 0.3;
 const DROP = 14;
 const REACH = 2;
+/** A cover in the stack, and the plus, which is as large: at most this wide, with clear paper round it. */
+const SMALL = 62;
+const CLEAR = 14;
+/** How many covers of the stack are seen, and how each lies under the one on top. */
+const SEEN = 3;
+const LEAN = 5;
+const UNDER = 4;
+
+/** The room beside the middle cover, and how wide the stack and the plus are in it. */
+const beside = (width: number) => {
+  const room = Math.max(0, (width - CARD.width) / 2);
+  return { room, small: Math.max(30, Math.min(SMALL, room - 2 * CLEAR)) };
+};
+
+/** Where the top cover of the stack lies, for one that flies to it, from the middle cover's place. */
+export function stackSpot(width: number): { x: number; scale: number } {
+  const { room, small } = beside(width);
+  return {
+    x: -(CARD.width + room) / 2,
+    scale: small / CARD.width,
+  };
+}
 
 const asItIs = (flat: React.ReactNode) => flat;
 
@@ -54,76 +72,69 @@ export function EditionCarousel({
   title,
   binding,
   items,
-  startKey,
-  turn = 0,
   corner,
   in3D,
   openHint,
+  canOpen,
   balance,
   onHowToEarn,
+  onPlus,
   onOpen,
   onIndex,
-  onPull,
-  onFind,
-  finding,
-  notice,
+  linesOf,
+  onUse,
 }: {
   title: string;
   binding: BindingName;
+  /** The book's covers, the one it wears last (`carouselItems`). */
   items: CarouselItem[];
-  /** The key of the item it opens on; a new key later turns it there. */
-  startKey: string;
-  /** Counts up to turn to `startKey` again when it is the same key as before. */
-  turn?: number;
-  /** Sits at the corner of the cover in the middle, never of the pull card or the box. */
+  /** Sits at the corner of the cover in the middle. */
   corner?: React.ReactNode;
   /** Draws the cover in the middle as the book it is (1.2), from the flat one it is given. */
   in3D?: (flat: React.ReactNode) => React.ReactNode;
   /** What a tap on the middle cover does, for screen readers. */
   openHint?: string;
-  /** The Bloom on hand: it decides the price lines and what the pull card says. */
+  /** The book has a cover left to open: the plus shows. */
+  canOpen: boolean;
+  /** The Bloom on hand. */
   balance: number;
-  /** Where the pull card's "How to earn" goes. */
+  /** Where the plus's "How to earn" goes. */
   onHowToEarn: () => void;
+  /** The plus was tapped, with Bloom enough. */
+  onPlus: () => void;
   /** The middle cover was tapped: show it on its own, full size. */
   onOpen: () => void;
-  /** The item in the middle changed. */
+  /** The cover in the middle changed. */
   onIndex: (index: number) => void;
-  /** The pull card was tapped in the middle, with Bloom enough: open the cover pull. */
-  onPull: () => void;
-  /** The Find more covers box was tapped in the middle (2026-12-16). */
-  onFind?: () => void;
-  /** While this book's covers download: how far along, for the box's bar. */
-  finding?: { done: number; total: number } | null;
-  /** A line under the carousel about the last unlock (offline, say). */
-  notice?: string | null;
+  /** What is said under a cover that isn't on the book: its edition, and when it was opened. */
+  linesOf: (item: CarouselItem) => { name: string; opened: string };
+  /** The cover in the middle is to go on the book. */
+  onUse: (item: CarouselItem) => void;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const count = items.length;
-  /**
-   * The card in the middle, by key, so it stays there when cards are added or move; its place is
-   * worked out while rendering, so no frame shows another card there. `index` is where it was, for
-   * when the card itself goes.
-   */
-  const [centre, setCentre] = useState(() => {
-    const at = Math.max(
-      0,
-      items.findIndex(i => i.key === startKey),
-    );
-    return { key: items[at]?.key, index: at };
-  });
-  const found = items.findIndex(i => i.key === centre.key);
-  const index =
-    found >= 0 ? found : Math.max(0, Math.min(count - 1, centre.index));
+  const { room, small } = beside(width);
+  const last = items.length - 1;
+  const worn = items[last]?.key;
+  /** The cover in the middle by its key, so it stays there as others arrive; null for the worn one. */
+  const [centre, setCentre] = useState<string | null>(null);
+  const found = centre === null ? last : items.findIndex(i => i.key === centre);
+  const index = found >= 0 ? found : last;
   const pos = useSharedValue(index);
   const panStart = useSharedValue(0);
   /** A finger is turning it, or it is settling after one: only then does it tick by itself. */
   const fromPan = useSharedValue(false);
+  /** Holds the row out as another cover goes on, so it is seen to gather. */
+  const held = useSharedValue(0);
+  /** How far out the row is: 0 a stack, 1 all of it. */
+  const out = useDerivedValue(() =>
+    Math.max(held.value, Math.min(1, Math.max(0, last - pos.value))),
+  );
 
-  /** Where the carousel last put the middle card itself (a turn), as against cards moving round it. */
   const indexRef = useRef(index);
+  const wornRef = useRef(worn);
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const onCentre = useCallback(
@@ -131,67 +142,60 @@ export function EditionCarousel({
       if (next === indexRef.current) return;
       indexRef.current = next;
       haptics.tick();
-      setCentre({ key: itemsRef.current[next]?.key, index: next });
+      const all = itemsRef.current;
+      setCentre(next === all.length - 1 ? null : all[next]?.key ?? null);
       onIndex(next);
     },
     [onIndex],
   );
   useAnimatedReaction(
-    () => Math.max(0, Math.min(count - 1, Math.round(pos.value))),
+    () => Math.max(0, Math.min(last, Math.round(pos.value))),
     (next, previous) => {
       if (!fromPan.value || previous === null || next === previous) return;
       scheduleOnRN(onCentre, next);
     },
-    [count],
+    [last],
   );
 
-  /** Turns the carousel to `to`, from wherever it is. */
-  const goTo = useCallback(
-    (to: number) => {
-      const target = Math.max(0, Math.min(count - 1, to));
-      onCentre(target);
-      fromPan.value = false;
-      pos.value = withTiming(
-        target,
-        motionTiming('standard', 'inOut', reduceMotion),
-      );
-    },
-    [count, pos, reduceMotion, onCentre, fromPan],
-  );
+  /** Turns the row to `to`, from wherever it is. */
+  const goTo = (to: number) => {
+    const target = Math.max(0, Math.min(last, to));
+    onCentre(target);
+    fromPan.value = false;
+    pos.value = withTiming(
+      target,
+      motionTiming('emphasized', 'inOut', reduceMotion),
+    );
+  };
 
-  // Cards added, unlocked or moved: the card in the middle stays in the middle, without a turn.
-  // Before paint, so the curve never shows the old place against the new cards.
+  // Before paint, so no frame shows the old place against the new covers.
   useLayoutEffect(() => {
-    if (found < 0 && items[index]?.key !== centre.key) {
-      // The card in the middle went: whichever took its place stays.
-      setCentre({ key: items[index]?.key, index });
+    const changed = wornRef.current !== worn;
+    wornRef.current = worn;
+    // Another cover went on: it is the one in the middle, and the others gather beside it.
+    const at = changed ? last : index;
+    if (changed && indexRef.current !== at) {
+      held.value = 1;
+      held.value = withTiming(
+        0,
+        motionTiming('emphasized', 'inOut', reduceMotion),
+      );
     }
-    if (index === indexRef.current) return;
-    indexRef.current = index;
+    if (changed) setCentre(null);
+    if (at === indexRef.current && !changed) return;
     cancelAnimation(pos);
     fromPan.value = false;
-    pos.value = index;
-    onIndex(index);
-    // Only when the cards move under it.
+    pos.value = at;
+    if (at === indexRef.current) return;
+    indexRef.current = at;
+    onIndex(at);
+    // Only when the covers change under it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, index]);
 
-  // A new start (a token earned, say) brings that card to the middle.
-  const goToRef = useRef(goTo);
-  goToRef.current = goTo;
-  const firstStart = useRef(true);
-  useEffect(() => {
-    if (firstStart.current) {
-      firstStart.current = false;
-      return;
-    }
-    const at = itemsRef.current.findIndex(i => i.key === startKey);
-    // Already in the middle: nothing turns.
-    if (at >= 0 && at !== indexRef.current) goToRef.current(at);
-  }, [startKey, turn]);
-
   const edges = useWaitForEdges();
   const pan = usePanGesture({
+    enabled: last > 0,
     requireToFail: edges,
     activeOffsetX: [-SWIPE_FROM, SWIPE_FROM],
     failOffsetY: [-SWIPE_FROM, SWIPE_FROM],
@@ -205,7 +209,7 @@ export function EditionCarousel({
       'worklet';
       pos.value = Math.max(
         0,
-        Math.min(count - 1, panStart.value - event.translationX / STEP),
+        Math.min(last, panStart.value - event.translationX / STEP),
       );
     },
     onDeactivate: event => {
@@ -213,7 +217,7 @@ export function EditionCarousel({
       const target = settleIndex(
         pos.value * STEP,
         -event.velocityX,
-        count,
+        last + 1,
         STEP,
       );
       pos.value = withSpring(
@@ -226,138 +230,195 @@ export function EditionCarousel({
     },
   });
 
-  const caption = carouselCaption(
-    index,
-    count,
-    items.some(i => i.kind === 'pull' || i.kind === 'find'),
-  );
-
-  const step = (by: number) => {
-    goTo(index + by);
-  };
+  const open = index !== last;
+  const others = last === 1 ? '1 cover' : `${last} covers`;
+  /** Kept while the row gathers, so the words don't go before their place does. */
+  const saidRef = useRef<CarouselItem | null>(null);
+  if (open) saidRef.current = items[index]!;
+  const said = saidRef.current;
+  const lines = said ? linesOf(said) : null;
+  const [tall, setTall] = useState(0);
+  const infoStyle = useAnimatedStyle(() => ({ height: tall * out.value }));
+  const leftStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -room * out.value }],
+  }));
+  const rightStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: room * out.value }],
+  }));
 
   return (
     <View style={styles.box}>
       <GestureDetector gesture={pan}>
-        <View style={[styles.stage, { width }]}>
+        <View style={[styles.stage, { width }]} testID="covers">
           {items.map((it, i) =>
             Math.abs(i - index) > REACH + 1 ? null : (
               <Slot
                 key={it.key}
                 testID={`edition-${it.key}`}
                 index={i}
+                last={last}
                 depth={Math.abs(i - index)}
                 pos={pos}
+                out={out}
                 left={width / 2 - CARD.width / 2}
+                spot={stackSpot(width)}
               >
                 {i === index ? (
-                  it.kind === 'pull' ? (
-                    <PullCard
-                      lockedCount={it.lockedCount}
-                      balance={balance}
-                      onPull={onPull}
-                      onHowToEarn={onHowToEarn}
-                    />
-                  ) : it.kind === 'find' ? (
-                    <FindMoreCard
-                      toFind={it.toFind}
-                      progress={finding}
-                      onFind={onFind}
-                    />
-                  ) : (
-                    <>
-                      {(in3D ?? asItIs)(
-                        <TiltCover
-                          tilt={false}
-                          onTap={onOpen}
-                          label={title}
-                          hint={openHint}
-                        >
-                          <BookCover
-                            binding={binding}
-                            size="large"
-                            title={title}
-                            image={it.kind === 'cover' ? it.image : undefined}
-                          />
-                        </TiltCover>,
-                      )}
-                      {corner}
-                    </>
-                  )
-                ) : (
-                  <Pressable accessible={false} onPress={() => goTo(i)}>
-                    {it.kind === 'pull' ? (
-                      <View pointerEvents="none">
-                        <PullCard lockedCount={it.lockedCount} quiet />
-                      </View>
-                    ) : it.kind === 'find' ? (
-                      <View pointerEvents="none">
-                        <FindMoreCard
-                          toFind={it.toFind}
-                          progress={finding}
-                          quiet
+                  <>
+                    {(in3D ?? asItIs)(
+                      <TiltCover
+                        tilt={false}
+                        onTap={onOpen}
+                        label={title}
+                        hint={openHint}
+                      >
+                        <BookCover
+                          binding={binding}
+                          size="large"
+                          title={title}
+                          image={it.kind === 'cover' ? it.image : undefined}
                         />
-                      </View>
-                    ) : (
-                      <BookCover
-                        binding={binding}
-                        size="large"
-                        title={title}
-                        image={it.kind === 'cover' ? it.image : undefined}
-                      />
+                      </TiltCover>,
                     )}
+                    {corner}
+                  </>
+                ) : (
+                  <Pressable
+                    accessible={false}
+                    onPress={() => goTo(open ? i : last - 1)}
+                  >
+                    <BookCover
+                      binding={binding}
+                      size="large"
+                      title={title}
+                      image={it.kind === 'cover' ? it.image : undefined}
+                    />
                   </Pressable>
                 )}
               </Slot>
             ),
           )}
+          {last > 0 ? (
+            <Animated.View
+              style={[
+                styles.under,
+                { width: room, top: (CARD.height + tallOf(small)) / 2 },
+                leftStyle,
+              ]}
+              accessibilityElementsHidden={open}
+              importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
+            >
+              <Pressable
+                testID="cover-stack"
+                accessibilityRole="button"
+                accessibilityLabel={`Your other covers, ${last}`}
+                accessibilityHint="Opens them out to choose one"
+                onPress={() => goTo(last - 1)}
+                hitSlop={spacing.sm}
+              >
+                <Text style={styles.count} maxFontSizeMultiplier={1.4}>
+                  {others}
+                </Text>
+              </Pressable>
+            </Animated.View>
+          ) : null}
+          {canOpen ? (
+            <Animated.View
+              style={[
+                styles.beside,
+                { width: room, top: (CARD.height - tallOf(small)) / 2 },
+                rightStyle,
+              ]}
+              accessibilityElementsHidden={open}
+              importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
+            >
+              <CoverPlus
+                width={small}
+                height={tallOf(small)}
+                balance={balance}
+                onPress={onPlus}
+                onHowToEarn={onHowToEarn}
+              />
+            </Animated.View>
+          ) : null}
         </View>
       </GestureDetector>
-      <View
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel={`Editions of ${title}`}
-        accessibilityValue={{ text: caption.line }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={event => {
-          if (event.nativeEvent.actionName === 'increment') step(1);
-          else if (event.nativeEvent.actionName === 'decrement') step(-1);
-        }}
-        style={styles.caption}
+      <Animated.View
+        style={[styles.info, { width }, infoStyle]}
+        pointerEvents={open ? 'auto' : 'none'}
+        accessibilityElementsHidden={!open}
+        importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       >
-        <Text style={styles.line}>{caption.line}</Text>
-        {caption.waiting ? (
-          <Text style={styles.waiting}>{caption.waiting}</Text>
+        {said && lines ? (
+          <View
+            style={styles.infoIn}
+            onLayout={({ nativeEvent: { layout } }) => setTall(layout.height)}
+          >
+            <View
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel={`Covers of ${title}`}
+              accessibilityValue={{
+                text: `${lines.name}. ${index + 1} of ${items.length}`,
+              }}
+              accessibilityActions={[
+                { name: 'increment' },
+                { name: 'decrement' },
+              ]}
+              onAccessibilityAction={event => {
+                if (event.nativeEvent.actionName === 'increment')
+                  goTo(index + 1);
+                else if (event.nativeEvent.actionName === 'decrement')
+                  goTo(index - 1);
+              }}
+              style={styles.lines}
+            >
+              <Text style={styles.name} numberOfLines={2}>
+                {lines.name}
+              </Text>
+              <Text style={styles.count}>{lines.opened}</Text>
+            </View>
+            <Button
+              title="Use this cover"
+              icon={<CheckIcon color={colors.onAccent} size={20} />}
+              onPress={() => onUse(said)}
+            />
+          </View>
         ) : null}
-        {notice ? (
-          <Text style={styles.hint} accessibilityLiveRegion="polite">
-            {notice}
-          </Text>
-        ) : null}
-      </View>
+      </Animated.View>
     </View>
   );
 }
 
+/** A small cover as tall as its width asks for. */
+const tallOf = (wide: number) => (wide * CARD.height) / CARD.width;
+
 /**
- * One place on the curve, posed by how far it is from the middle. The middle card draws on top and
- * the others further back the further out they sit (`elevation` too, which orders views on
- * Android), by the middle the render knows, so a card arriving never lands over it.
+ * One cover, in its place in the row or in the stack, by how far out the row is. The middle one draws
+ * on top and the others further back the further off they are (`elevation` too, which orders views on
+ * Android), by the middle the render knows, so a cover arriving never lands over it.
  */
 function Slot({
   testID,
   index,
+  last,
   depth,
   pos,
+  out,
   left,
+  spot,
   children,
 }: {
   testID: string;
   index: number;
-  /** How many cards from the middle. */
+  last: number;
+  /** How many covers from the middle. */
   depth: number;
   pos: SharedValue<number>;
+  out: SharedValue<number>;
   left: number;
+  /** Where the top of the stack lies. */
+  spot: { x: number; scale: number };
   children: React.ReactNode;
 }) {
   const styles = useStyles();
@@ -365,12 +426,25 @@ function Slot({
   const pose = useAnimatedStyle(() => {
     const d = index - pos.value;
     const near = Math.max(-REACH, Math.min(REACH, d));
+    const row = {
+      x: d * STEP,
+      y: DROP * near * near,
+      scale: 1 - SHRINK * Math.abs(near),
+    };
+    const o = index === last ? 1 : out.value;
+    // How many covers lie on it in the stack.
+    const over = last - 1 - index;
+    const seen =
+      o >= 1 ? Math.abs(d) <= REACH + 0.5 : over < SEEN || Math.abs(d) < REACH;
+    const mix = (stacked: number, spread: number) =>
+      stacked + (spread - stacked) * o;
     return {
-      opacity: Math.abs(d) > REACH + 0.5 ? 0 : 1,
+      opacity: seen && (o > 0 || over < SEEN) ? 1 : 0,
       transform: [
-        { translateX: d * STEP },
-        { translateY: DROP * near * near },
-        { scale: 1 - SHRINK * Math.abs(near) },
+        { translateX: mix(spot.x - over * UNDER + UNDER, row.x) },
+        { translateY: mix(over * 1.5, row.y) },
+        { scale: mix(spot.scale, row.scale) },
+        { rotateZ: `${mix(2 - over * LEAN, 0)}deg` },
       ],
     };
   });
@@ -385,14 +459,29 @@ function Slot({
 }
 
 const useStyles = makeStyles((colors, type) => ({
-  box: { alignItems: 'center', gap: spacing.sm },
-  stage: {
-    height: CARD.height + DROP * REACH * REACH,
-    alignSelf: 'center',
-  },
+  box: { alignItems: 'center' },
+  stage: { height: CARD.height + spacing.md, alignSelf: 'center' },
   slot: { position: 'absolute', top: 0, width: CARD.width },
-  caption: { alignItems: 'center', gap: 2 },
-  line: { ...type.footnote, color: colors.faded },
-  waiting: { ...type.footnote, color: colors.bloom },
-  hint: { ...type.footnote, color: colors.ink },
+  under: {
+    position: 'absolute',
+    left: 0,
+    alignItems: 'center',
+    paddingTop: spacing.sm + spacing.xs,
+  },
+  beside: { position: 'absolute', right: 0, alignItems: 'center' },
+  count: { ...type.footnote, color: colors.faded, textAlign: 'center' },
+  info: { overflow: 'hidden' },
+  // Out of the flow, so it is measured whole while its place is still closed.
+  infoIn: {
+    position: 'absolute',
+    top: 0,
+    left: spacing.xl + spacing.md,
+    right: spacing.xl + spacing.md,
+    gap: spacing.md,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xs,
+    minHeight: sizes.button,
+  },
+  lines: { alignItems: 'center', gap: 2 },
+  name: { ...type.headline, color: colors.ink, textAlign: 'center' },
 }));

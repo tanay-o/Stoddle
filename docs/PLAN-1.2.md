@@ -93,7 +93,7 @@ Pushed stack pages already have the Back arrow (`HEADER_BUTTONS` in `src/ui/navi
 | --- | --- | --- | --- |
 | Pages pushed in the five tabs' stacks | stack header | yes | yes |
 | Book view (`BookScreen.tsx`), Edit book, Bloom and its lists over a book | `BackBar` or `BackButton` | no | yes |
-| Cover pull (`CoverPullScreen.tsx`) | `BackBar`, not during or after the reveal | no (`gestureEnabled: false`) | yes |
+| Opening a cover (`CoverPullScreen.tsx`) | `BackBar` | from the left edge | yes |
 | Log reading (`LogPage.tsx`) | `BackButton`, keeps the session; Discard at the right | no | yes (`BackHandler`) |
 | Scan a page (`ScanPage.tsx`) | `BackButton` | no | yes (`BackHandler`) |
 | Full-size cover (`CoverDisplay.tsx`) | none, by the user's decision (2026-12-23) | no | yes (`BackHandler`) |
@@ -341,8 +341,8 @@ Setup
   - Open: how much Bloom, and once for each gem?
 
 Covers and the book view
-- [ ] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
-- [ ] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
+- [x] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
+- [x] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
 - [x] **No rarity on covers:** Common and the rest go, as they sound vain.
   - Open: the tiers also set a cover's odds, stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it? Answered on 2026-12-27: all of it.
 - [x] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
@@ -449,17 +449,17 @@ Pictures and a yes first
   - **"Which page is it?" goes.** Where the page belongs is asked last: **At the front**, **On a page**, which then asks for the number, or **At the back**. The number is the page itself, not the one before it: 58 makes it page 58. It is picked on a small wheel that shows one number above and one below, or typed after a tap on it (user, 2026-12-27). So a first page with no number printed on it, a dedication say, needs none.
   - Where: `domain/pageSteps.ts` (a photo starts at adding things today, and writing goes past drawing), `PageEditor.tsx`, and the question in `InsideCopy.tsx`, asked before the page is made. Scan the text comes through `usePageScan`.
   - To settle when building: a page always has a number of 1 or more in the database, in what is lent and in exports, so the front and the back need a way to be kept that a phone on 1.1 can still read. A draft must also be kept before its place is known.
-- [ ] **The book view is rethought.** The 3D book comes first. The book view is the page a book opens to from Shelf (`BookScreen.tsx`), not Your copy's.
+- [x] **The book view is rethought.** **Built** on `feat/book-view`, pictures approved 2026-12-27, phone check pending. The 3D book comes first. The book view is the page a book opens to from Shelf (`BookScreen.tsx`), not Your copy's.
   - **In the middle:** the 3D book, or the current cover if the book has no 3D copy.
   - **On the left:** the other covers you have, stacked like cards. A tap on the stack opens it out to the left, and you scroll to pick one.
   - **On the right:** only a plus, with a dashed edge. It does what the card there does today: finds more covers, then opens one for Bloom.
   - The same for books with and without a 3D copy.
   - **No gradient:** the foil on the card, and the whole page where a cover is opened, use the theme's plain colours. Bloom's own pages keep their sky.
   - This answers "Find more covers: the gradient doesn't look right" and most of "Opening a cover is to be rethought as a whole", both from 26 December.
-  - **How a cover opens is rethought too** (user, 2026-12-27, asked which way every cover should open: "Rethink this. What else can we add to show a new cover?"). Until pictures are approved it opens quietly, with one tap felt. The user turned down a dust jacket, a parcel and a bookshop shelf, and chose **Peel it off** the same day: the old cover comes off your 3D book from the corner, under your finger, and the new one is beneath it.
+  - **How a cover opens is rethought too** (user, 2026-12-27, asked which way every cover should open: "Rethink this. What else can we add to show a new cover?"). Until pictures are approved it opens quietly, with one tap felt. The user turned down a dust jacket, a parcel and a bookshop shelf, and chose **Peel it off** the same day: the old cover comes off from the corner, under your finger, and the new one is beneath it.
     - **The plus gets one cover, with nothing to choose between** (user, 2026-12-27). `CoverPullScreen.tsx` opens first and loads it, then the peel starts. The row of sealed posters goes, and so does "2 of 3" on the book's own page.
     - Proposed: the Bloom is spent as the peel starts. A cover that doesn't load says so there, with Try again, and spends nothing.
-    - To change with it: "Find more covers downloads one cover for each of a book's next three locked editions" in `CLAUDE.md` and `docs/DEVIATIONS.md` becomes one cover.
+    - An opened cover never goes on the 3D book (user, 2026-12-27): 3D is only for copies you own, scanned, and can lend. The flat cover is what peels.
   - To show in the pictures: where the price, "2 of 3" while covers download, and "Not enough Bloom yet" go; the stack with one cover, with many, and with none; how a cover is put on; dark mode; the largest text size.
   - Where: `EditionCarousel.tsx`, `FindMoreCard.tsx`, `PullCard.tsx`, `CoverPullScreen.tsx`, `UnlockReveal.tsx`, `ui/Foil.tsx`.
 - [x] **Rarities go, all of it:** the names, the stamps, the foil, the odds and the different feel. Every cover opens the same way. This answers the open question under "No rarity on covers" (26 December). **Built** on `feat/no-rarities`, phone check pending. The sealed card's foil waits for the book view's pictures.

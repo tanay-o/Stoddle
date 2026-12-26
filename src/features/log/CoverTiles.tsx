@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The book view's "This cover" tiles: what the cover in the middle of the carousel is. An edition
- * says when and by whom it was published, its language, pages and ISBN; an unlocked one adds
- * when it was unlocked; a locked one says it waits to be unlocked.
+ * The book view's Cover tiles: what the cover in the middle is. An edition says when and by whom it
+ * was published, its language, pages and ISBN, and when it was opened.
  */
 import React from 'react';
 import { Text, View } from 'react-native';
@@ -22,7 +21,7 @@ export function CoverTiles({
   readNumber,
   timeZone,
 }: {
-  item: Exclude<CarouselItem, { kind: 'pull' } | { kind: 'find' }>;
+  item: CarouselItem;
   /** The edition this cover belongs to, when it is one of the book's editions. */
   edition: EditionCover | undefined;
   /** When it was unlocked; null for a cover the book came with. */

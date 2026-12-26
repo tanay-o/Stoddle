@@ -27,7 +27,6 @@ import { useLoans } from '../../src/stores/loans';
 import { useBloom } from '../../src/stores/bloom';
 import { useBookCopies } from '../../src/stores/bookCopies';
 import { useUnlocks } from '../../src/stores/unlocks';
-import { useEditionCovers } from '../../src/stores/editionCovers';
 import { useLists } from '../../src/stores/lists';
 import { useLogPage } from '../../src/stores/logPage';
 import { MEASURE_GIVE_UP_MS } from '../../src/ui/measure';
@@ -423,133 +422,119 @@ test('the cover flies into a box the size of the large cover, so it lands centre
   expect(landingBox()).toEqual({ width: 180, height: 264 });
 });
 
-describe('the editions carousel', () => {
-  const editions = [
-    { editionKey: 'e1', coverId: 11, year: 1965 },
-    { editionKey: 'e2', coverId: 12, year: null },
-  ];
-  const DETAILS = {
-    publisher: null,
-    published: null,
-    subjects: [],
-    description: null,
-    fetchedAt: 1,
-  };
+describe("the book's covers (1.2)", () => {
   const MINE = 'data:image/jpeg;base64,/9j/MINE';
-  const turn = (by: 'increment' | 'decrement') =>
-    act(() =>
-      fireEvent(
-        screen.getByLabelText('Editions of Book r1'),
-        'accessibilityAction',
-        {
-          nativeEvent: { actionName: by },
-        },
-      ),
-    );
+  const C12 = 'data:image/jpeg;base64,/9j/C12';
+  const unlocked = (coverId: number | null, image: string) => ({
+    bookId: 'r1',
+    coverId,
+    tier: null,
+    readNumber: 1,
+    // 3 December 2026, midday.
+    unlockedAt: coverId === null ? 0 : new Date(2026, 11, 3, 12).getTime(),
+    image,
+  });
+  const openStack = () =>
+    act(() => fireEvent.press(screen.getByTestId('cover-stack')));
 
   beforeEach(() => {
-    useLibrary.setState({ details: { r1: DETAILS } });
+    useLibrary.setState({
+      details: {
+        r1: {
+          publisher: null,
+          published: null,
+          subjects: [],
+          description: null,
+          fetchedAt: 1,
+        },
+      },
+    });
     useUnlocks.setState({
       loaded: true,
-      editions: { r1: editions },
-      unlocks: [
-        {
-          bookId: 'r1',
-          coverId: null,
-          tier: null,
-          readNumber: 1,
-          unlockedAt: 0,
-          image: MINE,
-        },
-        {
-          bookId: 'r1',
-          coverId: 12,
-          tier: 'rare',
-          readNumber: 1,
-          unlockedAt: 5,
-          image: 'data:image/jpeg;base64,/9j/C12',
-        },
-      ],
+      editions: {
+        r1: [
+          { editionKey: 'e1', coverId: 11, year: 1965 },
+          { editionKey: 'e2', coverId: 12, year: 2015, publisher: 'Hodder' },
+        ],
+      },
+      unlocks: [unlocked(null, MINE), unlocked(12, C12)],
+      ahead: { downloaded: [], missing: [], ready: {} },
     });
   });
 
-  test('it opens on the cover the book wears, in the middle, says which edition, and what an unlock costs', async () => {
+  test('the worn cover is in the middle, the others a stack, with a plus for one more', async () => {
     await renderBook('r1');
-    expect(screen.getByText('Edition 2 of 3')).toBeTruthy();
-    expect(screen.getByText('Open for 20 Bloom')).toBeTruthy();
-    expect(screen.queryByText('or 40 for better odds')).toBeNull();
+    expect(screen.getByText('1 cover')).toBeTruthy();
+    expect(screen.getByText('20 Bloom')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+    expect(landingBox()).toEqual({ width: 180, height: 264 });
   });
 
-  test('it still opens on the worn cover when the unlocks load after it opens', async () => {
+  test('they come once the kept covers are read', async () => {
     const all = useUnlocks.getState().unlocks;
     useUnlocks.setState({ loaded: false, unlocks: [] });
     await renderBook('r1');
-    expect(screen.queryByLabelText('Editions of Book r1')).toBeNull();
+    expect(screen.queryByTestId('covers')).toBeNull();
     await act(() => useUnlocks.setState({ loaded: true, unlocks: all }));
-    expect(screen.getByText('Edition 2 of 3')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+    expect(screen.getByText('1 cover')).toBeTruthy();
   });
 
-  test('scrolling down tells about the book, then the cover in the middle', async () => {
-    useUnlocks.setState({
-      editions: {
-        r1: [
-          {
-            editionKey: 'e1',
-            coverId: 11,
-            year: 1965,
-            publisher: 'Chilton',
-            language: 'eng',
-            pages: 412,
-            isbn: '9780801950773',
-          },
-          { editionKey: 'e2', coverId: 12, year: null },
-        ],
-      },
-    });
+  test('opened out, a cover says which edition it is and when it was opened', async () => {
     await renderBook('r1');
     await openTab('Cover');
     expect(screen.getByText('Your cover')).toBeTruthy();
     expect(screen.getByText('Came with the book')).toBeTruthy();
-    await turn('decrement');
-    expect(screen.getByText('Another edition')).toBeTruthy();
-    expect(screen.queryByText('Rare')).toBeNull();
+    await openStack();
+    expect(screen.getByText('2015 · Hodder')).toBeTruthy();
+    expect(screen.getByText(/^Opened .*2026$/)).toBeTruthy();
     expect(screen.getByText('Opened, not in use')).toBeTruthy();
   });
 
-  test('an unlocked cover sits on the left and can go on, keeping the old one', async () => {
+  test('a cover goes on, and the old one is kept', async () => {
     await renderBook('r1');
-    await turn('decrement');
-    expect(screen.getByText('Edition 1 of 3')).toBeTruthy();
+    await openStack();
     const keepWorn = jest.fn(async () => {});
     useUnlocks.setState({ keepWorn });
     await act(() =>
       fireEvent.press(screen.getByRole('button', { name: 'Use this cover' })),
     );
     expect(keepWorn).toHaveBeenCalledWith('r1', MINE);
-    expect(editBook).toHaveBeenCalledWith(
-      'r1',
-      {
-        title: 'Book r1',
-        author: 'Someone',
-        totalPages: 300,
-        binding: 'oxblood',
-      },
-      'data:image/jpeg;base64,/9j/C12',
+    expect(editBook).toHaveBeenCalledWith('r1', expect.anything(), C12);
+  });
+
+  test('the plus goes to open one cover, from the place of the one on the book', async () => {
+    await renderBook('r1');
+    await act(() => fireEvent.press(screen.getByTestId('cover-plus')));
+    await act(
+      () =>
+        new Promise<void>(done => setTimeout(done, MEASURE_GIVE_UP_MS + 50)),
     );
+    expect(navigate).toHaveBeenCalledWith('CoverPull', {
+      id: 'r1',
+      from: null,
+    });
   });
 
-  test('with a carousel the cover lands in the same box, where its middle card sits', async () => {
+  test('the plus goes when every cover is opened, and with lookups off and none on the phone', async () => {
     await renderBook('r1');
-    expect(screen.getByLabelText('Editions of Book r1')).toBeTruthy();
-    expect(landingBox()).toEqual({ width: 180, height: 264 });
+    expect(screen.getByTestId('cover-plus')).toBeTruthy();
+    await act(() => useAppearance.setState({ internet: 'never' }));
+    expect(screen.queryByTestId('cover-plus')).toBeNull();
+    await act(() => {
+      useAppearance.setState({ internet: 'always' });
+      useUnlocks.setState({
+        unlocks: [unlocked(12, C12), unlocked(11, `${C12}b`)],
+      });
+    });
+    expect(screen.queryByTestId('cover-plus')).toBeNull();
+    // The covers already opened are still there to turn to.
+    expect(screen.getByText('2 covers')).toBeTruthy();
   });
 
-  test('a book with no editions keeps its single cover, with no carousel', async () => {
-    useUnlocks.setState({ editions: { r1: [] } });
+  test('a book with one cover and no editions keeps it alone', async () => {
+    useUnlocks.setState({ editions: { r1: [] }, unlocks: [] });
     await renderBook('r1');
-    expect(screen.queryByLabelText('Editions of Book r1')).toBeNull();
+    expect(screen.queryByTestId('covers')).toBeNull();
     expect(screen.getByLabelText('Book r1, cover')).toBeTruthy();
   });
 });
@@ -668,118 +653,6 @@ describe("the book's gems", () => {
     );
     expect(popTo).not.toHaveBeenCalled();
     useLogPage.setState({ open: null });
-  });
-});
-
-describe('the pull card', () => {
-  const editions = [{ editionKey: 'e1', coverId: 11, year: 1965 }];
-  beforeEach(() => {
-    useLibrary.setState({
-      details: {
-        r1: {
-          publisher: null,
-          published: null,
-          subjects: [],
-          description: null,
-          fetchedAt: 1,
-        },
-      },
-    });
-    useUnlocks.setState({
-      loaded: true,
-      editions: { r1: editions },
-      ahead: { downloaded: [11], missing: [], ready: { r1: [11] } },
-      unlocks: [],
-    });
-  });
-
-  const toRight = () =>
-    act(() =>
-      fireEvent(
-        screen.getByLabelText('Editions of Book r1'),
-        'accessibilityAction',
-        { nativeEvent: { actionName: 'increment' } },
-      ),
-    );
-
-  test('none on the phone: the dotted Find more covers box, and a tap downloads them (2026-12-16)', async () => {
-    useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
-    const findMore = jest.fn(async () => 'done' as const);
-    useEditionCovers.setState({ finding: {}, findMore });
-    await renderBook('r1');
-    await toRight();
-    expect(screen.queryByTestId('pull-card')).toBeNull();
-    expect(screen.getByText('Find more covers')).toBeTruthy();
-    expect(screen.getByText('1 edition')).toBeTruthy();
-    await act(() =>
-      fireEvent.press(screen.getByLabelText(/^Find more covers/)),
-    );
-    expect(findMore).toHaveBeenCalledWith('r1');
-  });
-
-  test('while they download the box fills a bar, and the details gem downloads too', async () => {
-    useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
-    useEditionCovers.setState({ finding: { r1: { done: 1, total: 3 } } });
-    await renderBook('r1');
-    await toRight();
-    expect(screen.getByText('2 of 3')).toBeTruthy();
-    expect(screen.getByTestId('find-more-bar')).toBeTruthy();
-    expect(
-      screen.getAllByTestId('page-gem').map(g => g.props.accessibilityLabel),
-    ).toContain('Getting details and covers');
-    useEditionCovers.setState({ finding: {} });
-  });
-
-  test('a tap that finds none says why under the carousel', async () => {
-    useUnlocks.setState({ ahead: { downloaded: [], missing: [], ready: {} } });
-    useEditionCovers.setState({
-      finding: {},
-      findMore: jest.fn(async () => 'offline' as const),
-    });
-    await renderBook('r1');
-    await toRight();
-    await act(() =>
-      fireEvent.press(screen.getByLabelText(/^Find more covers/)),
-    );
-    expect(
-      screen.getByText(
-        "You're offline. You can look for more covers when you're back online.",
-      ),
-    ).toBeTruthy();
-  });
-
-  test('one sealed card stands for every locked edition, and a tap opens the cover pull', async () => {
-    await renderBook('r1');
-    expect(screen.queryByLabelText('Locked cover, 1965')).toBeNull();
-    await act(() =>
-      fireEvent(
-        screen.getByLabelText('Editions of Book r1'),
-        'accessibilityAction',
-        { nativeEvent: { actionName: 'increment' } },
-      ),
-    );
-    expect(screen.getByText('1 cover to find')).toBeTruthy();
-    // The sealed card tells nothing about itself.
-    await openTab('Cover');
-    expect(
-      screen.getByText('Open this cover to see its details.'),
-    ).toBeTruthy();
-    await act(() => fireEvent.press(screen.getByLabelText(/Open a cover/)));
-    await act(
-      () =>
-        new Promise<void>(done => setTimeout(done, MEASURE_GIVE_UP_MS + 50)),
-    );
-    expect(navigate).toHaveBeenCalledWith('CoverPull', {
-      id: 'r1',
-      from: null,
-    });
-  });
-
-  test('sent here to unlock with Bloom enough, it opens on the pull card', async () => {
-    useBloom.setState({ balance: 20 });
-    await renderBookWith('r1', { unlock: true });
-    expect(screen.getByText('1 cover to find')).toBeTruthy();
-    expect(screen.getByText('Edition 2 of 2')).toBeTruthy();
   });
 });
 
@@ -1448,11 +1321,7 @@ describe('your copy (1.2, F27)', () => {
     await renderBook('r1');
     expect(button()).toBeTruthy();
     await act(async () => {
-      fireEvent(
-        screen.getByLabelText('Editions of Book r1'),
-        'accessibilityAction',
-        { nativeEvent: { actionName: 'decrement' } },
-      );
+      fireEvent.press(screen.getByTestId('cover-stack'));
     });
     expect(button()).toBeNull();
   });

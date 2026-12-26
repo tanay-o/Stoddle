@@ -20,16 +20,14 @@ The personal library (the Shelf tab; its route is still `Log`).
   Add quote in Quotes keeps each quote with the book at once (`stores/quotes.ts`). After Done, `HowWasItCard.tsx` (mounted in `MainTabs`, asked through
   `stores/howWasIt.ts`) asks how it felt and where you stopped, then any cover unlock opens.
 - **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's story (`BookStory.tsx`, 1.1), its stats and
-  `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the editions carousel
-  (`EditionCarousel.tsx`) shows covers you own on the left, the worn one in the middle and one
-  sealed pull card (`PullCard.tsx`) while locked editions' covers are on the phone, else the dotted
-  Find more covers box (`FindMoreCard.tsx`, 2026-12-16) that downloads three; `BookTiles.tsx`, `CoverTiles.tsx`,
+  `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the book's covers
+  (`EditionCarousel.tsx`, 1.2) are the worn one in the middle, the others in a stack on its left that a tap or a swipe opens out,
+  and a dashed plus on its right (`CoverPlus.tsx`) while an edition is left to open; `BookTiles.tsx`, `CoverTiles.tsx`,
   `StatGrids.tsx`, `CoverDisplay.tsx` (full size), and the gems round the dial (+, Edit, Move, and the
   details gem from `DetailsGem.tsx` while details are missing).
-- **The cover pull** (`CoverPullScreen.tsx`, route `CoverPull`; Back until a cover is revealed): the card flies to the middle, fans into
-  posters (`PosterPicker.tsx`: up to three sealed editions whose covers are on the phone, with year,
-  and pages, and a team
-  poster coming soon), opens with `UnlockReveal.tsx` (foil face that charges, then opens), then `CoverAdmire.tsx` (tilt sheen).
+- **Opening a cover** (`CoverPullScreen.tsx`, route `CoverPull`, 1.2): one cover, with no choice. It is found on the phone or
+  downloaded, then the old cover is peeled off it (`PeelingCover.tsx`; the roll is `domain/peel.ts`, the drawing `ui/peelShader.ts`).
+  The Bloom is spent at the first pull. Only the flat cover peels: a 3D book is always the reader's own copy.
 - **Edit menu** (`useBookActions.tsx`; a list under the book's cover, `ActionSheet`'s `top`): Log Reading, Change Page…, finish, rate, Edit Book, Move To…, Add to List…,
   Fetch Details Again, Remove. A choice runs once the menu has closed (`ActionSheet` `onDismissed`):
   iOS drops a screen presented while the menu is still closing. `EditBookScreen.tsx` (the cover with
@@ -48,14 +46,14 @@ The personal library (the Shelf tab; its route is still `Log`).
   (`{ listId }`, with Rename and Delete).
 - Helpers: `piles.tsx` (titles, rows), `shelfSlots.ts`, `bookCircles.ts`, `openLog.ts`,
   `unlockAfterSave.ts`, `useFindOnline.ts`, `bookViewOptions.ts`, `TiltCover.tsx`, `ShelfBend.tsx`,
-  `LockedCard.tsx` (only its `CARD` size is still used).
+  `coverCard.ts` (the large cover's size, `CARD`).
 
 Routes are typed in `LogNavigator.tsx` (`LogParams`). Lookups go through `lookupConsent.ts` and
 `data/bookLookup.ts` only.
 
 0.11.0: `ShareWithCircleSheet.tsx` (quotes, thoughts and a worn unlocked cover's id, to a circle the
 book is read in, via `stores/circle.shareWithCircle`), `useCoverLean.ts` (phone tilt plus drag, rule
-in `domain/tilt.ts`, used by `CoverDisplay` and `CoverAdmire`), the details gem's `off` and
+in `domain/tilt.ts`, used by `CoverDisplay`), the details gem's `off` and
 `noCover` states (photograph a cover via `scan/openBookPhoto.ts`), the Owned tag and Edit menu
 switch. Cover colours decode with `knownCoverColours`/`coverColoursLater` (never in render).
 

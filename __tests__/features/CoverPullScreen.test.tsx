@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import {
+  fireGestureHandler,
+  getByGestureTestId,
+} from 'react-native-gesture-handler/jest-utils';
 import { triggerPattern } from 'react-native-haptic-feedback';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -9,6 +13,7 @@ import type { LibraryBook } from '../../src/domain/library';
 import { CoverPullScreen } from '../../src/features/log/CoverPullScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { useBloom } from '../../src/stores/bloom';
+import { useEditionCovers } from '../../src/stores/editionCovers';
 import { useLibrary } from '../../src/stores/library';
 import { useUnlocks } from '../../src/stores/unlocks';
 import { swipeBack } from '../../test-support/swipeBack';
@@ -32,13 +37,18 @@ const book: LibraryBook = {
   importKey: null,
 };
 
+const MINE = 'data:image/jpeg;base64,/9j/MINE';
+const NEW = 'data:image/jpeg;base64,/9j/C';
 const goBack = jest.fn();
+const dispatch = jest.fn();
+let leaving: ((event: object) => void) | undefined;
 let editBook: jest.Mock;
+let findMore: jest.Mock;
 
 const wait = (ms: number) =>
   act(() => new Promise<void>(done => setTimeout(done, ms)));
 
-async function renderPull() {
+async function open() {
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -48,23 +58,47 @@ async function renderPull() {
     >
       <GestureHandlerRootView>
         <CoverPullScreen
-          navigation={{ goBack, navigate: jest.fn() } as any}
+          navigation={
+            {
+              goBack,
+              dispatch,
+              navigate: jest.fn(),
+              addListener: (_: string, run: typeof leaving) => {
+                leaving = run;
+                return () => {};
+              },
+            } as any
+          }
           route={{ params: { id: 'r1', from: null } } as any}
         />
       </GestureHandlerRootView>
     </SafeAreaProvider>,
   );
-  // The card flies to the middle, then fans into the posters.
-  await wait(450);
 }
+/** The cover has flown in and one is found. */
+const found = () => wait(600);
+/** A tap peels it all the way, and it leaves. */
+const peel = async () => {
+  await act(() =>
+    fireEvent(screen.getByTestId('peeling-cover'), 'accessibilityTap'),
+  );
+  await wait(1700);
+};
+const button = (name: string) => screen.queryByRole('button', { name });
+const press = (name: string) => act(() => fireEvent.press(button(name)!));
 
-/** Sets the book's editions, every cover on the phone unless `onPhone` names some. */
-function withEditions(
-  list: { editionKey: string; coverId: number; year: number | null }[],
-  onPhone: number[] = list.map(e => e.coverId),
-) {
+/** The book's editions, and which of their covers are on the phone. */
+function withEditions(onPhone: number[]) {
   useUnlocks.setState({
-    editions: { r1: list },
+    editions: {
+      r1: [10, 11, 12].map(coverId => ({
+        editionKey: `e${coverId}`,
+        coverId,
+        year: 1955 + coverId,
+        pages: 390 + coverId,
+        publisher: 'Penguin',
+      })),
+    },
     ahead: { downloaded: onPhone, missing: [], ready: { r1: onPhone } },
   });
 }
@@ -75,213 +109,188 @@ const unlockWith = (result: object) => {
   return unlock;
 };
 
-/** Taps the poster in the middle: the first one, as the row opens. */
-const pickFirst = () =>
-  act(() => fireEvent.press(screen.getAllByLabelText(/^Poster 1\./)[0]!));
-
 beforeEach(() => {
   jest.clearAllMocks();
   useUnlocks.getState().reset();
   useBloom.setState({ balance: 40 });
   useAppearance.setState({ internet: 'always', celebrations: true });
   editBook = jest.fn(async () => ({ ok: true }));
+  findMore = jest.fn(async () => 'done');
+  useEditionCovers.setState({ finding: {}, findMore });
   useLibrary.setState({
     books: [book],
-    covers: { r1: 'data:image/jpeg;base64,/9j/MINE' },
+    covers: { r1: MINE },
     reads: [],
     loaded: true,
     editBook,
+    refresh: jest.fn(async () => {}),
   });
-  useUnlocks.setState({ loaded: true, unlocks: [] });
-  withEditions(
-    Array.from({ length: 7 }, (_, i) => ({
-      editionKey: `e${i}`,
-      coverId: 10 + i,
-      year: 1965 + i,
-      pages: 400 + i,
-      publisher: 'Penguin',
-      language: 'eng',
-      isbn: `978014044${String(9130 + i)}`,
-    })),
+  useUnlocks.setState({
+    loaded: true,
+    unlocks: [],
+    pictureOf: jest.fn(async () => NEW),
+    keepWorn: jest.fn(async () => {}),
+  });
+  withEditions([11]);
+});
+
+test('a cover on the phone is the one to open: no choice, and nothing is downloaded', async () => {
+  const unlock = unlockWith({ ok: true, image: NEW });
+  await open();
+  expect(screen.getByText('Finding a cover')).toBeTruthy();
+  expect(screen.getByLabelText('You have 40 Bloom')).toBeTruthy();
+  await found();
+  expect(screen.getByText('Peel the corner')).toBeTruthy();
+  expect(findMore).not.toHaveBeenCalled();
+  // Seeing the corner costs nothing.
+  expect(unlock).not.toHaveBeenCalled();
+});
+
+test('with none on the phone one is downloaded first', async () => {
+  withEditions([]);
+  let came: (result: 'done') => void = () => {};
+  findMore.mockImplementation(
+    () =>
+      new Promise(done => {
+        came = done;
+      }),
   );
-});
-
-test('it offers three sealed posters and the team poster, the middle one with its year and pages', async () => {
-  await renderPull();
-  expect(screen.getByText('Choose a cover')).toBeTruthy();
-  expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(3);
-  expect(
-    screen.getByLabelText('A cover from the Stoddle team, coming soon'),
-  ).toBeTruthy();
-  for (const label of ['Year', 'Pages'])
-    expect(screen.getByText(label)).toBeTruthy();
-  expect(screen.queryByText('Rarity')).toBeNull();
-  // 0.11.0: three more details about the edition in the middle.
-  for (const label of ['Publisher', 'Language', 'ISBN'])
-    expect(screen.getByText(label)).toBeTruthy();
-  expect(screen.getByText('Penguin')).toBeTruthy();
-  expect(screen.getByText('English')).toBeTruthy();
-});
-
-test('details an edition does not give are left out, not shown as dashes', async () => {
-  withEditions([{ editionKey: 'a', coverId: 1, year: 2001 }]);
-  await renderPull();
-  expect(screen.getByText('Year')).toBeTruthy();
-  expect(screen.queryByText('Publisher')).toBeNull();
-  expect(screen.queryByText('ISBN')).toBeNull();
-});
-
-test('a book with two locked editions offers two posters', async () => {
-  withEditions([
-    { editionKey: 'a', coverId: 1, year: 2001 },
-    { editionKey: 'b', coverId: 2, year: null },
-  ]);
-  await renderPull();
-  expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(2);
-});
-
-test('only editions whose cover is on the phone are offered (2026-12-16)', async () => {
-  withEditions(
-    [
-      { editionKey: 'a', coverId: 1, year: 2001 },
-      { editionKey: 'b', coverId: 2, year: 2002 },
-      { editionKey: 'c', coverId: 3, year: 2003 },
-    ],
-    [2],
-  );
-  await renderPull();
-  expect(screen.getAllByLabelText(/^Poster \d\./)).toHaveLength(1);
-});
-
-test('the poster opens its own cover, on the read it was opened on', async () => {
-  const unlock = unlockWith({
-    ok: true,
-    image: 'data:image/jpeg;base64,/9j/C',
+  await open();
+  await found();
+  expect(findMore).toHaveBeenCalledWith('r1');
+  expect(screen.getByText('Finding a cover')).toBeTruthy();
+  await act(async () => {
+    withEditions([10]);
+    came('done');
   });
-  await renderPull();
-  await pickFirst();
-  expect(unlock).toHaveBeenCalledWith('r1', expect.any(Number), 1);
+  expect(screen.getByText('Peel the corner')).toBeTruthy();
 });
 
-test('after the reveal the cover can be admired, then Keep current leaves it off', async () => {
-  unlockWith({
-    ok: true,
-    image: 'data:image/jpeg;base64,/9j/C',
-  });
-  await renderPull();
-  await pickFirst();
-  await wait(4000);
-  expect(screen.getByTestId('cover-admire')).toBeTruthy();
-  // Its edition, and no rarity.
-  expect(screen.getByText(/pages · Penguin · English$/)).toBeTruthy();
-  expect(screen.queryByText(/Common|Uncommon|Rare|Legendary/)).toBeNull();
+test('peeled off, it is paid for once, on the read it was opened on, and says what it is', async () => {
+  const unlock = unlockWith({ ok: true, image: NEW });
+  await open();
+  await found();
+  await peel();
+  expect(unlock).toHaveBeenCalledTimes(1);
+  expect(unlock).toHaveBeenCalledWith('r1', 11, 1);
+  expect(screen.getByText('Your new cover')).toBeTruthy();
+  expect(screen.getByText('1966 · Penguin · 401 pages')).toBeTruthy();
   expect(jest.mocked(triggerPattern)).toHaveBeenCalled();
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Keep the old one' })),
-  );
+});
+
+test('Keep the old one leaves it off the book', async () => {
+  unlockWith({ ok: true, image: NEW });
+  await open();
+  await found();
+  await peel();
+  await press('Keep the old one');
   expect(editBook).not.toHaveBeenCalled();
   expect(goBack).toHaveBeenCalled();
 });
 
 test('Use this cover puts it on, keeping the old one', async () => {
-  unlockWith({
-    ok: true,
-    image: 'data:image/jpeg;base64,/9j/C',
-  });
-  const keepWorn = jest.fn(async () => {});
-  useUnlocks.setState({ keepWorn });
-  await renderPull();
-  await pickFirst();
-  await wait(4000);
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Use this cover' })),
-  );
-  expect(keepWorn).toHaveBeenCalledWith(
-    'r1',
-    'data:image/jpeg;base64,/9j/MINE',
-  );
-  expect(editBook).toHaveBeenCalledWith(
-    'r1',
-    expect.anything(),
-    'data:image/jpeg;base64,/9j/C',
-  );
+  unlockWith({ ok: true, image: NEW });
+  await open();
+  await found();
+  await peel();
+  await press('Use this cover');
+  expect(useUnlocks.getState().keepWorn).toHaveBeenCalledWith('r1', MINE);
+  expect(editBook).toHaveBeenCalledWith('r1', expect.anything(), NEW);
+  expect(goBack).toHaveBeenCalled();
 });
 
-test('a cover no longer on the phone says so and stays on the posters', async () => {
-  unlockWith({ ok: false, reason: 'missing' });
-  await renderPull();
-  await pickFirst();
-  expect(
-    await screen.findByText(
-      "This cover isn't on your phone yet. Choose another.",
-    ),
-  ).toBeTruthy();
-  expect(screen.getByText('Choose a cover')).toBeTruthy();
+test('a drag pulls the corner: it pays at the first pull, and comes off when let go far across', async () => {
+  const unlock = unlockWith({ ok: true, image: NEW });
+  await open();
+  await found();
+  const drag = (x: number, y: number) =>
+    act(async () =>
+      fireGestureHandler(getByGestureTestId('peel'), [
+        { state: State.BEGAN, translationX: 0, translationY: 0 },
+        { state: State.ACTIVE, translationX: -10, translationY: -10 },
+        { translationX: x, translationY: y },
+        { state: State.END, translationX: x, translationY: y },
+      ]),
+    );
+  // Let go early it lies down again, and is still there to peel.
+  await drag(-20, -20);
+  await wait(900);
+  expect(screen.getByTestId('peeling-cover')).toBeTruthy();
+  await drag(-200, -200);
+  await wait(900);
+  expect(screen.getByText('Your new cover')).toBeTruthy();
+  expect(unlock).toHaveBeenCalledTimes(1);
 });
 
-test('with lookups off a cover on the phone still opens: nothing is sent', async () => {
-  useAppearance.setState({ internet: 'never' });
-  const unlock = unlockWith({ ok: true, image: 'x' });
-  await renderPull();
-  await pickFirst();
-  expect(unlock).toHaveBeenCalled();
-});
+test.each([
+  ['offline', "You're offline. Try again when you're back online."],
+  ['busy', 'Open Library is busy. Try again in a few minutes.'],
+  ['failed', "Open Library didn't answer."],
+])(
+  'a cover that does not load (%s) says why, and can be tried again',
+  async (result, why) => {
+    withEditions([]);
+    findMore.mockResolvedValue(result);
+    const unlock = unlockWith({ ok: true, image: NEW });
+    await open();
+    await found();
+    expect(screen.getByText('The cover didn’t load')).toBeTruthy();
+    expect(screen.getByText(`${why} No Bloom was spent.`)).toBeTruthy();
+    withEditions([12]);
+    await press('Try again');
+    await found();
+    expect(screen.getByText('Peel the corner')).toBeTruthy();
+    expect(unlock).not.toHaveBeenCalled();
+  },
+);
 
-test('the team poster cannot be opened', async () => {
-  const unlock = unlockWith({ ok: true, image: 'x' });
+test('with no covers left it says so, with nothing to try again', async () => {
   withEditions([]);
-  await renderPull();
-  // Nothing locked: no posters at all.
-  expect(screen.queryByLabelText(/coming soon/)).toBeNull();
-  expect(unlock).not.toHaveBeenCalled();
+  findMore.mockResolvedValue('none');
+  await open();
+  await found();
+  expect(screen.getByText('No more covers')).toBeTruthy();
+  expect(button('Try again')).toBeNull();
+  await press('Done');
+  expect(goBack).toHaveBeenCalled();
 });
 
-test('an opening that throws goes back to the posters and says so', async () => {
-  useUnlocks.setState({
-    unlock: jest.fn(async () => {
-      throw new Error('disk');
-    }),
-  });
-  await renderPull();
-  await pickFirst();
-  expect(screen.getByText('Choose a cover')).toBeTruthy();
-  expect(screen.queryByText('Opening…')).toBeNull();
-  expect(
-    screen.getByText("This cover didn't open. No Bloom was spent. Try again."),
-  ).toBeTruthy();
+test.each([
+  ['is short of Bloom', { ok: false, reason: 'short' }],
+  ['throws', null],
+])('an opening that %s stays closed and spends nothing', async (_, result) => {
+  if (result) unlockWith(result);
+  else
+    useUnlocks.setState({
+      unlock: jest.fn(async () => {
+        throw new Error('disk');
+      }),
+    });
+  await open();
+  await found();
+  await act(() =>
+    fireEvent(screen.getByTestId('peeling-cover'), 'accessibilityTap'),
+  );
+  expect(screen.getByText('The cover didn’t open')).toBeTruthy();
+  expect(screen.getByText(/No Bloom was spent\.$/)).toBeTruthy();
+  expect(screen.getByTestId('old-cover')).toBeTruthy();
 });
 
-const back = () => screen.queryByRole('button', { name: 'Back' });
-const escape = () =>
-  act(() => fireEvent(screen.getByTestId('cover-pull'), 'accessibilityEscape'));
-
-test('Back and escape leave while the posters wait to be chosen', async () => {
-  await renderPull();
-  expect(screen.queryByText('Close')).toBeNull();
-  await act(() => fireEvent.press(back()!));
+test('Back, escape and a swipe from the edge all leave, once the page has gone', async () => {
+  await open();
+  await press('Back');
   expect(goBack).toHaveBeenCalledTimes(1);
-  await escape();
+  await act(() =>
+    fireEvent(screen.getByTestId('cover-pull'), 'accessibilityEscape'),
+  );
   expect(goBack).toHaveBeenCalledTimes(2);
   await swipeBack('cover-pull');
   expect(goBack).toHaveBeenCalledTimes(3);
-});
-
-test('no way out while the cover is revealed; then escape keeps the current one', async () => {
-  unlockWith({
-    ok: true,
-    image: 'data:image/jpeg;base64,/9j/C',
-  });
-  await renderPull();
-  await pickFirst();
-  expect(screen.queryByTestId('cover-admire')).toBeNull();
-  expect(back()).toBeNull();
-  await escape();
-  await swipeBack('cover-pull');
-  expect(goBack).not.toHaveBeenCalled();
-  await wait(4000);
-  expect(screen.getByTestId('cover-admire')).toBeTruthy();
-  expect(back()).toBeNull();
-  await escape();
-  expect(goBack).toHaveBeenCalledTimes(1);
-  expect(editBook).not.toHaveBeenCalled();
+  const preventDefault = jest.fn();
+  await act(async () =>
+    leaving!({ preventDefault, data: { action: { type: 'GO_BACK' } } }),
+  );
+  expect(preventDefault).toHaveBeenCalled();
+  await wait(700);
+  expect(dispatch).toHaveBeenCalledWith({ type: 'GO_BACK' });
 });

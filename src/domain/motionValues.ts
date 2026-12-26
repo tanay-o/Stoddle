@@ -47,6 +47,8 @@ export const BOOK_CLOSES = {
   moveAfter: 350,
 } as const;
 export const PAGE_TURN_MS = 620;
+/** The old cover coming off by itself, at a tap, and leaving the screen once it is let go (1.2). */
+export const PEEL_MS = { whole: 1300, rest: 550 } as const;
 /** A package of things to stick opens, or closes (1.2). */
 export const PACKAGE_MS = 900;
 /** A new note, tab or strip flying in to its page, and a note growing to be written on (1.2). */

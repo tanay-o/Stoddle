@@ -79,6 +79,8 @@ interface UnlocksState {
     coverId: number,
     readNumber?: number,
   ): Promise<UnlockResult>;
+  /** The picture of a locked cover on the phone, to be shown as it opens; null when it isn't there. */
+  pictureOf(coverId: number): Promise<string | null>;
   /** Keeps the cover a book wears as "Your cover" before another goes on. */
   keepWorn(bookId: string, image: string): Promise<void>;
   reset(): void;
@@ -193,6 +195,10 @@ export const useUnlocks = create<UnlocksState>()((set, get) => ({
     return kept === 'ok'
       ? { ok: true, image: picture }
       : { ok: false, reason: kept };
+  },
+
+  async pictureOf(coverId) {
+    return editionImage(await db(), coverId);
   },
 
   async keepWorn(bookId, image) {
