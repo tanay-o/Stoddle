@@ -482,7 +482,7 @@ To talk through first
 
 The order to build it in, each on its own branch, one on top of the other
 1. `fix/phone-notes-2026-12-27`: the six small fixes. **Built 2026-12-27.**
-2. One set of pictures for the page walkthrough, the book view, three ways to open a cover, and genres. Wait for a clear yes on each.
+2. One set of pictures for the page walkthrough, the book view, three ways to open a cover, and genres. Wait for a clear yes on each. **Drawn 2026-12-27, waiting for the user's answers.** To settle with them: whether the 3D book wears another cover that is put on (today the book goes flat), and whether a book may show two genres.
 3. `feat/no-rarities`, before the book view, so the new view is never built around them. **Built 2026-12-27.**
 4. `feat/book-view`.
 5. `feat/page-walkthrough`.
