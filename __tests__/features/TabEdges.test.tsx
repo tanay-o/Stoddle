@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Changing tabs with a swipe in from the screen's edge (1.2, F19), over real navigators. */
 import React, { useEffect, useState } from 'react';
-import { Animated, Platform, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   NavigationContainer,
@@ -24,12 +24,11 @@ import {
 } from '../../src/features/dialPageGems';
 import { TAB_ROOTS } from '../../src/features/tabGems';
 import type { TabName } from '../../src/features/tabBadges';
-import { tabMotion, useTabSwipe } from '../../src/features/tabSwipe';
+import { TAB_SCENES, tabMove, useTabSwipe } from '../../src/features/tabSwipe';
 import type { Slide } from '../../src/features/tabSwipe';
 import { useSlide } from '../../src/features/useSlide';
 import { useLogPage } from '../../src/stores/logPage';
 import { haptics } from '../../src/ui/haptics';
-import { TAB_FADE } from '../../src/ui/navigation';
 import type { Edge } from '../../src/domain/edgeSwipe';
 
 jest.mock(
@@ -61,15 +60,12 @@ const stacks = Object.fromEntries(
 const pressed = jest.fn();
 
 function Tabs({ gems }: { gems: TabName[] }) {
-  const slide = useSlide();
+  useSlide();
   return (
     <Tab.Navigator
       initialRouteName="Log"
       screenLayout={dialTabLayout}
-      screenOptions={({ route }) => ({
-        ...tabMotion(slide, route.name, 390, false),
-        headerShown: false,
-      })}
+      screenOptions={{ ...TAB_SCENES, headerShown: false }}
       screenListeners={({ route }) => ({
         tabPress: () => pressed(route.name),
       })}
@@ -243,18 +239,6 @@ test('with Reduce Motion the tab changes, and the dial has no colours', async ()
 });
 
 describe('how the pages move', () => {
-  const x = (slide: Slide, tab: string, progress: number) => {
-    const { sceneStyleInterpolator } = tabMotion(slide, tab, 390, false);
-    const { sceneStyle } = sceneStyleInterpolator!({
-      current: { progress: new Animated.Value(progress) },
-    });
-    const [{ translateX }] = (
-      sceneStyle as unknown as {
-        transform: [{ translateX: { __getValue(): number } }];
-      }
-    ).transform;
-    return translateX.__getValue();
-  };
   const pairs = NAMES.flatMap(from =>
     NAMES.filter(to => to !== from).map(to => [from, to] as const),
   );
@@ -263,20 +247,70 @@ describe('how the pages move', () => {
     '%s to %s: the new page comes from the side of the swipe, whichever comes first in the navigator',
     (from, to) => {
       for (const edge of ['left', 'right'] as const) {
-        const side = edge === 'right' ? 390 : -390;
-        for (const end of [-1, 1]) {
-          expect(x({ from, to, edge }, to, end)).toBe(side);
-          expect(x({ from, to, edge }, from, end)).toBe(-side);
-        }
-        expect(x({ from, to, edge }, to, 0)).toBe(0);
+        const side = edge === 'right' ? 1 : -1;
+        const slide: Slide = { from, to, edge };
+        expect(tabMove(slide, to, true, false)).toMatchObject({
+          from: side,
+          to: 0,
+          fades: false,
+        });
+        const goes = tabMove(slide, from, false, false);
+        expect(goes).toMatchObject({ to: -side, fades: false });
+        expect(goes.from).toBe(0);
       }
     },
   );
 
-  test('a tab chosen on the dial fades as before, and so do the others', () => {
-    expect(tabMotion(null, 'Log', 390, false)).toBe(TAB_FADE);
+  test('a tab chosen on the dial fades, and so does a swipe with Reduce Motion', () => {
     const slide: Slide = { from: 'Log', to: 'Me', edge: 'right' };
-    expect(tabMotion(slide, 'Events', 390, false)).toBe(TAB_FADE);
-    expect(tabMotion(slide, 'Me', 390, true).animation).toBe('fade');
+    expect(tabMove(null, 'Log', true, false).fades).toBe(true);
+    // Going back by the dial just after a swipe: Me leaves, though the slide says it comes.
+    expect(tabMove(slide, 'Me', false, false).fades).toBe(true);
+    const quick = tabMove(slide, 'Me', true, true);
+    expect(quick.fades).toBe(true);
+    expect(quick.ms).toBeLessThan(tabMove(null, 'Me', true, false).ms);
+  });
+
+  test('the navigator itself never hides or moves a page', () => {
+    expect(TAB_SCENES.sceneStyleInterpolator()).toEqual({ sceneStyle: {} });
+  });
+
+  /** Where each opened tab's page is, once drawn again. */
+  async function places() {
+    await screen.rerender(<App />);
+    await settle();
+    return Object.fromEntries(
+      NAMES.flatMap(tab => {
+        const page = screen.queryByTestId(`tab-scene-${tab}`, {
+          includeHiddenElements: true,
+        });
+        if (!page) return [];
+        const { opacity, transform } = StyleSheet.flatten(page.props.style);
+        return [[tab, { opacity, x: transform[0].translateX }]];
+      }),
+    );
+  }
+
+  test('the page in front is always fully shown and in its place, by swipe and by dial', async () => {
+    await start();
+    const check = async () => {
+      const now = await places();
+      const { [currentTab()]: front, ...others } = now;
+      expect(front).toEqual({ opacity: 1, x: 0 });
+      for (const other of Object.values(others)) expect(other.opacity).toBe(0);
+    };
+    await check();
+    for (const edge of ['right', 'right', 'left', 'right', 'right'] as const) {
+      await swipe(edge);
+      await check();
+    }
+    for (const tab of ['Log', 'Messages', 'Me'] as const) {
+      useTabSwipe.setState({ slide: null });
+      await act(async () => (nav.navigate as (n: string) => void)(tab));
+      await settle();
+      await check();
+    }
+    await swipe('left');
+    await check();
   });
 });

@@ -3,13 +3,12 @@ import { useEffect } from 'react';
 
 import { SLIDE_MS } from '../domain/edgeSwipe';
 import { useTabSwipe } from './tabSwipe';
-import type { Slide } from './tabSwipe';
 
-/** Past the slide's end, so the page that left is put away before it goes back to fading. */
+/** Past the slide's end, so a page still changing is never taken for one chosen on the dial. */
 const CLEAR_AFTER_MS = SLIDE_MS + 250;
 
-/** The slide a swipe from the screen's edge asked for, until it is over. */
-export function useSlide(): Slide | null {
+/** Clears the slide a swipe from the screen's edge asked for, once it is over. */
+export function useSlide(): void {
   const slide = useTabSwipe(state => state.slide);
   useEffect(() => {
     if (!slide) return;
@@ -19,5 +18,4 @@ export function useSlide(): Slide | null {
     );
     return () => clearTimeout(over);
   }, [slide]);
-  return slide;
 }

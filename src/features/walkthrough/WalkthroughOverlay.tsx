@@ -49,7 +49,7 @@ import type { Rect, TargetRegistry } from './targets';
 
 const AnimatedRect = Animated.createAnimatedComponent(SvgRect);
 
-/** After this long a step's screen has finished its transition (TAB_FADE, a push, Log reading). */
+/** After this long a step's screen has finished its transition (a tab, a push, Log reading). */
 const SETTLE_MS = duration.standard + 100;
 
 function targetIds(step: WalkthroughStep): string[] {

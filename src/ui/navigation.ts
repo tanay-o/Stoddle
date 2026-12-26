@@ -3,11 +3,9 @@ import React from 'react';
 import { useNavigation } from '@react-navigation/native';
 import { DarkTheme, DefaultTheme } from '@react-navigation/native';
 import type { Theme } from '@react-navigation/native';
-import type { BottomTabNavigationOptions } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 
 import { HeaderBack } from './HeaderButton';
-import { duration, ease } from './motion';
 
 import { useColors, useType } from './theme';
 import type { Palette, TypeScale } from './theme';
@@ -18,15 +16,6 @@ export const PUSH_OPTIONS = {
   gestureEnabled: true,
   fullScreenGestureEnabled: true,
 } as const satisfies NativeStackNavigationOptions;
-
-/** Changing tabs is a quick cross-fade, with no slide. */
-export const TAB_FADE = {
-  animation: 'fade',
-  transitionSpec: {
-    animation: 'timing',
-    config: { duration: duration.standard, easing: ease.out },
-  },
-} as const satisfies BottomTabNavigationOptions;
 
 /**
  * No bar anywhere: the header is see-through on both platforms, with the title and buttons floating

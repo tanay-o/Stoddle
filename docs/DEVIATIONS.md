@@ -921,8 +921,8 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 
 - **Questions on a full page, not a sheet with four rows.** One goal to a page, its number dragged instead of typed, with a small line that changes with it.
 - **New authors instead of pages a year** (user's decision). An import has no pages, so a pages goal would have started wrong for many readers.
-- **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 27 seconds each, by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
-- **The year leaves the dial once goals are filled in** (user's request 2026-12-26). Me, Shelf's View more and Settings still open them.
+- **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 3 seconds of the year and 27 of the icon (user's request 2026-12-26; it was 27 each), by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
+- **The year leaves the dial once the questions are finished,** skipped or not (user's request 2026-12-26). `reading.goals_finished` holds the year they were last finished for. A swipe to another tab ends the year's turn; only a tap opens the goals. Me, Shelf's View more and Settings still open them.
 - **Asked once, then each January.** The first plan asked again a week after Not now; the approved draft asks once.
 - **Shrikhand, for the goals' figures only** (user's choice, OFL, bundled). Nothing else uses it. The figures don't grow with the text size, as they fill the page already; every one is also read out.
 - **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.
@@ -971,5 +971,6 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Changing tabs is off on Android** (`TAB_SWIPE_ON` in `domain/edgeSwipe.ts`, user's decision). With gesture navigation Android may keep both edges for its own Back. It is switched on once a phone shows that a swipe from each edge reaches the app. Android's own Back is unchanged.
 - **The full-size cover closes with the swipe too** (user's decision), and still has no arrow.
 - **Where the edge does nothing:** the cover pull while its card opens, the importing page, the ending, and setup's pages while a restore is under way. Setup's native swipe used to work during a restore, though its arrow was off.
+- **Each tab's page moves itself** (`TabEdges`). The tab navigator's own animation is fixed and draws nothing: swapping it between the dial's fade and the swipe's slide left pages invisible on a phone, which Jest can't show.
 - **Goals in setup** has its own swipe instead of the stack's, so it goes back a question at a time, as its arrow does.
 - **Jest runs without gesture-handler's root view check,** because pages are tested on their own, without `App`'s `GestureHandlerRootView`.
