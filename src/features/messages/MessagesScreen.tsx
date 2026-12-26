@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The Messages tab (1.0.0; the People tab since 0.10.0, "make it look like iMessage"). A search
- * field, filter chips (All, Unread, Direct, Circles), a strip of the phones nearby right now and
- * your friends who aren't, ending in Add friend (a tap starts a conversation, a long press offers
- * Message, Add friend and View; See all opens New message on Nearby), "Waiting for you" (under
- * All), then every conversation, unread ones first and newest first within each, circles in their cloth (`InboxRow`). The pencil in
+ * field, filter chips (All, Unread, Direct, Circles), the friends bar (`FriendsBar`: a ring round
+ * each face says what they wait for, F28), "Waiting for you" (under All: news, and what isn't one
+ * person's), then every conversation, unread ones first and newest first within each, circles in
+ * their cloth (`InboxRow`). The pencil in
  * the bar and the dial's New message gem open New message. A long press on a conversation offers
  * Delete Conversation and, for a person, Block; both ask first. Everything stays on this phone.
  */
@@ -15,7 +15,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { InboxRow as Row } from '../../data/direct';
@@ -23,6 +23,7 @@ import { shortAddress } from '../../domain/docs';
 import { knownName } from '../../domain/people';
 import { useDirect } from '../../stores/direct';
 import { friendState } from '../../domain/friends';
+import { nobodysNotices, waitingByPerson } from '../../domain/friendsBar';
 import { useFriends } from '../../stores/friends';
 import { useNoticeState, useNotices } from '../../stores/notices';
 import { useIdentity } from '../../stores/identity';
@@ -30,7 +31,7 @@ import { useNearby } from '../../stores/nearby';
 import { usePeople } from '../../stores/people';
 import { OfflineProtocolBadge } from '../../ui/OfflineProtocolBadge';
 import { PageScroll } from '../../ui/PageScroll';
-import { SyncLine, useNearbyProblemText } from '../SyncLine';
+import { SyncLine } from '../SyncLine';
 import { ActionSheet } from '../../ui/ActionSheet';
 import type { SheetAction } from '../../ui/ActionSheet';
 import { useDialInset } from '../../ui/dialInset';
@@ -51,19 +52,17 @@ import {
   PersonIcon,
   TrashIcon,
 } from '../../ui/icons';
-import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
+import { makeStyles, radius, spacing, useColors } from '../../ui/theme';
 import { tabGems } from '../tabGems';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { AddFriendSheet } from '../me/AddFriendSheet';
 import { NoticeRow } from '../notices/NoticeRow';
 import { openCircleFrom } from '../log/bookCircles';
-import { PersonAvatar } from '../PersonAvatar';
+import { FriendsBar } from './FriendsBar';
 import { InboxRow } from './InboxRow';
 import { useCircles } from '../../stores/circles';
 import type { MessagesParams } from './MessagesNavigator';
-import { useLoans } from '../../stores/loans';
-import { LoanRequests } from '../loans/LoanViews';
 import { circleTop, personTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<MessagesParams, 'MessagesHome'>;
@@ -123,17 +122,16 @@ export function MessagesScreen({ navigation }: Props) {
   );
   const friends = useFriends(state => state.friends);
   const notices = useNotices();
-  const waiting = notices.filter(n => n.people);
-  // Lend offers to me and books being given back to me (2026-12-02).
-  const loanWaiting = useLoans(
-    state =>
-      state.loans.filter(
-        l =>
-          !l.restored &&
-          ((l.role === 'borrower' && l.state === 'offered') ||
-            (l.role === 'lender' && l.state === 'giving_back')),
-      ).length,
+  const byPerson = useMemo(
+    () => waitingByPerson(notices, blocked),
+    [notices, blocked],
   );
+  // What a person waits for is on their ring; this list keeps the rest (F28).
+  const waiting = nobodysNotices(notices);
+  const barName = (address: string) =>
+    people.some(p => p.address === address && knownName(p))
+      ? nameOf(address)
+      : byPerson.get(address)?.name || nameOf(address);
   // What "Waiting for you" showed, marked seen on leaving (requests stay until answered).
   const shownWaiting = useRef(waiting);
   shownWaiting.current = waiting;
@@ -172,21 +170,11 @@ export function MessagesScreen({ navigation }: Props) {
     navigation.navigate('Direct', { address });
 
   const nearby = present.filter(a => a !== me && !blocked.includes(a));
-  /** Friends who aren't nearby: one tap from a conversation all the same. */
-  const friendsAway = friends
+  const activeFriends = friends
     .filter(
-      f =>
-        friendState(f, now) === 'active' &&
-        !nearby.includes(f.address) &&
-        !blocked.includes(f.address),
+      f => friendState(f, now) === 'active' && !blocked.includes(f.address),
     )
     .map(f => f.address);
-  const stripTitle =
-    nearby.length > 0 && friendsAway.length > 0
-      ? 'Nearby now and friends'
-      : nearby.length > 0
-      ? 'Nearby now'
-      : 'Friends';
 
   const dialScroll = useDialScroll();
 
@@ -304,7 +292,6 @@ export function MessagesScreen({ navigation }: Props) {
       ]
     : [];
 
-  const nearbyProblem = useNearbyProblemText();
   return (
     <PageScroll
       onScroll={dialScroll}
@@ -339,89 +326,24 @@ export function MessagesScreen({ navigation }: Props) {
         />
 
         {filter !== 'circles' && (
-          <View style={styles.nearby}>
-            <View style={styles.stripHead}>
-              <Text style={styles.stripTitle} accessibilityRole="header">
-                {nearby.length + friendsAway.length > 0
-                  ? stripTitle
-                  : nearbyProblem ?? 'Nobody nearby just now'}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="See all"
-                hitSlop={10}
-                onPress={() =>
-                  navigation.navigate('NewMessage', { show: 'nearby' })
-                }
-              >
-                <Text style={styles.seeAll}>See all</Text>
-              </Pressable>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.nearbyRow}
-            >
-              {[...nearby, ...friendsAway].map(address => {
-                const near = nearby.includes(address);
-                return (
-                  <Pressable
-                    key={address}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Message ${nameOf(address)}, ${
-                      near ? 'nearby' : 'friend'
-                    }`}
-                    accessibilityHint="Hold for more"
-                    onPress={() => openDirect(address)}
-                    onLongPress={() => setHeldPerson(address)}
-                    style={styles.nearbyPerson}
-                  >
-                    <View style={[styles.ring, !near && styles.ringAway]}>
-                      <PersonAvatar
-                        name={nameOf(address)}
-                        address={address}
-                        size={sizes.avatarInbox}
-                      />
-                    </View>
-                    <Text
-                      style={[styles.nearbyName, !near && styles.awayName]}
-                      numberOfLines={1}
-                    >
-                      {nameOf(address)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-              <Pressable
-                testID="strip-add-friend"
-                accessibilityRole="button"
-                accessibilityLabel="Add friend"
-                onPress={() => setBefriend({ address: null })}
-                style={styles.nearbyPerson}
-              >
-                <View style={styles.addTile}>
-                  <PersonAddIcon color={colors.buckram} size={sizes.rowIcon} />
-                </View>
-                <Text style={styles.nearbyName} numberOfLines={1}>
-                  Add friend
-                </Text>
-              </Pressable>
-            </ScrollView>
-          </View>
-        )}
-
-        {filter === 'all' && loanWaiting > 0 && (
-          <View style={styles.waiting} testID="loan-requests">
-            <Text style={styles.nearbyTitle} accessibilityRole="header">
-              Lending
-            </Text>
-            <LoanRequests />
-          </View>
+          <FriendsBar
+            waiting={byPerson}
+            nearby={nearby}
+            friends={activeFriends}
+            nameOf={barName}
+            onChat={openDirect}
+            onPage={address => navigation.navigate('Waiting', { address })}
+            onHold={setHeldPerson}
+            onAddFriend={() => setBefriend({ address: null })}
+            onSeeAll={() =>
+              navigation.navigate('NewMessage', { show: 'nearby' })
+            }
+          />
         )}
 
         {filter === 'all' && waiting.length > 0 && (
           <View style={styles.waiting} testID="waiting">
-            <Text style={styles.nearbyTitle} accessibilityRole="header">
+            <Text style={styles.waitingTitle} accessibilityRole="header">
               Waiting for you
             </Text>
             <View style={styles.waitingList}>
@@ -505,8 +427,6 @@ export function MessagesScreen({ navigation }: Props) {
   );
 }
 
-const RING = sizes.avatarInbox + 6;
-
 const useStyles = makeStyles((colors, type) => ({
   scroll: { flex: 1, backgroundColor: colors.paper },
   content: { paddingTop: spacing.xs, gap: spacing.md, flexGrow: 1 },
@@ -522,44 +442,11 @@ const useStyles = makeStyles((colors, type) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
-  nearby: { gap: spacing.sm },
-  nearbyTitle: {
+  waitingTitle: {
     ...type.footnote,
     color: colors.faded,
     paddingHorizontal: spacing.md,
   },
-  stripHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-  },
-  stripTitle: { ...type.footnote, color: colors.faded },
-  seeAll: { ...type.subhead, color: colors.buckram },
-  addTile: {
-    width: RING,
-    height: RING,
-    borderRadius: RING / 2,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.rule,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nearbyRow: { paddingHorizontal: spacing.md, gap: spacing.md },
-  nearbyPerson: { alignItems: 'center', width: RING + spacing.sm, gap: 4 },
-  ring: {
-    width: RING,
-    height: RING,
-    borderRadius: RING / 2,
-    borderWidth: 2,
-    borderColor: colors.success,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nearbyName: { ...type.caption, color: colors.ink, textAlign: 'center' },
-  ringAway: { borderColor: colors.rule },
-  awayName: { color: colors.faded },
   waiting: { gap: spacing.sm },
   waitingList: { paddingHorizontal: spacing.md, gap: spacing.sm },
   none: {
