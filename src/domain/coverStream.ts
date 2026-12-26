@@ -51,6 +51,20 @@ export function streamStarts(arrived: number, total: number): boolean {
 }
 
 /**
+ * Where a row dragged `by` points stands: back to the books that have passed, as far as the first
+ * full `screen` of them, and never past `furthest`, where the next book hasn't come in yet.
+ */
+export function draggedTo(
+  from: number,
+  by: number,
+  screen: number,
+  furthest: number,
+): number {
+  'worklet';
+  return Math.max(Math.min(screen, furthest), Math.min(furthest, from + by));
+}
+
+/**
  * The next book to come in at a row's edge: one not shown yet, else the one shown longest ago,
  * else null when every other is still on screen: the row shows `onScreen` at once, this one too.
  */
