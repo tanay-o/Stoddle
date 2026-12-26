@@ -174,6 +174,7 @@ const plan = (over: Partial<MergePlan> = {}): MergePlan => ({
     { ...read, finishedAt: 2 },
   ],
   dropSessions: [],
+  wearsDropped: false,
   settled: [],
   ...over,
 });
@@ -354,4 +355,31 @@ test('what was joined into a book is kept, through a merge and any later edit', 
   expect(kept!.joined).toEqual(joined);
   await updateBook(db, { ...kept!, title: 'Dune!' });
   expect((await listBooks(db))[0]!.joined).toEqual(joined);
+});
+
+describe('which cover the joined book wears (2026-12-26)', () => {
+  beforeEach(async () => {
+    await fill(db, 'a', 1);
+    await fill(db, 'b', 2);
+  });
+  const worn = async () => (await listCovers(db)).a;
+  const kept = async () =>
+    (await listUnlocks(db)).filter(u => u.bookId === 'a').map(u => u.image);
+
+  test("the ISBN's cover goes on, and the one before is kept", async () => {
+    await mergeBooks(db, { ...plan(), wearsDropped: true }, 100);
+    expect(await worn()).toBe('data:worn-b');
+    expect(await kept()).toContain('data:worn-a');
+  });
+
+  test('a cover the reader photographed stays on', async () => {
+    await putCopy(db, {
+      ...(await getCopy(db, 'a'))!,
+      front: 'data:worn-a',
+      frontSource: 'photo',
+    });
+    await mergeBooks(db, { ...plan(), wearsDropped: true }, 100);
+    expect(await worn()).toBe('data:worn-a');
+    expect(await kept()).toContain('data:worn-b');
+  });
 });
