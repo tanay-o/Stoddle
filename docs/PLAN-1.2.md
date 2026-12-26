@@ -324,6 +324,98 @@ The notes as they were taken:
 - [x] **A plus to finish a page:** when a page or a quote is being added, a plus mark confirms that it is complete and should go into the book. It can still be edited later. Now what is typed is saved as you go.
   - Open: is an unfinished page kept as a draft?
 
+**From the phone test of the newest build** (user, 2026-12-26; an iPhone build of `feat/edit-book-cover`)
+
+Notes only: nothing here is designed or built. Next session: go through them, ask the open questions together, then pictures and a yes before code.
+
+Shelf
+- [x] **Bug: the wrong title for a cover** (user, 2026-12-26). After reopening Stoddle, without force closing it, Reading now showed one book's cover with another book's title. It must not happen. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - To look at first: the cover comes from the shelf's own position (`BookShelf.tsx`), and what is under it from `selectedId` (`LogScreen.tsx`).
+
+Setup
+- [ ] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built.
+- [x] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. In the app (screenshot, 2026-12-26) the three options are rows of one list with lines between them (`Group` in `InternetScreen.tsx`); the picture draws them with `opts` in its sources. The user expects other pages to differ too, so compare them all, side by side, and list every difference. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+- [ ] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
+  - Open: is that a book seen straight on, with only its page tabs showing at the top?
+- [ ] **The walkthrough at the start** is to be rethought. Gems not explored yet show a star or something like it, and exploring them earns Bloom. It also prompts the reader to use swipes to get around.
+  - Open: how much Bloom, and once for each gem?
+
+Covers and the book view
+- [ ] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
+- [ ] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
+- [ ] **No rarity on covers:** Common and the rest go, as they sound vain.
+  - Open: the tiers also set what a cover costs in Bloom, its stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it?
+- [x] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - Open: what does a tap do on a book that isn't 3D?
+- [ ] **Holding a 3D book opens its settings:** "basically the edit book thing".
+  - Open: the small Edit menu, or the Edit book page? On Shelf, in the book view, or both? What does holding a book that isn't 3D do?
+- [x] **Your copy's Edit also has the book's condition in it,** beside the photos of its front, spine and back. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+- [ ] **The colour of the pages can be chosen,** also in Your copy's Edit, and shows on the 3D book.
+  - Open: which colours (white, cream, aged, and sprayed edges in bright ones)? Is it only the edges of the closed book, or the paper inside too? Does it go along when the book is lent?
+- [x] **The guide in the camera is a dotted rectangle** when photographing a book's front, spine and back (`features/scan/PhotographBook.tsx`). **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - Open: does Scan a page get the same guide?
+- [ ] **A book with no photo of its spine or back asks for it.** Not on the 3D book itself (user), but somewhere it is seen.
+  - Proposed, not agreed: a line under the 3D book in Your copy, naming what is missing and the Bloom for all three (next note). A tap opens the camera for that side, and the line goes once all three are done.
+  - Open: can it be put away for good, by a reader who doesn't want to?
+- [ ] **Bloom for photographing a whole book:** earned once its front, spine and back are all done, not for each one.
+  - Open: how much? Once a book, so taking the photos again earns nothing more? Do books already photographed get it?
+
+Stoddle picks
+- [x] **No "Open the book"** on them (`BookScreen.tsx`). **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+- [ ] **Readers can add their own pages** to a pick. This changes "never owned or shared" for picks. The user also said "Stoddle picks are the accounts to keep", which probably means they are the reader's to keep: ask.
+- [ ] **The pick's page is redesigned again,** with some quotes, words and notes on it.
+- [ ] **More about the author,** on every pick and everywhere a pick shows.
+  - Open: who writes it, and from what source? (Quotes are no problem: these picks are all out of copyright, and each has one checked line already, in `src/domain/quotedPicks.ts`.) Did "each book" mean the picks only, or every book on Shelf?
+- [x] **The Stoddle picks shelf sits below Reading next** on Shelf. (The note said "Stadelbeck's", taken to mean Stoddle picks.) **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+- [x] **When a book of the reader's meets a pick** (seen with Pride and Prejudice) and they answer that it is the same copy, the book wears the cover found by its ISBN, not Stoddle's own cover for the pick. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - When it happens (user): sometimes, after adding both Stoddle picks and the demo. To look at first: which books are in both (`src/domain/demo.ts` and the picks), and whether the order they are added in matters. The demo has one doubled book on purpose, to show the question; a pick shouldn't add another.
+  - Open: is Stoddle's cover kept as another cover to switch to, or dropped? What if the ISBN has no cover?
+
+Adding a page to a book
+- [ ] After drawing, **a round button with a tick at the bottom** finishes that step. (The note said "circle mark".) It then offers stickers and the rest, which can be skipped.
+- [x] **Bug: moving a sticker draws on the page.** Drawing and adding things are to be two separate steps: while drawing, no tabs, stickers or notes can be added or moved; once drawing is done, they can, and a finger no longer draws. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - Open: can the reader go back to drawing afterwards, and do the things already on the page stay put while they do?
+- [ ] **It should be plain that a paper can be moved:** when one is added, it flies in and settles into place.
+- [ ] **Then the whole page is shown,** and the reader adds it to the book from there.
+- [ ] **Bookmarks** join the things you can add to a 3D book. Asked for on 2026-12-24 too ("Bookmarks and similar things that stick out of the pages", above), and still not built.
+  - Two kinds (user, 2026-12-26): loose bookmarks you add, and **ribbon bookmarks** fixed to the spine, as in a bound book, which lie between the pages and mark your place.
+  - Open: does the ribbon move by itself to the page you're on, or do you place it? One ribbon a book or more, and in which colours? Does its end hang out of the closed book, on Shelf too?
+
+Goals for the year (2027)
+- [x] **Once the goals are filled in, the year doesn't show again** on the dial's button. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+- [ ] **Going back to a question:** a tap on a gem already answered goes back to it, and so does a swipe from the edge. The tap is **built** on `fix/phone-notes-1.2`; the swipe waits for the edge swipes (step 2).
+- [x] **Bug: numbers are cut off on the right** on the last page of the goals, "That is 2027, then." (screenshot, 2026-12-26). The 3 of 13, the 6 and the 0 of 30 lose their right side in a straight line; the 4 is whole. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - Likely cause, not tested: Shrikhand leans to the right, past the width the text is given, and the number is set hard against that edge (`goalResult` in `GoalsFlow.tsx`). Give it room on the right, and check every other place with these figures: the number being dragged, the year on the dial and on Me's card.
+
+Getting around
+- [ ] The user likes the swiping.
+  - Open: which swiping? The edge swipes (step 2) are not built, so it isn't those.
+
+Adding a book
+- [ ] **The plus on the dial** (Add a book) still opens the old Add a book page. It should ask straight away: type it in or scan it.
+  - Open: does typing use the new Paste a list way (type a title, it is looked up, tick or cross)? Where do the old page's other choices go?
+- [ ] **After scanning a book, the reader picks where it goes** (which shelf).
+  - Open: when several books are scanned in a row, is it asked for each, or once for all of them?
+- [ ] **After scanning a book, the reader is asked to photograph its front, back and spine.** Now the scan puts it straight on a shelf and nothing more is asked.
+  - Proposed, not agreed: scan, pick the shelf (the note above), then the photos, which can be skipped. A skipped side is asked for again later ("A book with no photo of its spine or back", under Covers).
+  - Open: only for books the reader owns, since only those have a 3D copy? So does it ask "Do you own it?" first? What about several books scanned in a row?
+- [x] **Search stops at 20 books,** and more come only after a tap. Now the next five load as the list nears its end, up to 100. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - It changes the Search rules in `CLAUDE.md` (Open Library) and F25 in the spec, in the same PR. It also sends Open Library fewer requests.
+  - Open: how many more does each tap bring (20 again?), and does the limit of 100 stay?
+- [x] **Look for the same thing elsewhere:** anything that keeps calling, loading or trying again by itself with no limit. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
+  - A quick look on 2026-12-26: Search is the only list that loads more as you scroll. It does have an end, but one scroll can ask for several pages in a row, when a page brings only books already listed (`load` in `stores/bookSearch.ts`).
+  - Not checked yet, each needs its limit found and tested: missing covers, asked for at launch, on Shelf, on return and back online (`stores/library.ts`); `COVER_RETRY_WAITS_MS` (`data/bookLookup.ts`); circle covers asked for again every minute (`stores/circleCoverSync.ts`); lending's resends, every 10 and 2 minutes (`stores/loans.ts`, `stores/loanFiles.ts`); the mesh starting again (`stores/syncHealth.ts`); the events check every 30 s (`stores/events.ts`).
+
+Messages
+- [ ] **The friends bar at the top does more:** the ring round a friend shows what they are waiting for you to accept. A tap opens a page of everything pending from that person, to accept or deny quickly, such as with a swipe left or right. To be thought through together.
+  - Agreed 2026-12-26, for a later session; pictures first, then a yes, then code:
+    - The ring is split into parts, a colour for each kind of thing waiting: a book they want to lend or are giving back, an unread message, a request (friend or circle). Nothing waiting: a thin, quiet ring.
+    - Nearby becomes a small green dot on the picture. Today the ring is green for nearby and grey for away.
+    - Friends with something waiting come first, then those nearby, then the rest.
+    - A tap opens one page with everything from that friend, to accept or decline with buttons or a swipe, and the way to the chat. With nothing waiting, it opens the chat.
+    - It uses only what is on the phone. Nothing new is sent.
+  - Open: 1.2 or the next version?
+
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
 - Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?
