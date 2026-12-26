@@ -493,6 +493,10 @@ The order to build it in, each on its own branch, one on top of the other
 7. `feat/haptics`, last, so it covers the new screens too.
 8. The demo shows each new state (`makeDemo`), then the phone checks, then the release.
 
+**Tried on a simulator by the user on 2026-12-27:** the book's page, making a page and genres look good. One change is noted for later, not built:
+
+- [ ] **Getting your shelf ready: take out the scroll that was added** (dragging a row back). The user's words: "User cannot tap the books, it just keeps scrolling." The books staying flat and the faster speed weren't mentioned. To ask before building: whether a tap on a book should do something there, and whether the rows should still drift by on their own.
+
 ## Verification
 
 - `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: `edgeSwipe.ts`'s rules; every page in step 1's table has its arrow; when a sound plays; when the goals are asked (first open, New Year, time zones) and each goal's progress; paragraphs from the scan samples in English and Devanagari; page rules; old and new loan signals; the pages migration; export and restore.
