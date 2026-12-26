@@ -14,6 +14,7 @@ import {
   pictureColours,
   themes,
   type,
+  waitingColours,
 } from '../../src/ui/theme';
 import type { Scheme } from '../../src/ui/theme';
 
@@ -315,4 +316,24 @@ test.each(BINDING_NAMES)('initials read on a picture in %s', name => {
     7,
   );
   expect(palettes.dark.onPicture).toBe(onPicture);
+});
+
+describe('the friends bar’s ring', () => {
+  test.each(THEMES)('shows on every page and card in %s', theme => {
+    for (const scheme of SCHEMES) {
+      const p = paletteFor(scheme, 'buckram', theme);
+      for (const colour of Object.values(waitingColours))
+        for (const ground of [p.paper, p.leaf])
+          expect(contrast(colour, ground)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test('is never the colour of someone’s picture', () => {
+    for (const colour of Object.values(waitingColours))
+      for (const { fill } of Object.values(pictureColours)) {
+        expect(colour).not.toBe(fill);
+        // Deep beside light: the picture is always at least twice as bright.
+        expect(contrast(colour, fill)).toBeGreaterThanOrEqual(2);
+      }
+  });
 });

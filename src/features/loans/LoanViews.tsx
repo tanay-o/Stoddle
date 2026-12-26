@@ -2,7 +2,8 @@
 /**
  * Lending on screen (2026-12-02). `LoanCard` is one loan with what this side can do next;
  * `BookLoans` sits in the book view (the open loan, what came back with the book, and past loans);
- * `LoanRequests` lists what waits for an answer, in a friend's chat and on Messages.
+ * `LoanRequests` lists what waits for an answer, in a friend's chat. On Messages it is on their page
+ * (`messages/WaitingScreen`), which answers through the same `answerLoan`.
  */
 import React, { useMemo, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
@@ -14,6 +15,7 @@ import {
   lentSinceLabel,
   loanLineText,
   returnByFrom,
+  waitsForMe,
 } from '../../domain/loans';
 import { inQuotes } from '../../domain/quotes';
 import { pagesOnTheWay, sentLines, waitingFor } from '../../domain/loanFiles';
@@ -34,6 +36,7 @@ import { ProgressBar } from '../../ui/ProgressBar';
 import { makeStyles, spacing, useColors } from '../../ui/theme';
 import { GiveBackSheet } from './GiveBackSheet';
 import { SentWithBook } from './SentWithBook';
+import { answerLoan } from './answerLoan';
 import { showCameBack } from './WhatCameBack';
 import { ensureNearby } from '../nearbyGate';
 import { EventsIcon, NoDateIcon } from '../../ui/icons';
@@ -143,25 +146,22 @@ export function LoanCard({
       buttons.push(
         {
           title: 'I have it back',
-          onPress: () =>
-            act(
-              loans.confirmGiveBack(loan.id, true).then(() => onBack(loan.id)),
-            ),
+          onPress: () => act(answerLoan(loan, true, onBack)),
         },
         {
           title: 'Not yet',
           plain: true,
-          onPress: () => act(loans.confirmGiveBack(loan.id, false)),
+          onPress: () => act(answerLoan(loan, false)),
         },
       );
   } else {
     if (loan.state === 'offered')
       buttons.push(
-        { title: 'Accept', onPress: () => act(loans.accept(loan.id)) },
+        { title: 'Accept', onPress: () => act(answerLoan(loan, true)) },
         {
           title: 'Decline',
           plain: true,
-          onPress: () => act(loans.decline(loan.id)),
+          onPress: () => act(answerLoan(loan, false)),
         },
       );
     if (loan.state === 'active')
@@ -472,11 +472,7 @@ export function LoanRequests({ address }: { address?: string }) {
   const styles = useStyles();
   const all = useLoans(s => s.loans);
   const waiting = all.filter(
-    l =>
-      !l.restored &&
-      (address === undefined || l.peer.address === address) &&
-      ((l.role === 'borrower' && l.state === 'offered') ||
-        (l.role === 'lender' && l.state === 'giving_back')),
+    l => waitsForMe(l) && (address === undefined || l.peer.address === address),
   );
   if (waiting.length === 0) return null;
   return (
