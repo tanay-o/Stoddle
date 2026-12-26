@@ -371,6 +371,13 @@ Adding a book
 
 Messages
 - [ ] **The friends bar at the top does more:** the ring round a friend shows what they are waiting for you to accept. A tap opens a page of everything pending from that person, to accept or deny quickly, such as with a swipe left or right. To be thought through together.
+  - Agreed 2026-12-26, for a later session; pictures first, then a yes, then code:
+    - The ring is split into parts, a colour for each kind of thing waiting: a book they want to lend or are giving back, an unread message, a request (friend or circle). Nothing waiting: a thin, quiet ring.
+    - Nearby becomes a small green dot on the picture. Today the ring is green for nearby and grey for away.
+    - Friends with something waiting come first, then those nearby, then the rest.
+    - A tap opens one page with everything from that friend, to accept or decline with buttons or a swipe, and the way to the chat. With nothing waiting, it opens the chat.
+    - It uses only what is on the phone. Nothing new is sent.
+  - Open: 1.2 or the next version?
 
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
