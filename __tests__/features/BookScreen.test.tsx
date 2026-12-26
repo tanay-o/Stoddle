@@ -1311,6 +1311,36 @@ describe('your copy (1.2, F27)', () => {
     expect(screen.queryByTestId('cover-display')).toBeNull();
   });
 
+  test('a missing photo shows on the round button and beside the 3D book', async () => {
+    show(OTHER);
+    await renderBook('r1');
+    expect(screen.getByTestId('copy-photos-missing')).toBeTruthy();
+    await act(async () => show(MINE));
+    expect(
+      screen.getByRole('button', { name: 'Front, spine and back missing' }),
+    ).toBeTruthy();
+    const whole = {
+      ...own(MINE),
+      frontSource: 'photo' as const,
+      spine: MINE,
+      back: MINE,
+    };
+    await act(async () => useBookCopies.setState({ copies: { r1: whole } }));
+    expect(screen.queryByLabelText(/missing$/)).toBeNull();
+    await act(async () => {
+      show(OTHER);
+      useBookCopies.setState({ copies: { r1: whole } });
+    });
+    expect(button()).toBeTruthy();
+    expect(screen.queryByTestId('copy-photos-missing')).toBeNull();
+  });
+
+  test('a book that is not owned never asks for photos', async () => {
+    show(MINE, false);
+    await renderBook('r1');
+    expect(screen.queryByLabelText(/missing$/)).toBeNull();
+  });
+
   test('it is drawn in 3D while it wears its own cover, and flat in any other', async () => {
     show(MINE);
     await renderBook('r1');

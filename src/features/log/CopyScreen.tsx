@@ -37,6 +37,7 @@ import { CameFromSheet } from './CameFromSheet';
 import { ConditionSheet, conditionName } from './ConditionSheet';
 import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
+import { MissingPhotos } from './MissingPhotos';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
 
@@ -150,6 +151,7 @@ export function CopyScreen({ navigation, route }: Props) {
             ) : (
               flat
             )}
+            <MissingPhotos book={book} copy={copy} onNote={setNote} />
           </View>
           <View style={styles.heading}>
             <Text style={styles.title}>{book.title}</Text>

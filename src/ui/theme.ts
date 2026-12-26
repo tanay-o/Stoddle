@@ -862,6 +862,13 @@ export const MIN_TAP = sizes.minTap;
  * left out, so the title shows.
  */
 export const copyButton = { size: 50, over: 21, rim: 2, imageTop: -5 };
+/** The small camera on it while a photo of the copy is missing. */
+export const copyCamera = { size: 22, icon: 12, out: -5 };
+/**
+ * The same said beside the 3D book: up and out from its corner, so it is on neither the book nor
+ * a tab at its edge.
+ */
+export const missingMark = { size: 44, up: 22, out: 46 };
 
 /** The paper and rubbed card of a copy drawn in 3D (1.2): a real thing, so the same in both themes. */
 export const bookPaper = {

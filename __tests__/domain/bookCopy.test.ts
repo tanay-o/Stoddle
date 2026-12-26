@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
+  missingSides,
+  sidesLine,
   cleanCameFrom,
   fillCopy,
   showsCopyButton,
@@ -97,4 +99,28 @@ describe('two copies made one', () => {
 test('a note is trimmed, and an empty one is none', () => {
   expect(cleanCameFrom('  A gift \n')).toBe('A gift');
   expect(cleanCameFrom('   ')).toBeNull();
+});
+
+describe('the photos still missing', () => {
+  const sides = (over: Partial<BookCopy>) => missingSides(copy(over));
+
+  test('a front Stoddle guessed counts as missing', () => {
+    expect(missingSides(null)).toEqual(['front', 'spine', 'back']);
+    expect(
+      sides({ front: 'a', frontSource: 'guess', spine: 's', back: 'b' }),
+    ).toEqual(['front']);
+    expect(
+      sides({ front: 'a', frontSource: 'photo', spine: null, back: 'b' }),
+    ).toEqual(['spine']);
+    expect(
+      sides({ front: 'a', frontSource: 'photo', spine: 's', back: 'b' }),
+    ).toEqual([]);
+  });
+
+  test('they are named in a line', () => {
+    expect(sidesLine([])).toBe('');
+    expect(sidesLine(['spine'])).toBe('Spine');
+    expect(sidesLine(['spine', 'back'])).toBe('Spine and back');
+    expect(sidesLine(['front', 'spine', 'back'])).toBe('Front, spine and back');
+  });
 });

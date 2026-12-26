@@ -25,12 +25,11 @@ import { useDialInset } from '../../ui/dialInset';
 import { CameraIcon, PhotoIcon } from '../../ui/icons';
 import { useMistScroll } from '../../ui/mistScroll';
 import { makeStyles, spacing } from '../../ui/theme';
-import { photoErrorCode } from '../photoPicker';
-import { photographCopy } from '../scan/openBookPhoto';
 import type { PhotoSource } from '../scan/openBookPhoto';
 import { ConditionSheet, conditionName } from './ConditionSheet';
 import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
+import { takeSides } from './MissingPhotos';
 import { SideTiles } from './SideTiles';
 import { copyTop, imageTop } from '../menuTop';
 
@@ -57,27 +56,7 @@ export function CopyEditScreen({ navigation, route }: Props) {
   /** Photographs or chooses each side in turn. Each is kept as it is done. */
   async function photograph(source: PhotoSource, take: readonly CopySide[]) {
     setNote(null);
-    try {
-      const have: Partial<Record<CopySide, string>> = {};
-      for (const side of COPY_SIDES) {
-        const image = copy?.[side];
-        if (image) have[side] = image;
-      }
-      await photographCopy({
-        source,
-        take,
-        have,
-        pages: book?.totalPages ?? 0,
-        onPhoto: (side, image) =>
-          useBookCopies.getState().setSide(id, side, image),
-      });
-    } catch (e) {
-      setNote(
-        photoErrorCode(e) === 'library'
-          ? 'To choose a photo, allow photos in Settings.'
-          : "That photo didn't work. Try again.",
-      );
-    }
+    if (book) setNote(await takeSides(book, copy, source, take));
   }
   function photographAll() {
     const missing = missingSides(copy);
