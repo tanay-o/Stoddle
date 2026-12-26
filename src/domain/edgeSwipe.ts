@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Swipes in from the screen's edge (1.2, F19): the left edge goes back on a page you opened, and on
- * a tab's first page the edges change tabs in the dial's order. These are the rules; nothing draws
- * them yet. Worklets, so the gesture can decide on the UI thread.
+ * a tab's first page the edges change tabs in the dial's order. These are the rules; `ui/EdgeSwipe`
+ * is the gesture. Worklets, so it can decide on the UI thread.
  */
 
 export type Edge = 'left' | 'right';
@@ -16,6 +16,15 @@ const FLICK_SPEED = 500;
 const FLICK_DISTANCE = 16;
 /** The furthest the page follows the thumb, in points. */
 export const PULL_MOST = 56;
+/** The furthest it gives at the first or last tab, where nothing comes next. */
+export const END_GIVE = 22;
+/** The next tab sliding in, once the thumb lets go. */
+export const SLIDE_MS = 380;
+/**
+ * Where a swipe changes tabs. Android may keep both edges for its own Back, so it stays off there
+ * until it is tried on a phone (user, 2026-12-26).
+ */
+const TAB_SWIPE_ON: readonly string[] = ['ios'];
 
 /** The edge a touch starts at, or null when it is the page's own. */
 export function edgeAt(x: number, width: number): Edge | null {
@@ -44,11 +53,11 @@ export function settles(swipe: {
 }
 
 /** How far the page moves for a thumb that has moved this far: a little, and less and less. */
-export function follow(moved: number, edge: Edge): number {
+export function follow(moved: number, edge: Edge, most = PULL_MOST): number {
   'worklet';
   const inward = edge === 'left' ? moved : -moved;
   if (inward <= 0) return 0;
-  const pulled = PULL_MOST * (1 - Math.exp(-inward / (PULL_MOST * 2)));
+  const pulled = most * (1 - Math.exp(-inward / (most * 2)));
   return edge === 'left' ? pulled : -pulled;
 }
 
@@ -62,4 +71,27 @@ export function tabAfter<T extends string>(
   const at = order.indexOf(current);
   if (at < 0) return null;
   return order[edge === 'right' ? at + 1 : at - 1] ?? null;
+}
+
+/** Whether the edges change tabs now: only on a tab's first page, with the dial shown and at rest. */
+export function edgesChangeTabs(now: {
+  platform: string;
+  /** The open tab is on the dial. */
+  onDial: boolean;
+  firstPage: boolean;
+  dialHidden: boolean;
+  dialOpen: boolean;
+  /** Log reading is up, not put away. */
+  logUp: boolean;
+  walkthrough: boolean;
+}): boolean {
+  return (
+    TAB_SWIPE_ON.includes(now.platform) &&
+    now.onDial &&
+    now.firstPage &&
+    !now.dialHidden &&
+    !now.dialOpen &&
+    !now.logUp &&
+    !now.walkthrough
+  );
 }

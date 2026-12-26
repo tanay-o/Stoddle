@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   EDGE_WIDTH,
+  END_GIVE,
   PULL_MOST,
   edgeAt,
+  edgesChangeTabs,
   follow,
   settles,
   tabAfter,
@@ -98,5 +100,38 @@ describe('which tab comes', () => {
   test('a tab that is not on the dial has no neighbours', () => {
     expect(tabAfter(['Log', 'Me'], 'Events', 'right')).toBeNull();
     expect(tabAfter(['Log', 'Me'], 'Events', 'left')).toBeNull();
+  });
+});
+
+test('at the first and last tab the page gives less', () => {
+  expect(follow(1000, 'left', END_GIVE)).toBeCloseTo(END_GIVE);
+  expect(follow(-1000, 'right', END_GIVE)).toBeCloseTo(-END_GIVE);
+});
+
+describe('when the edges change tabs', () => {
+  const now = {
+    platform: 'ios',
+    onDial: true,
+    firstPage: true,
+    dialHidden: false,
+    dialOpen: false,
+    logUp: false,
+    walkthrough: false,
+  };
+
+  test("on a tab's first page, with the dial at rest", () => {
+    expect(edgesChangeTabs(now)).toBe(true);
+  });
+
+  test.each([
+    ['a page you opened', { firstPage: false }],
+    ['a tab that is not on the dial', { onDial: false }],
+    ['a hidden dial', { dialHidden: true }],
+    ['an open dial', { dialOpen: true }],
+    ['Log reading', { logUp: true }],
+    ['a walkthrough', { walkthrough: true }],
+    ['Android, until it is tried on a phone', { platform: 'android' }],
+  ])('not on or with %s', (_, change) => {
+    expect(edgesChangeTabs({ ...now, ...change })).toBe(false);
   });
 });
