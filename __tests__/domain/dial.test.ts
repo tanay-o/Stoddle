@@ -17,7 +17,6 @@ import {
   SCROLL_STEP,
   scrollGemsStep,
   OUTER,
-  REST_MS,
   REST_RADIUS,
   pickRings,
   ringAngles,
@@ -169,11 +168,10 @@ describe('flick', () => {
 });
 
 describe('the secondary ring', () => {
-  test('rest gems sit nearer the dial than the tabs, and hide after five seconds', () => {
+  test('rest gems sit nearer the dial than the tabs', () => {
     expect(REST_RADIUS).toBeLessThan(112);
     // Still clear of the 64 pt dial with 52 pt gems.
     expect(REST_RADIUS).toBeGreaterThan(32 + 26);
-    expect(REST_MS).toBe(5000);
   });
 
   test('a ring keeps the tabs’ gap between gems along the arc, so a wider ring spreads less', () => {

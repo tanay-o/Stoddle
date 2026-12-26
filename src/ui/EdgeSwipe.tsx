@@ -66,6 +66,11 @@ export interface EdgeSwipeOptions {
   /** How far the page follows from each edge, in points. */
   leftMost?: number;
   rightMost?: number;
+  /** Worklets: a swipe has started, and one that counts has let go. Both run before any drawing. */
+  begins?: (edge: Edge) => void;
+  letsGo?: (edge: Edge) => void;
+  /** A worklet: it was called off, and the caller takes `leftAlong` or `rightAlong` back itself. */
+  callsOff?: (edge: Edge) => void;
   /** The thumb has started a swipe. */
   onStart?: (edge: Edge) => void;
   /** It let go far or fast enough. */
@@ -73,7 +78,8 @@ export interface EdgeSwipeOptions {
   /** It let go too soon, or the system took the touch away. */
   onCancel?: (edge: Edge) => void;
   /** 0 to 1 as the thumb pulls, back to 0 when called off; left where it is when it counts. */
-  along?: SharedValue<number>;
+  leftAlong?: SharedValue<number>;
+  rightAlong?: SharedValue<number>;
   /** The page's own place, for a caller that moves it on. */
   pull?: SharedValue<number>;
   /**
@@ -96,6 +102,9 @@ export function useEdgeSwipe(options: EdgeSwipeOptions): EdgeSwipe {
     leftMost = PULL_MOST,
     rightMost = PULL_MOST,
     after = 'stay',
+    begins,
+    letsGo,
+    callsOff,
     testID = 'edge',
   } = options;
   const [covers, setCovers] = useState(0);
@@ -111,7 +120,6 @@ export function useEdgeSwipe(options: EdgeSwipeOptions): EdgeSwipe {
   const ownPull = useSharedValue(0);
   const ownAlong = useSharedValue(0);
   const pull = options.pull ?? ownPull;
-  const along = options.along ?? ownAlong;
 
   const latest = useRef(options);
   latest.current = options;
@@ -124,18 +132,31 @@ export function useEdgeSwipe(options: EdgeSwipeOptions): EdgeSwipe {
     else latest.current.onCancel?.(edge);
   }, []);
 
-  const shared = { width, still, pull, along, after, started, ended, testID };
+  const shared = {
+    width,
+    still,
+    pull,
+    after,
+    begins,
+    letsGo,
+    callsOff,
+    started,
+    ended,
+    testID,
+  };
   const fromLeft = useEdge({
     ...shared,
     edge: 'left',
     enabled: left && covers === 0,
     most: leftMost,
+    along: options.leftAlong ?? ownAlong,
   });
   const fromRight = useEdge({
     ...shared,
     edge: 'right',
     enabled: right && covers === 0,
     most: rightMost,
+    along: options.rightAlong ?? ownAlong,
   });
   const gesture = useCompetingGestures(fromLeft, fromRight);
   return { gesture, gestures: [fromLeft, fromRight], cover, pull };
@@ -150,6 +171,9 @@ function useEdge({
   pull,
   along,
   after,
+  begins,
+  letsGo,
+  callsOff,
   started,
   ended,
   testID,
@@ -162,6 +186,9 @@ function useEdge({
   pull: SharedValue<number>;
   along: SharedValue<number>;
   after: 'stay' | 'return' | 'caller';
+  begins?: (edge: Edge) => void;
+  letsGo?: (edge: Edge) => void;
+  callsOff?: (edge: Edge) => void;
   started: (edge: Edge) => void;
   ended: (edge: Edge, counts: boolean) => void;
   testID: string;
@@ -180,6 +207,7 @@ function useEdge({
     failOffsetY: [-FAIL_Y, FAIL_Y],
     onActivate: () => {
       'worklet';
+      begins?.(edge);
       scheduleOnRN(started, edge);
     },
     onUpdate: event => {
@@ -200,9 +228,11 @@ function useEdge({
           width,
         });
       const back = { duration: duration.standard, easing: ease.out };
+      if (counts) letsGo?.(edge);
       if (!counts) {
         pull.value = withSpring(0, spring.pop);
-        along.value = withTiming(0, back);
+        if (callsOff) callsOff(edge);
+        else along.value = withTiming(0, back);
       } else if (after === 'return') pull.value = withTiming(0, back);
       else if (after === 'stay')
         pull.value = withDelay(

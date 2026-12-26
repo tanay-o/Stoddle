@@ -24,7 +24,16 @@ import { EdgeSwipeView, useEdgeSwipe } from '../ui/EdgeSwipe';
 import { haptics } from '../ui/haptics';
 import { duration, ease } from '../ui/motion';
 import { useColors } from '../ui/theme';
-import { sweepAlong, tabMove, useTabSwipe } from './tabSwipe';
+import {
+  beginSweep,
+  callOffSweep,
+  closeSweep,
+  sweepAlong,
+  sweepLeft,
+  sweepTurn,
+  tabMove,
+  useTabSwipe,
+} from './tabSwipe';
 
 export function TabEdges({
   tab,
@@ -41,23 +50,56 @@ export function TabEdges({
   const beside = (edge: Edge) =>
     (edge === 'right' ? around?.next : around?.before) ?? null;
 
+  // The dial's colours, only when there is a tab to go to.
+  const fromLeft = !still && beside('left') !== null;
+  const fromRight = !still && beside('right') !== null;
+
+  const colours = (from: Edge) => {
+    'worklet';
+    return (from === 'left' ? fromLeft : fromRight) && sweepLeft.value !== tab;
+  };
+
   const edge = useEdgeSwipe({
     left: around !== null,
     right: around !== null,
     leftMost: around?.before ? PULL_MOST : END_GIVE,
     rightMost: around?.next ? PULL_MOST : END_GIVE,
     pull,
-    along: sweepAlong,
+    leftAlong: fromLeft ? sweepAlong : undefined,
+    rightAlong: fromRight ? sweepAlong : undefined,
     after: 'caller',
     testID: `tab-${tab}`,
+    begins: from => {
+      'worklet';
+      if (colours(from)) beginSweep();
+    },
+    letsGo: from => {
+      'worklet';
+      if (colours(from)) closeSweep(tab);
+    },
+    callsOff: from => {
+      'worklet';
+      if (colours(from)) callOffSweep();
+    },
     onStart: from => {
       const to = beside(from);
-      if (!around?.current || !to) return;
+      const { sweep, setSweep } = useTabSwipe.getState();
+      if (!around?.current || !to) {
+        // It took the colours from a swipe before it, whose face has nothing left to show.
+        if (sweep && sweep.id !== sweepTurn.value) setSweep(null);
+        return;
+      }
       around.prepare(to);
-      if (!still)
-        useTabSwipe
-          .getState()
-          .setSweep({ from: around.current, to, closing: false });
+      // Still marked as left, though it stayed (Log reading asked first): no colours this once.
+      const stayed = sweepLeft.value === tab;
+      if (stayed) sweepLeft.value = '';
+      if (!still && !stayed)
+        setSweep({
+          id: sweepTurn.value,
+          from: around.current,
+          to,
+          closing: false,
+        });
     },
     onSwipe: from => {
       const to = beside(from);
@@ -72,7 +114,8 @@ export function TabEdges({
       }
       const { sweep, setSlide, setSweep } = useTabSwipe.getState();
       haptics.choose();
-      if (sweep) setSweep({ ...sweep, closing: true });
+      if (sweep?.from === around.current && sweep.to === to)
+        setSweep({ ...sweep, closing: true });
       setSlide({ from: around.current, to, edge: from });
       around.go(to);
       // It goes on from where the thumb left it, as the navigator slides it out.
@@ -111,6 +154,7 @@ function useTabMove(tab: string, still: boolean) {
   useLayoutEffect(() => {
     if (was.current === focused) return;
     was.current = focused;
+    if (focused && sweepLeft.value === tab) sweepLeft.value = '';
     const now = latest.current;
     const { slide } = useTabSwipe.getState();
     const move = tabMove(slide, tab, focused, now.still);
