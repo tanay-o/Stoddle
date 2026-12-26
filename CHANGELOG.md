@@ -47,6 +47,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Goal numbers are whole.** Their right side was cut off.
 - **Drawing and adding are apart.** While you draw on a page, nothing can be added or moved, so moving a sticker no longer draws a line.
 - **A tap on a 3D book never opens its flat cover.** It opens your copy, or the pick's pages.
+- **Setup looks as it was drawn**: each choice is a card of its own, and the steps have their own icons.
 - **Stoddle picks** sit below Reading next, and open with a tap on the book.
 - **Your copy**: some books you own had a cover but no copy of their own, so they stayed flat. They now get it.
 - **Android is much smoother.** Shelf redrew every book's shadow for each frame, at about 20 frames a second. Now each is drawn once, and the 3D book does less work as it opens.

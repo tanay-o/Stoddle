@@ -957,3 +957,4 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The tips are as they were.** Their words wait for the separate work that explains the dial.
 - **Paste a list looks books up as they are entered** (user's decision 2026-12-26). It used to send nothing before Find books. Now each title goes when the reader goes to the next line, after the same question, asked once a list. The first idea, a page of titles and then a page of authors, was turned down: ticking or crossing comes first and typing last.
 - **A list left halfway is kept** until it is added, Stoddle closes, or Reset this phone.
+- **Setup's Internet choices keep their own words.** The approved picture's differ, but what is built says more exactly what each choice sends.

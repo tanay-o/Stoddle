@@ -286,11 +286,12 @@ Every screen handles the same five states in the same way:
 ### Setup (1.2, user-approved pictures 2026-12-26)
 
 **Welcome**
-- The logo at 120 pt, "Stoddle" in `ceremony` and the tagline "Read near the people you read with." in Montserrat italic `title3`. **Get started**, and **Bring my books** in the plain style.
+- The logo at 120 pt, "Stoddle" in `ceremony` and the tagline "Read near the people you read with." in `body` `faded`. **Get started**, and **Bring my books** as words in `buckram`.
 - On a first launch the logo doesn't zoom away (section 3): it glides from the middle of the screen into its place and shrinks to 120 pt, then the words come one after another.
 
 **Every page after it (`SetupPage`)** is laid out like the reading goals: Back, a short question in `ceremony` centred at the top, at most one line under it, one thing in the middle, the row of seven round steps (`SetupSteps`: done filled `buckram`, now ringed `gilt`), Next, and a quiet way past. The middle scrolls when large text makes it taller than its room.
-- **Name:** one centred `ceremony` field, the @handle under it. **Look:** the picture at 172 pt with others to either side at 0.54; a swipe or tap changes it, a dry line sits under it, **Emoji and colour** opens every choice. **Genres:** `ChipGrid`, centred. **Goals:** `GoalsFlow` with setup's steps in place of its gems. **Internet:** three rows. **What others see:** the `ShareCardView` and two switches.
+- **Choices** (`SetupCard`) are each a `leaf` card of their own, 10 pt apart: Where are your books, Internet, where picks go and the invitation. One of a set has a round mark, filled `buckram` with a tick when chosen, and a `buckram` edge; the others have a chevron.
+- **Name:** one centred `title2` field on a line, the @handle under it. **Look:** the picture at 172 pt with others to either side at 0.54; a swipe or tap changes it, a dry line sits under it, **Emoji and colour** opens every choice. **Genres:** `ChipGrid`, centred. **Goals:** `GoalsFlow` with setup's steps in place of its gems. **Internet:** three cards. **What others see:** the `ShareCardView` and two switches straight on the paper.
 - `ChipGrid`: 44 pt tall wrapping capsules, filled `buckram` when chosen, 40 ms apart. `LanguagePicker` (Edit profile) uses it for languages in their own scripts, the rest behind a centred chevron.
 - **First book:** the camera fills the middle with its hint over it. Once the barcode is read there is no row of steps: the 3D book has the page.
 - **Bring my books, Start over and the invitation** use the same page, with no steps. What a file holds is shown as large `goalResult` numbers.
