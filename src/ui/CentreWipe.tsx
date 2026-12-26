@@ -8,7 +8,7 @@ import React from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
-import type { SharedValue } from 'react-native-reanimated';
+import type { DerivedValue, SharedValue } from 'react-native-reanimated';
 
 export function CentreWipe({
   open,
@@ -20,7 +20,7 @@ export function CentreWipe({
   testID,
 }: {
   /** 0 for nothing, 1 for all of it. */
-  open: SharedValue<number>;
+  open: Pick<SharedValue<number>, 'value'> | DerivedValue<number>;
   width: number;
   height: number;
   /** The point it opens from, inside itself. */

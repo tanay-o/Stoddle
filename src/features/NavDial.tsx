@@ -31,12 +31,14 @@ import type { ComponentType } from 'react';
 import {
   AccessibilityInfo,
   BackHandler,
+  Platform,
   Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
 } from 'react-native';
 import type { AccessibilityActionEvent, ViewStyle } from 'react-native';
+import { CommonActions } from '@react-navigation/native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import {
   GestureDetector,
@@ -97,6 +99,7 @@ import { DialMist } from '../ui/DialMist';
 import { READOUT_IN_MS, READOUT_MOVE_MS } from '../domain/motionValues';
 import { dialBottom, dialSpace, liftedMist } from '../ui/dialInset';
 import { PauseIcon } from '../ui/icons';
+import { edgesChangeTabs, tabAfter } from '../domain/edgeSwipe';
 import { useLog } from '../stores/log';
 import { duration, ease, motionTiming, spring } from '../ui/motion';
 import { haptics } from '../ui/haptics';
@@ -121,12 +124,14 @@ import {
   useDialScrollSignal,
 } from './dialPageGems';
 import { MeProfileIcon } from './MeProfileIcon';
+import { DialSwipeFace } from './DialSwipeFace';
 import { goToTab, openScreen } from './goToTab';
+import { useTabSwipe } from './tabSwipe';
 import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
 import { DialBloomFace } from './DialBloomFace';
-import { DialYearFace } from './goals/DialYearFace';
+import { DialYearFace, YearDisc } from './goals/DialYearFace';
 import type { DialYear } from './goals/useDialYear';
 import { DialReadout, readoutSize } from './DialReadout';
 import { useBloomSignal } from './useBloomSignal';
@@ -1039,6 +1044,51 @@ export function NavDial({
     [step, onTap, openPages, names, go, page],
   );
 
+  // A swipe in from the screen's edge changes tabs too, in the dial's order (1.2, F19). The dial
+  // knows the order and when it is at rest, so it says what is either side.
+  const touring = useWalkthroughs(s => s.active !== null);
+  const swipes = edgesChangeTabs({
+    platform: Platform.OS,
+    onDial: current >= 0,
+    firstPage: openScreen(state.routes[state.index]) === TAB_ROOTS[currentName],
+    dialHidden: hidden,
+    dialOpen: mode !== 'closed',
+    logUp: logOpen !== null && !logMinimized,
+    walkthrough: touring,
+  });
+  const before = tabAfter(names, currentName, 'left');
+  const next = tabAfter(names, currentName, 'right');
+  const goRef = useRef(go);
+  goRef.current = go;
+  const goTo = useCallback(
+    (tab: TabName) => goRef.current(namesRef.current.indexOf(tab)),
+    [],
+  );
+  const drawn = useRef(new Set<string>());
+  drawn.current.add(currentName);
+  const routesRef = useRef(state.routes);
+  routesRef.current = state.routes;
+  const prepare = useCallback(
+    (tab: TabName) => {
+      if (drawn.current.has(tab)) return;
+      drawn.current.add(tab);
+      const route = routesRef.current.find(r => r.name === tab);
+      navigation.dispatch(CommonActions.preload(tab, route?.params));
+    },
+    [navigation],
+  );
+  useEffect(() => {
+    useTabSwipe
+      .getState()
+      .setAround(
+        swipes
+          ? { current: currentName, before, next, go: goTo, prepare }
+          : null,
+      );
+  }, [swipes, currentName, before, next, goTo, prepare]);
+  useEffect(() => () => useTabSwipe.getState().setAround(null), []);
+  const sweep = useTabSwipe(s => s.sweep);
+
   const scrimStyle = useAnimatedStyle(() => ({
     opacity: Math.max(
       interpolate(progress.value, [0, 1], [0, 1], Extrapolation.CLAMP),
@@ -1095,6 +1145,21 @@ export function NavDial({
   if (hidden) return null;
 
   const FaceIcon = ICONS[currentName] ?? LogTabIcon;
+  /** What the button shows on a tab while a swipe changes it: what it would show at rest. */
+  const swipeFace = (tab: TabName) => {
+    if (yearShown !== null) return <YearDisc year={yearShown} />;
+    if (waitingBook)
+      return <PauseIcon color={colors.buckram} size={sizes.dialIcon} />;
+    const Icon = ICONS[tab] ?? LogTabIcon;
+    return (
+      <Icon
+        color={colors.buckram}
+        size={sizes.dialIcon}
+        focused={false}
+        play={0}
+      />
+    );
+  };
   // The dot on the closed dial: another tab has something, or this screen's gems do and have
   // tucked away.
   const closedDot =
@@ -1376,6 +1441,13 @@ export function NavDial({
                 play={0}
               />
             </DialYearFace>
+            {sweep && !bloom ? (
+              <DialSwipeFace
+                key={`${sweep.from}-${sweep.to}`}
+                sweep={sweep}
+                face={swipeFace}
+              />
+            ) : null}
             {closedDot && !open ? (
               <View
                 style={[styles.dot, styles.dialDot]}

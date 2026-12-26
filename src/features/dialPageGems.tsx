@@ -27,6 +27,7 @@ import { SCROLL_START, scrollGemsStep } from '../domain/dial';
 import type { ScrollGems } from '../domain/dial';
 
 import type { IconProps } from '../ui/icons';
+import { TabEdges } from './TabEdges';
 
 export interface PageGem {
   key: string;
@@ -103,16 +104,21 @@ const ScrollContext = createContext<ScrollChannel>({
 /** The route key of the tab a screen is in. */
 const TabContext = createContext<string | undefined>(undefined);
 
-/** The tab navigator's `screenLayout`: it tells each tab's screens which tab they are in. */
+/**
+ * The tab navigator's `screenLayout`: it tells each tab's screens which tab they are in, and lets
+ * the page follow a swipe in from the screen's edge (1.2).
+ */
 export function dialTabLayout({
   route,
   children,
 }: {
-  route: { key: string };
+  route: { key: string; name: string };
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <TabContext.Provider value={route.key}>{children}</TabContext.Provider>
+    <TabContext.Provider value={route.key}>
+      <TabEdges tab={route.name}>{children}</TabEdges>
+    </TabContext.Provider>
   );
 }
 

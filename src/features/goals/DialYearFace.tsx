@@ -66,17 +66,25 @@ export function DialYearFace({
   return (
     <View style={styles.face} pointerEvents="none" testID="dial-year">
       <CentreWipe open={yearOpen} width={size} height={size}>
-        <View style={[styles.disc, styles.year]}>
-          <Text style={styles.figures} allowFontScaling={false}>
-            {shortYear(under)}
-          </Text>
-        </View>
+        <YearDisc year={under} />
       </CentreWipe>
       {year === null ? (
         <CentreWipe open={iconOpen} width={size} height={size}>
           <View style={[styles.disc, styles.icon]}>{children}</View>
         </CentreWipe>
       ) : null}
+    </View>
+  );
+}
+
+/** The year on its disc, as large as the button. */
+export function YearDisc({ year }: { year: number }) {
+  const styles = useStyles();
+  return (
+    <View style={[styles.disc, styles.year]}>
+      <Text style={styles.figures} allowFontScaling={false}>
+        {shortYear(year)}
+      </Text>
     </View>
   );
 }

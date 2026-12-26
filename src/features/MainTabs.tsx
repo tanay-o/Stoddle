@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 
-import { TAB_FADE, useNavigationStyles } from '../ui/navigation';
+import { useNavigationStyles } from '../ui/navigation';
 import { useColors } from '../ui/theme';
 import { EventsNavigator } from './events/EventsNavigator';
 import { LogNavigator } from './log/LogNavigator';
@@ -39,6 +41,8 @@ import { useLaunchHandoff } from '../ui/LaunchReveal';
 import { GEMS, newlyEarned } from '../domain/gems';
 import type { GemId } from '../domain/gems';
 import { useDialGems, useGems } from '../stores/gems';
+import { tabMotion } from './tabSwipe';
+import { useSlide } from './useSlide';
 import { useTabBadges } from './useTabBadges';
 import { useStartTab } from './useStartTab';
 import type { TabName } from './tabBadges';
@@ -52,6 +56,10 @@ export function MainTabs() {
   const colors = useColors();
   const { headerTitleStyle } = useNavigationStyles();
   const badges = useTabBadges();
+  // A tab reached by a swipe from the screen's edge slides in from that side (1.2).
+  const slide = useSlide();
+  const { width } = useWindowDimensions();
+  const still = useReducedMotion();
   // The dial shows itself off once, right after onboarding, unless turned off on Me. Other
   // launches stay still but for Log's cover settling onto its shelf.
   const launched = useLaunchHandoff().revealed;
@@ -152,15 +160,15 @@ export function MainTabs() {
             initialRouteName={opening}
             tabBar={renderDial}
             screenLayout={dialTabLayout}
-            screenOptions={{
-              ...TAB_FADE,
+            screenOptions={({ route }) => ({
+              ...tabMotion(slide, route.name, width, still),
               headerTitleAlign: 'center',
               headerStyle: { backgroundColor: colors.paper },
               headerShadowVisible: false,
               headerTitleStyle,
               // Every tab runs the full height under the floating dial; screens pad their own content.
               sceneStyle: dialSceneStyle(colors.paper),
-            }}
+            })}
             screenListeners={({ navigation, route }) => ({
               // A tap on the tab already open plays its icon again; a new tab plays when it gains focus.
               tabPress: () => {
