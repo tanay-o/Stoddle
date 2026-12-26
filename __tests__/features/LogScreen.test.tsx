@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -120,6 +121,12 @@ beforeEach(() => {
   });
 });
 
+/** Nothing on Reading now: the chosen book then shows alone, whatever shelf it is on. */
+const nothingReading = () =>
+  useLibrary.setState(state => ({
+    books: state.books.filter(b => b.status !== 'reading'),
+  }));
+
 /** Holds the shown book's cover for its Edit menu. */
 async function holdShown() {
   const shown = useLibrary.getState().selectedId;
@@ -208,6 +215,7 @@ test('Didn’t finish asks why: a quick pick fills the reason, Skip keeps none',
 });
 
 test('a stopped book shows why, and the reason can be changed', async () => {
+  nothingReading();
   useLibrary.setState(state => ({
     books: [
       ...state.books,
@@ -234,6 +242,7 @@ test('a stopped book shows why, and the reason can be changed', async () => {
 });
 
 test('a book with no page count asks for it before it goes to Reading', async () => {
+  nothingReading();
   move.mockResolvedValueOnce({ ok: false, error: 'PAGES_NEEDED' });
   useLibrary.setState({ selectedId: 'w3' });
   await renderLog();
@@ -289,6 +298,7 @@ test('Move to… Finished asks the same, and Skip keeps what the book had', asyn
 });
 
 test('a finished book can be rated again, without the summary', async () => {
+  nothingReading();
   useLibrary.setState({ selectedId: 'f1' });
   await renderLog();
   expect(screen.getAllByText('4.5 stars').length).toBeGreaterThan(0);
@@ -364,6 +374,7 @@ test('the goal tile shows the goals that are set, and opens the questions', asyn
 });
 
 test('a book lists its earlier reads, newest first, with their rating and reason', async () => {
+  nothingReading();
   const at = (iso: string) => new Date(iso).getTime();
   useLibrary.setState({
     selectedId: 'f1',
@@ -842,5 +853,61 @@ describe('Stoddle picks (1.2)', () => {
     await renderLog();
     expect(screen.getByText('Stoddle picks · 1')).toBeTruthy();
     expect(screen.getByText(`Want to read · ${want.length}`)).toBeTruthy();
+  });
+});
+
+describe('the title under Reading now is always the middle cover’s (2026-12-26)', () => {
+  const three = [
+    book('r3', { addedAt: 30 }),
+    book('r2', { addedAt: 20 }),
+    book('r1', { addedAt: 10 }),
+  ];
+
+  /** The cover in Reading now's middle, and the book the lines under it are about. */
+  function shown() {
+    const shelf = within(screen.getByLabelText('Reading now'));
+    return {
+      cover: shelf.getByRole('tab', { selected: true }).props
+        .accessibilityLabel,
+      title: within(screen.getByTestId('reading-title')).getByRole('header')
+        .props.children,
+    };
+  }
+
+  test.each(['r1', 'r2', 'r3'])(
+    '%s leaves Reading now while it is in the middle',
+    async id => {
+      useLibrary.setState({ books: three, selectedId: id });
+      await renderLog();
+      expect(shown()).toEqual({ cover: `Book ${id}`, title: `Book ${id}` });
+      await act(() =>
+        useLibrary.setState({
+          books: three.map(b =>
+            b.id === id ? { ...b, status: 'finished', finishedAt: 99 } : b,
+          ),
+        }),
+      );
+      const now = shown();
+      expect(now.title).toBe(now.cover);
+      expect(now.title).not.toBe(`Book ${id}`);
+    },
+  );
+
+  test('the app opens again and the last book chosen is no longer being read', async () => {
+    useLibrary.setState({ books: [...three, ...want], selectedId: 'w4' });
+    await renderLog();
+    const now = shown();
+    expect(now.title).toBe(now.cover);
+  });
+
+  test('the books change order while the app is away', async () => {
+    useLibrary.setState({ books: three, selectedId: 'r2' });
+    await renderLog();
+    await act(() =>
+      useLibrary.setState({
+        books: three.map(b => (b.id === 'r1' ? { ...b, addedAt: 40 } : b)),
+      }),
+    );
+    expect(shown()).toEqual({ cover: 'Book r2', title: 'Book r2' });
   });
 });
