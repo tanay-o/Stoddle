@@ -12,6 +12,8 @@ export interface BookPhotoRequest {
   take: readonly CopySide[];
   /** All of a copy's sides, with tabs and a last look together; else one cover. */
   copy: boolean;
+  /** Skip shows on the front too, not only on the spine and back. */
+  skipFront?: boolean;
   /** One of its pages rather than its cover. */
   page?: boolean;
   /** The sides there are already, straight, as `data:` URIs. */

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One of Search's results before you add it (F25, 1.2; preview B of the approved mock-up): its
- * cover, what Open Library says about it, and the shelf to put it on, Want to read unless you
- * change it. Opening it asks for the description only. A book you have offers your copy instead.
+ * cover, what Open Library says about it, and Add to my shelf, whose menu picks the shelf and adds
+ * it in one tap (2026-12-26). Opening it asks for the description only. A book you have offers your
+ * copy instead.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bindingForTitle } from '../../domain/bindings';
 import type { SearchHit } from '../../domain/bookLookup';
 import { hitKey, ownCopy } from '../../domain/bookSearch';
-import { BOOK_STATUSES } from '../../domain/library';
 import type { BookStatus } from '../../domain/library';
 import { useBookSearch } from '../../stores/bookSearch';
 import type { About } from '../../stores/bookSearch';
@@ -20,13 +20,13 @@ import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
 import { useDialInset } from '../../ui/dialInset';
 import { Card, Group, Row } from '../../ui/Group';
-import { GrowSheet } from '../../ui/GrowSheet';
-import { haptics } from '../../ui/haptics';
 import { useMistScroll } from '../../ui/mistScroll';
 import { SkeletonLine } from '../../ui/Skeleton';
 import { makeStyles, spacing } from '../../ui/theme';
+import { imageTop } from '../menuTop';
 import type { LogParams } from './LogNavigator';
 import { PILE_TITLES } from './piles';
+import { ShelfMenu } from './ShelfMenu';
 import { hitLine } from './SearchScreen';
 
 type Props = NativeStackScreenProps<LogParams, 'BookPreview'>;
@@ -42,12 +42,17 @@ export function BookPreviewScreen({ navigation, route }: Props) {
   );
 }
 
-/** What has to be typed before this result can go on `shelf`, or null when nothing has. */
-function missing(hit: SearchHit, shelf: BookStatus): string | null {
-  const pages = shelf === 'reading' && !hit.totalPages;
+/** Whether something has to be typed before this result can go on `shelf`. */
+const incomplete = (hit: SearchHit, shelf: BookStatus): boolean =>
+  hit.author === '' || (shelf === 'reading' && !hit.totalPages);
+
+/** What Open Library left out, said before a shelf is picked; null when nothing is needed. */
+function missingLine(hit: SearchHit): string | null {
   if (hit.author === '')
-    return pages ? 'its author or page count' : 'its author';
-  return pages ? 'its page count' : null;
+    return "Open Library doesn't know its author. You can type it in next.";
+  return hit.totalPages
+    ? null
+    : "Open Library doesn't know its page count. Only Reading now asks for it.";
 }
 
 function Preview({
@@ -64,12 +69,13 @@ function Preview({
   const image = useBookSearch(state => state.covers[key]);
   const about = useBookSearch(state => state.about[key]);
   const books = useLibrary(state => state.books);
-  const [shelf, setShelf] = useState<BookStatus>('want');
+  /** The form, opened once the menu has gone. */
+  const afterMenu = useRef<(() => void) | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState(false);
   const copy = ownCopy(books, hit);
-  const unknown = missing(hit, shelf);
+  const unknown = missingLine(hit);
 
   const describe = () => {
     useBookSearch
@@ -79,7 +85,7 @@ function Preview({
   };
   useEffect(describe, [key]);
 
-  async function add() {
+  async function add(shelf: BookStatus) {
     const book = {
       title: hit.title,
       author: hit.author,
@@ -87,12 +93,13 @@ function Preview({
       ...(hit.workId ? { olWork: hit.workId } : {}),
       status: shelf,
     };
-    if (unknown) {
-      navigation.navigate('AddBook', {
-        ...book,
-        ...(hit.totalPages ? { totalPages: hit.totalPages } : {}),
-        lookedUp: true,
-      });
+    if (incomplete(hit, shelf)) {
+      afterMenu.current = () =>
+        navigation.navigate('AddBook', {
+          ...book,
+          ...(hit.totalPages ? { totalPages: hit.totalPages } : {}),
+          lookedUp: true,
+        });
       return;
     }
     setBusy(true);
@@ -148,53 +155,30 @@ function Preview({
         </View>
       ) : (
         <View style={styles.actions}>
-          <Group>
-            <Row
-              title="Shelf"
-              value={PILE_TITLES[shelf]}
-              chevron
-              accessibilityLabel={`Shelf, ${PILE_TITLES[shelf]}`}
-              onPress={() => setChoosing(true)}
-            />
-          </Group>
           <Button
             title="Add to my shelf"
             busy={busy}
-            onPress={() => {
-              add().catch(error => console.warn('[library]', error));
-            }}
+            onPress={() => setChoosing(true)}
           />
-          {unknown && (
-            <Text style={styles.line}>
-              Open Library doesn't know {unknown}. You can type it in next.
-            </Text>
-          )}
+          {unknown && <Text style={styles.line}>{unknown}</Text>}
         </View>
       )}
 
       <AboutBook about={about} onRetry={describe} />
 
-      <GrowSheet
+      <ShelfMenu
         visible={choosing}
-        from={null}
-        title="Put it on"
+        top={imageTop(image, hit.title, bindingForTitle(hit.title))}
+        onPick={shelf => {
+          add(shelf).catch(error => console.warn('[library]', error));
+        }}
         onClose={() => setChoosing(false)}
-      >
-        <Group>
-          {BOOK_STATUSES.map(status => (
-            <Row
-              key={status}
-              title={PILE_TITLES[status]}
-              selected={shelf === status}
-              onPress={() => {
-                haptics.tick();
-                setShelf(status);
-                setChoosing(false);
-              }}
-            />
-          ))}
-        </Group>
-      </GrowSheet>
+        onDismissed={() => {
+          const run = afterMenu.current;
+          afterMenu.current = null;
+          run?.();
+        }}
+      />
     </ScrollView>
   );
 }

@@ -4,8 +4,16 @@ import React from 'react';
 
 import { bindingForTitle } from '../../domain/bindings';
 import type { BookStatus, LibraryBook } from '../../domain/library';
+import type { SheetAction } from '../../ui/ActionSheet';
 import { formatDateTime } from '../../ui/format';
 import { Row } from '../../ui/Group';
+import {
+  BookmarkIcon,
+  ClockIcon,
+  FinishedIcon,
+  LogIcon,
+  PauseIcon,
+} from '../../ui/icons';
 import { MyCover } from '../MyCover';
 
 /** The shelf the Stoddle picks can have to themselves (1.2). */
@@ -21,6 +29,20 @@ export const PILE_TITLES: Record<BookStatus, string> = {
 
 /** The piles under the shelf, in Log's order. */
 export const LOWER_PILES = ['next', 'want', 'finished', 'dnf'] as const;
+/** Every shelf, as a menu lists them. */
+export const PILE_ORDER: readonly BookStatus[] = ['reading', ...LOWER_PILES];
+
+/** Each shelf's symbol in a menu. */
+export const PILE_ICONS: Record<
+  BookStatus,
+  NonNullable<SheetAction['Icon']>
+> = {
+  reading: LogIcon,
+  next: ClockIcon,
+  want: BookmarkIcon,
+  finished: FinishedIcon,
+  dnf: PauseIcon,
+};
 
 /** "4.5 stars": a rating read out in words, as StoryGraph and Goodreads show it. */
 export function ratingText(rating: number | null): string | null {

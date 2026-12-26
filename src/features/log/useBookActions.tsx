@@ -28,8 +28,6 @@ import { deviceTimeZone } from '../../stores/stats';
 import { ActionSheet } from '../../ui/ActionSheet';
 import {
   AgainIcon,
-  BookmarkIcon,
-  ClockIcon,
   FinishedIcon,
   InfoIcon,
   ListAddIcon,
@@ -37,7 +35,6 @@ import {
   LookUpIcon,
   MoveIcon,
   PageIcon,
-  PauseIcon,
   PencilIcon,
   PlusIcon,
   PrintBookIcon,
@@ -59,7 +56,8 @@ import {
 } from '../lookupConsent';
 import { meshErrorText } from '../meshErrorText';
 import { FinishSheet } from './FinishSheet';
-import { LOWER_PILES, PICKS_TITLE, PILE_TITLES } from './piles';
+import { PICKS_TITLE, PILE_ORDER, PILE_TITLES } from './piles';
+import { ShelfMenu } from './ShelfMenu';
 import { StopSheet } from './StopSheet';
 import { bookTop } from '../menuTop';
 
@@ -384,22 +382,17 @@ export function useBookActions({
         }}
       />
 
-      <ActionSheet
+      <ShelfMenu
         visible={moving !== null}
         title="Move to"
         top={moving ? bookTop(moving) : undefined}
-        actions={(['reading', ...LOWER_PILES] as BookStatus[])
-          .filter(
-            status =>
-              status !== moving?.status || (moving && onPicksShelf(moving)),
-          )
-          .map(status => ({
-            title: PILE_TITLES[status],
-            Icon: PILE_ICONS[status],
-            onPress: () => {
-              if (moving) moveTo(moving, status);
-            },
-          }))}
+        shelves={PILE_ORDER.filter(
+          status =>
+            status !== moving?.status || (moving && onPicksShelf(moving)),
+        )}
+        onPick={status => {
+          if (moving) moveTo(moving, status);
+        }}
         onClose={() => setMoving(null)}
       />
 
@@ -548,15 +541,6 @@ export function useBookActions({
     sheets,
   };
 }
-
-/** Each shelf's icon in Move to. */
-const PILE_ICONS: Record<BookStatus, NonNullable<SheetAction['Icon']>> = {
-  reading: LogIcon,
-  next: ClockIcon,
-  want: BookmarkIcon,
-  finished: FinishedIcon,
-  dnf: PauseIcon,
-};
 
 function toSheet(action: BookAction): SheetAction {
   return {

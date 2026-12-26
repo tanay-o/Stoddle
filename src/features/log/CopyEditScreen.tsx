@@ -5,11 +5,16 @@
  * Its condition is here too (2026-12-26).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { COPY_SIDES } from '../../domain/bookCopy';
-import type { BookCopy, CopySide } from '../../domain/bookCopy';
+import {
+  COPY_SIDES,
+  SIDE_NAMES,
+  missingSides,
+  photographed,
+} from '../../domain/bookCopy';
+import type { CopySide } from '../../domain/bookCopy';
 import { useBookCopies, useBookCopy } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
 import { EdgeBack } from '../../ui/EdgeSwipe';
@@ -17,36 +22,19 @@ import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
 import { Group, Row } from '../../ui/Group';
 import { useDialInset } from '../../ui/dialInset';
-import { CameraIcon, PhotoIcon, PlusIcon } from '../../ui/icons';
+import { CameraIcon, PhotoIcon } from '../../ui/icons';
 import { useMistScroll } from '../../ui/mistScroll';
-import {
-  copySide,
-  coverShadow,
-  makeStyles,
-  radius,
-  sizes,
-  spacing,
-  useColors,
-} from '../../ui/theme';
+import { makeStyles, spacing } from '../../ui/theme';
 import { photoErrorCode } from '../photoPicker';
 import { photographCopy } from '../scan/openBookPhoto';
 import type { PhotoSource } from '../scan/openBookPhoto';
 import { ConditionSheet, conditionName } from './ConditionSheet';
 import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
+import { SideTiles } from './SideTiles';
 import { copyTop, imageTop } from '../menuTop';
 
 type Props = NativeStackScreenProps<LogParams, 'CopyEdit'>;
-
-const SIDE_NAMES: Record<CopySide, string> = {
-  front: 'Front',
-  spine: 'Spine',
-  back: 'Back',
-};
-
-/** Whether the reader has photographed this side; a guessed front hasn't been. */
-const photographed = (copy: BookCopy | null, side: CopySide): boolean =>
-  side === 'front' ? copy?.frontSource === 'photo' : Boolean(copy?.[side]);
 
 export function CopyEditScreen({ navigation, route }: Props) {
   const { id } = route.params;
@@ -92,7 +80,7 @@ export function CopyEditScreen({ navigation, route }: Props) {
     }
   }
   function photographAll() {
-    const missing = COPY_SIDES.filter(side => !photographed(copy, side));
+    const missing = missingSides(copy);
     photograph('camera', missing.length > 0 ? missing : COPY_SIDES).catch(
       () => {},
     );
@@ -119,17 +107,11 @@ export function CopyEditScreen({ navigation, route }: Props) {
         contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
       >
         <View style={styles.sidesBox}>
-          <View style={styles.sides}>
-            {COPY_SIDES.map(side => (
-              <Side
-                key={side}
-                side={side}
-                image={copy?.[side] ?? null}
-                photo={photographed(copy, side)}
-                onPress={() => setChoosing(side)}
-              />
-            ))}
-          </View>
+          <SideTiles
+            images={copy ?? {}}
+            photo={side => photographed(copy, side)}
+            onPress={setChoosing}
+          />
           <Text style={styles.note}>Tap a side to photograph it again.</Text>
           <Button title="Photograph my copy" onPress={photographAll} />
           {note ? (
@@ -199,78 +181,10 @@ export function CopyEditScreen({ navigation, route }: Props) {
   );
 }
 
-/** One side of the copy: its photo, or a dashed place for one. */
-function Side({
-  side,
-  image,
-  photo,
-  onPress,
-}: {
-  side: CopySide;
-  image: string | null;
-  photo: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  const colors = useColors();
-  const box = side === 'spine' ? copySide.spine : copySide.cover;
-  const state = photo
-    ? 'photographed'
-    : image
-    ? "Stoddle's best guess"
-    : 'not photographed yet';
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${SIDE_NAMES[side]}, ${state}`}
-      onPress={onPress}
-      style={styles.side}
-    >
-      <View style={styles.tile}>
-        {image ? (
-          <View style={styles.photo}>
-            <Image
-              source={{ uri: image }}
-              style={box}
-              resizeMode="cover"
-              fadeDuration={0}
-            />
-          </View>
-        ) : (
-          <View style={[styles.empty, copySide.cover]}>
-            <PlusIcon color={colors.buckram} size={sizes.rowIcon} />
-          </View>
-        )}
-      </View>
-      <Text style={styles.sideName}>{SIDE_NAMES[side]}</Text>
-    </Pressable>
-  );
-}
-
 const useStyles = makeStyles((colors, type) => ({
   page: { flex: 1, backgroundColor: colors.paper },
   flex: { flex: 1 },
   content: { padding: spacing.md, gap: spacing.lg },
   sidesBox: { gap: spacing.md },
-  sides: { flexDirection: 'row', gap: spacing.sm },
-  side: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  tile: {
-    alignSelf: 'stretch',
-    height: copySide.tile,
-    borderRadius: radius.md,
-    backgroundColor: colors.leaf,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photo: { ...coverShadow, backgroundColor: colors.leaf },
-  empty: {
-    borderWidth: copySide.edge,
-    borderStyle: 'dashed',
-    borderColor: colors.faded,
-    borderRadius: radius.spine,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sideName: { ...type.footnote, color: colors.faded },
   note: { ...type.footnote, color: colors.faded, textAlign: 'center' },
 }));

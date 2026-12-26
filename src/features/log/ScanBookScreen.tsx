@@ -4,7 +4,7 @@
  * happening: looking, what stands in the way, the ISBN, finding the book, or what went wrong. The
  * mist behind the dial takes the same state's colour (`domain/scanState`).
  *
- * The ISBN fills the add-book form. When the phone is online, the app sends the ISBN to Open
+ * A book found goes to its own page (`ScannedBookScreen`); one that isn't fills the add-book form. When the phone is online, the app sends the ISBN to Open
  * Library, then fetches the cover too, as Settings says: after asking (the default, where Always
  * Allow stops the asking), always, or never. With lookups off, or if you say no, you fill the book
  * in yourself. Type it in is always there.
@@ -41,6 +41,7 @@ import { CameraAccess, ScanCamera, useScreenCamera } from '../scan/ScanCamera';
 import { useQrOutput } from '../scan/qrOutput';
 import type { ScanFrame } from '../scan/qrOutput';
 import { printedIsbn } from './AddBookScreen';
+import { afterScan } from './afterScan';
 import type { BookDraft, LogParams } from './LogNavigator';
 
 type Props = NativeStackScreenProps<LogParams, 'ScanBook'>;
@@ -75,8 +76,16 @@ export const LOOKUP_CONSENT = {
     'To get its cover, details and editions, Stoddle sends Open Library its ISBN, then the ID Open Library has for it. Nothing else is sent.',
 };
 
-export function ScanBookScreen({ navigation }: Props) {
-  const fill = (draft: BookDraft) => navigation.replace('AddBook', draft);
+export function ScanBookScreen({ navigation, route }: Props) {
+  const lastShelf = route.params?.lastShelf;
+  const fill = (draft: BookDraft) => {
+    const { screen, params } = afterScan({
+      ...draft,
+      ...(lastShelf ? { lastShelf } : {}),
+    });
+    if (screen === 'ScannedBook') navigation.replace(screen, params);
+    else navigation.replace(screen, params);
+  };
   return <ScanBook onDraft={fill} onNoIsbn={() => fill({})} />;
 }
 

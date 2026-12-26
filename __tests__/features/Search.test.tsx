@@ -254,8 +254,10 @@ describe('Search', () => {
     await openSearch({ query: 'zzz' });
     await press('Search');
     expect(screen.getByText('No books found')).toBeTruthy();
-    await press('Type the book in');
-    expect(popTo).toHaveBeenCalledWith('AddBook');
+    await press('Fill it in yourself');
+    expect(popTo).toHaveBeenCalledWith('AddBook', {
+      title: expect.any(String),
+    });
   });
 
   test('a result you have says so and opens your copy; another opens its preview', async () => {
@@ -294,49 +296,45 @@ describe('the preview', () => {
     );
   }
 
-  test('shows what Open Library says, and adds to Want to read unless changed', async () => {
+  /** Add to my shelf, then a shelf in its menu, which closes. */
+  async function addTo(shelf: string) {
+    await press('Add to my shelf');
+    await press(shelf);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2000);
+    });
+  }
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test('shows what Open Library says, and a tap on a shelf adds it there', async () => {
     await openPreview();
     expect(description).toHaveBeenCalledWith('OL1W');
     expect(screen.getByText('What it is about.')).toBeTruthy();
     await press('Add to my shelf');
+    expect(addBook).not.toHaveBeenCalled();
+    await press('Finished');
     expect(addBook).toHaveBeenCalledWith({
       title: 'Found 1',
       author: 'Someone',
       totalPages: 101,
       cover: 'data:image/jpeg;base64,1',
       olWork: 'OL1W',
-      status: 'want',
+      status: 'finished',
     });
     expect(fetchDetails).toHaveBeenCalledWith('new');
   });
 
-  test('goes on the shelf you choose', async () => {
-    await openPreview();
-    await press('Shelf, Want to read');
-    await act(async () => {
-      fireEvent.press(screen.getByRole('radio', { name: 'Finished' }));
-    });
-    await press('Add to my shelf');
-    expect(addBook).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'finished' }),
-    );
-  });
-
   test('a typed ISBN is never saved on the book', async () => {
     await openPreview({ isbn: '9780441172719' });
-    await press('Add to my shelf');
+    await addTo('Want to read');
     expect(addBook.mock.calls[0][0]).not.toHaveProperty('isbn');
   });
 
-  test('no page count is fine on Want to read, and asked for on Reading now', async () => {
+  test('no page count is fine on Want to read, and typed in for Reading now', async () => {
     await openPreview({ totalPages: null });
-    expect(screen.queryByText(/You can type it in next/)).toBeNull();
-    await press('Shelf, Want to read');
-    await act(async () => {
-      fireEvent.press(screen.getByRole('radio', { name: 'Reading now' }));
-    });
-    expect(screen.getByText(/doesn't know its page count/)).toBeTruthy();
-    await press('Add to my shelf');
+    expect(screen.getByText(/Only Reading now asks for it/)).toBeTruthy();
+    await addTo('Reading now');
     expect(addBook).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('AddBook', {
       title: 'Found 1',
@@ -346,6 +344,10 @@ describe('the preview', () => {
       status: 'reading',
       lookedUp: true,
     });
+    await addTo('Want to read');
+    expect(addBook).toHaveBeenCalledWith(
+      expect.objectContaining({ totalPages: 0, status: 'want' }),
+    );
   });
 
   test('once added it says where, and opens your copy', async () => {
@@ -354,7 +356,7 @@ describe('the preview', () => {
       return { ok: true, id: 'new' };
     });
     await openPreview();
-    await press('Add to my shelf');
+    await addTo('Want to read');
     expect(screen.getByText('Added to Want to read')).toBeTruthy();
     expect(screen.queryByText('Add to my shelf')).toBeNull();
     await press('Open my copy');

@@ -36,6 +36,7 @@ import {
   ownCopy,
   shelfMatches,
 } from '../../domain/bookSearch';
+import { toIsbn13 } from '../../domain/isbn';
 import type { LibraryBook } from '../../domain/library';
 import { lookupErrorText } from '../../domain/lookupErrorText';
 import { useBookSearch } from '../../stores/bookSearch';
@@ -180,6 +181,21 @@ export function SearchScreen({ navigation, route }: Props) {
   // Words changed since: say which ones the results are for.
   const resultsFor =
     asked !== null && asked !== query.trim() ? ` for “${asked}”` : '';
+
+  /** The form, for a book Search can't bring, with the words typed here as its title. */
+  const words = query.trim();
+  const fillIn = (
+    <Button
+      title="Fill it in yourself"
+      variant="plain"
+      onPress={() =>
+        navigation.popTo(
+          'AddBook',
+          words !== '' && !toIsbn13(words) ? { title: words } : undefined,
+        )
+      }
+    />
+  );
 
   const items: Item[] = [];
   if (mine.length > 0) {
@@ -328,6 +344,7 @@ export function SearchScreen({ navigation, route }: Props) {
             {offline && (
               <Say title="You're offline" text={offlineText('later')}>
                 <Button title="Try again" onPress={search} />
+                {fillIn}
               </Say>
             )}
             {nothing && (
@@ -335,11 +352,7 @@ export function SearchScreen({ navigation, route }: Props) {
                 title="No books found"
                 text="Check the spelling, or try only the author or a few words of the title."
               >
-                <Button
-                  title="Type the book in"
-                  variant="plain"
-                  onPress={() => navigation.popTo('AddBook')}
-                />
+                {fillIn}
               </Say>
             )}
             {never ? (
@@ -352,6 +365,7 @@ export function SearchScreen({ navigation, route }: Props) {
                   variant="plain"
                   onPress={() => goTo('Me', 'Privacy')}
                 />
+                {fillIn}
               </Say>
             ) : (
               asked === null &&

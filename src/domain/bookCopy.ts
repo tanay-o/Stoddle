@@ -6,6 +6,20 @@
  */
 export type CopySide = 'front' | 'spine' | 'back';
 export const COPY_SIDES: readonly CopySide[] = ['front', 'spine', 'back'];
+export const SIDE_NAMES: Record<CopySide, string> = {
+  front: 'Front',
+  spine: 'Spine',
+  back: 'Back',
+};
+/** "Spine and back": sides named in a line. */
+export function sidesLine(sides: readonly CopySide[]): string {
+  const names = sides.map((side, i) =>
+    i === 0 ? SIDE_NAMES[side] : SIDE_NAMES[side].toLowerCase(),
+  );
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 /**
  * Five stages, least worn first (user's design, 2026-12-26). `new`, `good` and `read` were the only
@@ -45,6 +59,16 @@ export interface BookCopy {
   condition: CopyCondition | null;
   updatedAt: number;
 }
+
+/** Whether the reader has photographed this side; a guessed front hasn't been. */
+export const photographed = (copy: BookCopy | null, side: CopySide): boolean =>
+  side === 'front'
+    ? copy?.front != null && copy.frontSource === 'photo'
+    : Boolean(copy?.[side]);
+
+/** The sides still to photograph (1.2; the user's rule, 2026-12-26). */
+export const missingSides = (copy: BookCopy | null): CopySide[] =>
+  COPY_SIDES.filter(side => !photographed(copy, side));
 
 /** The lender's copy of a borrowed book, in the cover the book wears, which is theirs (1.2). */
 export const lendersCopy = (
