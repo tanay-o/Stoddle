@@ -623,6 +623,11 @@ function buildType(f: FontFaces) {
     fontSize,
     lineHeight,
   });
+  /** Shrikhand leans past its own width (a 7 by 7.5%), so it gets room to be drawn in. */
+  const figures = (fontSize: number, lineHeight: number): TextStyle => ({
+    ...book(FIGURES, fontSize, lineHeight),
+    paddingHorizontal: Math.ceil(fontSize * 0.1),
+  });
   return {
     /** A page's one big headline, in the app's own words. */
     display: book(CEREMONY, 36, 41),
@@ -669,10 +674,10 @@ function buildType(f: FontFaces) {
     /** The name that shows under Log's logo after three taps. */
     ceremonySmall: book(CEREMONY, 21, 30),
     /** The goals' figures (F22): the one being chosen, the ones at the end, Me's year, the dial's. */
-    goalNumber: book(FIGURES, 112, 164),
-    goalResult: book(FIGURES, 50, 74),
-    yearCard: book(FIGURES, 36, 53),
-    yearDial: book(FIGURES, 31, 46),
+    goalNumber: figures(112, 164),
+    goalResult: figures(50, 74),
+    yearCard: figures(36, 53),
+    yearDial: figures(31, 46),
   } satisfies Record<string, TextStyle>;
 }
 
