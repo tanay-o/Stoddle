@@ -28,6 +28,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Every menu in one style** (user's request): each pop-up menu is now a list with icons, with the book's cover or the person's picture beside its title. What is chosen now has a tick, and long lists scroll.
 - **Your books wear their tabs, strips and sticky notes everywhere** (user's request): in menus, lists, Me and Log reading, not only on Shelf.
 - **Condition is a bar you slide** (user's request), from New to Well read, in five stages. What you set before stays.
+- **Edit book** (user's request) shows the book's cover beside its title and author, which change as you type.
 - **A clearer Edit menu** (user's request): the book's cover stands beside its title, each choice has an icon, and the list takes less room. It says the page you're on, the shelf the book is on and your rating.
 - **A new demo** (user's request): six books, two circles and seven messages show everything once, and it is ready at once, with covers coming in afterwards. It doesn't ask for notifications or celebrate anything. **What the demo shows**, in Settings, lists what there is and where to try it. Removing it still leaves everything of yours.
 - **A scanned page reads as plain text** (user's request): flowing paragraphs without gaps between the lines, with split words joined and the page number and running title left out. Tap anywhere to type. Select a passage to keep it as a quote, or one word to save it or look it up. A kept quote opens in the same kind of field.

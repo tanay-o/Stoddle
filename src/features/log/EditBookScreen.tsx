@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Editing a library book (1.0.0, redesigned 2026-12-02): a short page with only the book's own
- * details. The cover sits at the top; a tap on it, or Change Cover under it, offers a photo, Open
- * Library (as Settings allows), a binding, or taking the photo off. Under it Title, Author, Pages,
+ * details. The cover sits at the top left, with the title and author as they are typed at its right
+ * (1.2, user-approved picture); a tap on it, or Change cover beside it, offers a photo, Open
+ * Library (as Settings allows), a binding, or taking the photo off. Under them Title, Author, Pages,
  * and the ISBN, which can be typed or changed after a short warning (2026-12-16, user's decision:
  * it was read only before, from the camera alone). Save sits in the bar, greyed out
  * until something changes; Back asks before throwing changes away. Reading, owning, lists, Fetch
@@ -13,7 +14,13 @@
  */
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -123,8 +130,12 @@ function EditBookBar({
   );
 }
 
+/** From this text size the words go under the cover, so a long title has room. */
+const STACK_FROM = 1.6;
+
 export function EditBookScreen({ navigation, route }: Props) {
   const styles = useStyles();
+  const stacked = useWindowDimensions().fontScale >= STACK_FROM;
   const { ask, sheet } = useConfirm();
   const { scan, sheet: scanSheet } = usePageScanner();
   const colors = useColors();
@@ -432,6 +443,19 @@ export function EditBookScreen({ navigation, route }: Props) {
       .filter(Boolean)
       .join('\n') || null;
 
+  const worn = {
+    binding,
+    size: 'title',
+    title: title.trim() || undefined,
+    image: shownCover,
+  } as const;
+  const coverNow =
+    book.borrowed || wears ? (
+      <MyCover bookId={book.id} {...worn} />
+    ) : (
+      <BookCover {...worn} />
+    );
+
   return (
     <View
       style={styles.page}
@@ -449,45 +473,48 @@ export function EditBookScreen({ navigation, route }: Props) {
         keyboardShouldPersistTaps="handled"
         bottomOffset={spacing.lg}
       >
-        <View style={styles.preview}>
-          {book?.borrowed ? (
-            <>
-              <MyCover
-                bookId={book.id}
-                binding={binding}
-                size="title"
-                title={title.trim() || undefined}
-                image={shownCover}
-              />
-              <Text style={styles.note}>
+        <View
+          style={[styles.top, stacked && styles.topStacked]}
+          testID="edit-book-top"
+        >
+          {book.borrowed ? (
+            coverNow
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change cover"
+              onPress={() => setChoosing(true)}
+              testID="edit-cover"
+            >
+              {coverNow}
+            </Pressable>
+          )}
+          <View
+            style={stacked ? styles.wordsStacked : styles.words}
+            testID="edit-book-words"
+          >
+            {title.trim() ? (
+              <Text
+                style={[styles.bookTitle, stacked && styles.centred]}
+                numberOfLines={stacked ? undefined : 3}
+              >
+                {title.trim()}
+              </Text>
+            ) : null}
+            {author.trim() ? (
+              <Text
+                style={[styles.author, stacked && styles.centred]}
+                numberOfLines={stacked ? undefined : 2}
+                testID="edit-book-author"
+              >
+                {author.trim()}
+              </Text>
+            ) : null}
+            {book.borrowed ? (
+              <Text style={[styles.note, stacked && styles.centred]}>
                 It keeps the cover of the copy you borrowed.
               </Text>
-            </>
-          ) : (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Change cover"
-                onPress={() => setChoosing(true)}
-                testID="edit-cover"
-              >
-                {wears ? (
-                  <MyCover
-                    bookId={book.id}
-                    binding={binding}
-                    size="title"
-                    title={title.trim() || undefined}
-                    image={shownCover}
-                  />
-                ) : (
-                  <BookCover
-                    binding={binding}
-                    size="title"
-                    title={title.trim() || undefined}
-                    image={shownCover}
-                  />
-                )}
-              </Pressable>
+            ) : (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setChoosing(true)}
@@ -498,15 +525,15 @@ export function EditBookScreen({ navigation, route }: Props) {
                   {online.finding ? 'Asking Open Library…' : 'Change cover'}
                 </Text>
               </Pressable>
-            </>
-          )}
-          {(noCovers || online.note) && (
-            <Text style={styles.note}>
-              {noCovers
-                ? 'Open Library has no cover for that title.'
-                : online.note}
-            </Text>
-          )}
+            )}
+            {(noCovers || online.note) && (
+              <Text style={[styles.note, stacked && styles.centred]}>
+                {noCovers
+                  ? 'Open Library has no cover for that title.'
+                  : online.note}
+              </Text>
+            )}
+          </View>
         </View>
 
         {showBindings && (
@@ -664,17 +691,20 @@ const useStyles = makeStyles((colors, type) => ({
   content: { padding: spacing.md, gap: spacing.lg },
   // Save sits at the bar's trailing edge, as in Apple's edit screens.
   barEnd: { marginLeft: 'auto' },
-  preview: { alignItems: 'center', paddingTop: spacing.sm, gap: spacing.sm },
-  changeCover: {
-    minHeight: sizes.minTap,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+  // As in the Edit menu, the cover stands at the left of the book's words.
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: spacing.sm,
+    gap: spacing.md,
   },
+  topStacked: { flexDirection: 'column' },
+  words: { flex: 1 },
+  wordsStacked: { alignSelf: 'stretch', alignItems: 'center' },
+  centred: { textAlign: 'center' },
+  bookTitle: { ...type.headline, color: colors.ink },
+  author: { ...type.subhead, color: colors.faded },
+  changeCover: { minHeight: sizes.minTap, justifyContent: 'center' },
   changeCoverText: { ...type.body, color: colors.buckram },
-  note: {
-    ...type.footnote,
-    color: colors.faded,
-    textAlign: 'center',
-    paddingHorizontal: spacing.md,
-  },
+  note: { ...type.footnote, color: colors.faded },
 }));
