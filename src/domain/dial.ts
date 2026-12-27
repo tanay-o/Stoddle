@@ -53,18 +53,6 @@ export function pick(
   return best;
 }
 
-/** The pointer's turn, clockwise from straight up, to face an option at `angle`. */
-export function rotationFor(angle: number): number {
-  'worklet';
-  return 90 - angle;
-}
-
-/** The pointer's turn as it follows the thumb, from -90 (left) to 90 (right). */
-export function pointerRotation(dx: number, dy: number): number {
-  'worklet';
-  return rotationFor(topAngle(dx, dy));
-}
-
 /** Where an option at `angle` sits on an arc of `radius`, from the dial's centre. */
 export function optionOffset(
   angle: number,
@@ -92,7 +80,7 @@ export function optionTravel(
 
 /**
  * When the launch intro does each thing, in milliseconds from the start. It is quick and stays in
- * place: the dial and its ribbon never leave, the half-page fades in at full size as the gems fan
+ * place: the dial never leaves, the half-page fades in at full size as the gems fan
  * straight out of the dial, they rest for a moment, then fold straight back as the half-page fades.
  */
 export interface IntroSteps {
@@ -160,7 +148,7 @@ export function flickTilt(dx: number, max: number): number {
  * its centre than the tabs do, and stay. While the dial is held or open they sit on
  * an outer ring above the tabs, but only once a tab's gem has been held for `SUB_GEM_HOLD_MS`.
  */
-export const REST_RADIUS = 88;
+export const REST_RADIUS = 92;
 /** Holding a tab's gem this long in the open fan brings out its sub-gems on the outer ring. */
 export const SUB_GEM_HOLD_MS = 330;
 

@@ -1132,3 +1132,11 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 ## Notifications answer to a swipe (user's request 2026-12-28)
 
 - A row with Accept and Decline (a friend request, a circle's invitation, someone asking to join) can be swiped: right accepts, left declines, as on a friend's page (`AnswerSwipe`). The buttons stay, so nothing needs the gesture. A book offered still opens the friend's chat, where its size and pages show before a yes.
+
+## Rings on the dial, and the button flows into the open tab (user's requests 2026-12-28)
+
+- **What waits shows in colour on the dial**, its gems and their own gems, with one rule for every notice (`kindOf`, `domain/friendsBar`). Meetups and Bloom have two new colours. The number moved from the gem's edge, where it covered the next one, to inside it.
+- **The bookmark is gone.** The open dial flows into a gem like liquid instead: the open tab's at first, then the one under the thumb.
+- **Notifications are one size**, with a tick and a cross in place of Accept and Decline.
+- Add friend lists friend requests, and Join a circle its invitations, since their gems count them.
+- The demo has a meetup somebody else plans, for the meetup colour. It has no Bloom to show: the demo never earns any.

@@ -6,7 +6,7 @@
  * decision 2026-11-28). Events has none: Plan a meetup shows only for a circle's admins.
  */
 import type { PageGem } from './dialPageGems';
-import type { TabName } from './tabBadges';
+import type { TabBadge, TabName } from './tabBadges';
 import {
   BarcodeIcon,
   BellIcon,
@@ -52,15 +52,16 @@ export const TAB_ROOTS: Record<TabName, string> = {
   Me: 'MeHome',
 };
 
-/** A tab's base gems with the first screen's actions, and any counts, by gem key. */
+/** A tab's base gems with the first screen's actions, and what its badge puts on each. */
 export function tabGems(
   tab: TabName,
   actions: Record<string, () => void>,
-  badges: Record<string, number> = {},
+  badge?: TabBadge,
 ): PageGem[] {
   return TAB_GEMS[tab].map(gem => ({
     ...gem,
     onPress: () => actions[gem.key]?.(),
-    badge: badges[gem.key],
+    badge: badge?.gems?.[gem.key],
+    kinds: badge?.gemKinds?.[gem.key],
   }));
 }

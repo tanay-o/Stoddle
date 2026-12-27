@@ -8,8 +8,6 @@ import {
   optionOffset,
   optionTravel,
   pick,
-  pointerRotation,
-  rotationFor,
   spreadFor,
   thumbAngle,
   INTRO,
@@ -80,23 +78,6 @@ test('a thumb below the button clamps to the nearest end', () => {
   expect([0, 4]).toContain(
     pick(straightDown.dx, straightDown.dy, DEAD, ANGLES),
   );
-});
-
-test('the pointer turns clockwise from straight up, and stays on the top half', () => {
-  const up = at(90);
-  const left = at(180);
-  const right = at(0);
-  const below = at(-45);
-  expect(pointerRotation(up.dx, up.dy)).toBeCloseTo(0);
-  expect(pointerRotation(left.dx, left.dy)).toBeCloseTo(-90);
-  expect(pointerRotation(right.dx, right.dy)).toBeCloseTo(90);
-  expect(pointerRotation(below.dx, below.dy)).toBeCloseTo(90);
-});
-
-test('an option angle maps to the pointer rotation that faces it', () => {
-  expect(rotationFor(90)).toBe(0);
-  expect(rotationFor(165)).toBe(-75);
-  expect(rotationFor(15)).toBe(75);
 });
 
 test('an option sits on the arc at its angle, above the centre', () => {

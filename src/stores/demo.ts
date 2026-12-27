@@ -72,6 +72,7 @@ import {
   demoLoanFiles,
   demoLoans,
   demoMeetup,
+  demoTheirMeetup,
   demoMessages,
   demoNextBook,
   demoNotifications,
@@ -659,6 +660,8 @@ async function makeCircles(
     ...demoMeetup(now),
     hostAddress: services().mesh.address() ?? '',
   });
+  // Your own meetup is no news to you: one of somebody else's waits on the dial in its colour.
+  await useEvents.getState().createEvent(circle!, demoTheirMeetup(now));
   await useCircle.getState().load(circle!);
   await useCircle.getState().addBook(demoNextBook(now, zone));
   await shareWithCircle(circle!, [

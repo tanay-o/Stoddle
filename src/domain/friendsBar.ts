@@ -4,12 +4,45 @@
  * A person's ring has a part for each kind waiting: a book, a message, a request. News that needs
  * no answer is nobody's, and stays under Waiting for you. Pure.
  */
-import type { Notice } from './notices';
+import type { Notice, NoticeKind } from './notices';
 
-export type WaitingKind = 'book' | 'message' | 'request';
+/** What can wait, each with its own colour (`waitingColours`). A friend's ring has the first three. */
+export type WaitingKind = 'book' | 'message' | 'request' | 'meetup' | 'bloom';
 
 /** The ring's order, from the top round to the right. */
-const KINDS: WaitingKind[] = ['book', 'message', 'request'];
+const KINDS: WaitingKind[] = ['book', 'message', 'request', 'meetup', 'bloom'];
+
+/** Each kind once, in the ring's order. */
+export const inRingOrder = (kinds: Iterable<WaitingKind>): WaitingKind[] => {
+  const all = new Set(kinds);
+  return KINDS.filter(kind => all.has(kind));
+};
+
+/** The kind of any notice, so the dial, its gems and Notifications colour it alike (2026-12-28). */
+export function kindOf(notice: NoticeKind): WaitingKind {
+  switch (notice) {
+    case 'friend_request':
+    case 'friend_review':
+    case 'friend_new':
+    case 'circle_invite':
+    case 'join_request':
+      return 'request';
+    case 'meetup_new':
+    case 'meetup_changed':
+    case 'meetup_cancelled':
+      return 'meetup';
+    case 'unread':
+      return 'message';
+    case 'bloom':
+    case 'unlock':
+      return 'bloom';
+    case 'loan_offer':
+    case 'loan_giveback':
+    case 'loan_accepted':
+    case 'loan_returned':
+      return 'book';
+  }
+}
 
 /** Who a notice is from and what kind it is, or null when nobody waits for an answer. */
 export function waitingOf(
@@ -87,6 +120,8 @@ const WORDS: Record<WaitingKind, [string, string]> = {
   book: ['a book', 'books'],
   message: ['a message', 'messages'],
   request: ['a request', 'requests'],
+  meetup: ['a meetup', 'meetups'],
+  bloom: ['Bloom', 'Bloom'],
 };
 
 /** "a book, messages and a request", for a screen reader. Empty with nothing waiting. */

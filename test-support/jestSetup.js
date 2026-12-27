@@ -34,6 +34,7 @@ jest.mock('@shopify/react-native-skia', () => {
     Shader: props =>
       React.createElement(View, { testID: 'skia-shader', ...props }),
     Picture: pass('Picture'),
+    Path: props => React.createElement(View, { testID: 'skia-path', ...props }),
     // Never drawn: there is no canvas to draw on.
     createPicture: () => null,
     AlphaType: {},
@@ -49,6 +50,24 @@ jest.mock('@shopify/react-native-skia', () => {
     TileMode: {},
     VertexMode: {},
     Skia: {
+      // A path is the list of what was drawn, for a test to read.
+      PathBuilder: {
+        Make: () => {
+          const steps = [];
+          const add =
+            name =>
+            (...at) =>
+              steps.push([name, ...at]);
+          return {
+            moveTo: add('move'),
+            lineTo: add('line'),
+            cubicTo: add('cubic'),
+            addCircle: add('circle'),
+            close: add('close'),
+            build: () => steps,
+          };
+        },
+      },
       RuntimeEffect: { Make: source => ({ source }) },
       Color: colour => colour,
       Data: { fromBase64: text => text },

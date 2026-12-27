@@ -15,6 +15,46 @@ import { useColors, waitingColours } from './theme';
 /** The ring's width from edge to edge, round a picture of this size. */
 export const ringSize = (picture: number) => picture * 1.25;
 
+/** The coloured parts alone, inside an `Svg`: one for each kind, with a gap between them. */
+export function RingParts({
+  middle,
+  r,
+  line,
+  kinds,
+}: {
+  middle: number;
+  r: number;
+  line: number;
+  kinds: readonly WaitingKind[];
+}) {
+  const round = 2 * Math.PI * r;
+  const part = round / Math.max(1, kinds.length);
+  // The round ends reach half a line into the gap on each side.
+  const gap = kinds.length > 1 ? round * 0.045 + line : 0;
+  return (
+    <>
+      {kinds.map((kind, i) => (
+        <Circle
+          // Made anew when the parts change: the drawing keeps an old gap otherwise.
+          key={`${kind}-${kinds.length}`}
+          cx={middle}
+          cy={middle}
+          r={r}
+          fill="none"
+          stroke={waitingColours[kind]}
+          strokeWidth={line}
+          strokeLinecap={gap > 0 ? 'round' : 'butt'}
+          strokeDasharray={
+            gap > 0 ? [part - gap, round - part + gap] : undefined
+          }
+          strokeDashoffset={gap > 0 ? -(i * part + gap / 2) : undefined}
+          transform={`rotate(-90 ${middle} ${middle})`}
+        />
+      ))}
+    </>
+  );
+}
+
 export function WaitingRing({
   picture,
   kinds,
@@ -32,10 +72,6 @@ export function WaitingRing({
   const middle = size / 2;
   const line = size * 0.058;
   const r = middle - line / 2;
-  const round = 2 * Math.PI * r;
-  const part = round / Math.max(1, kinds.length);
-  // The round ends reach half a line into the gap on each side.
-  const gap = kinds.length > 1 ? round * 0.045 + line : 0;
   const dot = size * 0.125;
   const dotAt = middle + middle * 0.7;
   return (
@@ -60,24 +96,7 @@ export function WaitingRing({
             strokeWidth={1.2}
           />
         ) : (
-          kinds.map((kind, i) => (
-            <Circle
-              // Made anew when the parts change: the drawing keeps an old gap otherwise.
-              key={`${kind}-${kinds.length}`}
-              cx={middle}
-              cy={middle}
-              r={r}
-              fill="none"
-              stroke={waitingColours[kind]}
-              strokeWidth={line}
-              strokeLinecap={gap > 0 ? 'round' : 'butt'}
-              strokeDasharray={
-                gap > 0 ? [part - gap, round - part + gap] : undefined
-              }
-              strokeDashoffset={gap > 0 ? -(i * part + gap / 2) : undefined}
-              transform={`rotate(-90 ${middle} ${middle})`}
-            />
-          ))
+          <RingParts middle={middle} r={r} line={line} kinds={kinds} />
         )}
         {nearby ? (
           <Circle

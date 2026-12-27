@@ -552,6 +552,9 @@ export const waitingColours = {
   book: '#CC5410',
   message: '#0F7F78',
   request: '#8A55CE',
+  /** The dial's and Notifications' alone (2026-12-28). */
+  meetup: '#1B79C0',
+  bloom: '#E21277',
   nearby: '#3F8A35',
 };
 
@@ -853,6 +856,10 @@ export const sizes = {
   menuPerson: 96,
   /** You and a friend, side by side while they decide. */
   friendFace: 84,
+  /** A notification: its picture, the ring round it, and its tick and cross (2026-12-28). */
+  noticeFace: 32,
+  noticeRow: 56,
+  noticeAnswer: 36,
   /** A circle's picture beside its name in a menu. */
   menuCircle: 28,
   /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */
@@ -884,7 +891,7 @@ export const sizes = {
   /** A tab on the dial's fan. */
   dialOption: 52,
   /** How far the fan's tabs sit from the dial's centre, on a phone wide enough. */
-  dialRadius: 112,
+  dialRadius: 116,
   /**
    * The dial's own footprint at the bottom of a screen, not counting the safe area: the dial, 4 pt
    * under it and 8 pt over it. Screens run under the floating dial and pad their content by this

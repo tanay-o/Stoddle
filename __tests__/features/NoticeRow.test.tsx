@@ -65,7 +65,7 @@ test('a swipe to the right accepts, and one to the left declines', async () => {
 test('the buttons still answer', async () => {
   await render(<NoticeRow notice={invite} />);
   await act(async () => {
-    fireEvent.press(screen.getByText('Accept'));
+    fireEvent.press(screen.getByLabelText('Accept, Slow Readers'));
   });
   expect(acceptNotice).toHaveBeenCalledTimes(1);
 });
@@ -73,4 +73,17 @@ test('the buttons still answer', async () => {
 test('news has nothing to swipe', async () => {
   await render(<NoticeRow notice={notice('bloom', { type: 'bloom' })} />);
   expect(screen.queryByTestId('swipe')).toBeNull();
+});
+
+test('each wears its kind’s ring, and none has word buttons', async () => {
+  await render(
+    <>
+      <NoticeRow notice={invite} />
+      <NoticeRow notice={notice('bloom', { type: 'bloom' })} />
+    </>,
+  );
+  expect(screen.getByTestId('ring-request')).toBeTruthy();
+  expect(screen.getByTestId('ring-bloom')).toBeTruthy();
+  expect(screen.queryByText('Accept')).toBeNull();
+  expect(screen.queryByText('Decline')).toBeNull();
 });
