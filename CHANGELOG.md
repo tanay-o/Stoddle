@@ -43,7 +43,6 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 - **Swipe to answer in Notifications** (user's request): swipe a request right to accept it, or left to decline.
 - **Colours on the dial** (user's request): the dial, its tabs and their buttons wear a ring for what waits: a book, a message, a request, a meetup or Bloom. The number is inside the button.
-- **The dial flows like water** (user's request): held, it joins the tab you're on. Move your thumb and it lets go, reaches across and joins the next tab, and the button takes that tab's icon. The button shrinks while the tabs are out and grows back out of the one you choose. The bookmark is gone.
 - **Why sync is off stands above the buttons** (user's request), and goes up with the tabs while you hold the dial.
 - **Smaller notifications, all one size** (user's request), with a tick and a cross to answer.
 - Add friend lists the requests waiting for you, and Join a circle your invitations.

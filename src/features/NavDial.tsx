@@ -4,12 +4,10 @@
  *
  * - It glows faintly at rest. Hold it and the screen dims warmly while your gems (the tabs you have
  *   earned and kept on, see `domain/gems`) travel out of its centre onto a semicircle. Turn your thumb around it to light a gem. Lift to
- *   go there; lift near the centre to cancel. The button flows into the tab you are on,
- *   then into the gem under the thumb (`DialFluid`).
+ *   go there; lift near the centre to cancel.
  * - What waits is a ring in its kind's colour, and a number inside the gem (`DialRings`). At rest
  *   the button wears the other tabs' colours; opened, they go out with the gems.
- * - Its icon is the tab under the thumb, else the open one, and the edge swipe's colours play as it
- *   changes (`DialTabFace`). Why the mist has a colour stands above whatever is out (`DialMistLabel`).
+ * - Why the mist has a colour stands above whatever is out (`DialMistLabel`).
  * - Tap it and the fan stays open: tap a tab, turn the dial, or tap outside to close.
  * - A screen's own gems, the secondary nav (0.15.0), rest round the dial a little nearer its centre
  *   and stay; scrolling the screen down hides them and back up shows them again
@@ -57,6 +55,7 @@ import Animated, {
   Extrapolation,
   ReduceMotion,
   interpolate,
+  interpolateColor,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -99,7 +98,6 @@ import {
 import { inRingOrder } from '../domain/friendsBar';
 import type { WaitingKind } from '../domain/friendsBar';
 import { DialMist } from '../ui/DialMist';
-import { DiscWipe } from '../ui/DiscWipe';
 import { READOUT_IN_MS, READOUT_MOVE_MS } from '../domain/motionValues';
 import { dialBottom, dialSpace, liftedMist } from '../ui/dialInset';
 import { PauseIcon } from '../ui/icons';
@@ -128,7 +126,7 @@ import {
   useDialScrollSignal,
 } from './dialPageGems';
 import { MeProfileIcon } from './MeProfileIcon';
-import { DialFluid } from './DialFluid';
+import { DialMistLabel } from './DialMistLabel';
 import {
   COUNTED_ICON,
   COUNTED_LIFT,
@@ -138,11 +136,9 @@ import {
   GemCount,
   GemRing,
 } from './DialRings';
-import { DialMistLabel } from './DialMistLabel';
 import { DialSwipeFace } from './DialSwipeFace';
-import { DialTabFace } from './DialTabFace';
 import { goToTab, openScreen } from './goToTab';
-import { GOES_BACK, OLD_CLOSES, dropSweep, useTabSwipe } from './tabSwipe';
+import { dropSweep, useTabSwipe } from './tabSwipe';
 import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
@@ -183,15 +179,7 @@ const STAGGER = 0.06;
 const DOT = 8;
 /** Little enough that the lit tab never touches the next one. */
 const LIT_SCALE = 1.07;
-/** The button while the dial is held or open: most of it has flowed into the tab's own. */
-const SMALL = 0.66;
-/** It grows back out of the tab chosen as that folds into it, a little past its size. */
-const GROWS = {
-  mass: 1,
-  stiffness: 190,
-  damping: 15,
-  reduceMotion: ReduceMotion.Never,
-};
+const HELD_SCALE = 0.92;
 /** How far the button leans while a flick is under way, in degrees. */
 const FLICK_TILT = 6;
 /** A flick starts once the thumb has gone this far sideways, before the hold could begin. */
@@ -495,14 +483,7 @@ export function NavDial({
 
   const [mode, setMode] = useState<Mode>('closed');
   const modeRef = useRef<Mode>('closed');
-  // Each gem's turn to leave the dial, for the neck that follows the open tab's.
-  const turnKey = names
-    .map((name, i) => (mode === 'intro' ? launchOrder.indexOf(name) : i))
-    .join();
-  const turns = useMemo(() => turnKey.split(',').map(Number), [turnKey]);
   const [lit, setLit] = useState(-1);
-  /** The tab just chosen, until it is the open one: the button keeps its icon meanwhile. */
-  const [chosen, setChosen] = useState<number | null>(null);
   const [chipPlays, setChipPlays] = useState<Partial<Record<string, number>>>(
     {},
   );
@@ -585,8 +566,6 @@ export function NavDial({
 
   const progress = useSharedValue(0);
   const litIndex = useSharedValue(-1);
-  /** The gem the button flows into with no thumb on one (`DialFluid`). */
-  const fluidHome = useSharedValue(current);
   const held = useSharedValue(1);
   const tilt = useSharedValue(0);
   // The launch intro only: the half-page's own fade, which keeps it full size, and how bright a
@@ -596,15 +575,10 @@ export function NavDial({
   const introLaunch = useSharedValue(0);
   const [introNote, setIntroNote] = useState(false);
 
-  const changeMode = useCallback(
-    (next: Mode) => {
-      modeRef.current = next;
-      setMode(next);
-      if (next === 'sticky' && !reduceMotion)
-        held.value = withSpring(SMALL, SNAP_SPRING);
-    },
-    [held, reduceMotion],
-  );
+  const changeMode = useCallback((next: Mode) => {
+    modeRef.current = next;
+    setMode(next);
+  }, []);
 
   // A gem held long enough brings out its tab's ring; after that, each tab the thumb moves onto.
   const dwell = useSubGemDwell(SUB_GEM_HOLD_MS, (tab, first) => {
@@ -621,39 +595,17 @@ export function NavDial({
     setOuterTab(null);
   }, [dwell, ringTabUI]);
 
-  const currentRef = useRef(current);
-  currentRef.current = current;
   const showFan = useCallback(() => {
-    setChosen(null);
     progress.value = reduceMotion
       ? withTiming(1, FADE)
       : withSpring(1, OPEN_SPRING);
   }, [progress, reduceMotion]);
 
-  /** `to` is the tab chosen, which the button keeps hold of as the gems fold. */
-  const hideFan = useCallback(
-    (to?: number) => {
-      if (to !== undefined) fluidHome.value = to;
-      setChosen(to === undefined || to === currentRef.current ? null : to);
-      progress.value = withTiming(0, reduceMotion ? FADE : CLOSE);
-      held.value = reduceMotion ? 1 : withSpring(1, GROWS);
-      litIndex.value = -1;
-      setLit(-1);
-    },
-    [progress, held, litIndex, fluidHome, reduceMotion],
-  );
-
-  // The open tab's gem, each time the fan opens and after a jump from another screen. A choice
-  // moves it at once (`choose`), so it folds back in with the gem chosen.
-  const opened = mode !== 'closed';
-  useEffect(() => {
-    fluidHome.value = current;
-    setChosen(null);
-  }, [current, fluidHome]);
-  // Not on closing: the tab chosen may not be the open one yet, and the drop would jump back.
-  useEffect(() => {
-    if (opened) fluidHome.value = currentRef.current;
-  }, [opened, fluidHome]);
+  const hideFan = useCallback(() => {
+    progress.value = withTiming(0, reduceMotion ? FADE : CLOSE);
+    litIndex.value = -1;
+    setLit(-1);
+  }, [progress, litIndex, reduceMotion]);
 
   // The name fades in by itself and moves up slowly for a tab's own gems. When the ring is out from
   // the start it is simply there, and closing leaves it where it is while it fades.
@@ -719,7 +671,7 @@ export function NavDial({
     (index: number) => {
       stopIntro();
       haptics.choose();
-      hideFan(index);
+      hideFan();
       changeMode('closed');
       putRingAway();
       go(index);
@@ -736,7 +688,7 @@ export function NavDial({
       const base = tab >= 0 && outerRef.current.outerOf(tab).base;
       stopIntro();
       haptics.choose();
-      hideFan(gem ? tab : undefined);
+      hideFan();
       changeMode('closed');
       putRingAway();
       if (!gem) return;
@@ -965,7 +917,7 @@ export function NavDial({
         progress.value = withTiming(1, FADE);
       } else {
         progress.value = withSpring(1, OPEN_SPRING);
-        held.value = withSpring(SMALL, SNAP_SPRING);
+        held.value = withSpring(HELD_SCALE, SNAP_SPRING);
       }
       scheduleOnRN(onHoldStart);
     },
@@ -989,7 +941,7 @@ export function NavDial({
     },
     onDeactivate: () => {
       'worklet';
-      held.value = reduceMotion ? 1 : withSpring(1, GROWS);
+      held.value = withSpring(1, SNAP_SPRING);
       scheduleOnRN(onHoldEnd, litIndex.value, ringTabUI.value);
     },
   });
@@ -1154,7 +1106,6 @@ export function NavDial({
       [GLOW_REST, 1],
       Extrapolation.CLAMP,
     ),
-    transform: [{ scale: held.value }],
   }));
   const dialStyle = useAnimatedStyle(() => ({
     transform: [{ scale: held.value }, { rotate: `${tilt.value}deg` }],
@@ -1172,37 +1123,30 @@ export function NavDial({
   // The year gives way to a waiting session and to Bloom, and stays as it is under an open fan.
   const yearNow = year?.showing && !waitingBook && !bloom ? year.year : null;
   if (mode === 'closed') yearRef.current = yearNow;
-  /** The tab the button shows: the one under the thumb or just chosen, else the open one. */
-  const faceTab =
-    names[lit >= OUTER ? outerTab ?? -1 : lit >= 0 ? lit : chosen ?? -1] ??
-    currentName;
-  const yearShown = faceTab === currentName ? yearRef.current : null;
+  const yearShown = yearRef.current;
   if (sweep && sweptYear.current.id !== sweep.id)
     sweptYear.current = { id: sweep.id, year: yearShown };
 
   if (hidden) return null;
 
-  /** What the button shows on a tab. */
-  const faceOf = (tab: TabName) => {
-    if (waitingBook && mode === 'closed')
+  const FaceIcon = ICONS[currentName] ?? LogTabIcon;
+  /** What the button shows on a tab while a swipe changes it: what it would show at rest. */
+  const swipeFace = (tab: TabName) => {
+    // The year goes with the swipe: only the face it leaves can be the year.
+    if (tab === sweep?.from && sweptYear.current.year !== null)
+      return <YearDisc year={sweptYear.current.year} />;
+    if (waitingBook)
       return <PauseIcon color={colors.buckram} size={sizes.dialIcon} />;
     const Icon = ICONS[tab] ?? LogTabIcon;
     return (
       <Icon
         color={colors.buckram}
         size={sizes.dialIcon}
-        focused={tab === currentName}
-        play={tab === currentName ? plays[tab] ?? 0 : 0}
+        focused={false}
+        play={0}
       />
     );
   };
-  const swipeFace = (tab: TabName) =>
-    // The year goes with the swipe: only the face it leaves can be the year.
-    tab === sweep?.from && sweptYear.current.year !== null ? (
-      <YearDisc year={sweptYear.current.year} />
-    ) : (
-      faceOf(tab)
-    );
   // The closed dial wears what waits on the other tabs, and on this screen's gems once they have
   // tucked away. The dot is for what goes on now: a running timer, a meetup.
   const elsewhere = names.filter((_, i) => i !== current);
@@ -1340,21 +1284,6 @@ export function NavDial({
           <Glow id="dial-glow" color={colors.buckram} size={GLOW} inner={0.5} />
         </Animated.View>
       </View>
-      <DialFluid
-        home={fluidHome}
-        ringTab={ringTabUI}
-        angles={angles}
-        turns={turns}
-        radius={radius}
-        stagger={STAGGER}
-        litScale={LIT_SCALE}
-        progress={progress}
-        held={held}
-        litIndex={litIndex}
-        left={width / 2}
-        bottom={centreFromBottom}
-        reduceMotion={reduceMotion}
-      />
 
       <Animated.View
         pointerEvents="none"
@@ -1455,13 +1384,16 @@ export function NavDial({
           all={allKinds}
           progress={progress}
           still={reduceMotion || open}
-          size={held}
         />
         {bloom ? <BloomBurst key={bloom.id} /> : null}
         <GestureDetector gesture={gesture}>
-          {/* It keeps its size, so the thumb is measured the same however small the button is. */}
           <Animated.View
-            style={styles.touch}
+            style={[
+              styles.dial,
+              dialStyle,
+              // With a ring it is one solid circle, so no outline splits it.
+              closedKinds.length > 0 && !open && styles.ringed,
+            ]}
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={
@@ -1495,25 +1427,37 @@ export function NavDial({
             onAccessibilityAction={onAccessibilityAction}
             testID="nav-dial"
           >
-            <Animated.View style={[styles.dial, dialStyle]}>
-              <DialBloomFace signal={bloom}>
-                <DialTabFace
-                  tab={faceTab}
-                  still={reduceMotion || sweep !== null}
-                  face={faceOf}
-                />
-              </DialBloomFace>
-              <DialYearFace year={yearShown}>{faceOf(faceTab)}</DialYearFace>
-              {sweep && !bloom ? (
-                <DialSwipeFace key={sweep.id} sweep={sweep} face={swipeFace} />
-              ) : null}
-              {closedDot && !open ? (
-                <View
-                  style={[styles.dot, styles.dialDot]}
-                  testID="nav-dial-dot"
-                />
-              ) : null}
-            </Animated.View>
+            <DialBloomFace signal={bloom}>
+              <View>
+                {waitingBook && !open ? (
+                  <PauseIcon color={colors.buckram} size={sizes.dialIcon} />
+                ) : (
+                  <FaceIcon
+                    color={colors.buckram}
+                    size={sizes.dialIcon}
+                    focused
+                    play={plays[currentName] ?? 0}
+                  />
+                )}
+              </View>
+            </DialBloomFace>
+            <DialYearFace year={yearShown}>
+              <FaceIcon
+                color={colors.buckram}
+                size={sizes.dialIcon}
+                focused={false}
+                play={0}
+              />
+            </DialYearFace>
+            {sweep && !bloom ? (
+              <DialSwipeFace key={sweep.id} sweep={sweep} face={swipeFace} />
+            ) : null}
+            {closedDot && !open ? (
+              <View
+                style={[styles.dot, styles.dialDot]}
+                testID="nav-dial-dot"
+              />
+            ) : null}
           </Animated.View>
         </GestureDetector>
       </View>
@@ -1571,11 +1515,13 @@ function Option({
   /** Brings out this tab's gems on the outer ring: a long-press, or a screen reader's action. */
   onShowGems?: () => void;
 }) {
+  const colors = useColors();
   const styles = useStyles();
   const Icon = ICONS[name];
   const count = badge?.count ?? 0;
   const kinds = badge?.kinds ?? NO_KINDS;
   const size = count > 0 ? COUNTED_ICON : ICON;
+  const edge = kinds.length > 0 ? colors.leaf : colors.rule;
   const { x, y } = optionOffset(angle, radius);
   const on = useDerivedValue<number>(() =>
     withTiming(litIndex.value === index ? 1 : 0, LIT),
@@ -1607,6 +1553,15 @@ function Option({
       ],
     };
   });
+  const fill = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      on.value,
+      [0, 1],
+      [colors.leaf, colors.buckram],
+    ),
+    borderColor: interpolateColor(on.value, [0, 1], [edge, colors.buckram]),
+  }));
+  const litIcon = useAnimatedStyle(() => ({ opacity: on.value }));
   const glinting = useAnimatedStyle(() => ({
     opacity: glint ? glint.value : 0,
   }));
@@ -1616,6 +1571,7 @@ function Option({
       style={[styles.option, { left, bottom }, placed]}
       pointerEvents={interactive ? 'auto' : 'none'}
     >
+      <GemGlow on={on} />
       <GemRing kinds={kinds} />
       <Pressable
         onPress={onPress}
@@ -1638,21 +1594,23 @@ function Option({
         accessibilityElementsHidden={!interactive}
         style={StyleSheet.absoluteFill}
       >
-        <GemFace
-          at={index}
-          litIndex={litIndex}
-          count={count}
-          still={reduceMotion}
-          icon={(color, on) => (
-            <Icon color={color} size={size} focused={on} play={on ? play : 0} />
-          )}
-        />
-        {glint && (
+        <Animated.View style={[styles.chip, fill]}>
+          <View style={count > 0 && styles.counted}>
+            <Icon color={colors.faded} size={size} focused={false} play={0} />
+          </View>
           <Animated.View
-            pointerEvents="none"
-            style={[styles.chipRing, glinting]}
-          />
-        )}
+            style={[styles.chipIcon, count > 0 && styles.counted, litIcon]}
+          >
+            <Icon color={colors.onAccent} size={size} focused play={play} />
+          </Animated.View>
+          <GemCount count={count} on={on} />
+          {glint && (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.chipRing, glinting]}
+            />
+          )}
+        </Animated.View>
         {count === 0 && badge?.dot ? (
           <View style={[styles.dot, styles.optionDot]} />
         ) : null}
@@ -1745,7 +1703,8 @@ function PageOption({
         <View
           style={[
             styles.chip,
-            styles.chipPlain,
+            styles.pageChip,
+            (gem.kinds?.length ?? 0) > 0 && styles.ringed,
             rim ? [styles.pageRim, { borderColor: rim }] : null,
           ]}
         >
@@ -1789,10 +1748,12 @@ function OuterOption({
   interactive: boolean;
   onPress: () => void;
 }) {
+  const colors = useColors();
   const styles = useStyles();
   const count = gem.badge ?? 0;
   const kinds = gem.kinds ?? NO_KINDS;
   const size = count > 0 ? COUNTED_ICON : ICON;
+  const edge = kinds.length > 0 ? colors.leaf : colors.rule;
   const { x, y } = optionOffset(angle, radius);
   // Already open when it mounts: it pops in on its own.
   const born = useSharedValue(progress.value > 0.5 ? 0 : 1);
@@ -1834,6 +1795,15 @@ function OuterOption({
       ],
     };
   });
+  const fill = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      on.value,
+      [0, 1],
+      [colors.leaf, colors.buckram],
+    ),
+    borderColor: interpolateColor(on.value, [0, 1], [edge, colors.buckram]),
+  }));
+  const litIcon = useAnimatedStyle(() => ({ opacity: on.value }));
   const Icon = gem.Icon;
   return (
     <Animated.View
@@ -1854,67 +1824,19 @@ function OuterOption({
         testID="outer-gem"
         style={StyleSheet.absoluteFill}
       >
-        <GemFace
-          at={OUTER + index}
-          litIndex={litIndex}
-          count={count}
-          still={reduceMotion}
-          icon={color => <Icon color={color} size={size} />}
-        />
+        <Animated.View style={[styles.chip, fill]}>
+          <View style={count > 0 && styles.counted}>
+            <Icon color={colors.faded} size={size} />
+          </View>
+          <Animated.View
+            style={[styles.chipIcon, count > 0 && styles.counted, litIcon]}
+          >
+            <Icon color={colors.onAccent} size={size} />
+          </Animated.View>
+          <GemCount count={count} on={on} />
+        </Animated.View>
       </Pressable>
     </Animated.View>
-  );
-}
-
-/**
- * A gem's face. Lit, the main colour comes in from its rim and closes to the middle, as on the
- * button in an edge swipe (user, 2026-12-28); let go, it goes back out the way it came.
- */
-function GemFace({
-  at,
-  litIndex,
-  count,
-  still,
-  icon,
-}: {
-  /** `litIndex`'s value for this gem. */
-  at: number;
-  litIndex: SharedValue<number>;
-  count: number;
-  /** Reduce Motion: it is simply lit. */
-  still: boolean;
-  icon: (color: string, lit: boolean) => React.ReactNode;
-}) {
-  const colors = useColors();
-  const styles = useStyles();
-  /** How much of the plain face is left over the lit one. */
-  const plain = useDerivedValue<number>(() => {
-    const to = litIndex.value === at ? 0 : 1;
-    return still ? to : withTiming(to, to === 0 ? OLD_CLOSES : GOES_BACK);
-  });
-  // Not under a plain face, whose soft edge would let its colour through.
-  const under = useAnimatedStyle(() => ({ opacity: plain.value < 1 ? 1 : 0 }));
-  const face = (lit: boolean) => (
-    <View style={[styles.chip, lit ? styles.chipLit : styles.chipPlain]}>
-      <View style={count > 0 && styles.counted}>
-        {icon(lit ? colors.onAccent : colors.faded, lit)}
-      </View>
-      <GemCount count={count} lit={lit} />
-    </View>
-  );
-  return (
-    <>
-      <Animated.View
-        style={[StyleSheet.absoluteFill, under]}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        {face(true)}
-      </Animated.View>
-      <DiscWipe open={plain} size={OPTION} testID="gem-plain-face">
-        {face(false)}
-      </DiscWipe>
-    </>
   );
 }
 
@@ -2173,16 +2095,15 @@ const useStyles = makeStyles(colors => ({
     height: OPTION,
   },
   chip: {
-    width: OPTION,
-    height: OPTION,
+    flex: 1,
     borderRadius: OPTION / 2,
     borderWidth: StyleSheet.hairlineWidth * 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipPlain: { backgroundColor: colors.leaf, borderColor: colors.leaf },
-  chipLit: { backgroundColor: colors.buckram, borderColor: colors.buckram },
+  pageChip: { backgroundColor: colors.leaf, borderColor: colors.rule },
   pageRim: { borderWidth: 3 },
+  ringed: { borderColor: colors.leaf },
   pagePressed: { opacity: 0.6 },
   /** A new gem's gilt ring in the intro. */
   chipRing: {
@@ -2191,6 +2112,11 @@ const useStyles = makeStyles(colors => ({
     borderRadius: OPTION / 2 + 2,
     borderWidth: 2,
     borderColor: colors.gilt,
+  },
+  chipIcon: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   /** An icon with a number under it. */
   counted: { transform: [{ translateY: -COUNTED_LIFT }] },
@@ -2202,14 +2128,13 @@ const useStyles = makeStyles(colors => ({
     height: DIAL,
     alignItems: 'center',
   },
-  touch: { width: DIAL, height: DIAL },
   dial: {
     width: DIAL,
     height: DIAL,
     borderRadius: DIAL / 2,
     backgroundColor: colors.leaf,
     borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: colors.leaf,
+    borderColor: colors.rule,
   },
   dot: {
     position: 'absolute',

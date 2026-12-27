@@ -887,7 +887,7 @@ export const sizes = {
   /** The nav dial at the bottom of every tab. */
   dial: 64,
   /** The tab icon on the dial's face. */
-  dialIcon: 32,
+  dialIcon: 28,
   /** A tab on the dial's fan. */
   dialOption: 52,
   /** How far the fan's tabs sit from the dial's centre, on a phone wide enough. */

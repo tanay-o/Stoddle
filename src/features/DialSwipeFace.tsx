@@ -92,5 +92,9 @@ const useStyles = makeStyles(colors => ({
     justifyContent: 'center',
   },
   main: { backgroundColor: colors.buckram },
-  button: { backgroundColor: colors.leaf },
+  button: {
+    backgroundColor: colors.leaf,
+    borderWidth: EDGE,
+    borderColor: colors.rule,
+  },
 }));

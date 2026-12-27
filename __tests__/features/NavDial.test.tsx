@@ -744,13 +744,14 @@ describe('the arc and the glow', () => {
     expect(halves.map(half => half.props.stroke)).not.toContain(undefined);
   });
 
-  test('every outer gem has a glow, dark until it is lit; the tabs have the drop instead', async () => {
+  test('every tab and outer gem has a glow, dark until it is lit', async () => {
     const { view } = setup({ pageGems: [log] });
     await view;
     await act$('activate');
     await longPress('Circles');
     const glows = screen.getAllByTestId('nav-dial-gem-glow', hidden);
-    expect(glows).toHaveLength(1);
+    // Four tabs and one gem on the outer ring; the resting gems have none.
+    expect(glows).toHaveLength(5);
     for (const glow of glows) {
       expect(StyleSheet.flatten(glow.props.style).opacity).toBe(0);
     }
@@ -915,8 +916,7 @@ describe('a number follows the path down the dial', () => {
     await longPress('Shelf, 1 waiting');
     expect(button('Shelf')).toBeTruthy();
     expect(button('Notifications, 1 waiting')).toBeTruthy();
-    // The lit face under each gem's plain one says its number too, but only to the eye.
-    expect(screen.getAllByText('1')).toHaveLength(1);
+    expect(screen.getAllByText('1', hidden)).toHaveLength(1);
     // Another tab's gems come out: the number is Shelf's again.
     await longPress('Me');
     expect(button('Shelf, 1 waiting')).toBeTruthy();

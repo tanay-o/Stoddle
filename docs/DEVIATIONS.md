@@ -1136,18 +1136,15 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 ## Rings on the dial, and the button flows into the open tab (user's requests 2026-12-28)
 
 - **What waits shows in colour on the dial**, its gems and their own gems, with one rule for every notice (`kindOf`, `domain/friendsBar`). Meetups and Bloom have two new colours. The number moved from the gem's edge, where it covered the next one, to inside it.
-- **The bookmark is gone.** The open dial flows into a gem like liquid instead: the open tab's at first, then the one under the thumb.
+- **The bookmark is gone.** Nothing took its place in the end (below).
 - **Notifications are one size**, with a tick and a cross in place of Accept and Decline.
 - Add friend lists friend requests, and Join a circle its invitations, since their gems count them.
 - The demo has a meetup somebody else plans, for the meetup colour. It has no Bloom to show: the demo never earns any.
 
 ## The dial after the user tried it on a simulator (user's requests 2026-12-28)
 
-- **The ring lies inside one solid circle**, on the dial, its gems and at rest, with no gap and no outline. A friend's ring touches the picture. The first build had the ring outside the button.
-- **Moving to another tab parts the neck** and the next tab's half takes hold of the dial's midway, where the drop first slid along the arc.
-- **The dial shows the icon of the tab under the thumb**, with the edge swipe's colours, where it kept the open tab's.
+- **The dial works as before, with the strips added.** It flowing into a gem like liquid, and what was tried on top of that (a neck that parts, a button that shrinks and changes its icon, a colour closing in on the lit tab), were built, tried on the simulator and taken out: "do it like before, only add the notifications around". They are in the history of `feat/dial-rings`, up to 392e27f. The bookmark stays gone.
+- **The ring lies inside one solid circle**, on the dial, its gems and at rest, with no gap and no outline. A friend's ring touches the picture.
 - **The label for the mist stands above the gems** and goes up with the tabs. It is over the scrim, so it can be tapped while the dial is open.
-- The tabs stand 6 pt further out and the lit one grows less, so none touches the next. Tabs lost their glow: the drop shows which is lit.
+- The tabs stand 122 pt out and the lit one grows to 107%, so none touches the next.
 - The Circles page ends higher, so its small buttons don't cover "Built with Offline Protocol".
-- **A lit gem's colour closes in from its rim**, as the edge swipe's does on the button, where it faded.
-- **The button shrinks while the dial is held or open** and grows back out of the tab chosen. Its icon is 32 pt, from 28.

@@ -334,7 +334,7 @@ export function GoalsFlow({
           <Animated.View style={[styles.tick, tickStyle]}>
             <CheckIcon
               color={colors.onAccent}
-              size={sizes.dialIcon}
+              size={sizes.dialIcon + spacing.xs}
               strokeWidth={2.6}
             />
           </Animated.View>

@@ -67,7 +67,7 @@ function Preview() {
       <View style={styles.dial}>
         <MeTabIcon
           color={colors.buckram}
-          size={sizes.dialIcon - 4}
+          size={sizes.dialIcon}
           focused
           play={0}
         />

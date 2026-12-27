@@ -6,11 +6,12 @@
  * they belong to.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Extrapolation,
   ReduceMotion,
   interpolate,
+  interpolateColor,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -77,26 +78,29 @@ export function GemRing({ kinds }: { kinds: readonly WaitingKind[] }) {
   );
 }
 
-/** How many, under the icon. */
+/** How many, under the icon. It turns with the button's fill when the gem is lit. */
 export function GemCount({
   count,
-  lit = false,
+  on,
 }: {
   count: number;
-  /** On the main colour. */
-  lit?: boolean;
+  on?: SharedValue<number>;
 }) {
   const colors = useColors();
   const styles = useStyles();
+  const ink = useAnimatedStyle(() => ({
+    color: interpolateColor(
+      on ? on.value : 0,
+      [0, 1],
+      [colors.ink, colors.onAccent],
+    ),
+  }));
   if (count <= 0) return null;
   return (
     // The button is a fixed size, and its name says the number to a screen reader.
-    <Text
-      allowFontScaling={false}
-      style={[styles.count, { color: lit ? colors.onAccent : colors.ink }]}
-    >
+    <Animated.Text allowFontScaling={false} style={[styles.count, ink]}>
       {count > 99 ? '99+' : count}
-    </Text>
+    </Animated.Text>
   );
 }
 
@@ -111,7 +115,6 @@ export function DialRing({
   all,
   progress,
   still,
-  size,
 }: {
   kinds: WaitingKind[];
   /** Every kind waiting, wherever it shows: moving between tabs is no arrival. */
@@ -119,8 +122,6 @@ export function DialRing({
   progress: SharedValue<number>;
   /** Reduce Motion, or the dial is open: the ring is simply there. */
   still: boolean;
-  /** The button's own scale, which the ring keeps to. */
-  size: SharedValue<number>;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -176,7 +177,16 @@ export function DialRing({
       [1, 0],
       Extrapolation.CLAMP,
     ),
-    transform: [{ scale: size.value }],
+    transform: [
+      {
+        scale: interpolate(
+          progress.value,
+          [0, 0.45],
+          [1, 1.3],
+          Extrapolation.CLAMP,
+        ),
+      },
+    ],
   }));
   const rim = sizes.dial / 2;
   const coming = useAnimatedProps(() => {

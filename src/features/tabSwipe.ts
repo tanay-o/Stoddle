@@ -83,24 +83,24 @@ export const sweepOld = makeMutable(1);
 export const sweepMain = makeMutable(1);
 export const sweepIcon = makeMutable(1);
 
-export const OLD_CLOSES = {
+const OLD_CLOSES = {
   duration: 300,
   easing: ease.inOut,
   reduceMotion: ReduceMotion.Never,
 };
-export const MAIN_AFTER_MS = 130;
-export const MAIN_CLOSES = {
+const MAIN_AFTER_MS = 130;
+const MAIN_CLOSES = {
   duration: 360,
   easing: ease.inOut,
   reduceMotion: ReduceMotion.Never,
 };
 /** The new icon starts this large and settles. */
-export const ICON_FROM = 1.22;
+const ICON_FROM = 1.22;
 /** How many of the two that end last, the main colour and the icon, are done. */
 const sweepDone = makeMutable(0);
 
 /** The colours go back out to the rim when a swipe is called off. */
-export const GOES_BACK = {
+const GOES_BACK = {
   duration: duration.standard,
   easing: ease.out,
   reduceMotion: ReduceMotion.Never,
