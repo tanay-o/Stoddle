@@ -80,3 +80,13 @@ A particular copy of a book keeps a few things with it: doodles scanned from its
 ## Internet sync (a later version)
 
 - Read the SDK's `custody` skill first: a phone can hold circle-document updates for members who are away (off by default).
+
+## Active circles (user, 2026-12-28: parked)
+
+Being in a circle shouldn't mean syncing it all the time. Decided so far:
+
+- A circle syncs only while an admin has made it active, for a time the admin picks (proposed: a day, a week or a month). Demo circles are exempt.
+- An active circle doesn't start sync by itself: members still tap Start sync. Friends always sync while sync is on.
+- Chat in a circle that isn't active is read-only.
+- How it could work: an `activeUntil` time in the circle's own document, and `setInterest(circle, [CIRCLE_DOC])` while it isn't active, so that only that document goes across. Phones on older versions don't know the rule.
+- Until this is built, Start sync syncs every circle.
