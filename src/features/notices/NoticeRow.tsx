@@ -21,6 +21,7 @@ import type { IconProps } from '../../ui/icons';
 import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 import { PersonAvatar } from '../PersonAvatar';
 import { openNotice } from './openNotice';
+import { ensureNearby } from '../nearbyGate';
 
 const warn = (error: unknown) => console.warn('[notices]', error);
 
@@ -63,6 +64,7 @@ export function NoticeRow({ notice }: { notice: Notice }) {
   async function answer(which: 'accept' | 'decline') {
     haptics.choose();
     setBusy(which);
+    if (which === 'accept') ensureNearby({ queued: true }).catch(() => {});
     await (which === 'accept' ? acceptNotice : declineNotice)(notice).catch(
       warn,
     );

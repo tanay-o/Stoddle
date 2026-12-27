@@ -10,8 +10,8 @@
  * seconds once it stops (`mistScroll`), layer over layer, so it thickens wisp by wisp. With Reduce
  * Motion it holds still and only clears and gathers.
  *
- * On a nearby screen the ribbons tell how nearby sync is: red while Bluetooth is off or not
- * allowed, amber while sync has failed or is retrying, and a brief green once it is back. Red
+ * On a nearby screen the ribbons tell how nearby sync is: red while sync is off, or Bluetooth is
+ * off or not allowed, amber while sync has failed or is retrying, and a brief green once it is back. Red
  * never clears with scrolling; the others do. `capsule`, when given, sits above the dial and fades
  * with the mist: the screen says there why the mist has a colour.
  *

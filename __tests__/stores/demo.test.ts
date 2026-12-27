@@ -91,7 +91,7 @@ beforeEach(async () => {
   useLog.setState({ timer: null });
   useLogPage.setState({ open: null, minimized: false });
   useDemo.setState({ phase: 'unknown', progress: 0 });
-  await me.start();
+  await me.startSync();
 });
 
 const ART = {

@@ -26,6 +26,7 @@ import { FriendRequestSheet } from './FriendRequestSheet';
 import type { MeParams } from './MeNavigator';
 import { PersonAddIcon } from '../../ui/icons';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
+import { ensureNearby } from '../nearbyGate';
 
 type Props = NativeStackScreenProps<MeParams, 'Friends'>;
 
@@ -112,12 +113,13 @@ export function FriendsScreen({ navigation }: Props) {
                   <Button
                     title="Accept"
                     compact
-                    onPress={() =>
+                    onPress={() => {
+                      ensureNearby({ queued: true }).catch(() => {});
                       useFriends
                         .getState()
                         .accept(f.address, f.profileId)
-                        .catch(warn)
-                    }
+                        .catch(warn);
+                    }}
                   />
                   <Button
                     title="Decline"

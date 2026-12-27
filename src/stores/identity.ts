@@ -9,6 +9,7 @@ import type { PictureKind, ProfileLook } from '../domain/profile';
 import { cleanAbout, isPictureKind, parseLook } from '../domain/profile';
 import { emptyDraft, profileFromDraft } from '../domain/profiles';
 import type { OnboardingDraft } from '../domain/profiles';
+import type { SyncStatus } from '../domain/syncHealth';
 import { validateDisplayName } from '../domain/validate';
 import { toMeshError } from '../mesh/MeshError';
 import { useAppearance } from './appearance';
@@ -28,12 +29,8 @@ export const KV_PROFILE_COLOUR = 'profile_colour';
 export const KV_PROFILE_ABOUT = 'profile_about';
 
 export type IdentityPhase = 'loading' | 'onboarding' | 'ready' | 'failed';
-export type MeshStatus =
-  | 'idle'
-  | 'starting'
-  | 'running'
-  | 'bluetooth_denied'
-  | 'failed';
+/** The mesh itself, open from launch with its radios off. */
+export type MeshStatus = 'idle' | 'starting' | 'running' | 'failed';
 
 interface IdentityState {
   phase: IdentityPhase;
@@ -47,6 +44,8 @@ interface IdentityState {
   colour: ProfileLook['colour'];
   address: string | null;
   meshStatus: MeshStatus;
+  /** The radios (2026-12-28): off at every launch, and on only once the reader taps Start sync. */
+  sync: SyncStatus;
   error: string | null;
   /** Onboarding finished in this launch: the dial shows itself off only then. */
   onboardedThisLaunch: boolean;
@@ -68,8 +67,12 @@ interface IdentityState {
     picture?: PictureKind;
     look?: ProfileLook;
   }): Promise<void>;
+  /** Opens the mesh with its radios off. Asks for nothing and sends nothing. */
   startMesh(): Promise<boolean>;
-  retryMesh(): Promise<void>;
+  /** Start sync: turns the radios on. Resolves true when they are. Only for a reader who asked. */
+  startSync(): Promise<boolean>;
+  /** Stop sync: the mesh stays open, so circles and waiting messages are still there. */
+  stopSync(): Promise<void>;
   reset(): Promise<void>;
 }
 
@@ -84,9 +87,13 @@ const INITIAL = {
   colour: null as ProfileLook['colour'],
   address: null,
   meshStatus: 'idle' as MeshStatus,
+  sync: 'off' as SyncStatus,
   error: null,
   onboardedThisLaunch: false,
 };
+
+/** The start of sync under way, so a second tap joins it. */
+let startingSync: Promise<boolean> | null = null;
 
 export const useIdentity = create<IdentityState>()((set, get) => ({
   ...INITIAL,
@@ -139,14 +146,42 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
       set({ meshStatus: 'running', address });
       return true;
     } catch (error) {
-      const meshError = toMeshError(error);
-      set({
-        meshStatus:
-          meshError.code === 'BLUETOOTH_DENIED' ? 'bluetooth_denied' : 'failed',
-        error: meshError.message,
-      });
+      set({ meshStatus: 'failed', error: toMeshError(error).message });
       return false;
     }
+  },
+
+  startSync() {
+    startingSync ??= (async () => {
+      set({ sync: 'starting', error: null });
+      await meshReady();
+      if (get().meshStatus !== 'running' && !(await get().startMesh())) {
+        set({ sync: 'failed' });
+        return false;
+      }
+      try {
+        const address = await services().mesh.startSync();
+        set({ sync: 'on', address });
+        return true;
+      } catch (error) {
+        const { code, message } = toMeshError(error);
+        set({
+          sync: code === 'BLUETOOTH_DENIED' ? 'bluetooth_denied' : 'failed',
+          error: message,
+        });
+        return false;
+      }
+    })().finally(() => {
+      startingSync = null;
+    });
+    return startingSync;
+  },
+
+  async stopSync() {
+    // A start under way ends first, or it would turn the radios on again after this.
+    await startingSync;
+    set({ sync: 'off' });
+    await services().mesh.stopSync();
   },
 
   async completeOnboarding(input) {
@@ -160,9 +195,7 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     if (!validateDisplayName(draft.name)) return false;
     const name = draft.name.trim();
     set({ pendingName: name, pendingDraft: draft });
-    // Onboarding's last step may have started sync already; starting again would restart it.
-    // Sync that can't start (Bluetooth refused or off) never holds the reader back: the app
-    // works without it, and the sync check starts it once it can.
+    // Radios off: setup never starts sync. A mesh that can't open never holds the reader back.
     if (get().meshStatus !== 'running') await get().startMesh();
     const database = await services().db;
     const profiles = useProfiles.getState();
@@ -229,12 +262,6 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
         }),
       });
     set(next);
-  },
-
-  async retryMesh() {
-    const { pendingName, pendingDraft } = get();
-    if (pendingName === null) await get().startMesh();
-    else await get().completeOnboarding(pendingDraft ?? pendingName);
   },
 
   async reset() {

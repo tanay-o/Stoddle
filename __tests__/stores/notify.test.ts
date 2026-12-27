@@ -92,8 +92,8 @@ async function setUp(before?: () => Promise<void>) {
   attachDirect();
   attachChat();
   detach = attachNotify({ focusedRoute: () => route });
-  await me.start();
-  await peer.start();
+  await me.startSync();
+  await peer.startSync();
   circle = await me.createCircle('Club');
   await me.invite(circle, 'off1peer');
   await addCircle(db, circle, 'Club', 1);

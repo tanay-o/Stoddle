@@ -90,8 +90,8 @@ beforeEach(async () => {
   attachCircles();
   attachCircle();
   detach = attachEvents();
-  await me.start();
-  await peer.start();
+  await me.startSync();
+  await peer.startSync();
 
   const result = await useCircles.getState().createCircle({
     name: 'Sunday Readers',

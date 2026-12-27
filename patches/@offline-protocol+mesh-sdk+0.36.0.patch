@@ -14,6 +14,43 @@ index f7d45b5..715c772 100644
              .addAction(
                  android.R.drawable.ic_media_pause,
                  notification.resolvedStopActionLabel,
+diff --git a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/OfflineProtocolModule.kt b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/OfflineProtocolModule.kt
+index 80b7d1d..34a526e 100644
+--- a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/OfflineProtocolModule.kt
++++ b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/OfflineProtocolModule.kt
+@@ -1073,12 +1073,13 @@ class OfflineProtocolModule(reactContext: ReactApplicationContext) :
+             proto.start()
+             emitDiagnostic("info", "Protocol core started")
+ 
+-            // Start foreground service to protect the process from being killed
+-            startForegroundService()
++            // Stoddle: no radio and no keep-alive notification here. Both wait for
++            // enableTransport("ble"), when the reader taps Start sync.
++            val radiosAtStart = false
+             
+             //  Start BLE manager if available - BLE should work independently
+             // BLE peer discovery and messaging must work even when Internet/WiFi are disabled
+-            bleTransport?.let { manager ->
++            if (radiosAtStart) bleTransport?.let { manager ->
+                 try {
+                     android.util.Log.i(NAME, "Starting BLE manager (BLE should work independently of other transports)...")
+                     emitDiagnostic("info", "Starting BLE manager", mapOf(
+@@ -2267,6 +2268,7 @@ class OfflineProtocolModule(reactContext: ReactApplicationContext) :
+             ) {
+                 stickyEvents.discard(EVENT_INTERNET_SESSION_SUPERSEDED)
+             }
++            if (type.equals("ble", ignoreCase = true)) startForegroundService()
+             promise.resolve(null)
+         } catch (e: ProtocolException) {
+             promise.reject("ERROR_TRANSPORT_ENABLE", "Failed to enable transport: ${e.message}", e)
+@@ -2300,6 +2302,7 @@ class OfflineProtocolModule(reactContext: ReactApplicationContext) :
+ 
+     @ReactMethod
+     fun disableTransport(type: String, promise: Promise) {
++        if (type.equals("ble", ignoreCase = true)) stopForegroundService()
+         ProtocolEngineHostBridgeReactNative.disableTransport(this, type, promise)
+     }
+     
 diff --git a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/ble/BleTransportFacade.kt b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/ble/BleTransportFacade.kt
 index 964e1e1..0acd75a 100644
 --- a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/ble/BleTransportFacade.kt
@@ -40,3 +77,34 @@ index 5b6c207..9a191fc 100644
      /// Proactive scan refresh interval even when discoveries are occurring
      private let PROACTIVE_SCAN_REFRESH_INTERVAL: TimeInterval = 60.0
      private var lastProactiveScanRefresh: Date?
+diff --git a/node_modules/@offline-protocol/mesh-sdk/ios/OfflineProtocolModule.swift b/node_modules/@offline-protocol/mesh-sdk/ios/OfflineProtocolModule.swift
+index 4e553cc..cac6a1b 100644
+--- a/node_modules/@offline-protocol/mesh-sdk/ios/OfflineProtocolModule.swift
++++ b/node_modules/@offline-protocol/mesh-sdk/ios/OfflineProtocolModule.swift
+@@ -1102,7 +1102,10 @@ class OfflineProtocolModule: RCTEventEmitter {
+             
+             //  Start BLE manager if available - BLE should work independently
+             // BLE peer discovery and messaging must work even when Internet/WiFi are disabled
+-            if let manager = bleManager {
++            // Stoddle: no radio here. It waits for enableTransport("ble"), when the reader
++            // taps Start sync, and so does the phone's Bluetooth question.
++            let radiosAtStart = false
++            if radiosAtStart, let manager = bleManager {
+                 do {
+                     print("[OfflineProtocolModule] Starting BLE manager (BLE should work independently of other transports)...")
+                     emitDiagnostic(level: "info", message: "Starting BLE manager", context: [
+diff --git a/node_modules/@offline-protocol/mesh-sdk/src/index.ts b/node_modules/@offline-protocol/mesh-sdk/src/index.ts
+index c258a24..9620cf0 100644
+--- a/node_modules/@offline-protocol/mesh-sdk/src/index.ts
++++ b/node_modules/@offline-protocol/mesh-sdk/src/index.ts
+@@ -1837,7 +1837,9 @@ export class OfflineProtocol {
+     // `wifiDirect: { enabled: true }` alone used to leave the transport off
+     // for the whole session, with nothing logged to say so.
+     const wifiDirectConfig = this.config.transports?.wifiDirect;
+-    if (wifiDirectConfig?.enabled) {
++    // Stoddle: no radio here. It waits for enableTransport, when the reader taps Start sync.
++    const radiosAtStart: boolean = false;
++    if (radiosAtStart && wifiDirectConfig?.enabled) {
+       try {
+         await this.enableTransport("wifiDirect", wifiDirectConfig);
+         console.log("[OfflineProtocol] Wi-Fi Direct transport auto-enabled");

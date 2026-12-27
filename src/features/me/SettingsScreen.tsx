@@ -138,7 +138,7 @@ export function SettingsScreen({ navigation }: Props) {
   const consent = useLookupConsent();
   const problem = useSyncProblem();
   const attention =
-    problem && problem !== 'starting'
+    problem && problem !== 'starting' && problem !== 'sync_off'
       ? syncProblemText(problem, Platform.OS)
       : null;
 

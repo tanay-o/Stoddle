@@ -50,11 +50,13 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
   accept/decline from a notice, seen ids).
 - `arrivals.ts` (1.2): counts a friend's book, page or message arriving while the app is open, for its haptic.
 - Notifications: `notify.ts` (posts what arrives, keeps reminders and the badge), `notifyPermission.ts`
-  (asking, in context), `notificationPrefs.ts`, `listening.ts` (the background switch and
-  Android's wake).
+  (asking, in context), `notificationPrefs.ts`, `listening.ts` (the background switch, and
+  Stop in Android's notification).
 - Sync: `syncHealth.ts` (the sync check: reads Bluetooth access, the radio and the connection while
-  the app is in front, starts sync once allowed, retries a failed start, restarts a mesh that
-  stopped; `fix()`, `restart()`, `useSyncProblem`). It never acts on an idle mesh or in the background.
+  the app is in front, retries a failed start, restarts a mesh that stopped; `fix()`, `restart()`,
+  `useSyncProblem`). It never starts sync that is off, and does nothing in the background. Only
+  `useIdentity.startSync()`, for a reader who asked, turns the radios on; `meshStatus` is the mesh
+  itself, open from launch with them off.
 - `crashReport.ts` (1.1): `catchCrashes`, set in `index.js` in release builds, keeps one report as the app
   goes down and lets it crash as usual; `useCrashReport` holds it for `features/CrashAsk.tsx`.
 - Phone and app: `identity.ts` (name, picture, About, phase), `profiles.ts` (up to five profiles

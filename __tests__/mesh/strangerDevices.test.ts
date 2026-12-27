@@ -25,4 +25,12 @@ test.each([
   );
 });
 
+test.each([
+  ['Android', 'android/src/main/java/com/offlineprotocol/OfflineProtocolModule.kt', /val radiosAtStart = false/],
+  ['iPhone', 'ios/OfflineProtocolModule.swift', /let radiosAtStart = false/],
+  ['Wi-Fi Direct', 'src/index.ts', /const radiosAtStart: boolean = false/],
+])('opening the mesh leaves the radios off: %s', (_, file, gate) => {
+  expect(fs.readFileSync(`${sdk}/${file}`, 'utf8')).toMatch(gate);
+});
+
 export {};

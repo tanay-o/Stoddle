@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Setup's question pages (1.2), and bringing books. The order is in domain/setupFlow.test.ts. */
 import React from 'react';
-import { Alert } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import {
@@ -309,47 +308,25 @@ test('nothing is looked up before the internet page is answered', async () => {
 });
 
 test.each([true, false])('nearby is saved as it stands: %s', async on => {
-  const startMesh = jest.fn(async () => true);
-  useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
+  const startSync = jest.fn(async () => true);
+  useIdentity.setState({ startSync } as never);
   await render(<NearbyScreen navigation={navigation} route={route} />);
   const shows = screen.getByLabelText('Show my name to people nearby');
   if (!on) await act(() => fireEvent(shows, 'valueChange', false));
   await press('Next');
   expect(setVisible).toHaveBeenCalledWith(on);
-  expect(startMesh).toHaveBeenCalled();
+  // Sync waits for the reader to ask (2026-12-28).
+  expect(startSync).not.toHaveBeenCalled();
   expect(mockNavigate).toHaveBeenCalledWith('Share');
 });
 
 test('a phone that is set up is never switched on for nearby', async () => {
   useHello.setState({ visible: false });
   useOnboardingDraft.getState().start('keep');
-  useIdentity.setState({ meshStatus: 'running' } as never);
   await render(<NearbyScreen navigation={navigation} route={route} />);
   await press('Next');
   expect(setVisible).toHaveBeenCalledWith(false);
 });
-
-test.each([
-  ['bluetooth_denied', 'Stoddle has no Bluetooth yet'],
-  ['failed', "Stoddle can't look for phones yet"],
-] as const)(
-  "sync that can't start (%s) says so once, then goes on",
-  async (status, title) => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const startMesh = jest.fn(async () => {
-      useIdentity.setState({ meshStatus: status } as never);
-      return false;
-    });
-    useIdentity.setState({ startMesh, meshStatus: 'idle' } as never);
-    await render(<NearbyScreen navigation={navigation} route={route} />);
-    await press('Next');
-    expect(mockNavigate).not.toHaveBeenCalled();
-    expect(alert.mock.calls[0][0]).toBe(title);
-    await act(async () => alert.mock.calls[0][2]![0].onPress!());
-    expect(mockNavigate).toHaveBeenCalledWith('Share');
-    alert.mockRestore();
-  },
-);
 
 test('picks: how many, where they go, or not now', async () => {
   useOnboardingDraft.getState().patch({ genres: ['Fantasy', 'Horror'] });

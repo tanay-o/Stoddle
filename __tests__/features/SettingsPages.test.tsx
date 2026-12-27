@@ -359,7 +359,7 @@ describe('Permissions & Sync', () => {
       allow,
       restart,
     });
-    useIdentity.setState({ meshStatus: 'running' });
+    useIdentity.setState({ sync: 'on' });
   });
   afterEach(() => act(() => useSyncHealth.setState(realSync, true)));
 
@@ -372,7 +372,7 @@ describe('Permissions & Sync', () => {
     expect(screen.getByText('Wi-Fi')).toBeTruthy();
     expect(
       screen.getByText(
-        'All working. Phones with Stoddle find each other when they come near.',
+        'All working. Your friends need to start sync on their phones too.',
       ),
     ).toBeTruthy();
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -416,6 +416,20 @@ describe('Permissions & Sync', () => {
     await press('Restart sync');
     expect(restart).toHaveBeenCalled();
     expect(await screen.findByText('Sync is running again.')).toBeTruthy();
+  });
+
+  test('with sync off there is only Start sync; running, it can be stopped', async () => {
+    const startSync = jest.fn(async () => true);
+    const stopSync = jest.fn(async () => {});
+    useIdentity.setState({ sync: 'off', startSync, stopSync });
+    await show(PermissionsScreen);
+    expect(screen.queryByText('Restart sync')).toBeNull();
+    await press('Start sync');
+    expect(startSync).toHaveBeenCalledTimes(1);
+    await act(async () => useIdentity.setState({ sync: 'on' }));
+    expect(screen.queryByText('Start sync')).toBeNull();
+    await press('Stop sync');
+    expect(stopSync).toHaveBeenCalledTimes(1);
   });
 
   test('Internet lookups opens Privacy; the last row opens phone Settings', async () => {

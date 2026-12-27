@@ -24,7 +24,7 @@ Top-level files: `MainTabs.tsx` and `NavDial.tsx` (the nav dial in place of a ta
 the tab's first page is left out and there is no way back),
 `PersonAvatar.tsx`, `MyCover.tsx` (the cover of a book on your shelf, with its tabs and notes: use it wherever such a book is shown), `menuTop.tsx` (the picture and line at the top of every menu), `ShareCardView.tsx`, `Celebrations.tsx`, `useBloomSignal.ts` with `BloomBurst.tsx` and `DialBloomFace.tsx` (Bloom earned,
 shown on the dial), `SyncLine.tsx` (the sync line, `NearbyFix` and why nobody nearby can be seen), `nearbyGate.ts` (`ensureNearby` before anything that
-needs phones nearby: the one dialog for Bluetooth off, access off and sync down), `meshErrorText.ts`.
+needs phones nearby: the one dialog for sync not started, Bluetooth off, access off and sync down), `meshErrorText.ts`.
 
 ## Rules for screens
 
@@ -34,7 +34,7 @@ needs phones nearby: the one dialog for Bluetooth off, access off and sync down)
 - The dial floats over every screen: end scroll content with `useDialInset()`. Its mist
   clears while a page scrolls: `PageScroll` reports that itself; spread `useMistScroll()` on any
   other vertical scroll view. On the nearby screens (`nearbyScreens.ts`) the mist shows how nearby
-  sync is (`useMistTone`): red while Bluetooth is off or not allowed, which never clears, amber
+  sync is (`useMistTone`): red while sync is off, or Bluetooth is off or not allowed, which never clears, amber
   while sync fails, green for a moment once it is back, and `MistCapsule` above the dial says why and
   opens the fix. A new nearby screen goes in that list.
 - A screen's actions are its gems (0.12.0, the user's rule): `useDialPageGems(navigation, gems)`, at

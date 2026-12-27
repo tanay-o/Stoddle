@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The colour of the dial's mist (user's decision 2026-12-14): on a nearby screen, red while
- * Bluetooth stands in the way, amber while sync has failed or is retrying, and green for a moment
- * once it runs again after either. Everywhere else, and when all is well, the usual mist.
+ * sync is off (2026-12-28) or Bluetooth stands in the way, amber while sync has failed or is
+ * retrying, and green for a moment once it runs after either. Everywhere else, and when all is well, the usual mist.
  */
 import { useEffect, useRef, useState } from 'react';
 

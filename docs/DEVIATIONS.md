@@ -433,8 +433,8 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **The SDK's Android notification is worded by the app and patched for the tap.** Since SDK 0.35 the words are set in `src/mesh/OfflineMeshService.ts` (`androidNotification`). The patch (`patches/`, applied by `postinstall`) only makes a tap open the app. patch-package warns when the SDK version moves: check the patch at every upgrade.
 - **Its words (user's decision 2026-12-16):** "Stoddle · Keeping your circles in sync nearby", the button **Stop**, the channel **Nearby sync**. It no longer says "listening". The channel id is unchanged.
 - **Importance stays Low,** not Minimum: Android raises a foreground service's channel. It is silent and shows a small status bar icon.
-- **Stop** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before.
-- **The wake after a kill is opted into** (`com.offlineprotocol.MESH_WAKE_ENABLED`, `registerMeshWakeTask` in `index.js`). Every store attaches when `App.tsx` is imported, so a message is stored before `start()`, as the SDK requires. With no screen, Android's permissions are checked, not requested.
+- **Stop** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before. (Changed 2026-12-28: it is Stop sync, and sync stays off.)
+- (Removed 2026-12-28: sync never starts by itself.) **The wake after a kill is opted into** (`com.offlineprotocol.MESH_WAKE_ENABLED`, `registerMeshWakeTask` in `index.js`). Every store attaches when `App.tsx` is imported, so a message is stored before `start()`, as the SDK requires. With no screen, Android's permissions are checked, not requested.
 - **iOS gets no such wake.** React Native starts in `SceneDelegate`, which a background Bluetooth relaunch never runs. Alerts come while the app is open or suspended, not after iOS or the reader has closed it. No `BGAppRefreshTask`: it needs native code and can receive nothing unless a phone happens to be near.
 - **With the switch off,** the app stops the mesh on leaving the screen and starts it on returning, so circle sync pauses too.
 
@@ -1116,3 +1116,15 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **The patch** sets that limit to none (`patches/`, `__tests__/mesh/strangerDevices.test.ts`). Phones that announce the mesh service, or that this one knows already, are found as before.
 - **What it may cost:** an iPhone hides its announcement while the app is in the background, so an Android phone may not find it then. The iPhone's own background scan names the service and should still find the Android phone. A phone check.
 - **What it can't stop:** a device that chooses to connect to the phone while it announces itself.
+
+## Sync starts only when the reader taps Start sync (user's decision 2026-12-28)
+
+- **Off at every launch,** and never saved. It stays on until Stop sync or until the app is closed, also with another app in front or the phone locked. It used to start at launch, in setup, once access was allowed, at a meetup, and when Android woke the app; none of these start it now. Android's wake after a kill is gone.
+- **The mesh still opens at launch, with its radios off.** Without it there is no address (My code), circles can't be changed, and a message can't wait. `meshStatus` is that mesh; `sync` in `stores/identity.ts` is the radios.
+- **How:** the SDK's `start()` always turns its radios on, and leaving Bluetooth out of its config is no way round it: the core refuses a config with no transport, and one added later is dropped without an error. So the config names them and `patches/` holds them back until `enableTransport`. The same patch ties Android's "Listening nearby" notification to Bluetooth being on.
+- **What needs a phone nearby asks first:** "Start sync?", then goes on. Not now stops an invite, a scan or a check-in; a message, a loan and accepting someone wait on the phone and go once sync is on, and the question comes once per visit.
+- **Stop in Android's notification is Stop sync.** The SDK closes the whole mesh for it, so the app opens it again silently.
+- **Listen for messages in the background** stays: switched off, sync pauses on leaving and goes on again on coming back, if it was on.
+- **Setup no longer brings up the phone's Bluetooth question.** The first Start sync does.
+- **Both phones need it on.** A phone with sync off is silent, so the other can't tell it is there. Where nobody shows (Add a friend, New message, a loan on its way, Settings, and the question itself), the words say the other person has to start sync too.
+- **Sync that is off is plain to see** (user, 2026-12-28): on every nearby screen the two ribbons behind the dial are red, also while scrolling, and the capsule over the dial says "Sync is off. Tap to start". Settings → Permissions & sync has Start sync and Stop sync too.

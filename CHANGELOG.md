@@ -42,6 +42,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **A sign that a circle is catching up** (user's request): a small ring turns while your circle's news comes in from a phone nearby.
 
 ### Changed
+- **Sync starts when you say** (user's request): Stoddle looks for phones nearby only after you tap **Start sync**, until you stop it or close the app. If something needs a phone nearby, it asks first. Your friend has to start it too. Messages you write meanwhile wait and go once sync is on for both. While it is off, the two lines behind the dial are red on Circles, Messages and Events, and one tap on the label there starts it.
 - **One page to edit a book** (user's request): its covers, details, your copy and its photos, the page you're on, your rating, its lists and Remove are all on Edit book. The pop-up is shorter: log, finish, move or edit.
 - **Your covers keep clear of the book** (user's request): on a book's page its other covers and the plus are small, at the edges of the screen. Swipe, and one grows into the middle.
 - **Adding a friend is quicker** (user's request): pick who, then see on one page what they will see and for how long. You can take a request back, and a request you get opens to their card.

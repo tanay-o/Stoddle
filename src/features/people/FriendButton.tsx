@@ -13,6 +13,7 @@ import { Button } from '../../ui/Button';
 import { HoldToConfirm } from '../../ui/HoldToConfirm';
 import { makeStyles, spacing } from '../../ui/theme';
 import { useConfirm } from '../../ui/useConfirm';
+import { ensureNearby } from '../nearbyGate';
 
 interface Props {
   address: string;
@@ -55,12 +56,13 @@ export function FriendButton({ address, name, onOpenAddFriend }: Props) {
     return (
       <Button
         title="Accept friend"
-        onPress={() =>
+        onPress={() => {
+          ensureNearby({ queued: true }).catch(() => {});
           useFriends
             .getState()
             .accept(address, friend?.profileId || activeProfileId || '')
-            .catch(warn)
-        }
+            .catch(warn);
+        }}
       />
     );
   }

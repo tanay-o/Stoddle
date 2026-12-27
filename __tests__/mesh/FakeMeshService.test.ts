@@ -10,7 +10,7 @@ async function circleOf(...names: string[]) {
   const devices: FakeMeshService[] = [];
   for (const name of names) {
     const device = network.createDevice(name);
-    await device.start();
+    await device.startSync();
     devices.push(device);
   }
   const admin = devices[0]!;
@@ -39,7 +39,7 @@ describe('lifecycle', () => {
   it('reports mesh_stopped', async () => {
     const device = new FakeMeshNetwork().createDevice('off1a');
     const stopped = record(device, 'mesh_stopped');
-    await device.start();
+    await device.startSync();
     await device.stop();
     expect(stopped).toHaveLength(1);
   });
@@ -48,7 +48,7 @@ describe('lifecycle', () => {
     const device = new FakeMeshNetwork().createDevice('off1a');
     const seen: MeshEvent[] = [];
     device.on('identity_ready', (e) => seen.push(e))();
-    await device.start();
+    await device.startSync();
     expect(seen).toEqual([]);
   });
 
@@ -57,8 +57,8 @@ describe('lifecycle', () => {
     const a = network.createDevice('off1a');
     const seen = record(a, 'neighbor_seen');
     const lost = record(a, 'neighbor_lost');
-    await a.start();
-    await network.createDevice('off1b').start();
+    await a.startSync();
+    await network.createDevice('off1b').startSync();
     expect(seen.map((e) => e.address)).toEqual(['off1b']);
     network.partition(['off1a'], ['off1b']);
     expect(lost.map((e) => e.address)).toEqual(['off1b']);
@@ -78,8 +78,8 @@ describe('circles and roles', () => {
     const network = new FakeMeshNetwork();
     const a = network.createDevice('off1a');
     const b = network.createDevice('off1b');
-    await a.start();
-    await b.start();
+    await a.startSync();
+    await b.startSync();
     const added = record(b, 'member_added');
     const circle = await a.createCircle('Circle');
     await a.invite(circle, 'off1b');
@@ -95,7 +95,7 @@ describe('circles and roles', () => {
   it('refuses the 51st member with CIRCLE_FULL', async () => {
     const names = Array.from({ length: 50 }, (_, i) => `off1m${i}`);
     const { network, admin, circle } = await circleOf(...names);
-    await network.createDevice('off1extra').start();
+    await network.createDevice('off1extra').startSync();
     await expect(admin.invite(circle, 'off1extra')).rejects.toMatchObject({ code: 'CIRCLE_FULL' });
   });
 
@@ -139,8 +139,8 @@ describe('connection requests', () => {
     const network = new FakeMeshNetwork();
     const a = network.createDevice('off1a');
     const b = network.createDevice('off1b');
-    await a.start();
-    await b.start();
+    await a.startSync();
+    await b.startSync();
     const requests = record(b, 'connection_request');
     const accepted = record(a, 'connection_accepted');
     await a.connectTo('off1b', 'Asha', 'Circle');
@@ -153,8 +153,8 @@ describe('connection requests', () => {
     const network = new FakeMeshNetwork();
     const a = network.createDevice('off1a');
     const b = network.createDevice('off1b');
-    await a.start();
-    await b.start();
+    await a.startSync();
+    await b.startSync();
     const accepted = record(a, 'connection_accepted');
     await a.connectTo('off1b', 'Asha', 'Circle');
     await b.declineConnection('off1a');
@@ -199,8 +199,8 @@ describe('direct messages', () => {
     const network = new FakeMeshNetwork(() => 1000);
     const a = network.createDevice('off1a');
     const b = network.createDevice('off1b');
-    await a.start();
-    await b.start();
+    await a.startSync();
+    await b.startSync();
     return { network, a, b };
   }
 
@@ -327,7 +327,7 @@ describe('replicated documents', () => {
     await admin.mapSet(circle, 'room', 'meta', 'book', text('{}'));
     admin.flush(circle, 'room');
     const late = network.createDevice('off1late');
-    await late.start();
+    await late.startSync();
     await admin.invite(circle, 'off1late');
     expect(await late.mapGet(circle, 'room', 'meta', 'book')).toEqual(text('{}'));
   });
@@ -338,7 +338,7 @@ describe('replicated documents', () => {
     await other.stop();
     await admin.mapSet(circle, 'd', 'c', 'k', text('v'));
     admin.flush(circle, 'd');
-    await other.start();
+    await other.startSync();
     expect(await other.mapGet(circle, 'd', 'c', 'k')).toEqual(text('v'));
   });
 });
@@ -348,8 +348,8 @@ describe('files (lending)', () => {
     const network = new FakeMeshNetwork(() => 1000);
     const a = network.createDevice('off1a');
     const b = network.createDevice('off1b');
-    await a.start();
-    await b.start();
+    await a.startSync();
+    await b.startSync();
     return { network, a, b };
   }
 
@@ -405,13 +405,13 @@ describe('health controls', () => {
     device.failNextStart('BLUETOOTH_DENIED');
     await expect(device.start()).rejects.toMatchObject({ code: 'BLUETOOTH_DENIED' });
     await expect(device.isRunning()).resolves.toBe(false);
-    await device.start();
+    await device.startSync();
     await expect(device.isRunning()).resolves.toBe(true);
   });
 
   test('stall stops the mesh without a mesh_stopped', async () => {
     const device = new FakeMeshNetwork(() => 1000).createDevice('a');
-    await device.start();
+    await device.startSync();
     const stopped = record(device, 'mesh_stopped');
     device.stall();
     await expect(device.isRunning()).resolves.toBe(false);

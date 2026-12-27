@@ -46,6 +46,7 @@ import { BookShelf } from '../log/BookShelf';
 import { useDialInset } from '../../ui/dialInset';
 import { useBookMenu } from '../../stores/bookMenu';
 import { shelfBookOf } from '../holdBook';
+import { ensureNearby } from '../nearbyGate';
 
 type Props = NativeStackScreenProps<CirclesParams, 'CirclesList'>;
 
@@ -360,7 +361,10 @@ export function HomeScreen({ navigation }: Props) {
                 request.name,
                 'would like you in',
                 request.circleName,
-                () => acceptRequest(request),
+                () => {
+                  ensureNearby({ queued: true }).catch(() => {});
+                  return acceptRequest(request);
+                },
                 () => declineRequest(request),
               ),
             )}

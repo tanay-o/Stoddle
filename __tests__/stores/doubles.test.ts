@@ -70,7 +70,7 @@ beforeEach(async () => {
   useLogPage.setState({ open: null, minimized: false });
   useDoubles.setState({ kept: null });
   useIdentity.setState({ name: 'Ada' });
-  await me.start();
+  await me.startSync();
 });
 
 test('merging keeps every session, the page and the Bloom, also after a relaunch', async () => {

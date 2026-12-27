@@ -90,7 +90,7 @@ If a package version conflicts with the installed React Native, pick the newest 
 **Android:**
 
 - `minSdkVersion` 24 or higher, Kotlin 1.8+.
-- Request at runtime, **before** `start()`: `BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT` (Android 12+); `NEARBY_WIFI_DEVICES` (Android 13+); `ACCESS_FINE_LOCATION` (Android 12 and lower); `CAMERA`; `POST_NOTIFICATIONS` (Android 13+, for the keep-alive notification and F9's; iOS asks as F9 says).
+- Request at runtime, **before** the radios go on (`startSync()`, 2026-12-28): `BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT` (Android 12+); `NEARBY_WIFI_DEVICES` (Android 13+); `ACCESS_FINE_LOCATION` (Android 12 and lower); `CAMERA`; `POST_NOTIFICATIONS` (Android 13+, for the keep-alive notification and F9's; iOS asks as F9 says).
 - Confirm manifest details in the [Android integration guide](https://github.com/Offline-Protocol/offline-protocol-sdk/blob/main/docs/android-integration.md).
 
 **Build config (`src/config.ts`, plain constants):**
@@ -192,7 +192,7 @@ export interface MeshService {
 
 Startup order in `OfflineMeshService.start()`, which must not change:
 
-1. `requestMeshPermissions()` from `permissions.ts`. If Bluetooth is denied, show a screen explaining the app cannot sync without it, with a button to open Settings.
+1. Nothing is asked for and no radio goes on (user's decision 2026-12-28). `startSync()` calls `requestMeshPermissions()` and then turns the radios on, only once the reader taps Start sync. `stopSync()` turns them off.
 2. `new OfflineProtocol({ appId: APP_ID, profile: 'default', transports: { ble: { enabled: true }, wifiDirect: { enabled: Platform.OS === 'android', autoAccept: true }, internet: { enabled: false }, nostr: { enabled: false } }, dors: { preferOnline: false } })`. Encryption stays at SDK defaults (on, fail-closed).
 3. Register **every** SDK listener synchronously, before any `await`. Inbound messages are acknowledged before the event fires, so a late listener loses data.
 4. `new DataStore()` and `setInterest(room, ['*'])` for each room in the SQLite `rooms` table (interest is not persisted and must be set before `start()`).
@@ -365,7 +365,7 @@ Each feature lists what to build and the acceptance criteria that define done; t
 
 Setup (redone in 1.2; `src/domain/setupFlow.ts` has the order for each kind of reader): Welcome (**Get started** or **Bring my books**), then one question a page: Name and `@handle`, Look, Theme, Genres, How you read (format and pace), Languages, Interests, Internet, What others see (which asks for Bluetooth), Who sees what, the first book, the Stoddle picks, and a waiting page that opens onto Shelf.
 
-- [ ] First launch walks those pages. Name and two genres are needed; the rest can be passed. Theme, read style, languages and interests are not asked: they are in Settings and Edit profile. The mesh starts on What others see. The profile, then the picks are saved on the last page, and closing the app after the profile is saved loses nothing.
+- [ ] First launch walks those pages. Name and two genres are needed; the rest can be passed. Theme, read style, languages and interests are not asked: they are in Settings and Edit profile. Setup never starts sync. The profile, then the picks are saved on the last page, and closing the app after the profile is saved loses nothing.
 - [ ] Bring my books takes a Goodreads, StoryGraph or other file, a Stoddle export, or a pasted list. An export brings the profile, so Name, Look and Genres are skipped. No cover is looked up before the Internet page is answered.
 - [ ] Look is three steps under one icon: text or emoji (a tap or a swipe); then up to three letters typed on the picture, or an emoji from the row or the keyboard; then a colour, by dragging the round handle round the eight or tapping one. Going back loses nothing.
 - [ ] The first book is scanned by its barcode, shown in 3D and put on Reading now; then its front, spine and back can be photographed. A book already on Shelf is used, never doubled, and a finished one stays finished. With no camera, internet or match its title, author and pages are typed. **No book here** passes.
@@ -703,7 +703,8 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 - **`setInterest` is not persisted.** Set it on every launch, before `start()`, and see Rooms added while running.
 - **1 MiB per document**, with `data_doc_size_warning` at 768 KiB. Handle `data_doc_unsyncable`; it means replicas will silently diverge.
 - **Group attachment fetch is capped at 1 MiB** and must name a member with `fetchAttachmentFrom` (`fetchAttachment` is refused for group spaces). Answer every `data_attachment_requested` with provide or decline. Since 2026-12-05 circle covers are attachments: a phone provides the covers it holds and declines the rest.
-- **Permissions before `start()` on Android**, or Wi-Fi Direct stays off for the whole session.
+- **Permissions before the radios go on, on Android** (`startSync()`), or Wi-Fi Direct stays off.
+- **A transport left out of the config can't be added later:** the SDK's core drops it without an error, and refuses a config with none. Every transport the app may use is in the config, and `patches/` keeps it silent until `startSync()`.
 - **Report battery**, or relay decisions run in an unknown-battery mode.
 - **Membership changes are not enforced on receive** by default; surface `group_unauthorized_membership_change` to admins.
 - **`sendMessage` content is capped at 256 KiB**; chat envelopes are tiny, so this only matters if someone pastes a novel.

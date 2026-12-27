@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * What others see (1.2): the reader's card, and whether it shows nearby. A new phone's name does unless
- * they switch it off here; a phone that is set up keeps what it had. Next brings up the phone's own
- * Bluetooth question.
+ * they switch it off here; a phone that is set up keeps what it had. Setup never starts sync, so the
+ * phone's own Bluetooth question waits for the first Start sync (2026-12-28).
  */
 import React, { useRef, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { profileFromDraft } from '../../domain/profiles';
 import { shareCard } from '../../domain/shareCard';
 import { useHello } from '../../stores/hello';
-import { useIdentity } from '../../stores/identity';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { useProfiles } from '../../stores/profiles';
 import { SwitchRow } from '../../ui/FormRows';
@@ -28,8 +27,6 @@ export function NearbyScreen({ navigation }: Props) {
   const colors = useColors();
   const styles = useStyles();
   const goOn = useSetupNext('nearby');
-  const startMesh = useIdentity(state => state.startMesh);
-  const status = useIdentity(state => state.meshStatus);
   const { draft, way } = useOnboardingDraft();
   const restored = useProfiles(state => state.active());
   const profile =
@@ -48,32 +45,15 @@ export function NearbyScreen({ navigation }: Props) {
     saving.current = true;
     setBusy(true);
     try {
-      // Before the phone starts to look, so the first ones it meets hear it.
       await useHello
         .getState()
         .setVisible(visible)
         .catch(error => console.warn('[setup]', error));
-      if (status === 'running' || (await startMesh())) {
-        goOn();
-        return;
-      }
+      goOn();
     } finally {
       saving.current = false;
       setBusy(false);
     }
-    // Sync isn't needed for the library: say so once, then go on. The sync line, the dialog on a
-    // nearby action and Settings → Permissions & Sync lead back to it.
-    const denied = useIdentity.getState().meshStatus === 'bluetooth_denied';
-    Alert.alert(
-      denied
-        ? 'Stoddle has no Bluetooth yet'
-        : "Stoddle can't look for phones yet",
-      denied
-        ? "Your shelf works without it. When you'd like to read with others, allow Bluetooth in Settings → Permissions & sync."
-        : "Your shelf works without it. Stoddle keeps trying, and Settings → Permissions & sync shows how it's going.",
-      [{ text: 'OK', onPress: goOn }],
-      { cancelable: false },
-    );
   }
 
   return (
@@ -100,8 +80,8 @@ export function NearbyScreen({ navigation }: Props) {
         />
       </View>
       <Text style={styles.next}>
-        Next, your phone asks about Bluetooth. That is how it finds friends
-        nearby.
+        Stoddle looks for friends nearby only once you start sync. That is when
+        your phone asks about Bluetooth.
       </Text>
     </SetupPage>
   );

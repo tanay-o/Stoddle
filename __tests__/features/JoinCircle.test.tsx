@@ -59,6 +59,7 @@ async function showJoin() {
 }
 
 beforeEach(() => {
+  useIdentity.setState({ sync: 'on' });
   useCircles.setState({ circles: [], pendingJoin: null });
 });
 

@@ -72,6 +72,7 @@ async function makePhone(network: FakeMeshNetwork, address: string) {
   await own.identity.useIdentity
     .getState()
     .completeOnboarding({ ...own.drafts.emptyDraft(address), genres: [] });
+  await own.identity.useIdentity.getState().startSync();
   await own.library.useLibrary.getState().refresh();
   own.loans.attachLoans();
   mesh.on('direct_received', ({ sender, body, ts }) => {

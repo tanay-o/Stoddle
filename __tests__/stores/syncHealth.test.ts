@@ -68,7 +68,8 @@ beforeEach(async () => {
   });
   await identity().bootstrap();
   await identity().completeOnboarding(emptyDraft('Ana'));
-  start = jest.spyOn(mesh, 'start');
+  await identity().startSync();
+  start = jest.spyOn(mesh, 'startSync');
   detach = attachSyncHealth();
   await settle();
 });
@@ -80,7 +81,7 @@ afterEach(() => {
 });
 
 test('running with Bluetooth on and allowed has no problem', () => {
-  expect(identity().meshStatus).toBe('running');
+  expect(identity().sync).toBe('on');
   expect(useSyncHealth.getState()).toMatchObject({
     access: 'allowed',
     bluetoothOn: true,
@@ -109,7 +110,7 @@ test('Bluetooth switched off or on is found within two seconds (Android says not
 });
 
 test('access allowed in Settings starts sync on return, without a tap', async () => {
-  useIdentity.setState({ meshStatus: 'bluetooth_denied' });
+  useIdentity.setState({ sync: 'bluetooth_denied' });
   check.mockResolvedValue({ ...allowed, bluetooth: 'blocked' });
   await move('active');
   expect(currentSyncProblem()).toBe('access_blocked');
@@ -119,29 +120,29 @@ test('access allowed in Settings starts sync on return, without a tap', async ()
   await move('background');
   await move('active');
   expect(start).toHaveBeenCalledTimes(1);
-  expect(identity().meshStatus).toBe('running');
+  expect(identity().sync).toBe('on');
 });
 
 test('a failed start is tried again, waiting longer each time, until it runs', async () => {
-  mesh.failNextStart();
-  await identity().startMesh();
-  expect(identity().meshStatus).toBe('failed');
+  mesh.failNextSync();
+  await identity().startSync();
+  expect(identity().sync).toBe('failed');
   start.mockClear();
 
-  mesh.failNextStart();
+  mesh.failNextSync();
   await jest.advanceTimersByTimeAsync(1_999);
   expect(start).not.toHaveBeenCalled();
   await jest.advanceTimersByTimeAsync(1);
   await settle();
   expect(start).toHaveBeenCalledTimes(1);
-  expect(identity().meshStatus).toBe('failed');
+  expect(identity().sync).toBe('failed');
 
   await jest.advanceTimersByTimeAsync(4_999);
   expect(start).toHaveBeenCalledTimes(1);
   await jest.advanceTimersByTimeAsync(1);
   await settle();
   expect(start).toHaveBeenCalledTimes(2);
-  expect(identity().meshStatus).toBe('running');
+  expect(identity().sync).toBe('on');
   expect(useSyncHealth.getState().attempt).toBe(0);
 });
 
@@ -150,13 +151,13 @@ test('a mesh that stopped by itself is noticed and started again', async () => {
   await jest.advanceTimersByTimeAsync(CHECK_MS);
   await settle();
   expect(start).toHaveBeenCalledTimes(1);
-  expect(identity().meshStatus).toBe('running');
+  expect(identity().sync).toBe('on');
   await expect(mesh.isRunning()).resolves.toBe(true);
 });
 
 test('a mesh that keeps stopping is started again less and less often', async () => {
   for (let i = 0; i < 60; i++) {
-    if (identity().meshStatus === 'running') mesh.stall();
+    if (identity().sync === 'on') mesh.stall();
     await jest.advanceTimersByTimeAsync(CHECK_MS);
     await settle();
   }
@@ -165,12 +166,46 @@ test('a mesh that keeps stopping is started again less and less often', async ()
   expect(start.mock.calls.length).toBeGreaterThan(5);
 });
 
-test('a mesh the reader paused (idle) is left alone', async () => {
-  await mesh.stop();
-  useIdentity.setState({ meshStatus: 'idle' });
-  await jest.advanceTimersByTimeAsync(CHECK_MS * 3);
-  expect(start).not.toHaveBeenCalled();
-  expect(currentSyncProblem()).toBeNull();
+describe('with sync off', () => {
+  beforeEach(async () => {
+    await identity().stopSync();
+    start.mockClear();
+  });
+
+  test('nothing ever starts it, and that is no fault', async () => {
+    mesh.setBluetooth(false);
+    await move('background');
+    await move('active');
+    await jest.advanceTimersByTimeAsync(CHECK_MS * 3);
+    expect(start).not.toHaveBeenCalled();
+    expect(currentSyncProblem()).toBe('sync_off');
+  });
+
+  test('a mesh that stopped by itself opens again with its radios off', async () => {
+    mesh.stall();
+    await jest.advanceTimersByTimeAsync(CHECK_MS);
+    await settle();
+    await expect(mesh.isRunning()).resolves.toBe(true);
+    expect(mesh.radio).toBe(false);
+    expect(start).not.toHaveBeenCalled();
+    expect(identity()).toMatchObject({ sync: 'off', meshStatus: 'running' });
+  });
+
+  test('a mesh that will not open is tried less and less often', async () => {
+    const open = jest
+      .spyOn(mesh, 'start')
+      .mockRejectedValue(new Error('storage'));
+    await identity().startMesh();
+    open.mockClear();
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(open.mock.calls.length).toBeGreaterThan(2);
+    expect(open.mock.calls.length).toBeLessThan(6);
+  });
+
+  test('its fix starts it', async () => {
+    await useSyncHealth.getState().fix();
+    expect(identity().sync).toBe('on');
+  });
 });
 
 test('nothing is checked or restarted in the background', async () => {
@@ -194,29 +229,29 @@ describe('fix', () => {
   });
 
   test('access that can still be asked shows the prompt, then starts sync', async () => {
-    useIdentity.setState({ meshStatus: 'bluetooth_denied' });
+    useIdentity.setState({ sync: 'bluetooth_denied' });
     useSyncHealth.setState({ access: 'askable' });
     check.mockResolvedValue(allowed);
     await useSyncHealth.getState().fix();
     expect(request).toHaveBeenCalledWith('bluetooth');
-    expect(identity().meshStatus).toBe('running');
+    expect(identity().sync).toBe('on');
   });
 
   test('blocked access opens the phone Settings', async () => {
     const open = jest
       .spyOn(Linking, 'openSettings')
       .mockResolvedValue(undefined);
-    useIdentity.setState({ meshStatus: 'bluetooth_denied' });
+    useIdentity.setState({ sync: 'bluetooth_denied' });
     useSyncHealth.setState({ access: 'blocked' });
     await useSyncHealth.getState().fix();
     expect(open).toHaveBeenCalled();
   });
 
   test('sync not running tries again', async () => {
-    useIdentity.setState({ meshStatus: 'failed' });
+    useIdentity.setState({ sync: 'failed' });
     await useSyncHealth.getState().fix();
     expect(start).toHaveBeenCalled();
-    expect(identity().meshStatus).toBe('running');
+    expect(identity().sync).toBe('on');
   });
 });
 
@@ -225,5 +260,5 @@ test('restart stops and starts sync, without the check taking it for a crash', a
   await expect(useSyncHealth.getState().restart()).resolves.toBe(true);
   expect(stop).toHaveBeenCalledTimes(1);
   expect(start).toHaveBeenCalledTimes(1);
-  expect(identity().meshStatus).toBe('running');
+  expect(identity().sync).toBe('on');
 });

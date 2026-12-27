@@ -59,7 +59,7 @@ beforeEach(async () => {
   useCircle.setState({ circleId: null, books: [], bookId: null, book: null });
   library().forget();
   useIdentity.setState({ name: 'Ada' });
-  await me.start();
+  await me.startSync();
 });
 
 test('a circle made from a shelf book links it: one book, on Reading now', async () => {

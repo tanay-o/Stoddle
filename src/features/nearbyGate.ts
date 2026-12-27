@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The one dialog for anything that needs phones nearby. Before such an action, `ensureNearby`
- * checks sync; if Bluetooth is off, not allowed, or sync isn't running, the phone's own alert says
- * so and offers the fix (Turn On, Continue, Open Settings, Try Again). The sync line opens the
+ * checks sync; if it hasn't been started, Bluetooth is off or not allowed, or sync isn't running, the
+ * phone's own alert says so and offers the fix (Start sync, Turn On, Continue, Open Settings, Try Again). The sync line opens the
  * same dialog with `showSyncProblem`. The words live in `domain/syncHealth.ts`.
  */
 import { Alert, AppState, Platform } from 'react-native';
@@ -78,12 +78,17 @@ export async function ensureNearby({
 }: { queued?: boolean } = {}): Promise<boolean> {
   forgetOnLeave();
   await meshReady();
-  const problem = currentSyncProblem();
-  if (!problem || problem === 'starting') return true;
-  if (queued && shown.has(problem)) return true;
-  if (queued) shown.add(problem);
-  const fixed = await showSyncProblem(problem);
-  return queued || fixed;
+  let problem = currentSyncProblem();
+  while (problem && problem !== 'starting') {
+    if (queued && shown.has(problem)) return true;
+    if (queued) shown.add(problem);
+    if (await showSyncProblem(problem)) return true;
+    // Starting sync can uncover the next thing in its way, such as Bluetooth being off.
+    const after = currentSyncProblem();
+    if (after === problem) return queued;
+    problem = after;
+  }
+  return true;
 }
 
 /** Tests only. */

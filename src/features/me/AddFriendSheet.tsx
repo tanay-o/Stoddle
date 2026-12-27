@@ -196,7 +196,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
           <View style={styles.body}>
             <Text style={styles.note}>
               {nearbyProblem ??
-                "Nobody nearby yet. When you're together, scan their code, or wait for their phone to show here."}
+                "Nobody nearby yet. Ask your friend to start sync too. Then their phone shows here, or scan their code."}
             </Text>
             <NearbyFix />
           </View>

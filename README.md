@@ -45,7 +45,7 @@ There's no sign-up. The first time you open Stoddle, it makes a key that lives o
 
 Stoddle uses the [Offline Protocol mesh SDK](https://github.com/Offline-Protocol/offline-protocol-sdk). Phones look for each other over Bluetooth, over the Wi-Fi network they share, and over Wi-Fi Direct on Android. Each circle's messages are encrypted end to end for its members.
 
-Circles sync when phones are near each other with the app open. If you write in a circle's chat at home, your friends get it the next time you're together. A message to someone who isn't around waits on your phone, marked "Goes when they're nearby".
+Circles sync when phones are near each other and you've tapped Start sync. It never starts by itself. If you write in a circle's chat at home, your friends get it the next time you're together. A message to someone who isn't around waits on your phone, marked "Goes when they're nearby".
 
 </details>
 

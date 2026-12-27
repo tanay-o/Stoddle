@@ -217,7 +217,7 @@ test('with internet lookups off there are no covers, so no picks: it says so', a
 });
 
 test("a row on top says what stands in sync's way, only while something does", async () => {
-  useIdentity.setState({ meshStatus: 'running' });
+  useIdentity.setState({ sync: 'on' });
   await renderSettings();
   expect(screen.queryByText('Bluetooth is off')).toBeNull();
   await act(async () =>
