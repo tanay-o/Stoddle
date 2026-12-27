@@ -49,6 +49,7 @@ import {
 } from '../../ui/theme';
 import { WaitingRing } from '../../ui/WaitingRing';
 import { answerLoan } from '../loans/answerLoan';
+import { OfferSheet, comesWith } from '../loans/OfferSheet';
 import { MyCover } from '../MyCover';
 import { FriendRequestSheet } from '../me/FriendRequestSheet';
 import { PersonAvatar } from '../PersonAvatar';
@@ -92,6 +93,7 @@ export function WaitingScreen({ navigation, route }: Props) {
   const name =
     knownName(person) || theirs?.name || firstName || shortAddress(address);
   const [asked, setAsked] = useState(false);
+  const [offer, setOffer] = useState<string | null>(null);
   const openChat = () => navigation.navigate('Direct', { address });
   const big = useWindowDimensions().fontScale >= STACK_FROM;
   const message = (
@@ -129,7 +131,13 @@ export function WaitingScreen({ navigation, route }: Props) {
           <Text style={styles.near}>{near ? 'Nearby' : 'Not nearby'}</Text>
         </Pressable>
         {loans.map(loan => (
-          <LoanRow key={loan.id} loan={loan} />
+          <LoanRow
+            key={loan.id}
+            loan={loan}
+            onOpen={
+              loan.state === 'offered' ? () => setOffer(loan.id) : undefined
+            }
+          />
         ))}
         {requests.map(notice => (
           <RequestRow
@@ -167,6 +175,12 @@ export function WaitingScreen({ navigation, route }: Props) {
         )}
         {big ? message : null}
       </PageScroll>
+      <OfferSheet
+        loan={
+          allLoans.find(l => l.id === offer && l.state === 'offered') ?? null
+        }
+        onClose={() => setOffer(null)}
+      />
       <FriendRequestSheet
         address={asked ? address : null}
         name={name}
@@ -181,7 +195,14 @@ export function WaitingScreen({ navigation, route }: Props) {
   );
 }
 
-function LoanRow({ loan }: { loan: Loan }) {
+function LoanRow({
+  loan,
+  onOpen,
+}: {
+  loan: Loan;
+  /** An offer opens to what comes with it. */
+  onOpen?: () => void;
+}) {
   const book = useLibrary(s => s.books.find(b => b.id === loan.bookId));
   const cover = useLibrary(s => s.covers[loan.bookId]);
   const files = useLoanFiles(s => s.files[loan.id]);
@@ -213,6 +234,7 @@ function LoanRow({ loan }: { loan: Loan }) {
       line={[
         back ? 'Is giving this back to you' : 'Would like to lend you this',
         due,
+        back ? null : comesWith(loan),
         late
           ? `${late.there} of ${late.all} pages are here. Keep both phones close.`
           : null,
@@ -222,6 +244,7 @@ function LoanRow({ loan }: { loan: Loan }) {
       yes={back ? 'I have it back' : 'Accept'}
       no={back ? 'Not yet' : 'Decline'}
       onAnswer={yes => answerLoan(loan, yes)}
+      onOpen={onOpen}
     />
   );
 }

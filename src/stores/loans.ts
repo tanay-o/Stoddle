@@ -56,15 +56,20 @@ import { useIdentity } from './identity';
 import {
   SEND_NOTHING,
   answerPages,
+  comingFor,
   attachLoanFiles,
   haveOf,
   heardFrom,
   heardHave,
+  heardMoving,
   keepCover,
   loanOfFile,
+  noteAgreed,
+  noteMoving,
   packLeft,
   packLoan,
   sendNext,
+  transferNow,
   unpackLoan,
   useLoanFiles,
 } from './loanFiles';
@@ -158,9 +163,14 @@ async function send(
   priority: SendPriority = 'high',
 ): Promise<void> {
   if (!signal || !loan.peer.address || loan.restored) return;
+  const coming = comingFor(loan.id);
   await services().mesh.sendDirect(
     loan.peer.address,
-    encodeLoanSignal({ ...signal, have: haveOf(loan.id) }),
+    encodeLoanSignal({
+      ...signal,
+      have: haveOf(loan.id),
+      ...(coming ? { coming } : {}),
+    }),
     undefined,
     priority,
   );
@@ -530,6 +540,18 @@ export function useShelfBooks(): LibraryBook[] {
   return useMemo(() => notLentOut(loans, books), [loans, books]);
 }
 
+const sameComing = (a: Loan['coming'], b: Loan['coming']) =>
+  a?.files === b?.files && a?.bytes === b?.bytes && a?.all === b?.all;
+
+/** Tells the other phone how far this one's files are, for its bar. */
+async function tellMoving(id: string): Promise<void> {
+  const loan = await getLoan(await db(), id);
+  const now = loan && transferNow(loan);
+  if (!loan?.peerFiles || now?.way !== 'out') return;
+  noteMoving(loan);
+  await send(loan, { rc: 'loan', id, t: 'moving', bytes: now.moved });
+}
+
 /** A loan signal from `from`, already past the block check. */
 export async function handleLoanSignal(
   from: string,
@@ -548,7 +570,20 @@ export async function handleLoanSignal(
       await save(known);
     }
     // Read before the signal itself, which is dropped when it is a repeat.
-    await heardHave(known, s.have);
+    if (await heardHave(known, s.have)) {
+      noteAgreed(known);
+      // The last of it is there: their phone hears that this one knows.
+      await tellMoving(known.id).catch(warn);
+    }
+  }
+  if (known && s.coming && !sameComing(known.coming, s.coming)) {
+    known = { ...known, coming: s.coming };
+    await save(known);
+    noteAgreed(known);
+  }
+  if (s.t === 'moving') {
+    if (known) heardMoving(known, s.bytes);
+    return;
   }
   const next = await takeSignal(known, from, s, at);
   if (next && next.role === 'borrower' && !isOpen(next)) await unpackLoan(next);
@@ -597,6 +632,7 @@ async function takeSignal(
       peer: peerOf(from, card),
       profileId: f.profileId,
       ...(s.have ? { peerFiles: true } : {}),
+      ...(s.coming ? { coming: s.coming } : {}),
     };
     await save(offered);
     noteArrival();
@@ -735,11 +771,18 @@ export function attachLoans(): void {
         coverProgress: { ...state.coverProgress, [loan.id]: percentage },
       }));
   });
-  attachLoanFiles(mesh, async loan => {
-    // Says which files are here now, so the other phone goes on to the next.
-    const said = snapshotFor(loan, fromCard(loan.profileId));
-    await send(loan, said, 'low');
-  });
+  attachLoanFiles(
+    mesh,
+    async loan => {
+      // Says which files are here now, so the other phone goes on to the next.
+      const said = snapshotFor(loan, fromCard(loan.profileId));
+      noteAgreed(loan);
+      await send(loan, said, 'low');
+    },
+    id => {
+      tellMoving(id).catch(warn);
+    },
+  );
   mesh.on('file_receive_failed', ({ sender, fileName }) => {
     loanOfFile(sender, fileName)
       .then(found =>

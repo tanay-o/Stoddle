@@ -504,7 +504,7 @@ The order to build it in, each on its own branch, one on top of the other
 3. [x] Add a friend: people nearby, Scan their code and Show my code; then what they will see and for how long, on one page; waiting; friends. Requests and renewing look the same.
 4. [x] A book's page: the other covers and the plus stand whole and small at the screen's edges, level with the book. A sideways swipe brings a cover in from the edge: it grows and takes the middle.
 5. [x] Edit book holds everything: cover, details, your copy, your reading, lists, look up again, Remove. The pop-up keeps Log reading, Mark as finished, Move to and Edit book. Your copy's Edit opens the same page.
-6. [ ] Lending: sizes and a time before sending, and in the offer; a waiting screen (stay near, a progress bar, each part), out of reach, and an end on both phones once both know; a small ring while it goes on elsewhere, also when circles catch up. Give back uses the same screens. Offer and Accept are the two confirmations.
+6. [x] Lending: sizes and a time before sending, and in the offer; a waiting screen (stay near, a progress bar, each part), out of reach, and an end on both phones once both know; a small ring while it goes on elsewhere, also when circles catch up. Give back uses the same screens. Offer and Accept are the two confirmations.
 
 - [x] **Setup: bring back the pages it had before.** (Built 27 December on `feat/phone-redesigns`.) The user misses languages and the other pages; "the previous onboarding was better, where you used to select languages etc."
   - Left out by 1.2's setup: theme, how you read (format, pace, languages), interests ("Beyond books?"), and Who sees what. The old pages are in `src/features/onboarding/` at tag `v1.1.0-beta.2`; the answers still exist in Edit profile and Settings.
@@ -520,7 +520,7 @@ The order to build it in, each on its own branch, one on top of the other
 - [x] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.
   - My code also offers scanning a friend's code.
 - [x] **Add a friend, and pop-ups like it, are redesigned** (`AddFriendSheet.tsx`). The gem opens a pop-up for scanning their code now.
-- [ ] **An indicator whenever two phones exchange data,** showing how much is left, perhaps a ring. Also while lending (the note said "landing"), if something is still being sent.
+- [x] **An indicator whenever two phones exchange data,** (built 2026-12-27 on `feat/phone-redesigns`, phone check pending) showing how much is left, perhaps a ring. Also while lending (the note said "landing"), if something is still being sent.
   - **What the SDK offers** (0.35.1, read 2026-12-27): `file_progress` gives chunks sent, their total and a percentage, but only for a file, and it counts chunks *sent*. Nothing in its types reports progress to the receiving phone, nor for messages and circle documents.
   - So the sender can show a true ring for the whole loan; `loanFiles.ts` already adds it up, but only the loan's card shows it. The receiver can be told by our own signal how many files are coming, and fill its ring a file at a time. For messages and circle data: a sign that something is moving, without an amount.
   - **It could also be much faster:** `requestFastLink` moves two phones onto Wi-Fi between them. The SDK says 1 MiB takes minutes over Bluetooth and seconds over that. One of the two must be an Android phone. On an iPhone it asks first, takes the phone off its Wi-Fi meanwhile, ends when the app is left, and needs Apple's Hotspot Configuration entitlement. Stoddle has that part of the SDK on for Android only (`docs/DEVIATIONS.md`), so the iPhone side would be new. To be tried on both phones.
@@ -536,7 +536,7 @@ The order to build it in, each on its own branch, one on top of the other
   - A hello is also dropped, without a word, when the two clocks differ by more than a minute, or when it is over an hour old.
   - The Android phone's log had Bluetooth links being made that afternoon, but says nothing about hellos. The Debug screen should show each one sent, taken or dropped, and why.
   - Open: which phone, which screen, and what showed in place of the name?
-- [ ] **Lending says how much is sent, its size, and how it goes.** (The note said "a Blend book", taken to mean a lent book.) Goes with the indicator above; pictures and a yes first.
+- [x] **Lending says how much is sent, its size, and how it goes.** (Built 2026-12-27 on `feat/phone-redesigns`, phone check pending.) (The note said "a Blend book", taken to mean a lent book.) Goes with the indicator above; pictures and a yes first.
   - Before lending: what goes (cover, spine, back, pages, quotes, words) and the total size, which changes as things are ticked. The phone holds all of it, so the size is known before anything is sent.
   - How: phone to phone over Bluetooth, or over Wi-Fi between the two if the faster link is built. The SDK's `transport_switched` event says when the way changes; whether it is exact for one file is to be tried on the phones.
   - While it goes: sent so far out of the total. The same on Give back.

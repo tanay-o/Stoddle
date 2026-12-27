@@ -42,6 +42,7 @@ import { migration040 } from './migrations/040_loan_pages_back';
 import { migration041 } from './migrations/041_drafts';
 import { migration042 } from './migrations/042_joined_copies';
 import { migration043 } from './migrations/043_stoddle_picks';
+import { migration044 } from './migrations/044_loan_sizes';
 
 export type SqlValue = string | number | null;
 export type Row = Record<string, unknown>;
@@ -95,6 +96,7 @@ const MIGRATIONS: string[][] = [
   migration041,
   migration042,
   migration043,
+  migration044,
 ];
 
 /** Brings the database up to date, or only up to version `upTo` (tests of a later migration). */

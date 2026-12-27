@@ -456,6 +456,7 @@ export function toAppExport(
         peerFiles: undefined,
         pageHidden: undefined,
         pagesBack: undefined,
+        coming: undefined,
       })),
       bloom: library.bloom.map(row =>
         PRIVATE_BLOOM.test(row.key)

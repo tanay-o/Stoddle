@@ -74,7 +74,7 @@ test('an empty list says how to add a book', async () => {
   await renderList('l1');
   expect(
     screen.getByText(
-      "Nothing on this list yet. Add a book from the book's Edit menu.",
+      "Nothing on this list yet. Add a book under Lists, on its Edit book page.",
     ),
   ).toBeTruthy();
 });

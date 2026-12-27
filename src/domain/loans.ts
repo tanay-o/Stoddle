@@ -9,6 +9,8 @@ import { inQuotes } from './quotes';
 import type { CardFields } from './friends';
 import { isBookStatus } from './library';
 import type { BookStatus, LibraryBook } from './library';
+import { readComing, readMoved } from './loanTransfer';
+import type { Coming } from './loanTransfer';
 import { localDate, localTime } from './week';
 
 /** The most pages that go with one loan, each way. */
@@ -111,6 +113,8 @@ export interface Loan {
   pageHidden?: boolean;
   /** How many pages the borrower sends back with the book (1.2). */
   pagesBack?: number;
+  /** What the other phone said it is sending for this loan (1.2). */
+  coming?: Coming;
   /** Restored from an export: history only, never syncs. */
   restored: boolean;
   createdAt: number;
@@ -122,6 +126,8 @@ type Base = {
   id: string;
   /** The files of this loan this phone has saved (1.2). */
   have?: string[];
+  /** What this phone is sending for it (1.2). */
+  coming?: Coming;
 };
 export type LoanSignal =
   | (Base & {
@@ -149,7 +155,12 @@ export type LoanSignal =
       /** How many pages come with it (1.2). */
       pages?: number;
     })
-  | (Base & { t: 'returned' });
+  | (Base & { t: 'returned' })
+  /**
+   * How far this phone's files are (1.2), for the other's bar. Only to a phone that knows files: an
+   * older one would take it for a message.
+   */
+  | (Base & { t: 'moving'; bytes: number });
 
 export function encodeLoanSignal(s: LoanSignal): string {
   return JSON.stringify(s);
@@ -275,7 +286,13 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
   const { id, t } = parsed;
   if (!isText(id, 64) || id === '') return null;
   const have = names(parsed.have);
-  const base = { rc: 'loan' as const, id, ...(have ? { have } : {}) };
+  const coming = readComing(parsed.coming);
+  const base = {
+    rc: 'loan' as const,
+    id,
+    ...(have ? { have } : {}),
+    ...(coming ? { coming } : {}),
+  };
   switch (t) {
     case 'offer': {
       const e = edition(parsed.edition);
@@ -289,6 +306,10 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
     case 'withdraw':
     case 'returned':
       return { ...base, t };
+    case 'moving': {
+      const bytes = readMoved(parsed.bytes);
+      return bytes === null ? null : { ...base, t, bytes };
+    }
     case 'progress': {
       const p = progress(parsed.progress);
       return p ? { ...base, t, progress: p } : null;

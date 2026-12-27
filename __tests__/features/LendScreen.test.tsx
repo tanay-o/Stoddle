@@ -9,11 +9,29 @@ import { LendScreen } from '../../src/features/loans/LendScreen';
 import { useLibrary } from '../../src/stores/library';
 import { useBookPages } from '../../src/stores/bookPages';
 import { useFriends } from '../../src/stores/friends';
+import type { LoanWeight } from '../../src/stores/loanFiles';
+import { dayAndMonth } from '../../src/features/loans/transferWords';
+import { useTransferPage } from '../../src/stores/transferPage';
 import { useLoans } from '../../src/stores/loans';
 import { useQuotes } from '../../src/stores/quotes';
 
 jest.mock('../../src/features/nearbyGate', () => ({
   ensureNearby: async () => true,
+}));
+const mockWeigh = jest.fn(
+  async (_: string, pick: { pages: string[] }): Promise<LoanWeight> => ({
+    sides: [],
+    copy: 0,
+    pages: pick.pages.length,
+    quotes: 0,
+    words: 0,
+    earlier: 0,
+    all: 0,
+  }),
+);
+jest.mock('../../src/stores/loanFiles', () => ({
+  ...jest.requireActual('../../src/stores/loanFiles'),
+  weighLoan: (id: string, pick: { pages: string[] }) => mockWeigh(id, pick),
 }));
 jest.mock('../../src/ui/pageTypefaces', () => ({
   loadPageTypefaces: async () => {},
@@ -102,14 +120,14 @@ test('opens on the list of owned books, never the camera', async () => {
 test('picking a ready book goes to the send form', async () => {
   await open();
   await fireEvent.press(screen.getByText('Middlemarch'));
-  expect(screen.getByText(/Due back/i)).toBeTruthy();
+  expect(screen.getByText('Back by')).toBeTruthy();
   expect(screen.queryByText('SCANNER')).toBeNull();
 });
 
 test('a lent book does nothing when pressed', async () => {
   await open();
   await fireEvent.press(screen.getByText('Dune'));
-  expect(screen.queryByText(/Due back/i)).toBeNull();
+  expect(screen.queryByText('Back by')).toBeNull();
 });
 
 test('a book needing a scan opens the scanner', async () => {
@@ -133,7 +151,7 @@ test('search filters the list', async () => {
 
 test('the Lend gem on a ready book skips the list', async () => {
   await open({ bookId: 'b1' } as any);
-  expect(screen.getByText(/Due back/i)).toBeTruthy();
+  expect(screen.getByText('Back by')).toBeTruthy();
 });
 
 const pageOf = (id: string, page: number, over = {}) => ({
@@ -212,14 +230,50 @@ describe('Send with the book', () => {
     expect(screen.queryByText('Quotes to send')).toBeNull();
   });
 
-  test('it says where the book will be', async () => {
+  test('it says where the book will be, how large it all is, and to stay near', async () => {
+    mockWeigh.mockImplementation(async (_, pick) => ({
+      sides: ['front', 'spine', 'back'],
+      copy: 196_000,
+      pages: pick.pages.length * 88_000,
+      quotes: 0,
+      words: 0,
+      earlier: 0,
+      all: 196_000 + pick.pages.length * 88_000,
+    }));
     await openForm();
-    expect(screen.getByText('It moves to Lent until it is back.')).toBeTruthy();
+    expect(screen.getByText('Cover, spine and back')).toBeTruthy();
+    expect(screen.getByText('196 KB in all')).toBeTruthy();
+    expect(screen.getByText('about 4 minutes')).toBeTruthy();
+    expect(screen.getByText(/once Ana says yes\. Stay near/)).toBeTruthy();
+    expect(screen.getByText(/moves to Lent until it is back/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Pages you added'));
+    });
+    await press('checkbox', /^Page 58/);
+    expect(screen.getByText('284 KB in all')).toBeTruthy();
+    await press('button', 'Offer it to Ana');
+    expect(useTransferPage.getState().loanId).toBe('L9');
+  });
+
+  test('Back by opens its choices, and says the day chosen', async () => {
+    await openForm();
+    expect(screen.getByText('No date')).toBeTruthy();
+    expect(screen.queryByText('3 months')).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByText('Back by'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByText('3 months'));
+    });
+    await press('button', 'Offer it to Ana');
+    const { returnBy } = (lend.mock.calls as any[])[0][0];
+    expect(returnBy).toBeGreaterThan(Date.now() + 80 * 86_400_000);
+    expect(screen.getByText(dayAndMonth(returnBy))).toBeTruthy();
   });
 
   test('nothing goes unless it is ticked', async () => {
     await openForm();
-    await press('button', 'Lend to Ana');
+    await press('button', 'Offer it to Ana');
     expect(sent()).toEqual({
       pages: [],
       quotes: [],
@@ -240,7 +294,7 @@ describe('Send with the book', () => {
       fireEvent.press(screen.getByText('Quotes'));
     });
     await press('checkbox', /Keep it/);
-    await press('button', 'Lend to Ana');
+    await press('button', 'Offer it to Ana');
     expect(sent()).toMatchObject({
       pages: ['mine'],
       quotes: [{ text: 'Keep it', page: 3 }],

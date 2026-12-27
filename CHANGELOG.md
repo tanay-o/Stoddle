@@ -38,6 +38,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 - **Feel what happens** (user's request): setup ticks from step to step, a 3D book knocks as it lands, and so does a book you move to another shelf. A light double tap says a friend's book, page or message has arrived. Choices are felt more firmly. The Haptics switch turns it all off.
 
+- **See a lent book go across** (user's request): lending says how large it all is and about how long it takes, before you offer it and before your friend says yes. Then both phones show how far it is, ask you to stay near, and say when both know it has arrived. Leave the page and a small ring carries on. Pages going back show the same.
+- **A sign that a circle is catching up** (user's request): a small ring turns while your circle's news comes in from a phone nearby.
+
 ### Changed
 - **One page to edit a book** (user's request): its covers, details, your copy and its photos, the page you're on, your rating, its lists and Remove are all on Edit book. The pop-up is shorter: log, finish, move or edit.
 - **Your covers keep clear of the book** (user's request): on a book's page its other covers and the plus are small, at the edges of the screen. Swipe, and one grows into the middle.

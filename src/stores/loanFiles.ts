@@ -22,6 +22,9 @@ import {
 } from '../data/loanFiles';
 import type { LoanFileNote } from '../data/loanFiles';
 import { getLoan, loansWithPeer } from '../data/loans';
+import { SIDE_NAMES } from '../domain/bookCopy';
+import { comingOf, speedOf, transferOf } from '../domain/loanTransfer';
+import type { Coming, Transfer } from '../domain/loanTransfer';
 import { placeName } from '../domain/pagePlace';
 import type { OwnPage } from '../domain/bookPages';
 import {
@@ -37,6 +40,7 @@ import {
   readLentPage,
   sendsFiles,
   takesFile,
+  sizeOf,
   toBytes,
   waitingPages,
 } from '../domain/loanFiles';
@@ -88,6 +92,12 @@ interface LoanFilesState {
   files: Record<string, LoanFileNote[]>;
   /** The file going across now, by loan. */
   going: Record<string, { name: string; percentage: number }>;
+  /** How far the other phone said its files are, by loan, in bytes. */
+  heard: Record<string, number>;
+  /** When each loan's files first moved while the app was open, and how far they were then. */
+  began: Record<string, { at: number; moved: number }>;
+  /** When both phones knew all of it had arrived, by loan. */
+  agreedAt: Record<string, number>;
   load(): Promise<void>;
   reset(): void;
 }
@@ -95,6 +105,9 @@ interface LoanFilesState {
 const EMPTY = {
   files: {} as LoanFilesState['files'],
   going: {} as LoanFilesState['going'],
+  heard: {} as LoanFilesState['heard'],
+  began: {} as LoanFilesState['began'],
+  agreedAt: {} as LoanFilesState['agreedAt'],
 };
 
 export const useLoanFiles = create<LoanFilesState>()(set => ({
@@ -141,6 +154,51 @@ export async function packLoan(
   loans: readonly Loan[],
 ): Promise<void> {
   const db = await services().db;
+  for (const file of await filesFor(loan, pick, loans)) await putFile(db, file);
+  await loadAll();
+}
+
+/** How large what would go with a book is, in bytes, before it is lent. */
+export interface LoanWeight {
+  /** The copy's sides, in order; empty for a book with no picture here. */
+  sides: ('front' | 'spine' | 'back')[];
+  copy: number;
+  pages: number;
+  quotes: number;
+  words: number;
+  earlier: number;
+  all: number;
+}
+
+export async function weighLoan(
+  bookId: string,
+  pick: LendPick,
+  loans: readonly Loan[],
+): Promise<LoanWeight> {
+  const files = await filesFor({ id: '-', bookId }, pick, loans);
+  const sum = (some: readonly LoanFile[]) =>
+    some.reduce((total, f) => total + f.size, 0);
+  const isSide = (f: LoanFile) =>
+    f.kind === 'front' || f.kind === 'spine' || f.kind === 'back';
+  const lines = (list: readonly unknown[]) =>
+    list.length > 0 ? sizeOf(JSON.stringify(list)) : 0;
+  return {
+    sides: files.filter(isSide).map(f => f.kind as 'front'),
+    copy: sum(files.filter(isSide)),
+    pages: sum(files.filter(f => f.kind === 'page' && f.label !== EARLIER)),
+    quotes: lines(pick.quotes),
+    words: lines(pick.words),
+    earlier: sum(files.filter(f => f.label === EARLIER)),
+    all: sum(files),
+  };
+}
+
+async function filesFor(
+  loan: Pick<Loan, 'id' | 'bookId'>,
+  pick: LendPick,
+  loans: readonly Loan[],
+): Promise<LoanFile[]> {
+  const db = await services().db;
   const copy = await getCopy(db, loan.bookId);
   const files: LoanFile[] = [];
   const add = (
@@ -158,6 +216,7 @@ export async function packLoan(
       place: PLACE[kind],
       body,
       done: false,
+      size: sizeOf(body),
     });
 
   const front = copy?.front ?? useLibrary.getState().covers[loan.bookId];
@@ -170,15 +229,7 @@ export async function packLoan(
   ).filter((side): side is [(typeof side)[0], string] =>
     Boolean(side[1] && JPEG.test(side[1])),
   );
-  const covers =
-    copy?.spine && copy.back
-      ? 'The cover, spine and back'
-      : copy?.spine
-      ? 'The cover and spine'
-      : copy?.back
-      ? 'The cover and back'
-      : 'The cover';
-  for (const [kind, image] of sides) add(kind, covers, image);
+  for (const [kind, image] of sides) add(kind, SIDE_NAMES[kind], image);
 
   const { quotes, words } = pick;
   if (quotes.length > 0 || words.length > 0 || copy?.condition) {
@@ -194,7 +245,7 @@ export async function packLoan(
         ? 'Quotes'
         : words.length > 0
         ? 'Words'
-        : covers;
+        : 'Condition';
     add('inside', label, JSON.stringify(inside));
   }
 
@@ -230,8 +281,7 @@ export async function packLoan(
         );
       }
   }
-  for (const file of files) await putFile(db, file);
-  await loadAll();
+  return files;
 }
 
 /** Writes down the borrower's own pages that go back with the book, and says how many. */
@@ -242,7 +292,8 @@ export async function packLeft(loan: Loan, pageIds: string[]): Promise<number> {
     .slice(0, MOST_PAGES);
   // Only what is ticked now: the app may have been closed halfway through giving back before.
   await dropFiles(db, loan.id, 'out');
-  for (const page of pages)
+  for (const page of pages) {
+    const body = JSON.stringify(lentPage(page));
     await putFile(db, {
       loanId: loan.id,
       name: fileNameOf(loan.id, 'left', page.id),
@@ -250,9 +301,11 @@ export async function packLeft(loan: Loan, pageIds: string[]): Promise<number> {
       kind: 'left',
       label: pageLabel(page),
       place: PLACE.left,
-      body: JSON.stringify(lentPage(page)),
+      body,
       done: false,
+      size: sizeOf(body),
     });
+  }
   await loadAll();
   return pages.length;
 }
@@ -395,18 +448,86 @@ function forgetGoing(): void {
   near.clear();
 }
 
-/** What the other phone says it has saved. */
+/** What the other phone says it has saved. True when that was the last of it. */
 export async function heardHave(
   loan: Loan,
   have: readonly string[],
-): Promise<void> {
+): Promise<boolean> {
   const open = (useLoanFiles.getState().files[loan.id] ?? []).filter(
     f => f.way === 'out' && !f.done && have.includes(f.name),
   );
-  if (open.length === 0) return;
+  if (open.length === 0) return false;
   const db = await services().db;
   for (const { name } of open) await fileArrived(db, loan.id, name);
   await loadAll();
+  return comingFor(loan.id)?.all === true;
+}
+
+/** What this phone is sending for a loan, for its next signal. */
+export const comingFor = (loanId: string): Coming | null =>
+  comingOf(useLoanFiles.getState().files[loanId] ?? []);
+
+/** How far a loan's files have come, now. */
+export function transferNow(loan: Loan): Transfer | null {
+  const { files, going: now, heard } = useLoanFiles.getState();
+  return transferOf(
+    loan,
+    files[loan.id] ?? [],
+    now[loan.id],
+    heard[loan.id] ?? 0,
+  );
+}
+
+/** The same, kept up to date, with how fast it goes. */
+export function useTransfer(
+  loan: Loan | null,
+): (Transfer & { speed: number }) | null {
+  const id = loan?.id ?? '';
+  const files = useLoanFiles(state => state.files[id]);
+  const now = useLoanFiles(state => state.going[id]);
+  const heard = useLoanFiles(state => state.heard[id] ?? 0);
+  const began = useLoanFiles(state => state.began[id]);
+  const transfer = loan && transferOf(loan, files ?? [], now, heard);
+  if (!transfer) return null;
+  return {
+    ...transfer,
+    speed: began
+      ? speedOf(transfer.moved - began.moved, Date.now() - began.at)
+      : speedOf(0, 0),
+  };
+}
+
+/** The first sign that a loan's files move sets its clock; apart, the clock stops. */
+export function noteMoving(loan: Loan): void {
+  if (useLoanFiles.getState().began[loan.id]) return;
+  const moved = transferNow(loan)?.moved ?? 0;
+  useLoanFiles.setState(state => ({
+    began: { ...state.began, [loan.id]: { at: Date.now(), moved } },
+  }));
+}
+function stopClocks(loanIds: readonly string[]): void {
+  useLoanFiles.setState(state => {
+    const began = { ...state.began };
+    for (const id of loanIds) delete began[id];
+    return { began };
+  });
+}
+
+/** The other phone says how far its files are. */
+export function heardMoving(loan: Loan, bytes: number): void {
+  noteMoving(loan);
+  useLoanFiles.setState(state => ({
+    heard: { ...state.heard, [loan.id]: bytes },
+  }));
+}
+
+/** Both phones know that all of it arrived. */
+export function noteAgreed(loan: Loan): void {
+  if (useLoanFiles.getState().agreedAt[loan.id]) return;
+  if (!transferNow(loan)?.agreed) return;
+  useLoanFiles.setState(state => ({
+    agreedAt: { ...state.agreedAt, [loan.id]: Date.now() },
+  }));
 }
 
 /** The files of a loan this phone has saved, for its next signal. */
@@ -473,6 +594,7 @@ export async function receiveFile(
     place: PLACE[kind],
     body: kind === 'left' && !asks ? '' : body,
     done: !asks,
+    size: sizeOf(body),
   });
   await loadAll();
   if (kind === 'page' || asks) noteArrival();
@@ -577,6 +699,8 @@ export function useLentCopy(loanId: string | null): LentCopy | null {
 export function attachLoanFiles(
   mesh: MeshService,
   received: (loan: Loan) => Promise<void>,
+  /** This phone's files are this far, now and then: for the other phone's bar. */
+  moving: (loanId: string) => void,
 ): void {
   const mineOf = (peer: string, fileId: string) => {
     const file = going.get(peer);
@@ -592,12 +716,20 @@ export function attachLoanFiles(
   });
   mesh.on('neighbor_lost', ({ address }) => {
     near.delete(address);
+    services()
+      .db.then(db => loansWithPeer(db, address))
+      .then(loans => stopClocks(loans.map(l => l.id)))
+      .catch(warn);
   });
   mesh.on('file_progress', ({ fileId, percentage }) => {
     for (const file of going.values())
       if (file.fileId === fileId) {
         file.at = Date.now();
+        const before =
+          useLoanFiles.getState().going[file.loanId]?.percentage ?? 0;
         showGoing(file.loanId, { name: file.name, percentage });
+        if (tellAt(before) !== tellAt(percentage) || before === 0)
+          moving(file.loanId);
       }
   });
   mesh.on('file_sent', ({ fileId, recipient }) => {
@@ -626,6 +758,9 @@ export function attachLoanFiles(
       .catch(warn);
   });
 }
+
+/** How often a file's own way across is told to the other phone: each fifth of it. */
+const tellAt = (percentage: number) => Math.floor(percentage / 20);
 
 /** Someone just heard from is in range. */
 export function heardFrom(peer: string): void {

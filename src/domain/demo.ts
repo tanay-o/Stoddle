@@ -12,7 +12,7 @@ import type { TextMark } from './bookPages';
 import type { Stroke } from './drawing';
 import type { FriendState } from './friends';
 import type { FinishAnswers } from './library';
-import { fileNameOf } from './loanFiles';
+import { fileNameOf, sizeOf } from './loanFiles';
 import type { LentInside, LentPage, LoanFile, LoanFileKind } from './loanFiles';
 import type { Loan } from './loans';
 import type { NotifyTarget, Post } from './notify';
@@ -792,7 +792,12 @@ export function demoLoans(now: number, ids: DemoBookIds): Loan[] {
         isbn: '9780593318171',
         totalPages: 303,
       },
-      { state: 'offered', returnBy: now + 90 * DAY_MS, createdAt: now },
+      {
+        state: 'offered',
+        returnBy: now + 90 * DAY_MS,
+        createdAt: now,
+        coming: { files: 4, bytes: 285_000 },
+      },
     ),
     loan(
       'borrowed',
@@ -872,7 +877,8 @@ export function demoLoanFiles(): LoanFile[] {
   const file = (
     loan: 'lent' | 'borrowed' | 'coming-back',
     kind: LoanFileKind,
-    rest: Pick<LoanFile, 'label' | 'body' | 'done' | 'place'>,
+    rest: Pick<LoanFile, 'label' | 'body' | 'done' | 'place'> &
+      Partial<Pick<LoanFile, 'size'>>,
     pageId?: string,
   ): LoanFile => {
     const loanId = `demo-loan-${loan}`;
@@ -881,6 +887,7 @@ export function demoLoanFiles(): LoanFile[] {
       name: fileNameOf(loanId, kind, pageId),
       way: loan === 'lent' ? 'out' : 'in',
       kind,
+      size: sizeOf(rest.body),
       ...rest,
     };
   };
@@ -903,12 +910,19 @@ export function demoLoanFiles(): LoanFile[] {
     );
   return [
     file('lent', 'front', {
-      label: 'The cover',
+      label: 'Front',
       body: '',
       done: true,
       place: 0,
+      size: 94_000,
     }),
-    file('lent', 'inside', { label: 'Quotes', body: '', done: true, place: 3 }),
+    file('lent', 'inside', {
+      label: 'Quotes',
+      body: '',
+      done: true,
+      place: 3,
+      size: 900,
+    }),
     file(
       'lent',
       'page',
@@ -1012,6 +1026,11 @@ export const DEMO_GUIDE: readonly {
         title: 'Every step of a loan',
         subtitle:
           'Ulysses is with Wren, Circe is on its way back, Frankenstein is offered to Marlow, and The Remains of the Day is borrowed from Jonah. Wren offers you a book too.',
+      },
+      {
+        title: 'How far it is',
+        subtitle:
+          'Tap Ulysses on Lent, then See how far it is: a page is still to go to Wren, who is out of reach. In Messages, Wren’s offer says how much comes with it.',
       },
       {
         title: 'What came back',

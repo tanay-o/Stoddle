@@ -15,12 +15,13 @@ const toNote = (row: Row): LoanFileNote => ({
   label: String(row.label),
   place: Number(row.place),
   done: Number(row.done) === 1,
+  size: Number(row.size),
 });
 
 /** Every loan's files, without what is in them. */
 export async function listLoanFiles(db: Db): Promise<LoanFileNote[]> {
   const { rows } = await db.execute(
-    `SELECT loan_id, name, way, kind, label, place, done FROM loan_files
+    `SELECT loan_id, name, way, kind, label, place, done, size FROM loan_files
      ORDER BY loan_id, place, name`,
   );
   return rows.map(toNote);
@@ -52,8 +53,8 @@ export async function fileBody(
 export async function putFile(db: Db, file: LoanFile): Promise<void> {
   await db.execute(
     `INSERT OR IGNORE INTO loan_files
-       (loan_id, name, way, kind, label, place, body, done)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (loan_id, name, way, kind, label, place, body, done, size)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       file.loanId,
       file.name,
@@ -63,6 +64,7 @@ export async function putFile(db: Db, file: LoanFile): Promise<void> {
       file.place,
       file.body,
       file.done ? 1 : 0,
+      file.size,
     ],
   );
 }

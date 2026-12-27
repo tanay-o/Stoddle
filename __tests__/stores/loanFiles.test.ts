@@ -261,6 +261,81 @@ test('nothing sets out before the friend accepts; then all of it arrives, once',
   expect(JSON.stringify(kept.rows)).not.toContain('A secret');
 });
 
+test('the offer says how much comes; at the end both phones know all of it is there', async () => {
+  const [first] = await addPages(tanvi, page(58));
+  await meet();
+  const weight = await tanvi.files.weighLoan(
+    tanvi.book().id,
+    { ...NOTHING, pages: [first!] },
+    [],
+  );
+  expect(weight.sides).toEqual(['front', 'spine', 'back']);
+  const id = await lend({ pages: [first!] });
+  // Before anyone says yes, the friend's phone knows what would come.
+  expect(ana.loan().coming).toEqual({ files: 5, bytes: weight.all });
+  await ana.act().accept(id);
+  await settle();
+  for (const phone of [tanvi, ana]) {
+    expect(phone.files.transferNow(phone.loan())).toMatchObject({
+      there: true,
+      agreed: true,
+      moved: weight.all,
+      bytes: weight.all,
+    });
+    expect(phone.files.useLoanFiles.getState().agreedAt[id]).toBeGreaterThan(0);
+  }
+});
+
+test('halfway through a file the friend’s phone is told how far it is', async () => {
+  await meet();
+  // The first file sets out and stays on its way.
+  jest.spyOn(tanvi.mesh, 'sendFile').mockResolvedValue('f1');
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const all = ana.loan().coming!.bytes;
+  const front = tanvi.files.useLoanFiles
+    .getState()
+    .files[id]!.find(f => f.kind === 'front')!.size;
+  tanvi.mesh.emit({ type: 'file_progress', fileId: 'f1', percentage: 60 });
+  await settle();
+  expect(ana.files.transferNow(ana.loan())).toMatchObject({
+    way: 'in',
+    there: false,
+    agreed: false,
+    moved: Math.round(front * 0.6),
+    bytes: all,
+  });
+  // It is never taken for a message, nor does it change the loan.
+  expect(ana.loan().state).toBe('active');
+});
+
+test('pages going back are weighed too, for the lender’s waiting screen', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const [mine] = await addPages(ana, page(12));
+  await ana
+    .act()
+    .giveBack(id, NO_PICK, {
+      pages: [mine!],
+      pass: { later: false, name: false },
+    });
+  await settle();
+  expect(tanvi.files.transferNow(tanvi.loan())).toMatchObject({
+    way: 'in',
+    back: true,
+    there: true,
+    agreed: true,
+  });
+  expect(ana.files.transferNow(ana.loan())).toMatchObject({
+    way: 'out',
+    back: true,
+    agreed: true,
+  });
+});
+
 test('a book offered and a page of it are each felt on the friend’s phone, once', async () => {
   const felt = (phone: Phone) => phone.arrivals.useArrivals.getState().count;
   const quiet = () =>

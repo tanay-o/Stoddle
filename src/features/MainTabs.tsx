@@ -15,6 +15,8 @@ import { InvitationHost } from './onboarding/InvitationHost';
 import { useDialYear } from './goals/useDialYear';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
+import { TransferPage } from './loans/TransferPage';
+import { TransferSign } from './loans/TransferSign';
 import { WhatCameBack } from './loans/WhatCameBack';
 import { LogPage } from './log/LogPage';
 import { ImportingPage } from './log/ImportingPage';
@@ -126,6 +128,9 @@ export function MainTabs() {
         <ScanPageHost />
         {/* The same for the camera and corners of a book's own photos (1.2). */}
         <PhotographBookHost />
+        {/* What goes across with a lent book: its waiting screen, or a small ring (1.2). */}
+        <TransferPage />
+        <TransferSign />
         {/* Over the dial, which it opens from: the goals questions have none (1.2). */}
         <GoalsHost />
         {/* The new setup, offered once to a phone that is set up already (1.2). */}

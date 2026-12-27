@@ -318,6 +318,7 @@ test('drafts stay drafts, and a page that waits for a yes is not lost', async ()
     body: JSON.stringify(
       lentPage({ ...page, id: 'p9', page: 88, text: 'Hers' }),
     ),
+    size: 1,
     done: false,
   });
   const read = readAppExport(

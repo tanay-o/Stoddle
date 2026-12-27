@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** The `loans` table (2026-12-02): this phone's side of each loan. On this phone only. */
+import { readComing } from '../domain/loanTransfer';
 import { OPEN_STATES } from '../domain/loans';
 import type {
   Loan,
@@ -42,6 +43,7 @@ function toLoan(row: Row): Loan {
     colour: '',
   };
   const pass = json<LoanPass>(row.pass);
+  const coming = readComing(json(row.coming));
   return {
     id: String(row.id),
     bookId: String(row.book_id),
@@ -65,6 +67,7 @@ function toLoan(row: Row): Loan {
     ...(Number(row.pages_back) > 0
       ? { pagesBack: Number(row.pages_back) }
       : {}),
+    ...(coming ? { coming } : {}),
     restored: Number(row.restored) === 1,
     createdAt: Number(row.created_at),
     closedAt: numOrNull(row.closed_at),
@@ -88,8 +91,8 @@ export async function upsertLoan(db: Db, l: Loan): Promise<void> {
   await db.execute(
     `INSERT OR REPLACE INTO loans (id, book_id, role, peer_address, peer, profile_id, edition,
        state, return_by, progress, progress_at, extras, cover_file_id, restored, created_at,
-       closed_at, pass, peer_files, page_hidden, pages_back)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       closed_at, pass, peer_files, page_hidden, pages_back, coming)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       l.id,
       l.bookId,
@@ -111,6 +114,7 @@ export async function upsertLoan(db: Db, l: Loan): Promise<void> {
       l.peerFiles ? 1 : 0,
       l.pageHidden ? 1 : 0,
       l.pagesBack ?? 0,
+      l.coming ? JSON.stringify(l.coming) : null,
     ],
   );
 }
