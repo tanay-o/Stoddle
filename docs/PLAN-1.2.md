@@ -517,6 +517,10 @@ The order to build it in, each on its own branch, one on top of the other
 - [ ] **Bug: a lent book arrived as another version.** Android to iPhone: the book was scanned, in 3D and owned, but the iPhone showed a different one. The user expects the front, spine and back photos to come with it.
   - They are meant to: `packLoan` packs all three with every loan, and they set out one at a time once the friend accepts and is in range. A cover looked up on Open Library can show until the front arrives.
   - Not known: whether the photos were still on their way, or never came. To find out first. Open: does the iPhone show the right book now?
+- [ ] **The copy you lend moves to the Lent shelf.** A lent book was still on Reading next. It leaves the shelf it was on, and a message says it is moving to Lent.
+  - A title can be on two shelves only as two copies: the one you lent on Lent, and another, such as one borrowed from a friend, on Borrowed, Reading now or in a circle. The copy lent is never on Reading now or Reading next.
+  - Proposed: it moves when the friend accepts, not when it is offered, and goes back to its old shelf when it is home, with its progress, dates and rating untouched.
+  - Open: is the message shown before lending ("It moves to Lent until it is back"), or once it has moved?
 
 ## Verification
 
