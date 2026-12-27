@@ -9,9 +9,14 @@ import type { InternetChoice } from './look';
 export type SetupPage =
   | 'name'
   | 'look'
+  | 'theme'
   | 'genres'
+  | 'style'
+  | 'languages'
+  | 'interests'
   | 'internet'
   | 'nearby'
+  | 'share'
   | 'book'
   | 'picks'
   | 'closing';
@@ -47,8 +52,10 @@ export interface SetupFacts {
 export function setupPages(facts: SetupFacts): SetupPage[] {
   const { way, broughtBooks, internet, online, picksOffered } = facts;
   const pages: SetupPage[] =
-    way === 'restored' ? [] : ['name', 'look', 'genres'];
-  pages.push('internet', 'nearby', 'book');
+    way === 'restored'
+      ? ['theme']
+      : ['name', 'look', 'theme', 'genres', 'style', 'languages', 'interests'];
+  pages.push('internet', 'nearby', 'share', 'book');
   if (picksOffered && !broughtBooks && online && internet !== 'never')
     pages.push('picks');
   pages.push('closing');
@@ -64,9 +71,19 @@ export function pageAfter(
   return (at === -1 ? undefined : pages[at + 1]) ?? 'closing';
 }
 
-/** Which round icon is lit on a page. The picks belong to the books. */
+/** The pages without an icon of their own, and whose they share. */
+const SHARED: Partial<Record<SetupPage, SetupPage>> = {
+  theme: 'look',
+  style: 'genres',
+  languages: 'genres',
+  interests: 'genres',
+  share: 'nearby',
+  picks: 'book',
+};
+
+/** Which round icon is lit on a page. */
 export function stepOf(page: SetupPage): number {
-  const step = page === 'picks' ? 'book' : page;
+  const step = SHARED[page] ?? page;
   return (SETUP_STEPS as readonly SetupPage[]).indexOf(step);
 }
 

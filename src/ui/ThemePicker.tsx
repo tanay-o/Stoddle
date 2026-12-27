@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The theme rows and the System / Light / Dark choice, shared by Settings → Appearance and the
- * onboarding Theme step. A pick applies at once and is kept on this phone only.
+ * The theme rows and the System / Light / Dark choice of Settings → Appearance. Setup's Theme page
+ * has the same choices on its own cards. A pick applies at once and is kept on this phone only.
  */
 import React from 'react';
 import { View, useColorScheme } from 'react-native';
@@ -14,11 +14,12 @@ import { Group, Row } from './Group';
 import { SegmentedControl } from './SegmentedControl';
 import { makeStyles, paletteFor, sizes, spacing, themes } from './theme';
 
-const APPEARANCE_OPTIONS: { value: AppearanceChoice; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-];
+export const APPEARANCE_OPTIONS: { value: AppearanceChoice; label: string }[] =
+  [
+    { value: 'system', label: 'System' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ];
 
 /** A failed save still shows the choice; it just won't survive a relaunch. */
 const warn = (error: unknown) => console.warn('[look]', error);
@@ -57,7 +58,7 @@ export function ThemePicker() {
 }
 
 /** A theme's three colours: its page, its accent and its soft third. Sky shows its blue as given. */
-function ThemeDots({ theme }: { theme: ThemeName }) {
+export function ThemeDots({ theme }: { theme: ThemeName }) {
   const styles = useStyles();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const sample = paletteFor(scheme, 'buckram', theme);

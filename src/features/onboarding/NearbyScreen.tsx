@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * What others see (1.2): the reader's card, and two switches. A new phone's name shows nearby unless
+ * What others see (1.2): the reader's card, and whether it shows nearby. A new phone's name does unless
  * they switch it off here; a phone that is set up keeps what it had. Next brings up the phone's own
  * Bluetooth question.
  */
@@ -30,7 +30,7 @@ export function NearbyScreen({ navigation }: Props) {
   const goOn = useSetupNext('nearby');
   const startMesh = useIdentity(state => state.startMesh);
   const status = useIdentity(state => state.meshStatus);
-  const { draft, way, patch } = useOnboardingDraft();
+  const { draft, way } = useOnboardingDraft();
   const restored = useProfiles(state => state.active());
   const profile =
     way === 'restored' && restored
@@ -42,17 +42,6 @@ export function NearbyScreen({ navigation }: Props) {
   );
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-
-  function showReading(on: boolean) {
-    haptics.tick();
-    const shares = { ...profile.shares, genres: on };
-    if (way === 'restored' && restored)
-      useProfiles
-        .getState()
-        .update(restored.id, { shares })
-        .catch(error => console.warn('[setup]', error));
-    else patch({ shares });
-  }
 
   async function next() {
     if (saving.current) return;
@@ -109,14 +98,6 @@ export function NearbyScreen({ navigation }: Props) {
           }}
           trackOn={colors.buckram}
         />
-        {profile.genres.length > 0 ? (
-          <SwitchRow
-            title="Show what I read"
-            value={profile.shares.genres}
-            onChange={showReading}
-            trackOn={colors.buckram}
-          />
-        ) : null}
       </View>
       <Text style={styles.next}>
         Next, your phone asks about Bluetooth. That is how it finds friends

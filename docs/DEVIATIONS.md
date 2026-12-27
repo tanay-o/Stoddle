@@ -1085,3 +1085,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Any cover of a book on your shelf,** flat or in 3D, held for a third of a second, opens the same Edit menu Shelf's covers do (`features/holdBook.ts`, `BookMenuHost`). A screen reader has it as the action "Actions".
 - A circle's book has it only when you read it from your own shelf. Pages where you are choosing a book, or changing its cover, don't.
 - **Edit book from Log reading** puts that page on the dial first, with what was typed.
+
+## The redesigns from the phone test (1.2, user-approved pictures 2026-12-27)
+
+- **Setup asks again** for the theme, how and how much the reader reads, languages, interests, and which answers others see, which 1.2 had left out. A restored profile is asked only for the theme and what others see. The round steps stay at six: `stepOf` says whose a page shares.

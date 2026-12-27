@@ -363,7 +363,7 @@ Each feature lists what to build and the acceptance criteria that define done; t
 
 ### F1. Onboarding, profiles and friends (0.10.0)
 
-Setup (redone in 1.2; `src/domain/setupFlow.ts` has the order for each kind of reader): Welcome (**Get started** or **Bring my books**), then one question a page: Name and `@handle`, Look, Genres, Internet, What others see (which asks for Bluetooth), the first book, the Stoddle picks, and a waiting page that opens onto Shelf.
+Setup (redone in 1.2; `src/domain/setupFlow.ts` has the order for each kind of reader): Welcome (**Get started** or **Bring my books**), then one question a page: Name and `@handle`, Look, Theme, Genres, How you read (format and pace), Languages, Interests, Internet, What others see (which asks for Bluetooth), Who sees what, the first book, the Stoddle picks, and a waiting page that opens onto Shelf.
 
 - [ ] First launch walks those pages. Name and two genres are needed; the rest can be passed. Theme, read style, languages and interests are not asked: they are in Settings and Edit profile. The mesh starts on What others see. The profile, then the picks are saved on the last page, and closing the app after the profile is saved loses nothing.
 - [ ] Bring my books takes a Goodreads, StoryGraph or other file, a Stoddle export, or a pasted list. An export brings the profile, so Name, Look and Genres are skipped. No cover is looked up before the Internet page is answered.

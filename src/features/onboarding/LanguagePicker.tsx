@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, {
   LinearTransition,
   useAnimatedStyle,
@@ -18,6 +18,8 @@ import { ChipGrid } from './ChipGrid';
 interface Props {
   selected: readonly string[];
   onToggle(language: string): void;
+  /** As in setup: each line in the middle, and words in place of the arrow. */
+  centred?: boolean;
 }
 
 const STAGGER_MS = 15;
@@ -26,7 +28,7 @@ const STAGGER_MS = 15;
  * The language chips of onboarding and the profile editor: the main ones, then an arrow for the
  * rest. A chosen one from behind the arrow shows even while it is closed.
  */
-export function LanguagePicker({ selected, onToggle }: Props) {
+export function LanguagePicker({ selected, onToggle, centred }: Props) {
   const styles = useStyles();
   const colors = useColors();
   const [open, setOpen] = useState(false);
@@ -55,11 +57,11 @@ export function LanguagePicker({ selected, onToggle }: Props) {
     <View style={styles.box}>
       <ChipGrid
         items={shown}
+        centred={centred}
         selected={selected}
         staggerMs={STAGGER_MS}
         onToggle={language => {
-          if (!open && more.includes(language))
-            setKept(k => [...k, language]);
+          if (!open && more.includes(language)) setKept(k => [...k, language]);
           onToggle(language);
         }}
       />
@@ -72,17 +74,24 @@ export function LanguagePicker({ selected, onToggle }: Props) {
           style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}
           hitSlop={spacing.sm}
         >
-          <Animated.View style={chevronStyle}>
-            <ChevronDownIcon color={colors.buckram} size={sizes.rowIcon} />
-          </Animated.View>
+          {centred ? (
+            <Text style={styles.more}>
+              {open ? 'Fewer languages' : 'More languages'}
+            </Text>
+          ) : (
+            <Animated.View style={chevronStyle}>
+              <ChevronDownIcon color={colors.buckram} size={sizes.rowIcon} />
+            </Animated.View>
+          )}
         </Pressable>
       </Animated.View>
     </View>
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles((colors, type) => ({
   box: { gap: spacing.xs },
   arrow: { alignSelf: 'center', paddingVertical: spacing.xs },
   pressed: { opacity: 0.6 },
+  more: { ...type.headline, color: colors.buckram },
 }));

@@ -19,9 +19,14 @@ test('a new reader sees every page', () => {
   const all = [
     'name',
     'look',
+    'theme',
     'genres',
+    'style',
+    'languages',
+    'interests',
     'internet',
     'nearby',
+    'share',
     'book',
     'picks',
     'closing',
@@ -31,8 +36,16 @@ test('a new reader sees every page', () => {
   expect(setupPages({ ...facts, way: 'new' })).toEqual(all);
 });
 
-test('a restored profile is not asked for again', () => {
-  expect(setupPages({ ...facts, way: 'restored' })[0]).toBe('internet');
+test('a restored profile is not asked for again, only the theme and what others see', () => {
+  expect(setupPages({ ...facts, way: 'restored' })).toEqual([
+    'theme',
+    'internet',
+    'nearby',
+    'share',
+    'book',
+    'picks',
+    'closing',
+  ]);
 });
 
 test.each([
@@ -61,7 +74,11 @@ test('each page leads to the next, and one left out meanwhile leads to the end',
   expect(pageAfter('closing', pages)).toBe('closing');
 });
 
-test('the picks light the icon of the books', () => {
+test('pages that belong together light one icon', () => {
+  expect(stepOf('theme')).toBe(stepOf('look'));
+  for (const page of ['style', 'languages', 'interests'] as const)
+    expect(stepOf(page)).toBe(stepOf('genres'));
+  expect(stepOf('share')).toBe(stepOf('nearby'));
   expect(stepOf('name')).toBe(0);
   expect(stepOf('picks')).toBe(stepOf('book'));
   expect(stepOf('closing')).toBe(-1);

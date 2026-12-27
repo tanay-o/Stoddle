@@ -499,14 +499,14 @@ The order to build it in, each on its own branch, one on top of the other
 
 **Redesigns approved from pictures, 27 December** (built on `feat/phone-redesigns`, in this order):
 
-1. [ ] Setup: Theme (the list with each theme's three colours, and System, Light, Dark), How do you read? (format and pace), In which languages?, Beyond books?, and Who sees what? after Visible nearby. The round steps stay at six; pages that belong together share one.
+1. [x] Setup: Theme (the list with each theme's three colours, and System, Light, Dark), How do you read? (format and pace), In which languages?, Beyond books?, and Who sees what? after Visible nearby. The round steps stay at six; pages that belong together share one.
 2. [ ] My code: one plain card with your picture standing over its top edge, name, handle and the code, then Copy address, and My code / Scan at the foot. The address itself isn't shown. The circle's code: a card in the circle's colour, or its painting, with its name, its readers and the code. No borders on either.
 3. [ ] Add a friend: people nearby, Scan their code and Show my code; then what they will see and for how long, on one page; waiting; friends. Requests and renewing look the same.
 4. [ ] A book's page: the other covers and the plus stand whole and small at the screen's edges, level with the book. A sideways swipe brings a cover in from the edge: it grows and takes the middle.
 5. [ ] Edit book holds everything: cover, details, your copy, your reading, lists, look up again, Remove. The pop-up keeps Log reading, Mark as finished, Move to and Edit book. Your copy's Edit opens the same page.
 6. [ ] Lending: sizes and a time before sending, and in the offer; a waiting screen (stay near, a progress bar, each part), out of reach, and an end on both phones once both know; a small ring while it goes on elsewhere, also when circles catch up. Give back uses the same screens. Offer and Accept are the two confirmations.
 
-- [ ] **Setup: bring back the pages it had before.** The user misses languages and the other pages; "the previous onboarding was better, where you used to select languages etc."
+- [x] **Setup: bring back the pages it had before.** (Built 27 December on `feat/phone-redesigns`.) The user misses languages and the other pages; "the previous onboarding was better, where you used to select languages etc."
   - Left out by 1.2's setup: theme, how you read (format, pace, languages), interests ("Beyond books?"), and Who sees what. The old pages are in `src/features/onboarding/` at tag `v1.1.0-beta.2`; the answers still exist in Edit profile and Settings.
   - Open: all four, or only some? Do they take the new setup's look, one question to a page?
 - [x] **Setup: no goals.** "How many books etc." should not be asked there (`GoalsScreen.tsx`, `goals` in `domain/setupFlow.ts`).

@@ -9,8 +9,9 @@ next. What was answered is kept in `../../stores/onboardingDraft.ts` and saved o
   list; `BringBackScreen.tsx` is the first page after Start over; `useBringBack.ts` restores an export.
 - The picture is `LookScreen.tsx` (text or emoji), `LookPickScreen.tsx` (which) and `LookColourScreen.tsx` with `ColourRing.tsx`
   (`../../domain/colourRing.ts` has its angles). Own letters are `../../domain/letters.ts`.
-- `NameScreen.tsx`, `GenresScreen.tsx`, `InternetScreen.tsx`,
-  `NearbyScreen.tsx`, `PicksScreen.tsx`. `ChipGrid.tsx` and `LanguagePicker.tsx` are also used by Edit profile.
+- `NameScreen.tsx`, `ThemeScreen.tsx`, `GenresScreen.tsx`, `ReadStyleScreen.tsx`, `LanguagesScreen.tsx`,
+  `InterestsScreen.tsx`, `InternetScreen.tsx`, `NearbyScreen.tsx`, `ShareScreen.tsx` (what goes on the reader's card),
+  `PicksScreen.tsx`. Pages that belong together share a round icon (`stepOf`). `ChipGrid.tsx` and `LanguagePicker.tsx` are also used by Edit profile.
 - `FirstBookScreen.tsx`: scan, type, then the book (`FlyingBook.tsx`) and its photos. **Only one camera may be alive, and no 3D
   book under it:** both phones have crashed there. `OnboardingNavigator.tsx` mounts `PhotographBookHost`, as `MainTabs` does; the
   two are never mounted together.
