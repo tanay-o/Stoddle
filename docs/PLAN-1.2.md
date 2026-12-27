@@ -526,6 +526,10 @@ The order to build it in, each on its own branch, one on top of the other
   - A hello is also dropped, without a word, when the two clocks differ by more than a minute, or when it is over an hour old.
   - The Android phone's log had Bluetooth links being made that afternoon, but says nothing about hellos. The Debug screen should show each one sent, taken or dropped, and why.
   - Open: which phone, which screen, and what showed in place of the name?
+- [ ] **Lending says how much is sent, its size, and how it goes.** (The note said "a Blend book", taken to mean a lent book.) Goes with the indicator above; pictures and a yes first.
+  - Before lending: what goes (cover, spine, back, pages, quotes, words) and the total size, which changes as things are ticked. The phone holds all of it, so the size is known before anything is sent.
+  - How: phone to phone over Bluetooth, or over Wi-Fi between the two if the faster link is built. The SDK's `transport_switched` event says when the way changes; whether it is exact for one file is to be tried on the phones.
+  - While it goes: sent so far out of the total. The same on Give back.
 
 ## Verification
 
