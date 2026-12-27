@@ -1109,3 +1109,10 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - The patch that makes a tap on Android's notification open the app is still needed.
 - Internet and Nostr stay off and `enableTelemetry` is still never called.
 - Not yet checked on phones, including one on 0.36.0 beside one on an older version, and the address staying the same after updating.
+
+## No connections to devices that aren't mesh phones (user's request 2026-12-28)
+
+- **What happened:** watches and other devices kept connecting to phones running Stoddle. With the screen on, the SDK connects to strong unknown Bluetooth devices, up to four a minute, to see whether they are mesh phones, and a device may answer with a pairing request. This was read in its Android and iPhone sources (`shouldAllowUnknownBootstrap`), not yet seen in a phone's log. It has no setting, in 0.36.0 either.
+- **The patch** sets that limit to none (`patches/`, `__tests__/mesh/strangerDevices.test.ts`). Phones that announce the mesh service, or that this one knows already, are found as before.
+- **What it may cost:** an iPhone hides its announcement while the app is in the background, so an Android phone may not find it then. The iPhone's own background scan names the service and should still find the Android phone. A phone check.
+- **What it can't stop:** a device that chooses to connect to the phone while it announces itself.

@@ -72,6 +72,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - Updated the nearby sync SDK to 0.36.0, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ### Fixed
+- **Stoddle leaves watches and earbuds alone** (user's request): it no longer connects to Bluetooth devices nearby that aren't running Stoddle.
 - **Names of people nearby come through**: your name is sent again until it reaches the other phone.
 - **Lending no longer gets stuck between two phones**: both now agree on whether a book is lent, also when an offer is taken back just as the friend accepts it. A cover that didn't go the first time goes again by itself.
 - **A borrowed book is on your shelf once**: the same copy lent to you again goes on where it was, and a double from before is tidied. A book you logged reading in is never removed.

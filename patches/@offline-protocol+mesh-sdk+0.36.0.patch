@@ -14,3 +14,29 @@ index f7d45b5..715c772 100644
              .addAction(
                  android.R.drawable.ic_media_pause,
                  notification.resolvedStopActionLabel,
+diff --git a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/ble/BleTransportFacade.kt b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/ble/BleTransportFacade.kt
+index 964e1e1..0acd75a 100644
+--- a/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/ble/BleTransportFacade.kt
++++ b/node_modules/@offline-protocol/mesh-sdk/android/src/main/java/com/offlineprotocol/ble/BleTransportFacade.kt
+@@ -391,7 +391,7 @@ class BleTransportFacade(
+         /** Stricter RSSI requirement when scan record is missing */
+         private const val UNKNOWN_BOOTSTRAP_MIN_RSSI_NO_SCAN_RECORD = -68
+         /** Max provisional bootstrap attempts per minute */
+-        private const val MAX_UNKNOWN_BOOTSTRAP_ATTEMPTS_PER_MINUTE = 4
++        private const val MAX_UNKNOWN_BOOTSTRAP_ATTEMPTS_PER_MINUTE = 0
+         /** Proactive scan refresh interval even when discoveries are occurring (ms) */
+         private const val PROACTIVE_SCAN_REFRESH_MS = 60_000L
+         /** Force a complete BLE stack refresh periodically even when things seem healthy (ms) */
+diff --git a/node_modules/@offline-protocol/mesh-sdk/ios/BleManager.swift b/node_modules/@offline-protocol/mesh-sdk/ios/BleManager.swift
+index 5b6c207..9a191fc 100644
+--- a/node_modules/@offline-protocol/mesh-sdk/ios/BleManager.swift
++++ b/node_modules/@offline-protocol/mesh-sdk/ios/BleManager.swift
+@@ -494,7 +494,7 @@ public class BleManager: NSObject, TransportManager {
+     /// Stricter RSSI threshold when expected advertisement keys are missing
+     private let UNKNOWN_BOOTSTRAP_MIN_RSSI_WITH_MISSING_KEYS: Int16 = -68
+     /// Max provisional unknown bootstrap attempts per minute
+-    private let MAX_UNKNOWN_BOOTSTRAP_ATTEMPTS_PER_MINUTE = 4
++    private let MAX_UNKNOWN_BOOTSTRAP_ATTEMPTS_PER_MINUTE = 0
+     /// Proactive scan refresh interval even when discoveries are occurring
+     private let PROACTIVE_SCAN_REFRESH_INTERVAL: TimeInterval = 60.0
+     private var lastProactiveScanRefresh: Date?
