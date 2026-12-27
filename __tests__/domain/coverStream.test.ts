@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { STREAM_FROM, draggedTo, nextCover, streamBooks, streamRows, streamStarts } from '../../src/domain/coverStream';
+import { STREAM_FROM, nextCover, streamBooks, streamRows, streamStarts } from '../../src/domain/coverStream';
 import type { BookStatus, LibraryBook } from '../../src/domain/library';
 
 const book = (id: string, status: BookStatus, at = 1) =>
@@ -47,18 +47,4 @@ test('each book comes in once before any comes again, and never while still on s
   expect([take(['a']), take(['a', 'b']), take(['a', 'b'])]).toEqual(['a', 'b', null]);
   expect([take(['a', 'b']), take(['a', 'b', 'c']), take(['a', 'b', 'c'])]).toEqual(['a', 'c', 'b']);
   expect(nextCover([], [], 3)).toBeNull();
-});
-
-describe('dragging a row', () => {
-  test('goes back to books that have passed, and on again as far as it had come', () => {
-    expect(draggedTo(900, -200, 390, 900)).toBe(700);
-    expect(draggedTo(700, 150, 390, 900)).toBe(850);
-    expect(draggedTo(700, 5000, 390, 900)).toBe(900);
-  });
-  test('stops at the first book, still whole on the screen', () => {
-    expect(draggedTo(900, -5000, 390, 900)).toBe(390);
-  });
-  test('stays where it is until a screen of books has come in', () => {
-    expect(draggedTo(200, -100, 390, 200)).toBe(200);
-  });
 });

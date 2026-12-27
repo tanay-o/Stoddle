@@ -71,7 +71,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Shelf's arrow stays where you tapped it** (user's request): it turns to point up, and closes the details from there. There is still one after the details too.
 - **The bar under the middle book** sits a little lower on the smaller shelves, clear of the tabs and notes at a book's foot.
 - **Long publisher names** are shown in full.
-- **Getting your shelf ready**: the books stay flat and come in faster. Drag a row to go back to the ones that have passed.
+- **Getting your shelf ready**: the books stay flat and come in faster.
 - **Setup's page of Stoddle picks** says what they are: chosen for you, from the genres you like.
 - **Less trying in vain**: a lent page the other phone never confirms is sent five times, then again when you next meet. Sync that keeps stopping waits longer before each new start.
 - **Your copy**: some books you own had a cover but no copy of their own, so they stayed flat. They now get it.

@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, render, screen } from '@testing-library/react-native';
-import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
-import {
-  fireGestureHandler,
-  getByGestureTestId,
-} from 'react-native-gesture-handler/jest-utils';
+import { render, screen } from '@testing-library/react-native';
 
 import { flatTabs } from '../../src/domain/bookTabs';
 import { pickTabs } from '../../src/domain/pickPage';
@@ -48,38 +43,27 @@ test("no sticker reaches the next cover's: each has half the gap", () => {
 });
 
 test.each(['right', 'left'] as const)(
-  'a row going %s keeps its books flat, and a drag never brings on ones still to come',
+  'a row going %s keeps its books flat, and nothing in it takes a touch',
   async direction => {
-    const page = () => (
-      <GestureHandlerRootView>
-        <CoverRow
-          {...row}
-          ids={['a', 'b']}
-          direction={direction}
-          moving
-          still={false}
-        />
-      </GestureHandlerRootView>
+    await render(
+      <CoverRow
+        {...row}
+        ids={['a', 'b']}
+        direction={direction}
+        moving
+        still={false}
+      />,
     );
-    const { rerender } = await render(page());
-    const moves = () =>
-      screen
-        .getAllByTestId('cover-place', { includeHiddenElements: true })
-        .map(place => StyleSheet.flatten(place.props.style).transform);
-    const before = moves();
+    const places = screen.getAllByTestId('cover-place', {
+      includeHiddenElements: true,
+    });
     // Only moved along: not turned.
-    for (const move of before)
-      expect(move).toEqual([{ translateX: expect.any(Number) }]);
-    const on = direction === 'right' ? 300 : -300;
-    await act(async () =>
-      fireGestureHandler(getByGestureTestId(`cover-row-${direction}`), [
-        { state: State.BEGAN, translationX: 0 },
-        { state: State.ACTIVE, translationX: on / 10 },
-        { state: State.ACTIVE, translationX: on },
-        { state: State.END, translationX: on, velocityX: 0 },
-      ]),
-    );
-    await rerender(page());
-    expect(moves()).toEqual(before);
+    for (const place of places) {
+      expect(StyleSheet.flatten(place.props.style).transform).toEqual([
+        { translateX: expect.any(Number) },
+      ]);
+      expect(place.props.onStartShouldSetResponder).toBeUndefined();
+    }
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/handlerTag|gesture/i);
   },
 );

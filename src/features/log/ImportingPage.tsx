@@ -2,8 +2,8 @@
 /**
  * Importing (1.1, user's design 2026-12-20): a page over the whole app while the covers Shelf shows
  * come in. The app's mist with its two waves fills it; once a few covers are in, the reader's own
- * books drift over it in two rows, the top one left to right and the bottom one right to left; a drag
- * takes a row back to the books that have passed. Under them are the time left and a thin bar. When
+ * books drift over it in two rows, the top one left to right and the bottom one right to left.
+ * A touch on them does nothing. Under them are the time left and a thin bar. When
  * Shelf's covers have all been tried, **Open Stoddle** opens Shelf while the rest go on
  * (`stores/importing.ts`). Until then there is no way past it, unless nothing comes for a while or
  * the phone is offline: no one is kept waiting for a network.

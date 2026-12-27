@@ -1018,8 +1018,8 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 
 ### Fixes from the phone (user's requests 2026-12-27)
 
-- **Getting your shelf ready lies flat.** The covers no longer turn toward the screen's edges, which 1.2 had added. They pass at 40 points a second, not the 26 chosen earlier so titles could be read: the user asked for faster, and a row can now be dragged back.
-- **A row can't be dragged ahead,** because the next book is only chosen as it comes in. Going back stops at the first full screen of books.
+- **Getting your shelf ready lies flat.** The covers no longer turn toward the screen's edges, which 1.2 had added. They pass at 40 points a second, not the 26 chosen earlier so titles could be read: the user asked for faster.
+- **The rows only drift.** Dragging one back was built and taken out the same day (user's request): a tap on a book just scrolled. A touch now does nothing.
 - **Two arrows on an open book on Shelf.** The first stays where it was tapped, and the one after the details stays too.
 
 ### Covers have no rarity (user's decision 2026-12-27)

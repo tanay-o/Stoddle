@@ -435,9 +435,7 @@ Small fixes, clear enough to build without pictures
   - Where: `PicksScreen.tsx`. Look for the same idea elsewhere: "The books Stoddle put on your shelf to start with" in `ReadingSettingsScreen.tsx`. Words follow `docs/VOICE.md`.
 - [x] **Getting your shelf ready: the books stay straight.** The two rows that pass while the covers come in turn up to 30 degrees toward the screen's edges. They are always seen flat, from straight above. **Built** on `fix/phone-notes-2026-12-27`, phone check pending. They also pass faster, 40 points a second in place of 26.
   - This is the screen the user means by "the books appearing" in the notes of 26 December (Setup, above), and it answers the open question there.
-  - **The reader can drag a row back** to see the books that have gone past, but not ahead to ones that haven't come in yet. The rows keep their directions: the top one left to right, the bottom one right to left.
-  - Proposed: after letting go, the row waits a moment, then goes on from there.
-  - Where: `TURN` and `Place` in `CoverRow.tsx`; `ImportingPage.tsx` takes no touches on the rows today. A place reuses its view for the next cover, so dragging back needs the covers that went past (`shown`) drawn again.
+  - Dragging a row back was built too, and taken out the same day at the user's request.
 - [x] **Long publisher names are shown in full.** They are cut off after two lines on Shelf and three in the book view. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
   - Where: the Published tile in `BookTiles.tsx`. Check it with a very long name, the year after it, and the largest text size, with the tile beside it as tall.
 
@@ -495,7 +493,7 @@ The order to build it in, each on its own branch, one on top of the other
 
 **Tried on a simulator by the user on 2026-12-27:** the book's page, making a page and genres look good. One change is noted for later, not built:
 
-- [ ] **Getting your shelf ready: take out the scroll that was added** (dragging a row back). The user's words: "User cannot tap the books, it just keeps scrolling." The books staying flat and the faster speed weren't mentioned. Answered the same day: a tap on a book does nothing, and the rows keep drifting by on their own.
+- [x] **Getting your shelf ready: take out the scroll that was added** (dragging a row back). The user's words: "User cannot tap the books, it just keeps scrolling." The books staying flat and the faster speed weren't mentioned. Answered the same day: a tap on a book does nothing, and the rows keep drifting by on their own. **Built** on `fix/shelf-ready-no-drag`, phone check pending.
 
 ## Verification
 
