@@ -125,7 +125,7 @@ export function MainTabs() {
         {/* The same for the camera and corners of a book's own photos (1.2). */}
         <PhotographBookHost />
         {/* Over the dial, which it opens from: the goals questions have none (1.2). */}
-        <GoalsHost wait={walkthroughWait} />
+        <GoalsHost />
         {/* The new setup, offered once to a phone that is set up already (1.2). */}
         <InvitationHost wait={walkthroughWait} />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}

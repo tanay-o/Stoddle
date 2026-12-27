@@ -226,7 +226,7 @@ test('genres: two are needed (2026-12-16), with no way past', async () => {
   await act(() => fireEvent.press(screen.getByLabelText('Horror')));
   await press('Next');
   expect(draft().genres).toEqual(['Fantasy', 'Horror']);
-  expect(mockNavigate).toHaveBeenCalledWith('Goals');
+  expect(mockNavigate).toHaveBeenCalledWith('Internet');
 });
 
 test('nothing is looked up before the internet page is answered', async () => {
@@ -346,10 +346,9 @@ describe('bringing books', () => {
     expect(useStartOver.getState().copy).toBeNull();
     expect(useOnboardingDraft.getState()).toMatchObject({
       way: 'restored',
-      goalsRestored: true,
       broughtBooks: true,
     });
-    // The profile and the goals are back, so neither is asked for.
+    // The profile is back, so it isn't asked for.
     expect(mockNavigate).toHaveBeenCalledWith('Internet');
   });
 });

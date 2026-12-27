@@ -923,7 +923,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **New authors instead of pages a year** (user's decision). An import has no pages, so a pages goal would have started wrong for many readers.
 - **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 3 seconds of the year and 27 of the icon (user's request 2026-12-26; it was 27 each), by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
 - **The year leaves the dial once the questions are finished,** skipped or not (user's request 2026-12-26). `reading.goals_finished` holds the year they were last finished for. A swipe to another tab ends the year's turn; only a tap opens the goals. Me, Shelf's View more and Settings still open them.
-- **Asked once, then each January.** The first plan asked again a week after Not now; the approved draft asks once.
+- **Never asked by itself** (user's decision after the phone test, 2026-12-27). It was asked in setup, on the first open of 1.2 and each January. Now it waits to be opened: from the year on the dial, Me, Shelf's View more or Settings → Reading.
 - **Shrikhand, for the goals' figures only** (user's choice, OFL, bundled). Nothing else uses it. The figures don't grow with the text size, as they fill the page already; every one is also read out.
 - **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.
 - **A finished book with no date counts its author as from before,** so an import never fills the new authors goal by itself.
@@ -973,7 +973,6 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Where the edge does nothing:** the cover pull while its card opens, the importing page, the ending, and setup's pages while a restore is under way. Setup's native swipe used to work during a restore, though its arrow was off.
 - **Each tab's page moves itself** (`TabEdges`). The tab navigator's own animation is fixed and draws nothing: swapping it between the dial's fade and the swipe's slide left pages invisible on a phone, which Jest can't show.
 - **Animations on iPhone go straight to the screen** (`reanimated.staticFeatureFlags` in `package.json`, `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS`). Reanimated holds its updates back while React puts a new page in place, which froze the dial's button for 85 to 170 ms in the middle of a swipe (measured in the simulator); with it, none. It covers every movement and fade in the app, and needs `pod install` and a new build. Android's twin is off until it is tried on a phone.
-- **Goals in setup** has its own swipe instead of the stack's, so it goes back a question at a time, as its arrow does.
 - **Jest runs without gesture-handler's root view check,** because pages are tested on their own, without `App`'s `GestureHandlerRootView`.
 
 ### Adding a book, and photos that are missing (user-approved design 2026-12-26)

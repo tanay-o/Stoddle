@@ -500,8 +500,8 @@ The order to build it in, each on its own branch, one on top of the other
 - [ ] **Setup: bring back the pages it had before.** The user misses languages and the other pages; "the previous onboarding was better, where you used to select languages etc."
   - Left out by 1.2's setup: theme, how you read (format, pace, languages), interests ("Beyond books?"), and Who sees what. The old pages are in `src/features/onboarding/` at tag `v1.1.0-beta.2`; the answers still exist in Edit profile and Settings.
   - Open: all four, or only some? Do they take the new setup's look, one question to a page?
-- [ ] **Setup: no goals.** "How many books etc." should not be asked there (`GoalsScreen.tsx`, `goals` in `domain/setupFlow.ts`).
-  - Open: without them in setup, the goals questions open by themselves the first time the app is used. Should they, or wait until the reader opens them from the dial or Me?
+- [x] **Setup: no goals.** "How many books etc." should not be asked there (`GoalsScreen.tsx`, `goals` in `domain/setupFlow.ts`).
+  - Answered: they wait to be opened, in January too. **Built** 2026-12-27 on `feat/phone-test-notes`.
 - [ ] **Everything that can be edited on a book is in one place,** a single option, not spread over Edit book, Your copy's Edit and the cover choices.
 - [ ] **Holding a book's cover, anywhere in the app, opens its edit menu,** the one that pops up. Today only the covers on Shelf do. This replaces "Holding a 3D book opens its settings" (26 December).
 - [ ] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).

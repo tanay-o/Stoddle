@@ -14,7 +14,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { canAddProfile } from '../../domain/profiles';
-import { useLibrary } from '../../stores/library';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { useProfiles } from '../../stores/profiles';
 import { draftForAgain } from '../../stores/saveAgain';
@@ -64,10 +63,7 @@ export function InvitationHost({ wait }: { wait: boolean }) {
 
 function begin(way: 'keep' | 'new'): void {
   useOnboardingDraft.getState().reset();
-  useOnboardingDraft.getState().start(way, {
-    draft: draftForAgain(way),
-    goals: useLibrary.getState().goals,
-  });
+  useOnboardingDraft.getState().start(way, { draft: draftForAgain(way) });
   useSetupAgain.getState().begin(way);
 }
 

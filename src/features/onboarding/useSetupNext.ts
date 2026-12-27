@@ -16,7 +16,6 @@ const ROUTES = {
   name: 'Name',
   look: 'Look',
   genres: 'Genres',
-  goals: 'Goals',
   internet: 'Internet',
   nearby: 'Nearby',
   book: 'FirstBook',
@@ -30,11 +29,9 @@ export function useSetupNext(from: SetupPage | null): () => void {
     useNavigation<NativeStackNavigationProp<OnboardingParams>>();
   return useCallback(() => {
     const go = (online: boolean) => {
-      const { way, goalsRestored, broughtBooks } =
-        useOnboardingDraft.getState();
+      const { way, broughtBooks } = useOnboardingDraft.getState();
       const pages = setupPages({
         way,
-        goalsRestored,
         broughtBooks,
         internet: useAppearance.getState().internet,
         online,

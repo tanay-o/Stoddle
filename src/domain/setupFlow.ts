@@ -10,7 +10,6 @@ export type SetupPage =
   | 'name'
   | 'look'
   | 'genres'
-  | 'goals'
   | 'internet'
   | 'nearby'
   | 'book'
@@ -25,7 +24,6 @@ export const SETUP_STEPS = [
   'name',
   'look',
   'genres',
-  'goals',
   'internet',
   'nearby',
   'book',
@@ -33,8 +31,6 @@ export const SETUP_STEPS = [
 
 export interface SetupFacts {
   way: SetupWay;
-  /** The export that was brought back holds goals. */
-  goalsRestored: boolean;
   internet: InternetChoice;
   online: boolean;
   /** A file brought books in, so the shelf isn't empty and the picks aren't offered. */
@@ -49,11 +45,9 @@ export interface SetupFacts {
  * ever shown before its own cover is on the phone.
  */
 export function setupPages(facts: SetupFacts): SetupPage[] {
-  const { way, goalsRestored, broughtBooks, internet, online, picksOffered } =
-    facts;
-  const restored = way === 'restored';
-  const pages: SetupPage[] = restored ? [] : ['name', 'look', 'genres'];
-  if (!(restored && goalsRestored)) pages.push('goals');
+  const { way, broughtBooks, internet, online, picksOffered } = facts;
+  const pages: SetupPage[] =
+    way === 'restored' ? [] : ['name', 'look', 'genres'];
   pages.push('internet', 'nearby', 'book');
   if (picksOffered && !broughtBooks && online && internet !== 'never')
     pages.push('picks');

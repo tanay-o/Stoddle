@@ -174,19 +174,3 @@ export const DIAL_ICON_MS = 27_000;
 /** The year as the dial and Me write it: 27 for 2027. */
 export const shortYear = (year: number): string =>
   String(year % 100).padStart(2, '0');
-
-/**
- * Whether the questions open by themselves: once, the first time, then each January. `handledFor`
- * is the goal year they were last shown, set or changed for, so December counts for January.
- */
-export function goalsDue(
-  handledFor: number | null,
-  now: number,
-  timeZone: string,
-): boolean {
-  if (handledFor === null) return true;
-  return (
-    localDate(now, timeZone).slice(5, 7) === '01' &&
-    handledFor < goalYear(now, timeZone)
-  );
-}

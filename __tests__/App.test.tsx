@@ -76,10 +76,6 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
   await press('Fantasy');
   await press('Horror');
   await press('Next');
-  // The goals: one set, the rest skipped; the last answer goes straight on.
-  await screen.findByText(/^How many books in/);
-  await press('Next');
-  for (let i = 0; i < 3; i++) await press('Skip this one');
   await screen.findByText('May Stoddle look books up online?');
   await press('Next');
   await screen.findByText('This is what others see.');

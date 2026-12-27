@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Saves what setup gathered, on its last page: the profile first, then the goals, then the picks. A
- * part that is done isn't done again when the reader taps Try again. The phone counts as set up once
+ * Saves what setup gathered, on its last page: the profile first, then the picks. A part that is done isn't done again when the reader taps Try again. The phone counts as set up once
  * the profile is saved, so closing the app after that loses nothing.
  */
 import { hasGoals } from '../../domain/goals';
@@ -19,7 +18,7 @@ export interface Saved {
 
 /** False when a part didn't save; `saved` says which are in. */
 export async function saveEverything(saved: Saved): Promise<boolean> {
-  const { way, draft, goals, picks } = useOnboardingDraft.getState();
+  const { way, draft, picks } = useOnboardingDraft.getState();
   if (!saved.profile) {
     const ok =
       way === 'keep' || way === 'new'
@@ -29,12 +28,11 @@ export async function saveEverything(saved: Saved): Promise<boolean> {
     saved.profile = true;
   }
   if (!saved.goals) {
-    const page = useGoalsPage.getState();
-    if (goals) await page.save(goals);
-    else {
-      // An export's own goals aren't asked for again this year.
+    // An export's own goals are this year's, so the dial doesn't ask for them.
+    if (way === 'first' || way === 'restored') {
       await useLibrary.getState().refresh();
-      if (hasGoals(useLibrary.getState().goals)) await page.handled();
+      if (hasGoals(useLibrary.getState().goals))
+        await useGoalsPage.getState().handled();
     }
     saved.goals = true;
   }

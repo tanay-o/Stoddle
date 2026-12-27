@@ -7,7 +7,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { DIAL_ICON_MS, DIAL_YEAR_MS, NO_GOALS } from '../../src/domain/goals';
 import { DialYearFace } from '../../src/features/goals/DialYearFace';
 import { FOLD_MS, GoalsFlow } from '../../src/features/goals/GoalsFlow';
-import { GOALS_ASK_MS, GoalsHost } from '../../src/features/goals/GoalsHost';
+import { GoalsHost } from '../../src/features/goals/GoalsHost';
 import { GoalsCard } from '../../src/features/goals/GoalsCard';
 import { useTabSwipe } from '../../src/features/tabSwipe';
 import { useDialYear } from '../../src/features/goals/useDialYear';
@@ -205,69 +205,27 @@ describe('the questions', () => {
   });
 });
 
-describe('opening by themselves', () => {
+describe('the page over the tabs', () => {
   const visible = () => useGoalsPage.getState().visible;
 
-  test('once, and never again that year', async () => {
-    const view = await render(<GoalsHost wait={false} />);
-    await pass(GOALS_ASK_MS);
-    expect(visible()).toBe(true);
-    expect(useGoalsPage.getState().handledFor).toBe(2027);
-    await press('Back');
-    await view.unmount();
-    await act(() => useGoalsPage.getState().load());
-    await render(<GoalsHost wait={false} />);
+  test('never opens by itself, not even in January', async () => {
+    await render(<GoalsHost />);
     await pass(60_000);
     expect(visible()).toBe(false);
   });
 
-  test('with the goal a reader has', async () => {
+  test('opens with the goal a reader has', async () => {
     useLibrary.setState({ goals: { ...NO_GOALS, books: 31 } });
-    await render(<GoalsHost wait={false} />);
-    await pass(GOALS_ASK_MS);
+    await render(<GoalsHost />);
+    await act(() => useGoalsPage.getState().show());
     expect(
       screen.getByRole('adjustable').props.accessibilityValue.text,
     ).toMatch(/^31 books in 2027/);
   });
 
-  test('not over the launch, a walkthrough, Log reading, setup or a crash', async () => {
-    const view = await render(<GoalsHost wait />);
-    await pass(10_000);
-    expect(visible()).toBe(false);
-    await act(() => useLogPage.setState({ open: {} as never }));
-    await view.rerender(<GoalsHost wait={false} />);
-    await pass(10_000);
-    expect(visible()).toBe(false);
-    await act(() => {
-      useLogPage.setState({ open: null });
-      useIdentity.setState({ onboardedThisLaunch: true });
-    });
-    await pass(10_000);
-    expect(visible()).toBe(false);
-    await act(() => {
-      useIdentity.setState({ onboardedThisLaunch: false });
-      useCrashReport.setState({ report: 'x' });
-    });
-    await pass(10_000);
-    // Nor once that is answered: one question a launch is enough.
-    await act(() => useCrashReport.setState({ report: null }));
-    await pass(10_000);
-    expect(visible()).toBe(false);
-  });
-
-  test('not in the launch that invites to the new setup', async () => {
-    useSetupAgain.setState({ seen: 0 });
-    await render(<GoalsHost wait={false} />);
-    await pass(10_000);
-    expect(visible()).toBe(false);
-    await act(() => useSetupAgain.setState({ seen: 1, invited: true }));
-    await pass(10_000);
-    expect(visible()).toBe(false);
-  });
-
   test('the tick saves the goals and closes', async () => {
     useGoalsPage.setState({ handledFor: 2027 });
-    await render(<GoalsHost wait={false} />);
+    await render(<GoalsHost />);
     await act(() => useGoalsPage.getState().show());
     for (let i = 0; i < 4; i++) await press('Next');
     await press('Done');

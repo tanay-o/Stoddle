@@ -9,7 +9,6 @@ import type { SetupFacts } from '../../src/domain/setupFlow';
 
 const facts: SetupFacts = {
   way: 'first',
-  goalsRestored: false,
   broughtBooks: false,
   internet: 'ask',
   online: true,
@@ -21,7 +20,6 @@ test('a new reader sees every page', () => {
     'name',
     'look',
     'genres',
-    'goals',
     'internet',
     'nearby',
     'book',
@@ -33,14 +31,8 @@ test('a new reader sees every page', () => {
   expect(setupPages({ ...facts, way: 'new' })).toEqual(all);
 });
 
-test('a restored profile is not asked for again, nor its goals', () => {
-  const restored = { ...facts, way: 'restored' } as const;
-  expect(setupPages(restored)[0]).toBe('goals');
-  expect(setupPages({ ...restored, goalsRestored: true })[0]).toBe('internet');
-});
-
-test('goals are only left out for a restored reader', () => {
-  expect(setupPages({ ...facts, goalsRestored: true })).toContain('goals');
+test('a restored profile is not asked for again', () => {
+  expect(setupPages({ ...facts, way: 'restored' })[0]).toBe('internet');
 });
 
 test.each([

@@ -17,7 +17,6 @@ import { BringScreen } from './BringScreen';
 import { ClosingScreen } from './ClosingScreen';
 import { FirstBookScreen } from './FirstBookScreen';
 import { GenresScreen } from './GenresScreen';
-import { GoalsScreen } from './GoalsScreen';
 import { InternetScreen } from './InternetScreen';
 import { LookColourScreen } from './LookColourScreen';
 import { LookPickScreen } from './LookPickScreen';
@@ -41,7 +40,6 @@ export type OnboardingParams = {
   LookPick: { kind: 'text' | 'emoji' };
   LookColour: undefined;
   Genres: undefined;
-  Goals: undefined;
   Internet: undefined;
   Nearby: undefined;
   FirstBook: undefined;
@@ -96,12 +94,6 @@ export function OnboardingNavigator() {
           options={{ fullScreenGestureEnabled: false }}
         />
         <Stack.Screen name="Genres" component={GenresScreen} />
-        <Stack.Screen
-          name="Goals"
-          component={GoalsScreen}
-          // Its own swipe goes back a question at a time, as its Back does (1.2).
-          options={{ gestureEnabled: false }}
-        />
         <Stack.Screen name="Internet" component={InternetScreen} />
         <Stack.Screen name="Nearby" component={NearbyScreen} />
         <Stack.Screen name="FirstBook" component={FirstBookScreen} />
