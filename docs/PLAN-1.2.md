@@ -521,6 +521,11 @@ The order to build it in, each on its own branch, one on top of the other
   - A title can be on two shelves only as two copies: the one you lent on Lent, and another, such as one borrowed from a friend, on Borrowed, Reading now or in a circle. The copy lent is never on Reading now or Reading next.
   - Proposed: it moves when the friend accepts, not when it is offered, and goes back to its old shelf when it is home, with its progress, dates and rating untouched.
   - Open: is the message shown before lending ("It moves to Lent until it is back"), or once it has moved?
+- [ ] **Bug: no names nearby,** with Visible nearby on on both phones. This was thought fixed (`fix/nearby-names`). Cause not known. What the code allows (`stores/hello.ts`):
+  - A phone sends no hello to someone it holds as a friend, or shares a circle with (`knowsYou`): their name should come from the friend's card or the circle. If only one side holds the friendship, the other never gets a name. A book was lent between these two phones the same day, so they were friends: look here first.
+  - A hello is also dropped, without a word, when the two clocks differ by more than a minute, or when it is over an hour old.
+  - The Android phone's log had Bluetooth links being made that afternoon, but says nothing about hellos. The Debug screen should show each one sent, taken or dropped, and why.
+  - Open: which phone, which screen, and what showed in place of the name?
 
 ## Verification
 
