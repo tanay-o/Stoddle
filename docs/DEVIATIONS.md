@@ -1068,3 +1068,8 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A hello counts once it has arrived.** It counted as said when the SDK took it, and wasn't said again for ten minutes. Now, until the SDK reports it delivered, it goes again every 30 seconds while that phone is near, five times at most.
 - **It goes at normal priority,** no longer behind everything else (changes 2026-12-05): a name is what someone looking at who is near waits for. What it holds, and who gets it, are unchanged.
 - Why the hellos were lost in the phone test isn't known: the iPhone had taken none from the Android phone in its first minutes near. To be checked again on two phones that aren't friends.
+
+## A gift of 100 Bloom (1.2, user's decision 2026-12-27)
+
+- **Every phone gets it, new or updated, once,** at the first launch of 1.2, outside the day's limit. A new phone's first note says 150: the welcome and the gift together.
+- It is a row in the ledger, `gift:1.2`. An export holds the row, so a restore never pays it twice. Reset this phone empties the ledger, so a phone set up again gets it again.

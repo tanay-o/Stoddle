@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
-import { listBloom } from '../../src/data/bloom';
+import { addBloom, listBloom } from '../../src/data/bloom';
 import { listUnlocks, putEditionImage } from '../../src/data/unlocks';
 import type { Db } from '../../src/data/schema';
 import type { LibraryBook } from '../../src/domain/library';
@@ -145,9 +145,19 @@ describe('unlock', () => {
       ),
     );
   };
-  /** The welcome's 50 Bloom. */
-  const start = () =>
-    useBloom.getState().start(NOW, 'UTC', {
+  /** The welcome's 50 Bloom, with 1.2's gift already had and gone. */
+  const start = async () => {
+    await addBloom(db, [
+      {
+        key: 'gift:1.2',
+        amount: 0,
+        kind: 'gift',
+        ref: null,
+        day: '2026-11-20',
+        createdAt: 1,
+      },
+    ]);
+    await useBloom.getState().start(NOW, 'UTC', {
       picture: false,
       about: false,
       dial: false,
@@ -155,6 +165,7 @@ describe('unlock', () => {
       circlesJoined: [],
       gems: [],
     });
+  };
 
   test('pays 20 Bloom and keeps the cover, together, with no rarity', async () => {
     await lookup();
@@ -206,9 +217,9 @@ describe('unlock', () => {
     expect(cover).not.toHaveBeenCalled();
     await start();
     for (const coverId of [11, 12])
-      expect(
-        await useUnlocks.getState().unlock('b', coverId),
-      ).toEqual(expect.objectContaining({ ok: true }));
+      expect(await useUnlocks.getState().unlock('b', coverId)).toEqual(
+        expect.objectContaining({ ok: true }),
+      );
     // 10 left: short for another unlock.
     expect(await useUnlocks.getState().unlock('b', 13)).toEqual({
       ok: false,

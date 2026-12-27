@@ -113,6 +113,8 @@ export function wording(row: BloomRow, words: Words): string {
   switch (row.kind) {
     case 'welcome':
       return 'Welcome';
+    case 'gift':
+      return 'A gift from Stoddle';
     case 'token':
       return `From a cover token for ${book}`;
     case 'unlock':

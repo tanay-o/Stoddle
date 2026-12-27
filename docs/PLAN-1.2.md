@@ -505,8 +505,8 @@ The order to build it in, each on its own branch, one on top of the other
 - [ ] **Everything that can be edited on a book is in one place,** a single option, not spread over Edit book, Your copy's Edit and the cover choices.
 - [ ] **Holding a book's cover, anywhere in the app, opens its edit menu,** the one that pops up. Today only the covers on Shelf do. This replaces "Holding a 3D book opens its settings" (26 December).
 - [ ] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).
-- [ ] **100 Bloom for everyone who updates.** Once a phone, as a row in the ledger with its own key, so a restore or a second launch doesn't pay twice.
-  - Open: do people who install Stoddle new get it too, or only those who had it before?
+- [x] **100 Bloom for everyone who updates.** Once a phone, as a row in the ledger with its own key, so a restore or a second launch doesn't pay twice.
+  - Answered: everyone, new installs too. **Built** 2026-12-27 on `feat/phone-test-notes`.
 - [ ] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.
   - My code also offers scanning a friend's code.
 - [ ] **Add a friend, and pop-ups like it, are redesigned** (`AddFriendSheet.tsx`). The gem opens a pop-up for scanning their code now.
