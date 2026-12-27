@@ -254,7 +254,7 @@ export function LogDisc(props: LogDiscProps) {
             {busy ? (
               <ActivityIndicator color={colors.onAccent} />
             ) : (
-              <CheckIcon color={colors.onAccent} size={sizes.dialIcon - 4} />
+              <CheckIcon color={colors.onAccent} size={sizes.dialIcon - 8} />
             )}
           </Pressable>
         </View>
@@ -281,7 +281,7 @@ function Gem({
       onPress={onPress}
       style={({ pressed }) => [styles.gem, pressed && styles.pressed]}
     >
-      <Icon color={colors.buckram} size={sizes.dialIcon - 4} />
+      <Icon color={colors.buckram} size={sizes.dialIcon - 8} />
     </Pressable>
   );
 }
@@ -319,7 +319,7 @@ function Hub({
       {({ pressed }) => (
         <>
           <View style={[styles.hub, pressed && styles.hubPressed]}>
-            <Icon color={colors.onAccent} size={sizes.dialIcon - 4} />
+            <Icon color={colors.onAccent} size={sizes.dialIcon - 8} />
           </View>
           {state === 'start' ? (
             <Text

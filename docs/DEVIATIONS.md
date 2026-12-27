@@ -1150,3 +1150,4 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - The tabs stand 6 pt further out and the lit one grows less, so none touches the next. Tabs lost their glow: the drop shows which is lit.
 - The Circles page ends higher, so its small buttons don't cover "Built with Offline Protocol".
 - **A lit gem's colour closes in from its rim**, as the edge swipe's does on the button, where it faded.
+- **The button shrinks while the dial is held or open** and grows back out of the tab chosen. Its icon is 32 pt, from 28.

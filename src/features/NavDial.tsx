@@ -183,7 +183,15 @@ const STAGGER = 0.06;
 const DOT = 8;
 /** Little enough that the lit tab never touches the next one. */
 const LIT_SCALE = 1.07;
-const HELD_SCALE = 0.92;
+/** The button while the dial is held or open: most of it has flowed into the tab's own. */
+const SMALL = 0.66;
+/** It grows back out of the tab chosen as that folds into it, a little past its size. */
+const GROWS = {
+  mass: 1,
+  stiffness: 190,
+  damping: 15,
+  reduceMotion: ReduceMotion.Never,
+};
 /** How far the button leans while a flick is under way, in degrees. */
 const FLICK_TILT = 6;
 /** A flick starts once the thumb has gone this far sideways, before the hold could begin. */
@@ -588,10 +596,15 @@ export function NavDial({
   const introLaunch = useSharedValue(0);
   const [introNote, setIntroNote] = useState(false);
 
-  const changeMode = useCallback((next: Mode) => {
-    modeRef.current = next;
-    setMode(next);
-  }, []);
+  const changeMode = useCallback(
+    (next: Mode) => {
+      modeRef.current = next;
+      setMode(next);
+      if (next === 'sticky' && !reduceMotion)
+        held.value = withSpring(SMALL, SNAP_SPRING);
+    },
+    [held, reduceMotion],
+  );
 
   // A gem held long enough brings out its tab's ring; after that, each tab the thumb moves onto.
   const dwell = useSubGemDwell(SUB_GEM_HOLD_MS, (tab, first) => {
@@ -623,10 +636,11 @@ export function NavDial({
       if (to !== undefined) fluidHome.value = to;
       setChosen(to === undefined || to === currentRef.current ? null : to);
       progress.value = withTiming(0, reduceMotion ? FADE : CLOSE);
+      held.value = reduceMotion ? 1 : withSpring(1, GROWS);
       litIndex.value = -1;
       setLit(-1);
     },
-    [progress, litIndex, fluidHome, reduceMotion],
+    [progress, held, litIndex, fluidHome, reduceMotion],
   );
 
   // The open tab's gem, each time the fan opens and after a jump from another screen. A choice
@@ -951,7 +965,7 @@ export function NavDial({
         progress.value = withTiming(1, FADE);
       } else {
         progress.value = withSpring(1, OPEN_SPRING);
-        held.value = withSpring(HELD_SCALE, SNAP_SPRING);
+        held.value = withSpring(SMALL, SNAP_SPRING);
       }
       scheduleOnRN(onHoldStart);
     },
@@ -975,7 +989,7 @@ export function NavDial({
     },
     onDeactivate: () => {
       'worklet';
-      held.value = withSpring(1, SNAP_SPRING);
+      held.value = reduceMotion ? 1 : withSpring(1, GROWS);
       scheduleOnRN(onHoldEnd, litIndex.value, ringTabUI.value);
     },
   });
@@ -1140,6 +1154,7 @@ export function NavDial({
       [GLOW_REST, 1],
       Extrapolation.CLAMP,
     ),
+    transform: [{ scale: held.value }],
   }));
   const dialStyle = useAnimatedStyle(() => ({
     transform: [{ scale: held.value }, { rotate: `${tilt.value}deg` }],
@@ -1440,11 +1455,13 @@ export function NavDial({
           all={allKinds}
           progress={progress}
           still={reduceMotion || open}
+          size={held}
         />
         {bloom ? <BloomBurst key={bloom.id} /> : null}
         <GestureDetector gesture={gesture}>
+          {/* It keeps its size, so the thumb is measured the same however small the button is. */}
           <Animated.View
-            style={[styles.dial, dialStyle]}
+            style={styles.touch}
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={
@@ -1478,23 +1495,25 @@ export function NavDial({
             onAccessibilityAction={onAccessibilityAction}
             testID="nav-dial"
           >
-            <DialBloomFace signal={bloom}>
-              <DialTabFace
-                tab={faceTab}
-                still={reduceMotion || sweep !== null}
-                face={faceOf}
-              />
-            </DialBloomFace>
-            <DialYearFace year={yearShown}>{faceOf(faceTab)}</DialYearFace>
-            {sweep && !bloom ? (
-              <DialSwipeFace key={sweep.id} sweep={sweep} face={swipeFace} />
-            ) : null}
-            {closedDot && !open ? (
-              <View
-                style={[styles.dot, styles.dialDot]}
-                testID="nav-dial-dot"
-              />
-            ) : null}
+            <Animated.View style={[styles.dial, dialStyle]}>
+              <DialBloomFace signal={bloom}>
+                <DialTabFace
+                  tab={faceTab}
+                  still={reduceMotion || sweep !== null}
+                  face={faceOf}
+                />
+              </DialBloomFace>
+              <DialYearFace year={yearShown}>{faceOf(faceTab)}</DialYearFace>
+              {sweep && !bloom ? (
+                <DialSwipeFace key={sweep.id} sweep={sweep} face={swipeFace} />
+              ) : null}
+              {closedDot && !open ? (
+                <View
+                  style={[styles.dot, styles.dialDot]}
+                  testID="nav-dial-dot"
+                />
+              ) : null}
+            </Animated.View>
           </Animated.View>
         </GestureDetector>
       </View>
@@ -2183,6 +2202,7 @@ const useStyles = makeStyles(colors => ({
     height: DIAL,
     alignItems: 'center',
   },
+  touch: { width: DIAL, height: DIAL },
   dial: {
     width: DIAL,
     height: DIAL,

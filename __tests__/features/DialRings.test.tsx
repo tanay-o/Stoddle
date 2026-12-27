@@ -8,8 +8,15 @@ import { DialRing } from '../../src/features/DialRings';
 
 const hidden = { includeHiddenElements: true };
 const progress = makeMutable(0);
+const size = makeMutable(1);
 const ring = (kinds: WaitingKind[], all = kinds, still = false) => (
-  <DialRing kinds={kinds} all={all} progress={progress} still={still} />
+  <DialRing
+    kinds={kinds}
+    all={all}
+    progress={progress}
+    still={still}
+    size={size}
+  />
 );
 const coming = () => screen.queryByTestId('dial-ring-coming', hidden);
 

@@ -111,6 +111,7 @@ export function DialRing({
   all,
   progress,
   still,
+  size,
 }: {
   kinds: WaitingKind[];
   /** Every kind waiting, wherever it shows: moving between tabs is no arrival. */
@@ -118,6 +119,8 @@ export function DialRing({
   progress: SharedValue<number>;
   /** Reduce Motion, or the dial is open: the ring is simply there. */
   still: boolean;
+  /** The button's own scale, which the ring keeps to. */
+  size: SharedValue<number>;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -173,16 +176,7 @@ export function DialRing({
       [1, 0],
       Extrapolation.CLAMP,
     ),
-    transform: [
-      {
-        scale: interpolate(
-          progress.value,
-          [0, 0.45],
-          [1, 1.3],
-          Extrapolation.CLAMP,
-        ),
-      },
-    ],
+    transform: [{ scale: size.value }],
   }));
   const rim = sizes.dial / 2;
   const coming = useAnimatedProps(() => {
