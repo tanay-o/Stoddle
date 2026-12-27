@@ -39,6 +39,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Feel what happens** (user's request): setup ticks from step to step, a 3D book knocks as it lands, and so does a book you move to another shelf. A light double tap says a friend's book, page or message has arrived. Choices are felt more firmly. The Haptics switch turns it all off.
 
 ### Changed
+- **My code and a circle's code look new** (user's request): your picture, your name and the code on one card, with **Scan** beside it for a friend's code. A circle's code wears the circle's colour or its painting.
 - **Hold any cover for its menu** (user's request): on Me, in a circle, in Search, on a book's page or in 3D, just as on Shelf.
 - **A book you lend moves to the Lent shelf** (user's request) when your friend accepts it, and goes back to its own shelf when it is home, just as it was.
 - **A book's page is calmer** (user's request): the book in the middle, its other covers stacked beside it, and a plus for a new one. Tap the stack to open it out and choose. A copy you own stands beside them in 3D, always by itself.

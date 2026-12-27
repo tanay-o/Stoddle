@@ -38,9 +38,6 @@ import { useStorage } from '../../src/stores/storage';
 jest.mock('../../src/stores/resetSettings', () => ({
   resetSettings: jest.fn(async () => {}),
 }));
-jest.mock('../../src/features/me/MyCodeSheet', () => ({
-  MyCodeSheet: () => null,
-}));
 jest.mock('react-native-permissions', () => ({
   PERMISSIONS: { ANDROID: {}, IOS: {} },
   RESULTS: {},

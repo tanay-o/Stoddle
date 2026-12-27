@@ -28,9 +28,6 @@ jest.mock('../../src/stores/demo', () => ({
   useDemo: { getState: () => ({}) },
 }));
 
-jest.mock('../../src/features/me/MyCodeSheet', () => ({
-  MyCodeSheet: () => null,
-}));
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
@@ -115,13 +112,13 @@ async function renderMe() {
   await act(() => new Promise<void>(done => setTimeout(done, 0)));
 }
 
-test('Settings and Your code are Me’s gems (0.12.0)', async () => {
+test('Settings and My code are Me’s gems (0.12.0)', async () => {
   await renderMe();
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Settings' })),
   );
   expect(navigate).toHaveBeenLastCalledWith('Settings');
-  expect(screen.getByRole('button', { name: 'Your code' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'My code' })).toBeTruthy();
 });
 
 test('a tap on the picture changes it', async () => {

@@ -13,7 +13,7 @@ and its mist in `stores/scanMist.ts`.
 `qrOutput.zxing.ts` (ZXing, `modules/barcode`). Both hand over every code in a frame; ZXing also says
 how sharp and light the frame is.
 
-`ScanCodeScreen.tsx` (0.12.0, People route `ScanCode`): one scanner for every code the app makes,
+`../codes/ScanSide.tsx` (0.12.0, Messages route `ScanCode`; since 1.2 one side of `CodesScreen`): one scanner for every code the app makes,
 read by `parseAnyCode` (domain/docs). A person's code offers Add friend, Message and Invite to a
 circle (any circle you run, by `useCircle.invite(peer, circleId)`); a circle's code asks to join.
 

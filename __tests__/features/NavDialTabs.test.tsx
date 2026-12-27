@@ -287,7 +287,7 @@ test('tapped open, a tab is chosen and its gems then rest round the dial and run
   });
   await settle();
   await act(async () => {
-    fireEvent.press(screen.getByRole('button', { name: 'Your code' }));
+    fireEvent.press(screen.getByRole('button', { name: 'My code' }));
   });
   await settle();
   expectRan('Me', 'code');

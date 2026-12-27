@@ -28,7 +28,7 @@ The Me tab.
   format, profiles, what's in it, Export.
 - Their screens: `WhatOthersSeeScreen.tsx` (`Share`), `ProfilesScreen.tsx`, `ProfileEditScreen.tsx`,
   `FriendsScreen.tsx`, `AddFriendSheet.tsx`, `ReviewScreen.tsx`, `PictureScreen.tsx`
-  (emoji and colour, no photos since 1.1; the emoji grid is `../EmojiPicker.tsx`, shared with `ProfileEditScreen` and onboarding), `NameEditScreen.tsx`, `AboutEditScreen.tsx`, `MyCodeSheet.tsx`,
+  (emoji and colour, no photos since 1.1; the emoji grid is `../EmojiPicker.tsx`, shared with `ProfileEditScreen` and onboarding), `NameEditScreen.tsx`, `AboutEditScreen.tsx`, your code (`../codes/`, route `MyCode`),
   `DialScreen.tsx`, `DebugScreen.tsx`
   (dev builds only).
   The first profile is the main one (can't be deleted); `ProfileEditScreen`'s **Make main

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Scan a code (0.12.0): one scanner for every code the app makes. A person's code (the one on their
- * Me) offers Add friend, Message and, for a circle you run, Invite to a circle; you don't need to
+ * Scanning a code (0.12.0), one side of `CodesScreen`: one scanner for every code the app makes. A
+ * person's code (My code) offers Add friend, Message and, for a circle you run, Invite to a circle; you don't need to
  * share a circle. A circle's code asks its admins to add you, as Join a circle does.
  */
 import React, { useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { parseAnyCode, shortAddress } from '../../domain/docs';
 import type { CircleCode } from '../../domain/docs';
@@ -24,11 +24,8 @@ import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { AddFriendSheet } from '../me/AddFriendSheet';
 import { meshErrorText } from '../meshErrorText';
 import { ensureNearby } from '../nearbyGate';
-import type { MessagesParams } from '../messages/MessagesNavigator';
-import { QrScanner, ScanMessage, ScanOutcome } from './QrScanner';
+import { QrScanner, ScanMessage, ScanOutcome } from '../scan/QrScanner';
 import { circlePicture, personTop } from '../menuTop';
-
-type Props = NativeStackScreenProps<MessagesParams, 'ScanCode'>;
 
 type Step =
   | { kind: 'scanning' }
@@ -39,7 +36,14 @@ type Step =
   | { kind: 'joining'; code: CircleCode }
   | { kind: 'joined'; code: CircleCode; outcome: 'sent' | 'member' };
 
-export function ScanCodeScreen({ navigation }: Props) {
+export function ScanSide({
+  onMessage,
+  foot,
+}: {
+  onMessage: (address: string) => void;
+  /** Under the panel. */
+  foot: ReactNode;
+}) {
   const styles = useStyles();
   const me = useIdentity(state => state.address);
   const people = usePeople(state => state.people);
@@ -187,9 +191,7 @@ export function ScanCodeScreen({ navigation }: Props) {
                 compact
                 title="Message"
                 variant="plain"
-                onPress={() =>
-                  navigation.replace('Direct', { address: step.address })
-                }
+                onPress={() => onMessage(step.address)}
               />
               {adminCircles.length > 0 && (
                 <Button
@@ -265,7 +267,7 @@ export function ScanCodeScreen({ navigation }: Props) {
         return <ScanMessage tone="danger" text={step.text} />;
       default:
         return (
-          <ScanMessage text="Point the camera at a circle's code, or at a friend's. Theirs is on their Me page." />
+          <ScanMessage text="A friend's code, or a circle's. Stoddle knows which." />
         );
     }
   }
@@ -278,6 +280,7 @@ export function ScanCodeScreen({ navigation }: Props) {
         active={step.kind === 'scanning' || step.kind === 'error'}
         busy={step.kind === 'joining'}
         permissionText="Stoddle uses the camera to scan a code."
+        foot={foot}
       >
         {panel()}
       </QrScanner>

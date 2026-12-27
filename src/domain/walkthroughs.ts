@@ -183,7 +183,7 @@ export const WALKTHROUGHS: readonly Walkthrough[] = [
     steps: [
       {
         target: 'gems.code',
-        title: 'Your code',
+        title: 'My code',
         text: 'Friends scan this to add you.',
       },
       {

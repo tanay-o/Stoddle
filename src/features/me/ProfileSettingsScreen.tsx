@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Settings → your profile: how you appear, your profiles, what others see and your Bloom. */
-import React, { useState } from 'react';
+import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { lettersOf } from '../../domain/profile';
@@ -10,7 +10,6 @@ import { useIdentity } from '../../stores/identity';
 import { useProfiles } from '../../stores/profiles';
 import { Group, Row } from '../../ui/Group';
 import type { MeParams } from './MeNavigator';
-import { MyCodeSheet } from './MyCodeSheet';
 import { SettingsPage } from './SettingsPage';
 
 /** What the Picture row says. */
@@ -33,11 +32,9 @@ export function ProfileSettingsScreen({
   const symbol = useIdentity(state => state.symbol);
   const bloom = useBloom(state => state.balance);
   const profileCount = useProfiles(state => state.profiles.length);
-  const [showCode, setShowCode] = useState(false);
 
   return (
     <SettingsPage>
-      <MyCodeSheet visible={showCode} onClose={() => setShowCode(false)} />
       <Group>
         <Row
           title="Picture"
@@ -57,7 +54,7 @@ export function ProfileSettingsScreen({
           chevron
           onPress={() => navigation.navigate('About')}
         />
-        <Row title="My code" chevron onPress={() => setShowCode(true)} />
+        <Row title="My code" chevron onPress={() => navigation.navigate('MyCode')} />
       </Group>
       <Group>
         <Row

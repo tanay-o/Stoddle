@@ -72,13 +72,24 @@ test('a new phone walks through onboarding to Log, its first tab', async () => {
   await press('Next');
   await screen.findByText('Now a colour.');
   await press('Next');
+  await screen.findByText('Pick a theme.');
+  await press('Next');
   await screen.findByText('What do you read?');
   await press('Fantasy');
   await press('Horror');
   await press('Next');
+  await screen.findByText('How do you read?');
+  await press('Audio');
+  await press('Next');
+  await screen.findByText('In which languages?');
+  await press('Next');
+  await screen.findByText('Beyond books?');
+  await press('Skip this one');
   await screen.findByText('May Stoddle look books up online?');
   await press('Next');
   await screen.findByText('This is what others see.');
+  await press('Next');
+  await screen.findByText('Who sees what?');
   await press('Next');
   // No camera here, and no book: neither holds the reader up.
   await screen.findByText("Pick up the book you're reading.");

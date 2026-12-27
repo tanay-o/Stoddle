@@ -81,7 +81,6 @@ import { useProfileSuggestion } from './useProfileSuggestion';
 import type { WheelStop } from './ListWheel';
 import { nested } from '../navigationRef';
 import type { MeParams } from './MeNavigator';
-import { MyCodeSheet } from './MyCodeSheet';
 
 type Props = NativeStackScreenProps<MeParams, 'MeHome'>;
 
@@ -120,7 +119,6 @@ export function MeScreen({ navigation }: Props) {
   const reviewDue = useFriends(state => state.reviewDue);
   const { suggestion, dismissSuggestion } = useProfileSuggestion();
   const stacked = useWindowDimensions().fontScale >= STACK_FROM;
-  const [showCode, setShowCode] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
   const [editFrom, setEditFrom] = useState<Rect | null>(null);
   const editBadge = useRef<ComponentRef<typeof View>>(null);
@@ -137,7 +135,7 @@ export function MeScreen({ navigation }: Props) {
     navigation,
     tabGems('Me', {
       settings: () => navigation.navigate('Settings'),
-      code: () => setShowCode(true),
+      code: () => navigation.navigate('MyCode'),
     }),
   );
 
@@ -298,7 +296,7 @@ export function MeScreen({ navigation }: Props) {
             accessibilityRole="button"
             accessibilityLabel="Show my code"
             accessibilityHint="Friends scan it to add you or invite you to a circle."
-            onPress={() => setShowCode(true)}
+            onPress={() => navigation.navigate('MyCode')}
             style={[styles.badge, styles.badgeRight]}
           >
             <View style={styles.badgeDisc}>
@@ -355,7 +353,6 @@ export function MeScreen({ navigation }: Props) {
         <Text style={styles.chipText}>{`${bloom} Bloom`}</Text>
         <ChevronRightIcon color={colors.faint} size={CHIP_ICON} />
       </Pressable>
-      <MyCodeSheet visible={showCode} onClose={() => setShowCode(false)} />
 
       <ProfilesSheet
         visible={showProfiles}

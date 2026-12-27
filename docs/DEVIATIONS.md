@@ -1089,3 +1089,5 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 ## The redesigns from the phone test (1.2, user-approved pictures 2026-12-27)
 
 - **Setup asks again** for the theme, how and how much the reader reads, languages, interests, and which answers others see, which 1.2 had left out. A restored profile is asked only for the theme and what others see. The round steps stay at six: `stepOf` says whose a page shares.
+- **My code and Scan are one page** (`features/codes`), opened from Me on your code and from Messages on the camera. The camera runs only on its own side. The address is no longer shown, only copied. A circle's code sits on the circle's colour, or its painting.
+- **A name on a code's card is set in Philosopher** when that face has all its letters (`inCeremony`); any other name takes Montserrat whole. Everywhere else names stay out of Philosopher.

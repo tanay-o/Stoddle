@@ -500,7 +500,7 @@ The order to build it in, each on its own branch, one on top of the other
 **Redesigns approved from pictures, 27 December** (built on `feat/phone-redesigns`, in this order):
 
 1. [x] Setup: Theme (the list with each theme's three colours, and System, Light, Dark), How do you read? (format and pace), In which languages?, Beyond books?, and Who sees what? after Visible nearby. The round steps stay at six; pages that belong together share one.
-2. [ ] My code: one plain card with your picture standing over its top edge, name, handle and the code, then Copy address, and My code / Scan at the foot. The address itself isn't shown. The circle's code: a card in the circle's colour, or its painting, with its name, its readers and the code. No borders on either.
+2. [x] My code: one plain card with your picture standing over its top edge, name, handle and the code, then Copy address, and My code / Scan at the foot. The address itself isn't shown. The circle's code: a card in the circle's colour, or its painting, with its name, its readers and the code. No borders on either.
 3. [ ] Add a friend: people nearby, Scan their code and Show my code; then what they will see and for how long, on one page; waiting; friends. Requests and renewing look the same.
 4. [ ] A book's page: the other covers and the plus stand whole and small at the screen's edges, level with the book. A sideways swipe brings a cover in from the edge: it grows and takes the middle.
 5. [ ] Edit book holds everything: cover, details, your copy, your reading, lists, look up again, Remove. The pop-up keeps Log reading, Mark as finished, Move to and Edit book. Your copy's Edit opens the same page.
@@ -517,7 +517,7 @@ The order to build it in, each on its own branch, one on top of the other
 - [ ] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).
 - [x] **100 Bloom for everyone who updates.** Once a phone, as a row in the ledger with its own key, so a restore or a second launch doesn't pay twice.
   - Answered: everyone, new installs too. **Built** 2026-12-27 on `feat/phone-test-notes`.
-- [ ] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.
+- [x] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.
   - My code also offers scanning a friend's code.
 - [ ] **Add a friend, and pop-ups like it, are redesigned** (`AddFriendSheet.tsx`). The gem opens a pop-up for scanning their code now.
 - [ ] **An indicator whenever two phones exchange data,** showing how much is left, perhaps a ring. Also while lending (the note said "landing"), if something is still being sent.

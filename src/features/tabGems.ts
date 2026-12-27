@@ -39,7 +39,7 @@ export const TAB_GEMS: Record<TabName, BaseGem[]> = {
   Events: [],
   Me: [
     { key: 'settings', label: 'Settings', Icon: GearIcon },
-    { key: 'code', label: 'Your code', Icon: QrCodeIcon },
+    { key: 'code', label: 'My code', Icon: QrCodeIcon },
   ],
 };
 
