@@ -744,14 +744,13 @@ describe('the arc and the glow', () => {
     expect(halves.map(half => half.props.stroke)).not.toContain(undefined);
   });
 
-  test('every tab and outer gem has a glow, dark until it is lit', async () => {
+  test('every outer gem has a glow, dark until it is lit; the tabs have the drop instead', async () => {
     const { view } = setup({ pageGems: [log] });
     await view;
     await act$('activate');
     await longPress('Circles');
     const glows = screen.getAllByTestId('nav-dial-gem-glow', hidden);
-    // Four tabs and one gem on the outer ring; the resting gems have none.
-    expect(glows).toHaveLength(5);
+    expect(glows).toHaveLength(1);
     for (const glow of glows) {
       expect(StyleSheet.flatten(glow.props.style).opacity).toBe(0);
     }
@@ -1029,7 +1028,7 @@ test.each([320, 430])(
       const ring = Number(track.bottom) + Number(track.height) - 16 - 26;
       expect(await foot()).toBeGreaterThanOrEqual(ring + 30);
       // A ring's width lower without it.
-      expect(overTabs).toBeCloseTo((await foot()) - 74);
+      expect(overTabs).toBeCloseTo((await foot()) - 78);
       expect(screen.getByTestId('dial-readout-name', hidden)).toHaveTextContent(
         'Circles',
       );

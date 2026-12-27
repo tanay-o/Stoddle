@@ -12,8 +12,8 @@ import Svg, { Circle } from 'react-native-svg';
 import type { WaitingKind } from '../domain/friendsBar';
 import { useColors, waitingColours } from './theme';
 
-/** The ring's width from edge to edge, round a picture of this size. */
-export const ringSize = (picture: number) => picture * 1.25;
+/** The ring's width from edge to edge. It touches the picture, a hair under its edge (2026-12-28). */
+export const ringSize = (picture: number) => picture * 1.14;
 
 /** The coloured parts alone, inside an `Svg`: one for each kind, with a gap between them. */
 export function RingParts({
@@ -70,7 +70,7 @@ export function WaitingRing({
   const colors = useColors();
   const size = ringSize(picture);
   const middle = size / 2;
-  const line = size * 0.058;
+  const line = picture * 0.0725;
   const r = middle - line / 2;
   const dot = size * 0.125;
   const dotAt = middle + middle * 0.7;

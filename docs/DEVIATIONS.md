@@ -1140,3 +1140,12 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Notifications are one size**, with a tick and a cross in place of Accept and Decline.
 - Add friend lists friend requests, and Join a circle its invitations, since their gems count them.
 - The demo has a meetup somebody else plans, for the meetup colour. It has no Bloom to show: the demo never earns any.
+
+## The dial after the user tried it on a simulator (user's requests 2026-12-28)
+
+- **The ring lies inside one solid circle**, on the dial, its gems and at rest, with no gap and no outline. A friend's ring touches the picture. The first build had the ring outside the button.
+- **Moving to another tab parts the neck** and the next tab's half takes hold of the dial's midway, where the drop first slid along the arc.
+- **The dial shows the icon of the tab under the thumb**, with the edge swipe's colours, where it kept the open tab's.
+- **The label for the mist stands above the gems** and goes up with the tabs. It is over the scrim, so it can be tapped while the dial is open.
+- The tabs stand 6 pt further out and the lit one grows less, so none touches the next. Tabs lost their glow: the drop shows which is lit.
+- The Circles page ends higher, so its small buttons don't cover "Built with Offline Protocol".

@@ -72,3 +72,50 @@ export function neck(
     lean: slope * half * 0.42 * (1 - parted) ** 2,
   };
 }
+
+/** A neck is whole from here to 1. Below it, it has parted into two halves that pull back. */
+export const JOINS = 0.5;
+/** Half the width of the two halves where they touch. */
+const TIP = 2.5;
+
+/** One half of a parted neck, along the same line as `Neck`. */
+export interface Half {
+  start: { at: number; out: number };
+  handle: { at: number; out: number };
+  /** Where its round nose begins, how wide it is there, and where it ends. */
+  nose: { at: number; out: number };
+  tip: number;
+}
+
+/** The waist of a neck held this firmly: `JOINS` is a thread, 1 is at rest, past 1 it wobbles. */
+export function waistAt(n: Neck, link: number): number {
+  'worklet';
+  const firm = Math.min(1.4, Math.max(0, (link - JOINS) / (1 - JOINS)));
+  return TIP + (n.waist.out - TIP) * firm;
+}
+
+/**
+ * A half reaching for the other: `out` 1 touches it midway, 0 has gone back into its own drop. It
+ * keeps its water: the shorter it gets, the rounder.
+ */
+export function half(n: Neck, side: 'dial' | 'tab', out: number): Half {
+  'worklet';
+  const dial = side === 'dial';
+  const start = dial ? n.from : n.to;
+  const handle = dial ? n.fromHandle : n.toHandle;
+  const f = Math.min(1, Math.max(0, out));
+  const back = 1 - f;
+  const wide = TIP + (start.out * 0.75 - TIP) * back ** 0.6;
+  // Gone, its tip lies on the drop's line at its hold, well inside its edge.
+  const tip = start.at + (n.waist.at - start.at) * f;
+  const way = dial ? 1 : -1;
+  return {
+    start,
+    handle: {
+      at: start.at + (handle.at - start.at) * f,
+      out: start.out + (handle.out - start.out) * f,
+    },
+    nose: { at: tip - way * wide, out: wide },
+    tip,
+  };
+}

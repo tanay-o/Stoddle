@@ -107,10 +107,6 @@ const useStyles = makeStyles((colors, type) => ({
     justifyContent: 'center',
   },
   year: { backgroundColor: colors.buckram },
-  icon: {
-    backgroundColor: colors.leaf,
-    borderWidth: EDGE,
-    borderColor: colors.rule,
-  },
+  icon: { backgroundColor: colors.leaf },
   figures: { ...type.yearDial, color: colors.onAccent },
 }));

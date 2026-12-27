@@ -295,3 +295,15 @@ describe('scrollGemsStep', () => {
     expect(scrollGemsStep(SCROLL_START, SCROLL_STEP - 1).signal).toBeNull();
   });
 });
+
+test('the lit tab never touches the next one, rings and all', () => {
+  const RINGED = 70;
+  const LIT = 1.07;
+  for (const count of [2, 3, 4, 5]) {
+    const [a, b] = optionAngles(count, spreadFor(count)).map(angle =>
+      optionOffset(angle, 122),
+    );
+    const apart = Math.hypot(a.x - b.x, a.y - b.y);
+    expect(apart - (RINGED * LIT + RINGED) / 2).toBeGreaterThan(3);
+  }
+});

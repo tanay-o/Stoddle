@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { WAIST, neck } from '../../src/domain/fluid';
+import { JOINS, WAIST, half, neck, waistAt } from '../../src/domain/fluid';
 
 const A = 32;
 const B = 35;
@@ -38,4 +38,24 @@ test('it leaves each drop on its edge, along its curve', () => {
 test('however far a spring pulls it, it never breaks', () => {
   for (const pull of [-1, 0, 1, 2])
     expect(neck(A, B, REST * 1.15, REST, pull)!.waist.out).toBeGreaterThan(0);
+});
+
+test('parted, the two halves touch midway and pull back into their own drops', () => {
+  const n = neck(A, B, REST, REST)!;
+  const [dial, tab] = [half(n, 'dial', 1), half(n, 'tab', 1)];
+  expect(dial.tip).toBeCloseTo(n.waist.at);
+  expect(tab.tip).toBeCloseTo(n.waist.at);
+  // As thin as the neck is when it parts.
+  expect(dial.nose.out).toBeCloseTo(waistAt(n, JOINS));
+  expect(tab.nose.out).toBeCloseTo(waistAt(n, JOINS));
+  expect(half(n, 'dial', 0).tip).toBeLessThan(A);
+  expect(half(n, 'tab', 0).tip).toBeGreaterThan(REST - B);
+  // The shorter, the rounder.
+  expect(half(n, 'dial', 0.4).nose.out).toBeGreaterThan(dial.nose.out);
+});
+
+test('taking hold, the neck thickens to its rest', () => {
+  const n = neck(A, B, REST, REST)!;
+  expect(waistAt(n, 0.75)).toBeGreaterThan(waistAt(n, JOINS));
+  expect(waistAt(n, 1)).toBeCloseTo(WAIST);
 });

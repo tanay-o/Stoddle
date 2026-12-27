@@ -891,7 +891,7 @@ export const sizes = {
   /** A tab on the dial's fan. */
   dialOption: 52,
   /** How far the fan's tabs sit from the dial's centre, on a phone wide enough. */
-  dialRadius: 116,
+  dialRadius: 122,
   /**
    * The dial's own footprint at the bottom of a screen, not counting the safe area: the dial, 4 pt
    * under it and 8 pt over it. Screens run under the floating dial and pad their content by this

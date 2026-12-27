@@ -12,8 +12,8 @@
  *
  * On a nearby screen the ribbons tell how nearby sync is: red while sync is off, or Bluetooth is
  * off or not allowed, amber while sync has failed or is retrying, and a brief green once it is back. Red
- * never clears with scrolling; the others do. `capsule`, when given, sits above the dial and fades
- * with the mist: the screen says there why the mist has a colour.
+ * never clears with scrolling; the others do. `DialMistLabel` says why the mist has a colour, and
+ * fades with it.
  *
  * The book scanner (1.1) raises it to just under its box (`top`) and gives it its own colours, with
  * the accent while it finds the book.
@@ -23,21 +23,12 @@
  *
  * The mist itself never takes touches.
  */
-import React, {
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
-import type { ReactNode } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
-import Animated, {
+import {
   Easing,
   ReduceMotion,
-  useAnimatedReaction,
-  useAnimatedStyle,
   useDerivedValue,
   useFrameCallback,
   useReducedMotion,
@@ -46,7 +37,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import type { SharedValue } from 'react-native-reanimated';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import {
@@ -56,10 +46,10 @@ import {
   MIST_TONE_MS,
 } from '../domain/motionValues';
 import type { MistTone } from '../domain/syncHealth';
-import { dialBottom, useMistHeight } from './dialInset';
+import { useMistHeight } from './dialInset';
 import { MIST_LOOP_S, MIST_SHADER } from './mistShader';
 import { useMistSignal } from './mistScroll';
-import { sizes, spacing, useColors } from './theme';
+import { useColors } from './theme';
 
 /** How far a page scrolls to clear all of it. */
 const CLEAR_OVER = 120;
@@ -67,11 +57,6 @@ const CLEAR_OVER = 120;
 const FOLLOW_MS = 80;
 /** The least time a nearly full mist takes to fill up. */
 const GATHER_MIN_MS = 600;
-/** The capsule shows from this much mist, in full from `CAPSULE_FULL`, and takes touches above it. */
-const CAPSULE_FROM = 0.35;
-const CAPSULE_FULL = 0.85;
-const CAPSULE_TOUCH = 0.5;
-
 const LIFT = { ...MIST_LIFT_SPRING, reduceMotion: ReduceMotion.Never };
 
 const effect = Skia.RuntimeEffect.Make(MIST_SHADER);
@@ -95,18 +80,12 @@ function useToneFade(own: boolean, still: boolean): SharedValue<number> {
   return fade;
 }
 
-const ease = (t: number) => {
-  'worklet';
-  const c = Math.min(1, Math.max(0, t));
-  return c * c * (3 - 2 * c);
-};
-
 export function DialMist({
   tone = 'normal',
   top = null,
   lift = null,
   reach = 0,
-  capsule,
+  amount: given,
 }: {
   tone?: MistTone;
   /** Where its top goes, in points from the window's top. Never lower than usual. */
@@ -118,7 +97,8 @@ export function DialMist({
    * could flash.
    */
   reach?: number;
-  capsule?: ReactNode;
+  /** Told how much mist there is, 0 to 1, for the label that fades with it (`DialMistLabel`). */
+  amount?: SharedValue<number>;
 }) {
   const colors = useColors();
   const usual = useMistHeight();
@@ -129,7 +109,6 @@ export function DialMist({
     lift ?? 0,
   );
   const up = lift !== null;
-  const bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const still = useReducedMotion();
   /** How high it stands; a canvas raised for the scanner keeps that size until it has sunk back. */
   const risen = useSharedValue(wanted);
@@ -162,7 +141,8 @@ export function DialMist({
   }, [risen, lifted, wanted, up, still]);
   const canvas = Math.max(height, reach);
   /** How much mist there is: 0 is clear, 1 is settled. */
-  const amount = useSharedValue(0);
+  const own = useSharedValue(0);
+  const amount = given ?? own;
   /** Where scrolling is taking it. */
   const target = useSharedValue(1);
   /** The mist's clock in seconds, wrapping every loop. */
@@ -251,20 +231,6 @@ export function DialMist({
     tone: [normal.value, alarm.value, struggle.value, recovered.value],
   }));
 
-  // The capsule fades with the mist, and takes touches only while it can be seen.
-  const capsuleStyle = useAnimatedStyle(() => ({
-    opacity: ease(
-      (amount.value - CAPSULE_FROM) / (CAPSULE_FULL - CAPSULE_FROM),
-    ),
-  }));
-  const [touchable, setTouchable] = useState(true);
-  useAnimatedReaction(
-    () => amount.value > CAPSULE_TOUCH,
-    (now, before) => {
-      if (now !== before) scheduleOnRN(setTouchable, now);
-    },
-  );
-
   return (
     <View
       testID="dial-mist"
@@ -285,19 +251,6 @@ export function DialMist({
           </Canvas>
         )}
       </View>
-      {capsule && (
-        <Animated.View
-          testID="dial-mist-capsule"
-          pointerEvents={touchable ? 'box-none' : 'none'}
-          style={[
-            styles.capsule,
-            { bottom: dialBottom(bottomInset) + sizes.dial + spacing.sm },
-            capsuleStyle,
-          ]}
-        >
-          {capsule}
-        </Animated.View>
-      )}
     </View>
   );
 }
@@ -309,11 +262,5 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     overflow: 'hidden',
-  },
-  capsule: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
   },
 });
