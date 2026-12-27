@@ -472,7 +472,7 @@ Pictures and a yes first
   - A book shows every genre that fits it, three at most (user, 2026-12-27).
 
 To talk through first
-- [ ] **Haptics, first in setup, then more prominent through the whole app.** The user chose moments and choices: every choice, step, tick, thing that lands and thing that finishes. Plain buttons and links stay silent.
+- [x] **Haptics, first in setup, then more prominent through the whole app.** **Built** on `feat/haptics`, phone check pending. The user chose moments and choices: every choice, step, tick, thing that lands and thing that finishes. Plain buttons and links stay silent.
   - **The list, gone through with the user on 2026-12-27.** Built last, so it covers the new screens too.
     - Setup: a light tick for the next step, a softer one for going back and for skipping, and a knock as the 3D book lands.
     - The app: a knock as a book is moved to another shelf, a light double tap as a book, a page or a message from a friend arrives while Stoddle is open, and a knock as the 3D book lands in the book view and back on Shelf.
@@ -488,7 +488,7 @@ The order to build it in, each on its own branch, one on top of the other
 4. `feat/book-view`.
 5. `feat/page-walkthrough`.
 6. `feat/genres`.
-7. `feat/haptics`, last, so it covers the new screens too.
+7. `feat/haptics`, last, so it covers the new screens too. **Built 2026-12-27.**
 8. The demo shows each new state (`makeDemo`), then the phone checks, then the release.
 
 **Tried on a simulator by the user on 2026-12-27:** the book's page, making a page and genres look good. One change is noted for later, not built:

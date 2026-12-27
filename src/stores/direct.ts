@@ -26,6 +26,7 @@ import {
 import { encodeChat } from '../domain/docs';
 import type { ChatEnvelope } from '../domain/types';
 import type { ChatStatus } from '../mesh/MeshService';
+import { noteArrival } from './arrivals';
 import { earnBloom } from './bloom';
 import { meshReady, useIdentity } from './identity';
 import { noteMessage } from './people';
@@ -203,6 +204,7 @@ export function attachDirect(): void {
   state().refresh().catch(warn);
   mesh.on('direct_received', e => {
     noteMessage(e.sender, e.ts).catch(warn);
+    noteArrival();
     (e.sender === state().peer ? state().reload() : state().refresh()).catch(
       warn,
     );

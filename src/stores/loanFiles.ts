@@ -51,6 +51,7 @@ import type {
 import { passedOn, stillIn } from '../domain/loans';
 import type { Loan, LoanExtras } from '../domain/loans';
 import type { MeshService } from '../mesh/MeshService';
+import { noteArrival } from './arrivals';
 import { useBookPages } from './bookPages';
 import { useLibrary } from './library';
 import { services } from './services';
@@ -463,6 +464,7 @@ export async function receiveFile(
     done: !asks,
   });
   await loadAll();
+  if (kind === 'page' || asks) noteArrival();
   if (kind === 'front' && body) await wearLentCover(loan.bookId, body);
   return loan;
 }

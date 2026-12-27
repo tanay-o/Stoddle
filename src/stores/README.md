@@ -48,6 +48,7 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
   `friends.ts`, `people.ts`, `nearby.ts` (phones near now), `profileSheet.ts`, `hello.ts` (Visible
   nearby, 0.12.0: sends and takes hellos), `notices.ts` (0.12.0: `useNotices`,
   accept/decline from a notice, seen ids).
+- `arrivals.ts` (1.2): counts a friend's book, page or message arriving while the app is open, for its haptic.
 - Notifications: `notify.ts` (posts what arrives, keeps reminders and the badge), `notifyPermission.ts`
   (asking, in context), `notificationPrefs.ts`, `listening.ts` (the background switch and
   Android's wake).

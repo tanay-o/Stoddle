@@ -50,6 +50,7 @@ import { useLaunch } from './stores/launch';
 import { attachListening } from './stores/listening';
 import { attachSyncHealth } from './stores/syncHealth';
 import { useAppearance } from './stores/appearance';
+import { useArrivals } from './stores/arrivals';
 import { useIdentity } from './stores/identity';
 import { attachLog, useLog } from './stores/log';
 import { attachLogDraft, useLogDraft } from './stores/logDraft';
@@ -65,7 +66,7 @@ import { configureServices } from './stores/services';
 import { attachStats } from './stores/stats';
 import { deviceTimeZone } from './stores/device';
 import { useWalkthroughs } from './stores/walkthroughs';
-import { setHapticsEnabled } from './ui/haptics';
+import { haptics, setHapticsEnabled } from './ui/haptics';
 import { Celebrations } from './features/Celebrations';
 import { LaunchReveal } from './ui/LaunchReveal';
 import { useNavigationStyles } from './ui/navigation';
@@ -130,6 +131,7 @@ attachListening();
 attachSyncHealth();
 // The Haptics switch in Settings reaches every haptic, wherever it plays.
 useAppearance.subscribe(state => setHapticsEnabled(state.haptics));
+useArrivals.subscribe(() => haptics.arrived());
 useAppearance
   .getState()
   .restore()

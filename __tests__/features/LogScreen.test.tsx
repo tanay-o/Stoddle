@@ -17,6 +17,7 @@ import { QUOTED_PICKS } from '../../src/domain/quotedPicks';
 import { NO_NOTES } from '../../src/domain/sessionNotes';
 import { LogPage } from '../../src/features/log/LogPage';
 import { LogScreen } from '../../src/features/log/LogScreen';
+import { haptics } from '../../src/ui/haptics';
 import { useLogPage } from '../../src/stores/logPage';
 import { useLaunch } from '../../src/stores/launch';
 import { useCircles } from '../../src/stores/circles';
@@ -186,11 +187,18 @@ test('tapping a side book on a pile brings it to the middle; tapping the middle 
   expect(useLibrary.getState().selectedId).toBe('r1');
 });
 
-test('Move to… offers the other piles', async () => {
+test('Move to… offers the other piles, and a move that worked is felt', async () => {
+  const moved = jest.spyOn(haptics, 'moved');
   await renderLog();
   await choose('Move to…');
+  move.mockResolvedValueOnce({ ok: false } as never);
   await act(() => fireEvent.press(screen.getByText('Want to read')));
   expect(move).toHaveBeenCalledWith('r1', 'want');
+  expect(moved).not.toHaveBeenCalled();
+  await choose('Move to…');
+  move.mockResolvedValueOnce({ ok: true } as never);
+  await act(() => fireEvent.press(screen.getByText('Want to read')));
+  expect(moved).toHaveBeenCalledTimes(1);
 });
 
 test('Didn’t finish asks why: a quick pick fills the reason, Skip keeps none', async () => {

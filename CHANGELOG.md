@@ -34,6 +34,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Your own pages** (user's request): add pages to a book you own. Scan one and tap **Add to your copy**, as text or as a photo, or tap + inside the open book for a blank one. Type on it, highlight in four colours, and stick on notes, page tabs and strips. Everything is saved, and shows in the 3D book among what your friends left. A photo of a page is kept only when you choose it, and leaves your phone only if you tick it when lending the book or giving it back.
 - **Join two copies of a book** (user's request): when a book in a pasted list is on your shelf already, tap it and choose **Join with my copy**. It stays one book, with both ISBNs. Edit book lists the ISBN of each copy joined, also after merging a book that is on your shelf twice.
 
+- **Feel what happens** (user's request): setup ticks from step to step, a 3D book knocks as it lands, and so does a book you move to another shelf. A light double tap says a friend's book, page or message has arrived. Choices are felt more firmly. The Haptics switch turns it all off.
+
 ### Changed
 - **A book's page is calmer** (user's request): the book in the middle, its other covers stacked beside it, and a plus for a new one. Tap the stack to open it out and choose. A copy you own stands beside them in 3D, always by itself.
 - **Peel off the old cover** (user's request): the plus finds one new cover for 20 Bloom. Pull the old cover off by its corner to see it, then use it or keep the old one. If it doesn't load, no Bloom is spent.

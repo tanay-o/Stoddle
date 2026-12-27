@@ -18,7 +18,6 @@ import { useLibrary } from '../stores/library';
 import { useProfiles } from '../stores/profiles';
 import { ActionSheet } from '../ui/ActionSheet';
 import type { SheetTop } from '../ui/ActionSheet';
-import { haptics } from '../ui/haptics';
 import { LogIcon, QuoteIcon } from '../ui/icons';
 import type { IconProps } from '../ui/icons';
 import type { useConfirm } from '../ui/useConfirm';
@@ -149,10 +148,7 @@ export function usePicks(ask: ReturnType<typeof useConfirm>['ask']): {
                 chosen: place === each.place,
                 radio: true,
                 staysOpen: true,
-                onPress: () => {
-                  haptics.choose();
-                  setPlace(each.place);
-                },
+                onPress: () => setPlace(each.place),
               }))
         }
         confirm={

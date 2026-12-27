@@ -81,6 +81,7 @@ import { Button } from '../../ui/Button';
 import { BookCover } from '../../ui/BookCover';
 import { BookFlyer } from '../../ui/BookFlyer';
 import { formatDate } from '../../ui/format';
+import { haptics } from '../../ui/haptics';
 import { CoverTabs } from '../../ui/CoverTabs';
 import type { BookParts } from '../../ui/bookMesh';
 import { keptParts } from '../../ui/bookPartsKept';
@@ -506,13 +507,17 @@ export function BookScreen({ route, navigation }: Props) {
         ? { ...found, book: { parts, turn: BOOK.rest } }
         : found,
     );
+    const in3D = Boolean(parts && found.from);
     const go = () => {
       show();
       progress.value = withTiming(
         1,
         { duration: FLIGHT_MS, easing: ease.out },
         done => {
-          if (done) scheduleOnRN(setLanded, true);
+          if (!done) return;
+          scheduleOnRN(setLanded, true);
+          // Only the 3D book is felt landing; a flat cover just settles.
+          if (in3D) scheduleOnRN(haptics.landed);
         },
       );
     };
@@ -546,16 +551,20 @@ export function BookScreen({ route, navigation }: Props) {
             setTimeout(go, fade.duration + 120);
             return;
           }
+          const parts = found.from ? flies3D.current() : null;
+          const in3D = parts !== null;
           const back = () => {
             setLanded(false);
             progress.value = withTiming(
               0,
               motionTiming('emphasized', 'inOut', false),
-              () => scheduleOnRN(go),
+              done => {
+                if (done && in3D) scheduleOnRN(haptics.landed);
+                scheduleOnRN(go);
+              },
             );
           };
           progress.value = 1;
-          const parts = found.from ? flies3D.current() : null;
           if (!parts) {
             setFlight(found);
             back();

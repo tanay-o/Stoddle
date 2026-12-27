@@ -6,7 +6,7 @@
  */
 import { trigger, triggerPattern } from 'react-native-haptic-feedback';
 
-import { HAPTIC_PATTERNS, UNLOCK_HAPTIC } from '../domain/celebrations';
+import { ARRIVAL_HAPTIC, HAPTIC_PATTERNS, UNLOCK_HAPTIC } from '../domain/celebrations';
 import type { CelebrationKind } from '../domain/celebrations';
 import type { StepFeel } from '../domain/disc';
 
@@ -44,8 +44,20 @@ export const haptics = {
   swipe: () => play('impactLight'),
   /** Log's logo gives up its Easter egg. */
   egg: () => play('soft'),
-  /** A tab is chosen. */
-  choose: () => play('impactLight'),
+  /** A tab, or anything else, is chosen. Firmer since 1.2. Choices in a pop-up menu are silent. */
+  choose: () => play('impactMedium'),
+  /** Setup goes on to its next step (1.2). */
+  step: () => play('impactLight'),
+  /** Setup goes back a step, or skips one: softer than going on. */
+  stepBack: () => play('soft'),
+  /** The 3D book lands: in setup, in its view, and back on Shelf (1.2). */
+  landed: () => play('impactMedium'),
+  /** A book is moved to another shelf (1.2). */
+  moved: () => play('impactMedium'),
+  /** A book, a page or a message came from a friend (1.2): a light double tap. */
+  arrived: () => {
+    if (enabled) triggerPattern(ARRIVAL_HAPTIC, options);
+  },
   /** The thumb lifts without choosing, and the fan folds away. */
   cancel: () => play('soft'),
   /**

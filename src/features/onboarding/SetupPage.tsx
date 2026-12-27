@@ -2,7 +2,8 @@
 /**
  * One page of setup (1.2, user-approved pictures 2026-12-26), laid out as the goals questions are:
  * Back, a short question at the top, one thing in the middle, the row of steps, and Next. What is
- * in the middle scrolls when it is taller than its room, as with large text.
+ * in the middle scrolls when it is taller than its room, as with large text. Going on, back and past
+ * a step are each felt, and only here (user's request 2026-12-27).
  */
 import React, { useContext, useEffect } from 'react';
 import type { ReactNode } from 'react';
@@ -15,6 +16,7 @@ import type { SetupPage as Page } from '../../domain/setupFlow';
 import { BackBar } from '../../ui/BackButton';
 import { Button } from '../../ui/Button';
 import { dialBottom } from '../../ui/dialInset';
+import { haptics } from '../../ui/haptics';
 import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { SetupSteps } from './SetupSteps';
 
@@ -48,6 +50,12 @@ interface Props {
   children?: ReactNode;
 }
 
+/** `run` with its haptic first. */
+const felt = (feel: () => void, run: () => void) => () => {
+  feel();
+  run();
+};
+
 export function SetupPage({
   title,
   line,
@@ -80,7 +88,11 @@ export function SetupPage({
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.page}>
       {onBack ? (
-        <BackBar top={insets.top} onPress={onBack} disabled={backDisabled} />
+        <BackBar
+          top={insets.top}
+          onPress={felt(haptics.stepBack, onBack)}
+          disabled={backDisabled}
+        />
       ) : (
         <View style={{ height: insets.top + sizes.minTap }} />
       )}
@@ -123,7 +135,7 @@ export function SetupPage({
               variant={quiet ? 'plain' : 'primary'}
               disabled={nextDisabled}
               busy={busy}
-              onPress={onNext}
+              onPress={felt(haptics.step, onNext)}
             />
           ) : null)}
       </View>
@@ -138,7 +150,7 @@ export function SetupPage({
         {skip && onSkip ? (
           <Pressable
             accessibilityRole="button"
-            onPress={onSkip}
+            onPress={felt(haptics.stepBack, onSkip)}
             disabled={busy}
             style={styles.skip}
           >

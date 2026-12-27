@@ -3,7 +3,7 @@
  * The reader's book in setup (1.2): it comes in from the right edge, turning in 3D to rest, and goes
  * off the left one turning on. It never fades or pops: it waits out of sight until it is drawn, and
  * the page moves on once it is gone. Without a cover, or where it can't be drawn, the flat book
- * makes the same way. Reduce Motion: it fades.
+ * makes the same way. A knock is felt as it lands. Reduce Motion: it fades, with no knock.
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
@@ -13,11 +13,13 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { bindingForTitle } from '../../domain/bindings';
 import { BOOK } from '../../domain/book3d';
 import { Book3D } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
+import { haptics } from '../../ui/haptics';
 import { duration, ease } from '../../ui/motion';
 
 const IN_MS = 900;
@@ -68,7 +70,10 @@ export function FlyingBook({
     };
     if (still) turn.value = BOOK.rest;
     else turn.value = withTiming(BOOK.rest, move);
-    at.value = withTiming(0, move);
+    at.value = withTiming(0, move, done => {
+      // Sent off before it got here: nothing lands.
+      if (done && !still) scheduleOnRN(haptics.landed);
+    });
   }, [at, turn, still]);
 
   useEffect(() => {

@@ -41,6 +41,7 @@ import {
   StarIcon,
   TrashIcon,
 } from '../../ui/icons';
+import { haptics } from '../../ui/haptics';
 import type { IconProps } from '../../ui/icons';
 import { TextPrompt } from '../../ui/TextPrompt';
 import type { SheetAction } from '../../ui/ActionSheet';
@@ -200,7 +201,8 @@ export function useBookActions({
     }
     try {
       const result = await useLibrary.getState().move(target.id, to);
-      if (!result.ok) setNeedsPages(target);
+      if (result.ok) haptics.moved();
+      else setNeedsPages(target);
     } catch (e) {
       setError(meshErrorText(e));
     }

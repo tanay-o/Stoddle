@@ -54,6 +54,9 @@ export const HAPTIC_PATTERNS: Record<CelebrationKind, HapticBeat[]> = {
 /** A cover opened: one short tap, the same for every cover. */
 export const UNLOCK_HAPTIC: HapticBeat[] = [tap(0, 0.6)];
 
+/** A book, a page or a message from a friend, while the app is open: two light taps. */
+export const ARRIVAL_HAPTIC: HapticBeat[] = [tap(0, 0.45), tap(130, 0.45)];
+
 /** Confetti marks the milestones; a book added only plays its haptic. */
 export function hasConfetti(kind: CelebrationKind): boolean {
   return kind !== 'bookAdded';
