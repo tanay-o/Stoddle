@@ -16,6 +16,7 @@ import Animated, {
 
 import { edgeRefs, useWaitForEdges } from '../../ui/EdgeSwipe';
 import { spring } from '../../ui/motion';
+import { holdGesture } from '../../ui/holdGesture';
 
 /** How far a finger tilts the cover, in degrees at most. */
 const MAX_TILT = 14;
@@ -26,6 +27,7 @@ export const SWIPE_FROM = 12;
 /** The cover under a finger: it tilts toward the finger and springs back; a tap runs `onTap`. */
 export function TiltCover({
   onTap,
+  onHold,
   label,
   tilt = true,
   onSwipeDown,
@@ -33,6 +35,8 @@ export function TiltCover({
   children,
 }: {
   onTap: () => void;
+  /** It was held: its book's Edit menu opens. */
+  onHold?: () => void;
   label: string;
   /** Off, the cover only takes taps: the tilt belongs to the full-size cover (2026-11-23). */
   tilt?: boolean;
@@ -72,6 +76,8 @@ export function TiltCover({
     .runOnJS(true)
     .onEnd(() => onTap());
 
+  const held = holdGesture(() => onHold?.());
+
   const style = useAnimatedStyle(() => ({
     transform: [
       { perspective: 700 },
@@ -81,7 +87,11 @@ export function TiltCover({
   }));
 
   return (
-    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+    <GestureDetector
+      gesture={
+        onHold ? Gesture.Exclusive(pan, held, tap) : Gesture.Exclusive(pan, tap)
+      }
+    >
       <Animated.View
         style={style}
         accessible
@@ -89,6 +99,12 @@ export function TiltCover({
         accessibilityLabel={`${label}, cover`}
         accessibilityHint={hint}
         onAccessibilityTap={onTap}
+        accessibilityActions={
+          onHold ? [{ name: 'longpress', label: 'Actions' }] : undefined
+        }
+        onAccessibilityAction={event => {
+          if (event.nativeEvent.actionName === 'longpress') onHold?.();
+        }}
       >
         {children}
       </Animated.View>

@@ -68,6 +68,8 @@ import { useDialInset } from '../../ui/dialInset';
 import type { CircleBook } from '../../domain/circleBooks';
 import { useShelfMatch } from './shelfBook';
 import { useConfirm } from '../../ui/useConfirm';
+import { HeldCover } from '../HeldCover';
+import { holdBook, shelfBookOf } from '../holdBook';
 
 type Props = NativeStackScreenProps<CirclesParams, 'CircleInfo'>;
 
@@ -346,6 +348,7 @@ export function CircleScreen({ navigation }: Props) {
                     }
                     accessibilityState={{ selected: b.id === bookId }}
                     onPress={() => selectBook(b.id)}
+                    {...holdBook(shelfBookOf(activeCircleId, b.id))}
                     style={styles.shelfBook}
                   >
                     <BookCover binding={b.binding} image={covers[b.id]} />
@@ -380,12 +383,14 @@ export function CircleScreen({ navigation }: Props) {
             <View style={styles.titlePage}>
               {book && binding ? (
                 <View style={styles.cloth}>
-                  <BookCover
-                    binding={binding}
-                    size="title"
-                    title={book.title}
-                    image={bookId ? covers[bookId] : undefined}
-                  />
+                  <HeldCover bookId={readingIn} label={book.title}>
+                    <BookCover
+                      binding={binding}
+                      size="title"
+                      title={book.title}
+                      image={bookId ? covers[bookId] : undefined}
+                    />
+                  </HeldCover>
                   <View style={styles.titleText}>
                     <Text
                       style={styles.bookTitle}

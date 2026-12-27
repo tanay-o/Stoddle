@@ -109,3 +109,35 @@ test('a book painted before is in 3D from its first frame, even while it flies i
   expect(screen.getByTestId('book-3d')).toBeTruthy();
   expect(skin).not.toHaveBeenCalled();
 });
+
+test('held, it opens the book’s menu; one not on your shelf yet has none', async () => {
+  const onHold = jest.fn();
+  await render(
+    <GestureHandlerRootView>
+      <Book3D
+        title="Dune"
+        author="Frank Herbert"
+        front="data:front"
+        spine={null}
+        back={null}
+        pages={544}
+        condition="read"
+        seed="r1"
+        onCover={() => {}}
+        onHold={onHold}
+      >
+        <Text>flat cover</Text>
+      </Book3D>
+    </GestureHandlerRootView>,
+  );
+  await act(async () => {});
+  await fireEvent(book(), 'accessibilityAction', {
+    nativeEvent: { actionName: 'longpress' },
+  });
+  expect(onHold).toHaveBeenCalledTimes(1);
+  await screen.unmount();
+  await show();
+  expect(
+    book().props.accessibilityActions.map((a: { name: string }) => a.name),
+  ).not.toContain('longpress');
+});

@@ -52,6 +52,7 @@ import { answerLoan } from '../loans/answerLoan';
 import { MyCover } from '../MyCover';
 import { PersonAvatar } from '../PersonAvatar';
 import type { MessagesParams } from './MessagesNavigator';
+import { HeldCover } from '../HeldCover';
 
 type Props = NativeStackScreenProps<MessagesParams, 'Waiting'>;
 
@@ -182,13 +183,15 @@ function LoanRow({ loan }: { loan: Loan }) {
       // Their cover comes only once the book is accepted.
       picture={
         back ? (
-          <MyCover
-            bookId={loan.bookId}
-            binding={book?.binding ?? bindingForTitle(title)}
-            size="row"
-            title={title}
-            image={cover}
-          />
+          <HeldCover bookId={book?.id} label={title}>
+            <MyCover
+              bookId={loan.bookId}
+              binding={book?.binding ?? bindingForTitle(title)}
+              size="row"
+              title={title}
+              image={cover}
+            />
+          </HeldCover>
         ) : (
           <Mark kind="book" Icon={LendIcon} />
         )

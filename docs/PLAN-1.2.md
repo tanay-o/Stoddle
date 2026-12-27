@@ -347,7 +347,7 @@ Covers and the book view
   - Open: the tiers also set a cover's odds, stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it? Answered on 2026-12-27: all of it.
 - [x] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
   - Open: what does a tap do on a book that isn't 3D?
-- [ ] **Holding a 3D book opens its settings:** "basically the edit book thing".
+- [x] **Holding a 3D book opens its settings:** "basically the edit book thing". Built 2026-12-27 as holding any cover.
   - Open: the small Edit menu, or the Edit book page? On Shelf, in the book view, or both? What does holding a book that isn't 3D do?
 - [x] **Your copy's Edit also has the book's condition in it,** beside the photos of its front, spine and back. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
 - [ ] **The colour of the pages can be chosen,** also in Your copy's Edit, and shows on the 3D book.
@@ -503,7 +503,8 @@ The order to build it in, each on its own branch, one on top of the other
 - [x] **Setup: no goals.** "How many books etc." should not be asked there (`GoalsScreen.tsx`, `goals` in `domain/setupFlow.ts`).
   - Answered: they wait to be opened, in January too. **Built** 2026-12-27 on `feat/phone-test-notes`.
 - [ ] **Everything that can be edited on a book is in one place,** a single option, not spread over Edit book, Your copy's Edit and the cover choices.
-- [ ] **Holding a book's cover, anywhere in the app, opens its edit menu,** the one that pops up. Today only the covers on Shelf do. This replaces "Holding a 3D book opens its settings" (26 December).
+- [x] **Holding a book's cover, anywhere in the app, opens its edit menu,** the one that pops up. Today only the covers on Shelf do. This replaces "Holding a 3D book opens its settings" (26 December).
+  - **Built** 2026-12-27 on `feat/phone-test-notes` for every book on your own shelf, flat or in 3D. Not on a circle's book you don't read, the fans on Me's wheel (a tap opens those shelves), or pages where you choose a book or edit its cover.
 - [ ] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).
 - [x] **100 Bloom for everyone who updates.** Once a phone, as a row in the ledger with its own key, so a restore or a second launch doesn't pay twice.
   - Answered: everyone, new installs too. **Built** 2026-12-27 on `feat/phone-test-notes`.
@@ -514,14 +515,14 @@ The order to build it in, each on its own branch, one on top of the other
   - **What the SDK offers** (0.35.1, read 2026-12-27): `file_progress` gives chunks sent, their total and a percentage, but only for a file, and it counts chunks *sent*. Nothing in its types reports progress to the receiving phone, nor for messages and circle documents.
   - So the sender can show a true ring for the whole loan; `loanFiles.ts` already adds it up, but only the loan's card shows it. The receiver can be told by our own signal how many files are coming, and fill its ring a file at a time. For messages and circle data: a sign that something is moving, without an amount.
   - **It could also be much faster:** `requestFastLink` moves two phones onto Wi-Fi between them. The SDK says 1 MiB takes minutes over Bluetooth and seconds over that. One of the two must be an Android phone. On an iPhone it asks first, takes the phone off its Wi-Fi meanwhile, ends when the app is left, and needs Apple's Hotspot Configuration entitlement. Stoddle has that part of the SDK on for Android only (`docs/DEVIATIONS.md`), so the iPhone side would be new. To be tried on both phones.
-- [ ] **Bug: a lent book arrived as another version.** Android to iPhone: the book was scanned, in 3D and owned, but the iPhone showed a different one. The user expects the front, spine and back photos to come with it.
+- [ ] **Bug: a lent book arrived as another version** (fix built 2026-12-27 on `fix/lending-sends`, phone check pending)**.** Android to iPhone: the book was scanned, in 3D and owned, but the iPhone showed a different one. The user expects the front, spine and back photos to come with it.
   - They are meant to: `packLoan` packs all three with every loan, and they set out one at a time once the friend accepts and is in range. A cover looked up on Open Library can show until the front arrives.
   - Not known: whether the photos were still on their way, or never came. To find out first. Open: does the iPhone show the right book now?
 - [x] **The copy you lend moves to the Lent shelf.** A lent book was still on Reading next. It leaves the shelf it was on, and a message says it is moving to Lent.
   - A title can be on two shelves only as two copies: the one you lent on Lent, and another, such as one borrowed from a friend, on Borrowed, Reading now or in a circle. The copy lent is never on Reading now or Reading next.
   - Proposed: it moves when the friend accepts, not when it is offered, and goes back to its old shelf when it is home, with its progress, dates and rating untouched.
   - Answered: it moves when the friend accepts, and both messages show. **Built** 2026-12-27 on `feat/phone-test-notes`: the line on the Lend screen, and the notification when the friend has it.
-- [ ] **Bug: no names nearby,** with Visible nearby on on both phones. This was thought fixed (`fix/nearby-names`). Cause not known. What the code allows (`stores/hello.ts`):
+- [ ] **Bug: no names nearby** (fix built 2026-12-27 on `fix/lending-sends`, phone check pending)**,** with Visible nearby on on both phones. This was thought fixed (`fix/nearby-names`). Cause not known. What the code allows (`stores/hello.ts`):
   - A phone sends no hello to someone it holds as a friend, or shares a circle with (`knowsYou`): their name should come from the friend's card or the circle. If only one side holds the friendship, the other never gets a name. A book was lent between these two phones the same day, so they were friends: look here first.
   - A hello is also dropped, without a word, when the two clocks differ by more than a minute, or when it is over an hour old.
   - The Android phone's log had Bluetooth links being made that afternoon, but says nothing about hellos. The Debug screen should show each one sent, taken or dropped, and why.

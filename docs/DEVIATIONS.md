@@ -1079,3 +1079,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **It leaves its own shelf when the friend accepts,** and is back there once it is home. Nothing about the book is changed, so its shelf, progress, dates and rating are as they were. It is off Shelf's piles, See all, and Me's shelves and Reading now. Your own lists still hold it.
 - **Said twice:** "It moves to Lent until it is back" on the Lend screen, and in the notification when the friend has it.
 - While it is out, its menu has no Start reading and no Move to.
+
+## Holding a cover opens its menu everywhere (1.2, user's decision 2026-12-27)
+
+- **Any cover of a book on your shelf,** flat or in 3D, held for a third of a second, opens the same Edit menu Shelf's covers do (`features/holdBook.ts`, `BookMenuHost`). A screen reader has it as the action "Actions".
+- A circle's book has it only when you read it from your own shelf. Pages where you are choosing a book, or changing its cover, don't.
+- **Edit book from Log reading** puts that page on the dial first, with what was typed.

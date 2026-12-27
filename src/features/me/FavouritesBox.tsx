@@ -17,6 +17,7 @@ import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
 import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 import { MyCover } from '../MyCover';
+import { HeldCover } from '../HeldCover';
 
 export interface FavouriteCandidate {
   id: string;
@@ -69,14 +70,16 @@ export function FavouritesBox({
               key={`${favourite.title}|${favourite.author}`}
               style={styles.book}
             >
-              <MyCover
-                // One no longer on your shelf has no tabs.
-                bookId={book?.id ?? ''}
-                binding={book?.binding ?? 'buckram'}
-                size="title"
-                title={favourite.title}
-                image={book?.image}
-              />
+              <HeldCover bookId={book?.id} label={favourite.title}>
+                <MyCover
+                  // One no longer on your shelf has no tabs.
+                  bookId={book?.id ?? ''}
+                  binding={book?.binding ?? 'buckram'}
+                  size="title"
+                  title={favourite.title}
+                  image={book?.image}
+                />
+              </HeldCover>
               <Text style={styles.title} numberOfLines={1}>
                 {favourite.title}
               </Text>

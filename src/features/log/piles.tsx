@@ -15,6 +15,7 @@ import {
   PauseIcon,
 } from '../../ui/icons';
 import { MyCover } from '../MyCover';
+import { holdBook } from '../holdBook';
 
 /** Where a copy is while a friend has it. */
 export const LENT_TITLE = 'Lent';
@@ -103,6 +104,7 @@ export function PileRow({
       own={own}
       chevron
       onPress={onPress}
+      hold={holdBook(book.id)}
     />
   );
 }

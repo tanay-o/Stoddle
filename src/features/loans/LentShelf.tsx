@@ -21,6 +21,7 @@ import { LENT_TITLE } from '../log/piles';
 import { ShelfHeading } from '../log/ShelfHeading';
 import { LoanCard } from './LoanViews';
 import { showCameBack } from './WhatCameBack';
+import { useBookMenu } from '../../stores/bookMenu';
 
 export function LentShelf() {
   const styles = useStyles();
@@ -71,6 +72,7 @@ export function LentShelf() {
             smallCaption
             caption={item => [item.title, captionOf(item.id)]}
             coverLabel={item => `${item.title}, ${captionOf(item.id) ?? ''}`}
+            onHold={useBookMenu.getState().show}
             onOpen={(id, from) => {
               const x = lent.find(l => l.book.id === id);
               if (!x) return;

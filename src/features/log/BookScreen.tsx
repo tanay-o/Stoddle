@@ -681,6 +681,23 @@ export function BookScreen({ route, navigation }: Props) {
       ),
     );
   }
+  /** The Edit menu: the pencil's, and what holding the book opens (1.2). */
+  const openEdit = () => {
+    if (!book) return;
+    actions.openMenu(
+      book,
+      // A Stoddle pick is never shared (1.2).
+      shareTargets.length > 0 && !book.stoddle
+        ? [
+            {
+              title: 'Share with a circle…',
+              Icon: PersonAddIcon,
+              onPress: () => setSharing(true),
+            },
+          ]
+        : [],
+    );
+  };
   // The full-size cover stands alone: the gems go while it shows.
   const gems: PageGem[] =
     !book || leaving || display || copyOpen
@@ -696,20 +713,7 @@ export function BookScreen({ route, navigation }: Props) {
             key: 'edit',
             label: `Edit ${book.title}`,
             Icon: PencilIcon,
-            onPress: () =>
-              actions.openMenu(
-                book,
-                // A Stoddle pick is never shared (1.2).
-                shareTargets.length > 0 && !book.stoddle
-                  ? [
-                      {
-                        title: 'Share with a circle…',
-                        Icon: PersonAddIcon,
-                        onPress: () => setSharing(true),
-                      },
-                    ]
-                  : [],
-              ),
+            onPress: openEdit,
           },
           {
             key: 'move',
@@ -929,6 +933,7 @@ export function BookScreen({ route, navigation }: Props) {
             // A 3D book only ever opens in 3D, never as the flat full-size cover (2026-12-26).
             onCover={from => (pick ? onPages(from) : openCover(copyFront))}
             onPages={onPages}
+            onHold={openEdit}
             away={copyOpen}
             tabs={tabs}
             turned={bookTurn}
@@ -942,6 +947,7 @@ export function BookScreen({ route, navigation }: Props) {
     <TiltCover
       tilt={false}
       onTap={() => openCover(cover)}
+      onHold={openEdit}
       label={book.title}
       hint={openHint}
     >
@@ -1024,6 +1030,7 @@ export function BookScreen({ route, navigation }: Props) {
                   openAnother().catch(() => {});
                 }}
                 onOpen={() => openCover(shownCover)}
+                onHold={openEdit}
                 onIndex={at => setCentreKey(items[at]?.key ?? null)}
                 linesOf={linesOf}
                 onUse={item => {

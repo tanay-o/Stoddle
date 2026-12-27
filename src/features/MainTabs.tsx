@@ -44,6 +44,7 @@ import { useSlide } from './useSlide';
 import { useTabBadges } from './useTabBadges';
 import { useStartTab } from './useStartTab';
 import type { TabName } from './tabBadges';
+import { BookMenuHost } from './log/BookMenuHost';
 
 const routeOf = (id: GemId): TabName =>
   GEMS.find(gem => gem.id === id)?.route ?? 'Log';
@@ -106,6 +107,7 @@ export function MainTabs() {
         {/* The Log reading page sits under the dial, so its gems stay in reach. */}
         <LogPage />
         <WhatCameBack />
+        <BookMenuHost />
         <HowWasItCard />
         <NavDial
           {...props}

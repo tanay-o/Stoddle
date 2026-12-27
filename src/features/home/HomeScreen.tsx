@@ -44,6 +44,8 @@ import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
 import { DEFAULT_PLACE } from '../../domain/paintingPlace';
 import { BookShelf } from '../log/BookShelf';
 import { useDialInset } from '../../ui/dialInset';
+import { useBookMenu } from '../../stores/bookMenu';
+import { shelfBookOf } from '../holdBook';
 
 type Props = NativeStackScreenProps<CirclesParams, 'CirclesList'>;
 
@@ -177,6 +179,11 @@ function CircleCard({
             books={books}
             covers={covers}
             onOpen={id => onBook(id)}
+            canHold={id => shelfBookOf(circle.id, id) !== null}
+            onHold={id => {
+              const mine = shelfBookOf(circle.id, id);
+              if (mine) useBookMenu.getState().show(mine);
+            }}
             coverLabel={book => {
               const page = pageLine(book.id);
               return page !== null ? `${book.title}, page ${page}` : book.title;

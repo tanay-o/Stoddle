@@ -124,6 +124,7 @@ export function EditionCarousel({
   onHowToEarn,
   onPlus,
   onOpen,
+  onHold,
   onIndex,
   linesOf,
   onUse,
@@ -148,6 +149,8 @@ export function EditionCarousel({
   onPlus: () => void;
   /** The middle cover was tapped: show it on its own, full size. */
   onOpen: () => void;
+  /** The middle cover was held: the book's Edit menu opens. */
+  onHold: () => void;
   /** The cover in the middle changed. */
   onIndex: (index: number) => void;
   /** What is said under a cover that isn't on the book: its edition, and when it was opened. */
@@ -305,7 +308,13 @@ export function EditionCarousel({
       />
     );
     return tapped ? (
-      <TiltCover tilt={false} onTap={onOpen} label={title} hint={openHint}>
+      <TiltCover
+        tilt={false}
+        onTap={onOpen}
+        onHold={onHold}
+        label={title}
+        hint={openHint}
+      >
         {drawn}
       </TiltCover>
     ) : (

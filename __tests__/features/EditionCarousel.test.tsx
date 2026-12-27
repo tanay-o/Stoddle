@@ -40,6 +40,7 @@ const Covers = ({
       onHowToEarn={onHowToEarn}
       onPlus={onPlus}
       onOpen={() => {}}
+      onHold={() => {}}
       onIndex={onIndex}
       linesOf={item => ({ name: `Edition ${item.key}`, opened: 'Opened' })}
       onUse={onUse}

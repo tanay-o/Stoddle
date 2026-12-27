@@ -67,6 +67,7 @@ import {
 import { goTo } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
 import { LENT_TITLE, PILE_TITLES } from './piles';
+import { holdBook } from '../holdBook';
 
 type Props = NativeStackScreenProps<LogParams, 'Search'>;
 
@@ -474,6 +475,7 @@ const BookRow = memo(function BookRowInner({
         .filter(Boolean)
         .join(', ')}
       onPress={() => onOpen(id)}
+      {...(mine ? holdBook(id) : {})}
       style={({ pressed }) => [
         styles.row,
         first ? styles.first : styles.ruled,
