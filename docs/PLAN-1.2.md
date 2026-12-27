@@ -502,7 +502,7 @@ The order to build it in, each on its own branch, one on top of the other
 1. [x] Setup: Theme (the list with each theme's three colours, and System, Light, Dark), How do you read? (format and pace), In which languages?, Beyond books?, and Who sees what? after Visible nearby. The round steps stay at six; pages that belong together share one.
 2. [x] My code: one plain card with your picture standing over its top edge, name, handle and the code, then Copy address, and My code / Scan at the foot. The address itself isn't shown. The circle's code: a card in the circle's colour, or its painting, with its name, its readers and the code. No borders on either.
 3. [x] Add a friend: people nearby, Scan their code and Show my code; then what they will see and for how long, on one page; waiting; friends. Requests and renewing look the same.
-4. [ ] A book's page: the other covers and the plus stand whole and small at the screen's edges, level with the book. A sideways swipe brings a cover in from the edge: it grows and takes the middle.
+4. [x] A book's page: the other covers and the plus stand whole and small at the screen's edges, level with the book. A sideways swipe brings a cover in from the edge: it grows and takes the middle.
 5. [ ] Edit book holds everything: cover, details, your copy, your reading, lists, look up again, Remove. The pop-up keeps Log reading, Mark as finished, Move to and Edit book. Your copy's Edit opens the same page.
 6. [ ] Lending: sizes and a time before sending, and in the offer; a waiting screen (stay near, a progress bar, each part), out of reach, and an end on both phones once both know; a small ring while it goes on elsewhere, also when circles catch up. Give back uses the same screens. Offer and Accept are the two confirmations.
 
@@ -514,7 +514,7 @@ The order to build it in, each on its own branch, one on top of the other
 - [ ] **Everything that can be edited on a book is in one place,** a single option, not spread over Edit book, Your copy's Edit and the cover choices.
 - [x] **Holding a book's cover, anywhere in the app, opens its edit menu,** the one that pops up. Today only the covers on Shelf do. This replaces "Holding a 3D book opens its settings" (26 December).
   - **Built** 2026-12-27 on `feat/phone-test-notes` for every book on your own shelf, flat or in 3D. Not on a circle's book you don't read, the fans on Me's wheel (a tap opens those shelves), or pages where you choose a book or edit its cover.
-- [ ] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).
+- [x] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).
 - [x] **100 Bloom for everyone who updates.** Once a phone, as a row in the ledger with its own key, so a restore or a second launch doesn't pay twice.
   - Answered: everyone, new installs too. **Built** 2026-12-27 on `feat/phone-test-notes`.
 - [x] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.

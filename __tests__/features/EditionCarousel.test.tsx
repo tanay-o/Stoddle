@@ -5,7 +5,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import type { CarouselItem } from '../../src/domain/unlocks';
-import { EditionCarousel } from '../../src/features/log/EditionCarousel';
+import { CARD } from '../../src/features/log/coverCard';
+import {
+  EditionCarousel,
+  copySpot,
+  stackSpot,
+} from '../../src/features/log/EditionCarousel';
 
 const cover = (key: string, current = false): CarouselItem => ({
   kind: 'cover',
@@ -132,7 +137,7 @@ describe('with a 3D copy', () => {
       t => t.translateX !== undefined,
     )!.translateX!;
 
-  test('it stands by itself left of the worn cover, in 3D, with the others beyond it', async () => {
+  test('it stands by itself at the left edge, in 3D, with the others under it', async () => {
     await render(<Covers items={[X, Y, COPY, WORN]} />);
     expect(
       screen.getAllByTestId('book-3d', { includeHiddenElements: true }),
@@ -141,7 +146,11 @@ describe('with a 3D copy', () => {
     // It isn't counted with them.
     expect(screen.getByText('2 more covers')).toBeTruthy();
     expect(xOf('copy')).toBeLessThan(xOf('a'));
-    expect(xOf('y')).toBeLessThan(xOf('copy'));
+    const { copy, stack } = {
+      copy: copySpot(390, false),
+      stack: stackSpot(390, true),
+    };
+    expect(stack.y - copy.y).toBeGreaterThan(CARD.height * copy.scale);
   });
 
   test('a tap on it brings it to the middle, a tap on the others the first of them', async () => {
@@ -168,6 +177,19 @@ describe('with a 3D copy', () => {
     expect(screen.queryByTestId('cover-stack')).toBeNull();
   });
 });
+
+test.each([320, 360, 390, 430])(
+  'on a %i pt screen every small cover is whole, and clear of the book',
+  width => {
+    const book = -CARD.width / 2;
+    const stacks = [0, 1, 2].map(over => stackSpot(width, false, over));
+    for (const { x, scale } of [copySpot(width, false), ...stacks]) {
+      const half = (CARD.width * scale) / 2;
+      expect(x - half).toBeGreaterThanOrEqual(-width / 2);
+      expect(x + half).toBeLessThan(book);
+    }
+  },
+);
 
 describe('the plus', () => {
   test('says its price, and a tap goes to open a cover', async () => {

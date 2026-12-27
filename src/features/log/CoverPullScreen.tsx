@@ -217,7 +217,11 @@ export function CoverPullScreen({ route, navigation }: Props) {
           flyTo(
             wearing.current
               ? place
-              : { x: place.x + stack.x, y: place.y, scale: stack.scale },
+              : {
+                  x: place.x + stack.x,
+                  y: place.y + stack.y,
+                  scale: stack.scale,
+                },
           );
         }
         page.value = withTiming(

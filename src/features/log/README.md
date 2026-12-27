@@ -22,7 +22,7 @@ The personal library (the Shelf tab; its route is still `Log`).
 - **The book view** (`BookScreen.tsx`): under the title, a closed `BookDetails.tsx` row, the book's story (`BookStory.tsx`, 1.1), its stats and
   `BookTabs.tsx` (Words, Quotes, Notes, Cover), with nothing below. The cover flies in from the shelf; the book's covers
   (`EditionCarousel.tsx`, 1.2) are the worn one in the middle, the others in a stack on its left that a tap or a swipe opens out,
-  and a dashed plus on its right (`CoverPlus.tsx`) while an edition is left to open; `BookTiles.tsx`, `CoverTiles.tsx`,
+  and a dashed plus at the right edge (`CoverPlus.tsx`) while an edition is left to open; `BookTiles.tsx`, `CoverTiles.tsx`,
   `StatGrids.tsx`, `CoverDisplay.tsx` (full size), and the gems round the dial (+, Edit, Move, and the
   details gem from `DetailsGem.tsx` while details are missing).
 - **Opening a cover** (`CoverPullScreen.tsx`, route `CoverPull`, 1.2): one cover, with no choice. It is found on the phone or
