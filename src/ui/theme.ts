@@ -851,6 +851,8 @@ export const sizes = {
   menuTop: 56,
   /** Someone's picture, or a circle's, rising out of a menu as a cover does. */
   menuPerson: 96,
+  /** You and a friend, side by side while they decide. */
+  friendFace: 84,
   /** A circle's picture beside its name in a menu. */
   menuCircle: 28,
   /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */

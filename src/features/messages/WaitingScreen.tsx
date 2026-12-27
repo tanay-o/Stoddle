@@ -50,6 +50,7 @@ import {
 import { WaitingRing } from '../../ui/WaitingRing';
 import { answerLoan } from '../loans/answerLoan';
 import { MyCover } from '../MyCover';
+import { FriendRequestSheet } from '../me/FriendRequestSheet';
 import { PersonAvatar } from '../PersonAvatar';
 import type { MessagesParams } from './MessagesNavigator';
 import { HeldCover } from '../HeldCover';
@@ -90,6 +91,7 @@ export function WaitingScreen({ navigation, route }: Props) {
   const [firstName] = useState(theirs?.name);
   const name =
     knownName(person) || theirs?.name || firstName || shortAddress(address);
+  const [asked, setAsked] = useState(false);
   const openChat = () => navigation.navigate('Direct', { address });
   const big = useWindowDimensions().fontScale >= STACK_FROM;
   const message = (
@@ -130,7 +132,13 @@ export function WaitingScreen({ navigation, route }: Props) {
           <LoanRow key={loan.id} loan={loan} />
         ))}
         {requests.map(notice => (
-          <RequestRow key={notice.id} notice={notice} />
+          <RequestRow
+            key={notice.id}
+            notice={notice}
+            onOpen={
+              notice.ref.type === 'person' ? () => setAsked(true) : undefined
+            }
+          />
         ))}
         {theirs?.kinds.includes('message') && chat ? (
           <Pressable
@@ -159,6 +167,11 @@ export function WaitingScreen({ navigation, route }: Props) {
         )}
         {big ? message : null}
       </PageScroll>
+      <FriendRequestSheet
+        address={asked ? address : null}
+        name={name}
+        onClose={() => setAsked(false)}
+      />
       {big ? null : (
         <View style={[styles.foot, { paddingBottom: bottom + spacing.sm }]}>
           {message}
@@ -213,7 +226,14 @@ function LoanRow({ loan }: { loan: Loan }) {
   );
 }
 
-function RequestRow({ notice }: { notice: Notice }) {
+function RequestRow({
+  notice,
+  onOpen,
+}: {
+  notice: Notice;
+  /** A friend request opens to their card. */
+  onOpen?: () => void;
+}) {
   const { ref } = notice;
   const [title, line] =
     ref.type === 'invite'
@@ -235,6 +255,7 @@ function RequestRow({ notice }: { notice: Notice }) {
       yes="Accept"
       no="Decline"
       onAnswer={yes => (yes ? acceptNotice : declineNotice)(notice)}
+      onOpen={onOpen}
     />
   );
 }
@@ -248,6 +269,7 @@ function Row({
   yes,
   no,
   onAnswer,
+  onOpen,
 }: {
   testID: string;
   picture: ReactNode;
@@ -256,8 +278,11 @@ function Row({
   yes: string;
   no: string;
   onAnswer: (yes: boolean) => Promise<void>;
+  /** A tap on what it says, for more of it. */
+  onOpen?: () => void;
 }) {
   const styles = useStyles();
+  const colors = useColors();
   const { fontScale } = useWindowDimensions();
   const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
 
@@ -280,10 +305,20 @@ function Row({
   return (
     <AnswerSwipe yes={yes} no={no} disabled={busy !== null} onAnswer={answer}>
       <View style={styles.card} testID={testID}>
-        <View style={styles.main}>
+        <Pressable
+          disabled={!onOpen}
+          accessible={onOpen !== undefined}
+          accessibilityRole={onOpen ? 'button' : undefined}
+          accessibilityLabel={onOpen ? `${title}. ${line}` : undefined}
+          onPress={onOpen}
+          style={styles.main}
+        >
           {picture}
           <Words title={title} line={line} />
-        </View>
+          {onOpen ? (
+            <ChevronRightIcon color={colors.faint} size={sizes.searchIcon} />
+          ) : null}
+        </Pressable>
         <View style={fontScale >= STACK_FROM ? styles.stacked : styles.actions}>
           <Button
             compact

@@ -42,8 +42,8 @@ export interface SheetAction {
 
 /** What a sheet is about, over its choices, which are then a list with icons (1.2). */
 export interface SheetTop {
-  /** At the left, standing out of the box by what is taller than the title's room. */
-  picture: ReactNode;
+  /** At the left, standing out of the box by what is taller than the title's room; null for none. */
+  picture: ReactNode | null;
   size: { width: number; height: number };
   /** Under the title. */
   line?: string;
@@ -60,6 +60,10 @@ interface Props {
   /** A filled button over Cancel, for a sheet whose choices only set what it does (1.2). */
   confirm?: { title: string; onPress: () => void };
   cancelTitle?: string;
+  /** What the last button does besides closing, where leaving another way must not do it. */
+  onCancel?: () => void;
+  /** Room under the sheet for the keyboard, when `children` has a field. */
+  lift?: number;
   onClose: () => void;
   /**
    * Runs once the sheet has fully closed, however it closed. A choice that opens a screen or
@@ -88,6 +92,8 @@ export function ActionSheet({
   actions,
   confirm,
   cancelTitle = 'Cancel',
+  onCancel,
+  lift = 0,
   onClose,
   onDismissed,
 }: Props) {
@@ -212,7 +218,12 @@ export function ActionSheet({
       <View style={styles.top}>
         <View style={styles.picture}>{about.picture}</View>
         <View
-          style={[styles.about, { marginLeft: about.size.width + spacing.md }]}
+          style={[
+            styles.about,
+            about.picture !== null && {
+              marginLeft: about.size.width + spacing.md,
+            },
+          ]}
         >
           <Text
             style={styles.topTitle}
@@ -222,7 +233,7 @@ export function ActionSheet({
             {title}
           </Text>
           {about.line ? (
-            <Text style={styles.line} numberOfLines={1}>
+            <Text style={styles.line} numberOfLines={2}>
               {about.line}
             </Text>
           ) : null}
@@ -284,7 +295,7 @@ export function ActionSheet({
         style={[
           styles.sheet,
           {
-            paddingBottom: Math.max(insets.bottom, spacing.sm),
+            paddingBottom: Math.max(insets.bottom, lift, spacing.sm),
             maxHeight: height - insets.top - spacing.sm - rise,
           },
         ]}
@@ -344,7 +355,10 @@ export function ActionSheet({
         ) : null}
         <Pressable
           accessibilityRole="button"
-          onPress={close}
+          onPress={() => {
+            onCancel?.();
+            close();
+          }}
           style={({ pressed }) => [
             styles.block,
             styles.action,

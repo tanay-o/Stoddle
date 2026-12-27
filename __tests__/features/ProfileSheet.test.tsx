@@ -272,5 +272,5 @@ test('tapping Add friend closes the profile sheet and opens AddFriendSheet', asy
     fireEvent.press(screen.getByText('Add friend'));
   });
   expect(useProfileSheet.getState().address).toBeNull();
-  expect(screen.getByText('Before you connect')).toBeTruthy();
+  expect(screen.getByText('Friends for')).toBeTruthy();
 });

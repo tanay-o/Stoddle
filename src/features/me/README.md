@@ -27,7 +27,7 @@ The Me tab.
 - `ExportScreen.tsx` (route `Export`, 0.16.0):
   format, profiles, what's in it, Export.
 - Their screens: `WhatOthersSeeScreen.tsx` (`Share`), `ProfilesScreen.tsx`, `ProfileEditScreen.tsx`,
-  `FriendsScreen.tsx`, `AddFriendSheet.tsx`, `ReviewScreen.tsx`, `PictureScreen.tsx`
+  `FriendsScreen.tsx`, `AddFriendSheet.tsx`, `FriendRequestSheet.tsx` (both from `friendParts.tsx`), `ReviewScreen.tsx`, `PictureScreen.tsx`
   (emoji and colour, no photos since 1.1; the emoji grid is `../EmojiPicker.tsx`, shared with `ProfileEditScreen` and onboarding), `NameEditScreen.tsx`, `AboutEditScreen.tsx`, your code (`../codes/`, route `MyCode`),
   `DialScreen.tsx`, `DebugScreen.tsx`
   (dev builds only).

@@ -56,7 +56,13 @@ export function MessagesNavigator() {
         // Rows answer with a swipe, so here only the left edge goes back.
         options={{ title: '', fullScreenGestureEnabled: false }}
       />
-      <Stack.Screen name="ScanCode" options={{ ...solidHeader, title: 'Scan' }}>
+      <Stack.Screen
+        name="ScanCode"
+        options={({ route }) => ({
+          ...solidHeader,
+          title: route.params?.side === 'mine' ? 'My code' : 'Scan',
+        })}
+      >
         {({ navigation, route }) => (
           <CodesScreen
             first={route.params?.side ?? 'scan'}

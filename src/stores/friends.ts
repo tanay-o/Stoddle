@@ -40,6 +40,8 @@ interface FriendsState {
   ask(address: string, profileId: string, days: number): Promise<void>;
   accept(address: string, profileId: string): Promise<void>;
   decline(address: string): Promise<void>;
+  /** Takes back a request nobody has answered yet; their phone forgets it too. */
+  takeBack(address: string): Promise<void>;
   renew(address: string, days: number): Promise<void>;
   keep(address: string, now?: number): Promise<void>;
   end(address: string): Promise<void>;
@@ -128,6 +130,10 @@ export const useFriends = create<FriendsState>()((set, get) => ({
     await deleteFriend(await services().db, address);
     await get().load();
     await send(address, { rc: 'friend', t: 'no' });
+  },
+
+  async takeBack(address) {
+    if (get().stateOf(address) === 'pending_out') await get().decline(address);
   },
 
   async renew(address, days) {

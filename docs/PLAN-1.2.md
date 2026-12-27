@@ -501,7 +501,7 @@ The order to build it in, each on its own branch, one on top of the other
 
 1. [x] Setup: Theme (the list with each theme's three colours, and System, Light, Dark), How do you read? (format and pace), In which languages?, Beyond books?, and Who sees what? after Visible nearby. The round steps stay at six; pages that belong together share one.
 2. [x] My code: one plain card with your picture standing over its top edge, name, handle and the code, then Copy address, and My code / Scan at the foot. The address itself isn't shown. The circle's code: a card in the circle's colour, or its painting, with its name, its readers and the code. No borders on either.
-3. [ ] Add a friend: people nearby, Scan their code and Show my code; then what they will see and for how long, on one page; waiting; friends. Requests and renewing look the same.
+3. [x] Add a friend: people nearby, Scan their code and Show my code; then what they will see and for how long, on one page; waiting; friends. Requests and renewing look the same.
 4. [ ] A book's page: the other covers and the plus stand whole and small at the screen's edges, level with the book. A sideways swipe brings a cover in from the edge: it grows and takes the middle.
 5. [ ] Edit book holds everything: cover, details, your copy, your reading, lists, look up again, Remove. The pop-up keeps Log reading, Mark as finished, Move to and Edit book. Your copy's Edit opens the same page.
 6. [ ] Lending: sizes and a time before sending, and in the offer; a waiting screen (stay near, a progress bar, each part), out of reach, and an end on both phones once both know; a small ring while it goes on elsewhere, also when circles catch up. Give back uses the same screens. Offer and Accept are the two confirmations.
@@ -519,7 +519,7 @@ The order to build it in, each on its own branch, one on top of the other
   - Answered: everyone, new installs too. **Built** 2026-12-27 on `feat/phone-test-notes`.
 - [x] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.
   - My code also offers scanning a friend's code.
-- [ ] **Add a friend, and pop-ups like it, are redesigned** (`AddFriendSheet.tsx`). The gem opens a pop-up for scanning their code now.
+- [x] **Add a friend, and pop-ups like it, are redesigned** (`AddFriendSheet.tsx`). The gem opens a pop-up for scanning their code now.
 - [ ] **An indicator whenever two phones exchange data,** showing how much is left, perhaps a ring. Also while lending (the note said "landing"), if something is still being sent.
   - **What the SDK offers** (0.35.1, read 2026-12-27): `file_progress` gives chunks sent, their total and a percentage, but only for a file, and it counts chunks *sent*. Nothing in its types reports progress to the receiving phone, nor for messages and circle documents.
   - So the sender can show a true ring for the whole loan; `loanFiles.ts` already adds it up, but only the loan's card shows it. The receiver can be told by our own signal how many files are coming, and fill its ring a file at a time. For messages and circle data: a sign that something is moving, without an amount.
