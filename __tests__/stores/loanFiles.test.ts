@@ -332,6 +332,65 @@ test('a file never confirmed stops after five tries, until the two meet again la
   expect((await inside(id)).front).toBe(FRONT);
 });
 
+test('a file the SDK refuses goes again by itself, with the two still together', async () => {
+  await meet();
+  const id = await lend();
+  jest
+    .spyOn(tanvi.mesh, 'sendFile')
+    .mockRejectedValueOnce(new Error('SESSION_NOT_READY'));
+  await ana.act().accept(id);
+  await settle();
+  expect((await inside(id)).front).toBeNull();
+  jest.advanceTimersByTime(tanvi.files.TRY_AGAIN_MS + 2000);
+  await settle();
+  expect(await inside(id)).toMatchObject({
+    front: FRONT,
+    spine: SPINE,
+    back: BACK,
+  });
+});
+
+test('sync restarted halfway through a file: it sets out again as soon as the two are linked', async () => {
+  await meet();
+  const id = await lend();
+  // Taken, and then never heard of again: a restarted mesh has forgotten it.
+  jest.spyOn(tanvi.mesh, 'sendFile').mockResolvedValueOnce('gone');
+  await ana.act().accept(id);
+  await settle();
+  expect((await inside(id)).front).toBeNull();
+  tanvi.mesh.emit({ type: 'identity_ready', address: tanvi.address });
+  await meet();
+  expect(await inside(id)).toMatchObject({
+    front: FRONT,
+    spine: SPINE,
+    back: BACK,
+  });
+});
+
+test('taken back while the friend’s yes was on its way: both phones agree it is over', async () => {
+  await meet();
+  const id = await lend();
+  const { sendDirect } = tanvi.mesh;
+  // The take-back and the yes cross.
+  const held: (() => void)[] = [];
+  jest.spyOn(tanvi.mesh, 'sendDirect').mockImplementation((...args) => {
+    held.push(() => {
+      sendDirect.apply(tanvi.mesh, args).catch(fail);
+    });
+    return Promise.resolve('held');
+  });
+  await tanvi.act().withdraw(id);
+  await ana.act().accept(id);
+  await settle();
+  jest.mocked(tanvi.mesh.sendDirect).mockRestore();
+  for (const go of held) go();
+  await settle();
+  expect(tanvi.loan().state).toBe('withdrawn');
+  expect(ana.loan().state).toBe('returned');
+  // The book and its reading stay with the friend.
+  expect(ana.book().title).toBe('Pride and Prejudice');
+});
+
 test('an answer that got lost: the file sent again changes nothing, and is ticked off', async () => {
   await meet();
   const id = await lend();

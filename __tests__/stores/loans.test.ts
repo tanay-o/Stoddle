@@ -22,7 +22,10 @@ import {
   handleLoanSignal,
   resetLoanResends,
   useLoans,
+  YES_AGAIN_MS,
+  tidyDoubledLoans,
 } from '../../src/stores/loans';
+import { useNearby } from '../../src/stores/nearby';
 import { useProfiles } from '../../src/stores/profiles';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
@@ -125,6 +128,64 @@ beforeEach(async () => {
 });
 
 describe('lender', () => {
+  test('a yes is answered, so the friend knows it was heard', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error(lent.error);
+    sent = [];
+    await handleLoanSignal(ANA, { rc: 'loan', id: lent.id, t: 'accept' }, 5);
+    expect(sent.map(s => s.signal?.t)).toEqual(['due']);
+  });
+
+  test('a yes nobody answers goes again while the lender is near, and stops once they are heard', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer(), 1);
+    useNearby.setState({ present: [ANA], lostAt: {} });
+    jest.useFakeTimers({
+      doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'],
+    });
+    try {
+      await loans().accept('L1');
+      const yeses = () => sent.filter(x => x.signal?.t === 'accept').length;
+      const wait = async () => {
+        jest.advanceTimersByTime(YES_AGAIN_MS + 1);
+        await settle();
+      };
+      expect(yeses()).toBe(1);
+      await wait();
+      expect(yeses()).toBe(2);
+      // Apart, it waits for them to meet.
+      useNearby.setState({ present: [] });
+      await wait();
+      expect(yeses()).toBe(2);
+      useNearby.setState({ present: [ANA] });
+      const heard: LoanSignal = {
+        rc: 'loan',
+        id: 'L1',
+        t: 'due',
+        returnBy: null,
+      };
+      await handleLoanSignal(ANA, heard, 3);
+      await wait();
+      expect(yeses()).toBe(2);
+    } finally {
+      jest.useRealTimers();
+      useNearby.setState({ present: [] });
+    }
+  });
+
+  test('a yes to an offer taken back is told so, at once', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const lent = await loans().lend({ bookId, friend: ANA, returnBy: null });
+    if (!lent.ok) throw new Error(lent.error);
+    await loans().withdraw(lent.id);
+    sent = [];
+    await handleLoanSignal(ANA, { rc: 'loan', id: lent.id, t: 'accept' }, 5);
+    expect(sent.map(s => s.signal?.t)).toEqual(['withdraw']);
+  });
+
   test('lend → accept → progress → give back → got it back', async () => {
     await befriend();
     const bookId = await ownedBook();
@@ -686,4 +747,68 @@ test('marking an unaccepted offer returned withdraws it, in one write', async ()
   expect(states).not.toContain('returned');
   expect((await getLoan(db, lent.id))?.state).toBe('withdrawn');
   expect(last()).toMatchObject({ t: 'withdraw' });
+});
+
+describe('one copy is never on the shelf twice', () => {
+  const borrowed = () => library().books.filter(b => b.borrowed);
+  /** Two open loans of one copy, each with its book, as an older build left them. */
+  async function doubled() {
+    await befriend();
+    await handleLoanSignal(ANA, offer('L1'), 1);
+    await loans().accept('L1');
+    await handleLoanSignal(ANA, offer('L2'), 2);
+    await db.execute("UPDATE loans SET state = 'returned' WHERE id = 'L1'");
+    await db.execute('UPDATE books SET borrowed = 0');
+    await loans().load();
+    await library().refresh();
+    await loans().accept('L2');
+    await db.execute(
+      "UPDATE loans SET state = 'active', closed_at = NULL, created_at = 1 WHERE id = 'L1'",
+    );
+    await db.execute('UPDATE books SET borrowed = 1');
+    await loans().load();
+    await library().refresh();
+    expect(borrowed()).toHaveLength(2);
+    const of = async (id: string) => (await getLoan(db, id))!.bookId;
+    return { first: await of('L1'), second: await of('L2') };
+  }
+
+  test('lent again before its return was heard of: the same book goes on', async () => {
+    await befriend();
+    await handleLoanSignal(ANA, offer('L1'), 1);
+    await loans().accept('L1');
+    const [book] = borrowed();
+    await handleLoanSignal(ANA, offer('L2'), 2);
+    await loans().accept('L2');
+    expect(borrowed().map(b => b.id)).toEqual([book.id]);
+    expect((await getLoan(db, 'L1'))?.state).toBe('returned');
+    expect(await getLoan(db, 'L2')).toMatchObject({
+      state: 'active',
+      bookId: book.id,
+    });
+    expect(loans().needsAfterReturn()).toEqual([]);
+  });
+
+  test('already there twice: the empty one goes', async () => {
+    const { second } = await doubled();
+    await tidyDoubledLoans();
+    expect(borrowed().map(b => b.id)).toEqual([second]);
+    expect((await getLoan(db, 'L1'))?.state).toBe('returned');
+    expect((await getLoan(db, 'L2'))?.state).toBe('active');
+  });
+
+  test('already there twice, with reading in the older: that one stays, on the new loan', async () => {
+    const { first } = await doubled();
+    await db.execute('UPDATE books SET rating = 4 WHERE id = ?', [first]);
+    await tidyDoubledLoans();
+    expect(borrowed().map(b => [b.id, b.rating])).toEqual([[first, 4]]);
+    expect((await getLoan(db, 'L2'))?.bookId).toBe(first);
+  });
+
+  test('already there twice, with reading in both: neither is removed', async () => {
+    await doubled();
+    await db.execute('UPDATE books SET rating = 4');
+    await tidyDoubledLoans();
+    expect(borrowed()).toHaveLength(2);
+  });
 });

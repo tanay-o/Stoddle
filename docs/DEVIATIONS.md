@@ -1055,3 +1055,11 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A Stoddle pick's genres come from the user's own list,** by its work ID, before its subjects.
 - **Checked against that list:** of its 186 books with subjects, the rules alone find the listed genre for 154, and 12 get none. The others mostly get another true one, such as Biography for a memoir.
 - **A story or poems first published before 1930 is a Classic,** and a classic isn't also Historical: its past was the present when it was written.
+
+## Both phones agree on a loan (1.2, phone test of 27 December)
+
+- **A yes is answered.** The lender's phone says back that the loan is on, or that the offer was taken back before the yes arrived. A yes nobody answers goes again every 30 seconds while the two are near, five times at most, and when they next meet. No new kind of signal: a phone on 1.1 drops the repeats.
+- **An offer taken back after the friend's yes ends their loan too.** The two used to ignore each other: one phone kept a loan the other had ended, and waited for photos that could never come.
+- **The same copy lent again goes on as the same book,** also when the borrower's phone never heard that the last loan was over; that loan ends. The same copy means the same friend and the same ISBN, so two copies of one edition lent by one friend at once count as one. A double from an earlier build is tidied at launch, and only a book with nothing logged in it is removed.
+- **A photo the SDK refuses goes again by itself,** and one cut off by sync restarting sets out again as soon as the two are linked. The SDK keeps no part of a file through a restart.
+- **Measured over Bluetooth, Android to iPhone:** a 96 KB cover took 1 minute 47 seconds.

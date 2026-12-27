@@ -61,6 +61,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ### Fixed
+- **Lending no longer gets stuck between two phones**: both now agree on whether a book is lent, also when an offer is taken back just as the friend accepts it. A cover that didn't go the first time goes again by itself.
+- **A borrowed book is on your shelf once**: the same copy lent to you again goes on where it was, and a double from before is tidied. A book you logged reading in is never removed.
 - **Shelf never shows one book's cover with another's title.** When the book in the middle left Reading now, or another shelf's book was chosen, its title could stay under the next book's cover. The book beside it now takes its place.
 - **Goal numbers are whole.** Their right side was cut off.
 - **Drawing and adding are apart.** While you draw on a page, nothing can be added or moved, so moving a sticker no longer draws a line.

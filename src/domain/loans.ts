@@ -362,7 +362,12 @@ export function applyLoanSignal(
   if (loan.role === 'borrower') {
     switch (s.t) {
       case 'withdraw':
-        return loan.state === 'offered' ? close(loan, 'withdrawn', at) : null;
+        // Taken back while this phone's yes was on its way: the lender never had it, so it is over.
+        return close(
+          loan,
+          loan.state === 'offered' ? 'withdrawn' : 'returned',
+          at,
+        );
       case 'due':
         return loan.returnBy === s.returnBy
           ? null
@@ -538,24 +543,48 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const sameWork = (b: LibraryBook, title: string, author: string) =>
   norm(b.title) === norm(title) && norm(b.author) === norm(author);
 
+/** Another loan to this phone of the same copy: the same friend, the same ISBN. */
+const sameCopy = (loan: Loan) => (l: Loan) =>
+  l.id !== loan.id &&
+  l.role === 'borrower' &&
+  !l.restored &&
+  l.peer.address !== null &&
+  l.peer.address === loan.peer.address &&
+  l.edition.isbn === loan.edition.isbn;
+
+const withMe = (l: Loan) => l.state === 'active' || l.state === 'giving_back';
+
+/**
+ * Loans of the same copy this phone still has open. The friend lending it again means they are over:
+ * their end never got here.
+ */
+export const staleLoans = (loans: readonly Loan[], loan: Loan): Loan[] =>
+  loans.filter(sameCopy(loan)).filter(withMe);
+
+/** Pairs of open loans of one copy, left by a phone before this was seen to: the older one is over. */
+export const doubledLoans = (
+  loans: readonly Loan[],
+): { over: Loan; on: Loan }[] =>
+  loans.filter(withMe).flatMap(over => {
+    const on = staleLoans(loans, over)
+      .filter(l => over.role === 'borrower' && l.createdAt > over.createdAt)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    return on ? [{ over, on }] : [];
+  });
+
 /**
  * The book this copy was on the borrower's shelf the last time the same friend lent it, or null: a
- * lent book is a book of its own (1.2), but the same copy borrowed again goes on where it was.
+ * lent book is a book of its own (1.2), but the same copy borrowed again goes on where it was, also
+ * when this phone never heard that it had gone back.
  */
 export function borrowedBefore<B extends Pick<LibraryBook, 'id' | 'borrowed'>>(
   books: readonly B[],
   loans: readonly Loan[],
   loan: Loan,
 ): B | null {
-  const before = loans.filter(
-    l =>
-      l.id !== loan.id &&
-      l.role === 'borrower' &&
-      l.state === 'returned' &&
-      l.peer.address !== null &&
-      l.peer.address === loan.peer.address &&
-      l.edition.isbn === loan.edition.isbn,
-  );
+  const before = loans
+    .filter(sameCopy(loan))
+    .filter(l => l.state === 'returned' || withMe(l));
   return (
     books.find(b => b.borrowed && before.some(l => l.bookId === b.id)) ?? null
   );

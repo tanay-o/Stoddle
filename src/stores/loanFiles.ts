@@ -357,6 +357,8 @@ async function sendOne(peer: string): Promise<void> {
         );
       } catch (error) {
         stopped(peer, mine);
+        // Nothing else would start it again while the two stay together.
+        again(peer);
         throw error;
       }
       again(peer);
@@ -382,6 +384,15 @@ function stopped(peer: string, file: Going): void {
   if (going.get(peer) === file) going.delete(peer);
   if (useLoanFiles.getState().going[file.loanId]?.name === file.name)
     showGoing(file.loanId, null);
+}
+
+/** Sync started again: it has forgotten what was on its way, which goes again from the start. */
+function forgetGoing(): void {
+  for (const [peer, file] of [...going]) {
+    tries.delete(file.name);
+    stopped(peer, file);
+  }
+  near.clear();
 }
 
 /** What the other phone says it has saved. */
@@ -571,6 +582,7 @@ export function attachLoanFiles(
     const file = going.get(peer);
     return file && (file.fileId === '' || file.fileId === fileId) ? file : null;
   };
+  mesh.on('identity_ready', forgetGoing);
   mesh.on('neighbor_seen', ({ address }) => {
     near.add(address);
     const now = Date.now();
