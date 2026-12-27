@@ -858,7 +858,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A phone that never sends `have` is on 1.1** and gets the front cover alone, once, as before.
 - **What is lent is a snapshot**, as it was when the offer was made. The borrower's phone deletes it when the loan ends; the pages they added stay theirs.
 - **Pages coming back can arrive after the loan is closed**, for 30 days.
-- **SDK 0.35.1 stays.** 0.36.0 changes nothing that lending needs.
+- **SDK 0.35.1 stayed** for lending. Since 2026-12-28 the app is on 0.36.0 (below).
 - Checked with two simulated phones only. The two-phone check is still owed.
 
 ### Found in the simulator pass, 2026-12-25
@@ -1098,3 +1098,14 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The phones tell each other how far it is.** The SDK reports a file's progress only to its sender. Loan signals now carry `coming` (how many files, their bytes, and that the sender knows all of it arrived), and a new signal, `moving`, says how many bytes have gone, at each fifth of a file. `moving` goes only to a phone that has shown it knows files: 1.1 would take it for a message. The end shows on each phone only once it knows the other has everything.
 - **The waiting screen can be left.** The files go on, and a small ring over any page shows it while the two are near. The same screens serve pages going back. **Sent with the book** is gone: the waiting screen lists each part.
 - **A circle catching up shows a ring without an amount** (`stores/catchingUp`): the SDK says that a doc changed, never how much is left. It shows after three changes in five seconds and goes after three quiet ones, so one change alone shows nothing.
+
+## SDK 0.35.1 to 0.36.0 (2026-12-28)
+
+Read against the 0.36.0 type definitions, release notes and upgrade guide.
+
+- **Nothing in the app's code had to change.** The raw key storage change is for apps with their own store; the app uses the SDK's.
+- **Not used:** real-time links, linked devices and moving an identity. The spec rules out multi-device accounts and identity backup.
+- **`destroy()` is now the last write,** so Reset this phone wipes storage that nothing writes to afterwards.
+- The patch that makes a tap on Android's notification open the app is still needed.
+- Internet and Nostr stay off and `enableTelemetry` is still never called.
+- Not yet checked on phones, including one on 0.36.0 beside one on an older version, and the address staying the same after updating.

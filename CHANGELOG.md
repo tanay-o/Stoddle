@@ -69,7 +69,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **New fonts** (user's request): text is set in Montserrat, and the app's headlines in Philosopher.
 - **Shelf has more depth** (user's request): a soft shadow falls under the curved line below Reading now, and every book has a little more shadow behind it, the same on iPhone and Android.
 - **A circle's painting behind Reading now** (user's request) runs crisp to both sides of the screen, without the fades, and ends at the curved line.
-- Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
+- Updated the nearby sync SDK to 0.36.0, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ### Fixed
 - **Names of people nearby come through**: your name is sent again until it reaches the other phone.
