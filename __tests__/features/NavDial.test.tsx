@@ -1029,7 +1029,7 @@ test.each([320, 430])(
       const ring = Number(track.bottom) + Number(track.height) - 16 - 26;
       expect(await foot()).toBeGreaterThanOrEqual(ring + 30);
       // A ring's width lower without it.
-      expect(overTabs).toBeCloseTo((await foot()) - 78);
+      expect(overTabs).toBeCloseTo((await foot()) - 60);
       expect(screen.getByTestId('dial-readout-name', hidden)).toHaveTextContent(
         'Circles',
       );

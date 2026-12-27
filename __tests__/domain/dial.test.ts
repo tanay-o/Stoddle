@@ -23,6 +23,7 @@ import {
   trackArc,
   litDashOffset,
 } from '../../src/domain/dial';
+import { sizes } from '../../src/ui/theme';
 
 const ANGLES = optionAngles(5, 150);
 const DEAD = 28;
@@ -296,14 +297,13 @@ describe('scrollGemsStep', () => {
   });
 });
 
-test('the lit tab never touches the next one, rings and all', () => {
-  const RINGED = 70;
-  const LIT = 1.07;
+test('the lit tab never touches the next one', () => {
+  const LIT = 1.15;
   for (const count of [2, 3, 4, 5]) {
     const [a, b] = optionAngles(count, spreadFor(count)).map(angle =>
-      optionOffset(angle, 122),
+      optionOffset(angle, sizes.dialRadius),
     );
     const apart = Math.hypot(a.x - b.x, a.y - b.y);
-    expect(apart - (RINGED * LIT + RINGED) / 2).toBeGreaterThan(3);
+    expect(apart - (sizes.dialOption * (LIT + 1)) / 2).toBeGreaterThan(3);
   }
 });

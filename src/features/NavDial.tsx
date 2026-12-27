@@ -130,9 +130,7 @@ import { DialMistLabel } from './DialMistLabel';
 import {
   COUNTED_ICON,
   COUNTED_LIFT,
-  DIAL_BED,
   DialRing,
-  GEM_BED,
   GemCount,
   GemRing,
 } from './DialRings';
@@ -177,8 +175,7 @@ const HOLD_MS = 220;
 /** How far apart, in progress, each gem leaves the dial, from left to right. */
 const STAGGER = 0.06;
 const DOT = 8;
-/** Little enough that the lit tab never touches the next one. */
-const LIT_SCALE = 1.07;
+const LIT_SCALE = 1.15;
 const HELD_SCALE = 0.92;
 /** How far the button leans while a flick is under way, in degrees. */
 const FLICK_TILT = 6;
@@ -374,7 +371,7 @@ export function NavDial({
   );
   const plateRadius = radius + OPTION / 2 + spacing.md;
   // The secondary ring sits a ringed gem's width further out, kept inside the screen's sides.
-  const outerRadius = radius + GEM_BED + spacing.sm;
+  const outerRadius = radius + OPTION + spacing.sm;
   const outerPlate = outerRadius + OPTION / 2 + spacing.md;
   const outerEdge = ringEdge(outerRadius, width / 2 - OPTION / 2 - spacing.md);
   /** A held thumb further out than this picks from the secondary ring. */
@@ -395,7 +392,7 @@ export function NavDial({
   const centreFromBottom = bottom + DIAL / 2;
   // The name sits over the tabs, and over the outer ring while that is out, so it is never under
   // the hand. The mist rises to stand behind it.
-  const overGems = centreFromBottom + (GEM_BED * LIT_SCALE) / 2 + spacing.sm;
+  const overGems = centreFromBottom + (OPTION * LIT_SCALE) / 2 + spacing.sm;
   const readoutBottom = overGems + radius;
   const readoutLift = outerRadius - radius;
   const readoutHeight = readoutSize(fontScale).height;
@@ -472,11 +469,10 @@ export function NavDial({
 
   /** How far over the dial's middle this screen's own gems reach. */
   const pageTop = Math.max(
-    DIAL_BED / 2,
+    DIAL / 2,
     ...(shownPage?.gems ?? []).map(
-      (gem, i) =>
-        REST_RADIUS * Math.sin((pageAngles[i] * Math.PI) / 180) +
-        (gem.kinds?.length ? GEM_BED : OPTION) / 2,
+      (_, i) =>
+        REST_RADIUS * Math.sin((pageAngles[i] * Math.PI) / 180) + OPTION / 2,
     ),
   );
   const mistAmount = useSharedValue(0);
@@ -1296,7 +1292,7 @@ export function NavDial({
       {scanMist ? null : (
         <DialMistLabel
           amount={mistAmount}
-          closed={centreFromBottom + DIAL_BED / 2}
+          closed={centreFromBottom + DIAL / 2}
           overGems={centreFromBottom + pageTop}
           open={readoutBottom + readoutHeight}
           lift={readoutLift}
@@ -1379,12 +1375,6 @@ export function NavDial({
         pointerEvents="box-none"
         testID="nav-dial-dock"
       >
-        <DialRing
-          kinds={closedKinds}
-          all={allKinds}
-          progress={progress}
-          still={reduceMotion || open}
-        />
         {bloom ? <BloomBurst key={bloom.id} /> : null}
         <GestureDetector gesture={gesture}>
           <Animated.View
@@ -1460,6 +1450,12 @@ export function NavDial({
             ) : null}
           </Animated.View>
         </GestureDetector>
+        <DialRing
+          kinds={closedKinds}
+          all={allKinds}
+          progress={progress}
+          still={reduceMotion || open}
+        />
       </View>
     </View>
   );
@@ -1572,7 +1568,6 @@ function Option({
       pointerEvents={interactive ? 'auto' : 'none'}
     >
       <GemGlow on={on} />
-      <GemRing kinds={kinds} />
       <Pressable
         onPress={onPress}
         onLongPress={onShowGems}
@@ -1611,6 +1606,7 @@ function Option({
             />
           )}
         </Animated.View>
+        <GemRing kinds={kinds} />
         {count === 0 && badge?.dot ? (
           <View style={[styles.dot, styles.optionDot]} />
         ) : null}
@@ -1699,7 +1695,6 @@ function PageOption({
           pressed && styles.pagePressed,
         ]}
       >
-        <GemRing kinds={gem.kinds ?? NO_KINDS} />
         <View
           style={[
             styles.chip,
@@ -1713,6 +1708,7 @@ function PageOption({
           </View>
           <GemCount count={count} />
         </View>
+        <GemRing kinds={gem.kinds ?? NO_KINDS} />
       </Pressable>
     </Animated.View>
   );
@@ -1811,7 +1807,6 @@ function OuterOption({
       pointerEvents={interactive ? 'auto' : 'none'}
     >
       <GemGlow on={on} />
-      <GemRing kinds={kinds} />
       <Pressable
         onPress={onPress}
         accessible={interactive}
@@ -1835,6 +1830,7 @@ function OuterOption({
           </Animated.View>
           <GemCount count={count} on={on} />
         </Animated.View>
+        <GemRing kinds={kinds} />
       </Pressable>
     </Animated.View>
   );

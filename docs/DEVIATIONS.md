@@ -1144,7 +1144,6 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 ## The dial after the user tried it on a simulator (user's requests 2026-12-28)
 
 - **The dial works as before, with the strips added.** It flowing into a gem like liquid, and what was tried on top of that (a neck that parts, a button that shrinks and changes its icon, a colour closing in on the lit tab), were built, tried on the simulator and taken out: "do it like before, only add the notifications around". They are in the history of `feat/dial-rings`, up to 392e27f. The bookmark stays gone.
-- **The ring lies inside one solid circle**, on the dial, its gems and at rest, with no gap and no outline. A friend's ring touches the picture.
+- **Every button keeps its size**, 52 pt for gems and 64 for the dial, with or without something waiting: the ring lies along the inside of its edge. A friend's ring touches the picture.
 - **The label for the mist stands above the gems** and goes up with the tabs. It is over the scrim, so it can be tapped while the dial is open.
-- The tabs stand 122 pt out and the lit one grows to 107%, so none touches the next.
 - The Circles page ends higher, so its small buttons don't cover "Built with Offline Protocol".
