@@ -129,7 +129,10 @@ test('a copy just marked as owned: counts, Edit, no story yet', async () => {
   expect(screen.getByText('Frank Herbert · 544 pages')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Quotes, 0' })).toBeTruthy();
   await press('Edit');
-  expect(navigate).toHaveBeenCalledWith('CopyEdit', { id: 'b1' });
+  expect(navigate).toHaveBeenCalledWith('EditBook', {
+    id: 'b1',
+    focus: 'copy',
+  });
   expect(screen.getByText('Not set')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Add a note' })).toBeTruthy();
 });

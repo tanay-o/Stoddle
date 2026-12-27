@@ -1,26 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Editing a library book (1.0.0, redesigned 2026-12-02): a short page with only the book's own
- * details. The cover sits at the top left, with the title and author as they are typed at its right
- * (1.2, user-approved picture); a tap on it, or Change cover beside it, offers a photo, Open
- * Library (as Settings allows), a binding, or taking the photo off. Under them Title, Author, Pages,
- * and the ISBN, which can be typed or changed after a short warning (2026-12-16, user's decision:
- * it was read only before, from the camera alone). Save sits in the bar, greyed out
- * until something changes; Back asks before throwing changes away. Reading, owning, lists, Fetch
- * details again and Remove live in the Edit menu. A circle's own book stays as its admins set it.
+ * Edit book: everything about a book, in one place (1.2, user-approved pictures 2026-12-27). Its
+ * covers, its details, your copy (`EditCopy`), your reading, its lists and Remove. What is typed, and
+ * a new photo or binding, wait for Save, which is greyed out until something changes; Back asks before
+ * throwing them away. The rest is kept at once. Sessions, quotes, words and pages are changed where
+ * they are. A changed ISBN or Open Library ID asks first (2026-12-16): the lookups go by them. A
+ * circle's own book stays as its admins set it.
  *
  * It opens over the book view as the book view does (`EDIT_BOOK_OPTIONS`), with no system header,
  * so it draws its own bar here.
  */
-import React, { useContext, useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import {
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -32,7 +24,10 @@ import type { BookEditError } from '../../domain/library';
 import { knownIsbns } from '../../domain/joined';
 import { isbnOfImport } from '../../domain/importCsv';
 import { toIsbn13 } from '../../domain/isbn';
-import { useBookCopies } from '../../stores/bookCopies';
+import { carouselItems } from '../../domain/unlocks';
+import { useBloom } from '../../stores/bloom';
+import { useBookCopies, useBookCopy, wearCover } from '../../stores/bookCopies';
+import { useLists } from '../../stores/lists';
 import { linksOf, useLibrary } from '../../stores/library';
 import { useUnlocks } from '../../stores/unlocks';
 import { EdgeBack } from '../../ui/EdgeSwipe';
@@ -48,6 +43,7 @@ import { HeaderButton } from '../../ui/HeaderButton';
 import {
   CameraIcon,
   GlobeIcon,
+  LookUpIcon,
   PaletteIcon,
   PhotoIcon,
   PrintBookIcon,
@@ -73,6 +69,10 @@ import { useMistScroll } from '../../ui/mistScroll';
 import { useConfirm } from '../../ui/useConfirm';
 import { bookTop, imageTop } from '../menuTop';
 import { MyCover } from '../MyCover';
+import { EditCopy } from './EditCopy';
+import { EditCovers } from './EditCovers';
+import { useBookActions } from './useBookActions';
+import { useBookCovers } from './useBookCovers';
 
 type Props = NativeStackScreenProps<LogParams, 'EditBook'>;
 
@@ -131,12 +131,21 @@ function EditBookBar({
   );
 }
 
-/** From this text size the words go under the cover, so a long title has room. */
-const STACK_FROM = 1.6;
+/** A field that starts as what is saved, and follows it while nothing else has been typed. */
+function useField<T>(saved: T) {
+  const [value, setValue] = useState(saved);
+  const was = useRef(saved);
+  useEffect(() => {
+    const before = was.current;
+    if (before === saved) return;
+    was.current = saved;
+    setValue(now => (now === before ? saved : now));
+  }, [saved]);
+  return [value, setValue] as const;
+}
 
 export function EditBookScreen({ navigation, route }: Props) {
   const styles = useStyles();
-  const stacked = useWindowDimensions().fontScale >= STACK_FROM;
   const { ask, sheet } = useConfirm();
   const { scan, sheet: scanSheet } = usePageScanner();
   const colors = useColors();
@@ -147,18 +156,18 @@ export function EditBookScreen({ navigation, route }: Props) {
   const book = useLibrary(state => state.books.find(b => b.id === id));
   const savedCover = useLibrary(state => state.covers[id]);
   const linked = useLibrary(state => linksOf(state.links, id).length > 0);
-  const [title, setTitle] = useState(book?.title ?? '');
-  const [author, setAuthor] = useState(book?.author ?? '');
-  const [pages, setPages] = useState(
+  const [title, setTitle] = useField(book?.title ?? '');
+  const [author, setAuthor] = useField(book?.author ?? '');
+  const [pages, setPages] = useField(
     book && book.totalPages > 0 ? String(book.totalPages) : '',
   );
   /** The ISBN it has: the camera's or one typed here, else the one an import brought. */
   const savedIsbn = book ? book.isbn ?? isbnOfImport(book) ?? '' : '';
-  const [isbn, setIsbn] = useState(savedIsbn);
+  const [isbn, setIsbn] = useField(savedIsbn);
   const isbnChanged = isbn.trim() !== savedIsbn;
   /** Its Open Library work ID (2026-12-16): shown and changed only here. */
   const savedWork = book?.olWork ?? '';
-  const [olWork, setOlWork] = useState(savedWork);
+  const [olWork, setOlWork] = useField(savedWork);
   const workChanged = olWork.trim() !== savedWork;
   /** What Stoddle finds the book by changed: it asks first. */
   const lookupChanged = isbnChanged || workChanged;
@@ -171,7 +180,7 @@ export function EditBookScreen({ navigation, route }: Props) {
       state.books.some(b => b.id !== id && knownIsbns(b).includes(typed))
     );
   });
-  const [picked, setPicked] = useState<BindingName | null>(
+  const [picked, setPicked] = useField<BindingName | null>(
     book?.binding ?? null,
   );
   /** Undefined keeps the saved cover; null takes it away. */
@@ -188,6 +197,30 @@ export function EditBookScreen({ navigation, route }: Props) {
   /** What a Change Cover choice opens, once that sheet has gone. */
   const afterChoose = useRef<(() => void) | null>(null);
   const pagesRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const scrollRef = useRef<ComponentRef<typeof KeyboardAwareScrollView>>(null);
+  /** Opened at Your copy: scrolled there once its place is known. */
+  const toCopy = useRef(route.params.focus === 'copy');
+  const actions = useBookActions({ onEdit: () => {} });
+  const lists = useLists(state => state.lists);
+  const members = useLists(state => state.members);
+  const balance = useBloom(state => state.balance);
+  const copyFront = useBookCopy(id)?.front ?? null;
+  const { covers, editions, canOpen } = useBookCovers(id);
+  const others = useMemo(
+    () =>
+      carouselItems(savedCover ?? null, covers, book?.owned ? copyFront : null)
+        .slice(0, -1)
+        .flatMap(item => (item.kind === 'cover' ? [item] : []))
+        .reverse(),
+    [savedCover, covers, book?.owned, copyFront],
+  );
+
+  // Removed from here: there is nothing left to edit.
+  const had = useRef(false);
+  useEffect(() => {
+    if (book) had.current = true;
+    else if (had.current) navigation.goBack();
+  }, [book, navigation]);
 
   useEffect(() => {
     if (route.params.focus !== 'pages') return;
@@ -447,16 +480,21 @@ export function EditBookScreen({ navigation, route }: Props) {
 
   const worn = {
     binding,
-    size: 'title',
+    size: 'shelf',
     title: title.trim() || undefined,
     image: shownCover,
   } as const;
-  const coverNow =
-    book.borrowed || wears ? (
-      <MyCover bookId={book.id} {...worn} />
-    ) : (
-      <BookCover {...worn} />
-    );
+  const does = new Map(actions.actionsFor(book).map(a => [a.key, a]));
+  const page = does.get('page');
+  const rate = does.get('rate');
+  const reason = does.get('reason');
+  const details = does.get('details');
+  const onLists = lists
+    .filter(list => (members[list.id] ?? []).includes(book.id))
+    .map(list => list.name);
+  const note = noCovers
+    ? 'Open Library has no cover for that title.'
+    : online.note;
 
   return (
     <EdgeBack
@@ -470,74 +508,65 @@ export function EditBookScreen({ navigation, route }: Props) {
         save={{ disabled: !changed || busy, onPress: trySave }}
       />
       <KeyboardAwareScrollView
+        ref={scrollRef}
         {...mistScroll}
         style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
         keyboardShouldPersistTaps="handled"
         bottomOffset={spacing.lg}
       >
-        <View
-          style={[styles.top, stacked && styles.topStacked]}
-          testID="edit-book-top"
-        >
-          {book.borrowed ? (
-            coverNow
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change cover"
-              onPress={() => setChoosing(true)}
-              testID="edit-cover"
-            >
-              {coverNow}
-            </Pressable>
-          )}
-          <View
-            style={stacked ? styles.wordsStacked : styles.words}
-            testID="edit-book-words"
-          >
-            {title.trim() ? (
-              <Text
-                style={[styles.bookTitle, stacked && styles.centred]}
-                numberOfLines={stacked ? undefined : 3}
-              >
-                {title.trim()}
-              </Text>
-            ) : null}
-            {author.trim() ? (
-              <Text
-                style={[styles.author, stacked && styles.centred]}
-                numberOfLines={stacked ? undefined : 2}
-                testID="edit-book-author"
-              >
-                {author.trim()}
-              </Text>
-            ) : null}
-            {book.borrowed ? (
-              <Text style={[styles.note, stacked && styles.centred]}>
-                It keeps the cover of the copy you borrowed.
-              </Text>
+        <EditCovers
+          title={title.trim() || book.title}
+          binding={binding}
+          now={
+            book.borrowed || wears ? (
+              <MyCover bookId={book.id} {...worn} />
             ) : (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setChoosing(true)}
-                hitSlop={spacing.sm}
-                style={styles.changeCover}
-              >
-                <Text style={styles.changeCoverText}>
-                  {online.finding ? 'Asking Open Library…' : 'Change cover'}
-                </Text>
-              </Pressable>
-            )}
-            {(noCovers || online.note) && (
-              <Text style={[styles.note, stacked && styles.centred]}>
-                {noCovers
-                  ? 'Open Library has no cover for that title.'
-                  : online.note}
-              </Text>
-            )}
-          </View>
-        </View>
+              <BookCover {...worn} />
+            )
+          }
+          nowLine={cover === undefined ? 'On the book' : 'Save to keep it'}
+          others={book.borrowed ? [] : others}
+          nameOf={item =>
+            item.copy
+              ? 'Your copy'
+              : String(
+                  editions?.find(e => e.coverId === item.coverId)?.year ??
+                    'Cover',
+                )
+          }
+          onNow={book.borrowed ? null : () => setChoosing(true)}
+          onWear={item => {
+            // It goes on at once, in place of a photo still waiting for Save.
+            setCover(undefined);
+            setPhotographed(false);
+            online.setNote(null);
+            wearCover(book.id, item.image).catch(e =>
+              online.setNote(meshErrorText(e)),
+            );
+          }}
+          plus={
+            canOpen && !book.borrowed
+              ? {
+                  balance,
+                  onPress: () =>
+                    navigation.navigate('CoverPull', { id: book.id }),
+                }
+              : null
+          }
+          photoTitle={
+            online.finding
+              ? 'Asking Open Library…'
+              : online.allowed
+              ? 'Use a photo, or look online'
+              : 'Use a photo'
+          }
+          note={
+            book.borrowed
+              ? 'It keeps the cover of the copy you borrowed.'
+              : note
+          }
+        />
 
         {showBindings && (
           <Group header="Binding" footer={bindings[binding].label}>
@@ -546,7 +575,7 @@ export function EditBookScreen({ navigation, route }: Props) {
         )}
 
         <Group
-          header="Book"
+          header="Details"
           footer={footer}
           footerTone={errors.length > 0 ? 'danger' : 'muted'}
         >
@@ -604,6 +633,14 @@ export function EditBookScreen({ navigation, route }: Props) {
             keyboardType="url"
             testID="edit-ol-work"
           />
+          {details ? (
+            <Row
+              title={details.title}
+              tone="accent"
+              left={<LookUpIcon color={colors.buckram} size={sizes.rowIcon} />}
+              onPress={details.onPress}
+            />
+          ) : null}
         </Group>
 
         {book.joined && book.joined.length > 0 ? (
@@ -637,8 +674,63 @@ export function EditBookScreen({ navigation, route }: Props) {
           </Group>
         ) : null}
 
+        {book.borrowed || book.stoddle ? null : (
+          <View
+            onLayout={({ nativeEvent: { layout } }) => {
+              if (!toCopy.current) return;
+              toCopy.current = false;
+              scrollRef.current?.scrollTo({ y: layout.y, animated: false });
+            }}
+          >
+            <EditCopy book={book} />
+          </View>
+        )}
+
+        <Group header="Your reading">
+          {page ? (
+            <Row
+              title="Page"
+              value={page.value}
+              chevron
+              onPress={page.onPress}
+            />
+          ) : null}
+          {rate ? (
+            <Row
+              title="Rating"
+              value={rate.value ?? 'None'}
+              chevron
+              onPress={rate.onPress}
+            />
+          ) : null}
+          {reason ? (
+            <Row
+              title={reason.title}
+              value={book.dnfReason ?? undefined}
+              chevron
+              onPress={reason.onPress}
+            />
+          ) : null}
+          <Row
+            title="Lists"
+            value={onLists.length > 0 ? onLists.join(', ') : 'None'}
+            chevron
+            onPress={does.get('list')!.onPress}
+          />
+        </Group>
+
+        <Group footer={actions.error} footerTone="danger">
+          <Row
+            title="Remove from shelf"
+            tone="danger"
+            centered
+            onPress={does.get('remove')!.onPress}
+          />
+        </Group>
+
         {sheet}
         {scanSheet}
+        {actions.sheets}
 
         <ActionSheet
           visible={choosing}
@@ -694,20 +786,4 @@ const useStyles = makeStyles((colors, type) => ({
   content: { padding: spacing.md, gap: spacing.lg },
   // Save sits at the bar's trailing edge, as in Apple's edit screens.
   barEnd: { marginLeft: 'auto' },
-  // As in the Edit menu, the cover stands at the left of the book's words.
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: spacing.sm,
-    gap: spacing.md,
-  },
-  topStacked: { flexDirection: 'column' },
-  words: { flex: 1 },
-  wordsStacked: { alignSelf: 'stretch', alignItems: 'center' },
-  centred: { textAlign: 'center' },
-  bookTitle: { ...type.headline, color: colors.ink },
-  author: { ...type.subhead, color: colors.faded },
-  changeCover: { minHeight: sizes.minTap, justifyContent: 'center' },
-  changeCoverText: { ...type.body, color: colors.buckram },
-  note: { ...type.footnote, color: colors.faded },
 }));

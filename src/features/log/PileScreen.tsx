@@ -102,7 +102,7 @@ export function PileScreen({ route, navigation }: Props) {
             ? query
               ? 'No book here matches.'
               : listId
-              ? "Nothing on this list yet. Add a book from the book's Edit menu."
+              ? "Nothing on this list yet. Add a book under Lists, on its Edit book page."
               : 'Nothing here yet.'
             : pile.length === 1
             ? '1 book'

@@ -471,7 +471,6 @@ test('Log keeps the book’s choices in one Edit menu, not a list of rows', asyn
     'Mark as finished',
     'Edit book',
     'Move to…',
-    'Remove from shelf',
   ])
     expect(
       screen.getAllByRole('button', { name: title }).length,
@@ -481,10 +480,9 @@ test('Log keeps the book’s choices in one Edit menu, not a list of rows', asyn
   expect(
     screen.getByRole('button', { name: 'Move to…' }).props.accessibilityValue,
   ).toEqual({ text: 'Reading now' });
-  expect(
-    screen.getByRole('button', { name: 'Change page…' }).props
-      .accessibilityValue.text,
-  ).toMatch(/^\d+ of \d+$/);
+  // Its page, rating, lists and Remove are on Edit book (1.2).
+  expect(screen.queryByText('Change page…')).toBeNull();
+  expect(screen.queryByText('Remove from shelf')).toBeNull();
 });
 
 test('the painting of a circle the book is read in shows faintly behind Reading now (0.11.0)', async () => {

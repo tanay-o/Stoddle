@@ -120,7 +120,7 @@ export function CopyScreen({ navigation, route }: Props) {
       <CopyBar title="Your copy" onBack={() => navigation.goBack()}>
         <HeaderButton
           label="Edit"
-          onPress={() => navigation.navigate('CopyEdit', { id })}
+          onPress={() => navigation.navigate('EditBook', { id, focus: 'copy' })}
         />
       </CopyBar>
       <ScrollView

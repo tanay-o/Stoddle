@@ -37,11 +37,6 @@ export const COPY_OPTIONS = {
   title: 'Your copy',
 } as const satisfies NativeStackNavigationOptions;
 
-export const COPY_EDIT_OPTIONS = {
-  ...EDIT_BOOK_OPTIONS,
-  title: 'Edit your copy',
-} as const satisfies NativeStackNavigationOptions;
-
 export const COPY_PICKS_OPTIONS = {
   ...EDIT_BOOK_OPTIONS,
   title: 'Quotes and words',

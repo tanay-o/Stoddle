@@ -38,6 +38,7 @@ import { Alert, Dimensions, Pressable, StyleSheet } from 'react-native';
 import { NEW_MEMORY } from '../../src/domain/walkthroughs';
 import { useWalkthroughs } from '../../src/stores/walkthroughs';
 import { useKeyboardState } from 'react-native-keyboard-controller';
+import { EditBookScreen } from '../../src/features/log/EditBookScreen';
 import { fitCover } from '../../src/domain/coverFlight';
 import { coverSizes, spacing } from '../../src/ui/theme';
 import { swipeBack } from '../../test-support/swipeBack';
@@ -86,6 +87,25 @@ const book = (id: string, over: Partial<LibraryBook> = {}): LibraryBook => ({
 
 async function renderBook(id: string, parent?: { navigate: jest.Mock }) {
   return renderBookWith(id, {}, parent);
+}
+
+/** Edit book, where the pop-up's quieter choices went (1.2). */
+async function renderEdit(id: string) {
+  await render(
+    <SafeAreaProvider
+      initialMetrics={{
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+      }}
+    >
+      <GestureHandlerRootView>
+        <EditBookScreen
+          navigation={{ navigate, goBack } as any}
+          route={{ params: { id } } as any}
+        />
+      </GestureHandlerRootView>
+    </SafeAreaProvider>,
+  );
 }
 
 async function renderBookWith(
@@ -210,14 +230,11 @@ test('no buttons float round the cover: a book you are reading keeps its choices
   expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(
     2,
   );
-  for (const title of [
-    'Mark as finished',
-    'Edit book',
-    'Move to…',
-    'Add to a list…',
-    'Remove from shelf',
-  ])
+  for (const title of ['Mark as finished', 'Edit book', 'Move to…'])
     expect(screen.getByRole('button', { name: title })).toBeTruthy();
+  // The rest is on Edit book (1.2).
+  for (const title of ['Add to a list…', 'Remove from shelf', 'Change page…'])
+    expect(screen.queryByRole('button', { name: title })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Get details' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Other covers' })).toBeNull();
   await act(() =>
@@ -234,25 +251,22 @@ test('no buttons float round the cover: a book you are reading keeps its choices
   expect(navigate).toHaveBeenCalledWith('EditBook', { id: 'r1' });
 });
 
-test('Fetch Details Again sits in the Edit menu, as the Internet setting allows', async () => {
+test('Look up details again is on Edit book, as the Internet setting allows', async () => {
   setBookLookup({ online: async () => true } as unknown as BookLookup);
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await renderBook('r1');
-  await choose('Look up details again');
+  await renderEdit('r1');
+  await act(async () => {
+    fireEvent.press(screen.getByText('Look up details again'));
+  });
   expect(fetchDetails).toHaveBeenCalledWith('r1');
   expect(alert).toHaveBeenCalledWith('Details updated');
   alert.mockRestore();
 });
 
-test('with lookups off, the Edit menu has no Fetch Details Again', async () => {
+test('with lookups off, Edit book has no Look up details again', async () => {
   useAppearance.setState({ internet: 'never' });
-  await renderBook('r1');
-  await act(() =>
-    fireEvent.press(screen.getByRole('button', { name: 'Edit Book r1' })),
-  );
-  expect(
-    screen.queryByRole('button', { name: 'Look up details again' }),
-  ).toBeNull();
+  await renderEdit('r1');
+  expect(screen.queryByText('Look up details again')).toBeNull();
 });
 
 /** Taps the large cover; it opens once it has measured where it sits (here, never: it gives up). */
@@ -306,13 +320,12 @@ test('tapping the full-size cover again puts it back', async () => {
   expect(screen.queryByTestId('cover-display')).toBeNull();
 });
 
-test('the menu of a finished book offers a re-read and its rating, not logging', async () => {
+test('the menu of a finished book offers a re-read, not logging', async () => {
   await renderBook('f1');
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Edit Book f1' })),
   );
   expect(screen.getByRole('button', { name: 'Read it again' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Your rating' })).toBeTruthy();
   // Only the gem round the dial, which is there on every shelf (1.1): not in the menu.
   expect(screen.getAllByRole('button', { name: 'Log reading' })).toHaveLength(
     1,
@@ -662,8 +675,8 @@ describe('lists', () => {
     const create = jest.fn(async () => 'l1');
     const add = jest.fn(async () => {});
     useLists.setState({ lists: [], members: {}, create, add });
-    await renderBook('r1');
-    await choose('Add to a list…');
+    await renderEdit('r1');
+    await act(() => fireEvent.press(screen.getByText('Lists')));
     await act(() =>
       fireEvent.press(screen.getByRole('button', { name: 'New list…' })),
     );
@@ -685,8 +698,8 @@ describe('lists', () => {
       members: { l1: ['r1'] },
       drop,
     });
-    await renderBook('r1');
-    await choose('Add to a list…');
+    await renderEdit('r1');
+    await act(() => fireEvent.press(screen.getByText('Lists')));
     await act(() =>
       fireEvent.press(
         screen.getByRole('button', { name: 'Summer', selected: true }),
@@ -699,8 +712,8 @@ describe('lists', () => {
   test('an empty name is refused with a reason', async () => {
     const create = jest.fn(async () => 'l1');
     useLists.setState({ lists: [], members: {}, create });
-    await renderBook('r1');
-    await choose('Add to a list…');
+    await renderEdit('r1');
+    await act(() => fireEvent.press(screen.getByText('Lists')));
     await act(() =>
       fireEvent.press(screen.getByRole('button', { name: 'New list…' })),
     );
@@ -786,7 +799,7 @@ describe('share with circle (0.11.0)', () => {
 });
 
 describe('owned (0.11.0)', () => {
-  test('a book you own says so, and the Edit menu turns it off', async () => {
+  test('a book you own says so, and Edit book turns it off', async () => {
     const setOwned = jest.fn(async () => {});
     useLibrary.setState(state => ({
       books: state.books.map(b => (b.id === 'r1' ? { ...b, owned: true } : b)),
@@ -794,7 +807,10 @@ describe('owned (0.11.0)', () => {
     }));
     await renderBook('r1');
     expect(screen.getByLabelText('Owned')).toBeTruthy();
-    await choose("I don't own it");
+    await renderEdit('r1');
+    await act(() =>
+      fireEvent(screen.getByLabelText('I own this copy'), 'valueChange', false),
+    );
     expect(setOwned).toHaveBeenCalledWith('r1', false);
   });
 });
@@ -1089,14 +1105,18 @@ test('Change Page… sets the page you are on, and History opens a session (1.1)
     ],
   });
   await renderBook('r1');
-  await choose('Change page…');
+  await renderEdit('r1');
+  await act(() => fireEvent.press(screen.getByText('Page')));
   await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '301'));
-  await act(() => fireEvent.press(screen.getByText('Save')));
+  const saveIt = () =>
+    act(() => fireEvent.press(screen.getAllByText('Save').at(-1)!));
+  await saveIt();
   expect(screen.getByText('Type a page from 0 to 300.')).toBeTruthy();
   expect(setPage).not.toHaveBeenCalled();
   await act(() => fireEvent.changeText(screen.getByLabelText('Page'), '40'));
-  await act(() => fireEvent.press(screen.getByText('Save')));
+  await saveIt();
   expect(setPage).toHaveBeenCalledWith('r1', 40);
+  await renderBook('r1');
 
   await act(() => fireEvent.press(screen.getByText('Pages 0–290')));
   expect(useLogPage.getState().open).toMatchObject({

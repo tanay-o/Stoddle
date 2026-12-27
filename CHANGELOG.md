@@ -27,7 +27,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Photograph a book** (user's request): a frame on the camera shows where the cover, spine or back goes. Stoddle looks for the book's corners in the photo, and you check them: drag a corner, or drag inside its small square, which is zoomed in, to place it exactly. The picture is then straightened. It works for photos you take and photos you choose, for your copy's sides and for any book's cover. Your copy's spine sets how thick its 3D book is.
 - **Open your copy**: tap the page edges of the 3D book, or the book on Your copy, and it opens. Its pages turn with a drag, a tap or the arrows: where it came from, what the friends who borrowed it left, by page, and an empty page for the next reader.
 - **The 3D book flies** (user's request): it lifts off Shelf, turns on its way and lands with its spine showing, and goes back the same way. Page tabs, strips and sticky notes that hang over a page's edge stick out of the closed book, and on Shelf too, while it wears your own copy's cover. There are no hollow parts from any side. A book you own gives off a faint light of its cover's colour.
-- **Your copy counts what it holds** (user's request): quotes, words and pages. Tap Quotes or Words to pick which are pages in the book. Its photos are under **Edit**.
+- **Your copy counts what it holds** (user's request): quotes, words and pages. Tap Quotes or Words to pick which are pages in the book. Its photos are on **Edit book**.
 - **Draw on your pages** (user's request): a pen, a highlighter and an eraser, on blank and scanned pages and on photos.
 - **Photo of a page** (user's request): keep a page with a doodle on it as it is, straight from the camera.
 - **Lend a book with what is in it** (user's request): your friend gets your copy's cover, spine and back, and the pages, quotes and words you tick. They can open it and add pages, and can't change yours. When the book is back, what you lent goes from their phone.
@@ -39,6 +39,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Feel what happens** (user's request): setup ticks from step to step, a 3D book knocks as it lands, and so does a book you move to another shelf. A light double tap says a friend's book, page or message has arrived. Choices are felt more firmly. The Haptics switch turns it all off.
 
 ### Changed
+- **One page to edit a book** (user's request): its covers, details, your copy and its photos, the page you're on, your rating, its lists and Remove are all on Edit book. The pop-up is shorter: log, finish, move or edit.
 - **Your covers keep clear of the book** (user's request): on a book's page its other covers and the plus are small, at the edges of the screen. Swipe, and one grows into the middle.
 - **Adding a friend is quicker** (user's request): pick who, then see on one page what they will see and for how long. You can take a request back, and a request you get opens to their card.
 - **My code and a circle's code look new** (user's request): your picture, your name and the code on one card, with **Scan** beside it for a friend's code. A circle's code wears the circle's colour or its painting.
@@ -54,7 +55,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Your books wear their tabs, strips and sticky notes everywhere** (user's request): in menus, lists, Me and Log reading, not only on Shelf.
 - **Condition is a bar you slide** (user's request), from New to Well read, in five stages. What you set before stays.
 - **Edit book** (user's request) shows the book's cover beside its title and author, which change as you type.
-- **A clearer Edit menu** (user's request): the book's cover stands beside its title, each choice has an icon, and the list takes less room. It says the page you're on, the shelf the book is on and your rating.
+- **A clearer Edit menu** (user's request): the book's cover stands beside its title, each choice has an icon, and the list takes less room. It says the shelf the book is on.
 - **A new demo** (user's request): six books, two circles and seven messages show everything once, and it is ready at once, with covers coming in afterwards. It doesn't ask for notifications or celebrate anything. **What the demo shows**, in Settings, lists what there is and where to try it. Removing it still leaves everything of yours.
 - **A scanned page reads as plain text** (user's request): flowing paragraphs without gaps between the lines, with split words joined and the page number and running title left out. Tap anywhere to type. Select a passage to keep it as a quote, or one word to save it or look it up. A kept quote opens in the same kind of field.
 - **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
