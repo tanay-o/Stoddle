@@ -1063,3 +1063,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The same copy lent again goes on as the same book,** also when the borrower's phone never heard that the last loan was over; that loan ends. The same copy means the same friend and the same ISBN, so two copies of one edition lent by one friend at once count as one. A double from an earlier build is tidied at launch, and only a book with nothing logged in it is removed.
 - **A photo the SDK refuses goes again by itself,** and one cut off by sync restarting sets out again as soon as the two are linked. The SDK keeps no part of a file through a restart.
 - **Measured over Bluetooth, Android to iPhone:** a 96 KB cover took 1 minute 47 seconds.
+
+## Names nearby arrive (1.2, phone test of 27 December)
+
+- **A hello counts once it has arrived.** It counted as said when the SDK took it, and wasn't said again for ten minutes. Now, until the SDK reports it delivered, it goes again every 30 seconds while that phone is near, five times at most.
+- **It goes at normal priority,** no longer behind everything else (changes 2026-12-05): a name is what someone looking at who is near waits for. What it holds, and who gets it, are unchanged.
+- Why the hellos were lost in the phone test isn't known: the iPhone had taken none from the Android phone in its first minutes near. To be checked again on two phones that aren't friends.

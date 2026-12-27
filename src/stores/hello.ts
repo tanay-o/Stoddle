@@ -3,7 +3,7 @@
  * Visible nearby (0.12.0; see `domain/hello.ts`). Off until setup's switch or Settings says on, so a
  * phone set up before 1.2 stays as it was. While it is on, each phone that
  * comes into range and doesn't know you yet (no friendship, no shared circle, not blocked) gets
- * one hello every ten minutes at most, and one in answer to theirs (1.2): the chosen profile's name,
+ * one hello every ten minutes at most, said again until it arrives (1.2), and one in answer to theirs (1.2): the chosen profile's name,
  * emoji and colour. Hellos from
  * others are kept only while yours is on, and forgotten when you switch it off.
  */
@@ -49,6 +49,45 @@ interface HelloState {
 
 /** When each phone was last greeted, this launch. */
 const greeted = new Map<string, number>();
+/** A hello that hasn't arrived by now goes again, while that phone is still near. */
+export const HELLO_AGAIN_MS = 30_000;
+/** How often one hello sets out before it waits for its next turn. */
+const HELLO_TRIES = 5;
+interface Unheard {
+  /** The SDK's id; '' until it answers. */
+  id: string;
+  tries: number;
+  timer: ReturnType<typeof setTimeout>;
+}
+/** Hellos sent and not known to have arrived, by phone. */
+const unheard = new Map<string, Unheard>();
+
+function arrived(address: string): void {
+  clearTimeout(unheard.get(address)?.timer);
+  unheard.delete(address);
+}
+
+function forgetUnheard(): void {
+  for (const address of [...unheard.keys()]) arrived(address);
+}
+
+/** Says it again: the SDK taking a hello doesn't mean the other phone got it. */
+async function sayItAgain(address: string): Promise<void> {
+  const last = unheard.get(address);
+  if (!last) return;
+  if (
+    last.tries >= HELLO_TRIES ||
+    !useNearby.getState().present.includes(address)
+  ) {
+    arrived(address);
+    // Met again, it is due at once.
+    greeted.delete(address);
+    return;
+  }
+  greeted.delete(address);
+  await sayHello(address);
+}
+
 /** When each phone's hello was last answered, this launch. */
 const answered = new Map<string, number>();
 
@@ -69,6 +108,7 @@ export const useHello = create<HelloState>()((set, get) => ({
 
   async setVisible(on) {
     set({ visible: on });
+    if (!on) forgetUnheard();
     await kvSet(await db(), KV_VISIBLE_NEARBY, on ? '1' : '0');
     greeted.clear();
     if (on) {
@@ -97,6 +137,7 @@ export const useHello = create<HelloState>()((set, get) => ({
   forget() {
     greeted.clear();
     answered.clear();
+    forgetUnheard();
     set({ visible: false, profileId: null });
   },
 }));
@@ -137,8 +178,17 @@ export async function sayHello(
   if (!profile || profile.name.trim() === '') return;
   // Before it is sent, so two calls at once say one hello; taken back if it didn't go.
   greeted.set(address, now);
+  const tries = (unheard.get(address)?.tries ?? 0) + 1;
+  arrived(address);
+  const timer = setTimeout(() => {
+    sayItAgain(address).catch(warn);
+  }, HELLO_AGAIN_MS);
+  // Under Jest a timer would hold the run open.
+  (timer as { unref?: () => void }).unref?.();
+  const mine: Unheard = { id: '', tries, timer };
+  unheard.set(address, mine);
   try {
-    await mesh.sendDirect(
+    mine.id = await mesh.sendDirect(
       address,
       encodeHello({
         name: profile.name,
@@ -146,7 +196,8 @@ export async function sayHello(
         at: now,
       }),
       undefined,
-      'low',
+      // A name is what a reader looking at who is near waits for (it went last of all until 1.2).
+      'normal',
     );
   } catch (error) {
     if (greeted.get(address) === now) greeted.delete(address);
@@ -191,6 +242,11 @@ export function attachHello(): void {
   attached = true;
   const { mesh } = services();
   useHello.getState().load().catch(warn);
+  mesh.on('chat_status', ({ messageId, status }) => {
+    if (status !== 'delivered') return;
+    for (const [address, { id }] of [...unheard])
+      if (id === messageId) arrived(address);
+  });
   mesh.on('neighbor_seen', ({ address }) => {
     sayHello(address).catch(warn);
   });
@@ -208,6 +264,7 @@ export function attachHello(): void {
 export function resetHelloForTests(): void {
   greeted.clear();
   answered.clear();
+  forgetUnheard();
   attached = false;
   useHello.setState({ visible: false, profileId: null });
 }
