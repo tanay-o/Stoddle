@@ -495,6 +495,14 @@ The order to build it in, each on its own branch, one on top of the other
 
 - [x] **Getting your shelf ready: take out the scroll that was added** (dragging a row back). The user's words: "User cannot tap the books, it just keeps scrolling." The books staying flat and the faster speed weren't mentioned. Answered the same day: a tap on a book does nothing, and the rows keep drifting by on their own. **Built** on `fix/shelf-ready-no-drag`, phone check pending.
 
+### Notes from the phone test of 1.2, 27 December (noted only, nothing built)
+
+- [ ] **Setup: bring back the pages it had before.** The user misses languages and the other pages; "the previous onboarding was better, where you used to select languages etc."
+  - Left out by 1.2's setup: theme, how you read (format, pace, languages), interests ("Beyond books?"), and Who sees what. The old pages are in `src/features/onboarding/` at tag `v1.1.0-beta.2`; the answers still exist in Edit profile and Settings.
+  - Open: all four, or only some? Do they take the new setup's look, one question to a page?
+- [ ] **Setup: no goals.** "How many books etc." should not be asked there (`GoalsScreen.tsx`, `goals` in `domain/setupFlow.ts`).
+  - Open: without them in setup, the goals questions open by themselves the first time the app is used. Should they, or wait until the reader opens them from the dial or Me?
+
 ## Verification
 
 - `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: `edgeSwipe.ts`'s rules; every page in step 1's table has its arrow; when a sound plays; when the goals are asked (first open, New Year, time zones) and each goal's progress; paragraphs from the scan samples in English and Devanagari; page rules; old and new loan signals; the pages migration; export and restore.
