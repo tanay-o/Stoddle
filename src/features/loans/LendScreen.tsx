@@ -532,6 +532,7 @@ function SendForm({
         name={friend ? nameOf(friend) : 'Your friend'}
         from={sendWith}
       />
+      <Text style={styles.note}>It moves to Lent until it is back.</Text>
       <View style={styles.actions}>
         <Button
           title={friend ? `Lend to ${nameOf(friend)}` : 'Lend'}

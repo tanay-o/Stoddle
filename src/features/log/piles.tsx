@@ -16,6 +16,8 @@ import {
 } from '../../ui/icons';
 import { MyCover } from '../MyCover';
 
+/** Where a copy is while a friend has it. */
+export const LENT_TITLE = 'Lent';
 /** The shelf the Stoddle picks can have to themselves (1.2). */
 export const PICKS_TITLE = 'Stoddle picks';
 

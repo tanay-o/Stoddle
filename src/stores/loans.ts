@@ -5,6 +5,7 @@
  * resends its latest snapshot when the two meet. A loan keeps its own copy of the peer, so it keeps
  * working until the book is back even if the friendship ends.
  */
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { ulid } from 'ulid';
 
@@ -29,6 +30,7 @@ import {
   applyLoanSignal,
   borrowedBefore,
   doubledLoans,
+  notLentOut,
   encodeLoanSignal,
   isOpen,
   keptOf,
@@ -44,6 +46,7 @@ import type {
   LoanProgress,
   LoanSignal,
 } from '../domain/loans';
+import type { LibraryBook } from '../domain/library';
 import type { ShareCard } from '../domain/shareCard';
 import { fieldsToCard } from '../domain/shareCard';
 import { myCard } from './friends';
@@ -66,7 +69,7 @@ import {
   useLoanFiles,
 } from './loanFiles';
 import type { LendPick, WaitingPage } from './loanFiles';
-import { pageOf, sessionsOf, useLibrary } from './library';
+import { pageOf, sessionsOf, useLibrary, useShownBooks } from './library';
 import { useNearby } from './nearby';
 import type { SendPriority } from '../mesh/MeshService';
 import { services } from './services';
@@ -520,6 +523,12 @@ export const useLoans = create<LoansState>()((set, get) => ({
     await get().load();
   },
 }));
+/** The books on Shelf's own shelves: those shown, but for the copies lent out, which are on Lent. */
+export function useShelfBooks(): LibraryBook[] {
+  const books = useShownBooks();
+  const loans = useLoans(state => state.loans);
+  return useMemo(() => notLentOut(loans, books), [loans, books]);
+}
 
 /** A loan signal from `from`, already past the block check. */
 export async function handleLoanSignal(

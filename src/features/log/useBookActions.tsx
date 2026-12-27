@@ -11,6 +11,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { bookStats, finishSummary } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
+import { notLentOut } from '../../domain/loans';
 import { onPicksShelf } from '../../domain/picks';
 import { wholeIn } from '../../domain/typedValue';
 import type {
@@ -24,6 +25,7 @@ import type { Confirmation } from '../../ui/useConfirm';
 import { useCircles } from '../../stores/circles';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { useLists } from '../../stores/lists';
+import { useLoans } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
 import { ActionSheet } from '../../ui/ActionSheet';
 import {
@@ -118,6 +120,7 @@ export function useBookActions({
   const [listing, setListing] = useState<LibraryBook | null>(null);
   const [naming, setNaming] = useState<LibraryBook | null>(null);
   const lists = useLists(state => state.lists);
+  const loans = useLoans(state => state.loans);
   const members = useLists(state => state.members);
   const [menu, setMenu] = useState<{
     book: LibraryBook;
@@ -225,6 +228,8 @@ export function useBookActions({
   }
 
   function actionsFor(target: LibraryBook): BookAction[] {
+    // Lent out, it is on Lent until it is home, so it starts on no other shelf meanwhile.
+    const lent = notLentOut(loans, [target]).length === 0;
     const actions: BookAction[] = [];
     if (target.status === 'reading') {
       if (onLog)
@@ -251,7 +256,7 @@ export function useBookActions({
         Icon: FinishedIcon,
         onPress: () => startFinish(target, 'finish'),
       });
-    } else {
+    } else if (!lent) {
       actions.push({
         key: 'start',
         title: target.status === 'finished' ? 'Read it again' : 'Start reading',
@@ -281,16 +286,22 @@ export function useBookActions({
         Icon: PencilIcon,
         onPress: () => onEdit(target),
       },
-      {
-        key: 'move',
-        title: 'Move to…',
-        Icon: MoveIcon,
-        value: onPicksShelf(target) ? PICKS_TITLE : PILE_TITLES[target.status],
-        onPress: () => {
-          setError(null);
-          setMoving(target);
-        },
-      },
+      ...(lent
+        ? []
+        : [
+            {
+              key: 'move' as const,
+              title: 'Move to…',
+              Icon: MoveIcon,
+              value: onPicksShelf(target)
+                ? PICKS_TITLE
+                : PILE_TITLES[target.status],
+              onPress: () => {
+                setError(null);
+                setMoving(target);
+              },
+            },
+          ]),
       // A borrowed book is its lender's, and a Stoddle pick stays one (1.2).
       ...(target.borrowed || target.stoddle
         ? []

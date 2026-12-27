@@ -7,6 +7,7 @@ import {
   historyLine,
   lendStep,
   lentOut,
+  notLentOut,
   lentShelfCaption,
   lentSinceLabel,
   lendableBooks,
@@ -569,8 +570,22 @@ describe('the Lent shelf', () => {
     ];
     const out = lentOut(loans, books);
     expect(out.map(x => x.loan.id)).toEqual(['b', 'c', 'a']);
-    // The book is the library's own, still in its own pile.
+    // The book is the library's own, untouched.
     expect(out[2].book.status).toBe('finished');
+  });
+  test('a lent copy is on no other shelf until it is home, then where it was', () => {
+    const on = (state: Loan['state']) =>
+      notLentOut([loan({ bookId: 'b1', state })], books).map(b => b.id);
+    const all = books.map(b => b.id);
+    expect(on('offered')).toEqual(all);
+    expect(on('active')).toEqual(all.filter(id => id !== 'b1'));
+    expect(on('giving_back')).toEqual(all.filter(id => id !== 'b1'));
+    for (const home of ['returned', 'withdrawn', 'declined'] as const)
+      expect(on(home)).toEqual(all);
+    // One borrowed stays where it is read.
+    expect(
+      notLentOut([loan({ bookId: 'b1', role: 'borrower' })], books),
+    ).toHaveLength(books.length);
   });
   test('an offer not yet accepted stays off the shelf: the book is still here', () => {
     expect(lentOut([loan({ state: 'offered' })], books)).toEqual([]);

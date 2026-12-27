@@ -212,6 +212,11 @@ describe('Send with the book', () => {
     expect(screen.queryByText('Quotes to send')).toBeNull();
   });
 
+  test('it says where the book will be', async () => {
+    await openForm();
+    expect(screen.getByText('It moves to Lent until it is back.')).toBeTruthy();
+  });
+
   test('nothing goes unless it is ticked', async () => {
     await openForm();
     await press('button', 'Lend to Ana');

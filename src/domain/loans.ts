@@ -865,13 +865,21 @@ export function leftInCopy(
 // The Lent shelf
 
 /**
- * The books lent out now, newest loan first: on the Lent shelf at the bottom of Log (2026-12-02).
- * Each book stays in its own pile; it only shows here too once the friend has accepted it and the
- * book is no longer with the lender (with the friend, or on its way back). An offer not yet
- * accepted stays off the shelf (user, 2026-12-02).
+ * The books lent out now, newest loan first: on the Lent shelf at the bottom of Log (2026-12-02),
+ * once the friend has accepted it and until it is back (with the friend, or on its way). An offer
+ * not yet accepted stays off the shelf (user, 2026-12-02).
  */
 export const lentOut = (loans: Loan[], books: LibraryBook[]) =>
   withTheFriend('lender', loans, books);
+
+/**
+ * The books on the other shelves: a copy lent out is on Lent alone (user's decision 2026-12-27). Its
+ * own shelf, progress and dates aren't touched, so once it is home it stands where it stood.
+ */
+export function notLentOut(loans: Loan[], books: LibraryBook[]): LibraryBook[] {
+  const lent = new Set(lentOut(loans, books).map(({ book }) => book.id));
+  return lent.size === 0 ? books : books.filter(b => !lent.has(b.id));
+}
 
 /**
  * The books borrowed now, newest loan first: on the Borrowed shelf, above Lent (1.2, user's decision

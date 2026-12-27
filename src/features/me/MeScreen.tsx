@@ -40,6 +40,7 @@ import { changeMyName } from '../../stores/circles';
 import { useFriends } from '../../stores/friends';
 import { useIdentity } from '../../stores/identity';
 import { useLibrary, useShownBooks } from '../../stores/library';
+import { useShelfBooks } from '../../stores/loans';
 import { useLists } from '../../stores/lists';
 import { useProfiles } from '../../stores/profiles';
 import { deviceTimeZone, useStats } from '../../stores/stats';
@@ -103,6 +104,8 @@ export function MeScreen({ navigation }: Props) {
   const colour = useIdentity(state => state.colour);
   const bloom = useBloom(state => state.balance);
   const books = useShownBooks();
+  /** Without the copies lent out: they are on Lent, not on their own shelf. */
+  const shelved = useShelfBooks();
   const reads = useLibrary(state => state.reads);
   const sessions = useLibrary(state => state.sessions);
   const covers = useLibrary(state => state.covers);
@@ -139,8 +142,11 @@ export function MeScreen({ navigation }: Props) {
   );
 
   const stats = useMemo(
-    () => meStats(books, reads, sessions, Date.now(), deviceTimeZone()),
-    [books, reads, sessions],
+    () => ({
+      ...meStats(books, reads, sessions, Date.now(), deviceTimeZone()),
+      reading: pileOf(shelved, 'reading').length,
+    }),
+    [books, shelved, reads, sessions],
   );
 
   const stops: WheelStop[] = useMemo(() => {
@@ -156,7 +162,7 @@ export function MeScreen({ navigation }: Props) {
     };
     return shelfEntries(lists).map(entry => {
       if (entry.kind === 'pile') {
-        const pile = pileOf(books, entry.status);
+        const pile = pileOf(shelved, entry.status);
         return {
           key: `pile:${entry.status}`,
           title: PILE_TITLES[entry.status],
@@ -172,7 +178,7 @@ export function MeScreen({ navigation }: Props) {
         covers: ids.slice(0, 3).map(coverOf),
       };
     });
-  }, [books, covers, lists, members]);
+  }, [books, shelved, covers, lists, members]);
 
   /** Shelves opened in place under the wheel, in the order they were opened (0.11.0). */
   const reduceMotion = useReducedMotion();
@@ -191,7 +197,7 @@ export function MeScreen({ navigation }: Props) {
     const byId = new Map(books.map(b => [b.id, b]));
     const chosen =
       kind === 'pile'
-        ? pileOf(books, id as BookStatus)
+        ? pileOf(shelved, id as BookStatus)
         : (members[id] ?? [])
             .map(bookId => byId.get(bookId))
             .filter((b): b is NonNullable<typeof b> => !!b);
@@ -420,7 +426,7 @@ export function MeScreen({ navigation }: Props) {
         }
       >
         <CurrentReads
-          books={books}
+          books={shelved}
           sessions={sessions}
           covers={covers}
           onBook={openBook}

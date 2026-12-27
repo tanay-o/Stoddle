@@ -811,6 +811,52 @@ test('a borrowed book is on Reading now and on Borrowed, with whose it is', asyn
   expect(screen.queryByLabelText("Jonah's copy")).toBeNull();
 });
 
+describe('a copy lent out is on Lent alone (user, 2026-12-27)', () => {
+  const lendOut = (bookId: string, state = 'active') =>
+    useLoans.setState({
+      loans: [
+        {
+          id: 'L1',
+          bookId,
+          role: 'lender',
+          state,
+          peer: { address: 'off1jo', name: 'Jonah', emoji: '', colour: '' },
+          edition: { title: `Book ${bookId}`, totalPages: 300 },
+          returnBy: null,
+          progress: null,
+          createdAt: 1,
+          closedAt: null,
+        },
+      ] as any,
+    });
+  afterEach(() => useLoans.setState({ loans: [] }));
+
+  test('it leaves Reading now when the friend accepts, and is back there when home', async () => {
+    useLibrary.setState({
+      books: [book('r1', { owned: true }), book('r2')],
+    });
+    lendOut('r1', 'offered');
+    await renderLog();
+    expect(screen.getByLabelText('Book r1')).toBeTruthy();
+    await act(async () => lendOut('r1'));
+    expect(screen.queryByLabelText('Book r1')).toBeNull();
+    expect(screen.getByLabelText('Book r1, With Jonah')).toBeTruthy();
+    expect(screen.getByLabelText('Book r2')).toBeTruthy();
+    await act(async () => lendOut('r1', 'returned'));
+    expect(screen.getByLabelText('Book r1')).toBeTruthy();
+    expect(useLibrary.getState().books[0]).toEqual(book('r1', { owned: true }));
+  });
+
+  test('with every book lent, Shelf says so and still shows Lent', async () => {
+    useLibrary.setState({ books: [book('r1', { owned: true })] });
+    lendOut('r1');
+    await renderLog();
+    expect(screen.getByText('Your books are all with friends')).toBeTruthy();
+    expect(screen.getByLabelText('Book r1, With Jonah')).toBeTruthy();
+    expect(screen.queryByText('Or start with your own')).toBeNull();
+  });
+});
+
 describe('Stoddle picks (1.2)', () => {
   const quoted = QUOTED_PICKS[0]!;
   const starter = (id: string, over: Partial<LibraryBook> = {}) =>

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The Lent shelf (2026-12-02): the books you have lent out, at the very bottom of Log, with the
- * same sideways shelf as the other piles. Each book stays in its own pile and shows here too only
- * once the friend has accepted it, until it is back (an offer alone keeps it off); the caption says
+ * same sideways shelf as the other piles. A book moves here from its own shelf once the friend has
+ * accepted it, and goes back there when it is home (an offer alone moves nothing); the caption says
  * who has it. Tapping a cover opens the loan only (to whom,
  * since when, Return by, the progress seen, and what you can do next), not the book. Hidden when
  * nothing is lent. Books you borrow are on the shelf above it (`BorrowedShelf`).
@@ -17,11 +17,10 @@ import { useLoans } from '../../stores/loans';
 import { GrowSheet } from '../../ui/GrowSheet';
 import { makeStyles, spacing } from '../../ui/theme';
 import { BookShelf } from '../log/BookShelf';
+import { LENT_TITLE } from '../log/piles';
 import { ShelfHeading } from '../log/ShelfHeading';
 import { LoanCard } from './LoanViews';
 import { showCameBack } from './WhatCameBack';
-
-export const LENT_TITLE = 'Lent';
 
 export function LentShelf() {
   const styles = useStyles();

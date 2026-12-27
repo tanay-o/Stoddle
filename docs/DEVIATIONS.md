@@ -697,7 +697,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Bloom is never paid twice.** It is paid by book id, so a merge writes rows of 0 Bloom for what either copy was paid for. The balance doesn't change.
 - **All or nothing:** one transaction, in Bloom's write queue. It can't be undone, and the sheet says so.
 - **Circles** linked to either copy get the merged sessions, without notes; the sheet names them. Nothing new is sent, and phones on 1.0.0 read it.
-- **The Lent shelf** still shows a lent book a second time, by the user's choice.
+- **The Lent shelf** showed a lent book a second time, by the user's choice, until 2026-12-27 (see "A lent copy is on Lent alone").
 - Quotes kept on their own (`book_quotes`, migration 031) move with the rest. The "every table" test in `__tests__/data/mergeBooks.test.ts` fails when a new table that points at a book is left out.
 
 ## Locking never stops the timer, and many quotes a session (1.1, 2026-12-19)
@@ -1073,3 +1073,9 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 
 - **Every phone gets it, new or updated, once,** at the first launch of 1.2, outside the day's limit. A new phone's first note says 150: the welcome and the gift together.
 - It is a row in the ledger, `gift:1.2`. An export holds the row, so a restore never pays it twice. Reset this phone empties the ledger, so a phone set up again gets it again.
+
+## A lent copy is on Lent alone (1.2, user's decision 2026-12-27)
+
+- **It leaves its own shelf when the friend accepts,** and is back there once it is home. Nothing about the book is changed, so its shelf, progress, dates and rating are as they were. It is off Shelf's piles, See all, and Me's shelves and Reading now. Your own lists still hold it.
+- **Said twice:** "It moves to Lent until it is back" on the Lend screen, and in the notification when the friend has it.
+- While it is out, its menu has no Start reading and no Move to.
