@@ -502,6 +502,21 @@ The order to build it in, each on its own branch, one on top of the other
   - Open: all four, or only some? Do they take the new setup's look, one question to a page?
 - [ ] **Setup: no goals.** "How many books etc." should not be asked there (`GoalsScreen.tsx`, `goals` in `domain/setupFlow.ts`).
   - Open: without them in setup, the goals questions open by themselves the first time the app is used. Should they, or wait until the reader opens them from the dial or Me?
+- [ ] **Everything that can be edited on a book is in one place,** a single option, not spread over Edit book, Your copy's Edit and the cover choices.
+- [ ] **Holding a book's cover, anywhere in the app, opens its edit menu,** the one that pops up. Today only the covers on Shelf do. This replaces "Holding a 3D book opens its settings" (26 December).
+- [ ] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).
+- [ ] **100 Bloom for everyone who updates.** Once a phone, as a row in the ledger with its own key, so a restore or a second launch doesn't pay twice.
+  - Open: do people who install Stoddle new get it too, or only those who had it before?
+- [ ] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.
+  - My code also offers scanning a friend's code.
+- [ ] **Add a friend, and pop-ups like it, are redesigned** (`AddFriendSheet.tsx`). The gem opens a pop-up for scanning their code now.
+- [ ] **An indicator whenever two phones exchange data,** showing how much is left, perhaps a ring. Also while lending (the note said "landing"), if something is still being sent.
+  - **What the SDK offers** (0.35.1, read 2026-12-27): `file_progress` gives chunks sent, their total and a percentage, but only for a file, and it counts chunks *sent*. Nothing in its types reports progress to the receiving phone, nor for messages and circle documents.
+  - So the sender can show a true ring for the whole loan; `loanFiles.ts` already adds it up, but only the loan's card shows it. The receiver can be told by our own signal how many files are coming, and fill its ring a file at a time. For messages and circle data: a sign that something is moving, without an amount.
+  - **It could also be much faster:** `requestFastLink` moves two phones onto Wi-Fi between them. The SDK says 1 MiB takes minutes over Bluetooth and seconds over that. One of the two must be an Android phone. On an iPhone it asks first, takes the phone off its Wi-Fi meanwhile, ends when the app is left, and needs Apple's Hotspot Configuration entitlement. To be tried on both phones.
+- [ ] **Bug: a lent book arrived as another version.** Android to iPhone: the book was scanned, in 3D and owned, but the iPhone showed a different one. The user expects the front, spine and back photos to come with it.
+  - They are meant to: `packLoan` packs all three with every loan, and they set out one at a time once the friend accepts and is in range. A cover looked up on Open Library can show until the front arrives.
+  - Not known: whether the photos were still on their way, or never came. To find out first. Open: does the iPhone show the right book now?
 
 ## Verification
 
