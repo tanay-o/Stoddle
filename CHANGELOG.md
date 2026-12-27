@@ -41,6 +41,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **See a lent book go across** (user's request): lending says how large it all is and about how long it takes, before you offer it and before your friend says yes. Then both phones show how far it is, ask you to stay near, and say when both know it has arrived. Leave the page and a small ring carries on. Pages going back show the same.
 - **A sign that a circle is catching up** (user's request): a small ring turns while your circle's news comes in from a phone nearby.
 
+- **Swipe to answer in Notifications** (user's request): swipe a request right to accept it, or left to decline.
+
 ### Changed
 - **Sync starts when you say** (user's request): Stoddle looks for phones nearby only after you tap **Start sync**, until you stop it or close the app. If something needs a phone nearby, it asks first. Your friend has to start it too. Messages you write meanwhile wait and go once sync is on for both. While it is off, the two lines behind the dial are red on Circles, Messages and Events, and one tap on the label there starts it.
 - **One page to edit a book** (user's request): its covers, details, your copy and its photos, the page you're on, your rating, its lists and Remove are all on Edit book. The pop-up is shorter: log, finish, move or edit.

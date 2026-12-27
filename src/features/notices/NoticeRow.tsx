@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * One notice (0.12.0), the same in the bell's list and People's "Waiting for you": who or what,
- * one line, and Accept / Decline or Review when it needs you. A tap opens what it is about.
+ * one line, and Accept / Decline or Review when it needs you. A tap opens what it is about. A row
+ * with Accept and Decline answers to a swipe too (2026-12-28): right accepts, left declines.
  */
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { Notice } from '../../domain/notices';
 import { acceptNotice, declineNotice } from '../../stores/notices';
+import { AnswerSwipe } from '../../ui/AnswerSwipe';
 import { Button } from '../../ui/Button';
 import { haptics } from '../../ui/haptics';
 import {
@@ -71,7 +73,7 @@ export function NoticeRow({ notice }: { notice: Notice }) {
     setBusy(null);
   }
 
-  return (
+  const row = (
     <View style={styles.row} testID={`notice-${notice.kind}`}>
       <Pressable
         accessibilityRole="button"
@@ -123,6 +125,17 @@ export function NoticeRow({ notice }: { notice: Notice }) {
         </View>
       ) : null}
     </View>
+  );
+  if (!ANSWERS.includes(notice.kind)) return row;
+  return (
+    <AnswerSwipe
+      yes="Accept"
+      no="Decline"
+      disabled={busy !== null}
+      onAnswer={yes => answer(yes ? 'accept' : 'decline')}
+    >
+      {row}
+    </AnswerSwipe>
   );
 }
 

@@ -1128,3 +1128,7 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Setup no longer brings up the phone's Bluetooth question.** The first Start sync does.
 - **Both phones need it on.** A phone with sync off is silent, so the other can't tell it is there. Where nobody shows (Add a friend, New message, a loan on its way, Settings, and the question itself), the words say the other person has to start sync too.
 - **Sync that is off is plain to see** (user, 2026-12-28): on every nearby screen the two ribbons behind the dial are red, also while scrolling, and the capsule over the dial says "Sync is off. Tap to start". Settings → Permissions & sync has Start sync and Stop sync too.
+
+## Notifications answer to a swipe (user's request 2026-12-28)
+
+- A row with Accept and Decline (a friend request, a circle's invitation, someone asking to join) can be swiped: right accepts, left declines, as on a friend's page (`AnswerSwipe`). The buttons stay, so nothing needs the gesture. A book offered still opens the friend's chat, where its size and pages show before a yes.
