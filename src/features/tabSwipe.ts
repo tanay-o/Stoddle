@@ -100,7 +100,7 @@ export const ICON_FROM = 1.22;
 const sweepDone = makeMutable(0);
 
 /** The colours go back out to the rim when a swipe is called off. */
-const GOES_BACK = {
+export const GOES_BACK = {
   duration: duration.standard,
   easing: ease.out,
   reduceMotion: ReduceMotion.Never,

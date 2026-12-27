@@ -57,7 +57,6 @@ import Animated, {
   Extrapolation,
   ReduceMotion,
   interpolate,
-  interpolateColor,
   useAnimatedProps,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -100,6 +99,7 @@ import {
 import { inRingOrder } from '../domain/friendsBar';
 import type { WaitingKind } from '../domain/friendsBar';
 import { DialMist } from '../ui/DialMist';
+import { DiscWipe } from '../ui/DiscWipe';
 import { READOUT_IN_MS, READOUT_MOVE_MS } from '../domain/motionValues';
 import { dialBottom, dialSpace, liftedMist } from '../ui/dialInset';
 import { PauseIcon } from '../ui/icons';
@@ -142,7 +142,7 @@ import { DialMistLabel } from './DialMistLabel';
 import { DialSwipeFace } from './DialSwipeFace';
 import { DialTabFace } from './DialTabFace';
 import { goToTab, openScreen } from './goToTab';
-import { dropSweep, useTabSwipe } from './tabSwipe';
+import { GOES_BACK, OLD_CLOSES, dropSweep, useTabSwipe } from './tabSwipe';
 import { TAB_GEMS, TAB_ROOTS } from './tabGems';
 import { openLogFor } from './log/openLog';
 import { BloomBurst } from './BloomBurst';
@@ -1552,7 +1552,6 @@ function Option({
   /** Brings out this tab's gems on the outer ring: a long-press, or a screen reader's action. */
   onShowGems?: () => void;
 }) {
-  const colors = useColors();
   const styles = useStyles();
   const Icon = ICONS[name];
   const count = badge?.count ?? 0;
@@ -1589,19 +1588,6 @@ function Option({
       ],
     };
   });
-  const fill = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      on.value,
-      [0, 1],
-      [colors.leaf, colors.buckram],
-    ),
-    borderColor: interpolateColor(
-      on.value,
-      [0, 1],
-      [colors.leaf, colors.buckram],
-    ),
-  }));
-  const litIcon = useAnimatedStyle(() => ({ opacity: on.value }));
   const glinting = useAnimatedStyle(() => ({
     opacity: glint ? glint.value : 0,
   }));
@@ -1633,23 +1619,21 @@ function Option({
         accessibilityElementsHidden={!interactive}
         style={StyleSheet.absoluteFill}
       >
-        <Animated.View style={[styles.chip, fill]}>
-          <View style={count > 0 && styles.counted}>
-            <Icon color={colors.faded} size={size} focused={false} play={0} />
-          </View>
-          <Animated.View
-            style={[styles.chipIcon, count > 0 && styles.counted, litIcon]}
-          >
-            <Icon color={colors.onAccent} size={size} focused play={play} />
-          </Animated.View>
-          <GemCount count={count} on={on} />
-          {glint && (
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.chipRing, glinting]}
-            />
+        <GemFace
+          at={index}
+          litIndex={litIndex}
+          count={count}
+          still={reduceMotion}
+          icon={(color, on) => (
+            <Icon color={color} size={size} focused={on} play={on ? play : 0} />
           )}
-        </Animated.View>
+        />
+        {glint && (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.chipRing, glinting]}
+          />
+        )}
         {count === 0 && badge?.dot ? (
           <View style={[styles.dot, styles.optionDot]} />
         ) : null}
@@ -1742,7 +1726,7 @@ function PageOption({
         <View
           style={[
             styles.chip,
-            styles.pageChip,
+            styles.chipPlain,
             rim ? [styles.pageRim, { borderColor: rim }] : null,
           ]}
         >
@@ -1786,7 +1770,6 @@ function OuterOption({
   interactive: boolean;
   onPress: () => void;
 }) {
-  const colors = useColors();
   const styles = useStyles();
   const count = gem.badge ?? 0;
   const kinds = gem.kinds ?? NO_KINDS;
@@ -1832,19 +1815,6 @@ function OuterOption({
       ],
     };
   });
-  const fill = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(
-      on.value,
-      [0, 1],
-      [colors.leaf, colors.buckram],
-    ),
-    borderColor: interpolateColor(
-      on.value,
-      [0, 1],
-      [colors.leaf, colors.buckram],
-    ),
-  }));
-  const litIcon = useAnimatedStyle(() => ({ opacity: on.value }));
   const Icon = gem.Icon;
   return (
     <Animated.View
@@ -1865,19 +1835,67 @@ function OuterOption({
         testID="outer-gem"
         style={StyleSheet.absoluteFill}
       >
-        <Animated.View style={[styles.chip, fill]}>
-          <View style={count > 0 && styles.counted}>
-            <Icon color={colors.faded} size={size} />
-          </View>
-          <Animated.View
-            style={[styles.chipIcon, count > 0 && styles.counted, litIcon]}
-          >
-            <Icon color={colors.onAccent} size={size} />
-          </Animated.View>
-          <GemCount count={count} on={on} />
-        </Animated.View>
+        <GemFace
+          at={OUTER + index}
+          litIndex={litIndex}
+          count={count}
+          still={reduceMotion}
+          icon={color => <Icon color={color} size={size} />}
+        />
       </Pressable>
     </Animated.View>
+  );
+}
+
+/**
+ * A gem's face. Lit, the main colour comes in from its rim and closes to the middle, as on the
+ * button in an edge swipe (user, 2026-12-28); let go, it goes back out the way it came.
+ */
+function GemFace({
+  at,
+  litIndex,
+  count,
+  still,
+  icon,
+}: {
+  /** `litIndex`'s value for this gem. */
+  at: number;
+  litIndex: SharedValue<number>;
+  count: number;
+  /** Reduce Motion: it is simply lit. */
+  still: boolean;
+  icon: (color: string, lit: boolean) => React.ReactNode;
+}) {
+  const colors = useColors();
+  const styles = useStyles();
+  /** How much of the plain face is left over the lit one. */
+  const plain = useDerivedValue<number>(() => {
+    const to = litIndex.value === at ? 0 : 1;
+    return still ? to : withTiming(to, to === 0 ? OLD_CLOSES : GOES_BACK);
+  });
+  // Not under a plain face, whose soft edge would let its colour through.
+  const under = useAnimatedStyle(() => ({ opacity: plain.value < 1 ? 1 : 0 }));
+  const face = (lit: boolean) => (
+    <View style={[styles.chip, lit ? styles.chipLit : styles.chipPlain]}>
+      <View style={count > 0 && styles.counted}>
+        {icon(lit ? colors.onAccent : colors.faded, lit)}
+      </View>
+      <GemCount count={count} lit={lit} />
+    </View>
+  );
+  return (
+    <>
+      <Animated.View
+        style={[StyleSheet.absoluteFill, under]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {face(true)}
+      </Animated.View>
+      <DiscWipe open={plain} size={OPTION} testID="gem-plain-face">
+        {face(false)}
+      </DiscWipe>
+    </>
   );
 }
 
@@ -2136,13 +2154,15 @@ const useStyles = makeStyles(colors => ({
     height: OPTION,
   },
   chip: {
-    flex: 1,
+    width: OPTION,
+    height: OPTION,
     borderRadius: OPTION / 2,
     borderWidth: StyleSheet.hairlineWidth * 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pageChip: { backgroundColor: colors.leaf, borderColor: colors.leaf },
+  chipPlain: { backgroundColor: colors.leaf, borderColor: colors.leaf },
+  chipLit: { backgroundColor: colors.buckram, borderColor: colors.buckram },
   pageRim: { borderWidth: 3 },
   pagePressed: { opacity: 0.6 },
   /** A new gem's gilt ring in the intro. */
@@ -2152,11 +2172,6 @@ const useStyles = makeStyles(colors => ({
     borderRadius: OPTION / 2 + 2,
     borderWidth: 2,
     borderColor: colors.gilt,
-  },
-  chipIcon: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   /** An icon with a number under it. */
   counted: { transform: [{ translateY: -COUNTED_LIFT }] },

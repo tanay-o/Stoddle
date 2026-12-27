@@ -1149,3 +1149,4 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **The label for the mist stands above the gems** and goes up with the tabs. It is over the scrim, so it can be tapped while the dial is open.
 - The tabs stand 6 pt further out and the lit one grows less, so none touches the next. Tabs lost their glow: the drop shows which is lit.
 - The Circles page ends higher, so its small buttons don't cover "Built with Offline Protocol".
+- **A lit gem's colour closes in from its rim**, as the edge swipe's does on the button, where it faded.

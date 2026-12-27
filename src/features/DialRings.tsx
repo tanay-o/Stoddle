@@ -6,12 +6,11 @@
  * they belong to.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Extrapolation,
   ReduceMotion,
   interpolate,
-  interpolateColor,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -78,29 +77,26 @@ export function GemRing({ kinds }: { kinds: readonly WaitingKind[] }) {
   );
 }
 
-/** How many, under the icon. It turns with the button's fill when the gem is lit. */
+/** How many, under the icon. */
 export function GemCount({
   count,
-  on,
+  lit = false,
 }: {
   count: number;
-  on?: SharedValue<number>;
+  /** On the main colour. */
+  lit?: boolean;
 }) {
   const colors = useColors();
   const styles = useStyles();
-  const ink = useAnimatedStyle(() => ({
-    color: interpolateColor(
-      on ? on.value : 0,
-      [0, 1],
-      [colors.ink, colors.onAccent],
-    ),
-  }));
   if (count <= 0) return null;
   return (
     // The button is a fixed size, and its name says the number to a screen reader.
-    <Animated.Text allowFontScaling={false} style={[styles.count, ink]}>
+    <Text
+      allowFontScaling={false}
+      style={[styles.count, { color: lit ? colors.onAccent : colors.ink }]}
+    >
       {count > 99 ? '99+' : count}
-    </Animated.Text>
+    </Text>
   );
 }
 

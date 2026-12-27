@@ -915,7 +915,8 @@ describe('a number follows the path down the dial', () => {
     await longPress('Shelf, 1 waiting');
     expect(button('Shelf')).toBeTruthy();
     expect(button('Notifications, 1 waiting')).toBeTruthy();
-    expect(screen.getAllByText('1', hidden)).toHaveLength(1);
+    // The lit face under each gem's plain one says its number too, but only to the eye.
+    expect(screen.getAllByText('1')).toHaveLength(1);
     // Another tab's gems come out: the number is Shelf's again.
     await longPress('Me');
     expect(button('Shelf, 1 waiting')).toBeTruthy();
