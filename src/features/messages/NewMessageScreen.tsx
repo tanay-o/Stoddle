@@ -23,7 +23,8 @@ import { PersonAddIcon, QrCodeIcon } from '../../ui/icons';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 import { AddFriendSheet } from '../me/AddFriendSheet';
-import { goTo } from '../navigationRef';
+import { FindMeRow } from '../FindMeRow';
+import { AroundYou } from '../NearbyPicture';
 import { usePeopleCircles } from '../people/usePeopleCircles';
 import { PersonAvatar } from '../PersonAvatar';
 import type { MessagesParams } from './MessagesNavigator';
@@ -48,6 +49,8 @@ export function NewMessageScreen({ navigation, route }: Props) {
   const friends = useFriends(state => state.friends);
   const blocked = useDirect(state => state.blocked);
   const visibleNearby = useHello(state => state.visible);
+  // The switch stays once used, so it doesn't go from under the thumb.
+  const [hiddenAtFirst] = useState(() => !useHello.getState().visible);
   const circlesOf = usePeopleCircles();
   const [tab, setTab] = useState<ContactTab>(
     route.params?.show === 'nearby' ? 'nearby' : 'all',
@@ -126,21 +129,22 @@ export function NewMessageScreen({ navigation, route }: Props) {
       {sections.length === 0 ? (
         tab === 'nearby' ? (
           <View style={styles.empty}>
+            {hiddenAtFirst ? <AroundYou visible={visibleNearby} /> : null}
+            <Text style={styles.emptyTitle} accessibilityRole="header">
+              Nobody nearby just now
+            </Text>
             <Text style={styles.emptyText}>
               {nearbyProblem ??
-                'Nobody nearby just now. Phones show here when they come close, once they start sync too.'}
+                `Phones show here when they come close, once they start sync too.${
+                  visibleNearby ? '' : " Other hidden phones won't."
+                }`}
             </Text>
             <NearbyFix />
-            {!visibleNearby && (
+            {hiddenAtFirst ? (
               <Group>
-                <Row
-                  title="Let nearby phones see your name"
-                  tone="accent"
-                  chevron
-                  onPress={() => goTo('Me', 'Privacy')}
-                />
+                <FindMeRow />
               </Group>
-            )}
+            ) : null}
           </View>
         ) : (
           <Text style={styles.emptyText}>
@@ -213,6 +217,7 @@ const useStyles = makeStyles((colors, type) => ({
   toLabel: { ...type.body, color: colors.faded },
   toInput: { ...type.body, color: colors.ink, flex: 1 },
   empty: { gap: spacing.md },
+  emptyTitle: { ...type.headline1, color: colors.ink, textAlign: 'center' },
   emptyText: {
     ...type.subhead,
     color: colors.faded,

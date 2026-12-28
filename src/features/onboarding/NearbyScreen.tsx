@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * What others see (1.2): the reader's card, and whether it shows nearby. A new phone's name does unless
- * they switch it off here; a phone that is set up keeps what it had. Setup never starts sync, so the
+ * What others see (1.2): the reader's picture and name, and whether people nearby can find them. A new
+ * phone is found unless they switch it off here; a phone that is set up keeps what it had. Setup never starts sync, so the
  * phone's own Bluetooth question waits for the first Start sync (2026-12-28).
  */
 import React, { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { profileFromDraft } from '../../domain/profiles';
-import { shareCard } from '../../domain/shareCard';
 import { useHello } from '../../stores/hello';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
 import { useProfiles } from '../../stores/profiles';
-import { SwitchRow } from '../../ui/FormRows';
+import { Avatar } from '../../ui/Avatar';
+import { Group, Row } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
-import { makeStyles, useColors } from '../../ui/theme';
-import { ShareCardView } from '../ShareCardView';
+import { makeStyles, sizes } from '../../ui/theme';
+import { FindMeRow } from '../FindMeRow';
+import { AroundYou } from '../NearbyPicture';
 import type { OnboardingParams } from './OnboardingNavigator';
 import { SetupPage } from './SetupPage';
 import { useSetupNext } from './useSetupNext';
@@ -24,7 +25,6 @@ import { useSetupNext } from './useSetupNext';
 type Props = NativeStackScreenProps<OnboardingParams, 'Nearby'>;
 
 export function NearbyScreen({ navigation }: Props) {
-  const colors = useColors();
   const styles = useStyles();
   const goOn = useSetupNext('nearby');
   const { draft, way } = useOnboardingDraft();
@@ -67,21 +67,32 @@ export function NearbyScreen({ navigation }: Props) {
         next().catch(error => console.warn('[setup]', error));
       }}
     >
-      <ShareCardView card={shareCard(profile, [])} seed={profile.handle} />
-      <View>
-        <SwitchRow
-          title="Show my name to people nearby"
+      <AroundYou visible={visible} me={profile} />
+      <Group>
+        <Row
+          title={profile.name}
+          subtitle={profile.handle ? `@${profile.handle}` : null}
+          left={
+            <Avatar
+              name={profile.name}
+              seed={profile.handle}
+              size={sizes.avatarInbox}
+              look={{ symbol: profile.symbol, colour: profile.colour }}
+            />
+          }
+        />
+        <FindMeRow
           value={visible}
           onChange={on => {
             haptics.tick();
             setVisible(on);
           }}
-          trackOn={colors.buckram}
         />
-      </View>
+      </Group>
       <Text style={styles.next}>
-        Stoddle looks for friends nearby only once you start sync. That is when
-        your phone asks about Bluetooth.
+        {visible
+          ? 'People nearby see your name and picture, once you both start sync.'
+          : "You're hidden. If a friend is hidden too, your phones won't find each other."}
       </Text>
     </SetupPage>
   );

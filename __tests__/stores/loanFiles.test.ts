@@ -311,6 +311,50 @@ test('halfway through a file the friend’s phone is told how far it is', async 
   expect(ana.loan().state).toBe('active');
 });
 
+test('how far it is goes once and is never queued, but the last word of it is', async () => {
+  await meet();
+  const said = jest.spyOn(tanvi.mesh, 'sendDirect');
+  const moving = () =>
+    said.mock.calls
+      .filter(([, body]) => body.includes('"moving"'))
+      .map(([, , options]) => options?.live);
+  const file = jest.spyOn(tanvi.mesh, 'sendFile').mockResolvedValue('f1');
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  said.mockClear();
+  tanvi.mesh.emit({ type: 'file_progress', fileId: 'f1', percentage: 60 });
+  await settle();
+  expect(moving()).toEqual([true]);
+  file.mockRestore();
+  said.mockClear();
+  await tanvi.loans.handleLoanSignal(
+    ana.address,
+    {
+      rc: 'loan',
+      id,
+      t: 'accept',
+      have: tanvi.files.useLoanFiles.getState().files[id]!.map(f => f.name),
+    },
+    1,
+  );
+  await settle();
+  expect(moving()).toEqual([false]);
+});
+
+test('an offer taken back before the friend was near never reaches them', async () => {
+  network.partition([tanvi.address], [ana.address]);
+  const came: string[] = [];
+  ana.mesh.on('direct_received', ({ body }) => came.push(body));
+  const id = await lend();
+  await tanvi.act().withdraw(id);
+  network.heal();
+  await settle();
+  expect(came.filter(body => body.includes('"offer"'))).toEqual([]);
+  expect(ana.act().loans).toEqual([]);
+  expect(tanvi.loan().state).toBe('withdrawn');
+});
+
 test('pages going back are weighed too, for the lender’s waiting screen', async () => {
   await meet();
   const id = await lend();

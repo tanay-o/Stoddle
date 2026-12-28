@@ -169,6 +169,26 @@ export async function deleteConversation(db: Db, peer: string): Promise<void> {
   await db.execute('DELETE FROM direct_reads WHERE peer = ?', [peer]);
 }
 
+/** The SDK's ids of a message you wrote, while it may still be on this phone. */
+export async function sdkIdsOf(db: Db, messageId: string): Promise<string[]> {
+  const { rows } = await db.execute(
+    'SELECT sdk_id FROM outbound_ids WHERE message_id = ?',
+    [messageId],
+  );
+  return rows.map(row => String(row.sdk_id));
+}
+
+/** Takes one message out of a conversation, with what ties it to the SDK. */
+export async function deleteDirect(db: Db, messageId: string): Promise<void> {
+  await db.execute(
+    'DELETE FROM messages WHERE id = ? AND peer IS NOT NULL',
+    [messageId],
+  );
+  await db.execute('DELETE FROM outbound_ids WHERE message_id = ?', [
+    messageId,
+  ]);
+}
+
 /**
  * Every conversation, newest first: each circle (all its chats together) and each person you have
  * messages with, except people you blocked. Unread counts what reached you after you last read it,

@@ -62,8 +62,6 @@ A particular copy of a book keeps a few things with it: doodles scanned from its
 
 ## From SDK 0.36 (released 2026-12-24)
 
-- Hiding the phone from Bluetooth scanners that aren't Stoddle.
-- Messages that expire.
 - Moving an identity to a new phone.
 
 ## Your copy, later

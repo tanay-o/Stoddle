@@ -11,7 +11,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { mistCapsule } from '../domain/syncHealth';
 import type { SyncMistTone } from '../domain/syncHealth';
-import { useSyncHealth, useSyncProblem } from '../stores/syncHealth';
+import { useSyncProblem } from '../stores/syncHealth';
 import {
   coverShadow,
   makeStyles,
@@ -20,7 +20,7 @@ import {
   spacing,
   useColors,
 } from '../ui/theme';
-import { showSyncProblem } from './nearbyGate';
+import { beginSync, showSyncProblem } from './nearbyGate';
 
 const warn = (error: unknown) => console.warn('[MistCapsule]', error);
 
@@ -57,7 +57,7 @@ export function MistCapsule({ tone }: { tone: SyncMistTone }) {
         onPress={() => {
           // The tap is the asking: no question on top of it.
           if (fix === 'sync_off')
-            useSyncHealth.getState().fix().catch(warn);
+            beginSync().catch(warn);
           else if (fix) showSyncProblem(fix).catch(warn);
         }}
         style={({ pressed }) => [styles.pill, pressed && styles.pressed]}

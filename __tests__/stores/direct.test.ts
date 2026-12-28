@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { listDirect, saveIncomingDirect } from '../../src/data/direct';
+import {
+  insertOutboundDirect,
+  listDirect,
+  saveIncomingDirect,
+} from '../../src/data/direct';
 import { listPeople } from '../../src/data/people';
 import type { Db } from '../../src/data/schema';
 import { decodeChat } from '../../src/domain/docs';
@@ -20,9 +24,11 @@ let db: Db;
 let me: FakeMeshService;
 let stranger: FakeMeshService;
 
+let network: FakeMeshNetwork;
+
 beforeEach(async () => {
   db = await migratedMemoryDb();
-  const network = new FakeMeshNetwork();
+  network = new FakeMeshNetwork();
   me = network.createDevice('off1me');
   stranger = network.createDevice('off1stranger');
   me.setDirectSink(async d => saveIncomingDirect(db, d));
@@ -150,4 +156,56 @@ test("a message held for them reads Sends when they're nearby, and a late Sent n
   await settle();
   await direct().reload();
   expect(direct().messages[0].status).toBe('delivered');
+});
+
+describe('taking back a message', () => {
+  const heard: string[] = [];
+  beforeEach(() => {
+    heard.length = 0;
+    stranger.on('direct_received', e => heard.push(decodeChat(e.body).text));
+  });
+
+  test('one still on this phone goes from the chat and never arrives', async () => {
+    network.partition(['off1me'], ['off1stranger']);
+    await direct().open('off1stranger');
+    await direct().send('Keep this');
+    await direct().send('Not this');
+    const [, second] = direct().messages;
+    expect(await direct().takeBack(second!.id)).toBe(true);
+    expect(direct().messages.map(m => m.text)).toEqual(['Keep this']);
+    expect(direct().inbox[0]!.last).toBe('Keep this');
+    network.heal();
+    await settle();
+    expect(heard).toEqual(['Keep this']);
+  });
+
+  test('one that arrived meanwhile stays', async () => {
+    network.partition(['off1me'], ['off1stranger']);
+    await direct().open('off1stranger');
+    await direct().send('There already');
+    const [message] = direct().messages;
+    network.heal();
+    await settle();
+    expect(await direct().takeBack(message!.id)).toBe(false);
+    expect(direct().messages).toHaveLength(1);
+  });
+
+  test('a made-up person’s goes without asking the mesh', async () => {
+    await insertOutboundDirect(db, {
+      id: 'd1',
+      peer: 'demo1marlow',
+      sender: 'off1me',
+      text: 'Hi',
+      replyTo: null,
+      quote: null,
+      ts: 1,
+      status: 'waiting',
+      spoiler: false,
+    });
+    const cancel = jest.spyOn(me, 'cancelMessage');
+    await direct().open('demo1marlow');
+    expect(await direct().takeBack('d1')).toBe(true);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(await listDirect(db, 'demo1marlow')).toEqual([]);
+  });
 });

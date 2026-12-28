@@ -57,8 +57,11 @@ interface Props {
   /** Over the choices of a sheet with a `top`, in a group of its own: a bar to slide, say. */
   children?: ReactNode;
   actions: SheetAction[];
-  /** A filled button over Cancel, for a sheet whose choices only set what it does (1.2). */
-  confirm?: { title: string; onPress: () => void };
+  /**
+   * A filled button over Cancel, for a sheet whose choices only set what it does (1.2). One that
+   * deletes is in red words, on leaf as Cancel is.
+   */
+  confirm?: { title: string; onPress: () => void; destructive?: boolean };
   cancelTitle?: string;
   /** What the last button does besides closing, where leaving another way must not do it. */
   onCancel?: () => void;
@@ -346,6 +349,7 @@ export function ActionSheet({
         {confirm ? (
           <Button
             title={confirm.title}
+            variant={confirm.destructive ? 'danger' : 'primary'}
             onPress={() => {
               onClose();
               confirm.onPress();

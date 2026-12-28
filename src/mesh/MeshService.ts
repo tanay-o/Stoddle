@@ -6,6 +6,23 @@ export type CircleId = string; // MLS group id, also the data space id
 export type Role = 'admin' | 'member';
 export type SendPriority = 'high' | 'normal' | 'low';
 /** `waiting`: not sent yet, because nobody it's for is in range; the SDK keeps it. */
+export interface DirectOptions {
+  /** The SDK's id of the message this one answers. */
+  replyTo?: string;
+  /**
+   * `high` for what a reader is waiting on (a message, a friend or loan answer), `low` for
+   * background syncs (resends, progress); `normal` by default (2026-12-05).
+   */
+  priority?: SendPriority;
+  /** When it stops being worth delivering, in ms: a copy still waiting is then dropped. */
+  expiresAt?: number;
+  /**
+   * Sent once to a phone in range, never queued or said again: for news the next one replaces.
+   * Rejects when there is no link. Never with `replyTo` or `expiresAt`, which the SDK refuses.
+   */
+  live?: boolean;
+}
+
 export type ChatStatus = 'sent' | 'delivered' | 'failed' | 'waiting';
 
 export type MeshEvent =
@@ -107,6 +124,11 @@ export interface MeshService {
   startSync(): Promise<Address>;
   /** Turns the radios off; the mesh stays open. */
   stopSync(): Promise<void>;
+  /**
+   * Whether other phones can find this one (Visible nearby). Hidden until told otherwise, also before
+   * the radios start. A hidden phone still looks for others, and two hidden phones never meet.
+   */
+  setVisible(on: boolean): Promise<void>;
   address(): Address | null;
   wipe(): Promise<void>; // stops the mesh and erases this phone's identity
 
@@ -141,11 +163,12 @@ export interface MeshService {
   // chat
   sendChat(circle: CircleId, body: string, replyTo?: string): Promise<string[]>;
   /** Sends a message to one person; resolves with the SDK's id for its `chat_status`. */
+  sendDirect(peer: Address, body: string, options?: DirectOptions): Promise<string>;
   /**
-   * `priority` (2026-12-05): `high` for what a reader is waiting on (a message, a friend or loan
-   * answer), `low` for background syncs (resends, progress, hellos); `normal` by default.
+   * Drops a message this phone still holds, by the SDK's id. False when it holds none (it arrived,
+   * or ran out). True is no promise: a copy that had already left can still arrive.
    */
-  sendDirect(peer: Address, body: string, replyTo?: string, priority?: SendPriority): Promise<string>;
+  cancelMessage(id: string): Promise<boolean>;
   /** Their direct messages stop reaching this phone, until unblocked. */
   block(peer: Address): Promise<void>;
   unblock(peer: Address): Promise<void>;

@@ -733,7 +733,7 @@ async function makePeople(now: number, made: DemoMade): Promise<void> {
             m.replies && before
               ? { sender: before.sender, text: before.text }
               : null,
-          status: m.failed ? 'failed' : 'delivered',
+          status: m.failed ? 'failed' : m.waiting ? 'waiting' : 'delivered',
         });
       before = { id, sender, text: m.text };
     }

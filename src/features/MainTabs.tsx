@@ -12,6 +12,7 @@ import { MessagesNavigator } from './messages/MessagesNavigator';
 import { CrashAsk } from './CrashAsk';
 import { GoalsHost } from './goals/GoalsHost';
 import { InvitationHost } from './onboarding/InvitationHost';
+import { FindMeAsk, SyncNoteHost } from './SyncAskHost';
 import { useDialYear } from './goals/useDialYear';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
@@ -135,6 +136,9 @@ export function MainTabs() {
         <GoalsHost />
         {/* The new setup, offered once to a phone that is set up already (1.2). */}
         <InvitationHost wait={walkthroughWait} />
+        {/* What is said once about sync (1.2). */}
+        <FindMeAsk />
+        <SyncNoteHost wait={walkthroughWait} />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>

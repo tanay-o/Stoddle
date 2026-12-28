@@ -24,6 +24,7 @@ import {
   wordsTop,
 } from './friendParts';
 import { ensureNearby } from '../nearbyGate';
+import { FindMeAsk } from '../SyncAskHost';
 
 const warn = (error: unknown) => console.warn('[friends]', error);
 
@@ -76,6 +77,7 @@ export function FriendRequestSheet({
       onClose={onClose}
     >
       <View style={styles.body}>
+        <FindMeAsk />
         {friend.card ? <CardLines card={friend.card} seed={address} /> : null}
         <Text style={styles.note}>
           They see your card too. Friends can write, and lend each other books.

@@ -8,6 +8,7 @@ import { CircleCodeScreen } from '../../src/features/circle/CircleCodeScreen';
 import { CodesScreen } from '../../src/features/codes/CodesScreen';
 import { useCircle } from '../../src/stores/circle';
 import { useCircles } from '../../src/stores/circles';
+import { useHello } from '../../src/stores/hello';
 import { useIdentity } from '../../src/stores/identity';
 import { useProfiles } from '../../src/stores/profiles';
 import { inCeremony } from '../../src/ui/theme';
@@ -93,4 +94,14 @@ test('a name the headline face lacks a letter of takes the text face', () => {
   expect(inCeremony('Zoë & Ana')).toBe(true);
   expect(inCeremony('Łucja')).toBe(false);
   expect(inCeremony('मीरा')).toBe(false);
+});
+
+test.each([true, false])('your code offers the switch only while hidden: visible %s', async visible => {
+  useHello.setState({ visible });
+  await render(
+    <CodesScreen first="mine" onTitle={jest.fn()} onMessage={jest.fn()} />,
+  );
+  expect(screen.queryAllByLabelText('Let people nearby find me')).toHaveLength(
+    visible ? 0 : 1,
+  );
 });

@@ -18,12 +18,14 @@ import { shareCard } from '../../domain/shareCard';
 import { knownName } from '../../domain/people';
 import { useEvents } from '../../stores/events';
 import { useFriends } from '../../stores/friends';
+import { useHello } from '../../stores/hello';
 import { useNearby } from '../../stores/nearby';
 import { useNotices } from '../../stores/notices';
 import { usePeople } from '../../stores/people';
 import { useProfiles } from '../../stores/profiles';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { Button } from '../../ui/Button';
+import { Group } from '../../ui/Group';
 import { haptics } from '../../ui/haptics';
 import { CameraIcon, QrCodeIcon } from '../../ui/icons';
 import {
@@ -33,7 +35,10 @@ import {
   sizes,
   spacing,
 } from '../../ui/theme';
+import { FindMeRow, HIDDEN_PAIR } from '../FindMeRow';
+import { TwoPhones } from '../NearbyPicture';
 import { PersonAvatar } from '../PersonAvatar';
+import { FindMeAsk } from '../SyncAskHost';
 import { personTop } from '../menuTop';
 import { goTo } from '../navigationRef';
 import { ensureNearby } from '../nearbyGate';
@@ -80,8 +85,13 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
   const [custom, setCustom] = useState<string | null>(null);
   const [seenAs, setSeenAs] = useState<string[]>([]);
 
+  const visibleNearby = useHello(state => state.visible);
+  // The switch stays once used, so it doesn't go from under the thumb.
+  const [hiddenAtFirst, setHiddenAtFirst] = useState(false);
+
   useEffect(() => {
     if (!visible) return;
+    setHiddenAtFirst(!useHello.getState().visible);
     setWho(address);
     setProfileId((renewing && friend?.profileId) || activeId);
     setDays(DEFAULT_FRIEND_DAYS);
@@ -151,7 +161,9 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
         top={wordsTop(
           nearbyPeople.length > 0
             ? 'People nearby with Stoddle open'
-            : undefined,
+            : visibleNearby
+            ? undefined
+            : "You're hidden",
         )}
         actions={[
           {
@@ -167,6 +179,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
         ]}
         onClose={onClose}
       >
+        <FindMeAsk />
         {/* Requests that wait can be answered here too (2026-12-28). */}
         {requests.length > 0 ? (
           <View style={styles.requests}>
@@ -205,6 +218,19 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
           </View>
         ) : (
           <View style={styles.body}>
+            {hiddenAtFirst ? (
+              <>
+                {visibleNearby ? null : <TwoPhones hidden />}
+                <Text style={[styles.note, styles.centred]}>
+                  {visibleNearby
+                    ? 'People nearby can find you now.'
+                    : HIDDEN_PAIR}
+                </Text>
+                <Group>
+                  <FindMeRow />
+                </Group>
+              </>
+            ) : null}
             <Text style={styles.note}>
               {nearbyProblem ??
                 'Nobody nearby yet. Ask your friend to start sync too. Then their phone shows here, or scan their code.'}
@@ -269,6 +295,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
       onClose={onClose}
     >
       <View style={styles.body}>
+        <FindMeAsk />
         {mine ? (
           <View style={styles.part}>
             <Text style={styles.label}>{name} will see</Text>

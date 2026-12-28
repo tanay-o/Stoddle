@@ -10,9 +10,26 @@ import { Alert, AppState, Platform } from 'react-native';
 import { syncProblemText } from '../domain/syncHealth';
 import type { SyncProblem } from '../domain/syncHealth';
 import { meshReady } from '../stores/identity';
+import { useSyncAsk } from '../stores/syncAsk';
 import { currentSyncProblem, useSyncHealth } from '../stores/syncHealth';
 
 const warn = (error: unknown) => console.warn('[nearbyGate]', error);
+
+/**
+ * Start sync, by a tap: the first time, it asks whether people nearby may find this phone, before any
+ * radio starts. What tries again by itself never comes this way.
+ */
+export async function beginSync(): Promise<void> {
+  await useSyncAsk.getState().askVisible();
+  await useSyncHealth.getState().fix();
+}
+
+/** The one tap that puts right what stands in sync's way. */
+export function fixSync(): Promise<void> {
+  return currentSyncProblem() === 'sync_off'
+    ? beginSync()
+    : useSyncHealth.getState().fix();
+}
 
 /** Problems already shown for a queued action since the app came to the front. */
 const shown = new Set<SyncProblem>();
@@ -50,9 +67,7 @@ export function showSyncProblem(problem: SyncProblem): Promise<boolean> {
           text: text.actionLabel,
           isPreferred: true,
           onPress: () => {
-            useSyncHealth
-              .getState()
-              .fix()
+            fixSync()
               .then(() => resolve(currentSyncProblem() === null))
               .catch(error => {
                 warn(error);

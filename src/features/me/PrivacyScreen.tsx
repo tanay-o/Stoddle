@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Settings → Privacy & Security: whether the app may look books up on the internet, whether people
- * nearby see your name (Visible nearby, 0.12.0), whether People keeps the phones that come near,
+ * nearby can find you and see your name (Visible nearby), whether People keeps the phones that come near,
  * who is blocked, and what the phone allows.
  */
 import React from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import type { InternetChoice } from '../../domain/look';
@@ -20,6 +20,8 @@ import { SwitchRow } from '../../ui/FormRows';
 import { Group, Row } from '../../ui/Group';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
+import { FindMeRow } from '../FindMeRow';
+import { AroundYou } from '../NearbyPicture';
 import type { MeParams } from './MeNavigator';
 import { useDialInset } from '../../ui/dialInset';
 import { useConfirm } from '../../ui/useConfirm';
@@ -35,9 +37,11 @@ const INTERNET_OPTIONS: { value: InternetChoice; label: string }[] = [
 export const INTERNET_FOOTER =
   'To find a book, Stoddle sends Open Library its ISBN, or its title and author, and the numbers Open Library has for it. That goes for lists you paste too. Lookups send nothing else. With Never, Stoddle stays off the internet.';
 
-/** Exactly what Visible nearby sends, for the footer. */
-export const VISIBLE_NEARBY_FOOTER =
-  "With this on, phones near you that don't know you yet get one hello: this profile's name, emoji or letters, colour, and the time. People you blocked get nothing. You see others' names only while yours is on. Turn it off and their names are forgotten.";
+/** Exactly what Visible nearby does, for the words under the switch. */
+export const VISIBLE_FOOTER =
+  "Phones that don't know you yet get one hello: this profile's name, emoji or letters, colour, and the time. People you blocked get nothing. You see others' names only while this is on.";
+export const HIDDEN_FOOTER =
+  "Your phone says no hello, and others can't find it. It still finds a friend who isn't hidden. Two hidden phones never find each other, even when you're friends.\n\nWhile sync is on it still looks for others, and a Stoddle phone it connects to learns your code.";
 
 const warn = (error: unknown) => console.warn('[privacy]', error);
 
@@ -72,28 +76,21 @@ export function PrivacyScreen({
   const helloProfile =
     profiles.find(p => p.id === chosenProfile)?.id ?? activeId;
 
+  const shownAs = profiles.find(p => p.id === helloProfile);
+
   return (
     <PageScroll
       style={styles.scroll}
       contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
     >
-      <Group header="Internet lookups" footer={INTERNET_FOOTER}>
-        <View style={styles.padded}>
-          <SegmentedControl
-            options={INTERNET_OPTIONS}
-            value={internet}
-            onChange={choice => setInternet(choice).catch(warn)}
-          />
-        </View>
-      </Group>
-
-      <Group header="Visible nearby" footer={VISIBLE_NEARBY_FOOTER}>
-        <SwitchRow
-          title="Show my name to people nearby"
-          value={visible}
-          onChange={on => useHello.getState().setVisible(on).catch(warn)}
-          trackOn={colors.buckram}
-        />
+      <View>
+        <AroundYou visible={visible} me={shownAs} />
+        <Text style={styles.state} accessibilityRole="header">
+          {visible ? 'People nearby can find you' : "You're hidden"}
+        </Text>
+      </View>
+      <Group footer={visible ? VISIBLE_FOOTER : HIDDEN_FOOTER}>
+        <FindMeRow />
         {visible &&
           profiles.length > 1 &&
           profiles.map(p => (
@@ -132,6 +129,16 @@ export function PrivacyScreen({
         />
       </Group>
 
+      <Group header="Internet lookups" footer={INTERNET_FOOTER}>
+        <View style={styles.padded}>
+          <SegmentedControl
+            options={INTERNET_OPTIONS}
+            value={internet}
+            onChange={choice => setInternet(choice).catch(warn)}
+          />
+        </View>
+      </Group>
+
       <Group>
         <Row
           title="Blocked people"
@@ -150,8 +157,9 @@ export function PrivacyScreen({
   );
 }
 
-const useStyles = makeStyles(colors => ({
+const useStyles = makeStyles((colors, type) => ({
   scroll: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.md, gap: spacing.lg, paddingBottom: spacing.xl },
   padded: { padding: spacing.sm },
+  state: { ...type.headline2, color: colors.ink, textAlign: 'center' },
 }));

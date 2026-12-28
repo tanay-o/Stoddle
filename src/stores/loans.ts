@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import { ulid } from 'ulid';
 
 import { listFriends } from '../data/friends';
-import { kvGet, kvSet } from '../data/kv';
+import { kvDelete, kvGet, kvSet } from '../data/kv';
 import { bookLookup } from '../data/bookLookup';
 import { copyFront } from '../data/bookCopies';
 import {
@@ -85,6 +85,8 @@ const RESEND_CLOSED_MS = 30 * 86_400_000;
 const MAX_ITEMS = 50;
 const MAX_TEXT = 2000;
 const afterKey = (id: string) => `loan_after_${id}`;
+/** The SDK's ids of the offers sent for a loan nobody has answered, for taking them back. */
+const offerKey = (id: string) => `loan_offer_${id}`;
 
 export type LendError =
   | 'NO_PAGES'
@@ -156,24 +158,43 @@ async function db() {
   return services().db;
 }
 
+async function offersSent(id: string): Promise<string[]> {
+  const kept = await kvGet(await db(), offerKey(id));
+  return kept ? kept.split(' ') : [];
+}
+
+/** Drops the offers of a loan that are still waiting on this phone. */
+async function dropOffers(id: string): Promise<void> {
+  const { mesh } = services();
+  for (const sdkId of await offersSent(id))
+    await mesh.cancelMessage(sdkId).catch(warn);
+  await kvDelete(await db(), offerKey(id));
+}
+
 /** A step the other reader is waiting on goes first; resends and progress go last. */
 async function send(
   loan: Loan,
   signal: LoanSignal | null,
   priority: SendPriority = 'high',
+  live = false,
 ): Promise<void> {
   if (!signal || !loan.peer.address || loan.restored) return;
   const coming = comingFor(loan.id);
-  await services().mesh.sendDirect(
+  const sdkId = await services().mesh.sendDirect(
     loan.peer.address,
     encodeLoanSignal({
       ...signal,
       have: haveOf(loan.id),
       ...(coming ? { coming } : {}),
     }),
-    undefined,
-    priority,
+    { priority, live },
   );
+  if (signal.t === 'offer')
+    await kvSet(
+      await db(),
+      offerKey(loan.id),
+      [...(await offersSent(loan.id)), sdkId].join(' '),
+    );
 }
 
 /** How often a loan's state is resent to one reader, however often they come in range. */
@@ -398,6 +419,8 @@ export const useLoans = create<LoansState>()((set, get) => ({
     const next: Loan = { ...loan, state: 'withdrawn', closedAt: Date.now() };
     await save(next);
     await unpackLoan(next);
+    await dropOffers(id);
+    // Still said: a copy of the offer may have left before it was dropped.
     await send(next, { rc: 'loan', id, t: 'withdraw' }).catch(warn);
   },
 
@@ -543,13 +566,23 @@ export function useShelfBooks(): LibraryBook[] {
 const sameComing = (a: Loan['coming'], b: Loan['coming']) =>
   a?.files === b?.files && a?.bytes === b?.bytes && a?.all === b?.all;
 
-/** Tells the other phone how far this one's files are, for its bar. */
-async function tellMoving(id: string): Promise<void> {
+/**
+ * Tells the other phone how far this one's files are, for its bar. `live` while they go: the next
+ * word replaces it, so one that can't go now is dropped rather than queued behind the files.
+ */
+async function tellMoving(id: string, live: boolean): Promise<void> {
   const loan = await getLoan(await db(), id);
   const now = loan && transferNow(loan);
   if (!loan?.peerFiles || now?.way !== 'out') return;
   noteMoving(loan);
-  await send(loan, { rc: 'loan', id, t: 'moving', bytes: now.moved });
+  const said = send(
+    loan,
+    { rc: 'loan', id, t: 'moving', bytes: now.moved },
+    'high',
+    live,
+  );
+  // Out of reach is no fault here.
+  await (live ? said.catch(() => {}) : said);
 }
 
 /** A loan signal from `from`, already past the block check. */
@@ -573,7 +606,7 @@ export async function handleLoanSignal(
     if (await heardHave(known, s.have)) {
       noteAgreed(known);
       // The last of it is there: their phone hears that this one knows.
-      await tellMoving(known.id).catch(warn);
+      await tellMoving(known.id, false).catch(warn);
     }
   }
   if (known && s.coming && !sameComing(known.coming, s.coming)) {
@@ -589,6 +622,8 @@ export async function handleLoanSignal(
   if (next && next.role === 'borrower' && !isOpen(next)) await unpackLoan(next);
   if (next && next.role === 'lender' && next.state === 'declined')
     await unpackLoan(next);
+  if (next?.role === 'lender' && next.state !== 'offered')
+    await kvDelete(await db(), offerKey(next.id));
   if (known?.role === 'lender') await answerYes(known, next, s);
   if (known) await sendNext(from).catch(warn);
 }
@@ -780,7 +815,7 @@ export function attachLoans(): void {
       await send(loan, said, 'low');
     },
     id => {
-      tellMoving(id).catch(warn);
+      tellMoving(id, true).catch(warn);
     },
   );
   mesh.on('file_receive_failed', ({ sender, fileName }) => {

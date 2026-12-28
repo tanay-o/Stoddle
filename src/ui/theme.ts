@@ -751,6 +751,21 @@ export function bookShadow(
 /** The room round a book that `bookShade` reaches into, with some to spare. */
 export const bookShadeRoom = 36;
 
+/** Being found nearby, drawn round your picture (`features/NearbyPicture`). */
+export const nearbyPicture = {
+  height: 210,
+  you: 88,
+  rings: [56, 72, 88, 103],
+  dashed: 62,
+  /** You and a friend, in a sheet. */
+  pairHeight: 150,
+  pairFace: 76,
+  pairBox: 130,
+  pairRings: [50, 64],
+  pairDashed: 53,
+  between: 72,
+};
+
 /** Sizes shared by more than one screen. */
 /** The Reading-now shelf's gentle bend (see `domain/shelf`): a slight arc, not an ellipse. */
 export const shelfCurve = { lift: 7, tilt: 5, shrink: 0.06 };

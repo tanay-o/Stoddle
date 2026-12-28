@@ -140,7 +140,7 @@ export const SETTINGS_INDEX: readonly SettingsEntry[] = [
     'find missing covers bring back removed binding open library',
   ),
   entry('Internet lookups', PRIVACY, 'Privacy', 'open library covers online'),
-  entry('Visible nearby', PRIVACY, 'Privacy', 'show my name discover'),
+  entry('Visible nearby', PRIVACY, 'Privacy', 'show my name discover let people find me hide hidden stranger'),
   entry('Remember people nearby', PRIVACY, 'Privacy', 'history'),
   entry('Blocked people', PRIVACY, 'Blocked', 'block unblock'),
   entry(

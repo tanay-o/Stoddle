@@ -25,7 +25,7 @@ import {
 } from '../../stores/syncHealth';
 import type { NotifyPermission } from '../../notify/Notifier';
 import { Group, Row } from '../../ui/Group';
-import { showSyncProblem } from '../nearbyGate';
+import { beginSync, showSyncProblem } from '../nearbyGate';
 import type { MeParams } from './MeNavigator';
 import { SettingsPage } from './SettingsPage';
 
@@ -160,11 +160,7 @@ export function PermissionsScreen({ navigation }: Props) {
 
   function start() {
     setRestartNote(null);
-    useIdentity
-      .getState()
-      .startSync()
-      .then(() => useSyncHealth.getState().refresh())
-      .catch(warn);
+    beginSync().catch(warn);
   }
 
   function restart() {

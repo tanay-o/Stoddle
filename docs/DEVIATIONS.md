@@ -1129,6 +1129,26 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Both phones need it on.** A phone with sync off is silent, so the other can't tell it is there. Where nobody shows (Add a friend, New message, a loan on its way, Settings, and the question itself), the words say the other person has to start sync too.
 - **Sync that is off is plain to see** (user, 2026-12-28): on every nearby screen the two ribbons behind the dial are red, also while scrolling, and the capsule over the dial says "Sync is off. Tap to start". Settings → Permissions & sync has Start sync and Stop sync too.
 
+## What SDK 0.36 makes better, out of sight (1.2, plan approved 2026-12-28)
+
+- **Hellos run out after an hour** (`expiresAtMs`), the age at which the other phone ignores them anyway, so old ones no longer wait to be sent. The time goes with the message, unencrypted.
+- **How far a lent book is goes once** (`ephemeral`): each word replaces the last, so one that can't go now is dropped instead of waiting behind the files. The word sent when the other phone lists what it has still goes the ordinary way, as it must arrive.
+- **Taking back an offer** also drops the copies still waiting on this phone (`cancelOutgoingMessage`; their ids are in `kv`, `loan_offer_<id>`). "Withdraw" is still sent, since a copy may have left already.
+
+## Visible nearby off hides the phone (1.2, plan and pictures approved 2026-12-28)
+
+- **What it does:** off, the phone stops announcing itself (`setBleVisibility`, SDK 0.36). Until now it only held back the hello. It counts as hidden until the saved choice is read, and that is set before the radio starts. A choice made with sync off waits for Start sync, as on iPhone showing the phone can start the announcement.
+- **What it doesn't do:** a hidden phone still looks for others, and the Stoddle phones it connects to learn its address. The words under the switch say so.
+- **Two hidden phones never find each other,** friends or not. So the first Start sync asks once, if it is off and the reader hasn't chosen since this came: phones set up before 1.2 have it off. A choice in setup or Settings counts, a tap outside the question means Stay hidden, and Reset settings lets it ask again. Nothing that tries again by itself asks.
+- **One picture** (`NearbyPicture`): rings reach out from you while you can be found, a dashed ring closes round you while hidden. The switch (`FindMeRow`) is the same in setup, Privacy, My code, Add a friend and New message. Privacy opens with it, over Internet lookups.
+- **The note that sync waits** comes once, only to a phone set up before this version, never in the launch of the new setup's invitation, and not to someone who has started sync already (`SyncAskHost`, `stores/syncAsk.ts`).
+
+## Take back a message (1.2, user-approved pictures 2026-12-28)
+
+- **Only between two people,** beside a message of yours that is waiting, or that was given to the mesh while they are out of reach. A circle's message goes to each member apart, so some may have it already: left out.
+- **It asks first,** showing the message. If this phone still holds it, it goes from the chat and is never sent; if not, it stays, and the sheet says it is too late.
+- **It is no promise.** The SDK drops its own copies, but one being sent, or that arrived without an answer, can't be recalled. The words say so.
+
 ## Notifications answer to a swipe (user's request 2026-12-28)
 
 - A row with Accept and Decline (a friend request, a circle's invitation, someone asking to join) can be swiped: right accepts, left declines, as on a friend's page (`AnswerSwipe`). The buttons stay, so nothing needs the gesture. A book offered still opens the friend's chat, where its size and pages show before a yes.

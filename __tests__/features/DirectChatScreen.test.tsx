@@ -132,3 +132,39 @@ test('blocked, there is no composer, only how to unblock', async () => {
   expect(screen.queryByLabelText('Message')).toBeNull();
   expect(screen.getByText(/You blocked Ada/)).toBeTruthy();
 });
+
+describe('Take back', () => {
+  const mine = (over: Partial<DirectMessage>) =>
+    msg({ sender: 'off1me', text: 'Not this', ...over });
+
+  test('stands beside a message that waits, and one sent while they are away', async () => {
+    useNearby.setState({ present: [], lostAt: {} });
+    await renderThread([
+      msg({ id: 'a', text: 'Hi', status: 'waiting' }),
+      mine({ id: 'b', status: 'waiting' }),
+      mine({ id: 'c', status: 'sent' }),
+      mine({ id: 'd', status: 'delivered' }),
+      mine({ id: 'e', status: 'failed' }),
+    ]);
+    expect(screen.getAllByRole('button', { name: 'Take back' })).toHaveLength(2);
+  });
+
+  test('is not there while a message is on its way to someone near', async () => {
+    await renderThread([mine({ status: 'sent' })]);
+    expect(screen.queryByRole('button', { name: 'Take back' })).toBeNull();
+  });
+
+  test('asks first, and says so when the message has gone', async () => {
+    const takeBack = jest.fn(async () => false);
+    await renderThread([mine({ id: 'b', status: 'waiting' })]);
+    useDirect.setState({ takeBack } as never);
+    await fireEvent.press(screen.getByRole('button', { name: 'Take back' }));
+    expect(screen.getByText('Take this message back?')).toBeTruthy();
+    expect(takeBack).not.toHaveBeenCalled();
+    const buttons = screen.getAllByRole('button', { name: 'Take back' });
+    await fireEvent.press(buttons[buttons.length - 1]!);
+    expect(takeBack).toHaveBeenCalledWith('b');
+    await act(() => new Promise<void>(done => setTimeout(done, 1100)));
+    expect(screen.getByText('Too late to take back')).toBeTruthy();
+  });
+});

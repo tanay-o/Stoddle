@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { setBlocked } from '../../src/data/direct';
+import { kvSet } from '../../src/data/kv';
 import type { Db } from '../../src/data/schema';
 import { decodeHello, encodeHello } from '../../src/domain/hello';
 import { emptyDraft } from '../../src/domain/profiles';
@@ -10,6 +11,8 @@ import { useEvents } from '../../src/stores/events';
 import { useFriends } from '../../src/stores/friends';
 import {
   HELLO_AGAIN_MS,
+  KV_VISIBLE_CHOSEN,
+  KV_VISIBLE_NEARBY,
   attachHello,
   resetHelloForTests,
   sayHello,
@@ -20,6 +23,8 @@ import { useIdentity } from '../../src/stores/identity';
 import { useNearby } from '../../src/stores/nearby';
 import { usePeople } from '../../src/stores/people';
 import { useProfiles } from '../../src/stores/profiles';
+import { resetSettings } from '../../src/stores/resetSettings';
+import { KV_SYNC_NOTE, useSyncAsk } from '../../src/stores/syncAsk';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 
@@ -50,6 +55,7 @@ beforeEach(async () => {
   useDirect.setState({ blocked: [] });
   useNearby.setState({ present: [], lostAt: {} });
   resetHelloForTests();
+  useSyncAsk.getState().forget();
   await useIdentity.getState().bootstrap();
   await useIdentity.getState().completeOnboarding(emptyDraft('Ana'));
   sent = [];
@@ -66,6 +72,14 @@ test('off by default: nothing is sent, and hellos from others are dropped, not c
   expect(await takeHello(incoming('off1bo', hello('Bo')))).toBe(true);
   await usePeople.getState().refresh();
   expect(usePeople.getState().people).toEqual([]);
+});
+
+test('a hello that waits an hour is no longer sent', async () => {
+  await useHello.getState().setVisible(true);
+  await sayHello('off1bo', NOW);
+  expect(jest.mocked(mesh.sendDirect).mock.calls[0]![2]).toMatchObject({
+    expiresAt: NOW + 60 * 60_000,
+  });
 });
 
 test('on: a phone in range gets the profile name once per ten minutes', async () => {
@@ -254,4 +268,59 @@ describe('a hello goes again until it arrives', () => {
     await wait();
     expect(sent).toHaveLength(2);
   });
+});
+
+describe('hiding', () => {
+  const setup = async (visible: string | null, chosen: string | null) => {
+    await db.execute("DELETE FROM kv WHERE k LIKE 'nearby_visible%'");
+    if (visible) await kvSet(db, KV_VISIBLE_NEARBY, visible);
+    if (chosen) await kvSet(db, KV_VISIBLE_CHOSEN, chosen);
+    await useHello.getState().load();
+  };
+
+  test('the mesh is told the saved choice, and each new one', async () => {
+    await setup('1', null);
+    expect(mesh.visible).toBe(true);
+    await useHello.getState().setVisible(false);
+    expect(mesh.visible).toBe(false);
+    await setup(null, null);
+    expect(mesh.visible).toBe(false);
+  });
+
+  test('the question comes once, and only to a hidden phone that has not chosen', async () => {
+    const ask = () => useSyncAsk.getState().askVisible();
+    const asking = () => useSyncAsk.getState().asking;
+    const host = useSyncAsk.getState().addHost();
+    await setup('0', null);
+    const waiting = ask();
+    expect(asking()).toBe(true);
+    await useSyncAsk.getState().answer(false);
+    await waiting;
+    await ask();
+    expect(asking()).toBe(false);
+    // The answer is kept for the next launch.
+    await useHello.getState().load();
+    expect(useHello.getState()).toMatchObject({ visible: false, chosen: true });
+    await setup('1', null);
+    await ask();
+    expect(asking()).toBe(false);
+    // Reset settings hides the phone and lets it be asked again.
+    await resetSettings();
+    expect(mesh.visible).toBe(false);
+    const again = ask();
+    expect(asking()).toBe(true);
+    await useSyncAsk.getState().answer(true);
+    await again;
+    expect(mesh.visible).toBe(true);
+    useSyncAsk.getState().dropHost(host);
+  });
+});
+
+test('the note about sync is only for a phone set up before it', async () => {
+  // Set up above, by this version.
+  await useSyncAsk.getState().load();
+  expect(useSyncAsk.getState().noted).toBe(true);
+  await kvSet(db, KV_SYNC_NOTE, '');
+  await useSyncAsk.getState().load();
+  expect(useSyncAsk.getState().noted).toBe(false);
 });

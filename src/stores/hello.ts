@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Visible nearby (0.12.0; see `domain/hello.ts`). Off until setup's switch or Settings says on, so a
+ * Visible nearby (0.12.0; see `domain/hello.ts`). Off, the phone is hidden too: others can't find it
+ * (2026-12-28). Off until setup's switch or Settings says on, so a
  * phone set up before 1.2 stays as it was. While it is on, each phone that
  * comes into range and doesn't know you yet (no friendship, no shared circle, not blocked) gets
  * one hello every ten minutes at most, said again until it arrives (1.2), and one in answer to theirs (1.2): the chosen profile's name,
@@ -14,6 +15,7 @@ import { kvGet, kvSet } from '../data/kv';
 import { clearHellos, recordHello } from '../data/people';
 import { friendState } from '../domain/friends';
 import {
+  HELLO_MAX_AGE_MS,
   decodeHello,
   encodeHello,
   isHello,
@@ -30,16 +32,22 @@ import { useProfiles } from './profiles';
 import { services } from './services';
 
 export const KV_VISIBLE_NEARBY = 'nearby_visible';
+/** Set once the reader has chosen, in setup, in Settings or when first asked. */
+export const KV_VISIBLE_CHOSEN = 'nearby_visible_chosen';
 export const KV_VISIBLE_PROFILE = 'nearby_visible_profile';
 
 const warn = (error: unknown) => console.warn('[hello]', error);
 
 interface HelloState {
   visible: boolean;
+  /** Whether they have chosen since hiding came, so the first Start sync needn't ask. */
+  chosen: boolean;
   /** The profile hellos carry; null for the active one. */
   profileId: string | null;
   load(): Promise<void>;
   setVisible(on: boolean): Promise<void>;
+  /** Reset settings: hidden, and the next first Start sync asks again. */
+  unchoose(): Promise<void>;
   setProfile(id: string): Promise<void>;
   /** Hellos carry the active profile again. */
   followActiveProfile(): Promise<void>;
@@ -95,21 +103,30 @@ const db = () => services().db;
 
 export const useHello = create<HelloState>()((set, get) => ({
   visible: false,
+  chosen: false,
   profileId: null,
 
   async load() {
     const database = await db();
-    const [visible, profileId] = await Promise.all([
+    const [visible, chosen, profileId] = await Promise.all([
       kvGet(database, KV_VISIBLE_NEARBY),
+      kvGet(database, KV_VISIBLE_CHOSEN),
       kvGet(database, KV_VISIBLE_PROFILE),
     ]);
-    set({ visible: visible === '1', profileId: profileId || null });
+    set({
+      visible: visible === '1',
+      chosen: chosen === '1',
+      profileId: profileId || null,
+    });
+    await services().mesh.setVisible(visible === '1');
   },
 
   async setVisible(on) {
-    set({ visible: on });
+    set({ visible: on, chosen: true });
     if (!on) forgetUnheard();
+    await services().mesh.setVisible(on);
     await kvSet(await db(), KV_VISIBLE_NEARBY, on ? '1' : '0');
+    await kvSet(await db(), KV_VISIBLE_CHOSEN, '1');
     greeted.clear();
     if (on) {
       for (const address of useNearby.getState().present)
@@ -118,6 +135,12 @@ export const useHello = create<HelloState>()((set, get) => ({
       await clearHellos(await db());
       await usePeople.getState().refresh();
     }
+  },
+
+  async unchoose() {
+    await get().setVisible(false);
+    set({ chosen: false });
+    await kvSet(await db(), KV_VISIBLE_CHOSEN, '');
   },
 
   async setProfile(id) {
@@ -138,7 +161,8 @@ export const useHello = create<HelloState>()((set, get) => ({
     greeted.clear();
     answered.clear();
     forgetUnheard();
-    set({ visible: false, profileId: null });
+    set({ visible: false, chosen: false, profileId: null });
+    services().mesh.setVisible(false).catch(warn);
   },
 }));
 
@@ -195,9 +219,12 @@ export async function sayHello(
         look: { symbol: profile.symbol, colour: profile.colour },
         at: now,
       }),
-      undefined,
-      // A name is what a reader looking at who is near waits for (it went last of all until 1.2).
-      'normal',
+      {
+        // A name is what a reader looking at who is near waits for (it went last of all until 1.2).
+        priority: 'normal',
+        // Older than this, the other phone ignores it, so one still waiting is dropped here.
+        expiresAt: now + HELLO_MAX_AGE_MS,
+      },
     );
   } catch (error) {
     if (greeted.get(address) === now) greeted.delete(address);
@@ -266,5 +293,5 @@ export function resetHelloForTests(): void {
   answered.clear();
   forgetUnheard();
   attached = false;
-  useHello.setState({ visible: false, profileId: null });
+  useHello.setState({ visible: false, chosen: false, profileId: null });
 }

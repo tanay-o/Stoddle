@@ -6,6 +6,7 @@ import Svg, { Defs, Pattern, Rect } from 'react-native-svg';
 import type { StoredMessage } from '../../data/messages';
 import { hidesMessage } from '../../domain/docs';
 import { joinList } from '../../ui/format';
+import { UndoIcon } from '../../ui/icons';
 import {
   makeStyles,
   radius,
@@ -47,6 +48,8 @@ interface Props {
    * time lines, and Reply is a long press (or the screen reader's Reply action).
    */
   slot?: { tail: boolean; status: boolean };
+  /** Your message hasn't left this phone: Take back stands beside its status. */
+  onTakeBack?: () => void;
 }
 
 const HATCH_GAP = 9;
@@ -85,6 +88,7 @@ export function ChatMessage({
   senderPage = null,
   onOpenSender,
   slot,
+  onTakeBack,
 }: Props) {
   const styles = useStyles();
   const colors = useColors();
@@ -154,10 +158,18 @@ export function ChatMessage({
       ) : (
         <Pressable
           accessibilityActions={
-            slot ? [{ name: 'reply', label: 'Reply' }] : undefined
+            slot
+              ? [
+                  { name: 'reply', label: 'Reply' },
+                  ...(onTakeBack
+                    ? [{ name: 'takeBack', label: 'Take back' }]
+                    : []),
+                ]
+              : undefined
           }
           onAccessibilityAction={event => {
             if (event.nativeEvent.actionName === 'reply') onReply(message);
+            if (event.nativeEvent.actionName === 'takeBack') onTakeBack?.();
           }}
           onLongPress={slot ? () => onReply(message) : undefined}
           delayLongPress={350}
@@ -194,7 +206,21 @@ export function ChatMessage({
           ) : null}
         </Pressable>
       )}
-      {slot ? (
+      {slot && onTakeBack ? (
+        <View style={styles.held}>
+          <Text style={styles.detail}>{STATUS_TEXT[message.status]}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Take back"
+            hitSlop={8}
+            onPress={onTakeBack}
+            style={({ pressed }) => [styles.take, pressed && styles.takePressed]}
+          >
+            <UndoIcon size={16} color={colors.buckram} />
+            <Text style={styles.takeText}>Take back</Text>
+          </Pressable>
+        </View>
+      ) : slot ? (
         (slot.status && mine) || message.status === 'failed' ? (
           <Text
             style={[
@@ -286,6 +312,29 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   tailRight: { right: -4, transform: [{ skewX: '-35deg' }] },
   tailLeft: { left: -4, transform: [{ skewX: '35deg' }] },
   status: { marginHorizontal: spacing.row, alignSelf: 'flex-end' },
+  held: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  take: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 30,
+    paddingHorizontal: spacing.row,
+    borderRadius: radius.capsule,
+    backgroundColor: colors.buckramSoft,
+  },
+  takePressed: { backgroundColor: colors.buckramSoftPressed },
+  takeText: {
+    ...type.footnote,
+    fontFamily: fonts.semiBold,
+    color: colors.buckram,
+  },
   bubbleTheirs: { backgroundColor: colors.paper },
   text: { ...type.body, color: colors.ink },
   onBuckram: { color: colors.onAccent },

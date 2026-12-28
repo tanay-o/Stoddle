@@ -15,7 +15,7 @@ import type {
   Role,
   CircleId,
   CircleInfo,
-  SendPriority,
+  DirectOptions,
 } from './MeshService';
 
 interface Stamp {
@@ -89,6 +89,14 @@ function maxClock(doc: Doc): number {
 
 type Delivery = (target: FakeMeshService) => void;
 
+/** Something held until its phone is in range. `id` and `expiresAt` are a direct message's. */
+interface Waiting {
+  from: Address;
+  delivery: Delivery;
+  id?: string;
+  expiresAt?: number;
+}
+
 /** A stand-in for the SDK's SHA-256: 64 lowercase hex characters, the same for the same bytes. */
 /* eslint-disable no-bitwise -- a hash is bit arithmetic */
 export function fakeHash(text: string): string {
@@ -110,7 +118,7 @@ export class FakeMeshNetwork {
   readonly now: () => number;
   private readonly devices = new Map<Address, FakeMeshService>();
   private readonly groups = new Map<Address, number>();
-  private readonly queues = new Map<Address, { from: Address; delivery: Delivery }[]>();
+  private readonly queues = new Map<Address, Waiting[]>();
 
   constructor(now: () => number = () => Date.now()) {
     this.now = now;
@@ -157,12 +165,13 @@ export class FakeMeshNetwork {
       b.running &&
       a.radio &&
       b.radio &&
+      (a.visible || b.visible) &&
       (this.groups.get(a.id) ?? 0) === (this.groups.get(b.id) ?? 0)
     );
   }
 
   /** Delivers now if the phones can reach each other, otherwise queues until they can. */
-  send(from: Address, to: Address, delivery: Delivery): void {
+  send(from: Address, to: Address, delivery: Delivery, message: Pick<Waiting, 'id' | 'expiresAt'> = {}): void {
     const sender = this.devices.get(from);
     const target = this.devices.get(to);
     if (sender && target && this.reachable(sender, target)) {
@@ -170,8 +179,26 @@ export class FakeMeshNetwork {
       return;
     }
     const queue = this.queues.get(to) ?? [];
-    queue.push({ from, delivery });
+    queue.push({ from, delivery, ...message });
     this.queues.set(to, queue);
+  }
+
+  /** Whether `from` can reach `to` now. */
+  linked(from: Address, to: Address): boolean {
+    const sender = this.devices.get(from);
+    const target = this.devices.get(to);
+    return !!sender && !!target && this.reachable(sender, target);
+  }
+
+  /** Takes a message out of the queues. False when it isn't in one. */
+  drop(from: Address, id: string): boolean {
+    for (const [to, queue] of this.queues) {
+      const kept = queue.filter((w) => w.from !== from || w.id !== id);
+      if (kept.length === queue.length) continue;
+      this.queues.set(to, kept);
+      return true;
+    }
+    return false;
   }
 
   replicate(source: FakeMeshService, circle: CircleId, docName: string): void {
@@ -212,7 +239,10 @@ export class FakeMeshNetwork {
   private catchUp(): void {
     for (const [to, queue] of [...this.queues]) {
       this.queues.delete(to);
-      for (const { from, delivery } of queue) this.send(from, to, delivery);
+      for (const { from, delivery, id, expiresAt } of queue) {
+        if (expiresAt !== undefined && expiresAt <= this.now()) continue;
+        this.send(from, to, delivery, { id, expiresAt });
+      }
     }
     const devices = [...this.devices.values()];
     devices.forEach((a, index) => {
@@ -306,6 +336,15 @@ export class FakeMeshService implements MeshService {
       this.radio = true;
     });
     return this.id;
+  }
+
+  /** Found by others, unlike the real service, until a test or the app hides it. */
+  visible = true;
+
+  async setVisible(on: boolean): Promise<void> {
+    this.network.applyTopology(() => {
+      this.visible = on;
+    });
   }
 
   async stopSync(): Promise<void> {
@@ -501,7 +540,8 @@ export class FakeMeshService implements MeshService {
     return ids;
   }
 
-  async sendDirect(peer: Address, body: string, replyTo?: string, _priority?: SendPriority): Promise<string> {
+  async sendDirect(peer: Address, body: string, { replyTo, expiresAt, live }: DirectOptions = {}): Promise<string> {
+    if (live && !this.network.linked(this.id, peer)) throw new MeshError('UNKNOWN', 'No live link');
     const ts = this.network.now();
     const messageId = `${this.id}-${++this.counter}`;
     this.emit({ type: 'chat_status', messageId, status: 'sent' });
@@ -514,8 +554,12 @@ export class FakeMeshService implements MeshService {
       this.network.send(target.id, this.id, (sender) => {
         sender.emit({ type: 'chat_status', messageId, status: 'delivered' });
       });
-    });
+    }, { id: messageId, expiresAt });
     return messageId;
+  }
+
+  async cancelMessage(id: string): Promise<boolean> {
+    return this.network.drop(this.id, id);
   }
 
   private failFile = false;
