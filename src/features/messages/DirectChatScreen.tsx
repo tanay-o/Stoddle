@@ -2,7 +2,8 @@
 /**
  * A conversation with one person (0.10.0), as in Messages: their picture and name at the top (a tap
  * opens their profile), bubbles grouped by run with a tail on the last, time lines after pauses,
- * your newest message's status under it, and the composer. Long-press a bubble to reply. Messages
+ * your newest message's status under it, and the composer. Long-press a bubble to reply; one that
+ * hasn't left this phone has Take back beside its status. Messages
  * go over the mesh to them when they are nearby, end-to-end encrypted, and wait until then.
  */
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -33,6 +34,7 @@ import { PersonAvatar } from '../PersonAvatar';
 import { ensureNearby } from '../nearbyGate';
 import { SyncLine } from '../SyncLine';
 import type { MessagesParams } from './MessagesNavigator';
+import { useTakeBack } from './TakeBackSheet';
 
 type Props = NativeStackScreenProps<MessagesParams, 'Direct'>;
 
@@ -52,6 +54,10 @@ const asStored = (m: DirectMessage): StoredMessage => ({
   spoiler: m.spoiler,
 });
 
+/** Likely still on this phone: held for them, or given to the mesh with them out of reach. */
+const notGone = (status: StoredMessage['status'], near: boolean) =>
+  status === 'waiting' || (status === 'sent' && !near);
+
 export function DirectChatScreen({ route, navigation }: Props) {
   const { address } = route.params;
   const styles = useStyles();
@@ -70,6 +76,7 @@ export function DirectChatScreen({ route, navigation }: Props) {
   const [replyTo, setReplyTo] = useState<DirectMessage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const name = knownName(person) ?? shortAddress(address);
+  const takeBack = useTakeBack(address, name);
 
   useEffect(() => {
     useDirect
@@ -186,6 +193,11 @@ export function DirectChatScreen({ route, navigation }: Props) {
                 quoteSenderName={item.quote ? nameOf(item.quote.sender) : null}
                 readerPage={0}
                 onReply={() => setReplyTo(original)}
+                onTakeBack={
+                  item.sender === me && notGone(item.status, near)
+                    ? () => takeBack.ask(item)
+                    : undefined
+                }
               />
             </View>
           );
@@ -219,6 +231,7 @@ export function DirectChatScreen({ route, navigation }: Props) {
           }}
         />
       )}
+      {takeBack.sheet}
     </KeyboardAvoidingView>
   );
 }

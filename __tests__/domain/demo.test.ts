@@ -220,10 +220,10 @@ describe('the made-up people', () => {
     expect(lapsed).toHaveLength(1);
   });
 
-  test('seven messages show every kind once, from known people', () => {
+  test('eight messages show every kind once, from known people', () => {
     const messages = demoMessages(NOW);
-    expect(messages).toHaveLength(7);
-    for (const only of ['spoiler', 'failed'] as const)
+    expect(messages).toHaveLength(8);
+    for (const only of ['spoiler', 'failed', 'waiting'] as const)
       expect(messages.filter(m => m[only])).toHaveLength(1);
     expect(messages.some(m => m.replies)).toBe(true);
     expect(messages.some(m => (m.page ?? 0) > DEMO_PAGE_BACK.page)).toBe(true);
@@ -288,7 +288,7 @@ test('the guide names every book and circle the demo adds', () => {
     chat.name,
   ])
     expect(said).toContain(name);
-  expect(DEMO_ADDS).toContain('seven messages');
+  expect(DEMO_ADDS).toContain('eight messages');
 });
 
 test('what goes with its loans can be read, and belongs to a loan', () => {

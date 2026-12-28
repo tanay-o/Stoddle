@@ -242,7 +242,7 @@ test('few messages, some unread, and people for every filter', async () => {
   usePeople.setState({ rememberNearby: false });
   await add();
   const { rows } = await db.execute('SELECT COUNT(*) AS n FROM messages');
-  expect(Number(rows[0]!.n)).toBe(7);
+  expect(Number(rows[0]!.n)).toBe(8);
   const boxes = await inbox(db, 'off1me');
   expect(boxes.find(r => r.id === 'demo1wren')).toMatchObject({ unread: 1 });
   expect(boxes.find(r => r.id === 'demo1marlow')).toMatchObject({ unread: 0 });

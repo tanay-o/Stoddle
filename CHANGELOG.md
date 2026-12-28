@@ -42,6 +42,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **A sign that a circle is catching up** (user's request): a small ring turns while your circle's news comes in from a phone nearby.
 
 - **Swipe to answer in Notifications** (user's request): swipe a request right to accept it, or left to decline.
+- **Take back a message**: while a message to one person waits on your phone, **Take back** stands beside it. It asks first, and one already on its way may still arrive.
 - **Colours in Notifications** (user's request): each one has a ring in its kind's colour: a book, a message, a request, a meetup or Bloom.
 - **Why sync is off stands above the buttons** (user's request), and goes up with the tabs while you hold the dial.
 - **Smaller notifications, all one size** (user's request), with a tick and a cross to answer.
@@ -66,7 +67,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Condition is a bar you slide** (user's request), from New to Well read, in five stages. What you set before stays.
 - **Edit book** (user's request) shows the book's cover beside its title and author, which change as you type.
 - **A clearer Edit menu** (user's request): the book's cover stands beside its title, each choice has an icon, and the list takes less room. It says the shelf the book is on.
-- **A new demo** (user's request): six books, two circles and seven messages show everything once, and it is ready at once, with covers coming in afterwards. It doesn't ask for notifications or celebrate anything. **What the demo shows**, in Settings, lists what there is and where to try it. Removing it still leaves everything of yours.
+- **A new demo** (user's request): six books, two circles and eight messages show everything once, and it is ready at once, with covers coming in afterwards. It doesn't ask for notifications or celebrate anything. **What the demo shows**, in Settings, lists what there is and where to try it. Removing it still leaves everything of yours.
 - **A scanned page reads as plain text** (user's request): flowing paragraphs without gaps between the lines, with split words joined and the page number and running title left out. Tap anywhere to type. Select a passage to keep it as a quote, or one word to save it or look it up. A kept quote opens in the same kind of field.
 - **The same Back arrow on every page** (user's request): a book's view, opening a cover, Scan a page, Log reading and setup now have the round arrow at the top left that the other pages have.
 - **Log reading**: Back keeps your session waiting. **Discard**, at the top right, throws it away and asks first; it shows only when there is something to lose.

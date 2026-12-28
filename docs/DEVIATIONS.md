@@ -1135,6 +1135,12 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **How far a lent book is goes once** (`ephemeral`): each word replaces the last, so one that can't go now is dropped instead of waiting behind the files. The word sent when the other phone lists what it has still goes the ordinary way, as it must arrive.
 - **Taking back an offer** also drops the copies still waiting on this phone (`cancelOutgoingMessage`; their ids are in `kv`, `loan_offer_<id>`). "Withdraw" is still sent, since a copy may have left already.
 
+## Take back a message (1.2, user-approved pictures 2026-12-28)
+
+- **Only between two people,** beside a message of yours that is waiting, or that was given to the mesh while they are out of reach. A circle's message goes to each member apart, so some may have it already: left out.
+- **It asks first,** showing the message. If this phone still holds it, it goes from the chat and is never sent; if not, it stays, and the sheet says it is too late.
+- **It is no promise.** The SDK drops its own copies, but one being sent, or that arrived without an answer, can't be recalled. The words say so.
+
 ## Notifications answer to a swipe (user's request 2026-12-28)
 
 - A row with Accept and Decline (a friend request, a circle's invitation, someone asking to join) can be swiped: right accepts, left declines, as on a friend's page (`AnswerSwipe`). The buttons stay, so nothing needs the gesture. A book offered still opens the friend's chat, where its size and pages show before a yes.

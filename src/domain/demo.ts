@@ -535,6 +535,10 @@ export function demoFriends(
   ];
 }
 
+/** One of the demo's made-up people, whom nothing is ever sent to. */
+export const isDemoPerson = (address: string): boolean =>
+  address.startsWith('demo1');
+
 export interface DemoMessage {
   /** A person's conversation, or one of the demo's circles. */
   to: 'demo1wren' | 'demo1marlow' | 'reading' | 'chat';
@@ -548,11 +552,14 @@ export interface DemoMessage {
   replies?: boolean;
   spoiler?: boolean;
   failed?: boolean;
+  /** Still on this phone, so Take back shows. */
+  waiting?: boolean;
   unread?: boolean;
 }
 
 /**
- * Seven messages: a quote, a spoiler and one that didn't send among people, and in the circles a reply,
+ * Eight messages: a quote, a spoiler, one that didn't send and one that waits among people, and in the
+ * circles a reply,
  * one past the reader's page, and one in a circle with no book. Three are unread.
  */
 export function demoMessages(now: number): DemoMessage[] {
@@ -585,6 +592,13 @@ export function demoMessages(now: number): DemoMessage[] {
       text: 'Bring Circe on Sunday?',
       at: ago(50),
       failed: true,
+    },
+    {
+      to: DEMO_MARLOW,
+      from: null,
+      text: 'Or lend it to Wren first.',
+      at: ago(49),
+      waiting: true,
     },
     {
       to: 'reading',
@@ -976,7 +990,7 @@ export function demoLoanFiles(): LoanFile[] {
 
 /** What the demo adds, said before it is added. */
 export const DEMO_ADDS =
-  'Adds five made-up books and a double, two circles, seven messages and six people, so you can try everything. Nothing is sent to anyone, and it all comes off again.';
+  'Adds five made-up books and a double, two circles, eight messages and six people, so you can try everything. Nothing is sent to anyone, and it all comes off again.';
 
 /** What there is to try, and where (Settings → What the demo shows). */
 export const DEMO_GUIDE: readonly {
@@ -1081,7 +1095,7 @@ export const DEMO_GUIDE: readonly {
       {
         title: 'Messages',
         subtitle:
-          "A spoiler from Wren, and one to Marlow that didn't send. These people are made up, so nobody answers.",
+          "A spoiler from Wren, and two to Marlow: one didn't send, and one waits, so you can take it back. These people are made up, so nobody answers.",
       },
       {
         title: 'People',

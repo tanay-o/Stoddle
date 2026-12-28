@@ -10,11 +10,13 @@ import { create } from 'zustand';
 
 import {
   deleteConversation,
+  deleteDirect,
   inbox,
   insertOutboundDirect,
   listBlocked,
   listDirect,
   markDirectRead,
+  sdkIdsOf,
   setBlocked,
 } from '../data/direct';
 import type { DirectMessage, InboxRow } from '../data/direct';
@@ -23,6 +25,7 @@ import {
   linkOutboundIds,
   setMessageStatus,
 } from '../data/messages';
+import { isDemoPerson } from '../domain/demo';
 import { encodeChat } from '../domain/docs';
 import type { ChatEnvelope } from '../domain/types';
 import type { ChatStatus } from '../mesh/MeshService';
@@ -52,6 +55,11 @@ interface DirectState {
     text: string,
     options?: { replyTo?: DirectMessage; spoiler?: boolean },
   ): Promise<void>;
+  /**
+   * Takes back a message this phone still holds, out of the chat too. False when it has gone: then it
+   * stays. A copy already on its way may still arrive.
+   */
+  takeBack(id: string): Promise<boolean>;
   block(peer: string): Promise<void>;
   unblock(peer: string): Promise<void>;
   /** Deletes the conversation on this phone. */
@@ -159,6 +167,23 @@ export const useDirect = create<DirectState>()((set, get) => ({
     await get().reload();
     await earnBloom({ kind: 'chat', messageId: id });
     askToNotify();
+  },
+
+  async takeBack(id) {
+    const { mesh, db } = services();
+    const database = await db;
+    const peer = get().messages.find(m => m.id === id)?.peer;
+    if (!peer) return false;
+    // A made-up person's message was never given to the mesh.
+    let held = isDemoPerson(peer);
+    if (!held) {
+      await meshReady();
+      for (const sdkId of await sdkIdsOf(database, id))
+        if (await mesh.cancelMessage(sdkId)) held = true;
+    }
+    if (held) await deleteDirect(database, id);
+    await get().reload();
+    return held;
   },
 
   async block(peer) {
