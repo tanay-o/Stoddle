@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * One of the reader's own pages, open to be edited (1.2, F24), with the stationery to stick on it.
+ * One of the reader's own pages, open to be made or edited (1.2, F24).
  * It is saved as it changes: words once typing pauses, and at the latest on leaving the page or
  * the app, so nothing is lost.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import { ulid } from 'ulid';
 
 import type { OwnPage } from '../../domain/bookPages';
+import { numberOn } from '../../domain/pagePlace';
+import type { PageStep } from '../../domain/pageSteps';
 import type { Stationery } from '../../domain/stationery';
 import { stickOn } from '../../domain/stuck';
 import type { Stuck } from '../../domain/stuck';
 import { dragIsNews, useBookPages } from '../../stores/bookPages';
 import { useQuotes } from '../../stores/quotes';
+import type { BookParts } from '../../ui/bookMesh';
 import { haptics } from '../../ui/haptics';
 import { keepWord } from './keepWord';
 import { PageEditor } from './PageEditor';
 import { quoteErrorText } from './QuotesSection';
-import { StationeryStore } from './StationeryStore';
 import { wordErrorText } from './WordsSection';
 
 /** How long typing pauses before the words are saved. */
@@ -27,14 +29,21 @@ const SAVE_AFTER_MS = 600;
 export function OwnPageEditor({
   page,
   totalPages,
+  readAt,
+  parts,
+  startAt,
   onDone,
 }: {
   page: OwnPage;
   totalPages: number;
+  /** The page the reader is on. */
+  readAt: number;
+  /** The book it goes in. */
+  parts: BookParts;
+  /** The step it opens at; the first when left out. */
+  startAt?: PageStep;
   onDone: () => void;
 }) {
-  /** The package the store opens at, while it is open. */
-  const [adding, setAdding] = useState<number | null>(null);
   const [arriving, setArriving] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -72,15 +81,26 @@ export function OwnPageEditor({
     };
   }, []);
 
+  function move(to: number) {
+    useBookPages
+      .getState()
+      .move(page, to)
+      .catch(error => {
+        console.warn('[bookPages]', error);
+        setNote("That didn't save. Try again.");
+      });
+  }
+  // A draft's place is only a guess, but a scanned page's number was read off it.
+  const at = page.draft && page.kind !== 'printed' ? null : numberOn(page.page);
   async function keep(id: 'quote' | 'word', words: string) {
     try {
       const problem =
         id === 'quote'
           ? await useQuotes
               .getState()
-              .add(page.bookId, { text: words, page: page.page }, totalPages)
+              .add(page.bookId, { text: words, page: at }, totalPages)
               .then(error => error && quoteErrorText(error, totalPages))
-          : await keepWord(page.bookId, words, page.page, totalPages).then(
+          : await keepWord(page.bookId, words, at, totalPages).then(
               error => error && wordErrorText(error, totalPages),
             );
       const said = problem ?? (id === 'quote' ? 'Quote kept' : 'Word kept');
@@ -119,7 +139,6 @@ export function OwnPageEditor({
   }
   function add(item: Stationery) {
     const added = stickOn(page.stuck, item, ulid(Date.now(), Math.random));
-    setAdding(null);
     setArriving(added.id);
     stick([...page.stuck, added]);
     dragIsNews()
@@ -128,43 +147,37 @@ export function OwnPageEditor({
   }
 
   return (
-    <View style={[StyleSheet.absoluteFill, styles.over]}>
-      <PageEditor
-        page={page}
-        note={note}
-        arriving={arriving}
-        hint={hint}
-        onStuck={(stuck, typing) => {
-          setHint(false);
-          stick(stuck, typing);
-        }}
-        onAdd={setAdding}
-        onDraw={drawing => change({ drawing })}
-        onChange={(text, marks) => later({ text, marks })}
-        onAction={(id, words) => {
-          keep(id, words).catch(() => {});
-        }}
-        onPutIn={
-          page.draft
-            ? () => {
-                putIn().catch(() => {});
-              }
-            : undefined
-        }
-        onDone={() => {
-          save();
-          onDone();
-        }}
-      />
-      {adding !== null && (
-        <StationeryStore
-          first={adding}
-          onPick={add}
-          onClose={() => setAdding(null)}
-        />
-      )}
-    </View>
+    <PageEditor
+      page={page}
+      totalPages={totalPages}
+      readAt={readAt}
+      parts={parts}
+      startAt={startAt}
+      note={note}
+      arriving={arriving}
+      hint={hint}
+      onStuck={(stuck, typing) => {
+        setHint(false);
+        stick(stuck, typing);
+      }}
+      onAdd={add}
+      onPlace={move}
+      onDraw={drawing => change({ drawing })}
+      onChange={(text, marks) => later({ text, marks })}
+      onAction={(id, words) => {
+        keep(id, words).catch(() => {});
+      }}
+      onPutIn={
+        page.draft
+          ? () => {
+              putIn().catch(() => {});
+            }
+          : undefined
+      }
+      onDone={() => {
+        save();
+        onDone();
+      }}
+    />
   );
 }
-
-const styles = StyleSheet.create({ over: { zIndex: 2 } });

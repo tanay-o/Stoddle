@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { placeOf } from '../../src/domain/pagePlace';
 import { readDrawing } from '../../src/domain/drawing';
 import {
   readFileName,
@@ -96,7 +97,9 @@ test('its pages are of every kind, with every highlighter and thing to stick on,
     DEMO_LEFT_PAGE,
   ]) {
     expect(readDrawing(drawing)).toEqual(drawing);
-    expect(pageFits(page, DEMO_SHOWCASE.totalPages)).toBe(true);
+    expect(
+      placeOf(page) !== 'page' || pageFits(page, DEMO_SHOWCASE.totalPages),
+    ).toBe(true);
     // Nothing is moved or dropped when it is read back.
     expect(readMarks(marks, text)).toEqual(marks);
     expect(readStuck(stuck)).toEqual(stuck);

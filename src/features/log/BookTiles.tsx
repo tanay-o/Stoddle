@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A book's details. On Log: the title on one line (scrolling when it is too long), the author
- * under it, and a line of how far you are through the book. View more (an arrow) opens, with a
- * fade and a glide, a 2 × 2 bento of small tiles (when you last read it, who published it and
+ * under it, and a line of how far you are through the book. An arrow, which stays where it is, opens
+ * with a fade and a glide a 2 × 2 bento of small tiles (when you last read it, who published it and
  * when, when you started and the circles it counts in, as small badges), then your rating, the ISBN, the circles by
- * name, its subjects and the description, then whatever the screen adds and the history. The book
+ * name, its genres and a few subjects, the description, then whatever the screen adds and the history. The book
  * view shows it open, with no heading: it has its own over the tiles.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, {
@@ -21,6 +21,7 @@ import Animated, {
 import type { SharedValue } from 'react-native-reanimated';
 
 import type { BindingName } from '../../domain/bindings';
+import { bookGenres, bookSubjects, pickedFor } from '../../domain/bookGenres';
 import type { BookDetails } from '../../domain/bookLookup';
 import { readableSubjects } from '../../domain/bookLookup';
 import { isbnOfImport } from '../../domain/importCsv';
@@ -101,7 +102,6 @@ export function BookTiles({
   onExpand?: (open: boolean) => void;
 }) {
   const styles = useStyles();
-  const colors = useColors();
   const headingStyle = useAnimatedStyle(() => {
     const f = fade ? fade.value : 1;
     return { opacity: f, transform: [{ translateY: (1 - f) * 4 }] };
@@ -113,21 +113,18 @@ export function BookTiles({
     if (!held) setOpened(next);
     onExpand?.(next);
   };
-  // The chevron turns over as View more opens, in step with the tiles fading in.
-  const turn = useSharedValue(open ? 1 : 0);
-  useEffect(() => {
-    turn.value = withTiming(open ? 1 : 0, {
-      duration: duration.standard,
-      easing: ease.out,
-    });
-  }, [open, turn]);
-  const chevronStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${turn.value * 180}deg` }],
-  }));
   const [allText, setAllText] = useState(false);
   const isbn = book.isbn ?? isbnOfImport(book);
   const isReading = book.status === 'reading';
-  const subjects = readableSubjects(details?.subjects);
+  const { genres, subjects } = useMemo(() => {
+    const said = readableSubjects(details?.subjects);
+    const kinds = bookGenres({
+      subjects: said,
+      published: details?.published,
+      known: pickedFor(book.olWork),
+    });
+    return { genres: kinds, subjects: bookSubjects(said, kinds, book.title) };
+  }, [details?.subjects, details?.published, book.olWork, book.title]);
   const published = [details?.publisher, details?.published]
     .filter(Boolean)
     .join(', ');
@@ -155,6 +152,10 @@ export function BookTiles({
         </Animated.View>
       )}
 
+      {always ? null : (
+        <Arrow testID="details-arrow" open={open} onPress={setOpen} />
+      )}
+
       {open && (
         <Animated.View
           style={styles.grid}
@@ -175,10 +176,7 @@ export function BookTiles({
               {extra}
             </Tile>
             <Tile label="Published" bento={!always}>
-              <Text
-                style={published ? styles.value : styles.quiet}
-                numberOfLines={always ? 3 : 2}
-              >
+              <Text style={published ? styles.value : styles.quiet}>
                 {published || 'Not looked up yet'}
               </Text>
             </Tile>
@@ -223,9 +221,14 @@ export function BookTiles({
               </Text>
             </Tile>
           )}
+          {genres.length > 0 && (
+            <Tile wide label={genres.length > 1 ? 'Genres' : 'Genre'}>
+              <Labels words={genres} strong />
+            </Tile>
+          )}
           {subjects.length > 0 && (
             <Tile wide label="Subjects">
-              <Text style={styles.value}>{subjects.join(' · ')}</Text>
+              <Labels words={subjects} />
             </Tile>
           )}
           {details?.description ? (
@@ -246,26 +249,54 @@ export function BookTiles({
           ) : null}
           {more}
           {history}
-        </Animated.View>
-      )}
-
-      {always ? null : (
-        <Animated.View layout={LinearTransition.duration(duration.standard)}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen(!open)}
-            accessibilityLabel={open ? 'Show less' : 'Show more'}
-            style={({ pressed }) => [styles.more, pressed && styles.pressed]}
-            hitSlop={(sizes.minTap - sizes.rowIcon) / 2}
-          >
-            <Animated.View style={chevronStyle}>
-              <ChevronDownIcon color={colors.buckram} size={sizes.rowIcon} />
-            </Animated.View>
-          </Pressable>
+          {always ? null : (
+            <Arrow testID="details-arrow-end" open onPress={setOpen} />
+          )}
         </Animated.View>
       )}
     </View>
+  );
+}
+
+/**
+ * Opens and closes the details. It turns over where it is, so a second tap in the same place closes
+ * them again; another stands after them (user's request, 2026-12-27).
+ */
+function Arrow({
+  open,
+  onPress,
+  testID,
+}: {
+  open: boolean;
+  onPress: (open: boolean) => void;
+  testID: string;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    turn.value = withTiming(open ? 1 : 0, {
+      duration: duration.standard,
+      easing: ease.out,
+    });
+  }, [open, turn]);
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${turn.value * 180}deg` }],
+  }));
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      onPress={() => onPress(!open)}
+      accessibilityLabel={open ? 'Show less' : 'Show more'}
+      style={({ pressed }) => [styles.more, pressed && styles.pressed]}
+      hitSlop={(sizes.minTap - sizes.rowIcon) / 2}
+    >
+      <Animated.View style={chevronStyle}>
+        <ChevronDownIcon color={colors.buckram} size={sizes.rowIcon} />
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -319,6 +350,35 @@ export function PageLine({
 }
 
 /** One tile of a grid: a `leaf` card with a small label over its content. */
+/** Words on small labels, read out as one line. */
+function Labels({
+  words,
+  strong = false,
+}: {
+  words: readonly string[];
+  /** In the theme's colour: what kind of book it is. */
+  strong?: boolean;
+}) {
+  const styles = useStyles();
+  return (
+    <View
+      style={styles.labels}
+      accessible
+      accessibilityLabel={words.join(', ')}
+    >
+      {words.map(word => (
+        <Text
+          key={word}
+          style={[styles.word, strong && styles.strong]}
+          numberOfLines={1}
+        >
+          {word}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
 export function Tile({
   label,
   wide,
@@ -390,6 +450,28 @@ const useStyles = makeStyles((colors, type) => ({
   bentoLabel: { letterSpacing: 0.6 },
   of: { ...type.footnote, ...tabular, color: colors.faded },
   value: { ...type.headline, color: colors.ink },
+  labels: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  word: {
+    ...type.subhead,
+    color: colors.ink,
+    maxWidth: '100%',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.row,
+    borderRadius: radius.bubble,
+    overflow: 'hidden',
+    backgroundColor: colors.paper,
+  },
+  strong: {
+    ...type.headline,
+    ...{ fontSize: type.subhead.fontSize, lineHeight: type.subhead.lineHeight },
+    color: colors.buckram,
+    backgroundColor: colors.buckramSoft,
+  },
   quiet: { ...type.subhead, color: colors.faded },
   body: { ...type.bodySerif, color: colors.ink },
   link: { ...type.subhead, color: colors.buckram },

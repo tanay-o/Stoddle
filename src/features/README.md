@@ -4,7 +4,7 @@ Screens, by area. Each area has a navigator (a native stack) and its own README.
 
 | Folder | What |
 |---|---|
-| `log/` | The personal library: Log, the book view, the cover pull, adding and importing books |
+| `log/` | The personal library: Log, the book view, opening a cover, adding and importing books |
 | `me/` | Me (your profile page), Settings and their screens, Bloom |
 | `messages/` | The Messages tab (1.0.0): the inbox, New message and direct conversations |
 | `people/` | A person: their page, the profile sheet, the friend button |

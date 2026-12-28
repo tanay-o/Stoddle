@@ -1,6 +1,6 @@
 # Stoddle privacy policy
 
-Effective 14 December 2026. Changed 19 December 2026: Send feedback and crash reports you can choose to email. Changed 23 December 2026: plainer wording, no change in what Stoddle does.
+Effective 14 December 2026. Changed 19 December 2026: Send feedback and crash reports you can choose to email. Changed 23 December 2026: plainer wording, no change in what Stoddle does. Changed 26 December 2026: a new reader's name, emoji or letters, and colour show to people nearby unless they switch it off in setup; lending can send your copy's photos and what you tick; Search looks books up on Open Library when you tap it.
 
 Stoddle is a reading log and book club that works without an account and without a server of ours. **Stoddle's makers collect no data about you.** What you put in the app stays on your phone. It goes only to the people and places described below, when you choose.
 

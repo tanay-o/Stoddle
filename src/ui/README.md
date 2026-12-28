@@ -7,7 +7,7 @@ Shared components and the design tokens. Screens in `features/` build from these
 Every colour, radius, spacing, size, text style and gradient comes from here; never a literal in a
 screen. Use `makeStyles((colors, type, fonts) => ({ … }))` for styles that follow light/dark and the
 accent, and `useColors()` in components. Five themes (`themes`) lay their colours over the base palette; each theme has its own accent (Old book’s is buckram) and none is picked. Tokens are explained in `docs/DESIGN.md` ("Look and feel").
-`gradients` (0.10.0) holds the foil, the Bloom sky (`BloomSky.tsx`) and the reflection stops, so they can be tuned.
+`gradients` holds the Bloom sky (`BloomSky.tsx`), so it can be tuned. `peelShader.ts` (1.2) draws a cover being peeled off.
 
 Text is Montserrat, apart from `type.display`, `headline1`, `headline2`, `ceremony` and `ceremonySmall` (Philosopher), kept for ceremonial
 titles only. `scripts/make-fonts.py` makes the font files from the published ones.
@@ -30,7 +30,7 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 
 ## Components
 
-Book covers (`BookCover`, `BindingFill`, `CoverGlow`, `Foil`), people (`Avatar`), lists and forms
+Book covers (`BookCover`, `BindingFill`, `CoverGlow`), people (`Avatar`), lists and forms
 (`Group`/`Row`, `FormRows`, `SegmentedControl`, `Chips`, `WheelPicker`, `StarRating`),
 prompts and sheets (`ActionSheet`, a menu when it has a `top`, `StageBar` (named stages on a bar), `GrowSheet`, `TextPrompt`, `NumberPrompt`), `NumberWheel` (a number dragged up or down, a tick each), `CentreWipe` (shows its children in a circle growing from a point), `DiscWipe` (the same for a round button's face, only scaled, so it stays smooth), and the rest:
 `Button`, `Badge`, `EmptyState`, `Skeleton`, `ProgressBar`, `Marquee`, `DateTile`, `BarChart` (minutes as bars) and `WeeklyChart` on it,

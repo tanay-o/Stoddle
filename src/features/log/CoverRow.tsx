@@ -4,7 +4,8 @@
  * come in at one edge, evenly spaced, each once it is on the phone, and leave at the other; where
  * there is none to show yet the mist behind shows through. A few views are used in turn: one that
  * has left goes back to the start and takes the next cover while it is still out of sight, so
- * nothing jumps however many come. The drift runs on the UI thread. Reduce Motion: they stand still.
+ * nothing jumps however many come. They always lie flat, and a touch does nothing (user's request
+ * 2026-12-27). The drift runs on the UI thread. Reduce Motion: they stand still.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -22,11 +23,8 @@ import type { BookTab } from '../../domain/bookTabs';
 import { CoverTabs } from '../../ui/CoverTabs';
 import { makeStyles, opacity, radius, spacing } from '../../ui/theme';
 
-/** Points a second: slow enough to read a title as it passes (user's request). */
-const SPEED = 26;
-/** How far a cover is turned at the screen's edge, in degrees, and how deep the space it turns in. */
-const TURN = 30;
-const DEPTH = 800;
+/** Points a second: faster since 1.2 (user's request 2026-12-26; was 26). */
+const SPEED = 40;
 /** The longest step one frame takes, so a stutter slows the row instead of making it skip. */
 const MAX_FRAME_MS = 50;
 /** Room for the stickers round two covers, so nothing touches (user's request 2026-12-26). */
@@ -102,6 +100,8 @@ export function CoverRow({
     [moving, step, comeIn],
   );
 
+  const sign = direction === 'right' ? 1 : -1;
+
   const box = { width: coverWidth, height: coverHeight };
   if (still)
     return (
@@ -126,7 +126,7 @@ export function CoverRow({
             step={step}
             travelled={travelled}
             start={direction === 'right' ? -step : width + GAP}
-            sign={direction === 'right' ? 1 : -1}
+            sign={sign}
             away={away}
             width={width}
             coverWidth={coverWidth}
@@ -172,18 +172,12 @@ function Place({
     const gone = travelled.value - (at - ago) * step;
     const x =
       start + sign * (gone + away.value * (width + coverWidth + 2 * GAP));
-    // Facing the reader in the middle, and turned away toward either edge.
-    const side = (x + coverWidth / 2 - width / 2) / (width / 2);
-    return {
-      transform: [
-        { translateX: x },
-        { perspective: DEPTH },
-        { rotateY: `${Math.max(-1.4, Math.min(1.4, side)) * TURN}deg` },
-      ],
-    };
+    return { transform: [{ translateX: x }] };
   });
   return (
-    <Animated.View style={[styles.place, style]}>{children}</Animated.View>
+    <Animated.View testID="cover-place" style={[styles.place, style]}>
+      {children}
+    </Animated.View>
   );
 }
 

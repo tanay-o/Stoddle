@@ -101,16 +101,15 @@ export type LogParams = BloomParams & {
   Lend: LendParams;
   /** See all: one pile's books, one of your lists' (0.10.0), or the Stoddle picks shelf's (1.2). */
   Pile: { status: BookStatus } | { listId: string } | { picks: true };
-  /**
-   * The book view; `from` is where the tapped cover sat in the window, for it to grow from;
-   * `unlock` opens it on the nearest locked card, for a token just earned.
-   */
-  Book: { id: string; from?: Rect | null; unlock?: boolean };
-  /**
-   * The cover pull over the book view (0.10.0); `from` is where the sealed card sat in the window,
-   * for it to fly to the middle from.
-   */
-  CoverPull: { id: string; from?: Rect | null };
+  /** The book view; `from` is where the tapped cover sat in the window, for it to grow from. */
+  Book: { id: string; from?: Rect | null };
+  /** Opening a cover, over the book view; `from` is where the book's cover sits in the window. */
+  CoverPull: {
+    id: string;
+    from?: Rect | null;
+    /** The 3D copy stands beside the cover, so the other covers are further off. */
+    copyBeside?: boolean;
+  };
   /** The bell's list (0.12.0): everything waiting for you. */
   Notifications: undefined;
 };
@@ -145,7 +144,7 @@ export function LogNavigator() {
       <Stack.Screen
         name="CoverPull"
         component={CoverPullScreen}
-        // Over the book view, which stays drawn underneath while the pull's page fades in.
+        // Over the book view, which stays drawn underneath as this page comes and goes.
         options={{
           headerShown: false,
           presentation: 'transparentModal',

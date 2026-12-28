@@ -23,11 +23,10 @@ import { MAIN_BOOK } from '../domain/circleBooks';
 import {
   libraryTokens,
   readNumberOf,
-  rollTier,
   streakMilestone,
 } from '../domain/unlocks';
 import type { BookLink } from '../data/library';
-import type { Tier, TokenGrant } from '../domain/unlocks';
+import type { TokenGrant } from '../domain/unlocks';
 import { earningQuiet, useBloom } from './bloom';
 import { deviceTimeZone } from './device';
 import { services } from './services';
@@ -72,25 +71,23 @@ interface UnlocksState {
   ): Promise<boolean>;
   /**
    * Unlocks one locked cover from its image already on the phone (2026-12-16: nothing is sent):
-   * the tier rolled, then the Bloom paid and the cover kept, in one transaction. Anything that
+   * the Bloom paid and the cover kept, in one transaction. Anything that
    * fails spends nothing. `readNumber` is the book's current read, kept with the cover.
    */
   unlock(
     bookId: string,
     coverId: number,
-    random: () => number,
     readNumber?: number,
   ): Promise<UnlockResult>;
-  /** A tier every unlock gives, from the Debug screen, so each reveal can be checked; null rolls. */
-  forcedTier: Tier | null;
-  forceTier(tier: Tier | null): void;
+  /** The picture of a locked cover on the phone, to be shown as it opens; null when it isn't there. */
+  pictureOf(coverId: number): Promise<string | null>;
   /** Keeps the cover a book wears as "Your cover" before another goes on. */
   keepWorn(bookId: string, image: string): Promise<void>;
   reset(): void;
 }
 
 export type UnlockResult =
-  | { ok: true; tier: Tier; image: string }
+  | { ok: true; image: string }
   | { ok: false; reason: 'short' | 'missing' | 'taken' };
 
 const EMPTY = {
@@ -170,7 +167,7 @@ export const useUnlocks = create<UnlocksState>()((set, get) => ({
     );
   },
 
-  async unlock(bookId, coverId, random, readNumber = 1) {
+  async unlock(bookId, coverId, readNumber = 1) {
     // The demo's own unlock is free: making the demo never touches your Bloom.
     const free = earningQuiet();
     const cost = (now: number): BloomRow => {
@@ -184,13 +181,11 @@ export const useUnlocks = create<UnlocksState>()((set, get) => ({
       return { ok: false, reason: 'taken' };
     const picture = await editionImage(await db(), coverId);
     if (!picture) return { ok: false, reason: 'missing' };
-    const tier = get().forcedTier ?? rollTier(random);
     // In Bloom's write queue: an earning can't land inside this transaction and roll back with it.
     const kept = await useBloom.getState().spend(database =>
       spendBloomAndUnlock(database, {
         bookId,
         coverId,
-        tier,
         readNumber,
         image: picture,
         cost: cost(Date.now()),
@@ -198,18 +193,17 @@ export const useUnlocks = create<UnlocksState>()((set, get) => ({
     );
     await get().refresh();
     return kept === 'ok'
-      ? { ok: true, tier, image: picture }
+      ? { ok: true, image: picture }
       : { ok: false, reason: kept };
+  },
+
+  async pictureOf(coverId) {
+    return editionImage(await db(), coverId);
   },
 
   async keepWorn(bookId, image) {
     await keepCover(await db(), bookId, image, Date.now());
     await get().refresh();
-  },
-
-  forcedTier: null,
-  forceTier(tier) {
-    set({ forcedTier: tier });
   },
 
   reset() {

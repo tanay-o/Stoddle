@@ -41,6 +41,7 @@ import type { ShareCard } from '../domain/shareCard';
 import { fieldsToCard } from '../domain/shareCard';
 import { myCard } from './friends';
 import { useAppearance } from './appearance';
+import { noteArrival } from './arrivals';
 import { useIdentity } from './identity';
 import {
   SEND_NOTHING,
@@ -528,11 +529,14 @@ async function takeSignal(
       ...(s.have ? { peerFiles: true } : {}),
     };
     await save(offered);
+    noteArrival();
     return offered;
   }
   const next = applyLoanSignal(known, s, at);
   if (!next) return null;
   await save(next);
+  if (next.state === 'giving_back' && known.state !== 'giving_back')
+    noteArrival();
   if (
     next.role === 'lender' &&
     known.state === 'offered' &&

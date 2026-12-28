@@ -185,7 +185,7 @@ test('recent history has the newest row first, worded by kind', async () => {
   await render_();
   const lines = screen.getAllByTestId('history-row');
   expect(lines).toHaveLength(2);
-  expect(screen.getByText('−20 Opened a Rare cover of Emma')).toBeTruthy();
+  expect(screen.getByText('−20 Opened a cover of Emma')).toBeTruthy();
   expect(screen.getByText('+10 Started Middlemarch')).toBeTruthy();
   expect(within(lines[0]!).getByText(/Emma/)).toBeTruthy();
   expect(within(lines[1]!).getByText(/Middlemarch/)).toBeTruthy();

@@ -19,8 +19,8 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 ## Stores
 
 - Library and reading: `library.ts`, `log.ts` (timer, sessions), `lists.ts`, `unlocks.ts`,
-  `editionCovers.ts` (2026-12-16: a Find more covers tap downloads a book's next three locked
-  edition covers, so unlocking sends nothing; nothing downloads on its own),
+  `editionCovers.ts` (2026-12-16: a tap on a book's plus downloads its next locked
+  edition's cover, one since 1.2; nothing downloads on its own),
   `bloom.ts`, `bloomFacts.ts`, `launch.ts`, `exportData.ts` (0.16.0: Export your data, and
   restoring a Stoddle export, which reloads every store after). `library.fetchMissingCovers` and
   `attachMissingCovers` fill in books with no cover (2026-12-04); `retryMissingCovers` serves
@@ -48,6 +48,7 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
   `friends.ts`, `people.ts`, `nearby.ts` (phones near now), `profileSheet.ts`, `hello.ts` (Visible
   nearby, 0.12.0: sends and takes hellos), `notices.ts` (0.12.0: `useNotices`,
   accept/decline from a notice, seen ids).
+- `arrivals.ts` (1.2): counts a friend's book, page or message arriving while the app is open, for its haptic.
 - Notifications: `notify.ts` (posts what arrives, keeps reminders and the badge), `notifyPermission.ts`
   (asking, in context), `notificationPrefs.ts`, `listening.ts` (the background switch and
   Android's wake).

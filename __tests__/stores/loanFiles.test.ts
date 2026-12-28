@@ -3,6 +3,8 @@
  * What goes with a lent book, between two phones (1.2). Each phone has its own copy of the stores
  * and its own database, and they meet on the fake mesh. Nothing here shows that it works on phones.
  */
+import { AppState } from 'react-native';
+
 import type { OwnPage } from '../../src/domain/bookPages';
 import type { Loan, LoanSignal } from '../../src/domain/loans';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
@@ -32,6 +34,7 @@ async function makePhone(network: FakeMeshNetwork, address: string) {
   let own!: {
     loans: typeof import('../../src/stores/loans');
     files: typeof import('../../src/stores/loanFiles');
+    arrivals: typeof import('../../src/stores/arrivals');
     library: typeof import('../../src/stores/library');
     pages: typeof import('../../src/stores/bookPages');
     copies: typeof import('../../src/data/bookCopies');
@@ -48,6 +51,7 @@ async function makePhone(network: FakeMeshNetwork, address: string) {
     own = {
       loans: require('../../src/stores/loans'),
       files: require('../../src/stores/loanFiles'),
+      arrivals: require('../../src/stores/arrivals'),
       library: require('../../src/stores/library'),
       pages: require('../../src/stores/bookPages'),
       copies: require('../../src/data/bookCopies'),
@@ -255,6 +259,29 @@ test('nothing sets out before the friend accepts; then all of it arrives, once',
   // Where it came from never goes, whatever is ticked.
   const kept = await ana.db.execute('SELECT * FROM loan_files');
   expect(JSON.stringify(kept.rows)).not.toContain('A secret');
+});
+
+test('a book offered and a page of it are each felt on the friend’s phone, once', async () => {
+  const felt = (phone: Phone) => phone.arrivals.useArrivals.getState().count;
+  const quiet = () =>
+    jest.advanceTimersByTime(ana.arrivals.ARRIVAL_QUIET_MS + 1);
+  (AppState as { currentState: string }).currentState = 'active';
+  const [first] = await addPages(tanvi, page(58));
+  await meet();
+  const id = await lend({ pages: [first!] });
+  await settle();
+  expect(felt(ana)).toBe(1);
+  // The offer said again is no news.
+  quiet();
+  await meet();
+  expect(felt(ana)).toBe(1);
+  quiet();
+  await ana.act().accept(id);
+  await settle();
+  expect((await inside(id)).pages).toHaveLength(1);
+  expect(felt(ana)).toBe(2);
+  // Nothing came for the lender.
+  expect(felt(tanvi)).toBe(0);
 });
 
 test('nothing is ticked: only the copy itself goes', async () => {

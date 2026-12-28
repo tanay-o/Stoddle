@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 
 import { flatTabs } from '../../src/domain/bookTabs';
@@ -40,3 +41,29 @@ test("no sticker reaches the next cover's: each has half the gap", () => {
       expect(out).toBeLessThanOrEqual(COVER_GAP / 2);
     }
 });
+
+test.each(['right', 'left'] as const)(
+  'a row going %s keeps its books flat, and nothing in it takes a touch',
+  async direction => {
+    await render(
+      <CoverRow
+        {...row}
+        ids={['a', 'b']}
+        direction={direction}
+        moving
+        still={false}
+      />,
+    );
+    const places = screen.getAllByTestId('cover-place', {
+      includeHiddenElements: true,
+    });
+    // Only moved along: not turned.
+    for (const place of places) {
+      expect(StyleSheet.flatten(place.props.style).transform).toEqual([
+        { translateX: expect.any(Number) },
+      ]);
+      expect(place.props.onStartShouldSetResponder).toBeUndefined();
+    }
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/handlerTag|gesture/i);
+  },
+);

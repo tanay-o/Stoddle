@@ -532,7 +532,7 @@ function Side({
   );
 }
 
-/** Where the book goes: a dotted rectangle, and the rest dimmed (user's choice, 2026-12-26). */
+/** Where the book goes: a dashed rectangle, and the rest dimmed (user's choice, 2026-12-27). */
 function Frame({ quad, view }: { quad: Quad; view: Room }) {
   const colors = useColors();
   const [x, y] = [quad[0] * view.width, quad[1] * view.height];
@@ -558,8 +558,7 @@ function Frame({ quad, view }: { quad: Quad; view: Room }) {
         stroke={colors.onCamera}
         strokeWidth={3}
         strokeLinecap="round"
-        // Dots: strokes of no length with round ends.
-        strokeDasharray={[0.1, 9]}
+        strokeDasharray={[14, 10]}
         rx={radius.spine}
         testID="photo-guide"
       />

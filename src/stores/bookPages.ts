@@ -11,6 +11,7 @@ import {
   changePage,
   deletePage,
   finishPage,
+  movePage,
   pagesOfBook,
   putPage,
   stuckByBook,
@@ -37,6 +38,8 @@ interface BookPagesState {
   add(bookId: string, page: NewPage): Promise<OwnPage>;
   /** Keeps what was changed on a page. It shows at once, and is saved after. */
   change(page: OwnPage, to: Partial<Pick<OwnPage, Changeable>>): Promise<void>;
+  /** Changes where a page goes in the book. */
+  move(page: OwnPage, to: number): Promise<void>;
   /** Puts a draft in the book. */
   finish(page: OwnPage): Promise<void>;
   remove(page: OwnPage): Promise<void>;
@@ -114,6 +117,17 @@ export const useBookPages = create<BookPagesState>()((set, get) => {
       if (changed)
         await inTurn(async () => changePage(await db(), id, changed, now));
       if (to.stuck) await get().loadStuck();
+    },
+
+    async move({ id, bookId }, to) {
+      const now = Date.now();
+      show(bookId, pages =>
+        pages.map(page =>
+          page.id === id ? { ...page, page: to, updatedAt: now } : page,
+        ),
+      );
+      await inTurn(async () => movePage(await db(), id, to, now));
+      await get().loadStuck();
     },
 
     async finish({ id, bookId }) {

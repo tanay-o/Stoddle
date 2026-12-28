@@ -1015,3 +1015,43 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The keyboard opens on letters, not on emoji.** Neither phone lets an app open the emoji keyboard through React Native, so a line says to use the emoji key.
 - **The plus in Picture and Edit profile takes letters too,** so they can be changed outside setup. The approved pictures show only setup.
 - **What may leave the phone** now says "emoji or letters" in `CLAUDE.md`.
+
+### Fixes from the phone (user's requests 2026-12-27)
+
+- **Getting your shelf ready lies flat.** The covers no longer turn toward the screen's edges, which 1.2 had added. They pass at 40 points a second, not the 26 chosen earlier so titles could be read: the user asked for faster.
+- **The rows only drift.** Dragging one back was built and taken out the same day (user's request): a tap on a book just scrolled. A touch now does nothing.
+- **Two arrows on an open book on Shelf.** The first stays where it was tapped, and the one after the details stays too.
+
+### Covers have no rarity (user's decision 2026-12-27)
+
+- **All of it went:** the names, the odds, the stamp, and the colours, confetti and haptics that came with them, and the Debug screen's buttons to force one. The user found them vain. This replaces the rarities under "Cover unlocks" and "The cover pull" above.
+- **What an old cover had is kept, and shown nowhere.** The `tier` column of `cover_unlocks` stays, new covers leave it empty, and exports and restores still carry an old value, so nothing is lost and there is no migration.
+- **`better_odds` stays** on 1.0's tokens: it is how the move to Bloom knows what each was worth.
+- **How a cover is shown was rethought too:** see the next section.
+
+### One cover at a time, peeled off (user's decisions 2026-12-27)
+
+- **The plus gives one cover, with no choice.** This replaces the sealed card, Find more covers, the row of posters and the reveal above. The user turned down a dust jacket, a parcel and a bookshop shelf, and chose to peel the old cover off the new one.
+- **One cover is downloaded, not three.** A tap on the plus uses a cover already on the phone, else downloads the next locked edition's. "Find more covers downloads one cover for each of a book's next three locked editions" in `CLAUDE.md` changed with it. Covers downloaded three at a time before stay on the phone and open first, with nothing sent.
+- **The Bloom is spent at the first pull,** not when the cover is off: the corner shows the new cover, so what is seen is paid for and kept.
+- **An opened cover never goes on a 3D book.** 3D is only for copies the reader owns and photographed, which can be lent.
+- **The 3D copy is never merged with the other covers.** It is always a 3D book, by itself, left of the cover the book wears, with the others further left. A copy whose cover was never kept among them shows too.
+- **After a save that earned a cover,** the book's page opens with the plus in view, as before, but no longer turned to a card.
+
+### Making a page is one walk (user's decisions 2026-12-27)
+
+- **Every new page goes through the same steps,** also a photo and a scanned text, which were added straight away before. All three are drafts until the last step.
+- **"Which page is it?" is gone.** Where a page goes is asked last, and can be the front or the back, for a page with no number. "On a page" is that exact page, not the one after it.
+- **The front is kept as page 0 and the back as page 1,000,000.** Everything that sorts by page is then right, and the database, lending and exports need nothing new. No released version has pages of your own.
+- **Stationery fills the screen as a step,** in place of the packages in a list under the page (`PackageShelf.tsx`, removed).
+- **The pencil on the Write and Add steps is gone:** Draw is always a step, and Back goes to it.
+- **Scan the text, from inside the copy, no longer asks text or photo:** Photo of a page is beside it in the menu. **Add to your copy** in the scanner elsewhere still asks, and still needs a number.
+- **A quote or word kept from a draft has no page,** since its place is only a guess, unless the page was scanned with its number.
+
+### Genres in Book details (user's decisions 2026-12-27)
+
+- **Every genre that fits, three at most,** in Stoddle's own names, then up to four subjects on labels. The line of eight subjects as Open Library words them is gone. A book nothing fits shows no genre.
+- **Worked out on the phone** (`domain/bookGenres.ts`), with no new lookup. The same details lookup now keeps 40 subjects, not 8: the first few are often shelf words. A book looked up before has its 8 until **Look up details again**.
+- **A Stoddle pick's genres come from the user's own list,** by its work ID, before its subjects.
+- **Checked against that list:** of its 186 books with subjects, the rules alone find the listed genre for 154, and 12 get none. The others mostly get another true one, such as Biography for a memoir.
+- **A story or poems first published before 1930 is a Classic,** and a classic isn't also Historical: its past was the present when it was written.

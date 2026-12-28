@@ -24,36 +24,25 @@ const PIECES = 36;
 interface Props {
   /** Each new value lets one burst fall; 0 shows nothing. */
   burst: number;
-  /** How many pieces fall; an unlock's tier sets fewer or more. */
-  pieces?: number;
-  /** Only gilt and the accent, for a Rare or Legendary unlock. */
-  gilt?: boolean;
 }
 
-export function Confetti({
-  burst,
-  pieces: count = PIECES,
-  gilt = false,
-}: Props) {
+export function Confetti({ burst }: Props) {
   const reduceMotion = useReducedMotion();
   const colors = useColors();
   const { width, height } = useWindowDimensions();
   const progress = useSharedValue(1);
   const palette = useMemo(
-    () =>
-      gilt
-        ? [colors.gilt, colors.buckram, colors.gilt]
-        : [
-            colors.buckram,
-            colors.gilt,
-            bindings.oxblood.light,
-            bindings.moss.light,
-          ],
-    [colors.buckram, colors.gilt, gilt],
+    () => [
+      colors.buckram,
+      colors.gilt,
+      bindings.oxblood.light,
+      bindings.moss.light,
+    ],
+    [colors.buckram, colors.gilt],
   );
   const pieces = useMemo(
-    () => confettiPieces(burst * 7919, count, palette.length),
-    [burst, count, palette.length],
+    () => confettiPieces(burst * 7919, PIECES, palette.length),
+    [burst, palette.length],
   );
 
   useEffect(() => {

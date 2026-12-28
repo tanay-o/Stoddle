@@ -2,10 +2,8 @@
 /** The Bloom pages' words: the ways to earn, and what a ledger row says. */
 import { RULES } from '../../../domain/bloom';
 import type { BloomRow } from '../../../domain/bloom';
-import { TIER_NAMES } from '../../../domain/unlocks';
 import { useCircles } from '../../../stores/circles';
 import { useLibrary } from '../../../stores/library';
-import { useUnlocks } from '../../../stores/unlocks';
 
 export const BLOOM_FOOTER =
   "Bloom stays on this phone. It can't be bought, sent or traded.";
@@ -107,7 +105,6 @@ const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 export interface Words {
   title(bookId: string | null): string;
   circle(id: string | null): string;
-  unlockTier(key: string): string | null;
 }
 
 /** What a ledger row says, in plain words. */
@@ -118,10 +115,8 @@ export function wording(row: BloomRow, words: Words): string {
       return 'Welcome';
     case 'token':
       return `From a cover token for ${book}`;
-    case 'unlock': {
-      const tier = words.unlockTier(row.key);
-      return `Opened ${tier ? `a ${tier} cover` : 'a cover'} of ${book}`;
-    }
+    case 'unlock':
+      return `Opened a cover of ${book}`;
     case 'reading': {
       const milestone = row.key.split(':').slice(3).join(':');
       if (milestone === 'scan') return `Started ${book}`;
@@ -164,21 +159,13 @@ export function wording(row: BloomRow, words: Words): string {
   }
 }
 
-/** The names a ledger row's words need, from the library, circles and covers. */
+/** The names a ledger row's words need, from the library and circles. */
 export function useBloomWords(): Words {
   const books = useLibrary(state => state.books);
-  const unlocks = useUnlocks(state => state.unlocks);
   const circles = useCircles(state => state.circles);
   return {
     title: id => books.find(b => b.id === id)?.title ?? 'a book',
     circle: id => circles.find(c => c.id === id)?.name || 'a circle',
-    unlockTier: key => {
-      const [, bookId, coverId] = key.split(':');
-      const found = unlocks.find(
-        u => u.bookId === bookId && String(u.coverId) === coverId,
-      );
-      return found?.tier ? TIER_NAMES[found.tier] : null;
-    },
   };
 }
 

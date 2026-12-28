@@ -71,14 +71,14 @@ beforeEach(async () => {
   lookup(async id => `data:${id}`);
 });
 
-test('a tap downloads three locked covers, one at a time, and they are ready to open', async () => {
+test('a tap downloads one locked cover, ready to open', async () => {
   expect(await findMore()).toBe('done');
-  expect(cover.mock.calls.map(c => c[0])).toEqual([1, 2, 3]);
-  expect(useUnlocks.getState().ahead.ready.b1).toEqual([1, 2, 3]);
+  expect(cover.mock.calls.map(c => c[0])).toEqual([1]);
+  expect(useUnlocks.getState().ahead.ready.b1).toEqual([1]);
   expect(useEditionCovers.getState().finding).toEqual({});
-  // Three are there: another tap sends nothing.
+  // It is there: another tap sends nothing.
   expect(await findMore()).toBe('done');
-  expect(cover).toHaveBeenCalledTimes(3);
+  expect(cover).toHaveBeenCalledTimes(1);
 });
 
 test('nothing downloads on its own: a cover sweep with every book dressed fetches no edition', async () => {
@@ -88,20 +88,19 @@ test('nothing downloads on its own: a cover sweep with every book dressed fetche
 });
 
 test('a cover Open Library has no picture for is skipped for the next edition', async () => {
-  lookup(async id => (id === 2 ? null : `data:${id}`));
+  lookup(async id => (id < 3 ? null : `data:${id}`));
   expect(await findMore()).toBe('done');
-  expect(cover.mock.calls.map(c => c[0])).toEqual([1, 2, 3, 4]);
-  expect(useUnlocks.getState().ahead.ready.b1).toEqual([1, 3, 4]);
-  expect(useUnlocks.getState().ahead.missing).toEqual([2]);
+  expect(cover.mock.calls.map(c => c[0])).toEqual([1, 2, 3]);
+  expect(useUnlocks.getState().ahead.ready.b1).toEqual([3]);
+  expect(useUnlocks.getState().ahead.missing).toEqual([1, 2]);
 });
 
-test('the bar moves as each cover comes in', async () => {
+test('the book is marked as looking while its cover comes in', async () => {
   const steps: unknown[] = [];
   const stop = useEditionCovers.subscribe(s => steps.push(s.finding.b1));
   await findMore();
   stop();
-  expect(steps).toContainEqual({ done: 1, total: 3 });
-  expect(steps).toContainEqual({ done: 2, total: 3 });
+  expect(steps).toContainEqual({ done: 0, total: 1 });
 });
 
 test('Internet Never sends nothing, and offline says so', async () => {
@@ -140,8 +139,6 @@ test('a book on its binding wears one of them', async () => {
   await useLibrary.getState().refresh();
   expect(await findMore()).toBe('done');
   expect((await listCovers(db)).b1).toBe('data:1');
-  // The worn one is no longer offered; the next is fetched so three stay ready.
-  expect(useUnlocks.getState().ahead.ready.b1).toEqual([2, 3]);
-  expect(await findMore()).toBe('done');
-  expect(useUnlocks.getState().ahead.ready.b1).toEqual([2, 3, 4]);
+  // The worn one is no longer one to open: the next came with it, so there still is one.
+  expect(useUnlocks.getState().ahead.ready.b1).toEqual([2]);
 });

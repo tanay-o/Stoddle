@@ -7,16 +7,12 @@ import { useIdentity } from '../../stores/identity';
 import { useCircles } from '../../stores/circles';
 import { PageScroll } from '../../ui/PageScroll';
 import { Button } from '../../ui/Button';
-import { TIERS, TIER_NAMES } from '../../domain/unlocks';
-import type { Tier } from '../../domain/unlocks';
-import { useUnlocks } from '../../stores/unlocks';
 import { makeStyles, spacing } from '../../ui/theme';
 import { useDialInset } from '../../ui/dialInset';
 
 const REFRESH_MS = 3000;
 
 export function DebugScreen() {
-  const forcedTier = useUnlocks(state => state.forcedTier);
   const styles = useStyles();
   // The dial floats over the screen: the content ends above it.
   const dialPad = useDialInset();
@@ -91,21 +87,6 @@ export function DebugScreen() {
         </Text>
       )}
 
-      <Text style={styles.heading}>Cover unlocks</Text>
-      <Text style={styles.muted}>
-        Every unlock gives: {forcedTier ? TIER_NAMES[forcedTier] : 'a roll'}
-      </Text>
-      <View style={styles.tiers}>
-        {([null, ...TIERS] as (Tier | null)[]).map(tier => (
-          <Button
-            key={tier ?? 'roll'}
-            title={tier ? TIER_NAMES[tier] : 'Roll'}
-            variant="plain"
-            onPress={() => useUnlocks.getState().forceTier(tier)}
-          />
-        ))}
-      </View>
-
       <Text style={styles.heading}>Last {events.length} events</Text>
       {events.map((event, index) => (
         <View key={`${event.at}-${index}`} style={styles.event}>
@@ -122,7 +103,6 @@ export function DebugScreen() {
 }
 
 const useStyles = makeStyles((colors, _type, fonts) => ({
-  tiers: { flexDirection: 'row', flexWrap: 'wrap' },
   scroll: { flex: 1, backgroundColor: colors.paper },
   container: { padding: spacing.md, gap: spacing.sm },
   heading: {

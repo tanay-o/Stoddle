@@ -32,8 +32,8 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
 - **Notifications:** `notify.ts` (what to post as things arrive, and its words), `reminders.ts` (the
   meetup and reading reminders to schedule), `notificationPrefs.ts`.
 - **Bloom and covers:** `bloom.ts` (every amount and limit),
-  `bloomHistory.ts` (the ledger newest first and day by day), `unlocks.ts` (milestones, tiers,
-  the book view carousel, `pullChoices` for the cover pull), `bookLookup.ts` (parsing Open Library),
+  `bloomHistory.ts` (the ledger newest first and day by day), `unlocks.ts` (milestones,
+  the book view's covers, and which one opens next), `peel.ts` (1.2: a cover rolling off a book under a finger), `bookLookup.ts` (parsing Open Library),
   `lookupErrorText.ts` (the words for a lookup that failed: offline, slow, server, no network),
   `detailsState.ts` (the details gem), `coverColours.ts`.
 - **Look and motion:** `bindings.ts` (never reorder: hashes index it), `look.ts`, `motionValues.ts`,

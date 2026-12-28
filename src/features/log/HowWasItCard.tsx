@@ -52,7 +52,7 @@ export function HowWasItCard() {
   function close() {
     const asked = useHowWasIt.getState().request;
     useHowWasIt.getState().done();
-    if (asked?.unlock) goTo('Log', 'Book', { id: asked.bookId, unlock: true });
+    if (asked?.unlock) goTo('Log', 'Book', { id: asked.bookId });
   }
 
   async function save() {

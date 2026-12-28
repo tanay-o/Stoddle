@@ -226,7 +226,7 @@ test('opening the fan offers each tab as a button, and choosing one goes there',
   await act(() =>
     fireEvent.press(screen.getByRole('button', { name: 'Shelf' })),
   );
-  expect(trigger).toHaveBeenCalledWith('impactLight', expect.anything());
+  expect(trigger).toHaveBeenCalledWith('impactMedium', expect.anything());
   expect(dispatch).toHaveBeenCalledWith(
     expect.objectContaining({
       payload: expect.objectContaining({ name: 'Log' }),
@@ -304,7 +304,7 @@ test('hold, turn to a tab and lift: the fan ticks on each tab and goes to the la
     'impactMedium',
     'selection',
     'selection',
-    'impactLight',
+    'impactMedium',
   ]);
   expect(dispatch).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -610,7 +610,7 @@ describe("a screen's own gems", () => {
       }),
     );
     // Open, Circles, then the choice: no reveal.
-    expect(haptics()).toEqual(['impactMedium', 'selection', 'impactLight']);
+    expect(haptics()).toEqual(['impactMedium', 'selection', 'impactMedium']);
   });
 
   test('a hold that ends before the timer leaves nothing behind', async () => {
@@ -622,7 +622,8 @@ describe("a screen's own gems", () => {
       jest.advanceTimersByTime(SUB_GEM_HOLD_MS + 10);
     });
     expect(screen.queryAllByTestId('outer-gem')).toHaveLength(0);
-    expect(haptics().filter(kind => kind === 'impactMedium')).toHaveLength(1);
+    // The fan opening and the choice: no ring.
+    expect(haptics().filter(kind => kind === 'impactMedium')).toHaveLength(2);
     jest.useRealTimers();
   });
 
@@ -644,7 +645,7 @@ describe("a screen's own gems", () => {
       }),
     );
     // Open, the reveal, then the choice.
-    expect(haptics()).toEqual(['impactMedium', 'impactMedium', 'impactLight']);
+    expect(haptics()).toEqual(['impactMedium', 'impactMedium', 'impactMedium']);
   });
 
   test('a plain tap on a tab gem goes there and reveals nothing', async () => {
@@ -655,7 +656,7 @@ describe("a screen's own gems", () => {
       fireEvent.press(screen.getByRole('button', { name: 'Circles' })),
     );
     expect(dispatch).toHaveBeenCalled();
-    expect(haptics()).toEqual(['impactMedium', 'impactLight']);
+    expect(haptics()).toEqual(['impactMedium', 'impactMedium']);
     expect(screen.queryAllByTestId('outer-gem')).toHaveLength(0);
   });
 

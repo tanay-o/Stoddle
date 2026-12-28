@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Locked edition covers downloaded ahead of an unlock (2026-12-16, user's decisions). Only when the
- * reader taps a book's Find more covers box: that book's next `EDITIONS_AHEAD` locked editions'
- * covers download, one at a time, by Open Library cover id through `src/data/bookLookup.ts`, and
- * stay on the phone. Nothing downloads on its own, for any book. The cover pull then offers only
- * covers that are there, and opening one sends nothing. Never while Internet is Never. A cover
- * Open Library has no picture for is marked and the next edition is tried; a download too slow is
- * left for the next tap.
+ * The next cover to open, downloaded when the reader taps the plus beside a book (1.2; before, a
+ * tap downloaded three). The book's first locked edition with a picture comes by Open Library cover
+ * id through `src/data/bookLookup.ts` and stays on the phone; opening it then sends nothing. Nothing
+ * downloads on its own, for any book, and never while Internet is Never. A cover Open Library has no
+ * picture for is marked and the next edition is tried; a download too slow is left for the next tap.
  */
 import { create } from 'zustand';
 
@@ -36,9 +34,9 @@ export type FindResult =
   | 'failed';
 
 interface EditionCoversState {
-  /** Books whose edition covers download now, and how far along: the box's bar and the gem. */
+  /** Books whose edition covers download now, and how far along, for the gem. */
   finding: Record<string, { done: number; total: number }>;
-  /** The reader tapped Find more covers: this book's covers download. */
+  /** The reader tapped the plus: this book's next cover downloads. */
   findMore(bookId: string): Promise<FindResult>;
   reset(): void;
 }
@@ -55,7 +53,7 @@ const db = () => services().db;
 
 /** Books waiting to download, first first. */
 const waiting: string[] = [];
-/** Who waits on each book's result: a Find more covers tap. */
+/** Who waits on each book's result: a tap on the plus. */
 const waiters = new Map<string, ((result: FindResult) => void)[]>();
 let running: Promise<void> | null = null;
 
@@ -132,15 +130,14 @@ async function fetchBook(bookId: string): Promise<FindResult> {
         continue;
       }
       done++;
+      // A book still on its binding wears it (a binding is the last option), so it is no longer one
+      // to open: the next is fetched.
+      await dressBindings();
       await useUnlocks.getState().refresh();
     }
   } finally {
     setFinding(bookId, null);
   }
-  // A book still on its binding wears one of them (a binding is the last option).
-  // The worn one is then no longer offered.
-  if (done > 0 && (await dressBindings()) > 0)
-    await useUnlocks.getState().refresh();
   if (readyCount(bookId) > 0) return 'done';
   return failures > 0 ? 'failed' : 'none';
 }

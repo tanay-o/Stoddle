@@ -96,6 +96,14 @@ test('a cover: the photo, the corners found, and the straightened cover', async 
   expect(
     screen.getByText('Lay the book flat and fit its front in the frame.'),
   ).toBeTruthy();
+  // Dashes, not dots (user's choice, 2026-12-27).
+  await act(async () => {
+    fireEvent(screen.getByTestId('camera'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 340, height: 520 } },
+    });
+  });
+  const [dash, space] = screen.getByTestId('photo-guide').props.strokeDasharray;
+  expect(Number(dash)).toBeGreaterThan(Number(space));
   // One side only: nothing to choose between.
   expect(screen.queryByRole('tab')).toBeNull();
   await press('Take the photo');

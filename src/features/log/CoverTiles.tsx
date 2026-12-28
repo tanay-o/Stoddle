@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The book view's "This cover" tiles: what the cover in the middle of the carousel is. An edition
- * says when and by whom it was published, its language, pages and ISBN; an unlocked one adds its
- * rarity and when it was unlocked; a locked one says it waits to be unlocked.
+ * The book view's Cover tiles: what the cover in the middle is. An edition says when and by whom it
+ * was published, its language, pages and ISBN, and when it was opened.
  */
 import React from 'react';
 import { Text, View } from 'react-native';
@@ -10,7 +9,6 @@ import { Text, View } from 'react-native';
 import { languageName } from '../../domain/bookLookup';
 import type { EditionCover } from '../../domain/bookLookup';
 import type { CarouselItem } from '../../domain/unlocks';
-import { TIER_NAMES } from '../../domain/unlocks';
 import { localDate } from '../../domain/week';
 import { formatDate } from '../../ui/format';
 import { makeStyles, spacing, tabular } from '../../ui/theme';
@@ -23,7 +21,7 @@ export function CoverTiles({
   readNumber,
   timeZone,
 }: {
-  item: Exclude<CarouselItem, { kind: 'pull' } | { kind: 'find' }>;
+  item: CarouselItem;
   /** The edition this cover belongs to, when it is one of the book's editions. */
   edition: EditionCover | undefined;
   /** When it was unlocked; null for a cover the book came with. */
@@ -36,8 +34,8 @@ export function CoverTiles({
   const kind =
     item.kind === 'binding'
       ? 'Cloth binding'
-      : item.tier
-      ? TIER_NAMES[item.tier]
+      : item.coverId !== null
+      ? 'Another edition'
       : 'Your cover';
   const status = item.current ? 'On your book now' : 'Opened, not in use';
   const published = [edition?.publisher, edition?.year]
@@ -68,10 +66,7 @@ export function CoverTiles({
         <>
           <View style={styles.row}>
             <Tile label="Edition">
-              <Text
-                style={published ? styles.value : styles.quiet}
-                numberOfLines={3}
-              >
+              <Text style={published ? styles.value : styles.quiet}>
                 {published || 'Not known'}
               </Text>
             </Tile>

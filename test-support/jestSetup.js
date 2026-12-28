@@ -30,6 +30,7 @@ jest.mock('@shopify/react-native-skia', () => {
     Canvas: pass('Canvas'),
     Fill: pass('Fill'),
     Image: pass('Image'),
+    ImageShader: pass('ImageShader'),
     Shader: props =>
       React.createElement(View, { testID: 'skia-shader', ...props }),
     Picture: pass('Picture'),
@@ -50,6 +51,8 @@ jest.mock('@shopify/react-native-skia', () => {
     Skia: {
       RuntimeEffect: { Make: source => ({ source }) },
       Color: colour => colour,
+      Data: { fromBase64: text => text },
+      Image: { MakeImageFromEncoded: data => ({ data }) },
       Paint: () => ({
         setAlphaf: () => {},
         setAntiAlias: () => {},

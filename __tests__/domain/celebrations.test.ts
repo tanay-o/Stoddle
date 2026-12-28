@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
   HAPTIC_PATTERNS,
-  UNLOCK_HAPTICS,
-  unlockConfetti,
+  UNLOCK_HAPTIC,
   confettiPieces,
   hasConfetti,
   reachedGoal,
@@ -54,22 +53,6 @@ test('a burst is the same for the same seed, on screen, and in the theme colours
   }
 });
 
-describe('an unlock’s confetti and haptic, by tier', () => {
-  test('Common has none, Uncommon a puff, Rare a gilt burst, Legendary the full fall', () => {
-    expect(unlockConfetti('common')).toBeNull();
-    expect(unlockConfetti('uncommon')).toEqual({ pieces: 12, gilt: false });
-    expect(unlockConfetti('rare')).toEqual({ pieces: 28, gilt: true });
-    expect(unlockConfetti('legendary')).toEqual({ pieces: 64, gilt: true });
-  });
-  test('the rarer the cover, the longer the haptic; Common is a short one', () => {
-    const length = (beats: { time: number; duration?: number }[]) =>
-      Math.max(...beats.map(b => b.time + (b.duration ?? 0)));
-    expect(UNLOCK_HAPTICS.common).toHaveLength(1);
-    expect(length(UNLOCK_HAPTICS.uncommon)).toBeLessThan(
-      length(UNLOCK_HAPTICS.rare),
-    );
-    expect(length(UNLOCK_HAPTICS.rare)).toBeLessThan(
-      length(UNLOCK_HAPTICS.legendary),
-    );
-  });
+test('every cover opens with the same short tap', () => {
+  expect(UNLOCK_HAPTIC).toHaveLength(1);
 });

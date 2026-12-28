@@ -2,7 +2,7 @@
 /** Cover unlocks on the phone: edition lists, unlocked covers, and 1.0.0's unlock tokens. */
 import type { BloomRow } from '../domain/bloom';
 import type { EditionCover } from '../domain/bookLookup';
-import type { MilestoneKey, Tier, TokenGrant } from '../domain/unlocks';
+import type { MilestoneKey, TokenGrant } from '../domain/unlocks';
 import { noteCopyFront } from './bookCopies';
 import type { Db } from './schema';
 
@@ -17,8 +17,8 @@ export interface CoverUnlock {
   bookId: string;
   /** Null for "Your cover": the one the book showed before unlocks. */
   coverId: number | null;
-  /** Null for "Your cover". */
-  tier: Tier | null;
+  /** The rarity it was opened with before 1.2. Shown nowhere; kept for the export. */
+  tier: string | null;
   readNumber: number;
   unlockedAt: number;
   image: string;
@@ -104,7 +104,7 @@ export async function listUnlocks(db: Db): Promise<CoverUnlock[]> {
   return rows.map(row => ({
     bookId: String(row.book_id),
     coverId: row.cover_id === null ? null : Number(row.cover_id),
-    tier: row.tier === null ? null : (String(row.tier) as Tier),
+    tier: row.tier === null ? null : String(row.tier),
     readNumber: Number(row.read_number),
     unlockedAt: Number(row.unlocked_at),
     image: String(row.image),
@@ -139,7 +139,6 @@ export async function spendBloomAndUnlock(
   u: {
     bookId: string;
     coverId: number;
-    tier: Tier;
     readNumber: number;
     image: string;
     cost: BloomRow;
@@ -175,9 +174,9 @@ export async function spendBloomAndUnlock(
       ],
     );
     await db.execute(
-      `INSERT INTO cover_unlocks (book_id, cover_id, tier, read_number, unlocked_at, image)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [u.bookId, u.coverId, u.tier, u.readNumber, u.cost.createdAt, u.image],
+      `INSERT INTO cover_unlocks (book_id, cover_id, read_number, unlocked_at, image)
+       VALUES (?, ?, ?, ?, ?)`,
+      [u.bookId, u.coverId, u.readNumber, u.cost.createdAt, u.image],
     );
     // An unlock asks for a cover: a book on its binding wears this one (2026-12-15). A worn
     // cover stays until the reader picks another.

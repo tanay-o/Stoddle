@@ -22,6 +22,7 @@ import {
 } from '../data/loanFiles';
 import type { LoanFileNote } from '../data/loanFiles';
 import { getLoan, loansWithPeer } from '../data/loans';
+import { placeName } from '../domain/pagePlace';
 import type { OwnPage } from '../domain/bookPages';
 import {
   MOST_FILES,
@@ -50,6 +51,7 @@ import type {
 import { passedOn, stillIn } from '../domain/loans';
 import type { Loan, LoanExtras } from '../domain/loans';
 import type { MeshService } from '../mesh/MeshService';
+import { noteArrival } from './arrivals';
 import { useBookPages } from './bookPages';
 import { useLibrary } from './library';
 import { services } from './services';
@@ -124,7 +126,7 @@ const PLACE: Record<LoanFileKind, number> = {
 };
 
 const pageLabel = ({ page, kind }: Pick<LentPage, 'page' | 'kind'>) =>
-  kind === 'photo' ? `Page ${page}, a photo` : `Page ${page}`;
+  kind === 'photo' ? `${placeName(page)}, a photo` : placeName(page);
 
 const JPEG = /^data:image\/(jpeg|png);base64,/;
 const EARLIER = 'What earlier readers left';
@@ -462,6 +464,7 @@ export async function receiveFile(
     done: !asks,
   });
   await loadAll();
+  if (kind === 'page' || asks) noteArrival();
   if (kind === 'front' && body) await wearLentCover(loan.bookId, body);
   return loan;
 }

@@ -70,8 +70,5 @@ test('the unlock opens after the card, not before', async () => {
   await ask(true);
   expect(mockGoTo).not.toHaveBeenCalled();
   await act(() => fireEvent.press(screen.getByText('Skip')));
-  expect(mockGoTo).toHaveBeenCalledWith('Log', 'Book', {
-    id: 'b1',
-    unlock: true,
-  });
+  expect(mockGoTo).toHaveBeenCalledWith('Log', 'Book', { id: 'b1' });
 });

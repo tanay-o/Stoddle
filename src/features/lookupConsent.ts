@@ -86,14 +86,14 @@ export const PASTED_CONSENT: ConsentPrompt = {
     'To find each book and its cover, Stoddle sends Open Library its title when you go to the next line, its author if you give one, or its ISBN. Nothing else is sent.',
 };
 
-/** Find more covers while Internet is Never (2026-12-16): nothing is sent. */
+/** Opening a cover while Internet is Never, with none on the phone: nothing is sent. */
 export const LOOKUPS_OFF_FIND =
   "Internet lookups are off in Settings, so Stoddle can't look for more covers.";
 
 /** Why an unlock didn't happen; no Bloom is spent either way. */
 export const UNLOCK_FAILED: Record<'short' | 'missing' | 'taken', string> = {
   short: 'You need a little more Bloom to open this cover.',
-  missing: "This cover isn't on your phone yet. Choose another.",
+  missing: "This cover isn't on your phone yet.",
   taken: "You've already opened this cover.",
 };
 

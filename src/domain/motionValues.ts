@@ -47,11 +47,16 @@ export const BOOK_CLOSES = {
   moveAfter: 350,
 } as const;
 export const PAGE_TURN_MS = 620;
+/** The old cover coming off by itself, at a tap, and leaving the screen once it is let go (1.2). */
+export const PEEL_MS = { whole: 1300, rest: 550 } as const;
 /** A package of things to stick opens, or closes (1.2). */
 export const PACKAGE_MS = 900;
 /** A new note, tab or strip flying in to its page, and a note growing to be written on (1.2). */
 export const PIECE_FLIES_MS = 700;
 export const NOTE_GROWS_MS = 420;
+/** The page being made going to the corner while things are picked, and into its book (1.2). */
+export const PAGE_TUCKS_MS = 650;
+export const PAGE_LANDS_MS = 800;
 
 /** Exits are about 20% shorter than the matching entrance. */
 export function exitMs(entranceMs: number): number {

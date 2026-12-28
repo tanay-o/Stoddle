@@ -27,7 +27,7 @@ import { PICK_KINDS, pickKey } from './bookPicks';
 import type { BookPick } from './bookPicks';
 import { readDrawing } from './drawing';
 import type { BookDetails, EditionCover } from './bookLookup';
-import { parseOlWork } from './bookLookup';
+import { MAX_SUBJECTS, parseOlWork } from './bookLookup';
 import { cleanGoals } from './goals';
 import type { Goals } from './goals';
 import { importKeyOf, isbnOfImport } from './importCsv';
@@ -44,7 +44,6 @@ import type { BookQuote } from './quotes';
 import { isFeeling } from './sessionNotes';
 import type { SessionNotes } from './sessionNotes';
 import type { Session } from './types';
-import type { Tier } from './unlocks';
 import { localDate } from './week';
 import type { BookWord } from './words';
 
@@ -70,7 +69,8 @@ export interface ListPlace {
 export interface ExportedUnlock {
   bookId: string;
   coverId: number | null;
-  tier: Tier | null;
+  /** The rarity from before 1.2, so an old cover comes back as it was. */
+  tier: string | null;
   readNumber: number;
   unlockedAt: number;
   image: string;
@@ -692,7 +692,7 @@ function readDetails(v: unknown): BookDetails {
     published: strOrNull(o.published),
     subjects: arr(o.subjects ?? [])
       .map(s => str(s))
-      .slice(0, 8),
+      .slice(0, MAX_SUBJECTS),
     description: strOrNull(o.description, MAX_LONG),
     fetchedAt: num(o.fetchedAt),
   };
@@ -712,14 +712,15 @@ function readEdition(v: unknown): EditionCover {
   return edition;
 }
 
-const TIERS: Tier[] = ['common', 'uncommon', 'rare', 'legendary'];
+/** The rarities covers were opened with before 1.2. */
+const OLD_TIERS = ['common', 'uncommon', 'rare', 'legendary'];
 
 function readUnlock(v: unknown): ExportedUnlock {
   const o = obj(v);
   return {
     bookId: str(o.bookId),
     coverId: numOrNull(o.coverId),
-    tier: TIERS.find(t => t === o.tier) ?? null,
+    tier: OLD_TIERS.find(t => t === o.tier) ?? null,
     readNumber: num(o.readNumber),
     unlockedAt: num(o.unlockedAt),
     image: image(o.image),

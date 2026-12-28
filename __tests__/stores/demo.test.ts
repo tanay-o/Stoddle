@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { BACK_PAGE } from '../../src/domain/pagePlace';
 import { NO_GOALS } from '../../src/domain/goals';
 import { listBloom } from '../../src/data/bloom';
 import { getCopy, listCopies } from '../../src/data/bookCopies';
@@ -161,11 +162,13 @@ test('the first book has reading, a page moved back, quotes, words and a story t
     ...DEMO_COPY,
   });
   expect((await pagesOfBook(db, id)).map(p => [p.page, p.kind])).toEqual([
+    [0, 'written'],
     [5, 'printed'],
     [8, 'photo'],
     [58, 'written'],
     [171, 'written'],
     [280, 'written'],
+    [BACK_PAGE, 'written'],
   ]);
   // A page and a quote still being written.
   expect((await pagesOfBook(db, id)).filter(p => p.draft)).toHaveLength(1);
@@ -184,7 +187,9 @@ test('without its pictures the rest of the demo is still added', async () => {
   expect(library().books).toHaveLength(6);
   expect((await getCopy(db, pride().id))?.spine).toBeNull();
   expect((await pagesOfBook(db, pride().id)).map(p => p.kind)).toEqual([
+    'written',
     'printed',
+    'written',
     'written',
     'written',
     'written',

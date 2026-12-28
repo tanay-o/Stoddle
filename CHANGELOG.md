@@ -8,9 +8,10 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **The friends bar shows what each friend waits for** (user's request): the ring round a face on Messages has a colour for a book, a message and a request. Tap it to answer everything from that person on one page, with the buttons or a swipe: right accepts, left declines. A green dot means nearby. Someone who isn't a friend yet joins the bar while they wait for an answer.
 - **Adding a book asks which way** (user's request): the plus offers **Type it in**, which opens Search, or **Scan it**. A scanned book gets its own page: photograph its front, spine and back, or skip that, then pick its shelf. **Scan another** goes straight on to the next book, with the same shelf ticked.
 - **Pick a shelf in one tap** (user's request): the menu with each shelf's symbol now opens from Search and after a scan too, and a tap on a shelf adds the book.
-- **Making a page, step by step** (user's request): write, draw, then add things, with a round tick after each. You can go back to drawing at any time, and what is stuck on stays put meanwhile. Last you see the whole page and put it in the book.
+- **Making a page, step by step** (user's request): write, draw, add stickers, see the whole page, then say where it goes. Every page is made this way, a photo or a scanned one too, and any step can be skipped or gone back to.
+- **A page goes where you say** (user's request): at the front, on a page or at the back. Scroll to the page's number or tap it to type. A dedication at the front needs no number.
 - **Write on sticky notes** (user's request): tap a note, then **Write**. It fills the screen to be typed and drawn on, and its words shrink to fit.
-- **Things fly onto the page** (user's request): notes, tabs and strips are picked from their packages under the page, fly in and settle where you can drag them.
+- **Things fly onto the page** (user's request): while you pick notes, tabs and strips from their packages, your page waits in the corner. It comes back up as the one you picked flies on, and you drag it where you like.
 - **A mark on books with a photo missing** (user's request): a book you own shows a small camera until its front, spine and back are all photographed. Tap it to see what is missing and add it.
 - **Swipe from the edge of the screen** (user's request): on iPhone, swipe in from the right edge for the next tab and from the left edge for the one before, in your dial's order. The dial's button changes colour as you go. On a page you opened, a swipe in from the left edge goes back, and Log reading keeps your session. On Android, changing tabs this way comes later.
 - **Paste a list finds books as you type** (user's request): type a title, go to the next line, and tick or cross what was found. A cross shows the next match, and typing the author is the last resort. Pasting a whole list still works, and the line you type on stays over the keyboard.
@@ -33,7 +34,13 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Your own pages** (user's request): add pages to a book you own. Scan one and tap **Add to your copy**, as text or as a photo, or tap + inside the open book for a blank one. Type on it, highlight in four colours, and stick on notes, page tabs and strips. Everything is saved, and shows in the 3D book among what your friends left. A photo of a page is kept only when you choose it, and leaves your phone only if you tick it when lending the book or giving it back.
 - **Join two copies of a book** (user's request): when a book in a pasted list is on your shelf already, tap it and choose **Join with my copy**. It stays one book, with both ISBNs. Edit book lists the ISBN of each copy joined, also after merging a book that is on your shelf twice.
 
+- **Feel what happens** (user's request): setup ticks from step to step, a 3D book knocks as it lands, and so does a book you move to another shelf. A light double tap says a friend's book, page or message has arrived. Choices are felt more firmly. The Haptics switch turns it all off.
+
 ### Changed
+- **A book's page is calmer** (user's request): the book in the middle, its other covers stacked beside it, and a plus for a new one. Tap the stack to open it out and choose. A copy you own stands beside them in 3D, always by itself.
+- **Peel off the old cover** (user's request): the plus finds one new cover for 20 Bloom. Pull the old cover off by its corner to see it, then use it or keep the old one. If it doesn't load, no Bloom is spent.
+- **Covers have no rarity** (user's request): Common, Uncommon, Rare and Legendary are gone. Every cover opens the same way, for the same 20 Bloom, and the ones you opened stay.
+- **Book details say what kind of book it is** (user's request): its genres, up to three, then a few subjects in plain words. For a book looked up before, tap Look up details again to get them all.
 - **The small buttons round the dial stay** (user's request). They no longer fade after five seconds; scrolling down still tucks them away, and scrolling up brings them back.
 - **The dial starts with Shelf, then Messages, Circles, Events and Me** (user's request). If you have moved your gems on Me → Dial, your own order stays.
 - **Every menu in one style** (user's request): each pop-up menu is now a list with icons, with the book's cover or the person's picture beside its title. What is chosen now has a tick, and long lists scroll.
@@ -62,7 +69,12 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Stoddle picks** sit below Reading next, and open with a tap on the book.
 - **Joining two copies of a book** keeps the cover found by its ISBN, and the other one to switch to. A cover you photographed stays on.
 - **Your copy's Edit** has its condition too.
-- **The camera's guide** for a cover, spine or back is a dotted rectangle.
+- **The camera's guide** for a cover, spine or back is a dashed rectangle.
+- **Shelf's arrow stays where you tapped it** (user's request): it turns to point up, and closes the details from there. There is still one after the details too.
+- **The bar under the middle book** sits a little lower on the smaller shelves, clear of the tabs and notes at a book's foot.
+- **Long publisher names** are shown in full.
+- **Getting your shelf ready**: the books stay flat and come in faster.
+- **Setup's page of Stoddle picks** says what they are: chosen for you, from the genres you like.
 - **Less trying in vain**: a lent page the other phone never confirms is sent five times, then again when you next meet. Sync that keeps stopping waits longer before each new start.
 - **Your copy**: some books you own had a cover but no copy of their own, so they stayed flat. They now get it.
 - **Android is much smoother.** Shelf redrew every book's shadow for each frame, at about 20 frames a second. Now each is drawn once, and the 3D book does less work as it opens.

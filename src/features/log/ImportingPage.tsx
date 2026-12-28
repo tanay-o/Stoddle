@@ -2,10 +2,11 @@
 /**
  * Importing (1.1, user's design 2026-12-20): a page over the whole app while the covers Shelf shows
  * come in. The app's mist with its two waves fills it; once a few covers are in, the reader's own
- * books drift over it in two rows, the top one left to right and the bottom one right to left. Under
- * them are the time left and a thin bar. When Shelf's covers have all been tried, **Open Stoddle**
- * opens Shelf while the rest go on (`stores/importing.ts`). Until then there is no way past it,
- * unless nothing comes for a while or the phone is offline: no one is kept waiting for a network.
+ * books drift over it in two rows, the top one left to right and the bottom one right to left.
+ * A touch on them does nothing. Under them are the time left and a thin bar. When
+ * Shelf's covers have all been tried, **Open Stoddle** opens Shelf while the rest go on
+ * (`stores/importing.ts`). Until then there is no way past it, unless nothing comes for a while or
+ * the phone is offline: no one is kept waiting for a network.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -143,7 +144,7 @@ function Page({ now, onOpen }: { now: Importing; onOpen?: () => void }) {
       <View
         style={[styles.rows, { marginTop: insets.top + spacing.md }]}
         onLayout={event => setRoom(event.nativeEvent.layout.height)}
-        pointerEvents="none"
+        pointerEvents="box-none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
@@ -218,7 +219,7 @@ function Rows({
     ),
   };
   return (
-    <View style={styles.pair}>
+    <View style={styles.pair} pointerEvents="box-none">
       <CoverRow {...row} ids={top} direction="right" />
       <CoverRow {...row} ids={bottom} direction="left" />
     </View>

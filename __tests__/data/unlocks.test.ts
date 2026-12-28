@@ -179,7 +179,6 @@ test('the cover a book wears is kept as Your cover before another goes on, once'
   await spendBloomAndUnlock(db, {
     bookId: 'b',
     coverId: 3,
-    tier: 'common',
     readNumber: 1,
     image: 'data:3',
     cost: unlockRow('b', 3, 7, 'UTC'),
@@ -192,7 +191,6 @@ describe('spendBloomAndUnlock', () => {
   const pay = (coverId: number, now = 30) => ({
     bookId: 'b',
     coverId,
-    tier: 'rare' as const,
     readNumber: 1,
     image: `data:image/jpeg;base64,C${coverId}`,
     cost: unlockRow('b', coverId, now, 'UTC'),

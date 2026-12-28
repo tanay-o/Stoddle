@@ -34,7 +34,7 @@ export function PicksScreen({ navigation }: Props) {
   return (
     <SetupPage
       page="picks"
-      title="Some famous books to start?"
+      title="Your Stoddle picks"
       onBack={() => navigation.goBack()}
       next="Add them"
       onNext={() => goOn(place)}

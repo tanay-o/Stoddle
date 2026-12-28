@@ -156,23 +156,23 @@ describe('unlock', () => {
       gems: [],
     });
 
-  test('pays 20 Bloom, rolls the tier and keeps the cover, together', async () => {
+  test('pays 20 Bloom and keeps the cover, together, with no rarity', async () => {
     await lookup();
     await start();
-    const result = await useUnlocks.getState().unlock('b', 11, () => 0.99);
+    const result = await useUnlocks.getState().unlock('b', 11);
     expect(result).toEqual({
       ok: true,
-      tier: 'legendary',
       image: 'data:image/jpeg;base64,C11',
     });
     expect(bloom()).toBe(30);
     expect(useUnlocks.getState().unlocks.map(u => u.coverId)).toEqual([11]);
+    expect((await listUnlocks(db))[0]!.tier).toBeNull();
   });
 
   test('a cover not on the phone spends nothing and unlocks nothing', async () => {
     await lookup();
     await start();
-    expect(await useUnlocks.getState().unlock('b', 99, () => 0.5)).toEqual({
+    expect(await useUnlocks.getState().unlock('b', 99)).toEqual({
       ok: false,
       reason: 'missing',
     });
@@ -185,7 +185,7 @@ describe('unlock', () => {
     const cover = jest.fn(async () => 'data:x');
     await lookup({ online, cover } as Partial<BookLookup>);
     await start();
-    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual(
+    expect(await useUnlocks.getState().unlock('b', 11)).toEqual(
       expect.objectContaining({
         ok: true,
         image: 'data:image/jpeg;base64,C11',
@@ -199,7 +199,7 @@ describe('unlock', () => {
     const cover = jest.fn(async () => 'data:x');
     await lookup({ cover } as Partial<BookLookup>);
     // No welcome yet: 0 Bloom.
-    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
+    expect(await useUnlocks.getState().unlock('b', 11)).toEqual({
       ok: false,
       reason: 'short',
     });
@@ -207,14 +207,14 @@ describe('unlock', () => {
     await start();
     for (const coverId of [11, 12])
       expect(
-        await useUnlocks.getState().unlock('b', coverId, () => 0.5),
+        await useUnlocks.getState().unlock('b', coverId),
       ).toEqual(expect.objectContaining({ ok: true }));
     // 10 left: short for another unlock.
-    expect(await useUnlocks.getState().unlock('b', 13, () => 0.5)).toEqual({
+    expect(await useUnlocks.getState().unlock('b', 13)).toEqual({
       ok: false,
       reason: 'short',
     });
-    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
+    expect(await useUnlocks.getState().unlock('b', 11)).toEqual({
       ok: false,
       reason: 'short',
     });
@@ -225,32 +225,18 @@ describe('unlock', () => {
   test('the cover keeps the read number the caller passes', async () => {
     await lookup();
     await start();
-    await useUnlocks.getState().unlock('b', 11, () => 0.5, 2);
+    await useUnlocks.getState().unlock('b', 11, 2);
     expect((await listUnlocks(db)).map(u => u.readNumber)).toEqual([2]);
   });
 
   test('a cover already unlocked is taken, and costs nothing', async () => {
     await lookup();
     await start();
-    await useUnlocks.getState().unlock('b', 11, () => 0.5);
-    expect(await useUnlocks.getState().unlock('b', 11, () => 0.5)).toEqual({
+    await useUnlocks.getState().unlock('b', 11);
+    expect(await useUnlocks.getState().unlock('b', 11)).toEqual({
       ok: false,
       reason: 'taken',
     });
     expect(bloom()).toBe(30);
   });
-});
-
-test('a tier forced on the Debug screen comes up whatever the roll, for the phone check', async () => {
-  await putEditionImage(db, 5, 'data:image/jpeg;base64,X');
-  await useUnlocks
-    .getState()
-    .earn(
-      { bookId: 'b', readNumber: 1, milestone: 'scan', betterOdds: false },
-      NOW,
-    );
-  useUnlocks.getState().forceTier('legendary');
-  const result = await useUnlocks.getState().unlock('b', 5, () => 0);
-  expect(result).toEqual(expect.objectContaining({ tier: 'legendary' }));
-  useUnlocks.getState().forceTier(null);
 });

@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { placeName } from '../../domain/pagePlace';
 import { bindingForTitle } from '../../domain/bindings';
 import { LEAF } from '../../domain/book3d';
 import { ownPage } from '../../domain/copyPages';
@@ -42,7 +43,9 @@ const ACROSS = 3;
 
 /** "Page 212", or "Page 212, a photo". */
 const pageName = ({ page }: WaitingPage) =>
-  page.kind === 'photo' ? `Page ${page.page}, a photo` : `Page ${page.page}`;
+  page.kind === 'photo'
+    ? `${placeName(page.page)}, a photo`
+    : placeName(page.page);
 
 /** Mounted once, over the tabs: a book can come back from its view, Shelf, Messages or a chat. */
 export function WhatCameBack() {
@@ -196,7 +199,7 @@ function CameBack({ loan, onDone }: { loan: Loan; onDone: () => void }) {
                   <View style={styles.tick}>
                     <Tick on={on} />
                   </View>
-                  <Text style={styles.name}>{`Page ${each.page.page}`}</Text>
+                  <Text style={styles.name}>{placeName(each.page.page)}</Text>
                 </Pressable>
               );
             })}

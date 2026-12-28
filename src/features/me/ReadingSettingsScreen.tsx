@@ -59,7 +59,7 @@ export function ReadingSettingsScreen({
         />
       </Group>
       {picks.left > 0 && (
-        <Group footer="The books Stoddle put on your shelf to start with. Any you've read, rated or changed stay.">
+        <Group footer="Stoddle chose these for you. Any you've read, rated or changed stay.">
           <Row
             title="Remove Stoddle picks"
             tone="danger"

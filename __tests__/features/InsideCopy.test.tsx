@@ -29,12 +29,12 @@ jest.mock('../../src/ui/bookPages', () => ({
   pastOf: () => 0,
 }));
 jest.mock('../../src/features/log/OwnPageEditor', () => ({
-  OwnPageEditor: ({ page, onDone }: any) => {
+  OwnPageEditor: ({ page, startAt, onDone }: any) => {
     const { Text } = require('react-native');
     return require('react').createElement(
       Text,
       { onPress: onDone },
-      `Editing ${page.id}`,
+      `Editing ${page.id}${startAt ? ` at ${startAt}` : ''}`,
     );
   },
 }));
@@ -200,6 +200,10 @@ test('a scanned page opens the book at it, and the book stays at its page when o
   // It isn't known yet as the one just added: the book stays where it was.
   expect(screen.getByText('Page 1')).toBeTruthy();
   await act(async () => usePageScan.getState().open!.toCopy!(mine));
+  // It is then made as any other page is.
+  await act(async () => {
+    fireEvent.press(screen.getByText('Editing mine'));
+  });
   expect(screen.getByText('Your page')).toBeTruthy();
   expect(screen.getByText('Page 8')).toBeTruthy();
   await put(own('early', 2), mine);
@@ -234,22 +238,15 @@ test('the page is painted again only once editing is done', async () => {
   ]);
 });
 
-test('a draft says so, and its tick puts it in the book', async () => {
-  const draft = { ...own('mine', 1, 'Half'), draft: true as const };
-  const finish = jest.fn(async () =>
-    useBookPages.setState({ pages: { b1: [own('mine', 1, 'Half')] } }),
-  );
-  useBookPages.setState({ finish });
+test('a draft says so, without a number, and is asked where it goes before it is put in', async () => {
   await open();
-  await put(draft);
+  await put({ ...own('mine', 1, 'Half'), draft: true as const });
   await press('Next page');
-  expect(screen.getByText('Page 1. Only on this phone')).toBeTruthy();
+  expect(screen.getByText('Only on this phone')).toBeTruthy();
   expect(screen.getByLabelText(/^Draft\. Your page/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Edit page' })).toBeTruthy();
   await press('Put in the book');
-  expect(finish).toHaveBeenCalledWith(draft);
-  expect(screen.getByText('Page 1')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Put in the book' })).toBeNull();
+  expect(screen.getByText('Editing mine at place')).toBeTruthy();
 });
 
 test('Delete takes the page out, and Undo opens the book at it again', async () => {
@@ -271,65 +268,39 @@ test('Delete takes the page out, and Undo opens the book at it again', async () 
   expect(screen.getByText('Your page')).toBeTruthy();
 });
 
-test('a blank page needs a number that is in the book', async () => {
-  const added = jest.fn(async (_: string, page: { page: number }) => {
-    const made = own('blank', page.page);
-    useBookPages.setState({ pages: { b1: [made] } });
-    return made;
-  });
-  useBookPages.setState({ add: added as any });
-  await open();
-  await press('Add a page');
-  await act(async () => {
-    fireEvent.press(screen.getByText('Blank page'));
-  });
-  await act(async () => {
-    jest.advanceTimersByTime(2000);
-  });
-  await fireEvent.changeText(screen.getByLabelText('Page'), '301');
-  await press('Add');
-  expect(added).not.toHaveBeenCalled();
-  expect(screen.getByText('The page needs to be from 1 to 300.')).toBeTruthy();
-  await fireEvent.changeText(screen.getByLabelText('Page'), '120');
-  await press('Add');
-  expect(added).toHaveBeenCalledWith('b1', {
-    page: 120,
-    kind: 'written',
-    draft: true,
-  });
-  expect(screen.getByText('Editing blank')).toBeTruthy();
-});
-
-test('a photo of a page is taken first, then given its page', async () => {
-  jest.mocked(photographPage).mockResolvedValueOnce('data:page');
-  const add = jest.fn(async (_book: string, page: any) => {
-    const made = { ...own('photo', page.page), ...page };
-    useBookPages.setState({ pages: { b1: [made] } });
-    return made;
-  });
-  const before = useBookPages.getState().add;
-  useBookPages.setState({ add });
-  await open();
-  await press('Add a page');
-  await press('Photo of a page');
-  await act(async () => {
-    jest.advanceTimersByTime(2000);
-  });
-  await act(async () => {
-    fireEvent.changeText(screen.getByLabelText('Page'), '7');
-  });
-  await press('Add');
-  await act(async () => {});
-  expect(add).toHaveBeenCalledWith('b1', {
-    page: 7,
-    kind: 'photo',
-    photo: 'data:page',
-  });
-  expect(screen.getByText('Your photo of a page')).toBeTruthy();
-  // It already has what it was taken for, so it isn't opened to be edited.
-  expect(screen.queryByText('Editing photo')).toBeNull();
-  useBookPages.setState({ add: before });
-});
+test.each([
+  ['Blank page', { kind: 'written' }],
+  ['Photo of a page', { kind: 'photo', photo: 'data:page' }],
+])(
+  '%s opens to be made at once, with no number asked',
+  async (name, content) => {
+    jest.mocked(photographPage).mockResolvedValueOnce('data:page');
+    const add = jest.fn(async (_book: string, page: any) => {
+      const made = { ...own('new', page.page), ...page };
+      useBookPages.setState({ pages: { b1: [made] } });
+      return made;
+    });
+    const before = useBookPages.getState().add;
+    useBookPages.setState({ add });
+    await open();
+    await press('Add a page');
+    await act(async () => {
+      fireEvent.press(screen.getByText(name));
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    await act(async () => {});
+    // It waits on the page being read until the reader says.
+    expect(add).toHaveBeenCalledWith('b1', {
+      ...content,
+      page: 5,
+      draft: true,
+    });
+    expect(screen.getByText('Editing new')).toBeTruthy();
+    useBookPages.setState({ add: before });
+  },
+);
 
 test('a page a friend left can be taken out and put back, never edited', async () => {
   const remove = jest.fn(async () => {});

@@ -4,7 +4,7 @@ Open-source React Native app for iOS and Android where reading circles track a b
 
 ## Status
 
-- `main` is 1.1.0 (build 38), which testers have, plus the 1.2 work under `[Unreleased]` in `CHANGELOG.md`, not yet checked on phones. Builds go to testers through TestFlight, and the approved build is promoted to the App Store; Google Play follows later. The betas are the phone test.
+- `main` is 1.1.0 (build 38), which testers have, plus the 1.2 work under `[Unreleased]` in `CHANGELOG.md`, being checked on phones as 1.2.0. Builds go to testers through TestFlight, and the approved build is promoted to the App Store; Google Play follows later. The betas are the phone test.
 - `CHANGELOG.md` has what each version holds, `docs/IDEAS.md` what is parked, and `docs/DEVIATIONS.md` every change to the spec and why.
 - Each folder under `src/` has a README for whoever works there.
 - Rooms are called circles in the app and the code.
@@ -90,7 +90,7 @@ When it is called:
 - Paste a list: each title is looked up when the reader goes to the next line (a pasted list, each line at once), by its ISBN, or its title and the author if given, and the shown matches' covers are downloaded. Ask each time asks once for the whole list, before the first. Nothing is sent while a line is being typed.
 - In setup, no cover is looked up before the Internet page is answered. A pasted list or a scanned barcode there asks for itself, as elsewhere.
 - After an import or a restore, covers start by themselves, Shelf's first; titles and page counts ask first under Ask each time, then go on at the next launch without asking again.
-- Find more covers downloads one cover for each of a book's next three locked editions, only when the reader taps its card. Opening one sends nothing, and nothing downloads on its own.
+- Opening a cover downloads one cover, of the book's next locked edition, only when the reader taps the plus beside the book and none is on the phone already. An edition Open Library has no cover for is passed over for the next. Nothing downloads on its own.
 - A cover a circle member shared by its id is downloaded by that id.
 - A lent cover that didn't arrive over the mesh is downloaded by its id only under Always allow.
 - Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks (Shelf, Settings or setup's last step), each is downloaded once and kept, and a pick isn't shown before that. With Never, none are added. Under Always allow, a missing one is tried again when Shelf opens.

@@ -93,7 +93,7 @@ Pushed stack pages already have the Back arrow (`HEADER_BUTTONS` in `src/ui/navi
 | --- | --- | --- | --- |
 | Pages pushed in the five tabs' stacks | stack header | yes | yes |
 | Book view (`BookScreen.tsx`), Edit book, Bloom and its lists over a book | `BackBar` or `BackButton` | no | yes |
-| Cover pull (`CoverPullScreen.tsx`) | `BackBar`, not during or after the reveal | no (`gestureEnabled: false`) | yes |
+| Opening a cover (`CoverPullScreen.tsx`) | `BackBar` | from the left edge | yes |
 | Log reading (`LogPage.tsx`) | `BackButton`, keeps the session; Discard at the right | no | yes (`BackHandler`) |
 | Scan a page (`ScanPage.tsx`) | `BackButton` | no | yes (`BackHandler`) |
 | Full-size cover (`CoverDisplay.tsx`) | none, by the user's decision (2026-12-23) | no | yes (`BackHandler`) |
@@ -109,7 +109,7 @@ Built on `feat/back-everywhere` (2026-12-23); the phone checks are pending.
 - **Tests:** each page in the table renders the arrow, and it goes back.
 
 ### 2. Edge swipes (F19)
-**Where it stands (2026-12-26):** built on `feat/edge-swipes`, on top of `fix/phone-notes-1.2`, no PR. It has run only in tests, never on a phone. Changing tabs is off on Android until the trial below. The full-size cover closes with the swipe too (user's decision). Whether it goes into 1.2 is the user's choice.
+**Where it stands (2026-12-26):** built on `feat/edge-swipes`, merged in #79. Tried on an iPhone, never on Android. Changing tabs is off on Android until the trial below. The full-size cover closes with the swipe too (user's decision). Whether it goes into 1.2 is the user's choice.
 
 **The approved design**
 - **Edges:** 24 points wide on each side. Between them every swipe is the page's own.
@@ -261,7 +261,7 @@ Noted on 2026-12-24, for the next session. Nothing here is designed or built: ea
 **Your own pages in your copy** (joins step 7a; built on `feat/book-pages`, 2026-12-25, except drawing, tabs on the closed book and picking saved quotes)
 - [x] If you own the book, you can add your own pages to it, among the ones earlier readers left.
 - [x] An actual page of the book can be added when you have the copy with you.
-- [ ] You can scribble on the notes. (Pages can be drawn on; the notes stuck on them can't yet.)
+- [x] You can scribble on the notes. Built on `feat/page-steps` (Write on a note).
 - [ ] Bookmarks and similar things that stick out of the pages and can be placed anywhere.
 - Proposed, not agreed: the empty page at the end opens Add Page.
 - Answered on 2026-12-25: only the quotes and words the reader picks go inside, and tabs show on the closed book (next entry).
@@ -335,16 +335,16 @@ Shelf
 Setup
 - [x] **Your own emoji:** the setup page has no way to add one. A tap on the text should let you change it. Rethink how this is built. **Built** on `feat/setup-picture`, with own letters and a colour dragged round the picture; pictures approved 2026-12-26, phone check pending.
 - [x] **Check every setup page against its approved picture.** The Internet page (the 7th picture) looks nothing like it: the picture has rounded corners and a separate button for each option. In the app (screenshot, 2026-12-26) the three options are rows of one list with lines between them (`Group` in `InternetScreen.tsx`); the picture draws them with `opts` in its sources. The user expects other pages to differ too, so compare them all, side by side, and list every difference. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
-- [ ] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
-  - Open: is that a book seen straight on, with only its page tabs showing at the top?
+- [x] **The books appearing** don't look nice. They should flow in faster and stay straight: "make use of the 3D thing" did not mean turning the book. The user: "Just the tab should be visible atop view."
+  - Answered on 2026-12-27: it is Getting your shelf ready, and the books stay flat. See the notes of 27 December, below.
 - [ ] **The walkthrough at the start** is to be rethought. Gems not explored yet show a star or something like it, and exploring them earns Bloom. It also prompts the reader to use swipes to get around.
   - Open: how much Bloom, and once for each gem?
 
 Covers and the book view
-- [ ] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
-- [ ] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
-- [ ] **No rarity on covers:** Common and the rest go, as they sound vain.
-  - Open: the tiers also set what a cover costs in Bloom, its stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it?
+- [x] **Find more covers:** the gradient doesn't look right. (The note said "find more color".)
+- [x] **Opening a cover** is to be rethought as a whole, along with what lies to the left and right of the main cover.
+- [x] **No rarity on covers:** Common and the rest go, as they sound vain.
+  - Open: the tiers also set a cover's odds, stamp, foil and haptics (`src/domain/unlocks.ts`, `src/ui/tiers.ts`). Do only the names go, or all of it? Answered on 2026-12-27: all of it.
 - [x] **Tapping the cover sometimes opens the full-size cover.** It shouldn't. A 3D book always opens only its 3D view. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
   - Open: what does a tap do on a book that isn't 3D?
 - [ ] **Holding a 3D book opens its settings:** "basically the edit book thing".
@@ -383,7 +383,7 @@ Adding a page to a book
 
 Goals for the year (2027)
 - [x] **Once the goals are filled in, the year doesn't show again** on the dial's button. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
-- [ ] **Going back to a question:** a tap on a gem already answered goes back to it, and so does a swipe from the edge. The tap is **built** on `fix/phone-notes-1.2`; the swipe waits for the edge swipes (step 2).
+- [x] **Going back to a question:** a tap on a gem already answered goes back to it, and so does a swipe from the edge. **Built** on `fix/phone-notes-1.2` and `feat/edge-swipes`, phone check pending.
 - [x] **Bug: numbers are cut off on the right** on the last page of the goals, "That is 2027, then." (screenshot, 2026-12-26). The 3 of 13, the 6 and the 0 of 30 lose their right side in a straight line; the 4 is whole. **Fixed** on `fix/phone-notes-1.2`, phone check pending.
   - Likely cause, not tested: Shrikhand leans to the right, past the width the text is given, and the number is set hard against that edge (`goalResult` in `GoalsFlow.tsx`). Give it room on the right, and check every other place with these figures: the number being dragged, the year on the dial and on Me's card.
 
@@ -418,6 +418,118 @@ Messages
 **Books at their real size on Shelf**
 - [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
 - Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?
+
+**From the phone test of main with all of 1.2 so far** (user, 2026-12-27; an iPhone build of d2f2246)
+
+Notes and a plan only: nothing here is designed or built. **All of it goes into 1.2 (user's decision), so 1.2 goes to testers once it is done, not by 28 December.** The user answered the questions below the same day; what is marked Proposed is not agreed yet.
+
+Small fixes, clear enough to build without pictures
+- [x] **The camera's guide is dashed, not dotted,** when photographing a book's front, spine and back. This replaces the dotted rectangle asked for on 2026-12-26. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
+  - Where: `strokeDasharray={[0.1, 9]}` in `features/scan/PhotographBook.tsx`, and the words "dotted rectangle" in the changelog.
+- [x] **Shelf's arrow turns into an up arrow in its place.** The arrow under Reading now opens the book's details. Once open, an up arrow stays at the very spot that was tapped and closes them again. The arrow at the bottom of the details stays where it is too. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
+  - Where: `BookTiles.tsx`. Today there is one arrow, and it moves to the bottom as the details open.
+- [x] **The bar under the middle book sits a little lower on the smaller shelves** (every shelf but Reading now). It sometimes touches the tabs, strips and notes that stick out of a book. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
+  - Where: `mark` in `BookShelf.tsx`. Check it against the longest tab at a book's foot, and that the title under it still has room.
+- [x] **Setup's picks page says what they are.** "Some famous books to start?" is wrong: they are Stoddle picks, chosen from the genres the reader likes. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
+  - Proposed title: "Your Stoddle picks", with "Chosen for you from Classics and Poetry, which you like." under it (`picksFrom` in `domain/picks.ts` writes that line already).
+  - Where: `PicksScreen.tsx`. Look for the same idea elsewhere: "The books Stoddle put on your shelf to start with" in `ReadingSettingsScreen.tsx`. Words follow `docs/VOICE.md`.
+- [x] **Getting your shelf ready: the books stay straight.** The two rows that pass while the covers come in turn up to 30 degrees toward the screen's edges. They are always seen flat, from straight above. **Built** on `fix/phone-notes-2026-12-27`, phone check pending. They also pass faster, 40 points a second in place of 26.
+  - This is the screen the user means by "the books appearing" in the notes of 26 December (Setup, above), and it answers the open question there.
+  - Dragging a row back was built too, and taken out the same day at the user's request.
+- [x] **Long publisher names are shown in full.** They are cut off after two lines on Shelf and three in the book view. **Built** on `fix/phone-notes-2026-12-27`, phone check pending.
+  - Where: the Published tile in `BookTiles.tsx`. Check it with a very long name, the year after it, and the largest text size, with the tile beside it as tall.
+
+Pictures and a yes first
+- [x] **Making a page is one walkthrough,** whichever way it starts: Blank page, Photo of a page or Scan the text. **Built** on `feat/page-walkthrough`, pictures approved 2026-12-27, phone check pending.
+  - The order: write, photograph or scan, then draw, then stickers, then the whole page, then where it goes, then Put in the book.
+  - **Stickers are a step of their own,** always offered before the page is added, and can be skipped. Today the packages only lie under the page. As the step opens, the page shrinks into a corner at the bottom and the stationery takes the whole screen, as the store does when a package is tapped (user, 2026-12-27). **Add to page** brings the page up out of the corner with the thing on it. Proposed: **Add more** tucks it away again.
+  - **While writing, the tick never overlaps the keyboard** (user, 2026-12-27). Today it rides just above it (`KeyboardStickyView` in `PageEditor.tsx`), so check the gap on a phone. Drawing can be skipped too, and going back to an earlier step still works.
+  - **"Which page is it?" goes.** Where the page belongs is asked last: **At the front**, **On a page**, which then asks for the number, or **At the back**. The number is the page itself, not the one before it: 58 makes it page 58. It is picked on a small wheel that shows one number above and one below, or typed after a tap on it (user, 2026-12-27). So a first page with no number printed on it, a dedication say, needs none.
+  - Where: `domain/pageSteps.ts` (a photo starts at adding things today, and writing goes past drawing), `PageEditor.tsx`, and the question in `InsideCopy.tsx`, asked before the page is made. Scan the text comes through `usePageScan`.
+  - Settled: the front is kept as page 0 and the back as page 1,000,000 (`domain/pagePlace.ts`), so nothing changes in the database, in lending or in exports. 1.1 has no pages, so no older phone reads them. A draft waits on the page being read, and shows no number.
+- [x] **The book view is rethought.** **Built** on `feat/book-view`, pictures approved 2026-12-27, phone check pending. The 3D book comes first. The book view is the page a book opens to from Shelf (`BookScreen.tsx`), not Your copy's.
+  - **In the middle:** the 3D book, or the current cover if the book has no 3D copy.
+  - **On the left:** the other covers you have, stacked like cards. A tap on the stack opens it out to the left, and you scroll to pick one.
+  - **On the right:** only a plus, with a dashed edge. It does what the card there does today: finds more covers, then opens one for Bloom.
+  - The same for books with and without a 3D copy.
+  - **No gradient:** the foil on the card, and the whole page where a cover is opened, use the theme's plain colours. Bloom's own pages keep their sky.
+  - This answers "Find more covers: the gradient doesn't look right" and most of "Opening a cover is to be rethought as a whole", both from 26 December.
+  - **How a cover opens is rethought too** (user, 2026-12-27, asked which way every cover should open: "Rethink this. What else can we add to show a new cover?"). Until pictures are approved it opens quietly, with one tap felt. The user turned down a dust jacket, a parcel and a bookshop shelf, and chose **Peel it off** the same day: the old cover comes off from the corner, under your finger, and the new one is beneath it.
+    - **The plus gets one cover, with nothing to choose between** (user, 2026-12-27). `CoverPullScreen.tsx` opens first and loads it, then the peel starts. The row of sealed posters goes, and so does "2 of 3" on the book's own page.
+    - Proposed: the Bloom is spent as the peel starts. A cover that doesn't load says so there, with Try again, and spends nothing.
+    - The 3D copy is always shown on the left while another cover is on, by itself, with the other covers further left; it is never one of the stack (user, 2026-12-27, after trying it on a simulator).
+    - An opened cover never goes on the 3D book (user, 2026-12-27): 3D is only for copies you own, scanned, and can lend. The flat cover is what peels.
+  - To show in the pictures: where the price, "2 of 3" while covers download, and "Not enough Bloom yet" go; the stack with one cover, with many, and with none; how a cover is put on; dark mode; the largest text size.
+  - Where: `EditionCarousel.tsx`, `FindMoreCard.tsx`, `PullCard.tsx`, `CoverPullScreen.tsx`, `UnlockReveal.tsx`, `ui/Foil.tsx`.
+- [x] **Rarities go, all of it:** the names, the stamps, the foil, the odds and the different feel. Every cover opens the same way. This answers the open question under "No rarity on covers" (26 December). **Built** on `feat/no-rarities`, phone check pending. The sealed card's foil waits for the book view's pictures.
+  - The price doesn't change: every cover already costs 20 Bloom. The note of 26 December says the tiers set the price, which is wrong.
+  - Covers already opened stay, with their dates; only the rarity isn't shown.
+  - Proposed: the database column and old exports stay readable, and nothing new is written there. No migration that drops anything.
+  - Where: `domain/unlocks.ts`, `domain/celebrations.ts`, `ui/tiers.ts`, `CoverTiles.tsx`, `CoverAdmire.tsx`, `PosterPicker.tsx`, the Bloom words, `docs/SPEC.md`.
+- [x] **Genres, then subjects, in Book details.** **Built** on `feat/genres`, pictures approved 2026-12-27, phone check pending. First the genre in Stoddle's own genre names, then a few tidied subjects as small labels, with no repeats and no library codes.
+  - Today it is one line of up to 8 subjects as Open Library words them (`readableSubjects` in `domain/bookLookup.ts`, shown in `BookTiles.tsx`).
+  - Proposed: a tested list in `src/domain/` that turns Open Library's subjects into Stoddle's genres. A book none of them fits shows no genre, not a guess. It uses what is on the phone already, with no new lookup.
+  - A book shows every genre that fits it, three at most (user, 2026-12-27).
+
+To talk through first
+- [x] **Haptics, first in setup, then more prominent through the whole app.** **Built** on `feat/haptics`, phone check pending. The user chose moments and choices: every choice, step, tick, thing that lands and thing that finishes. Plain buttons and links stay silent.
+  - **The list, gone through with the user on 2026-12-27.** Built last, so it covers the new screens too.
+    - Setup: a light tick for the next step, a softer one for going back and for skipping, and a knock as the 3D book lands.
+    - The app: a knock as a book is moved to another shelf, a light double tap as a book, a page or a message from a friend arrives while Stoddle is open, and a knock as the 3D book lands in the book view and back on Shelf.
+    - Choices get firmer everywhere: `haptics.choose` goes from light to medium.
+    - Not a choice in a pop-up menu: the user left it out.
+  - Felt already: a card, genre, language or colour chosen, a barcode read, a photo taken, Your shelf is ready, You're in, a page put in the book, a sticker landing, a tab changed by a swipe, a goal's number passing ten, and a message sent.
+  - Steps have none today; `SetupPage.tsx` is the one place for all of them. The names stay in `src/ui/haptics.ts`, and the Haptics switch in Settings turns all of it off. Try it on the phone.
+
+The order to build it in, each on its own branch, one on top of the other
+1. `fix/phone-notes-2026-12-27`: the six small fixes. **Built 2026-12-27.**
+2. One set of pictures for the page walkthrough, the book view, ways to open a cover, and genres. Wait for a clear yes on each. **Drawn 2026-12-27, waiting for the user's answers.** To settle with them: whether the 3D book wears another cover that is put on (today the book goes flat), and whether anything below the cover changes.
+3. `feat/no-rarities`, before the book view, so the new view is never built around them. **Built 2026-12-27.**
+4. `feat/book-view`.
+5. `feat/page-walkthrough`.
+6. `feat/genres`.
+7. `feat/haptics`, last, so it covers the new screens too. **Built 2026-12-27.**
+8. The demo shows each new state (`makeDemo`), then the phone checks, then the release.
+
+**Tried on a simulator by the user on 2026-12-27:** the book's page, making a page and genres look good. One change is noted for later, not built:
+
+- [x] **Getting your shelf ready: take out the scroll that was added** (dragging a row back). The user's words: "User cannot tap the books, it just keeps scrolling." The books staying flat and the faster speed weren't mentioned. Answered the same day: a tap on a book does nothing, and the rows keep drifting by on their own. **Built** on `fix/shelf-ready-no-drag`, phone check pending.
+
+### Notes from the phone test of 1.2, 27 December (noted only, nothing built)
+
+- [ ] **Setup: bring back the pages it had before.** The user misses languages and the other pages; "the previous onboarding was better, where you used to select languages etc."
+  - Left out by 1.2's setup: theme, how you read (format, pace, languages), interests ("Beyond books?"), and Who sees what. The old pages are in `src/features/onboarding/` at tag `v1.1.0-beta.2`; the answers still exist in Edit profile and Settings.
+  - Open: all four, or only some? Do they take the new setup's look, one question to a page?
+- [ ] **Setup: no goals.** "How many books etc." should not be asked there (`GoalsScreen.tsx`, `goals` in `domain/setupFlow.ts`).
+  - Open: without them in setup, the goals questions open by themselves the first time the app is used. Should they, or wait until the reader opens them from the dial or Me?
+- [ ] **Everything that can be edited on a book is in one place,** a single option, not spread over Edit book, Your copy's Edit and the cover choices.
+- [ ] **Holding a book's cover, anywhere in the app, opens its edit menu,** the one that pops up. Today only the covers on Shelf do. This replaces "Holding a 3D book opens its settings" (26 December).
+- [ ] **On a book's page, the other covers and the Bloom plus sit further out,** at the left and right edges. They get in the way of the book now (`CoverStack`, `CoverPlus.tsx`).
+- [ ] **100 Bloom for everyone who updates.** Once a phone, as a row in the ledger with its own key, so a restore or a second launch doesn't pay twice.
+  - Open: do people who install Stoddle new get it too, or only those who had it before?
+- [ ] **My code and the circle's code are redesigned** (`MyCodeSheet.tsx`, `CircleCodeScreen.tsx`): they look old. Pictures and a yes first.
+  - My code also offers scanning a friend's code.
+- [ ] **Add a friend, and pop-ups like it, are redesigned** (`AddFriendSheet.tsx`). The gem opens a pop-up for scanning their code now.
+- [ ] **An indicator whenever two phones exchange data,** showing how much is left, perhaps a ring. Also while lending (the note said "landing"), if something is still being sent.
+  - **What the SDK offers** (0.35.1, read 2026-12-27): `file_progress` gives chunks sent, their total and a percentage, but only for a file, and it counts chunks *sent*. Nothing in its types reports progress to the receiving phone, nor for messages and circle documents.
+  - So the sender can show a true ring for the whole loan; `loanFiles.ts` already adds it up, but only the loan's card shows it. The receiver can be told by our own signal how many files are coming, and fill its ring a file at a time. For messages and circle data: a sign that something is moving, without an amount.
+  - **It could also be much faster:** `requestFastLink` moves two phones onto Wi-Fi between them. The SDK says 1 MiB takes minutes over Bluetooth and seconds over that. One of the two must be an Android phone. On an iPhone it asks first, takes the phone off its Wi-Fi meanwhile, ends when the app is left, and needs Apple's Hotspot Configuration entitlement. Stoddle has that part of the SDK on for Android only (`docs/DEVIATIONS.md`), so the iPhone side would be new. To be tried on both phones.
+- [ ] **Bug: a lent book arrived as another version.** Android to iPhone: the book was scanned, in 3D and owned, but the iPhone showed a different one. The user expects the front, spine and back photos to come with it.
+  - They are meant to: `packLoan` packs all three with every loan, and they set out one at a time once the friend accepts and is in range. A cover looked up on Open Library can show until the front arrives.
+  - Not known: whether the photos were still on their way, or never came. To find out first. Open: does the iPhone show the right book now?
+- [ ] **The copy you lend moves to the Lent shelf.** A lent book was still on Reading next. It leaves the shelf it was on, and a message says it is moving to Lent.
+  - A title can be on two shelves only as two copies: the one you lent on Lent, and another, such as one borrowed from a friend, on Borrowed, Reading now or in a circle. The copy lent is never on Reading now or Reading next.
+  - Proposed: it moves when the friend accepts, not when it is offered, and goes back to its old shelf when it is home, with its progress, dates and rating untouched.
+  - Open: is the message shown before lending ("It moves to Lent until it is back"), or once it has moved?
+- [ ] **Bug: no names nearby,** with Visible nearby on on both phones. This was thought fixed (`fix/nearby-names`). Cause not known. What the code allows (`stores/hello.ts`):
+  - A phone sends no hello to someone it holds as a friend, or shares a circle with (`knowsYou`): their name should come from the friend's card or the circle. If only one side holds the friendship, the other never gets a name. A book was lent between these two phones the same day, so they were friends: look here first.
+  - A hello is also dropped, without a word, when the two clocks differ by more than a minute, or when it is over an hour old.
+  - The Android phone's log had Bluetooth links being made that afternoon, but says nothing about hellos. The Debug screen should show each one sent, taken or dropped, and why.
+  - Open: which phone, which screen, and what showed in place of the name?
+- [ ] **Lending says how much is sent, its size, and how it goes.** (The note said "a Blend book", taken to mean a lent book.) Goes with the indicator above; pictures and a yes first.
+  - Before lending: what goes (cover, spine, back, pages, quotes, words) and the total size, which changes as things are ticked. The phone holds all of it, so the size is known before anything is sent.
+  - How: phone to phone over Bluetooth, or over Wi-Fi between the two if the faster link is built. The SDK's `transport_switched` event says when the way changes; whether it is exact for one file is to be tried on the phones.
+  - While it goes: sent so far out of the total. The same on Give back.
 
 ## Verification
 

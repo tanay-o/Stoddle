@@ -1,188 +1,192 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import * as unlocks from '../../src/domain/unlocks';
 import type { CarouselItem } from '../../src/domain/unlocks';
 import { EditionCarousel } from '../../src/features/log/EditionCarousel';
 
-const cover = (key: string): CarouselItem => ({
+const cover = (key: string, current = false): CarouselItem => ({
   kind: 'cover',
   key,
   image: `data:image/jpeg;base64,/9j/${key}`,
-  tier: null,
   coverId: null,
-  current: key === 'a',
+  current,
 });
-const pull = (lockedCount: number): CarouselItem => ({
-  kind: 'pull',
-  key: 'pull',
-  lockedCount,
-});
+const [X, Y, WORN] = [cover('x'), cover('y'), cover('a', true)];
 
-const A = cover('a');
-const MORE = [cover('x'), cover('y'), A, pull(4)];
+const onIndex = jest.fn();
+const onPlus = jest.fn();
+const onUse = jest.fn();
+const onHowToEarn = jest.fn();
 
-function Carousel({
+const Covers = ({
   items,
-  startKey,
-  onIndex,
-  balance = 0,
-  onPull = () => {},
+  balance = 40,
+  canOpen = true,
 }: {
   items: CarouselItem[];
-  startKey: string;
-  onIndex: (index: number) => void;
   balance?: number;
-  onPull?: () => void;
-}) {
-  return (
-    <GestureHandlerRootView>
-      <EditionCarousel
-        title="Dune"
-        binding="oxblood"
-        items={items}
-        startKey={startKey}
-        balance={balance}
-        onHowToEarn={() => {}}
-        onOpen={() => {}}
-        onIndex={onIndex}
-        onPull={onPull}
-      />
-    </GestureHandlerRootView>
+  canOpen?: boolean;
+}) => (
+  <GestureHandlerRootView>
+    <EditionCarousel
+      title="Dune"
+      binding="oxblood"
+      items={items}
+      canOpen={canOpen}
+      balance={balance}
+      onHowToEarn={onHowToEarn}
+      onPlus={onPlus}
+      onOpen={() => {}}
+      onIndex={onIndex}
+      linesOf={item => ({ name: `Edition ${item.key}`, opened: 'Opened' })}
+      onUse={onUse}
+      in3D={flat => <View testID="book-3d">{flat}</View>}
+    />
+  </GestureHandlerRootView>
+);
+
+const styleOf = (key: string) =>
+  StyleSheet.flatten(screen.getByTestId(`edition-${key}`).props.style);
+const tapStack = () =>
+  act(() => fireEvent.press(screen.getByTestId('cover-stack')));
+const turn = (actionName: string) =>
+  act(() =>
+    fireEvent(screen.getByLabelText('Covers of Dune'), 'accessibilityAction', {
+      nativeEvent: { actionName },
+    }),
   );
-}
 
-const zIndexOf = (key: string) =>
-  StyleSheet.flatten(screen.getByTestId(`edition-${key}`).props.style)
-    .zIndex as number;
+beforeEach(() => jest.clearAllMocks());
 
-afterEach(() => jest.restoreAllMocks());
+test('the worn cover is in the middle, the others a small stack behind it, counted', async () => {
+  await render(<Covers items={[X, Y, WORN]} />);
+  expect(screen.getByText('2 covers')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+  expect(styleOf('a').zIndex).toBeGreaterThan(styleOf('y').zIndex as number);
+  expect(styleOf('y').zIndex).toBeGreaterThan(styleOf('x').zIndex as number);
+  expect(styleOf('a').elevation).toBeGreaterThan(
+    styleOf('y').elevation as number,
+  );
+  const scaleOf = (key: string) =>
+    (styleOf(key).transform as { scale?: number }[]).find(t => t.scale)!.scale!;
+  expect(scaleOf('a')).toBe(1);
+  expect(scaleOf('y')).toBeLessThan(0.4);
+});
 
-describe('the opened cover stays in the middle while editions load', () => {
-  test('editions arriving round it leave it in the middle, from the first frame', async () => {
-    const onIndex = jest.fn();
-    const view = await render(
-      <Carousel items={[A]} startKey="a" onIndex={onIndex} />,
-    );
-    expect(screen.getByText('Edition 1 of 1')).toBeTruthy();
+test('one other cover is said in the singular; none leaves only the plus', async () => {
+  const view = await render(<Covers items={[X, WORN]} />);
+  expect(screen.getByText('1 cover')).toBeTruthy();
+  await act(() => view.rerender(<Covers items={[WORN]} />));
+  expect(screen.queryByTestId('cover-stack')).toBeNull();
+  expect(screen.getByTestId('cover-plus')).toBeTruthy();
+});
 
-    const caption = jest.spyOn(unlocks, 'carouselCaption');
-    await act(() =>
-      view.rerender(<Carousel items={MORE} startKey="a" onIndex={onIndex} />),
-    );
-    // Every render with the new cards already has `a` in the middle: no frame with `x` there.
-    expect(caption.mock.calls.length).toBeGreaterThan(0);
-    for (const [index, count] of caption.mock.calls) {
-      expect([index, count]).toEqual([2, 4]);
-    }
-    expect(onIndex).toHaveBeenCalledTimes(1);
-    expect(onIndex).toHaveBeenCalledWith(2);
-    expect(screen.getByText('Edition 3 of 4')).toBeTruthy();
-    expect(screen.getByLabelText('Dune, cover')).toBeTruthy();
+test('a tap on the stack opens it out at the top cover, which can go on the book', async () => {
+  await render(<Covers items={[X, Y, WORN]} />);
+  await tapStack();
+  expect(onIndex).toHaveBeenLastCalledWith(1);
+  expect(screen.getByText('Edition y')).toBeTruthy();
+  await turn('decrement');
+  expect(screen.getByText('Edition x')).toBeTruthy();
+  await act(() =>
+    fireEvent.press(screen.getByRole('button', { name: 'Use this cover' })),
+  );
+  expect(onUse).toHaveBeenCalledWith(X);
+});
+
+test('turned back to the worn cover it is a stack again', async () => {
+  await render(<Covers items={[X, WORN]} />);
+  await tapStack();
+  await turn('increment');
+  expect(onIndex).toHaveBeenLastCalledWith(1);
+  expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+});
+
+test('a cover that goes on is the one in the middle, and the old one joins the stack', async () => {
+  const view = await render(<Covers items={[X, Y, WORN]} />);
+  await tapStack();
+  await turn('decrement');
+  const next = [Y, cover('a'), cover('x', true)];
+  await act(() => view.rerender(<Covers items={next} />));
+  expect(onIndex).toHaveBeenLastCalledWith(2);
+  expect(screen.getByText('2 covers')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+  expect(screen.getByLabelText('Dune, cover')).toBeTruthy();
+});
+
+test('covers arriving leave the worn one in the middle', async () => {
+  const view = await render(<Covers items={[WORN]} />);
+  await act(() => view.rerender(<Covers items={[X, Y, WORN]} />));
+  expect(screen.queryByRole('button', { name: 'Use this cover' })).toBeNull();
+  expect(styleOf('a').zIndex).toBeGreaterThan(styleOf('y').zIndex as number);
+});
+
+describe('with a 3D copy', () => {
+  const COPY = { ...cover('copy'), copy: true } as CarouselItem;
+  const xOf = (key: string) =>
+    (styleOf(key).transform as { translateX?: number }[]).find(
+      t => t.translateX !== undefined,
+    )!.translateX!;
+
+  test('it stands by itself left of the worn cover, in 3D, with the others beyond it', async () => {
+    await render(<Covers items={[X, Y, COPY, WORN]} />);
+    expect(
+      screen.getAllByTestId('book-3d', { includeHiddenElements: true }),
+    ).toHaveLength(1);
+    expect(screen.getByText('Your copy')).toBeTruthy();
+    // It isn't counted with them.
+    expect(screen.getByText('2 more covers')).toBeTruthy();
+    expect(xOf('copy')).toBeLessThan(xOf('a'));
+    expect(xOf('y')).toBeLessThan(xOf('copy'));
   });
 
-  test('the other editions draw behind the middle cover, further ones further back', async () => {
-    const onIndex = jest.fn();
-    const view = await render(
-      <Carousel items={[A]} startKey="a" onIndex={onIndex} />,
-    );
-    await act(() =>
-      view.rerender(<Carousel items={MORE} startKey="a" onIndex={onIndex} />),
-    );
-    const middle = zIndexOf('a');
-    expect(middle).toBeGreaterThan(zIndexOf('y'));
-    expect(middle).toBeGreaterThan(zIndexOf('pull'));
-    expect(zIndexOf('y')).toBeGreaterThan(zIndexOf('x'));
-    const elevation = (key: string) =>
-      StyleSheet.flatten(screen.getByTestId(`edition-${key}`).props.style)
-        .elevation as number;
-    expect(elevation('a')).toBeGreaterThan(elevation('y'));
-    expect(elevation('y')).toBeGreaterThan(elevation('x'));
+  test('a tap on it brings it to the middle, a tap on the others the first of them', async () => {
+    await render(<Covers items={[X, Y, COPY, WORN]} />);
+    await act(() => fireEvent.press(screen.getByTestId('cover-copy')));
+    expect(onIndex).toHaveBeenLastCalledWith(2);
+    await turn('increment');
+    await tapStack();
+    expect(onIndex).toHaveBeenLastCalledWith(1);
   });
 
-  test('the same start again does nothing', async () => {
-    const onIndex = jest.fn();
-    const view = await render(
-      <Carousel items={MORE} startKey="a" onIndex={onIndex} />,
+  test('worn, it is in the middle with only the others on its left', async () => {
+    await render(
+      <Covers items={[X, Y, { ...COPY, current: true } as CarouselItem]} />,
     );
-    await act(() =>
-      view.rerender(<Carousel items={MORE} startKey="a" onIndex={onIndex} />),
-    );
-    expect(onIndex).not.toHaveBeenCalled();
-    expect(screen.getByText('Edition 3 of 4')).toBeTruthy();
+    expect(screen.queryByText('Your copy')).toBeNull();
+    expect(screen.getByText('2 covers')).toBeTruthy();
+    expect(screen.getByTestId('book-3d')).toBeTruthy();
   });
 
-  test('a new start on the card already in the middle does nothing', async () => {
-    const onIndex = jest.fn();
-    const view = await render(
-      <Carousel items={MORE} startKey="a" onIndex={onIndex} />,
-    );
-    await act(() =>
-      fireEvent(
-        screen.getByLabelText('Editions of Dune'),
-        'accessibilityAction',
-        { nativeEvent: { actionName: 'increment' } },
-      ),
-    );
-    expect(onIndex).toHaveBeenLastCalledWith(3);
-    onIndex.mockClear();
-    await act(() =>
-      view.rerender(
-        <Carousel items={MORE} startKey="pull" onIndex={onIndex} />,
-      ),
-    );
-    expect(onIndex).not.toHaveBeenCalled();
-    expect(screen.getByText('Edition 4 of 4')).toBeTruthy();
-  });
-
-  test('a new start elsewhere still turns there', async () => {
-    const onIndex = jest.fn();
-    const view = await render(
-      <Carousel items={MORE} startKey="a" onIndex={onIndex} />,
-    );
-    await act(() =>
-      view.rerender(
-        <Carousel items={MORE} startKey="pull" onIndex={onIndex} />,
-      ),
-    );
-    expect(onIndex).toHaveBeenCalledWith(3);
-    expect(screen.getByText('Edition 4 of 4')).toBeTruthy();
+  test('alone beside the worn cover, no others are counted', async () => {
+    await render(<Covers items={[COPY, WORN]} />);
+    expect(screen.getByText('Your copy')).toBeTruthy();
+    expect(screen.queryByTestId('cover-stack')).toBeNull();
   });
 });
 
-describe('the pull card', () => {
-  test('in the middle with Bloom enough, a tap opens the cover pull', async () => {
-    const onPull = jest.fn();
-    await render(
-      <Carousel
-        items={[A, pull(7)]}
-        startKey="pull"
-        onIndex={() => {}}
-        balance={40}
-        onPull={onPull}
-      />,
-    );
-    expect(screen.getByText('7 covers to find')).toBeTruthy();
-    await act(() => fireEvent.press(screen.getByLabelText(/Open a cover/)));
-    expect(onPull).toHaveBeenCalledTimes(1);
+describe('the plus', () => {
+  test('says its price, and a tap goes to open a cover', async () => {
+    await render(<Covers items={[WORN]} />);
+    expect(screen.getByText('20 Bloom')).toBeTruthy();
+    await act(() => fireEvent.press(screen.getByTestId('cover-plus')));
+    expect(onPlus).toHaveBeenCalledTimes(1);
   });
 
-  test('with too little Bloom, a tap opens nothing and says how to earn', async () => {
-    const onPull = jest.fn();
-    await render(
-      <Carousel
-        items={[A, pull(1)]}
-        startKey="pull"
-        onIndex={() => {}}
-        balance={5}
-        onPull={onPull}
-      />,
-    );
-    await act(() => fireEvent.press(screen.getByLabelText(/Open a cover/)));
-    expect(onPull).not.toHaveBeenCalled();
-    expect(screen.getByText('Not enough Bloom yet · How to earn')).toBeTruthy();
+  test('with too little Bloom a tap opens nothing, and it says how to earn', async () => {
+    await render(<Covers items={[WORN]} balance={5} />);
+    await act(() => fireEvent.press(screen.getByTestId('cover-plus')));
+    expect(onPlus).not.toHaveBeenCalled();
+    expect(screen.getByText('Not enough Bloom yet')).toBeTruthy();
+    await act(() => fireEvent.press(screen.getByText('How to earn')));
+    expect(onHowToEarn).toHaveBeenCalled();
+  });
+
+  test('goes once every cover is opened', async () => {
+    await render(<Covers items={[X, WORN]} canOpen={false} />);
+    expect(screen.queryByTestId('cover-plus')).toBeNull();
   });
 });
