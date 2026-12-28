@@ -65,7 +65,7 @@ beforeEach(async () => {
     symbol: null,
     colour: null,
   });
-  await fake.start();
+  await fake.startSync();
 });
 
 async function createdCircle(): Promise<string> {

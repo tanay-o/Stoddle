@@ -10,6 +10,10 @@ interface in `MeshService.ts`.
 - `OfflineMeshService.ts`: the real service over the SDK. Registers every SDK listener before
   `start()`, persists inbound messages through its `deps` (`saveIncomingChat`, `saveIncomingDirect`)
   **before** emitting them, and keeps internet and Nostr off. Never call `enableTelemetry`.
+- `start()` opens the mesh with its radios off: address, circle docs and waiting messages work, and
+  nothing is asked for or sent. `startSync()` asks for Bluetooth access and turns the radios on;
+  `stopSync()` turns them off (2026-12-28). The SDK's own `start()` would turn them on, so `patches/`
+  holds them back; `__tests__/mesh/strangerDevices.test.ts` fails when an update drops that.
 - `FakeMeshService.ts`: an in-memory network of fake phones (`FakeMeshNetwork.createDevice`) with
   partitions and healing. Used on simulators and in every store test.
 - Files (lending, 2026-12-02): `sendFile`/`cancelFile` and the `file_*` events carry what goes with a

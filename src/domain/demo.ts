@@ -469,6 +469,18 @@ export function demoMeetup(now: number) {
   };
 }
 
+/** A meetup somebody else plans, so it waits as news (2026-12-28). */
+export function demoTheirMeetup(now: number) {
+  const startsAt = Math.ceil((now + 9 * DAY_MS) / HOUR_MS) * HOUR_MS;
+  return {
+    title: 'Tea and first impressions',
+    place: "Wren's kitchen",
+    startsAt,
+    endsAt: startsAt + 60 * 60_000,
+    hostAddress: DEMO_WREN,
+  };
+}
+
 /** The made-up people. No address looks like a real `off1…` one, and nothing is ever sent to them. */
 export const DEMO_WREN = 'demo1wren';
 export const DEMO_MARLOW = 'demo1marlow';

@@ -1,26 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * One notice (0.12.0), the same in the bell's list and People's "Waiting for you": who or what,
- * one line, and Accept / Decline or Review when it needs you. A tap opens what it is about.
+ * One notice (0.12.0): who or what in a ring of its kind's colour, and one line. Every row is the
+ * same height (2026-12-28). One you answer has a cross and a tick, and answers to a swipe too: right
+ * accepts, left declines. A tap opens what it is about.
  */
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { kindOf } from '../../domain/friendsBar';
 import type { Notice } from '../../domain/notices';
 import { acceptNotice, declineNotice } from '../../stores/notices';
-import { Button } from '../../ui/Button';
+import { AnswerSwipe } from '../../ui/AnswerSwipe';
 import { haptics } from '../../ui/haptics';
 import {
   BloomIcon,
   ChatIcon,
+  CheckIcon,
+  ChevronRightIcon,
   CircleIcon,
+  CrossIcon,
   EventsIcon,
   LockIcon,
 } from '../../ui/icons';
 import type { IconProps } from '../../ui/icons';
 import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
+import { WaitingRing, ringSize } from '../../ui/WaitingRing';
 import { PersonAvatar } from '../PersonAvatar';
 import { openNotice } from './openNotice';
+import { ensureNearby } from '../nearbyGate';
 
 const warn = (error: unknown) => console.warn('[notices]', error);
 
@@ -51,100 +58,177 @@ const ANSWERS: Notice['kind'][] = [
   'join_request',
 ];
 
-export function NoticeRow({ notice }: { notice: Notice }) {
+export function NoticeRow({
+  notice,
+  onOpen,
+}: {
+  notice: Notice;
+  /** Before a tap goes to what it is about: a sheet it is on closes. */
+  onOpen?: () => void;
+}) {
   const styles = useStyles();
   const colors = useColors();
   const [busy, setBusy] = useState<'accept' | 'decline' | null>(null);
   const Icon = iconFor(notice);
   const ref = notice.ref;
   const address =
-    ref.type === 'person' ? ref.address : ref.type === 'join' ? ref.from : null;
+    ref.type === 'person'
+      ? ref.address
+      : ref.type === 'join'
+      ? ref.from
+      : ref.type === 'conversation' && ref.kind === 'direct'
+      ? ref.id
+      : null;
 
   async function answer(which: 'accept' | 'decline') {
     haptics.choose();
     setBusy(which);
+    if (which === 'accept') ensureNearby({ queued: true }).catch(() => {});
     await (which === 'accept' ? acceptNotice : declineNotice)(notice).catch(
       warn,
     );
     setBusy(null);
   }
 
-  return (
+  function open() {
+    onOpen?.();
+    openNotice(notice);
+  }
+
+  const answers = ANSWERS.includes(notice.kind);
+  const row = (
     <View style={styles.row} testID={`notice-${notice.kind}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${notice.title}, ${notice.line}`}
-        onPress={() => openNotice(notice)}
+        onPress={open}
         style={({ pressed }) => [styles.main, pressed && styles.pressed]}
       >
-        <View style={styles.left}>
+        <WaitingRing
+          picture={sizes.noticeFace}
+          kinds={[kindOf(notice.kind)]}
+          nearby={false}
+        >
           {address ? (
             <PersonAvatar
               address={address}
               name={notice.title}
-              size={sizes.avatar}
+              size={sizes.noticeFace}
             />
           ) : Icon ? (
-            <Icon color={colors.buckram} size={sizes.rowIcon} />
+            <Icon color={colors.buckram} size={sizes.searchIcon} />
           ) : null}
-        </View>
+        </WaitingRing>
         <View style={styles.text}>
           <Text style={styles.title} numberOfLines={1}>
             {notice.title}
           </Text>
-          <Text style={styles.line} numberOfLines={2}>
+          <Text style={styles.line} numberOfLines={1}>
             {notice.line}
           </Text>
         </View>
+        {notice.kind === 'friend_review' ? (
+          <ChevronRightIcon color={colors.faint} size={sizes.searchIcon} />
+        ) : null}
       </Pressable>
-      {ANSWERS.includes(notice.kind) ? (
+      {answers ? (
         <View style={styles.actions}>
-          <Button
-            compact
-            variant="plain"
-            title="Decline"
-            busy={busy === 'decline'}
+          <Answer
+            yes={false}
+            title={notice.title}
             disabled={busy !== null}
             onPress={() => answer('decline')}
           />
-          <Button
-            compact
-            title="Accept"
-            busy={busy === 'accept'}
+          <Answer
+            yes
+            title={notice.title}
             disabled={busy !== null}
             onPress={() => answer('accept')}
           />
         </View>
-      ) : notice.kind === 'friend_review' ? (
-        <View style={styles.actions}>
-          <Button compact title="Review" onPress={() => openNotice(notice)} />
-        </View>
       ) : null}
     </View>
+  );
+  if (!answers) return row;
+  return (
+    <AnswerSwipe
+      yes="Accept"
+      no="Decline"
+      disabled={busy !== null}
+      onAnswer={yes => answer(yes ? 'accept' : 'decline')}
+    >
+      {row}
+    </AnswerSwipe>
+  );
+}
+
+/** A round tick or cross. Its name says the answer, and whose. */
+function Answer({
+  yes,
+  title,
+  disabled,
+  onPress,
+}: {
+  yes: boolean;
+  title: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const styles = useStyles();
+  const colors = useColors();
+  const Mark = yes ? CheckIcon : CrossIcon;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${yes ? 'Accept' : 'Decline'}, ${title}`}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={spacing.xs}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.answer,
+        yes ? styles.yes : styles.no,
+        (pressed || disabled) && styles.pressed,
+      ]}
+    >
+      <Mark
+        color={yes ? colors.onAccent : colors.ink}
+        size={sizes.searchIcon}
+      />
+    </Pressable>
   );
 }
 
 const useStyles = makeStyles((colors, type) => ({
   row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: sizes.noticeRow,
     backgroundColor: colors.leaf,
     borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     gap: spacing.sm,
   },
-  main: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  main: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: ringSize(sizes.noticeFace),
+    gap: spacing.sm,
+  },
   pressed: { opacity: 0.6 },
-  left: {
-    width: sizes.avatar,
+  text: { flex: 1 },
+  title: { ...type.headline, color: colors.ink },
+  line: { ...type.subhead, color: colors.faded },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  answer: {
+    width: sizes.noticeAnswer,
+    height: sizes.noticeAnswer,
+    borderRadius: sizes.noticeAnswer / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { flex: 1, gap: 2 },
-  title: { ...type.headline, color: colors.ink },
-  line: { ...type.subhead, color: colors.faded },
-  actions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: spacing.sm,
-  },
+  yes: { backgroundColor: colors.buckram },
+  no: { backgroundColor: colors.rule },
 }));

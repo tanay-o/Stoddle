@@ -552,6 +552,9 @@ export const waitingColours = {
   book: '#CC5410',
   message: '#0F7F78',
   request: '#8A55CE',
+  /** Notifications' alone (2026-12-28). */
+  meetup: '#1B79C0',
+  bloom: '#E21277',
   nearby: '#3F8A35',
 };
 
@@ -853,6 +856,10 @@ export const sizes = {
   menuPerson: 96,
   /** You and a friend, side by side while they decide. */
   friendFace: 84,
+  /** A notification: its picture, the ring round it, and its tick and cross (2026-12-28). */
+  noticeFace: 32,
+  noticeRow: 56,
+  noticeAnswer: 36,
   /** A circle's picture beside its name in a menu. */
   menuCircle: 28,
   /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */

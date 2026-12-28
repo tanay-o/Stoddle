@@ -433,8 +433,8 @@ Circle rows and circle chats wear the circle's cloth as a second accent, by the 
 - **The SDK's Android notification is worded by the app and patched for the tap.** Since SDK 0.35 the words are set in `src/mesh/OfflineMeshService.ts` (`androidNotification`). The patch (`patches/`, applied by `postinstall`) only makes a tap open the app. patch-package warns when the SDK version moves: check the patch at every upgrade.
 - **Its words (user's decision 2026-12-16):** "Stoddle · Keeping your circles in sync nearby", the button **Stop**, the channel **Nearby sync**. It no longer says "listening". The channel id is unchanged.
 - **Importance stays Low,** not Minimum: Android raises a foreground service's channel. It is silent and shows a small status bar icon.
-- **Stop** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before.
-- **The wake after a kill is opted into** (`com.offlineprotocol.MESH_WAKE_ENABLED`, `registerMeshWakeTask` in `index.js`). Every store attaches when `App.tsx` is imported, so a message is stored before `start()`, as the SDK requires. With no screen, Android's permissions are checked, not requested.
+- **Stop** is the SDK's Stop. It also switches "Listen for messages in the background" off. Opening the app starts sync again, as before. (Changed 2026-12-28: it is Stop sync, and sync stays off.)
+- (Removed 2026-12-28: sync never starts by itself.) **The wake after a kill is opted into** (`com.offlineprotocol.MESH_WAKE_ENABLED`, `registerMeshWakeTask` in `index.js`). Every store attaches when `App.tsx` is imported, so a message is stored before `start()`, as the SDK requires. With no screen, Android's permissions are checked, not requested.
 - **iOS gets no such wake.** React Native starts in `SceneDelegate`, which a background Bluetooth relaunch never runs. Alerts come while the app is open or suspended, not after iOS or the reader has closed it. No `BGAppRefreshTask`: it needs native code and can receive nothing unless a phone happens to be near.
 - **With the switch off,** the app stops the mesh on leaving the screen and starts it on returning, so circle sync pauses too.
 
@@ -858,7 +858,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A phone that never sends `have` is on 1.1** and gets the front cover alone, once, as before.
 - **What is lent is a snapshot**, as it was when the offer was made. The borrower's phone deletes it when the loan ends; the pages they added stay theirs.
 - **Pages coming back can arrive after the loan is closed**, for 30 days.
-- **SDK 0.35.1 stays.** 0.36.0 changes nothing that lending needs.
+- **SDK 0.35.1 stayed** for lending. Since 2026-12-28 the app is on 0.36.0 (below).
 - Checked with two simulated phones only. The two-phone check is still owed.
 
 ### Found in the simulator pass, 2026-12-25
@@ -1098,3 +1098,59 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **The phones tell each other how far it is.** The SDK reports a file's progress only to its sender. Loan signals now carry `coming` (how many files, their bytes, and that the sender knows all of it arrived), and a new signal, `moving`, says how many bytes have gone, at each fifth of a file. `moving` goes only to a phone that has shown it knows files: 1.1 would take it for a message. The end shows on each phone only once it knows the other has everything.
 - **The waiting screen can be left.** The files go on, and a small ring over any page shows it while the two are near. The same screens serve pages going back. **Sent with the book** is gone: the waiting screen lists each part.
 - **A circle catching up shows a ring without an amount** (`stores/catchingUp`): the SDK says that a doc changed, never how much is left. It shows after three changes in five seconds and goes after three quiet ones, so one change alone shows nothing.
+
+## SDK 0.35.1 to 0.36.0 (2026-12-28)
+
+Read against the 0.36.0 type definitions, release notes and upgrade guide.
+
+- **Nothing in the app's code had to change.** The raw key storage change is for apps with their own store; the app uses the SDK's.
+- **Not used:** real-time links, linked devices and moving an identity. The spec rules out multi-device accounts and identity backup.
+- **`destroy()` is now the last write,** so Reset this phone wipes storage that nothing writes to afterwards.
+- The patch that makes a tap on Android's notification open the app is still needed.
+- Internet and Nostr stay off and `enableTelemetry` is still never called.
+- Not yet checked on phones, including one on 0.36.0 beside one on an older version, and the address staying the same after updating.
+
+## No connections to devices that aren't mesh phones (user's request 2026-12-28)
+
+- **What happened:** watches and other devices kept connecting to phones running Stoddle. With the screen on, the SDK connects to strong unknown Bluetooth devices, up to four a minute, to see whether they are mesh phones, and a device may answer with a pairing request. This was read in its Android and iPhone sources (`shouldAllowUnknownBootstrap`), not yet seen in a phone's log. It has no setting, in 0.36.0 either.
+- **The patch** sets that limit to none (`patches/`, `__tests__/mesh/strangerDevices.test.ts`). Phones that announce the mesh service, or that this one knows already, are found as before.
+- **What it may cost:** an iPhone hides its announcement while the app is in the background, so an Android phone may not find it then. The iPhone's own background scan names the service and should still find the Android phone. A phone check.
+- **What it can't stop:** a device that chooses to connect to the phone while it announces itself.
+
+## Sync starts only when the reader taps Start sync (user's decision 2026-12-28)
+
+- **Off at every launch,** and never saved. It stays on until Stop sync or until the app is closed, also with another app in front or the phone locked. It used to start at launch, in setup, once access was allowed, at a meetup, and when Android woke the app; none of these start it now. Android's wake after a kill is gone.
+- **The mesh still opens at launch, with its radios off.** Without it there is no address (My code), circles can't be changed, and a message can't wait. `meshStatus` is that mesh; `sync` in `stores/identity.ts` is the radios.
+- **How:** the SDK's `start()` always turns its radios on, and leaving Bluetooth out of its config is no way round it: the core refuses a config with no transport, and one added later is dropped without an error. So the config names them and `patches/` holds them back until `enableTransport`. The same patch ties Android's "Listening nearby" notification to Bluetooth being on.
+- **What needs a phone nearby asks first:** "Start sync?", then goes on. Not now stops an invite, a scan or a check-in; a message, a loan and accepting someone wait on the phone and go once sync is on, and the question comes once per visit.
+- **Stop in Android's notification is Stop sync.** The SDK closes the whole mesh for it, so the app opens it again silently.
+- **Listen for messages in the background** stays: switched off, sync pauses on leaving and goes on again on coming back, if it was on.
+- **Setup no longer brings up the phone's Bluetooth question.** The first Start sync does.
+- **Both phones need it on.** A phone with sync off is silent, so the other can't tell it is there. Where nobody shows (Add a friend, New message, a loan on its way, Settings, and the question itself), the words say the other person has to start sync too.
+- **Sync that is off is plain to see** (user, 2026-12-28): on every nearby screen the two ribbons behind the dial are red, also while scrolling, and the capsule over the dial says "Sync is off. Tap to start". Settings → Permissions & sync has Start sync and Stop sync too.
+
+## Notifications answer to a swipe (user's request 2026-12-28)
+
+- A row with Accept and Decline (a friend request, a circle's invitation, someone asking to join) can be swiped: right accepts, left declines, as on a friend's page (`AnswerSwipe`). The buttons stay, so nothing needs the gesture. A book offered still opens the friend's chat, where its size and pages show before a yes.
+
+## Rings on the dial, and the button flows into the open tab (user's requests 2026-12-28)
+
+- **What waits shows in colour on the dial**, its gems and their own gems, with one rule for every notice (`kindOf`, `domain/friendsBar`). Meetups and Bloom have two new colours. The number moved from the gem's edge, where it covered the next one, to inside it.
+- **The bookmark is gone.** Nothing took its place in the end (below).
+- **Notifications are one size**, with a tick and a cross in place of Accept and Decline.
+- Add friend lists friend requests, and Join a circle its invitations, since their gems count them.
+- The demo has a meetup somebody else plans, for the meetup colour. It has no Bloom to show: the demo never earns any.
+
+## The dial after the user tried it on a simulator (user's requests 2026-12-28)
+
+- **The dial works as before, with the strips added.** It flowing into a gem like liquid, and what was tried on top of that (a neck that parts, a button that shrinks and changes its icon, a colour closing in on the lit tab), were built, tried on the simulator and taken out: "do it like before, only add the notifications around". They are in the history of `feat/dial-rings`, up to 392e27f. The bookmark stays gone.
+- **Every button keeps its size**, 52 pt for gems and 64 for the dial, with or without something waiting: the ring lies along the inside of its edge. A friend's ring touches the picture.
+- **The label for the mist stands above the gems** and goes up with the tabs. It is over the scrim, so it can be tapped while the dial is open.
+- The Circles page ends higher, so its small buttons don't cover "Built with Offline Protocol".
+
+## The dial as it was before the rings (user's request 2026-12-28)
+
+- **The rings, and the numbers inside the buttons, are taken out.** The bookmark, the corner badges and the `gilt` dot are back as they were, so the two sections above no longer describe the dial. The rings are in the history of `feat/dial-rings`, up to 32a5a7f.
+- **The colours stay in Messages and on the Notifications page**, whose small rows, tick and cross, and swipes stay too.
+- Add friend and Join a circle still list what waits for you, but their buttons on the dial no longer count it.
+- The label for the mist still stands above the small buttons.

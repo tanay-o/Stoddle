@@ -423,9 +423,10 @@ const report = (error: unknown) =>
  */
 function keepMeshUp(): void {
   const identity = useIdentity.getState();
-  if (identity.meshStatus !== 'failed') return;
+  // Only sync the reader started: a meetup never starts it (2026-12-28).
+  if (identity.sync !== 'failed') return;
   if (activeMeetups(useEvents.getState()).length === 0) return;
-  identity.retryMesh().catch(report);
+  identity.startSync().catch(report);
 }
 
 /** Registers listeners. Call once, before the mesh starts. Returns a function that stops the clock. */

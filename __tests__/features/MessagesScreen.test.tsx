@@ -60,7 +60,7 @@ const person = (address: string, over: Partial<Person> = {}): Person => ({
 beforeEach(() => {
   navigate.mockClear();
   setOptions.mockClear();
-  useIdentity.setState({ address: 'off1me' } as never);
+  useIdentity.setState({ sync: 'on', address: 'off1me' } as never);
   useNearby.setState({ present: [], lostAt: {} });
   useDirect.setState({ inbox: [], blocked: [] });
   useFriends.setState({ friends: [], reviewDue: 0 });

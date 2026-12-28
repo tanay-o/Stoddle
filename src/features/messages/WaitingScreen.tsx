@@ -55,6 +55,7 @@ import { FriendRequestSheet } from '../me/FriendRequestSheet';
 import { PersonAvatar } from '../PersonAvatar';
 import type { MessagesParams } from './MessagesNavigator';
 import { HeldCover } from '../HeldCover';
+import { ensureNearby } from '../nearbyGate';
 
 type Props = NativeStackScreenProps<MessagesParams, 'Waiting'>;
 
@@ -277,7 +278,10 @@ function RequestRow({
       line={line}
       yes="Accept"
       no="Decline"
-      onAnswer={yes => (yes ? acceptNotice : declineNotice)(notice)}
+      onAnswer={yes => {
+        if (yes) ensureNearby({ queued: true }).catch(() => {});
+        return (yes ? acceptNotice : declineNotice)(notice);
+      }}
       onOpen={onOpen}
     />
   );

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { MeshError, toMeshError } from '../../src/mesh/MeshError';
 import { OfflineMeshService } from '../../src/mesh/OfflineMeshService';
@@ -15,6 +15,8 @@ interface MockProtocol {
   stop: jest.Mock;
   destroy: jest.Mock;
   setBatteryState: jest.Mock;
+  enableTransport: jest.Mock;
+  disableTransport: jest.Mock;
   meshGetGroupInfo: jest.Mock;
   meshInviteToGroup: jest.Mock;
   wipePersistedState: jest.Mock;
@@ -38,6 +40,8 @@ jest.mock('@offline-protocol/mesh-sdk', () => ({
       mockLog.push('destroy');
     });
     setBatteryState = jest.fn(async () => {});
+    enableTransport = jest.fn(async () => {});
+    disableTransport = jest.fn(async () => {});
     isBluetoothEnabled = jest.fn(async () => true);
     requestEnableBluetooth = jest.fn(async () => false);
     enableTelemetry = jest.fn(async () => {});
@@ -156,7 +160,9 @@ describe('startup', () => {
     expect(first('new')).toBe(0);
     expect(lastListener).toBeLessThan(first('interest:circle1'));
     expect(first('interest:circle2')).toBeLessThan(first('start'));
-    expect(permission).toHaveBeenCalledTimes(1);
+    // Opening asks for nothing and turns no radio on (2026-12-28).
+    expect(permission).not.toHaveBeenCalled();
+    expect(latest().enableTransport).not.toHaveBeenCalled();
     expect(battery).toHaveBeenCalledTimes(1);
     expect(service.address()).toBe('off1me');
   });
@@ -273,13 +279,63 @@ describe('startup', () => {
     });
   });
 
-  test('never builds the protocol when Bluetooth is denied', async () => {
+  test('Start sync asks for access, then turns Bluetooth on', async () => {
+    const { service } = build();
+    await service.start();
+    await expect(service.startSync()).resolves.toBe('off1me');
+    expect(permission).toHaveBeenCalledTimes(1);
+    expect(latest().enableTransport).toHaveBeenCalledWith('ble');
+    expect(mockProtocols).toHaveLength(1);
+  });
+
+  test('Start sync opens the mesh when it is not', async () => {
+    const { service } = build();
+    await expect(service.startSync()).resolves.toBe('off1me');
+    expect(mockLog).toContain('start');
+    expect(latest().enableTransport).toHaveBeenCalledWith('ble');
+  });
+
+  test('with Bluetooth refused no radio goes on', async () => {
     permission.mockResolvedValue('blocked');
     const { service } = build();
-    await expect(service.start()).rejects.toMatchObject({
+    await service.start();
+    await expect(service.startSync()).rejects.toMatchObject({
       code: 'BLUETOOTH_DENIED',
     });
-    expect(mockProtocols).toHaveLength(0);
+    expect(latest().enableTransport).not.toHaveBeenCalled();
+    expect(service.address()).toBe('off1me');
+  });
+
+  test('Stop sync turns the radios off, says so, and keeps the mesh open', async () => {
+    const { service } = build();
+    await service.startSync();
+    const stopped = jest.fn();
+    service.on('sync_stopped', stopped);
+    await service.stopSync();
+    expect(latest().disableTransport).toHaveBeenCalledWith('ble');
+    expect(latest().destroy).not.toHaveBeenCalled();
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(service.address()).toBe('off1me');
+  });
+
+  describe('on Android', () => {
+    beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
+    afterEach(() => jest.restoreAllMocks());
+
+    test('Wi-Fi Direct goes on and off with it, and its failure stops nothing', async () => {
+      const { service } = build();
+      await service.start();
+      latest().enableTransport.mockImplementation(async type => {
+        if (type === 'wifiDirect') throw new Error('no Wi-Fi Direct');
+      });
+      await expect(service.startSync()).resolves.toBe('off1me');
+      expect(latest().enableTransport).toHaveBeenCalledWith('wifiDirect', {
+        enabled: true,
+        autoAccept: true,
+      });
+      await service.stopSync();
+      expect(latest().disableTransport).toHaveBeenCalledWith('wifiDirect');
+    });
   });
 
   test('concurrent starts share one instance', async () => {

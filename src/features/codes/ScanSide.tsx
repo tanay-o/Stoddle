@@ -169,8 +169,10 @@ export function ScanSide({
                       ? 'Accept friend'
                       : 'Add friend'
                   }
-                  onPress={() =>
-                    friendState === 'pending_in'
+                  onPress={() => {
+                    if (friendState === 'pending_in')
+                      ensureNearby({ queued: true }).catch(() => {});
+                    return friendState === 'pending_in'
                       ? useFriends
                           .getState()
                           .accept(
@@ -183,8 +185,8 @@ export function ScanSide({
                               '',
                           )
                           .catch(() => {})
-                      : setBefriending(true)
-                  }
+                      : setBefriending(true);
+                  }}
                 />
               )}
               <Button

@@ -7,7 +7,7 @@ import { emptyDraft } from '../../src/domain/profiles';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
 import type { FakeMeshService } from '../../src/mesh/FakeMeshService';
 import { useIdentity } from '../../src/stores/identity';
-import { attachListening, wakeMesh } from '../../src/stores/listening';
+import { attachListening } from '../../src/stores/listening';
 import { useNotificationPrefs } from '../../src/stores/notificationPrefs';
 import { useProfiles } from '../../src/stores/profiles';
 import { configureServices } from '../../src/stores/services';
@@ -39,8 +39,9 @@ beforeEach(async () => {
   detach = attachListening();
   await useIdentity.getState().bootstrap();
   await useIdentity.getState().completeOnboarding(emptyDraft('Ana'));
-  start = jest.spyOn(mesh, 'start');
-  stop = jest.spyOn(mesh, 'stop');
+  await useIdentity.getState().startSync();
+  start = jest.spyOn(mesh, 'startSync');
+  stop = jest.spyOn(mesh, 'stopSync');
 });
 afterEach(() => {
   detach();
@@ -65,10 +66,10 @@ test('with it off, the mesh stops on leaving and starts on coming back', async (
   expect(stop).not.toHaveBeenCalled();
   await move('background');
   expect(stop).toHaveBeenCalledTimes(1);
-  expect(useIdentity.getState().meshStatus).toBe('idle');
+  expect(useIdentity.getState().sync).toBe('off');
   await move('active');
   expect(start).toHaveBeenCalledTimes(1);
-  expect(useIdentity.getState().meshStatus).toBe('running');
+  expect(useIdentity.getState().sync).toBe('on');
 });
 
 test('leaving and coming straight back ends with the mesh running', async () => {
@@ -79,52 +80,28 @@ test('leaving and coming straight back ends with the mesh running', async () => 
   expect(stop.mock.invocationCallOrder[0]).toBeLessThan(
     start.mock.invocationCallOrder[0]!,
   );
-  expect(useIdentity.getState().meshStatus).toBe('running');
+  expect(useIdentity.getState().sync).toBe('on');
 });
 
-test('Stop listening on the notification pauses until the app is opened, and leaves the switch on (2026-12-05)', async () => {
+test("Stop in Android's notification is Stop sync: it stays off, and the mesh opens again silently", async () => {
   await move('background');
   mesh.emit({ type: 'mesh_stopped', byReader: true });
   await settle();
-  expect(useIdentity.getState().meshStatus).toBe('idle');
+  expect(useIdentity.getState()).toMatchObject({
+    sync: 'off',
+    meshStatus: 'running',
+  });
   expect(useNotificationPrefs.getState().choices.listenInBackground).toBe(true);
   await move('active');
-  expect(start).toHaveBeenCalledTimes(1);
-  expect(useIdentity.getState().meshStatus).toBe('running');
+  expect(start).not.toHaveBeenCalled();
+  expect(useIdentity.getState().sync).toBe('off');
 });
 
-describe('when Android wakes the app after killing it', () => {
-  const asKilled = () => {
-    useIdentity.setState(initialIdentity, true);
-    useProfiles.getState().reset();
-    start.mockClear();
-  };
-
-  test('it starts the mesh and waits for it', async () => {
-    asKilled();
-    await wakeMesh();
-    expect(start).toHaveBeenCalled();
-    expect(useIdentity.getState()).toMatchObject({ phase: 'ready' });
-  });
-
-  test('not with listening switched off, as saved on the phone', async () => {
-    await turnOff();
-    useNotificationPrefs.getState().forget();
-    asKilled();
-    await wakeMesh();
-    expect(start).not.toHaveBeenCalled();
-  });
-
-  test('not when the mesh is already running', async () => {
-    start.mockClear();
-    await wakeMesh();
-    expect(start).not.toHaveBeenCalled();
-  });
-
-  test('not on a phone that has not set up', async () => {
-    configureServices({ mesh, db: migratedMemoryDb() });
-    asKilled();
-    await wakeMesh();
-    expect(start).not.toHaveBeenCalled();
-  });
+test('sync that is off stays off, whatever the switch says', async () => {
+  await useIdentity.getState().stopSync();
+  await turnOff();
+  await move('background');
+  await move('active');
+  expect(start).not.toHaveBeenCalled();
+  expect(useIdentity.getState().sync).toBe('off');
 });

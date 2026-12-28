@@ -31,7 +31,7 @@ beforeEach(async () => {
   configureServices({ mesh: me, db: Promise.resolve(db) });
   usePeople.getState().reset();
   attachPeople();
-  await me.start();
+  await me.startSync();
   await settle();
 });
 

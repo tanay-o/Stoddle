@@ -36,7 +36,7 @@ export function MineSide({ foot }: { foot: ReactNode }) {
   const dialPad = useDialInset();
   const address = useIdentity(state => state.address);
   const meshFailed = useIdentity(state => state.meshStatus === 'failed');
-  const retryMesh = useIdentity(state => state.retryMesh);
+  const openMesh = useIdentity(state => state.startMesh);
   const me = useProfiles(state => state.active());
   const [copied, setCopied] = useState(false);
 
@@ -120,7 +120,7 @@ export function MineSide({ foot }: { foot: ReactNode }) {
               compact
               title="Try again"
               variant="plain"
-              onPress={() => retryMesh()}
+              onPress={() => openMesh()}
             />
           </>
         ) : (

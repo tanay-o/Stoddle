@@ -6,10 +6,12 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { parseCircleCode, parseInviteCode } from '../../domain/docs';
 import type { CircleCode } from '../../domain/docs';
 import { useCircles } from '../../stores/circles';
+import { useNotices } from '../../stores/notices';
 import { Button } from '../../ui/Button';
 import { makeStyles, spacing } from '../../ui/theme';
 import { meshErrorText } from '../meshErrorText';
 import { ensureNearby } from '../nearbyGate';
+import { NoticeRow } from '../notices/NoticeRow';
 import { QrScanner, ScanMessage, ScanOutcome } from '../scan/QrScanner';
 import type { CirclesParams } from '../circles/CirclesNavigator';
 
@@ -27,6 +29,7 @@ export function JoinCircleScreen({ navigation }: Props) {
   const styles = useStyles();
   const requestJoin = useCircles(state => state.requestJoin);
   const openCircle = useCircles(state => state.openCircle);
+  const invites = useNotices().filter(n => n.kind === 'circle_invite');
   const [step, setStep] = useState<Step>({ kind: 'scanning' });
   const scanned = 'code' in step ? step.code : null;
   // An admin added this phone: the circle is on Home now.
@@ -130,7 +133,15 @@ export function JoinCircleScreen({ navigation }: Props) {
       case 'error':
         return <ScanMessage tone="danger" text={step.text} />;
       default:
-        return <ScanMessage text="Point the camera at the circle's code." />;
+        return (
+          <>
+            {/* The invitations that wait can be answered here too (2026-12-28). */}
+            {invites.map(n => (
+              <NoticeRow key={n.id} notice={n} />
+            ))}
+            <ScanMessage text="Point the camera at the circle's code." />
+          </>
+        );
     }
   }
 

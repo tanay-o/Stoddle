@@ -14,7 +14,7 @@ PODS:
   - hermes-engine (260318099.0.5):
     - hermes-engine/Pre-built (= 260318099.0.5)
   - hermes-engine/Pre-built (260318099.0.5)
-  - MeshSdk (0.35.1):
+  - MeshSdk (0.36.0):
     - React-Core
   - NitroImage (0.15.2):
     - hermes-engine
@@ -2946,7 +2946,7 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: 79484fc4e58f328d01b9339ef899ca633d3702ee
-  MeshSdk: 87f55e175e466735841e34d9126a519a9fa816ba
+  MeshSdk: 7e23e0634763ab8ec628f991ee3ecb19cdc9aa2e
   NitroImage: eb713c7afe8fe1f6122d26e28d5c35f2b6495b82
   NitroModules: f1a11047ebbb0202a7d0033d6e99ad0527d34b00
   op-sqlite: 900da1670d05ff00203c997d4f464fd2a7587230

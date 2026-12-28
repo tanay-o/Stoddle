@@ -13,7 +13,7 @@ let alert: jest.SpyInstance;
 beforeEach(() => {
   useSyncHealth.getState().reset();
   useSyncHealth.setState({ fix: realFix });
-  useIdentity.setState({ meshStatus: 'running' });
+  useIdentity.setState({ sync: 'on' });
   jest.replaceProperty(Platform, 'OS', 'android');
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
@@ -26,7 +26,7 @@ test('nothing shows while sync is fine', async () => {
 });
 
 test('starting shows a quiet line', async () => {
-  useIdentity.setState({ meshStatus: 'starting' });
+  useIdentity.setState({ sync: 'starting' });
   await render(<SyncLine />);
   expect(screen.getByText('Looking for phones nearby…')).toBeTruthy();
 });
@@ -41,14 +41,14 @@ test('Bluetooth off shows a line that opens the dialog with the fix', async () =
 });
 
 test('access off and sync down have their own lines', async () => {
-  useIdentity.setState({ meshStatus: 'bluetooth_denied' });
+  useIdentity.setState({ sync: 'bluetooth_denied' });
   useSyncHealth.setState({ access: 'blocked' });
   await render(<SyncLine />);
   expect(
     screen.getByText("Stoddle can't use Bluetooth yet. Tap to allow it."),
   ).toBeTruthy();
   await act(async () => {
-    useIdentity.setState({ meshStatus: 'failed' });
+    useIdentity.setState({ sync: 'failed' });
     useSyncHealth.setState({ access: 'allowed', bluetoothOn: true });
   });
   expect(

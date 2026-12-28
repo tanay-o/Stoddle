@@ -7,15 +7,17 @@
 /** What the phone allows for one permission. Blocked means only its Settings can change it. */
 export type PermissionState = 'allowed' | 'askable' | 'blocked' | 'unavailable';
 
-/** The same values as the identity store's `meshStatus`. */
+/** Sync as the reader asked for it (2026-12-28): off until they tap Start sync. */
 export type SyncStatus =
-  | 'idle'
+  | 'off'
   | 'starting'
-  | 'running'
+  | 'on'
   | 'bluetooth_denied'
   | 'failed';
 
 export type SyncProblem =
+  /** Nobody has tapped Start sync. Red on nearby screens, so it is seen (user, 2026-12-28). */
+  | 'sync_off'
   | 'access_askable'
   | 'access_blocked'
   | 'bluetooth_off'
@@ -31,15 +33,15 @@ export interface SyncState {
 }
 
 /**
- * The one problem to show, most fixable first, or null. Idle is a pause the reader chose (or sync
- * hasn't been asked for yet), so it is never a problem.
+ * The one problem to show, most fixable first, or null. With sync off, what the phone allows
+ * doesn't matter yet: starting it comes first.
  */
 export function syncProblem({
   status,
   access,
   bluetoothOn,
 }: SyncState): SyncProblem | null {
-  if (status === 'idle') return null;
+  if (status === 'off') return 'sync_off';
   if (access === 'askable') return 'access_askable';
   if (access === 'blocked') return 'access_blocked';
   // Refused, but the check hasn't come back yet: only Settings is sure to help.
@@ -51,7 +53,7 @@ export function syncProblem({
   return null;
 }
 
-export type SyncAction = 'ask' | 'settings' | 'turnOn' | 'retry';
+export type SyncAction = 'start' | 'ask' | 'settings' | 'turnOn' | 'retry';
 
 export interface SyncProblemText {
   /** The short line under a header; tapping it opens the dialog. */
@@ -73,6 +75,17 @@ export function syncProblemText(
   os: string,
 ): SyncProblemText {
   switch (problem) {
+    case 'sync_off':
+      return {
+        line: 'Sync is off. Tap to start it.',
+        title: 'Start sync?',
+        message:
+          'This needs a phone nearby, with sync on there too. Sync looks for your friends and circles over Bluetooth, until you stop it or close Stoddle.',
+        action: 'start',
+        actionLabel: 'Start sync',
+        error: 'Sync is off. Start it, then try again.',
+        nearby: "Sync is off, so Stoddle isn't looking for phones nearby.",
+      };
     case 'access_askable':
       return {
         line: "Stoddle can't use Bluetooth yet. Tap to allow it.",
@@ -154,7 +167,8 @@ export function retryDelay(attempt: number): number {
 }
 
 /**
- * The colour of the mist behind the dial on a nearby screen: red while Bluetooth stands in the way,
+ * The colour of the mist behind the dial on a nearby screen: red while sync is off or Bluetooth
+ * stands in the way,
  * amber while sync has failed or is retrying, a brief green once it is back after either.
  */
 export type SyncMistTone = 'normal' | 'alarm' | 'struggle' | 'recovered';
@@ -167,6 +181,7 @@ export function syncTone(
   problem: SyncProblem | null,
 ): 'alarm' | 'struggle' | null {
   switch (problem) {
+    case 'sync_off':
     case 'access_askable':
     case 'access_blocked':
     case 'bluetooth_off':
@@ -209,8 +224,11 @@ export function mistCapsule(
   problem: SyncProblem | null,
 ): MistCapsuleText | null {
   if (tone === 'normal') return null;
-  if (tone === 'recovered') return { text: 'Back in sync', fix: null };
+  // Also after the first start of a launch, when nothing is "back".
+  if (tone === 'recovered') return { text: 'Sync is on', fix: null };
   switch (problem) {
+    case 'sync_off':
+      return { text: 'Sync is off. Tap to start', fix: problem };
     case 'access_askable':
     case 'access_blocked':
       return { text: "Stoddle can't use Bluetooth", fix: problem };

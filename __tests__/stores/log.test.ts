@@ -123,8 +123,8 @@ beforeEach(async () => {
   useLog.setState({ timer: null });
   useLibrary.getState().forget();
   useIdentity.setState({ name: 'Ada' });
-  await me.start();
-  await peer.start();
+  await me.startSync();
+  await peer.startSync();
   const result = await useCircles.getState().createCircle({
     name: 'Sunday Readers',
     title: 'Dune',

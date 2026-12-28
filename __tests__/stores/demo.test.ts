@@ -91,7 +91,7 @@ beforeEach(async () => {
   useLog.setState({ timer: null });
   useLogPage.setState({ open: null, minimized: false });
   useDemo.setState({ phase: 'unknown', progress: 0 });
-  await me.start();
+  await me.startSync();
 });
 
 const ART = {
@@ -218,7 +218,10 @@ test('its circle reads the book from the shelf, with one after it, a meetup and 
   const log = memberLogFromDoc(await me.docJson(circle.id, 'p.off1me'));
   expect(log.page).toBe(341);
   await useEvents.getState().refresh(circle.id);
-  expect(useEvents.getState().byCircle[circle.id]!.events).toHaveLength(1);
+  // One of your own, and one somebody else plans, which is news.
+  expect(
+    useEvents.getState().byCircle[circle.id]!.events.map(e => e.hostAddress),
+  ).toEqual(['off1me', 'demo1wren']);
   await useCircle.getState().load(circle.id);
   expect(useCircle.getState().shared.some(c => c.kind === 'quote')).toBe(true);
 });

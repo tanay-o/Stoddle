@@ -67,6 +67,8 @@ export type MeshEvent =
   | { type: 'attachment_unavailable'; circle: CircleId; from: Address; hash: string; reason: string }
   /** `byReader`: stopped from Android's notification, not by the app. */
   | { type: 'mesh_stopped'; byReader?: true }
+  /** The radios went off and the mesh stayed open: nobody is near any more. */
+  | { type: 'sync_stopped' }
   /** The phone's Bluetooth may have changed (iOS says so); read `bluetoothOn` again. */
   | { type: 'bluetooth_changed' };
 
@@ -92,8 +94,19 @@ export interface MeshDebugEntry {
 export type DocNameProbe = { ok: true } | { ok: false; error: string };
 
 export interface MeshService {
-  start(): Promise<Address>; // resolves with localAddress()
+  /**
+   * Opens the mesh with every radio off and asks for nothing (2026-12-28): the address, circle docs
+   * and waiting messages work, and nothing is sent. Resolves with localAddress().
+   */
+  start(): Promise<Address>;
   stop(): Promise<void>;
+  /**
+   * Turns the radios on, asking for Bluetooth access first, and opens the mesh when it isn't. Only
+   * for a reader who tapped Start sync. Throws BLUETOOTH_DENIED when access is refused.
+   */
+  startSync(): Promise<Address>;
+  /** Turns the radios off; the mesh stays open. */
+  stopSync(): Promise<void>;
   address(): Address | null;
   wipe(): Promise<void>; // stops the mesh and erases this phone's identity
 

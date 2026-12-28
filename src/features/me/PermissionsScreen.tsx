@@ -12,8 +12,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { InternetChoice } from '../../domain/look';
 import type { Connection } from '../../domain/lookupErrorText';
 import { syncProblemText } from '../../domain/syncHealth';
+import type { SyncStatus } from '../../domain/syncHealth';
 import type { PermissionKind, PermissionState } from '../../mesh/permissions';
-import type { MeshStatus } from '../../stores/identity';
 import { useAppearance } from '../../stores/appearance';
 import { useIdentity } from '../../stores/identity';
 import { useNearby } from '../../stores/nearby';
@@ -46,10 +46,10 @@ const NOTIFY: Record<NotifyPermission, string> = {
   denied: 'Off in Settings',
 };
 
-const SYNC: Record<MeshStatus, string> = {
-  running: 'Running',
+const SYNC: Record<SyncStatus, string> = {
+  on: 'Running',
   starting: 'Starting…',
-  idle: 'Paused',
+  off: 'Off',
   failed: 'Not running',
   bluetooth_denied: 'Not running',
 };
@@ -103,7 +103,7 @@ function askForSettings(what: string, why: string) {
 }
 
 export function PermissionsScreen({ navigation }: Props) {
-  const status = useIdentity(state => state.meshStatus);
+  const status = useIdentity(state => state.sync);
   const access = useSyncHealth(state => state.access);
   const nearbyWifi = useSyncHealth(state => state.nearbyWifi);
   const camera = useSyncHealth(state => state.camera);
@@ -146,15 +146,26 @@ export function PermissionsScreen({ navigation }: Props) {
     state === 'askable' || state === 'blocked';
 
   const text =
-    problem && problem !== 'starting' ? syncProblemText(problem, os) : null;
+    problem && problem !== 'starting' && problem !== 'sync_off'
+      ? syncProblemText(problem, os)
+      : null;
   const syncFooter =
     restartNote ??
     text?.message ??
-    (status === 'running'
-      ? 'All working. Phones with Stoddle find each other when they come near.'
-      : status === 'idle'
-      ? 'Circles wait while Stoddle is closed. To change that, turn on Listen for messages in the background, in Notifications.'
+    (status === 'on'
+      ? 'All working. Your friends need to start sync on their phones too.'
+      : status === 'off'
+      ? 'Start sync to look for your friends and circles over Bluetooth. It goes on until you stop it or close Stoddle.'
       : null);
+
+  function start() {
+    setRestartNote(null);
+    useIdentity
+      .getState()
+      .startSync()
+      .then(() => useSyncHealth.getState().refresh())
+      .catch(warn);
+  }
 
   function restart() {
     setRestartNote(null);
@@ -226,13 +237,29 @@ export function PermissionsScreen({ navigation }: Props) {
           />
         )}
         <Row title="Readers nearby" value={String(nearbyCount)} />
-        <Row
-          title={restarting ? 'Restarting sync…' : 'Restart sync'}
-          tone="accent"
-          centered
-          disabled={restarting || status === 'starting'}
-          onPress={restart}
-        />
+        {status === 'off' ? (
+          <Row title="Start sync" tone="accent" centered onPress={start} />
+        ) : (
+          <>
+            <Row
+              title={restarting ? 'Restarting sync…' : 'Restart sync'}
+              tone="accent"
+              centered
+              disabled={restarting || status === 'starting'}
+              onPress={restart}
+            />
+            <Row
+              title="Stop sync"
+              tone="accent"
+              centered
+              disabled={restarting}
+              onPress={() => {
+                setRestartNote(null);
+                useIdentity.getState().stopSync().catch(warn);
+              }}
+            />
+          </>
+        )}
       </Group>
 
       <Group

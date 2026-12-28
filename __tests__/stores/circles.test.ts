@@ -92,8 +92,8 @@ beforeEach(async () => {
     symbol: null,
     colour: null,
   });
-  await me.start();
-  await peer.start();
+  await me.startSync();
+  await peer.startSync();
 });
 
 test('a circle with no book is only a chat: no book, nothing added to the library (0.11.0)', async () => {
@@ -785,7 +785,7 @@ describe('sharing with the circle (0.11.0)', () => {
     await flushAll();
     // The giver is gone and out of range; a third phone joins from the admin.
     const third = network.createDevice('off1third');
-    await third.start();
+    await third.startSync();
     network.partition(['off1peer'], ['off1me', 'off1third']);
     const thirdDb = await migratedMemoryDb();
     third.on('connection_request', e => third.acceptConnection(e.from, 'Cy'));

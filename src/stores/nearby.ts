@@ -33,12 +33,14 @@ export function attachNearby(): void {
       lostAt: { ...state.lostAt, [address]: Date.now() },
     }));
   });
-  mesh.on('mesh_stopped', () => {
+  const nobody = () => {
     useNearby.setState(state => {
       const now = Date.now();
       const lostAt = { ...state.lostAt };
       for (const address of state.present) lostAt[address] = now;
       return { present: [], lostAt };
     });
-  });
+  };
+  mesh.on('mesh_stopped', nobody);
+  mesh.on('sync_stopped', nobody);
 }

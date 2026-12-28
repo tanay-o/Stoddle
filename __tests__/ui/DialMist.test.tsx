@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
-import { Dimensions, ScrollView, StyleSheet, Text } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { MistTone } from '../../src/domain/syncHealth';
@@ -10,23 +10,11 @@ import { MIST_STILL_MS, useMistScroll } from '../../src/ui/mistScroll';
 import { MIST_SHADER } from '../../src/ui/mistShader';
 import { palettes } from '../../src/ui/theme';
 
-function Page({
-  tone,
-  top,
-  capsule,
-}: {
-  tone?: MistTone;
-  top?: number;
-  capsule?: string;
-}) {
+function Page({ tone, top }: { tone?: MistTone; top?: number }) {
   return (
     <>
       <ScrollView testID="page" {...useMistScroll()} />
-      <DialMist
-        tone={tone}
-        top={top}
-        capsule={capsule && <Text>{capsule}</Text>}
-      />
+      <DialMist tone={tone} top={top} />
     </>
   );
 }
@@ -58,7 +46,7 @@ const uniforms = () =>
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
-test('it is as tall as its dome, and only its capsule takes touches', async () => {
+test('it is as tall as its dome, and takes no touches', async () => {
   await render(<Page />);
   expect(StyleSheet.flatten(mist().props.style).height).toBe(mistHeight(0));
   expect(mist().props.pointerEvents).toBe('box-none');
@@ -127,24 +115,6 @@ test('red never clears with scrolling', async () => {
   await pass(20);
   await rerender(<Page tone="alarm" />);
   expect(uniforms().amount).toBe(1);
-});
-
-test('the capsule sits above the dial and fades with the mist', async () => {
-  const { rerender } = await render(<Page tone="struggle" capsule="Why" />);
-  await pass(20);
-  await rerender(<Page tone="struggle" capsule="Why" />);
-  const capsule = () => screen.getByTestId('dial-mist-capsule');
-  expect(screen.getByText('Why')).toBeTruthy();
-  expect(StyleSheet.flatten(capsule().props.style).opacity).toBe(1);
-  await fireEvent.scroll(screen.getByTestId('page'), {
-    nativeEvent: { contentOffset: { x: 0, y: 0 } },
-  });
-  await fireEvent.scroll(screen.getByTestId('page'), {
-    nativeEvent: { contentOffset: { x: 0, y: 120 } },
-  });
-  await pass(20);
-  await rerender(<Page tone="struggle" capsule="Why" />);
-  expect(StyleSheet.flatten(capsule().props.style).opacity).toBe(0);
 });
 
 test('the book scanner raises it to its box, never below the usual height', async () => {

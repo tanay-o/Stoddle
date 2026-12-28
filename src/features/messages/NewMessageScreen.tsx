@@ -128,7 +128,7 @@ export function NewMessageScreen({ navigation, route }: Props) {
           <View style={styles.empty}>
             <Text style={styles.emptyText}>
               {nearbyProblem ??
-                'Nobody nearby just now. Phones show here when they come close.'}
+                'Nobody nearby just now. Phones show here when they come close, once they start sync too.'}
             </Text>
             <NearbyFix />
             {!visibleNearby && (

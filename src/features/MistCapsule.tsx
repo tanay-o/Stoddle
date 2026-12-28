@@ -2,7 +2,7 @@
 /**
  * The small capsule above the nav dial while its mist has a colour (user's decision 2026-12-14): a
  * leaf pill with a dot in the mist's colour and why, such as "Bluetooth is off". Tapping it opens
- * the same dialog as the sync line under a header, with the fix. "Back in sync" and a retry that
+ * the same dialog as the sync line under a header, with the fix. While sync is off, a tap starts it (2026-12-28). "Sync is on" and a retry that
  * is starting have nothing to fix and take no taps. `DialMist` places it and fades it with the mist.
  */
 import React from 'react';
@@ -11,7 +11,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { mistCapsule } from '../domain/syncHealth';
 import type { SyncMistTone } from '../domain/syncHealth';
-import { useSyncProblem } from '../stores/syncHealth';
+import { useSyncHealth, useSyncProblem } from '../stores/syncHealth';
 import {
   coverShadow,
   makeStyles,
@@ -44,7 +44,9 @@ export function MistCapsule({ tone }: { tone: SyncMistTone }) {
         accessibilityRole={fix ? 'button' : 'text'}
         accessibilityLiveRegion="polite"
         accessibilityLabel={text}
-        accessibilityHint={fix ? 'Shows what to do.' : undefined}
+        accessibilityHint={
+          fix && fix !== 'sync_off' ? 'Shows what to do.' : undefined
+        }
         disabled={!fix}
         hitSlop={{
           top: spacing.sm,
@@ -53,7 +55,10 @@ export function MistCapsule({ tone }: { tone: SyncMistTone }) {
           right: spacing.sm,
         }}
         onPress={() => {
-          if (fix) showSyncProblem(fix).catch(warn);
+          // The tap is the asking: no question on top of it.
+          if (fix === 'sync_off')
+            useSyncHealth.getState().fix().catch(warn);
+          else if (fix) showSyncProblem(fix).catch(warn);
         }}
         style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
       >

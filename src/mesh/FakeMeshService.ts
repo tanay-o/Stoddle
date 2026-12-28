@@ -155,6 +155,8 @@ export class FakeMeshNetwork {
       a !== b &&
       a.running &&
       b.running &&
+      a.radio &&
+      b.radio &&
       (this.groups.get(a.id) ?? 0) === (this.groups.get(b.id) ?? 0)
     );
   }
@@ -225,6 +227,8 @@ export class FakeMeshNetwork {
 export class FakeMeshService implements MeshService {
   readonly id: Address;
   running = false;
+  /** The radios, which only `startSync` turns on. */
+  radio = false;
   readonly published = new Map<CircleId, Map<string, Doc>>();
 
   private readonly network: FakeMeshNetwork;
@@ -291,9 +295,30 @@ export class FakeMeshService implements MeshService {
     return this.id;
   }
 
+  async startSync(): Promise<Address> {
+    if (this.syncFailure) {
+      const code = this.syncFailure;
+      this.syncFailure = null;
+      throw new MeshError(code, `Fake sync failed: ${code}`);
+    }
+    if (!this.running) await this.start();
+    this.network.applyTopology(() => {
+      this.radio = true;
+    });
+    return this.id;
+  }
+
+  async stopSync(): Promise<void> {
+    this.network.applyTopology(() => {
+      this.radio = false;
+    });
+    this.emit({ type: 'sync_stopped' });
+  }
+
   async stop(): Promise<void> {
     this.network.applyTopology(() => {
       this.running = false;
+      this.radio = false;
     });
     this.emit({ type: 'mesh_stopped' });
   }
@@ -314,6 +339,7 @@ export class FakeMeshService implements MeshService {
   bluetooth: boolean | null = true;
   /** Tests: the next `start` fails with this code. */
   private failure: MeshErrorCode | null = null;
+  private syncFailure: MeshErrorCode | null = null;
 
   /** Tests: switch the phone's Bluetooth, as iOS would report it. */
   setBluetooth(on: boolean | null): void {
@@ -326,10 +352,16 @@ export class FakeMeshService implements MeshService {
     this.failure = code;
   }
 
+  /** Tests: the next `startSync` throws, as with Bluetooth refused. */
+  failNextSync(code: MeshErrorCode = 'UNKNOWN'): void {
+    this.syncFailure = code;
+  }
+
   /** Tests: the mesh dies without anyone stopping it. */
   stall(): void {
     this.network.applyTopology(() => {
       this.running = false;
+      this.radio = false;
     });
   }
 

@@ -105,7 +105,7 @@ export function transferWords(
   if (!near)
     return {
       title: `${Name} is out of reach`,
-      line: "Nothing is lost. The rest goes when you're near each other again.",
+      line: "Nothing is lost. The rest goes when you're near each other again, with sync on for both.",
       bar: { left, right: 'Waiting' },
       ends: [],
     };

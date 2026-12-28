@@ -29,8 +29,8 @@ beforeEach(async () => {
   configureServices({ mesh: me, db: Promise.resolve(db) });
   useDirect.getState().reset();
   attachDirect();
-  await me.start();
-  await stranger.start();
+  await me.startSync();
+  await stranger.startSync();
 });
 
 test('a stranger nearby messages you while you are elsewhere: a conversation, unread, and they join People', async () => {

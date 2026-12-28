@@ -97,6 +97,8 @@ function protocolConfig(): ProtocolConfig {
     profile: PROFILE,
     transports: {
       ble: { enabled: true },
+      // Both are registered here and stay silent until `startSync` (`patches/`): the SDK's core
+      // can't add one later that its config left out.
       wifiDirect: { enabled: Platform.OS === 'android', autoAccept: true },
       internet: { enabled: false },
       nostr: { enabled: false },
@@ -176,14 +178,6 @@ export class OfflineMeshService implements MeshService {
   /** The startup order here comes from the spec and must not change. */
   private async boot(): Promise<Address> {
     this.attachAppState();
-
-    // The app's sync check (stores/syncHealth.ts) starts again once access is allowed, for example
-    // on coming back from the phone's Settings.
-    const access = await requestMeshPermissions();
-    if (access !== 'allowed') {
-      throw new MeshError('BLUETOOTH_DENIED', `Bluetooth access is ${access}`);
-    }
-
     await this.teardown(); // a destroyed instance is never reused
 
     try {
@@ -214,6 +208,37 @@ export class OfflineMeshService implements MeshService {
     } catch (error) {
       throw toMeshError(error);
     }
+  }
+
+  async startSync(): Promise<Address> {
+    // The app's sync check (stores/syncHealth.ts) tries again once access is allowed, for example
+    // on coming back from the phone's Settings.
+    const access = await requestMeshPermissions();
+    if (access !== 'allowed') {
+      throw new MeshError('BLUETOOTH_DENIED', `Bluetooth access is ${access}`);
+    }
+    const address = this.local && this.protocol ? this.local : await this.start();
+    await this.call(p => p.enableTransport('ble'));
+    // An extra between Android phones: Bluetooth alone is enough to sync.
+    if (Platform.OS === 'android')
+      await this.call(p =>
+        p.enableTransport('wifiDirect', { enabled: true, autoAccept: true }),
+      ).catch(error => this.report('wifiDirect', error));
+    return address;
+  }
+
+  async stopSync(): Promise<void> {
+    const protocol = this.protocol;
+    if (protocol) {
+      if (Platform.OS === 'android')
+        await protocol
+          .disableTransport('wifiDirect')
+          .catch(error => this.report('wifiDirect', error));
+      await protocol
+        .disableTransport('ble')
+        .catch(error => this.report('stopSync', error));
+    }
+    this.emit({ type: 'sync_stopped' });
   }
 
   async stop(): Promise<void> {

@@ -23,6 +23,7 @@ import {
   untilLine,
   wordsTop,
 } from './friendParts';
+import { ensureNearby } from '../nearbyGate';
 
 const warn = (error: unknown) => console.warn('[friends]', error);
 
@@ -83,6 +84,7 @@ export function FriendRequestSheet({
           title="Accept"
           onPress={() => {
             haptics.choose();
+            ensureNearby({ queued: true }).catch(() => {});
             useFriends
               .getState()
               .accept(address, friend.profileId || activeId || '')

@@ -17,7 +17,8 @@ const warn = (error: unknown) => console.warn('[SyncLine]', error);
  */
 export function SyncLine() {
   const problem = useSyncProblem();
-  if (!problem) return null;
+  // Sync that is off shows at the dial: red ribbons, and the capsule that starts it.
+  if (!problem || problem === 'sync_off') return null;
   const text = syncProblemText(problem, Platform.OS);
   if (problem === 'starting') return <StatusLine text={text.line} busy />;
   return (

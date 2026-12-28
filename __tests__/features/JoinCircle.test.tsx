@@ -31,6 +31,9 @@ jest.mock('react-native-vision-camera', () => ({
     requestPermission: jest.fn(),
   }),
 }));
+jest.mock('../../src/features/notices/openNotice', () => ({
+  openNotice: jest.fn(),
+}));
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
   // The push ends at once, so the camera starts.
@@ -59,6 +62,7 @@ async function showJoin() {
 }
 
 beforeEach(() => {
+  useIdentity.setState({ sync: 'on' });
   useCircles.setState({ circles: [], pendingJoin: null });
 });
 

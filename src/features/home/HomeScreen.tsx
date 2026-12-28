@@ -16,7 +16,7 @@ import { Card, Group } from '../../ui/Group';
 import { LogIcon } from '../../ui/icons';
 import { tabGems } from '../tabGems';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
-import { PAGE_GEMS_SPACE } from '../NavDial';
+import { MIST_LABEL_SPACE, PAGE_GEMS_SPACE } from '../NavDial';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { SkeletonLine } from '../../ui/Skeleton';
 import {
@@ -46,6 +46,7 @@ import { BookShelf } from '../log/BookShelf';
 import { useDialInset } from '../../ui/dialInset';
 import { useBookMenu } from '../../stores/bookMenu';
 import { shelfBookOf } from '../holdBook';
+import { ensureNearby } from '../nearbyGate';
 
 type Props = NativeStackScreenProps<CirclesParams, 'CirclesList'>;
 
@@ -202,7 +203,8 @@ function CircleCard({
 export function HomeScreen({ navigation }: Props) {
   const styles = useStyles();
   // The dial floats over the screen: the content ends above it.
-  const dialPad = useDialInset();
+  /** The credit at the foot ends over this page's gems and the label above them. */
+  const foot = useDialInset() + PAGE_GEMS_SPACE + MIST_LABEL_SPACE;
   const circles = useCircles(state => state.circles);
   const loaded = useCircles(state => state.loaded);
   const requests = useCircles(state => state.requests);
@@ -343,15 +345,13 @@ export function HomeScreen({ navigation }: Props) {
               <Button title="Join a circle" variant="plain" onPress={join} />
             </EmptyState>
             {/* Nothing scrolls here, so the dial's gems never move off it. */}
-            <OfflineProtocolBadge
-              style={{ paddingBottom: dialPad + PAGE_GEMS_SPACE }}
-            />
+            <OfflineProtocolBadge style={{ paddingBottom: foot }} />
           </>
         ) : (
           <PageScroll
             onScroll={dialScroll}
             style={styles.scroll}
-            contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
+            contentContainerStyle={[styles.content, { paddingBottom: foot }]}
           >
             {requests.map(request =>
               requestCard(
@@ -360,7 +360,10 @@ export function HomeScreen({ navigation }: Props) {
                 request.name,
                 'would like you in',
                 request.circleName,
-                () => acceptRequest(request),
+                () => {
+                  ensureNearby({ queued: true }).catch(() => {});
+                  return acceptRequest(request);
+                },
                 () => declineRequest(request),
               ),
             )}

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The sync check: keeps nearby sync up while the app is open, and knows what stands in its way.
+ * The sync check: keeps nearby sync up once the reader has started it, and knows what stands in its
+ * way. It never starts sync that is off (2026-12-28).
  *
  * While the app is in front it reads Bluetooth access and the radio (on return, every 10 s, the radio
- * alone every 2 s, and when iOS reports a change), starts sync by itself once access is allowed, retries a failed start
- * with a growing wait, and restarts a mesh that stopped without being asked to. It never acts on
- * an idle mesh (the reader paused it) or in the background. The words and the order of problems
+ * alone every 2 s, and when iOS reports a change), goes on with sync the reader started once access
+ * is allowed, retries a failed start with a growing wait, and restarts a mesh that stopped without
+ * being asked to. With sync off it only keeps the mesh open, radios off. It does nothing in the
+ * background. The words and the order of problems
  * live in `domain/syncHealth.ts`.
  */
 import { AppState, Linking, Platform } from 'react-native';
@@ -88,7 +90,7 @@ export const useSyncHealth = create<SyncHealthState>()((set, get) => ({
   async allow(kind) {
     const state = await requestPermission(kind);
     await get().refresh();
-    if (kind === 'bluetooth' && state === 'allowed') await startIfWanted();
+    if (kind === 'bluetooth' && state === 'allowed') await goOnWithSync();
     return state;
   },
 
@@ -106,8 +108,10 @@ export const useSyncHealth = create<SyncHealthState>()((set, get) => ({
         await services().mesh.turnOnBluetooth();
         await get().refresh();
         return;
+      case 'start':
       case 'retry':
-        await useIdentity.getState().retryMesh();
+        await useIdentity.getState().startSync();
+        await get().refresh();
         return;
       default:
         return;
@@ -119,9 +123,9 @@ export const useSyncHealth = create<SyncHealthState>()((set, get) => ({
     set({ restarting: true });
     try {
       // Idle first, so the check never takes this stop for a mesh that died.
-      useIdentity.setState({ meshStatus: 'idle' });
+      useIdentity.setState({ meshStatus: 'idle', sync: 'starting' });
       await services().mesh.stop();
-      const ok = await useIdentity.getState().startMesh();
+      const ok = await useIdentity.getState().startSync();
       await get().refresh();
       return ok;
     } finally {
@@ -138,7 +142,7 @@ export const useSyncHealth = create<SyncHealthState>()((set, get) => ({
 export function currentSyncProblem(): SyncProblem | null {
   const { access, bluetoothOn } = useSyncHealth.getState();
   return syncProblem({
-    status: useIdentity.getState().meshStatus,
+    status: useIdentity.getState().sync,
     access,
     bluetoothOn,
   });
@@ -146,23 +150,30 @@ export function currentSyncProblem(): SyncProblem | null {
 
 /** The one problem to show, kept current. */
 export function useSyncProblem(): SyncProblem | null {
-  const status = useIdentity(state => state.meshStatus);
+  const status = useIdentity(state => state.sync);
   const access = useSyncHealth(state => state.access);
   const bluetoothOn = useSyncHealth(state => state.bluetoothOn);
   return syncProblem({ status, access, bluetoothOn });
 }
 
-/** Starts sync when the reader has a profile and it is down for want of access or a failure. */
-async function startIfWanted(): Promise<void> {
-  const identity = useIdentity.getState();
-  if (identity.phase !== 'ready') return;
-  if (
-    identity.meshStatus !== 'bluetooth_denied' &&
-    identity.meshStatus !== 'failed'
-  )
-    return;
-  await identity.startMesh();
+/** Goes on with sync the reader started, when it is down for want of access or a failure. */
+async function goOnWithSync(): Promise<void> {
+  const { phase, sync, startSync } = useIdentity.getState();
+  if (phase !== 'ready') return;
+  if (sync === 'bluetooth_denied' || sync === 'failed') await startSync();
 }
+
+/** Something that failed and is worth another try: sync the reader started, or the mesh itself. */
+const hasFailed = (): boolean => {
+  const { sync, meshStatus } = useIdentity.getState();
+  return sync === 'failed' || (sync === 'off' && meshStatus === 'failed');
+};
+
+/** Tries that again. With sync off, only the mesh opens, and its radios stay off. */
+const tryAgain = (): Promise<boolean> => {
+  const { sync, startSync, startMesh } = useIdentity.getState();
+  return sync === 'off' ? startMesh() : startSync();
+};
 
 /** Call once. Returns a function that stops the check. */
 export function attachSyncHealth(): () => void {
@@ -184,13 +195,13 @@ export function attachSyncHealth(): () => void {
   const scheduleRetry = () => {
     if (retry || !inFront) return;
     const identity = useIdentity.getState();
-    if (identity.phase !== 'ready' || identity.meshStatus !== 'failed') return;
+    if (identity.phase !== 'ready' || !hasFailed()) return;
     const { attempt } = useSyncHealth.getState();
     retry = setTimeout(() => {
       retry = null;
-      if (!inFront || useIdentity.getState().meshStatus !== 'failed') return;
+      if (!inFront || !hasFailed()) return;
       useSyncHealth.setState({ attempt: attempt + 1 });
-      useIdentity.getState().startMesh().catch(warn);
+      tryAgain().catch(warn);
     }, retryDelay(Math.max(attempt, stops - 1)));
   };
 
@@ -202,10 +213,11 @@ export function attachSyncHealth(): () => void {
       const identity = useIdentity.getState();
       if (identity.phase !== 'ready') return;
       const { access } = useSyncHealth.getState();
-      if (identity.meshStatus === 'bluetooth_denied' && access === 'allowed') {
+      if (identity.sync === 'bluetooth_denied' && access === 'allowed') {
         // Allowed in the phone's Settings, or at its prompt: start without a tap.
-        await identity.startMesh();
+        await identity.startSync();
       } else if (
+        identity.sync !== 'starting' &&
         identity.meshStatus === 'running' &&
         !(await mesh.isRunning())
       ) {
@@ -216,9 +228,12 @@ export function attachSyncHealth(): () => void {
         const now = Date.now();
         stops = now - stoppedAt > STEADY_MS ? 1 : stops + 1;
         stoppedAt = now;
-        useIdentity.setState({ meshStatus: 'failed' });
-        if (stops === 1) await useIdentity.getState().startMesh();
-      } else if (identity.meshStatus === 'failed') {
+        useIdentity.setState({
+          meshStatus: 'failed',
+          ...(identity.sync !== 'off' && { sync: 'failed' }),
+        });
+        if (stops === 1) await tryAgain();
+      } else if (hasFailed()) {
         scheduleRetry();
       }
     } catch (error) {
@@ -230,7 +245,7 @@ export function attachSyncHealth(): () => void {
 
   /** One cheap question; only a changed answer sets off the whole check. */
   const checkRadio = async () => {
-    if (checking || !inFront) return;
+    if (checking || !inFront || useIdentity.getState().sync === 'off') return;
     const now = await mesh.bluetoothOn();
     if (now !== null && now !== useSyncHealth.getState().bluetoothOn)
       await check();
@@ -270,15 +285,18 @@ export function attachSyncHealth(): () => void {
     check().catch(warn);
   });
   const stopWatching = useIdentity.subscribe((state, previous) => {
-    if (state.meshStatus === previous.meshStatus) return;
-    if (state.meshStatus === 'running') {
+    if (state.meshStatus === previous.meshStatus && state.sync === previous.sync)
+      return;
+    if (hasFailed()) scheduleRetry();
+    else if (
+      state.sync === 'on' ||
+      (state.sync === 'off' && state.meshStatus === 'running')
+    ) {
       clearRetry();
       useSyncHealth.setState({ attempt: 0 });
-    } else if (state.meshStatus === 'failed') {
-      scheduleRetry();
     }
     // A start that ended (either way) may have changed what the phone allows or reports.
-    if (previous.meshStatus === 'starting')
+    if (previous.sync === 'starting' && state.sync !== 'starting')
       useSyncHealth.getState().refresh().catch(warn);
   });
 

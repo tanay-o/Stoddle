@@ -2,7 +2,6 @@
 import { KV_DISPLAY_NAME, kvGet, kvSet } from '../../src/data/kv';
 import { KV_CRASH_REPORT, useCrashReport } from '../../src/stores/crashReport';
 import type { Db } from '../../src/data/schema';
-import { MeshError } from '../../src/mesh/MeshError';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
 import type { FakeMeshService } from '../../src/mesh/FakeMeshService';
 import { meshReady, useIdentity } from '../../src/stores/identity';
@@ -59,16 +58,62 @@ test('second launch shows Home before the mesh is up', async () => {
   expect(state()).toMatchObject({ address: 'off1me', meshStatus: 'running' });
 });
 
-test('Bluetooth denial is reported but never holds onboarding back; sync can start later', async () => {
-  const start = jest.spyOn(mesh, 'start').mockRejectedValueOnce(new MeshError('BLUETOOTH_DENIED', 'denied'));
+test('neither a launch nor setup turns the radios on or asks for Bluetooth', async () => {
+  const startSync = jest.spyOn(mesh, 'startSync');
   await state().bootstrap();
-  await expect(state().completeOnboarding('Ada')).resolves.toBe(true);
-  expect(state()).toMatchObject({ phase: 'ready', name: 'Ada', pendingName: null, meshStatus: 'bluetooth_denied' });
-  expect(await kvGet(db, KV_DISPLAY_NAME)).toBe('Ada');
+  await state().completeOnboarding('Ada');
+  expect(state()).toMatchObject({ meshStatus: 'running', sync: 'off' });
+  useIdentity.setState(initial, true);
+  await state().bootstrap();
+  await settle();
+  expect(state()).toMatchObject({ meshStatus: 'running', sync: 'off', address: 'off1me' });
+  expect(startSync).not.toHaveBeenCalled();
+  expect(mesh.radio).toBe(false);
+});
 
-  await state().retryMesh();
-  expect(start).toHaveBeenCalledTimes(2);
-  expect(state().meshStatus).toBe('running');
+describe('Start sync', () => {
+  beforeEach(async () => {
+    await state().bootstrap();
+    await state().completeOnboarding('Ada');
+  });
+
+  test('turns the radios on, and Stop sync leaves the mesh open', async () => {
+    await expect(state().startSync()).resolves.toBe(true);
+    expect(state().sync).toBe('on');
+    expect(mesh.radio).toBe(true);
+    await state().stopSync();
+    expect(state()).toMatchObject({ sync: 'off', meshStatus: 'running', address: 'off1me' });
+    expect(mesh.radio).toBe(false);
+  });
+
+  test('two taps start it once', async () => {
+    const start = jest.spyOn(mesh, 'startSync');
+    await Promise.all([state().startSync(), state().startSync()]);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  test('Stop sync while it starts wins', async () => {
+    const starting = state().startSync();
+    await state().stopSync();
+    await starting;
+    expect(state().sync).toBe('off');
+    expect(mesh.radio).toBe(false);
+  });
+
+  test('refused Bluetooth is told apart from a failure, and the mesh stays open', async () => {
+    mesh.failNextSync('BLUETOOTH_DENIED');
+    await expect(state().startSync()).resolves.toBe(false);
+    expect(state()).toMatchObject({ sync: 'bluetooth_denied', meshStatus: 'running' });
+    mesh.failNextSync();
+    await expect(state().startSync()).resolves.toBe(false);
+    expect(state().sync).toBe('failed');
+  });
+
+  test('it opens a mesh that had not opened', async () => {
+    useIdentity.setState({ meshStatus: 'failed' });
+    await expect(state().startSync()).resolves.toBe(true);
+    expect(state()).toMatchObject({ meshStatus: 'running', sync: 'on' });
+  });
 });
 
 test('a failed start still finishes onboarding', async () => {

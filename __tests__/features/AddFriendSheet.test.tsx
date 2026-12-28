@@ -54,7 +54,7 @@ const press = (name: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useIdentity.setState({ address: 'off1-me', name: 'Maya' } as never);
+  useIdentity.setState({ sync: 'on', address: 'off1-me', name: 'Maya' } as never);
   useProfiles.setState({ profiles: [mine], activeId: 'p1', versions: {} });
   usePeople.setState({ people: [{ address: ANA, name: 'Ana' }] } as never);
   useNearby.setState({ present: [ANA], lostAt: {} });

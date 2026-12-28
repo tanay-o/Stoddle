@@ -18,13 +18,13 @@ Screens, by area. Each area has a navigator (a native stack) and its own README.
 | `walkthrough/` | The walkthroughs' dimmed overlay, the targets screens mark, and the visit and milestone hooks (spec F10) |
 
 Top-level files: `MainTabs.tsx` and `NavDial.tsx` (the nav dial in place of a tab bar, with `DialReadout.tsx` naming what the thumb is on; it steps aside for Log reading's disc and shows ⏸ while a session waits),
-`goToTab.ts` (the one way to change tabs), `TabEdges.tsx` (a tab's page following a swipe from the edge, and coming and going when the tab changes; leave the navigator's own animation alone, or pages stay invisible), `tabSwipe.ts` and `useSlide.ts` (the slide, from the swiped side), `DialSwipeFace.tsx` (the dial's two colours on that swipe),
+`goToTab.ts` (the one way to change tabs), `TabEdges.tsx` (a tab's page following a swipe from the edge, and coming and going when the tab changes; leave the navigator's own animation alone, or pages stay invisible), `tabSwipe.ts` and `useSlide.ts` (the slide, from the swiped side), `DialSwipeFace.tsx` (the dial's two colours on that swipe), `DialMistLabel.tsx` (where the mist's label stands),
 `tabBadges.ts` and `useTabBadges.ts` (the dial's numbers and dots: each notification counts once, on the tab where it opens, and moves to the gem that holds it), `dialPageGems.tsx` (a screen's own gems round the dial),
 `lookupConsent.ts` (asking before an Open Library lookup), `navigationRef.ts` (`goTo` across tabs, and `nested`: every jump into a tab uses one of them, or
 the tab's first page is left out and there is no way back),
 `PersonAvatar.tsx`, `MyCover.tsx` (the cover of a book on your shelf, with its tabs and notes: use it wherever such a book is shown), `menuTop.tsx` (the picture and line at the top of every menu), `ShareCardView.tsx`, `Celebrations.tsx`, `useBloomSignal.ts` with `BloomBurst.tsx` and `DialBloomFace.tsx` (Bloom earned,
 shown on the dial), `SyncLine.tsx` (the sync line, `NearbyFix` and why nobody nearby can be seen), `nearbyGate.ts` (`ensureNearby` before anything that
-needs phones nearby: the one dialog for Bluetooth off, access off and sync down), `meshErrorText.ts`.
+needs phones nearby: the one dialog for sync not started, Bluetooth off, access off and sync down), `meshErrorText.ts`.
 
 ## Rules for screens
 
@@ -34,7 +34,7 @@ needs phones nearby: the one dialog for Bluetooth off, access off and sync down)
 - The dial floats over every screen: end scroll content with `useDialInset()`. Its mist
   clears while a page scrolls: `PageScroll` reports that itself; spread `useMistScroll()` on any
   other vertical scroll view. On the nearby screens (`nearbyScreens.ts`) the mist shows how nearby
-  sync is (`useMistTone`): red while Bluetooth is off or not allowed, which never clears, amber
+  sync is (`useMistTone`): red while sync is off, or Bluetooth is off or not allowed, which never clears, amber
   while sync fails, green for a moment once it is back, and `MistCapsule` above the dial says why and
   opens the fix. A new nearby screen goes in that list.
 - A screen's actions are its gems (0.12.0, the user's rule): `useDialPageGems(navigation, gems)`, at

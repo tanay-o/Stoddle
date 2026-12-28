@@ -17,10 +17,10 @@ const fine = { access: 'allowed' as const, bluetoothOn: true };
 
 describe('syncProblem', () => {
   test('running with access and the radio on is fine', () => {
-    expect(syncProblem({ status: 'running', ...fine })).toBeNull();
+    expect(syncProblem({ status: 'on', ...fine })).toBeNull();
   });
 
-  test('idle is never a problem: the reader paused it, or it has not been asked for', () => {
+  test('off comes first, whatever the phone allows: nobody has started sync', () => {
     const states: PermissionState[] = [
       'allowed',
       'askable',
@@ -29,12 +29,14 @@ describe('syncProblem', () => {
     ];
     for (const access of states)
       for (const bluetoothOn of [true, false, null])
-        expect(syncProblem({ status: 'idle', access, bluetoothOn })).toBeNull();
+        expect(syncProblem({ status: 'off', access, bluetoothOn })).toBe(
+          'sync_off',
+        );
   });
 
   test('access comes before the radio, and askable before blocked', () => {
     expect(
-      syncProblem({ status: 'running', access: 'askable', bluetoothOn: false }),
+      syncProblem({ status: 'on', access: 'askable', bluetoothOn: false }),
     ).toBe('access_askable');
     expect(
       syncProblem({ status: 'failed', access: 'blocked', bluetoothOn: false }),
@@ -59,7 +61,7 @@ describe('syncProblem', () => {
   });
 
   test('the radio off shows while running, starting or failed', () => {
-    const statuses: SyncStatus[] = ['running', 'starting', 'failed'];
+    const statuses: SyncStatus[] = ['on', 'starting', 'failed'];
     for (const status of statuses)
       expect(
         syncProblem({ status, access: 'allowed', bluetoothOn: false }),
@@ -68,14 +70,14 @@ describe('syncProblem', () => {
 
   test('a radio the phone could not report is not called off', () => {
     expect(
-      syncProblem({ status: 'running', access: 'allowed', bluetoothOn: null }),
+      syncProblem({ status: 'on', access: 'allowed', bluetoothOn: null }),
     ).toBeNull();
   });
 
   test('a phone with no Bluetooth at all shows no radio problem', () => {
     expect(
       syncProblem({
-        status: 'running',
+        status: 'on',
         access: 'unavailable',
         bluetoothOn: false,
       }),
@@ -93,6 +95,7 @@ describe('syncProblem', () => {
 
 describe('syncProblemText', () => {
   const problems: SyncProblem[] = [
+    'sync_off',
     'access_askable',
     'access_blocked',
     'bluetooth_off',
@@ -141,7 +144,8 @@ describe('retryDelay', () => {
 });
 
 describe('syncTone', () => {
-  it('is red for every Bluetooth problem', () => {
+  it('is red for sync that is off, and for every Bluetooth problem', () => {
+    expect(syncTone('sync_off')).toBe('alarm');
     expect(syncTone('access_askable')).toBe('alarm');
     expect(syncTone('access_blocked')).toBe('alarm');
     expect(syncTone('bluetooth_off')).toBe('alarm');
@@ -223,7 +227,7 @@ describe('mistCapsule', () => {
   });
   it('says sync is back on green, with nothing to fix', () => {
     expect(mistCapsule('recovered', null)).toEqual({
-      text: 'Back in sync',
+      text: 'Sync is on',
       fix: null,
     });
   });

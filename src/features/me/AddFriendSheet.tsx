@@ -19,6 +19,7 @@ import { knownName } from '../../domain/people';
 import { useEvents } from '../../stores/events';
 import { useFriends } from '../../stores/friends';
 import { useNearby } from '../../stores/nearby';
+import { useNotices } from '../../stores/notices';
 import { usePeople } from '../../stores/people';
 import { useProfiles } from '../../stores/profiles';
 import { ActionSheet } from '../../ui/ActionSheet';
@@ -36,6 +37,7 @@ import { PersonAvatar } from '../PersonAvatar';
 import { personTop } from '../menuTop';
 import { goTo } from '../navigationRef';
 import { ensureNearby } from '../nearbyGate';
+import { NoticeRow } from '../notices/NoticeRow';
 import { NearbyFix, useNearbyProblemText } from '../SyncLine';
 import {
   CardLines,
@@ -61,6 +63,7 @@ const warn = (error: unknown) => console.warn('[friends]', error);
 
 export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
   const nearbyProblem = useNearbyProblemText();
+  const requests = useNotices().filter(n => n.kind === 'friend_request');
   const styles = useStyles();
   const profiles = useProfiles(state => state.profiles);
   const activeId = useProfiles(state => state.activeId);
@@ -164,6 +167,14 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
         ]}
         onClose={onClose}
       >
+        {/* Requests that wait can be answered here too (2026-12-28). */}
+        {requests.length > 0 ? (
+          <View style={styles.requests}>
+            {requests.map(n => (
+              <NoticeRow key={n.id} notice={n} onOpen={onClose} />
+            ))}
+          </View>
+        ) : null}
         {nearbyPeople.length > 0 ? (
           <View style={styles.near}>
             {nearbyPeople.map(p => (
@@ -196,7 +207,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
           <View style={styles.body}>
             <Text style={styles.note}>
               {nearbyProblem ??
-                "Nobody nearby yet. When you're together, scan their code, or wait for their phone to show here."}
+                'Nobody nearby yet. Ask your friend to start sync too. Then their phone shows here, or scan their code.'}
             </Text>
             <NearbyFix />
           </View>
@@ -380,6 +391,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
 }
 
 const useStyles = makeStyles((colors, type) => ({
+  requests: { gap: spacing.sm, marginBottom: spacing.md },
   body: { padding: spacing.md, gap: spacing.md },
   part: { gap: spacing.sm },
   near: {

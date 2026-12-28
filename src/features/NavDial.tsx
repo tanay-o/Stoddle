@@ -5,6 +5,7 @@
  * - It glows faintly at rest. Hold it and the screen dims warmly while your gems (the tabs you have
  *   earned and kept on, see `domain/gems`) travel out of its centre onto a semicircle. Turn your thumb around it and the ribbon on its rim follows, lighting
  *   the gem it points at. Lift to go there; lift near the centre to cancel.
+ * - Why the mist has a colour stands above whatever is out (`DialMistLabel`).
  * - Tap it and the fan stays open: tap a tab, turn the dial, or tap outside to close.
  * - A screen's own gems, the secondary nav (0.15.0), rest round the dial a little nearer its centre
  *   and stay; scrolling the screen down hides them and back up shows them again
@@ -124,6 +125,7 @@ import {
   useDialScrollSignal,
 } from './dialPageGems';
 import { MeProfileIcon } from './MeProfileIcon';
+import { DialMistLabel } from './DialMistLabel';
 import { DialSwipeFace } from './DialSwipeFace';
 import { goToTab, openScreen } from './goToTab';
 import { dropSweep, useTabSwipe } from './tabSwipe';
@@ -227,6 +229,9 @@ export { dialSpace };
  * round the dial never covers what it shows.
  */
 export const PAGE_GEMS_SPACE = REST_RADIUS + OPTION / 2 - DIAL / 2 + spacing.sm;
+
+/** The room for the label that says why the mist has a colour, over a screen's own gems. */
+export const MIST_LABEL_SPACE = sizes.minTap - spacing.md + spacing.sm;
 
 /**
  * Each tab's scene style: plain paper, the full height. The dial floats over it with only its mist
@@ -456,6 +461,16 @@ export function NavDial({
     () => optionAngles(pageCount, spreadAt(pageCount, REST_RADIUS)),
     [pageCount],
   );
+
+  /** How far over the dial's middle this screen's own gems reach. */
+  const pageTop = Math.max(
+    DIAL / 2,
+    ...(shownPage?.gems ?? []).map(
+      (_, i) =>
+        REST_RADIUS * Math.sin((pageAngles[i] * Math.PI) / 180) + OPTION / 2,
+    ),
+  );
+  const mistAmount = useSharedValue(0);
 
   const [mode, setMode] = useState<Mode>('closed');
   const modeRef = useRef<Mode>('closed');
@@ -1205,7 +1220,7 @@ export function NavDial({
             : null
         }
         reach={mistOverRing}
-        capsule={scanMist ? null : <MistCapsule tone={mistTone} />}
+        amount={mistAmount}
       />
       <Animated.View
         style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]}
@@ -1285,6 +1300,21 @@ export function NavDial({
       >
         <DialReadout tab={readoutTab} gem={litGem} />
       </Animated.View>
+
+      {scanMist ? null : (
+        <DialMistLabel
+          amount={mistAmount}
+          closed={centreFromBottom + DIAL / 2}
+          overGems={centreFromBottom + pageTop}
+          open={readoutBottom + readoutHeight}
+          lift={readoutLift}
+          pageIn={pageIn}
+          progress={progress}
+          up={readoutUp}
+        >
+          <MistCapsule tone={mistTone} />
+        </DialMistLabel>
+      )}
 
       {names.map((name, index) => (
         <Option

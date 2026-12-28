@@ -41,7 +41,14 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **See a lent book go across** (user's request): lending says how large it all is and about how long it takes, before you offer it and before your friend says yes. Then both phones show how far it is, ask you to stay near, and say when both know it has arrived. Leave the page and a small ring carries on. Pages going back show the same.
 - **A sign that a circle is catching up** (user's request): a small ring turns while your circle's news comes in from a phone nearby.
 
+- **Swipe to answer in Notifications** (user's request): swipe a request right to accept it, or left to decline.
+- **Colours in Notifications** (user's request): each one has a ring in its kind's colour: a book, a message, a request, a meetup or Bloom.
+- **Why sync is off stands above the buttons** (user's request), and goes up with the tabs while you hold the dial.
+- **Smaller notifications, all one size** (user's request), with a tick and a cross to answer.
+- Add friend lists the requests waiting for you, and Join a circle your invitations.
+
 ### Changed
+- **Sync starts when you say** (user's request): Stoddle looks for phones nearby only after you tap **Start sync**, until you stop it or close the app. If something needs a phone nearby, it asks first. Your friend has to start it too. Messages you write meanwhile wait and go once sync is on for both. While it is off, the two lines behind the dial are red on Circles, Messages and Events, and one tap on the label there starts it.
 - **One page to edit a book** (user's request): its covers, details, your copy and its photos, the page you're on, your rating, its lists and Remove are all on Edit book. The pop-up is shorter: log, finish, move or edit.
 - **Your covers keep clear of the book** (user's request): on a book's page its other covers and the plus are small, at the edges of the screen. Swipe, and one grows into the middle.
 - **Adding a friend is quicker** (user's request): pick who, then see on one page what they will see and for how long. You can take a request back, and a request you get opens to their card.
@@ -69,9 +76,10 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **New fonts** (user's request): text is set in Montserrat, and the app's headlines in Philosopher.
 - **Shelf has more depth** (user's request): a soft shadow falls under the curved line below Reading now, and every book has a little more shadow behind it, the same on iPhone and Android.
 - **A circle's painting behind Reading now** (user's request) runs crisp to both sides of the screen, without the fades, and ends at the curved line.
-- Updated the nearby sync SDK to 0.35.1, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
+- Updated the nearby sync SDK to 0.36.0, with fixes to how messages are sent again and to a removed member's waiting messages, and the app's other libraries to their latest small updates.
 
 ### Fixed
+- **Stoddle leaves watches and earbuds alone** (user's request): it no longer connects to Bluetooth devices nearby that aren't running Stoddle.
 - **Names of people nearby come through**: your name is sent again until it reaches the other phone.
 - **Lending no longer gets stuck between two phones**: both now agree on whether a book is lent, also when an offer is taken back just as the friend accepts it. A cover that didn't go the first time goes again by itself.
 - **A borrowed book is on your shelf once**: the same copy lent to you again goes on where it was, and a double from before is tidied. A book you logged reading in is never removed.
