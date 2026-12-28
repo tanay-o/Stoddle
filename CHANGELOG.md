@@ -4,6 +4,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+## [1.2.0]: 2026-12-28 (build 39, beta 1)
+
 ### Added
 - **100 Bloom, on us** (user's request): everyone gets it once, new to Stoddle or not.
 - **The friends bar shows what each friend waits for** (user's request): the ring round a face on Messages has a colour for a book, a message and a request. Tap it to answer everything from that person on one page, with the buttons or a swipe: right accepts, left declines. A green dot means nearby. Someone who isn't a friend yet joins the bar while they wait for an answer.

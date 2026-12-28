@@ -4,7 +4,7 @@ Open-source React Native app for iOS and Android where reading circles track a b
 
 ## Status
 
-- `main` is 1.1.0 (build 38), which testers have, plus the 1.2 work under `[Unreleased]` in `CHANGELOG.md`, being checked on phones as 1.2.0. Builds go to testers through TestFlight, and the approved build is promoted to the App Store; Google Play follows later. The betas are the phone test.
+- `main` is 1.2.0 (build 39), not uploaded yet and being checked on phones. Testers have 1.1.0 (build 38). Builds go to testers through TestFlight, and the approved build is promoted to the App Store; Google Play follows later. The betas are the phone test.
 - `CHANGELOG.md` has what each version holds, `docs/IDEAS.md` what is parked, and `docs/DEVIATIONS.md` every change to the spec and why.
 - Each folder under `src/` has a README for whoever works there.
 - Rooms are called circles in the app and the code.
