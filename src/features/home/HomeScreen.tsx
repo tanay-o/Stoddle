@@ -47,7 +47,6 @@ import { useDialInset } from '../../ui/dialInset';
 import { useBookMenu } from '../../stores/bookMenu';
 import { shelfBookOf } from '../holdBook';
 import { ensureNearby } from '../nearbyGate';
-import { useTabBadges } from '../useTabBadges';
 
 type Props = NativeStackScreenProps<CirclesParams, 'CirclesList'>;
 
@@ -309,8 +308,7 @@ export function HomeScreen({ navigation }: Props) {
   const join = () => navigation.navigate('JoinCircle');
   // The Circles tab's gems (0.12.0): screen actions live on the dial.
   const dialScroll = useDialScroll();
-  const badge = useTabBadges().Circles;
-  useDialPageGems(navigation, tabGems('Circles', { create, join }, badge));
+  useDialPageGems(navigation, tabGems('Circles', { create, join }));
   const syncProblem = useSyncProblem();
   useWalkthroughVisit('CirclesList');
 

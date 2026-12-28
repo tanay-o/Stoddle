@@ -58,9 +58,6 @@ export const NOTE_GROWS_MS = 420;
 export const PAGE_TUCKS_MS = 650;
 export const PAGE_LANDS_MS = 800;
 
-/** A new kind's colour coming in from a dial button's rim, and closing to its ring (2026-12-28). */
-export const RING_ARRIVES = { comes: 300, settles: 360 } as const;
-
 /** Exits are about 20% shorter than the matching entrance. */
 export function exitMs(entranceMs: number): number {
   return Math.round(entranceMs * 0.8);

@@ -552,7 +552,7 @@ export const waitingColours = {
   book: '#CC5410',
   message: '#0F7F78',
   request: '#8A55CE',
-  /** The dial's and Notifications' alone (2026-12-28). */
+  /** Notifications' alone (2026-12-28). */
   meetup: '#1B79C0',
   bloom: '#E21277',
   nearby: '#3F8A35',

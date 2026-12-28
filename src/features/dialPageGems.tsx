@@ -26,7 +26,6 @@ import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { SCROLL_START, scrollGemsStep } from '../domain/dial';
 import type { ScrollGems } from '../domain/dial';
 
-import type { WaitingKind } from '../domain/friendsBar';
 import type { IconProps } from '../ui/icons';
 import { TabEdges } from './TabEdges';
 
@@ -38,8 +37,6 @@ export interface PageGem {
   onPress: () => void;
   /** A count drawn on the gem, as on the tabs (0.12.0): Notifications waiting, say. 0 hides it. */
   badge?: number;
-  /** Its ring's colours: each kind it holds (2026-12-28). */
-  kinds?: WaitingKind[];
 }
 
 export interface PageGems {

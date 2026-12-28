@@ -103,9 +103,6 @@ test('the bell holds Shelf’s count', () => {
     spoken: '1 waiting',
     dot: null,
     gems: { notifications: 1 },
-    gemKinds: { notifications: ['bloom'] },
-    kinds: ['bloom'],
-    stays: [],
   });
   expect(withoutGemCounts(badge, 1)).toBeUndefined();
   // A screen whose gems don't include the bell leaves the count on the tab.
@@ -145,35 +142,4 @@ test('a tab that isn’t on the dial counts on the bell', () => {
 test('the Log tab is called Shelf; the others keep their names', () => {
   expect(tabLabel('Log')).toBe('Shelf');
   expect(tabLabel('Me')).toBe('Me');
-});
-
-test('each tab wears the colours of what waits there, and its gems take theirs', () => {
-  const badges = tabBadges({
-    ...quiet,
-    notices: [bloom, unlock, invite, friend, loan, meetup],
-    circleUnread: 2,
-    directUnread: 1,
-  });
-  expect(badges.Log?.kinds).toEqual(['bloom']);
-  expect(badges.Events?.kinds).toEqual(['meetup']);
-  expect(badges.Messages?.kinds).toEqual(['book', 'message', 'request']);
-  expect(badges.Circles?.kinds).toEqual(['message', 'request']);
-  // Add friend and Join a circle hold the requests; the rest stays on the tab.
-  expect(badges.Messages?.gems).toEqual({ friend: 1 });
-  expect(badges.Messages?.gemKinds).toEqual({ friend: ['request'] });
-  expect(withoutGemCounts(badges.Messages, 1)).toMatchObject({
-    count: 2,
-    kinds: ['book', 'message'],
-  });
-  expect(badges.Circles?.gems).toEqual({ join: 1 });
-  expect(withoutGemCounts(badges.Circles, 1)?.kinds).toEqual(['message']);
-});
-
-test('a tab that is off the dial leaves its colours with the bell', () => {
-  const { Log } = tabBadges({
-    ...quiet,
-    notices: [meetup],
-    onDial: ['Log', 'Me'],
-  });
-  expect(Log?.gemKinds).toEqual({ notifications: ['meetup'] });
 });

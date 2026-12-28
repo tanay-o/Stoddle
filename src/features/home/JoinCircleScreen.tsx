@@ -135,7 +135,7 @@ export function JoinCircleScreen({ navigation }: Props) {
       default:
         return (
           <>
-            {/* Its gem on the dial counts these (2026-12-28), so they are here to answer. */}
+            {/* The invitations that wait can be answered here too (2026-12-28). */}
             {invites.map(n => (
               <NoticeRow key={n.id} notice={n} />
             ))}

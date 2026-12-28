@@ -16,7 +16,7 @@ import { useColors, waitingColours } from './theme';
 export const ringSize = (picture: number) => picture * 1.14;
 
 /** The coloured parts alone, inside an `Svg`: one for each kind, with a gap between them. */
-export function RingParts({
+function RingParts({
   middle,
   r,
   line,

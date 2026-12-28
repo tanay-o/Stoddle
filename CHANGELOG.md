@@ -42,7 +42,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **A sign that a circle is catching up** (user's request): a small ring turns while your circle's news comes in from a phone nearby.
 
 - **Swipe to answer in Notifications** (user's request): swipe a request right to accept it, or left to decline.
-- **Colours on the dial** (user's request): the dial, its tabs and their buttons wear a ring for what waits: a book, a message, a request, a meetup or Bloom. The number is inside the button.
+- **Colours in Notifications** (user's request): each one has a ring in its kind's colour: a book, a message, a request, a meetup or Bloom.
 - **Why sync is off stands above the buttons** (user's request), and goes up with the tabs while you hold the dial.
 - **Smaller notifications, all one size** (user's request), with a tick and a cross to answer.
 - Add friend lists the requests waiting for you, and Join a circle your invitations.

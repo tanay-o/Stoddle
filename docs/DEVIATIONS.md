@@ -1147,3 +1147,10 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Every button keeps its size**, 52 pt for gems and 64 for the dial, with or without something waiting: the ring lies along the inside of its edge. A friend's ring touches the picture.
 - **The label for the mist stands above the gems** and goes up with the tabs. It is over the scrim, so it can be tapped while the dial is open.
 - The Circles page ends higher, so its small buttons don't cover "Built with Offline Protocol".
+
+## The dial as it was before the rings (user's request 2026-12-28)
+
+- **The rings, and the numbers inside the buttons, are taken out.** The bookmark, the corner badges and the `gilt` dot are back as they were, so the two sections above no longer describe the dial. The rings are in the history of `feat/dial-rings`, up to 32a5a7f.
+- **The colours stay in Messages and on the Notifications page**, whose small rows, tick and cross, and swipes stay too.
+- Add friend and Join a circle still list what waits for you, but their buttons on the dial no longer count it.
+- The label for the mist still stands above the small buttons.

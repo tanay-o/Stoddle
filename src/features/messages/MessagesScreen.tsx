@@ -58,7 +58,6 @@ import { useDialPageGems, useDialScroll } from '../dialPageGems';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { AddFriendSheet } from '../me/AddFriendSheet';
 import { NoticeRow } from '../notices/NoticeRow';
-import { useTabBadges } from '../useTabBadges';
 import { openCircleFrom } from '../log/bookCircles';
 import { FriendsBar } from './FriendsBar';
 import { InboxRow } from './InboxRow';
@@ -180,18 +179,13 @@ export function MessagesScreen({ navigation }: Props) {
   const dialScroll = useDialScroll();
 
   useWalkthroughVisit('MessagesHome');
-  const badge = useTabBadges().Messages;
   useDialPageGems(
     navigation,
-    tabGems(
-      'Messages',
-      {
-        compose: () => navigation.navigate('NewMessage'),
-        friend: () => setBefriend({ address: null }),
-        scan: () => navigation.navigate('ScanCode'),
-      },
-      badge,
-    ),
+    tabGems('Messages', {
+      compose: () => navigation.navigate('NewMessage'),
+      friend: () => setBefriend({ address: null }),
+      scan: () => navigation.navigate('ScanCode'),
+    }),
   );
 
   const heldFriend = friends.find(f => f.address === heldPerson);

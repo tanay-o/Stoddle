@@ -12,13 +12,7 @@ export type WaitingKind = 'book' | 'message' | 'request' | 'meetup' | 'bloom';
 /** The ring's order, from the top round to the right. */
 const KINDS: WaitingKind[] = ['book', 'message', 'request', 'meetup', 'bloom'];
 
-/** Each kind once, in the ring's order. */
-export const inRingOrder = (kinds: Iterable<WaitingKind>): WaitingKind[] => {
-  const all = new Set(kinds);
-  return KINDS.filter(kind => all.has(kind));
-};
-
-/** The kind of any notice, so the dial, its gems and Notifications colour it alike (2026-12-28). */
+/** The kind of any notice, for its colour in Notifications (2026-12-28). */
 export function kindOf(notice: NoticeKind): WaitingKind {
   switch (notice) {
     case 'friend_request':

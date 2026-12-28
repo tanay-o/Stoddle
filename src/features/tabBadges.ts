@@ -2,11 +2,8 @@
 /**
  * The numbers and dots on the dial (2026-12-07). Each notification counts once, on the tab where it
  * opens. When a gem under that tab holds it, as Shelf's bell does, the number moves from the tab to
- * the gem while the tab's gems are out (`withoutGemCounts`). The ring's colours go the same way
- * (2026-12-28).
+ * the gem while the tab's gems are out (`withoutGemCounts`).
  */
-import { inRingOrder, kindOf } from '../domain/friendsBar';
-import type { WaitingKind } from '../domain/friendsBar';
 import { noticeTab } from '../domain/notices';
 import type { Notice } from '../domain/notices';
 
@@ -41,11 +38,6 @@ export interface TabBadge {
   dot: string | null;
   /** How much of the count each of the tab's own gems holds, by gem key. */
   gems?: Record<string, number>;
-  /** The colours of its ring: each kind waiting, once. */
-  kinds?: WaitingKind[];
-  /** The colours that move on to each of its gems, and those that stay when they have. */
-  gemKinds?: Record<string, WaitingKind[]>;
-  stays?: WaitingKind[];
 }
 
 export type TabBadges = Partial<Record<TabName, TabBadge>>;
@@ -64,30 +56,8 @@ export function tabBadges(state: TabState): TabBadges {
     Events: 0,
     Me: 0,
   };
-  const kinds: Record<TabName, WaitingKind[]> = {
-    Log: [],
-    Circles: state.circleUnread > 0 ? ['message'] : [],
-    Messages: state.directUnread > 0 ? ['message'] : [],
-    Events: [],
-    Me: [],
-  };
-  const onGem = { friend: 0, join: 0 };
-  /** Each tab's kinds that none of its gems takes. */
-  const stays = {
-    Circles: [...kinds.Circles],
-    Messages: [...kinds.Messages],
-  };
-  for (const n of state.notices) {
-    if (n.kind === 'unread') continue;
-    const tab = noticeTab(n);
-    waiting[tab] += 1;
-    kinds[tab].push(kindOf(n.kind));
-    // Add friend lists friends' requests, and Join a circle its invitations.
-    if (tab === 'Messages' && n.kind === 'friend_request') onGem.friend += 1;
-    else if (tab === 'Circles' && n.kind === 'circle_invite') onGem.join += 1;
-    else if (tab === 'Messages' || tab === 'Circles')
-      stays[tab].push(kindOf(n.kind));
-  }
+  for (const n of state.notices)
+    if (n.kind !== 'unread') waiting[noticeTab(n)] += 1;
 
   const tabs: Record<Exclude<TabName, 'Log'>, TabBadge> = {
     Circles: {
@@ -120,40 +90,17 @@ export function tabBadges(state: TabState): TabBadges {
 
   const badges: TabBadges = {};
   let bell = waiting.Log;
-  const bellKinds = [...kinds.Log];
   for (const name of Object.keys(tabs) as (keyof typeof tabs)[]) {
     const badge = tabs[name];
-    if (!state.onDial.includes(name)) {
-      bell += badge.count;
-      bellKinds.push(...kinds[name]);
-    } else if (badge.count > 0 || badge.dot)
-      badges[name] = { ...badge, kinds: inRingOrder(kinds[name]) };
+    if (!state.onDial.includes(name)) bell += badge.count;
+    else if (badge.count > 0 || badge.dot) badges[name] = badge;
   }
-  if (badges.Messages && onGem.friend > 0)
-    Object.assign(badges.Messages, {
-      gems: { friend: onGem.friend },
-      gemKinds: { friend: ['request'] },
-      stays: inRingOrder(stays.Messages),
-    });
-  if (badges.Circles && onGem.join > 0)
-    Object.assign(badges.Circles, {
-      gems: { join: onGem.join },
-      gemKinds: { join: ['request'] },
-      stays: inRingOrder(stays.Circles),
-    });
   if (bell > 0 || state.timerRunning) {
     badges.Log = {
       count: bell,
       spoken: join([some(bell, 'waiting')]),
       dot: state.timerRunning ? 'timer running' : null,
-      ...(bell > 0
-        ? {
-            kinds: inRingOrder(bellKinds),
-            gems: { notifications: bell },
-            gemKinds: { notifications: inRingOrder(bellKinds) },
-            stays: [],
-          }
-        : null),
+      ...(bell > 0 ? { gems: { notifications: bell } } : null),
     };
   }
   return badges;
@@ -171,10 +118,5 @@ export function withoutGemCounts(
   if (!badge || onGems <= 0) return badge;
   const count = Math.max(0, badge.count - onGems);
   if (count === 0 && !badge.dot) return undefined;
-  return {
-    count,
-    spoken: join([some(count, 'waiting')]),
-    dot: badge.dot,
-    kinds: badge.stays ?? badge.kinds,
-  };
+  return { count, spoken: join([some(count, 'waiting')]), dot: badge.dot };
 }

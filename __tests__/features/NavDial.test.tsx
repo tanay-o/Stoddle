@@ -894,9 +894,6 @@ describe('a number follows the path down the dial', () => {
     spoken: '1 waiting',
     dot: null,
     gems: { notifications: 1 },
-    kinds: ['bloom'],
-    gemKinds: { notifications: ['bloom'] },
-    stays: [],
   };
   const bell: PageGem = {
     key: 'notifications',
@@ -904,7 +901,6 @@ describe('a number follows the path down the dial', () => {
     Icon: PlusIcon,
     onPress: () => {},
     badge: 1,
-    kinds: ['bloom'],
   };
   const button = (name: string) => screen.queryByRole('button', { name });
 
@@ -962,37 +958,16 @@ describe('a number follows the path down the dial', () => {
     expect(button('Shelf, timer running')).toBeTruthy();
   });
 
-  test('the closed dial wears the bell’s colour once the bell has tucked away', async () => {
+  test('the closed dial shows a dot once the bell has tucked away', async () => {
     const { view } = setup({
       index: 1,
       badges: { Log: one },
       pageGems: [bell],
     });
     await view;
-    expect(screen.queryByTestId('dial-ring-bloom', hidden)).toBeNull();
-    await scrollTo(100);
-    expect(screen.getByTestId('dial-ring-bloom', hidden)).toBeTruthy();
-  });
-
-  test('the closed dial wears the other tabs’ colours, not the open one’s', async () => {
-    const on = (kinds: TabBadge['kinds']): TabBadge => ({
-      count: 1,
-      spoken: '1 waiting',
-      dot: null,
-      kinds,
-    });
-    const { view } = setup({
-      index: 0,
-      badges: {
-        Circles: on(['message']),
-        Events: on(['meetup']),
-        Log: on(['bloom']),
-      },
-    });
-    await view;
-    expect(screen.getByTestId('dial-ring-meetup-bloom', hidden)).toBeTruthy();
-    expect(screen.getByTestId('gem-ring-message', hidden)).toBeTruthy();
     expect(screen.queryByTestId('nav-dial-dot', hidden)).toBeNull();
+    await scrollTo(100);
+    expect(screen.getByTestId('nav-dial-dot', hidden)).toBeTruthy();
   });
 });
 
@@ -1029,7 +1004,7 @@ test.each([320, 430])(
       const ring = Number(track.bottom) + Number(track.height) - 16 - 26;
       expect(await foot()).toBeGreaterThanOrEqual(ring + 30);
       // A ring's width lower without it.
-      expect(overTabs).toBeCloseTo((await foot()) - 60);
+      expect(overTabs).toBe((await foot()) - 60);
       expect(screen.getByTestId('dial-readout-name', hidden)).toHaveTextContent(
         'Circles',
       );

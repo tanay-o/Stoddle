@@ -167,7 +167,7 @@ export function AddFriendSheet({ visible, address, renewing, onClose }: Props) {
         ]}
         onClose={onClose}
       >
-        {/* Its gem on the dial counts these (2026-12-28), so they come first. */}
+        {/* Requests that wait can be answered here too (2026-12-28). */}
         {requests.length > 0 ? (
           <View style={styles.requests}>
             {requests.map(n => (

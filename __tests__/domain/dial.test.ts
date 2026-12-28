@@ -8,6 +8,8 @@ import {
   optionOffset,
   optionTravel,
   pick,
+  pointerRotation,
+  rotationFor,
   spreadFor,
   thumbAngle,
   INTRO,
@@ -23,7 +25,6 @@ import {
   trackArc,
   litDashOffset,
 } from '../../src/domain/dial';
-import { sizes } from '../../src/ui/theme';
 
 const ANGLES = optionAngles(5, 150);
 const DEAD = 28;
@@ -79,6 +80,23 @@ test('a thumb below the button clamps to the nearest end', () => {
   expect([0, 4]).toContain(
     pick(straightDown.dx, straightDown.dy, DEAD, ANGLES),
   );
+});
+
+test('the pointer turns clockwise from straight up, and stays on the top half', () => {
+  const up = at(90);
+  const left = at(180);
+  const right = at(0);
+  const below = at(-45);
+  expect(pointerRotation(up.dx, up.dy)).toBeCloseTo(0);
+  expect(pointerRotation(left.dx, left.dy)).toBeCloseTo(-90);
+  expect(pointerRotation(right.dx, right.dy)).toBeCloseTo(90);
+  expect(pointerRotation(below.dx, below.dy)).toBeCloseTo(90);
+});
+
+test('an option angle maps to the pointer rotation that faces it', () => {
+  expect(rotationFor(90)).toBe(0);
+  expect(rotationFor(165)).toBe(-75);
+  expect(rotationFor(15)).toBe(75);
 });
 
 test('an option sits on the arc at its angle, above the centre', () => {
@@ -295,15 +313,4 @@ describe('scrollGemsStep', () => {
     expect(scrollGemsStep(SCROLL_START, SCROLL_STEP).signal).toBe('hide');
     expect(scrollGemsStep(SCROLL_START, SCROLL_STEP - 1).signal).toBeNull();
   });
-});
-
-test('the lit tab never touches the next one', () => {
-  const LIT = 1.15;
-  for (const count of [2, 3, 4, 5]) {
-    const [a, b] = optionAngles(count, spreadFor(count)).map(angle =>
-      optionOffset(angle, sizes.dialRadius),
-    );
-    const apart = Math.hypot(a.x - b.x, a.y - b.y);
-    expect(apart - (sizes.dialOption * (LIT + 1)) / 2).toBeGreaterThan(3);
-  }
 });
