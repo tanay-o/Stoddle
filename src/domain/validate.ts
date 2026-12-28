@@ -41,8 +41,6 @@ function result<E>(errors: E[]): { ok: true } | Failure<E> {
   return errors.length > 0 ? { ok: false, errors } : { ok: true };
 }
 
-export type BookError = 'PAGES_NOT_POSITIVE' | 'FINISH_BEFORE_START';
-
 export type EventError =
   | 'TITLE_REQUIRED'
   | 'END_NOT_AFTER_START'

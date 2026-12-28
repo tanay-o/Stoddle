@@ -31,7 +31,7 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 ## Components
 
 Book covers (`BookCover`, `BindingFill`, `CoverGlow`), people (`Avatar`), lists and forms
-(`Group`/`Row`, `FormRows`, `SegmentedControl`, `Chips`, `WheelPicker`, `StarRating`),
+(`Group`/`Row`, `FormRows`, `SegmentedControl`, `Chips`, `StarRating`),
 prompts and sheets (`ActionSheet`, a menu when it has a `top`, `StageBar` (named stages on a bar), `GrowSheet`, `TextPrompt`, `NumberPrompt`), `NumberWheel` (a number dragged up or down, a tick each), `CentreWipe` (shows its children in a circle growing from a point), `DiscWipe` (the same for a round button's face, only scaled, so it stays smooth), and the rest:
 `Button`, `Badge`, `EmptyState`, `Skeleton`, `ProgressBar`, `Marquee`, `DateTile`, `BarChart` (minutes as bars) and `WeeklyChart` on it,
 `StatusLine`, `icons.tsx` (24-box stroke icons; add new ones with `Icon`), `TabIcons.tsx`,
@@ -47,9 +47,8 @@ three-button system alert for each phone.
 1.0.0: `OfflineProtocolBadge.tsx`, "Built with Offline Protocol" with their mark drawn in `faded`, at the very
 bottom of Messages, Circles and About, as `LICENSE-EXCEPTION` asks; keep it on every screen that has it.
 
-0.11.0: `IconButton.tsx` (round icon-only button with a caption), `OwnedBadge.tsx`,
-`circleBackgrounds.ts` (the paintings' pictures by number). `BookCover` takes `shadow={false}` for a
-cover that moves; `WheelPicker` is a sideways wheel of five slots, faded on the UI thread.
+0.11.0: `OwnedBadge.tsx`, `circleBackgrounds.ts` (the paintings' pictures by number). `BookCover`
+takes `shadow={false}` for a cover that moves.
 
 0.11.1: `PaintingBackdrop.tsx` (a circle's painting placed on its focus; `foot` adds the paper wash behind Reading now and cuts the painting along the shelf's bend, 1.2), `circleBackgrounds.backgroundSize`, `theme.painting`.
 

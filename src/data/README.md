@@ -53,7 +53,7 @@ as its first argument; stores pass `services().db`.
   which limit (`busy`, `limit` for a 429, `isbnLimit` for the covers server's limit on covers by
   ISBN, which then rests 5 minutes while the search goes on).
 - `coverColours.ts`, `pickCsv.ts`: reading a cover's colours; picking files to import (any file,
-  several at once, since 2026-12-15; `pickImportText` reads one file for onboarding's restore).
+  several at once, since 2026-12-15).
   `readImportFile.ts` turns a file's bytes into text (UTF-8, UTF-16 or, since 1.1,
   Windows-1252), Excel sheets (unzipped
   with `fflate`), or unreadable.

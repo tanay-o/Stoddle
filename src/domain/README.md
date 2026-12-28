@@ -58,4 +58,4 @@ share with a circle), `favourites.ts`, `tilt.ts` (how a cover leans), `matchesBo
 
 0.11.1: `shelfFan.ts` (the pose of each cover in a wheel stop's fan, shared by the wheel and the open shelf).
 
-0.15.0: `readingTimer.ts` (the time the reading timer has counted), `typedValue.ts` (a number typed into a wheel).
+0.15.0: `readingTimer.ts` (the time the reading timer has counted), `typedValue.ts` (a typed whole number, checked against a range).

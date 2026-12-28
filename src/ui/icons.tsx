@@ -133,16 +133,6 @@ export function PlusIcon(props: IconProps) {
   );
 }
 
-/** A note with its corner turned up: things to stick on a page. */
-export function NoteIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <Path d="M5 4h14v10l-5 6H5z" />
-      <Path d="M19 14h-5v6" />
-    </Icon>
-  );
-}
-
 export function UndoIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -185,15 +175,6 @@ export function ArrowUpIcon(props: IconProps) {
     <Icon {...props}>
       <Path d="M12 19V5.5" />
       <Path d="m6 11 6-6 6 6" />
-    </Icon>
-  );
-}
-
-export function ArrowDownIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <Path d="M12 5v13.5" />
-      <Path d="m6 13 6 6 6-6" />
     </Icon>
   );
 }
@@ -682,17 +663,6 @@ export function SmileIcon(props: IconProps) {
       <Circle cx={12} cy={12} r={8.5} />
       <Path d="M8.500 14.200c.9 1.200 2.100 1.800 3.500 1.800s2.600-.6 3.500-1.800" />
       <Path d="M9.200 9.700h.01M14.800 9.700h.01" />
-    </Icon>
-  );
-}
-
-/** Rings round a middle: the reading goals, in setup. */
-export function TargetIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <Circle cx={12} cy={12} r={8.5} />
-      <Circle cx={12} cy={12} r={4.8} />
-      <Circle cx={12} cy={12} r={1} />
     </Icon>
   );
 }

@@ -189,8 +189,3 @@ async function findMore(bookId: string): Promise<FindResult> {
   run();
   return result;
 }
-
-/** Resolves once nothing downloads: tests. */
-export function editionsIdle(): Promise<void> {
-  return running ?? Promise.resolve();
-}

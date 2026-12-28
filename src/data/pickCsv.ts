@@ -16,9 +16,9 @@ import type { ImportFile } from '../domain/importAny';
 import { importFileFromBytes } from './readImportFile';
 
 /** The picked files' uris and names, or null if the picker was cancelled. */
-async function pickFiles(several: boolean) {
+async function pickFiles() {
   try {
-    return await pick({ type: [types.allFiles], allowMultiSelection: several });
+    return await pick({ type: [types.allFiles], allowMultiSelection: true });
   } catch (error) {
     if (isErrorWithCode(error) && error.code === errorCodes.OPERATION_CANCELED)
       return null;
@@ -39,7 +39,7 @@ async function bytesOf(uri: string, name: string): Promise<Uint8Array> {
 
 /** The picked files, read, or null if the picker was cancelled. Throws if one can't be read. */
 export async function pickImportFiles(): Promise<ImportFile[] | null> {
-  const picked = await pickFiles(true);
+  const picked = await pickFiles();
   if (picked === null) return null;
   const files: ImportFile[] = [];
   for (const [index, file] of picked.entries()) {
@@ -47,16 +47,4 @@ export async function pickImportFiles(): Promise<ImportFile[] | null> {
     files.push(...importFileFromBytes(name, await bytesOf(file.uri, name)));
   }
   return files;
-}
-
-/**
- * One picked file's text, for restoring a Stoddle export at onboarding, or null if the picker
- * was cancelled. A file that isn't text reads as empty, which isn't an export.
- */
-export async function pickImportText(): Promise<string | null> {
-  const picked = await pickFiles(false);
-  if (picked === null || picked.length === 0) return null;
-  const name = picked[0].name ?? 'export';
-  const [file] = importFileFromBytes(name, await bytesOf(picked[0].uri, name));
-  return file && 'text' in file ? file.text : '';
 }

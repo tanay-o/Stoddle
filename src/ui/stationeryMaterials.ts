@@ -156,12 +156,6 @@ half4 main(float2 p) {
 }
 `;
 
-export const STATIONERY_SHADERS = {
-  paper: PAPER,
-  brass: BRASS,
-  cloudy: CLOUDY,
-};
-
 export const stationeryMaterials = {
   paper: Skia.RuntimeEffect.Make(PAPER),
   brass: Skia.RuntimeEffect.Make(BRASS),
