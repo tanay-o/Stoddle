@@ -62,6 +62,7 @@ import { attachCircle, attachCircleCovers } from './stores/circle';
 import { attachCircles } from './stores/circles';
 import { useCrashReport } from './stores/crashReport';
 import { useSetupAgain } from './stores/setupAgain';
+import { useSyncAsk } from './stores/syncAsk';
 import { useGoalsPage } from './stores/goalsPage';
 import { configureServices } from './stores/services';
 import { attachStats } from './stores/stats';
@@ -158,6 +159,11 @@ useSetupAgain
   .getState()
   .load()
   .catch(error => console.warn('[setup]', error));
+// Whether the note about sync has been shown (1.2).
+useSyncAsk
+  .getState()
+  .load()
+  .catch(error => console.warn('[sync]', error));
 useNotificationPrefs
   .getState()
   .load()

@@ -204,11 +204,14 @@ export function TimeRow({
 export function SwitchRow({
   title,
   detail,
+  left,
   value,
   onChange,
   trackOn,
 }: {
   title: string;
+  /** An icon before the title. */
+  left?: React.ReactNode;
   /** A quiet line under it. */
   detail?: string;
   value: boolean;
@@ -219,6 +222,7 @@ export function SwitchRow({
   const colors = useColors();
   return (
     <View style={[styles.row, styles.switchRow]}>
+      {left}
       {detail ? (
         <View style={styles.switchText}>
           <Text style={styles.dateLabel}>{title}</Text>

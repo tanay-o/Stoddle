@@ -14,7 +14,7 @@ import { useWalkthroughs } from './walkthroughs';
 
 export async function resetSettings(): Promise<void> {
   // What others can see goes first, so it is off even if a later write fails.
-  await useHello.getState().setVisible(false);
+  await useHello.getState().unchoose();
   await useHello.getState().followActiveProfile();
   const look = useAppearance.getState();
   await look.setInternet(DEFAULT_LOOK.internet);

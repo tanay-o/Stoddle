@@ -40,7 +40,12 @@ jest.mock('@offline-protocol/mesh-sdk', () => ({
       mockLog.push('destroy');
     });
     setBatteryState = jest.fn(async () => {});
-    enableTransport = jest.fn(async () => {});
+    enableTransport = jest.fn(async (type: string) => {
+      mockLog.push(`enable:${type}`);
+    });
+    setBleVisibility = jest.fn(async (mode: string) => {
+      mockLog.push(`visibility:${mode}`);
+    });
     disableTransport = jest.fn(async () => {});
     isBluetoothEnabled = jest.fn(async () => true);
     requestEnableBluetooth = jest.fn(async () => false);
@@ -483,6 +488,42 @@ describe('direct messages', () => {
     timestamp: 1700000000000,
     reply_to_msg: 'm0',
   };
+
+  test('hidden until told otherwise, and before the radio starts', async () => {
+    const { service } = build();
+    await service.start();
+    expect((latest() as any).config.transports.ble).toEqual({
+      enabled: true,
+      visibility: 'hidden',
+    });
+    await service.startSync();
+    expect(mockLog.indexOf('visibility:hidden')).toBeGreaterThan(-1);
+    expect(mockLog.indexOf('visibility:hidden')).toBeLessThan(
+      mockLog.indexOf('enable:ble'),
+    );
+  });
+
+  test('a choice made with sync off waits for it; with sync on it counts at once', async () => {
+    const { service } = build();
+    await service.start();
+    await service.setVisible(true);
+    const calls = () =>
+      (latest() as any).setBleVisibility.mock.calls.map((c: any[]) => c[0]);
+    expect(calls()).toEqual([]);
+    await service.startSync();
+    expect(calls()).toEqual(['everyone']);
+    await service.setVisible(false);
+    expect(calls()).toEqual(['everyone', 'hidden']);
+    await service.stopSync();
+    await service.setVisible(true);
+    expect(calls()).toEqual(['everyone', 'hidden']);
+    await service.setVisible(false);
+    // Kept when the mesh is closed and opened again.
+    await service.stop();
+    await service.startSync();
+    expect((latest() as any).config.transports.ble.visibility).toBe('hidden');
+    expect(calls()).toEqual(['hidden']);
+  });
 
   test('sends one message to the peer through the SDK and returns its id', async () => {
     const { service } = build();

@@ -11,10 +11,12 @@ import Clipboard from '@react-native-clipboard/clipboard';
 import QRCode from 'react-native-qrcode-svg';
 
 import { inviteCode } from '../../domain/docs';
+import { useHello } from '../../stores/hello';
 import { useIdentity } from '../../stores/identity';
 import { useProfiles } from '../../stores/profiles';
 import { Avatar } from '../../ui/Avatar';
 import { Button } from '../../ui/Button';
+import { Group } from '../../ui/Group';
 import { Skeleton } from '../../ui/Skeleton';
 import { StatusLine } from '../../ui/StatusLine';
 import { useDialInset } from '../../ui/dialInset';
@@ -26,6 +28,7 @@ import {
   spacing,
   useColors,
 } from '../../ui/theme';
+import { FindMeRow, HIDDEN_PAIR } from '../FindMeRow';
 
 /** The switch's height and the air over it, which the page scrolls clear of. */
 const FOOT = sizes.minTap + spacing.sm + spacing.md;
@@ -46,6 +49,9 @@ export function MineSide({ foot }: { foot: ReactNode }) {
     return () => clearTimeout(timer);
   }, [copied]);
 
+  // Stays once switched on here, so the row doesn't go from under the thumb.
+  const visible = useHello(state => state.visible);
+  const [hiddenAtFirst] = useState(() => !useHello.getState().visible);
   const name = me?.name ?? '';
   return (
     <View style={styles.page}>
@@ -87,6 +93,15 @@ export function MineSide({ foot }: { foot: ReactNode }) {
             )}
           </View>
         </View>
+        {hiddenAtFirst ? (
+          <View style={styles.hidden}>
+            <Group>
+              <FindMeRow
+                detail={visible ? undefined : `You're hidden. ${HIDDEN_PAIR}`}
+              />
+            </Group>
+          </View>
+        ) : null}
         {address ? (
           <>
             <Text style={styles.line}>
@@ -160,6 +175,7 @@ const useStyles = makeStyles((colors, type) => ({
   plainName: { ...type.title1, color: colors.qrInk, textAlign: 'center' },
   handle: { ...type.subhead, color: colors.qrFaded },
   code: { marginTop: spacing.md },
+  hidden: { alignSelf: 'stretch' },
   line: { ...type.subhead, color: colors.faded, textAlign: 'center' },
   failed: { ...type.subhead, color: colors.danger, textAlign: 'center' },
   foot: { position: 'absolute', left: spacing.md, right: spacing.md },

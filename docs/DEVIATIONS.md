@@ -1135,6 +1135,14 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **How far a lent book is goes once** (`ephemeral`): each word replaces the last, so one that can't go now is dropped instead of waiting behind the files. The word sent when the other phone lists what it has still goes the ordinary way, as it must arrive.
 - **Taking back an offer** also drops the copies still waiting on this phone (`cancelOutgoingMessage`; their ids are in `kv`, `loan_offer_<id>`). "Withdraw" is still sent, since a copy may have left already.
 
+## Visible nearby off hides the phone (1.2, plan and pictures approved 2026-12-28)
+
+- **What it does:** off, the phone stops announcing itself (`setBleVisibility`, SDK 0.36). Until now it only held back the hello. It counts as hidden until the saved choice is read, and that is set before the radio starts. A choice made with sync off waits for Start sync, as on iPhone showing the phone can start the announcement.
+- **What it doesn't do:** a hidden phone still looks for others, and the Stoddle phones it connects to learn its address. The words under the switch say so.
+- **Two hidden phones never find each other,** friends or not. So the first Start sync asks once, if it is off and the reader hasn't chosen since this came: phones set up before 1.2 have it off. A choice in setup or Settings counts, a tap outside the question means Stay hidden, and Reset settings lets it ask again. Nothing that tries again by itself asks.
+- **One picture** (`NearbyPicture`): rings reach out from you while you can be found, a dashed ring closes round you while hidden. The switch (`FindMeRow`) is the same in setup, Privacy, My code, Add a friend and New message. Privacy opens with it, over Internet lookups.
+- **The note that sync waits** comes once, only to a phone set up before this version, never in the launch of the new setup's invitation, and not to someone who has started sync already (`SyncAskHost`, `stores/syncAsk.ts`).
+
 ## Take back a message (1.2, user-approved pictures 2026-12-28)
 
 - **Only between two people,** beside a message of yours that is waiting, or that was given to the mesh while they are out of reach. A circle's message goes to each member apart, so some may have it already: left out.

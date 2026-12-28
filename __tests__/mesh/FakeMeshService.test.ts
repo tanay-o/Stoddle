@@ -249,6 +249,21 @@ describe('direct messages', () => {
     expect(atB.map((e) => e.body)).toEqual(['new']);
   });
 
+  it('two hidden phones never meet; one that shows itself is enough', async () => {
+    const { a, b } = await pair();
+    const lost = record(a, 'neighbor_lost');
+    const seen = record(a, 'neighbor_seen');
+    const atB = record(b, 'direct_received');
+    await a.setVisible(false);
+    await b.setVisible(false);
+    expect(lost).toHaveLength(1);
+    await a.sendDirect('off1b', 'waits');
+    expect(atB).toEqual([]);
+    await b.setVisible(true);
+    expect(seen).toHaveLength(1);
+    expect(atB).toHaveLength(1);
+  });
+
   it('drops what a blocked phone sends', async () => {
     const { a, b } = await pair();
     const atB = record(b, 'direct_received');

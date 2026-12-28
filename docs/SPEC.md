@@ -192,7 +192,7 @@ export interface MeshService {
 
 Startup order in `OfflineMeshService.start()`, which must not change:
 
-1. Nothing is asked for and no radio goes on (user's decision 2026-12-28). `startSync()` calls `requestMeshPermissions()` and then turns the radios on, only once the reader taps Start sync. `stopSync()` turns them off.
+1. Nothing is asked for and no radio goes on (user's decision 2026-12-28). `startSync()` calls `requestMeshPermissions()` and then turns the radios on, only once the reader taps Start sync. Whether others can find the phone (`setVisible`) is set before them, hidden until the saved choice is read. `stopSync()` turns them off.
 2. `new OfflineProtocol({ appId: APP_ID, profile: 'default', transports: { ble: { enabled: true }, wifiDirect: { enabled: Platform.OS === 'android', autoAccept: true }, internet: { enabled: false }, nostr: { enabled: false } }, dors: { preferOnline: false } })`. Encryption stays at SDK defaults (on, fail-closed).
 3. Register **every** SDK listener synchronously, before any `await`. Inbound messages are acknowledged before the event fires, so a late listener loses data.
 4. `new DataStore()` and `setInterest(room, ['*'])` for each room in the SQLite `rooms` table (interest is not persisted and must be set before `start()`).

@@ -165,6 +165,7 @@ export class FakeMeshNetwork {
       b.running &&
       a.radio &&
       b.radio &&
+      (a.visible || b.visible) &&
       (this.groups.get(a.id) ?? 0) === (this.groups.get(b.id) ?? 0)
     );
   }
@@ -335,6 +336,15 @@ export class FakeMeshService implements MeshService {
       this.radio = true;
     });
     return this.id;
+  }
+
+  /** Found by others, unlike the real service, until a test or the app hides it. */
+  visible = true;
+
+  async setVisible(on: boolean): Promise<void> {
+    this.network.applyTopology(() => {
+      this.visible = on;
+    });
   }
 
   async stopSync(): Promise<void> {

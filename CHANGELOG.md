@@ -42,6 +42,8 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **A sign that a circle is catching up** (user's request): a small ring turns while your circle's news comes in from a phone nearby.
 
 - **Swipe to answer in Notifications** (user's request): swipe a request right to accept it, or left to decline.
+- **Hide your phone from people nearby**: **Let people nearby find me**, in setup and in Settings → Privacy, now hides the phone itself when it is off, not only your name. Two hidden phones never find each other, even when you're friends, so the first Start sync asks once. The switch is also on My code, Add a friend and New message while you're hidden.
+- **A note that sync waits for you**: shown once, if you had Stoddle before.
 - **Take back a message**: while a message to one person waits on your phone, **Take back** stands beside it. It asks first, and one already on its way may still arrive.
 - **Colours in Notifications** (user's request): each one has a ring in its kind's colour: a book, a message, a request, a meetup or Bloom.
 - **Why sync is off stands above the buttons** (user's request), and goes up with the tabs while you hold the dial.

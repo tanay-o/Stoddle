@@ -124,6 +124,11 @@ export interface MeshService {
   startSync(): Promise<Address>;
   /** Turns the radios off; the mesh stays open. */
   stopSync(): Promise<void>;
+  /**
+   * Whether other phones can find this one (Visible nearby). Hidden until told otherwise, also before
+   * the radios start. A hidden phone still looks for others, and two hidden phones never meet.
+   */
+  setVisible(on: boolean): Promise<void>;
   address(): Address | null;
   wipe(): Promise<void>; // stops the mesh and erases this phone's identity
 

@@ -19,6 +19,7 @@ import { useBloom } from './bloom';
 import { useCrashReport } from './crashReport';
 import { useGoalsPage } from './goalsPage';
 import { useSetupAgain } from './setupAgain';
+import { useSyncAsk } from './syncAsk';
 import { useOwnEmoji } from './ownEmoji';
 import { useProfiles } from './profiles';
 import { services } from './services';
@@ -215,6 +216,8 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     await kvSet(database, KV_DISPLAY_NAME, name);
     // A phone set up here has seen this setup, so it is never invited to take it again.
     await useSetupAgain.getState().handled();
+    // Nor told that sync has changed: here it always waited for them.
+    await useSyncAsk.getState().noteHandled();
     set({ name, pendingName: null, pendingDraft: null });
     return true;
   },
@@ -277,6 +280,7 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     useCrashReport.getState().forget();
     useGoalsPage.getState().forget();
     useSetupAgain.getState().forget();
+    useSyncAsk.getState().forget();
     set({ ...INITIAL, phase: 'onboarding' });
   },
 }));

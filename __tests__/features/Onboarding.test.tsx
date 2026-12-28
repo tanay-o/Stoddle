@@ -311,8 +311,11 @@ test.each([true, false])('nearby is saved as it stands: %s', async on => {
   const startSync = jest.fn(async () => true);
   useIdentity.setState({ startSync } as never);
   await render(<NearbyScreen navigation={navigation} route={route} />);
-  const shows = screen.getByLabelText('Show my name to people nearby');
+  const shows = screen.getByLabelText('Let people nearby find me');
   if (!on) await act(() => fireEvent(shows, 'valueChange', false));
+  expect(
+    screen.getByText(on ? /^People nearby see your name/ : /^You're hidden\./),
+  ).toBeTruthy();
   await press('Next');
   expect(setVisible).toHaveBeenCalledWith(on);
   // Sync waits for the reader to ask (2026-12-28).

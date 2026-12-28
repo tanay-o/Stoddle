@@ -3,10 +3,10 @@ import React from 'react';
 import { Platform } from 'react-native';
 
 import { syncProblemText } from '../domain/syncHealth';
-import { useSyncHealth, useSyncProblem } from '../stores/syncHealth';
+import { useSyncProblem } from '../stores/syncHealth';
 import { Group, Row } from '../ui/Group';
 import { StatusLine } from '../ui/StatusLine';
-import { showSyncProblem } from './nearbyGate';
+import { fixSync, showSyncProblem } from './nearbyGate';
 
 const warn = (error: unknown) => console.warn('[SyncLine]', error);
 
@@ -42,7 +42,6 @@ export function useNearbyProblemText(): string | null {
 /** The fix as one row, under a "nobody nearby" note. Nothing when there is no fix to offer. */
 export function NearbyFix() {
   const problem = useSyncProblem();
-  const fix = useSyncHealth(state => state.fix);
   if (!problem) return null;
   const { actionLabel } = syncProblemText(problem, Platform.OS);
   if (!actionLabel) return null;
@@ -53,7 +52,7 @@ export function NearbyFix() {
         tone="accent"
         centered
         onPress={() => {
-          fix().catch(warn);
+          fixSync().catch(warn);
         }}
       />
     </Group>

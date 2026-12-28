@@ -91,13 +91,13 @@ export interface OfflineMeshDeps {
   saveIncomingDirect(direct: IncomingDirect): Promise<boolean>;
 }
 
-function protocolConfig(): ProtocolConfig {
+function protocolConfig(visible: boolean): ProtocolConfig {
   return {
     // Never change this value: the stored identity and the phones already using the app depend on it.
     appLabel: APP_ID,
     profile: PROFILE,
     transports: {
-      ble: { enabled: true },
+      ble: { enabled: true, visibility: visible ? 'everyone' : 'hidden' },
       // Both are registered here and stay silent until `startSync` (`patches/`): the SDK's core
       // can't add one later that its config left out.
       wifiDirect: { enabled: Platform.OS === 'android', autoAccept: true },
@@ -160,6 +160,9 @@ export class OfflineMeshService implements MeshService {
   private local: Address | null = null;
   private starting: Promise<Address> | null = null;
   private stopBattery: (() => void) | null = null;
+  /** Hidden until the reader's saved choice is read, so the phone never announces itself by mistake. */
+  private visible = false;
+  private syncing = false;
   private appStateAttached = false;
   private attachmentSource:
     | ((circle: CircleId, hash: string) => Promise<string | null>)
@@ -182,7 +185,7 @@ export class OfflineMeshService implements MeshService {
     await this.teardown(); // a destroyed instance is never reused
 
     try {
-      const protocol = new OfflineProtocol(protocolConfig());
+      const protocol = new OfflineProtocol(protocolConfig(this.visible));
       const store = new DataStore();
       this.protocol = protocol;
       this.store = store;
@@ -219,6 +222,11 @@ export class OfflineMeshService implements MeshService {
       throw new MeshError('BLUETOOTH_DENIED', `Bluetooth access is ${access}`);
     }
     const address = this.local && this.protocol ? this.local : await this.start();
+    // First, so a hidden phone is never announced, not even for a moment.
+    await this.call(p =>
+      p.setBleVisibility(this.visible ? 'everyone' : 'hidden'),
+    );
+    this.syncing = true;
     await this.call(p => p.enableTransport('ble'));
     // An extra between Android phones: Bluetooth alone is enough to sync.
     if (Platform.OS === 'android')
@@ -228,7 +236,15 @@ export class OfflineMeshService implements MeshService {
     return address;
   }
 
+  async setVisible(on: boolean): Promise<void> {
+    this.visible = on;
+    // With sync off it waits for `startSync`: on iPhone, being shown can start the announcement.
+    if (this.syncing && this.protocol)
+      await this.call(p => p.setBleVisibility(on ? 'everyone' : 'hidden'));
+  }
+
   async stopSync(): Promise<void> {
+    this.syncing = false;
     const protocol = this.protocol;
     if (protocol) {
       if (Platform.OS === 'android')
@@ -243,13 +259,14 @@ export class OfflineMeshService implements MeshService {
   }
 
   async stop(): Promise<void> {
+    this.syncing = false;
     await this.teardown();
     this.local = null;
     this.emit({ type: 'mesh_stopped' });
   }
 
   async wipe(): Promise<void> {
-    const protocol = this.protocol ?? new OfflineProtocol(protocolConfig());
+    const protocol = this.protocol ?? new OfflineProtocol(protocolConfig(this.visible));
     await this.teardown(); // the SDK refuses to wipe under a live instance
     await protocol.wipePersistedState(APP_ID, PROFILE);
     this.local = null;

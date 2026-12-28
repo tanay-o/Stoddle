@@ -541,6 +541,13 @@ The order to build it in, each on its own branch, one on top of the other
   - How: phone to phone over Bluetooth, or over Wi-Fi between the two if the faster link is built. The SDK's `transport_switched` event says when the way changes; whether it is exact for one file is to be tried on the phones.
   - While it goes: sent so far out of the total. The same on Give back.
 
+### After the phone tests, 28 December
+
+- [x] SDK 0.36, no stranger devices, sync only on a tap, smaller notifications: `chore/sdk-0.36` to `feat/dial-rings`. Phone checks pending.
+- [x] Hellos run out, lending's progress is never queued, an offer taken back is dropped, and Take back on a message: `feat/sdk-0.36-uses`. Phone checks pending.
+- [x] Visible nearby off hides the phone, asked once at the first Start sync, and the note that sync waits: `feat/hide-nearby`. Phone checks pending.
+- [ ] Active circles: parked (`docs/IDEAS.md`).
+
 ## Verification
 
 - `npm run typecheck`, `npm run lint` and `npm test` on every PR. New tests: `edgeSwipe.ts`'s rules; every page in step 1's table has its arrow; when a sound plays; when the goals are asked (first open, New Year, time zones) and each goal's progress; paragraphs from the scan samples in English and Devanagari; page rules; old and new loan signals; the pages migration; export and restore.

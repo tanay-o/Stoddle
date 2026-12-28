@@ -4,12 +4,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { Person } from '../../src/domain/people';
 import { NewMessageScreen } from '../../src/features/messages/NewMessageScreen';
-import { goTo } from '../../src/features/navigationRef';
 import { useDirect } from '../../src/stores/direct';
 import { useEvents } from '../../src/stores/events';
 import { useFriends } from '../../src/stores/friends';
-import { useHello } from '../../src/stores/hello';
 import { useIdentity } from '../../src/stores/identity';
+import { useHello } from '../../src/stores/hello';
 import { useNearby } from '../../src/stores/nearby';
 import { usePeople } from '../../src/stores/people';
 
@@ -102,13 +101,25 @@ test('To: field filters', async () => {
   expect(screen.getByText('Ada')).toBeTruthy();
 });
 
-test('Nearby empty shows "Nobody nearby just now." and, with Visible nearby off, "Let nearby phones see your name"', async () => {
+test('nobody nearby: a hidden phone says so and can be shown from here', async () => {
+  const setVisible = jest.fn(async (visible: boolean) => {
+    useHello.setState({ visible });
+  });
+  useHello.setState({ visible: false, setVisible });
   useNearby.setState({ present: [], lostAt: {} });
   usePeople.setState({ people: [person('off1ada', { name: 'Ada' })] });
   await renderScreen({ show: 'nearby' });
-  expect(screen.getByText(/^Nobody nearby just now\./)).toBeTruthy();
-  await act(() =>
-    fireEvent.press(screen.getByText('Let nearby phones see your name')),
-  );
-  expect(goTo).toHaveBeenCalledWith('Me', 'Privacy');
+  expect(screen.getByText('Nobody nearby just now')).toBeTruthy();
+  const find = screen.getByLabelText('Let people nearby find me');
+  await act(() => fireEvent(find, 'valueChange', true));
+  expect(setVisible).toHaveBeenCalledWith(true);
+  // It stays, so it can be put back.
+  expect(screen.getByLabelText('Let people nearby find me')).toBeTruthy();
+});
+
+test('nobody nearby, and visible: no switch', async () => {
+  useHello.setState({ visible: true });
+  useNearby.setState({ present: [], lostAt: {} });
+  await renderScreen({ show: 'nearby' });
+  expect(screen.queryByLabelText('Let people nearby find me')).toBeNull();
 });
