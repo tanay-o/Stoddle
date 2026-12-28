@@ -2,7 +2,7 @@
 
 ## Context
 
-1.1.0 (build 38) is with testers. 1.2 starts with how the app moves: a way back on every page, swipes for going back and for changing tabs, more depth on Shelf, and a sound to read to. Since 2026-12-23 it also has reading goals, books that hold pages you make, and scanned text you can edit freely. It carries the three items moved out of 1.1. The user adds to this release as it goes: new items land in the **Inbox** at the end, and become steps once agreed.
+1.1.0 (build 38) is with testers. `main` is 1.2.0 (build 39) since 2026-12-28, not uploaded yet. 1.2 starts with how the app moves: a way back on every page, swipes for going back and for changing tabs, more depth on Shelf, and a sound to read to. Since 2026-12-23 it also has reading goals, books that hold pages you make, and scanned text you can edit freely. It carries the three items moved out of 1.1. The user adds to this release as it goes: new items land in the **Inbox** at the end, and become steps once agreed.
 
 **Decided by the user (2026-12-22)**
 - On any page you opened (a book, a chat, Settings), a swipe in from the left edge goes back.
