@@ -30,15 +30,6 @@ export function minuteOptions(keep?: number): number[] {
   return [...STOPS, keep].sort((a, b) => a - b);
 }
 
-/**
- * Every minute from 0, for the wheel while the timer moves it: to a little past `minutes`, so there
- * is always a next stop to glide to.
- */
-export function timerStops(minutes: number): number[] {
-  const last = Math.min(MAX_SESSION_MINUTES, Math.max(10, minutes + 5));
-  return Array.from({ length: last + 1 }, (_, i) => i);
-}
-
 /** "45 min", "1 h 45", "3 h". Up to 90 minutes stay in minutes. */
 export function minutesLabel(minutes: number): string {
   if (minutes <= 90) return `${minutes} min`;
@@ -48,4 +39,3 @@ export function minutesLabel(minutes: number): string {
     ? `${hours} h`
     : `${hours} h ${String(rest).padStart(2, '0')}`;
 }
-

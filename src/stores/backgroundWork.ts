@@ -119,8 +119,3 @@ export function trackProgress(kind: WorkKind): WorkProgress {
     },
   };
 }
-
-/** Tests only: what the notification shows now. */
-export function progressShowing(): WorkKind | null {
-  return lastShown;
-}

@@ -142,7 +142,3 @@ export async function loansWithPeer(db: Db, address: string): Promise<Loan[]> {
   );
   return rows.map(toLoan);
 }
-
-export async function deleteLoan(db: Db, id: string): Promise<void> {
-  await db.execute('DELETE FROM loans WHERE id = ?', [id]);
-}

@@ -221,11 +221,6 @@ const stoppedCircles = new Set<string>();
  */
 const triedCovers = new Map<string, number>();
 
-/** Lets every circle cover be looked for again at once: tests. */
-export function clearCircleCoverTries(): void {
-  triedCovers.clear();
-}
-
 /**
  * Failures every later book would meet too: the circle run stops and waits for the next. A book
  * too slow or whose cover failed goes on to the next (2026-12-16).
