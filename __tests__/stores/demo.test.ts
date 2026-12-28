@@ -287,7 +287,7 @@ test('it earns no Bloom, then or at the next launch, and celebrates nothing', as
   await useBloom.getState().refresh();
   expect(useBloom.getState().balance).toBe(before);
   const paid = (await listBloom(db)).filter(r => r.amount !== 0);
-  expect(paid.map(r => r.kind)).toEqual(['welcome']);
+  expect(paid.map(r => r.kind).sort()).toEqual(['gift', 'welcome']);
 });
 
 test('a reading session waits on the dial, and never over your own', async () => {

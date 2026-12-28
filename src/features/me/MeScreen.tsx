@@ -40,6 +40,7 @@ import { changeMyName } from '../../stores/circles';
 import { useFriends } from '../../stores/friends';
 import { useIdentity } from '../../stores/identity';
 import { useLibrary, useShownBooks } from '../../stores/library';
+import { useShelfBooks } from '../../stores/loans';
 import { useLists } from '../../stores/lists';
 import { useProfiles } from '../../stores/profiles';
 import { deviceTimeZone, useStats } from '../../stores/stats';
@@ -80,7 +81,6 @@ import { useProfileSuggestion } from './useProfileSuggestion';
 import type { WheelStop } from './ListWheel';
 import { nested } from '../navigationRef';
 import type { MeParams } from './MeNavigator';
-import { MyCodeSheet } from './MyCodeSheet';
 
 type Props = NativeStackScreenProps<MeParams, 'MeHome'>;
 
@@ -103,6 +103,8 @@ export function MeScreen({ navigation }: Props) {
   const colour = useIdentity(state => state.colour);
   const bloom = useBloom(state => state.balance);
   const books = useShownBooks();
+  /** Without the copies lent out: they are on Lent, not on their own shelf. */
+  const shelved = useShelfBooks();
   const reads = useLibrary(state => state.reads);
   const sessions = useLibrary(state => state.sessions);
   const covers = useLibrary(state => state.covers);
@@ -117,7 +119,6 @@ export function MeScreen({ navigation }: Props) {
   const reviewDue = useFriends(state => state.reviewDue);
   const { suggestion, dismissSuggestion } = useProfileSuggestion();
   const stacked = useWindowDimensions().fontScale >= STACK_FROM;
-  const [showCode, setShowCode] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
   const [editFrom, setEditFrom] = useState<Rect | null>(null);
   const editBadge = useRef<ComponentRef<typeof View>>(null);
@@ -134,13 +135,16 @@ export function MeScreen({ navigation }: Props) {
     navigation,
     tabGems('Me', {
       settings: () => navigation.navigate('Settings'),
-      code: () => setShowCode(true),
+      code: () => navigation.navigate('MyCode'),
     }),
   );
 
   const stats = useMemo(
-    () => meStats(books, reads, sessions, Date.now(), deviceTimeZone()),
-    [books, reads, sessions],
+    () => ({
+      ...meStats(books, reads, sessions, Date.now(), deviceTimeZone()),
+      reading: pileOf(shelved, 'reading').length,
+    }),
+    [books, shelved, reads, sessions],
   );
 
   const stops: WheelStop[] = useMemo(() => {
@@ -156,7 +160,7 @@ export function MeScreen({ navigation }: Props) {
     };
     return shelfEntries(lists).map(entry => {
       if (entry.kind === 'pile') {
-        const pile = pileOf(books, entry.status);
+        const pile = pileOf(shelved, entry.status);
         return {
           key: `pile:${entry.status}`,
           title: PILE_TITLES[entry.status],
@@ -172,7 +176,7 @@ export function MeScreen({ navigation }: Props) {
         covers: ids.slice(0, 3).map(coverOf),
       };
     });
-  }, [books, covers, lists, members]);
+  }, [books, shelved, covers, lists, members]);
 
   /** Shelves opened in place under the wheel, in the order they were opened (0.11.0). */
   const reduceMotion = useReducedMotion();
@@ -191,7 +195,7 @@ export function MeScreen({ navigation }: Props) {
     const byId = new Map(books.map(b => [b.id, b]));
     const chosen =
       kind === 'pile'
-        ? pileOf(books, id as BookStatus)
+        ? pileOf(shelved, id as BookStatus)
         : (members[id] ?? [])
             .map(bookId => byId.get(bookId))
             .filter((b): b is NonNullable<typeof b> => !!b);
@@ -292,7 +296,7 @@ export function MeScreen({ navigation }: Props) {
             accessibilityRole="button"
             accessibilityLabel="Show my code"
             accessibilityHint="Friends scan it to add you or invite you to a circle."
-            onPress={() => setShowCode(true)}
+            onPress={() => navigation.navigate('MyCode')}
             style={[styles.badge, styles.badgeRight]}
           >
             <View style={styles.badgeDisc}>
@@ -349,7 +353,6 @@ export function MeScreen({ navigation }: Props) {
         <Text style={styles.chipText}>{`${bloom} Bloom`}</Text>
         <ChevronRightIcon color={colors.faint} size={CHIP_ICON} />
       </Pressable>
-      <MyCodeSheet visible={showCode} onClose={() => setShowCode(false)} />
 
       <ProfilesSheet
         visible={showProfiles}
@@ -420,7 +423,7 @@ export function MeScreen({ navigation }: Props) {
         }
       >
         <CurrentReads
-          books={books}
+          books={shelved}
           sessions={sessions}
           covers={covers}
           onBook={openBook}

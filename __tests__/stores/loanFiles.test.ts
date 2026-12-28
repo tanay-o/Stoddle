@@ -261,6 +261,81 @@ test('nothing sets out before the friend accepts; then all of it arrives, once',
   expect(JSON.stringify(kept.rows)).not.toContain('A secret');
 });
 
+test('the offer says how much comes; at the end both phones know all of it is there', async () => {
+  const [first] = await addPages(tanvi, page(58));
+  await meet();
+  const weight = await tanvi.files.weighLoan(
+    tanvi.book().id,
+    { ...NOTHING, pages: [first!] },
+    [],
+  );
+  expect(weight.sides).toEqual(['front', 'spine', 'back']);
+  const id = await lend({ pages: [first!] });
+  // Before anyone says yes, the friend's phone knows what would come.
+  expect(ana.loan().coming).toEqual({ files: 5, bytes: weight.all });
+  await ana.act().accept(id);
+  await settle();
+  for (const phone of [tanvi, ana]) {
+    expect(phone.files.transferNow(phone.loan())).toMatchObject({
+      there: true,
+      agreed: true,
+      moved: weight.all,
+      bytes: weight.all,
+    });
+    expect(phone.files.useLoanFiles.getState().agreedAt[id]).toBeGreaterThan(0);
+  }
+});
+
+test('halfway through a file the friend’s phone is told how far it is', async () => {
+  await meet();
+  // The first file sets out and stays on its way.
+  jest.spyOn(tanvi.mesh, 'sendFile').mockResolvedValue('f1');
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const all = ana.loan().coming!.bytes;
+  const front = tanvi.files.useLoanFiles
+    .getState()
+    .files[id]!.find(f => f.kind === 'front')!.size;
+  tanvi.mesh.emit({ type: 'file_progress', fileId: 'f1', percentage: 60 });
+  await settle();
+  expect(ana.files.transferNow(ana.loan())).toMatchObject({
+    way: 'in',
+    there: false,
+    agreed: false,
+    moved: Math.round(front * 0.6),
+    bytes: all,
+  });
+  // It is never taken for a message, nor does it change the loan.
+  expect(ana.loan().state).toBe('active');
+});
+
+test('pages going back are weighed too, for the lender’s waiting screen', async () => {
+  await meet();
+  const id = await lend();
+  await ana.act().accept(id);
+  await settle();
+  const [mine] = await addPages(ana, page(12));
+  await ana
+    .act()
+    .giveBack(id, NO_PICK, {
+      pages: [mine!],
+      pass: { later: false, name: false },
+    });
+  await settle();
+  expect(tanvi.files.transferNow(tanvi.loan())).toMatchObject({
+    way: 'in',
+    back: true,
+    there: true,
+    agreed: true,
+  });
+  expect(ana.files.transferNow(ana.loan())).toMatchObject({
+    way: 'out',
+    back: true,
+    agreed: true,
+  });
+});
+
 test('a book offered and a page of it are each felt on the friend’s phone, once', async () => {
   const felt = (phone: Phone) => phone.arrivals.useArrivals.getState().count;
   const quiet = () =>
@@ -330,6 +405,65 @@ test('a file never confirmed stops after five tries, until the two meet again la
   await meet();
   expect(waiting(tanvi)).toBe(0);
   expect((await inside(id)).front).toBe(FRONT);
+});
+
+test('a file the SDK refuses goes again by itself, with the two still together', async () => {
+  await meet();
+  const id = await lend();
+  jest
+    .spyOn(tanvi.mesh, 'sendFile')
+    .mockRejectedValueOnce(new Error('SESSION_NOT_READY'));
+  await ana.act().accept(id);
+  await settle();
+  expect((await inside(id)).front).toBeNull();
+  jest.advanceTimersByTime(tanvi.files.TRY_AGAIN_MS + 2000);
+  await settle();
+  expect(await inside(id)).toMatchObject({
+    front: FRONT,
+    spine: SPINE,
+    back: BACK,
+  });
+});
+
+test('sync restarted halfway through a file: it sets out again as soon as the two are linked', async () => {
+  await meet();
+  const id = await lend();
+  // Taken, and then never heard of again: a restarted mesh has forgotten it.
+  jest.spyOn(tanvi.mesh, 'sendFile').mockResolvedValueOnce('gone');
+  await ana.act().accept(id);
+  await settle();
+  expect((await inside(id)).front).toBeNull();
+  tanvi.mesh.emit({ type: 'identity_ready', address: tanvi.address });
+  await meet();
+  expect(await inside(id)).toMatchObject({
+    front: FRONT,
+    spine: SPINE,
+    back: BACK,
+  });
+});
+
+test('taken back while the friend’s yes was on its way: both phones agree it is over', async () => {
+  await meet();
+  const id = await lend();
+  const { sendDirect } = tanvi.mesh;
+  // The take-back and the yes cross.
+  const held: (() => void)[] = [];
+  jest.spyOn(tanvi.mesh, 'sendDirect').mockImplementation((...args) => {
+    held.push(() => {
+      sendDirect.apply(tanvi.mesh, args).catch(fail);
+    });
+    return Promise.resolve('held');
+  });
+  await tanvi.act().withdraw(id);
+  await ana.act().accept(id);
+  await settle();
+  jest.mocked(tanvi.mesh.sendDirect).mockRestore();
+  for (const go of held) go();
+  await settle();
+  expect(tanvi.loan().state).toBe('withdrawn');
+  expect(ana.loan().state).toBe('returned');
+  // The book and its reading stay with the friend.
+  expect(ana.book().title).toBe('Pride and Prejudice');
 });
 
 test('an answer that got lost: the file sent again changes nothing, and is ticked off', async () => {

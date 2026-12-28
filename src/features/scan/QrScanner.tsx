@@ -26,6 +26,8 @@ interface Props {
   permissionText: string;
   /** The panel under the frame: the hint, the result and its buttons. */
   children: ReactNode;
+  /** Under the panel, above the dial. */
+  foot?: ReactNode;
 }
 
 /** The back camera with a scan frame and a panel below it, or why it can't run. */
@@ -36,6 +38,7 @@ export function QrScanner({
   busy,
   permissionText,
   children,
+  foot,
 }: Props) {
   const colors = useColors();
   const styles = useStyles();
@@ -68,10 +71,13 @@ export function QrScanner({
             </View>
           </View>
           <View
-            style={[styles.panel, { bottom: dialPad }]}
-            accessibilityLiveRegion="polite"
+            style={[styles.under, { bottom: dialPad }]}
+            pointerEvents="box-none"
           >
-            {children}
+            <View style={styles.panel} accessibilityLiveRegion="polite">
+              {children}
+            </View>
+            {foot}
           </View>
         </View>
       )}
@@ -137,11 +143,13 @@ const useStyles = makeStyles((colors, type) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  panel: {
+  under: {
     position: 'absolute',
     left: spacing.md,
     right: spacing.md,
-    bottom: spacing.md,
+    gap: spacing.md,
+  },
+  panel: {
     backgroundColor: colors.leaf,
     borderRadius: radius.md,
     padding: spacing.card,

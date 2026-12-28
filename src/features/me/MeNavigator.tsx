@@ -41,6 +41,8 @@ import { WhatOthersSeeScreen } from './WhatOthersSeeScreen';
 import { ImportScreen } from '../log/ImportScreen';
 import { PasteListScreen } from '../log/PasteListScreen';
 import { ExportScreen } from './ExportScreen';
+import { CodesScreen } from '../codes/CodesScreen';
+import { goTo } from '../navigationRef';
 
 export type MeParams = BloomParams & {
   MeHome: undefined;
@@ -74,6 +76,8 @@ export type MeParams = BloomParams & {
   Dial: undefined;
   Debug: undefined;
   Share: undefined;
+  /** My code, and scanning a friend's (1.2). */
+  MyCode: undefined;
   Profiles: undefined;
   ProfileEdit: { id: string };
   Friends: undefined;
@@ -96,6 +100,18 @@ export function MeNavigator() {
         component={WhatOthersSeeScreen}
         options={{ title: 'What others see' }}
       />
+      <Stack.Screen
+        name="MyCode"
+        options={{ ...solidHeader, title: 'My code' }}
+      >
+        {({ navigation }) => (
+          <CodesScreen
+            first="mine"
+            onTitle={title => navigation.setOptions({ title })}
+            onMessage={address => goTo('Messages', 'Direct', { address })}
+          />
+        )}
+      </Stack.Screen>
       <Stack.Screen
         name="Profiles"
         component={ProfilesScreen}

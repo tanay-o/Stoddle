@@ -7,7 +7,7 @@
  * the year when the dial shows it.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ComponentType } from 'react';
 import {
   AccessibilityInfo,
   BackHandler,
@@ -84,7 +84,6 @@ export function GoalsFlow({
   year,
   initial,
   turnsInto: yearAfter = null,
-  steps,
   onDone,
   onLeave,
 }: {
@@ -93,11 +92,6 @@ export function GoalsFlow({
   initial: Goals;
   /** The year the tick turns into as it folds, when the dial shows it: only with no goal set. */
   turnsInto?: number | null;
-  /**
-   * Setup's row of steps, in place of the questions' own gems. Setup goes on after the last answer:
-   * no tick, no gems to fold in.
-   */
-  steps?: ReactNode;
   /** The tick: the goals as answered. Called once the gems have folded in. */
   onDone: (goals: Goals) => void;
   /** Back from the first question: nothing is kept. */
@@ -144,10 +138,8 @@ export function GoalsFlow({
   const answer = (value: number | null) => {
     if (!kind) return;
     haptics.choose();
-    const answered = { ...goals, [kind]: value };
-    setGoals(answered);
-    if (steps && step === GOAL_KINDS.length - 1) onDone(answered);
-    else setStep(step + 1);
+    setGoals({ ...goals, [kind]: value });
+    setStep(step + 1);
   };
   const back = () => {
     if (folding) return;
@@ -279,10 +271,7 @@ export function GoalsFlow({
         )}
       </View>
 
-      {steps ? (
-        <View style={[styles.setup, { bottom: gemsBottom }]}>{steps}</View>
-      ) : null}
-      {ended || steps ? null : (
+      {ended ? null : (
         // Only as big as the row, so a finger exploring the page still finds what is above it.
         <View
           accessible
@@ -299,7 +288,7 @@ export function GoalsFlow({
         />
       )}
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-        {(steps ? [] : GOAL_KINDS).map((each, i) => (
+        {GOAL_KINDS.map((each, i) => (
           <Gem
             key={each}
             icon={ICONS[each]}
@@ -522,7 +511,6 @@ const useStyles = makeStyles((colors, type) => ({
     marginTop: spacing.md,
   },
   steps: { position: 'absolute', height: GEM },
-  setup: { position: 'absolute', left: 0, right: 0 },
   gem: {
     position: 'absolute',
     width: GEM,

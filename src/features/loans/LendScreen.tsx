@@ -8,7 +8,7 @@
  * (skipped from their chat), then Return by, then Send. If the friendship would end before the
  * book is due back, it offers to extend it.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 
 import { inQuotes } from '../../domain/quotes';
@@ -29,18 +29,24 @@ import { useFriends } from '../../stores/friends';
 import { useLibrary } from '../../stores/library';
 import { adoptScan, useLoans } from '../../stores/loans';
 import type { LendError } from '../../stores/loans';
-import type { LendPick } from '../../stores/loanFiles';
+import { weighLoan } from '../../stores/loanFiles';
+import type { LendPick, LoanWeight } from '../../stores/loanFiles';
+import { showTransfer } from '../../stores/transferPage';
+import { sizeLabel, timeLabel } from '../../domain/loanTransfer';
 import { deviceTimeZone } from '../../stores/stats';
 import { stackedButtons } from '../../ui/alerts';
+import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
+import { bindingForTitle } from '../../domain/bindings';
 import { useDialInset } from '../../ui/dialInset';
 import { DateRow, SwitchRow } from '../../ui/FormRows';
-import { isoFromDate } from '../../ui/format';
+import { isoFromDate, joinList } from '../../ui/format';
 import { Group, Row } from '../../ui/Group';
 import { useMistScroll } from '../../ui/mistScroll';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { makeStyles, spacing, useColors } from '../../ui/theme';
 import { PickBook } from './PickBook';
+import { dayAndMonth } from './transferWords';
 import { PickLines, PickPages } from './PickPage';
 import { ScanBook } from '../log/ScanBookScreen';
 import type { BookDraft } from '../log/LogNavigator';
@@ -276,7 +282,7 @@ function useSendWith(bookId: string) {
       Object.values(l.extras ? stillIn(l.extras) : {}).some(Boolean) ||
       all.some(p => p.leftBy?.loanId === l.id),
   );
-  const pick = (): LendPick => ({
+  const pick: LendPick = {
     pages: refs.pages,
     quotes: quotes
       .filter(q => refs.quotes.includes(q.ref))
@@ -285,7 +291,24 @@ function useSendWith(bookId: string) {
       .filter(w => refs.words.includes(w.ref))
       .map(({ text, meaning, page }) => ({ word: text, meaning, page })),
     earlier: hasEarlier && earlier,
-  });
+  };
+  /** How large it all is, weighed again as things are ticked. Null until it has been. */
+  const [weight, setWeight] = useState<LoanWeight | null>(null);
+  const latest = useRef(pick);
+  latest.current = pick;
+  // By what is in it: the pick is made anew each time.
+  const picked = JSON.stringify(pick);
+  useEffect(() => {
+    let live = true;
+    weighLoan(bookId, latest.current, loans)
+      .then(now => {
+        if (live) setWeight(now);
+      })
+      .catch(error => console.warn('[loans]', error));
+    return () => {
+      live = false;
+    };
+  }, [bookId, picked, loans]);
   return {
     own,
     quotes,
@@ -297,7 +320,15 @@ function useSendWith(bookId: string) {
     earlier,
     setEarlier,
     pick,
+    weight,
   };
+}
+
+/** "Cover, spine and back", by what is there to send. */
+const SIDES = { front: 'cover', spine: 'spine', back: 'back' } as const;
+function sidesName(sides: LoanWeight['sides']): string {
+  const names = joinList(sides.map(side => SIDES[side]));
+  return names ? names[0]!.toUpperCase() + names.slice(1) : 'No cover yet';
 }
 
 function SendWith({
@@ -309,7 +340,7 @@ function SendWith({
 }) {
   const colors = useColors();
   const [choosing, setChoosing] = useState<keyof typeof NO_REFS | null>(null);
-  const { own, quotes, words, refs, choose, hasEarlier } = from;
+  const { own, quotes, words, refs, choose, hasEarlier, weight } = from;
   const kinds = [
     { what: 'pages', title: 'Pages you added', count: own.length },
     { what: 'quotes', title: 'Quotes', count: quotes.length },
@@ -318,8 +349,14 @@ function SendWith({
   const close = () => setChoosing(null);
   return (
     <>
+      <Group header="Goes with the book">
+        <Row
+          title={weight ? sidesName(weight.sides) : 'Cover'}
+          value={weight && weight.copy > 0 ? sizeLabel(weight.copy) : undefined}
+        />
+      </Group>
       <Group
-        header="Send with the book"
+        header="Add more, if you like"
         footer={`${name} sees these until the book is back with you. Where it came from is never sent.`}
       >
         {/* All three always, so it is plain what can go (1.2, user's decision). */}
@@ -327,13 +364,19 @@ function SendWith({
           <Row
             key={what}
             title={title}
+            subtitle={
+              refs[what].length > 0
+                ? `${refs[what].length} of ${count}`
+                : undefined
+            }
             value={
               count === 0
                 ? 'None in this book'
                 : refs[what].length > 0
-                ? `${refs[what].length} of ${count}`
+                ? sizeLabel(weight?.[what] ?? 0)
                 : 'None'
             }
+            chevron={count > 0}
             onPress={count > 0 ? () => setChoosing(what) : undefined}
           />
         ))}
@@ -410,6 +453,9 @@ function SendForm({
   const [choice, setChoice] = useState<Choice>('none');
   const [picked, setPicked] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** The choices under Back by are open. */
+  const [dating, setDating] = useState(false);
+  const cover = useLibrary(s => s.covers[bookId]);
   const [busy, setBusy] = useState(false);
   const sendWith = useSendWith(bookId);
   const tomorrow = isoFromDate(new Date(now + DAY_MS));
@@ -419,6 +465,7 @@ function SendForm({
       return picked ? localTime(picked, 24 * 60 - 1, timeZone) : null;
     return returnByFrom(choice as ReturnByChoice, now, timeZone);
   };
+  const due = returnBy();
 
   const chosen = active.find(f => f.address === friend);
   const nameOf = (address: string) =>
@@ -435,10 +482,13 @@ function SendForm({
         friend,
         returnBy: returnBy(),
         coverId,
-        send: sendWith.pick(),
+        send: sendWith.pick,
       });
-      if (result.ok) onDone();
-      else Alert.alert("That book can't be lent yet", ERRORS[result.error]);
+      if (result.ok) {
+        onDone();
+        // Over the tabs: it waits for the friend's yes, and says to stay near.
+        showTransfer(result.id);
+      } else Alert.alert("That book can't be lent yet", ERRORS[result.error]);
     } finally {
       setBusy(false);
     }
@@ -446,7 +496,6 @@ function SendForm({
 
   function send() {
     if (!chosen) return;
-    const due = returnBy();
     if (!needsFriendshipExtension(chosen.lapsesAt, due)) {
       lend();
       return;
@@ -487,8 +536,18 @@ function SendForm({
       contentContainerStyle={[styles.content, { paddingBottom: dialPad }]}
       contentInsetAdjustmentBehavior="automatic"
     >
-      <Text style={styles.title}>{book?.title ?? ''}</Text>
-      <Text style={styles.body}>{book?.author ?? ''}</Text>
+      <View style={styles.book}>
+        <BookCover
+          binding={bindingForTitle(book?.title ?? '')}
+          size="list"
+          title={book?.title ?? ''}
+          image={cover}
+        />
+        <View style={styles.names}>
+          <Text style={styles.title}>{book?.title ?? ''}</Text>
+          <Text style={styles.body}>{book?.author ?? ''}</Text>
+        </View>
+      </View>
       {given ? null : (
         <Group
           header="Lend to"
@@ -508,15 +567,23 @@ function SendForm({
           ))}
         </Group>
       )}
-      <Group header="Due back">
-        <View style={styles.segment}>
-          <SegmentedControl
-            options={CHOICES}
-            value={choice}
-            onChange={setChoice}
-          />
-        </View>
-        {choice === 'pick' ? (
+      <Group>
+        <Row
+          title="Back by"
+          value={due === null ? 'No date' : dayAndMonth(due)}
+          chevron
+          onPress={() => setDating(o => !o)}
+        />
+        {dating ? (
+          <View style={styles.segment}>
+            <SegmentedControl
+              options={CHOICES}
+              value={choice}
+              onChange={setChoice}
+            />
+          </View>
+        ) : null}
+        {dating && choice === 'pick' ? (
           <DateRow
             label="Date"
             value={picked}
@@ -532,9 +599,22 @@ function SendForm({
         name={friend ? nameOf(friend) : 'Your friend'}
         from={sendWith}
       />
+      {sendWith.weight && sendWith.weight.all > 0 ? (
+        <View style={styles.total}>
+          <Text style={styles.all}>
+            {sizeLabel(sendWith.weight.all)} in all
+          </Text>
+          <Text style={styles.body}>{timeLabel(sendWith.weight.all)}</Text>
+        </View>
+      ) : null}
+      <Text style={styles.note}>
+        {`It goes from phone to phone over Bluetooth, once ${
+          friend ? nameOf(friend) : 'your friend'
+        } says yes. Stay near each other until it's there. The book moves to Lent until it is back.`}
+      </Text>
       <View style={styles.actions}>
         <Button
-          title={friend ? `Lend to ${nameOf(friend)}` : 'Lend'}
+          title={friend ? `Offer it to ${nameOf(friend)}` : 'Offer it'}
           busy={busy}
           disabled={!chosen || (choice === 'pick' && !picked)}
           onPress={send}
@@ -547,9 +627,19 @@ function SendForm({
 const useStyles = makeStyles((colors, type) => ({
   fill: { flex: 1, backgroundColor: colors.paper },
   content: { padding: spacing.lg, gap: spacing.md },
+  book: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  names: { flex: 1, gap: spacing.xs },
   title: { ...type.title3, color: colors.ink },
   body: { ...type.subhead, color: colors.faded },
   note: { ...type.footnote, color: colors.faded },
+  total: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  all: { ...type.headline, color: colors.ink },
   segment: { padding: spacing.sm },
   actions: { gap: spacing.sm, marginTop: spacing.md },
 }));

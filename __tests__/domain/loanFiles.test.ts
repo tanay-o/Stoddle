@@ -8,7 +8,7 @@ import {
   readFileName,
   readInside,
   readLentPage,
-  sentLines,
+  sizeOf,
   toBytes,
 } from '../../src/domain/loanFiles';
 import { decodeLoanSignal, encodeLoanSignal } from '../../src/domain/loans';
@@ -83,28 +83,9 @@ test('earlier readers come with a name only when one was sent', () => {
   expect(readEarlier('[]')).toEqual([]);
 });
 
-test('the lender’s list has one line for the covers, and shows what is going', () => {
-  const file = (name: string, label: string, done = false) => ({
-    name,
-    label,
-    done,
-    way: 'out' as const,
-  });
-  expect(
-    sentLines(
-      [
-        file('a', 'The cover and spine', true),
-        file('b', 'The cover and spine', true),
-        file('c', 'Page 58'),
-        file('d', 'Page 60'),
-      ],
-      { name: 'c', percentage: 60 },
-    ),
-  ).toEqual([
-    { label: 'The cover and spine', percentage: 100, state: 'there' },
-    { label: 'Page 58', percentage: 60, state: 'going' },
-    { label: 'Page 60', percentage: 0, state: 'waiting' },
-  ]);
+test('a file’s size is its bytes on the way, not its letters', () => {
+  expect(sizeOf('data:image/jpeg;base64,RlJPTlQ=')).toBe(5);
+  expect(sizeOf('{"a":"é"}')).toBe('{"a":"\\u00e9"}'.length);
 });
 
 test('a signal tells which files are here; one from 1.1 says nothing about them', () => {

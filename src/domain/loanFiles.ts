@@ -48,6 +48,8 @@ export interface LoanFile {
   body: string;
   /** Out: the other phone has saved it. In: always, but for a page that waits for a yes. */
   done: boolean;
+  /** Its bytes on the way across, kept once the body is empty. */
+  size: number;
 }
 
 const SIDE_FILES = {
@@ -216,6 +218,12 @@ const plain = (json: string) =>
     letter => `\\u${letter.charCodeAt(0).toString(16).padStart(4, '0')}`,
   );
 
+/** How many bytes a file is on its way across. */
+export const sizeOf = (body: string): number =>
+  IMAGE.test(body)
+    ? Math.floor((body.replace(IMAGE, '').replace(/=+$/, '').length * 3) / 4)
+    : plain(body).length;
+
 /** A file's bytes, as base64. */
 export const toBytes = (body: string): string =>
   IMAGE.test(body) ? body.replace(IMAGE, '') : btoa(plain(body));
@@ -324,31 +332,3 @@ export const waitingFor = (
     ? (loan.extras?.ask ? leftThings(loan.extras).length : 0) +
       waitingPages(files).length
     : 0;
-
-export interface SentLine {
-  label: string;
-  /** How much of it the other phone has, 0 to 100. */
-  percentage: number;
-  state: 'there' | 'going' | 'waiting';
-}
-
-/** The lender's list of what goes with the book, one line for each label. */
-export function sentLines(
-  files: readonly Pick<LoanFile, 'name' | 'label' | 'done' | 'way'>[],
-  going: { name: string; percentage: number } | undefined,
-): SentLine[] {
-  const labels = new Map<string, { all: number; done: number; now: number }>();
-  for (const { way, label, done, name } of files) {
-    if (way !== 'out') continue;
-    const line = labels.get(label) ?? { all: 0, done: 0, now: -1 };
-    line.all += 1;
-    if (done) line.done += 1;
-    else if (going?.name === name) line.now = going.percentage;
-    labels.set(label, line);
-  }
-  return [...labels].map(([label, { all, done, now }]) => ({
-    label,
-    percentage: Math.round((done * 100 + Math.max(0, now)) / all),
-    state: done === all ? 'there' : now >= 0 || done > 0 ? 'going' : 'waiting',
-  }));
-}

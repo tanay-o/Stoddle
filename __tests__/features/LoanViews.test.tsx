@@ -16,6 +16,7 @@ import { useBookPages } from '../../src/stores/bookPages';
 import { useLibrary } from '../../src/stores/library';
 import { useLoanFiles, waitingPagesOf } from '../../src/stores/loanFiles';
 import { useLoans } from '../../src/stores/loans';
+import { useTransferPage } from '../../src/stores/transferPage';
 import { WhatCameBack } from '../../src/features/loans/WhatCameBack';
 
 jest.mock('../../src/features/nearbyGate', () => ({
@@ -150,21 +151,34 @@ const file = (name: string, label: string, done: boolean) => ({
   label,
   place: 5,
   done,
+  size: 10_000,
 });
 
-test('the lender sees what has arrived and what waits', async () => {
+test('the lender sees how much has arrived, and the way to the waiting screen', async () => {
   useLoans.setState({
     loans: [loan({ role: 'lender', peerFiles: true })],
     afterDone: {},
   });
   useLoanFiles.setState({
-    files: { L1: [file('a', 'The cover', true), file('b', 'Page 58', false)] },
+    files: { L1: [file('a', 'Front', true), file('b', 'Page 58', false)] },
   });
   await render(<BookLoans bookId="b1" />);
-  expect(screen.getByText('1 of 2 sent. Keep both phones close.')).toBeTruthy();
-  await press('Sent with the book');
-  expect(screen.getByLabelText('The cover, Dev has this')).toBeTruthy();
-  expect(screen.getByLabelText('Page 58, Waiting its turn')).toBeTruthy();
+  expect(
+    screen.getByText('10 of 20 KB across. Keep both phones close.'),
+  ).toBeTruthy();
+  await press('See how far it is');
+  expect(useTransferPage.getState().loanId).toBe('L1');
+});
+
+test('an offer says how much comes with it, when the lender’s phone does', async () => {
+  useLoans.setState({
+    loans: [loan({ state: 'offered', coming: { files: 3, bytes: 196_000 } })],
+    afterDone: {},
+  });
+  await render(<LoanRequests address="off1dev" />);
+  expect(
+    screen.getByText('196 KB comes with it, about 4 minutes over Bluetooth.'),
+  ).toBeTruthy();
 });
 
 test('pages still on their way are said on both phones, also once the book is back', async () => {

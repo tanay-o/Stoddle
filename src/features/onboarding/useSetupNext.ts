@@ -15,10 +15,14 @@ import type { OnboardingParams } from './OnboardingNavigator';
 const ROUTES = {
   name: 'Name',
   look: 'Look',
+  theme: 'Theme',
   genres: 'Genres',
-  goals: 'Goals',
+  style: 'ReadStyle',
+  languages: 'Languages',
+  interests: 'Interests',
   internet: 'Internet',
   nearby: 'Nearby',
+  share: 'Share',
   book: 'FirstBook',
   picks: 'Picks',
   closing: 'Closing',
@@ -30,11 +34,9 @@ export function useSetupNext(from: SetupPage | null): () => void {
     useNavigation<NativeStackNavigationProp<OnboardingParams>>();
   return useCallback(() => {
     const go = (online: boolean) => {
-      const { way, goalsRestored, broughtBooks } =
-        useOnboardingDraft.getState();
+      const { way, broughtBooks } = useOnboardingDraft.getState();
       const pages = setupPages({
         way,
-        goalsRestored,
         broughtBooks,
         internet: useAppearance.getState().internet,
         online,

@@ -16,13 +16,18 @@ import { pickImportFiles } from '../../src/data/pickCsv';
 import { BringBackScreen } from '../../src/features/onboarding/BringBackScreen';
 import { BringScreen } from '../../src/features/onboarding/BringScreen';
 import { GenresScreen } from '../../src/features/onboarding/GenresScreen';
+import { InterestsScreen } from '../../src/features/onboarding/InterestsScreen';
 import { InternetScreen } from '../../src/features/onboarding/InternetScreen';
+import { LanguagesScreen } from '../../src/features/onboarding/LanguagesScreen';
 import { LookColourScreen } from '../../src/features/onboarding/LookColourScreen';
 import { LookPickScreen } from '../../src/features/onboarding/LookPickScreen';
 import { LookScreen } from '../../src/features/onboarding/LookScreen';
 import { NameScreen } from '../../src/features/onboarding/NameScreen';
 import { NearbyScreen } from '../../src/features/onboarding/NearbyScreen';
 import { PicksScreen } from '../../src/features/onboarding/PicksScreen';
+import { ReadStyleScreen } from '../../src/features/onboarding/ReadStyleScreen';
+import { ShareScreen } from '../../src/features/onboarding/ShareScreen';
+import { ThemeScreen } from '../../src/features/onboarding/ThemeScreen';
 import { WelcomeScreen } from '../../src/features/onboarding/WelcomeScreen';
 import { useAppearance } from '../../src/stores/appearance';
 import { planRestoreFrom, restore } from '../../src/stores/exportData';
@@ -214,7 +219,7 @@ describe('the picture', () => {
     });
     expect(screen.getByText('Lilac')).toBeTruthy();
     await press('Next');
-    expect(mockNavigate).toHaveBeenCalledWith('Genres');
+    expect(mockNavigate).toHaveBeenCalledWith('Theme');
   });
 });
 
@@ -226,7 +231,73 @@ test('genres: two are needed (2026-12-16), with no way past', async () => {
   await act(() => fireEvent.press(screen.getByLabelText('Horror')));
   await press('Next');
   expect(draft().genres).toEqual(['Fantasy', 'Horror']);
-  expect(mockNavigate).toHaveBeenCalledWith('Goals');
+  expect(mockNavigate).toHaveBeenCalledWith('ReadStyle');
+});
+
+test('theme: the page wears it at once', async () => {
+  const chooseTheme = jest.fn(async () => {});
+  const choose = jest.fn(async () => {});
+  useAppearance.setState({ theme: 'oldBook', chooseTheme, choose });
+  await render(<ThemeScreen navigation={navigation} route={route} />);
+  expect(screen.getByRole('radio', { name: 'Old book' })).toBeChecked();
+  await tap('Sage');
+  expect(chooseTheme).toHaveBeenCalledWith('sage');
+  await tap('Dark');
+  expect(choose).toHaveBeenCalledWith('dark');
+  await press('Next');
+  expect(mockNavigate).toHaveBeenCalledWith('Genres');
+});
+
+test('how you read: formats and one pace, or neither', async () => {
+  await render(<ReadStyleScreen navigation={navigation} route={route} />);
+  await tap('Print');
+  await tap('Audio');
+  await tap('About one a month');
+  await tap('Several a month');
+  expect(draft()).toMatchObject({ formats: ['print', 'audio'], pace: 'many' });
+  await tap('Several a month');
+  expect(draft().pace).toBeNull();
+  await tap('Skip this one');
+  expect(mockNavigate).toHaveBeenCalledWith('Languages');
+});
+
+test('languages: the phone’s own starts chosen, and more wait behind a tap', async () => {
+  await render(<LanguagesScreen navigation={navigation} route={route} />);
+  expect(draft().languages).toEqual(['English']);
+  expect(screen.queryByText('Deutsch')).toBeNull();
+  await tap('More languages');
+  await tap('Deutsch');
+  expect(draft().languages).toEqual(['English', 'Deutsch']);
+  await press('Next');
+  expect(mockNavigate).toHaveBeenCalledWith('Interests');
+});
+
+test('interests, then what others see of every answer given', async () => {
+  const view = await render(
+    <InterestsScreen navigation={navigation} route={route} />,
+  );
+  for (const item of ['Hiking', 'Coffee', 'Film', 'Art']) await tap(item);
+  await press('Next');
+  expect(mockNavigate).toHaveBeenCalledWith('Internet');
+  await act(() =>
+    useOnboardingDraft
+      .getState()
+      .patch({ name: 'Ana', handle: 'ana', formats: ['print', 'audio'] }),
+  );
+  await view.rerender(<ShareScreen navigation={navigation} route={route} />);
+  expect(screen.getByText('Print, audio')).toBeTruthy();
+  // Not answered, so not listed.
+  expect(screen.queryByText('Pace')).toBeNull();
+  await act(async () => {
+    fireEvent(
+      screen.getByLabelText('Hiking, coffee, film and 1 more'),
+      'valueChange',
+      false,
+    );
+  });
+  expect(draft().shares).toMatchObject({ interests: false, formats: true });
+  await press('Next');
+  expect(mockNavigate).toHaveBeenCalledWith('FirstBook');
 });
 
 test('nothing is looked up before the internet page is answered', async () => {
@@ -246,7 +317,7 @@ test.each([true, false])('nearby is saved as it stands: %s', async on => {
   await press('Next');
   expect(setVisible).toHaveBeenCalledWith(on);
   expect(startMesh).toHaveBeenCalled();
-  expect(mockNavigate).toHaveBeenCalledWith('FirstBook');
+  expect(mockNavigate).toHaveBeenCalledWith('Share');
 });
 
 test('a phone that is set up is never switched on for nearby', async () => {
@@ -275,7 +346,7 @@ test.each([
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(alert.mock.calls[0][0]).toBe(title);
     await act(async () => alert.mock.calls[0][2]![0].onPress!());
-    expect(mockNavigate).toHaveBeenCalledWith('FirstBook');
+    expect(mockNavigate).toHaveBeenCalledWith('Share');
     alert.mockRestore();
   },
 );
@@ -346,10 +417,9 @@ describe('bringing books', () => {
     expect(useStartOver.getState().copy).toBeNull();
     expect(useOnboardingDraft.getState()).toMatchObject({
       way: 'restored',
-      goalsRestored: true,
       broughtBooks: true,
     });
-    // The profile and the goals are back, so neither is asked for.
-    expect(mockNavigate).toHaveBeenCalledWith('Internet');
+    // The profile is back, so it isn't asked for.
+    expect(mockNavigate).toHaveBeenCalledWith('Theme');
   });
 });

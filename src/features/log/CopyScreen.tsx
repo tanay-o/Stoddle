@@ -40,6 +40,8 @@ import type { LogParams } from './LogNavigator';
 import { MissingPhotos } from './MissingPhotos';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
+import { useBookMenu } from '../../stores/bookMenu';
+import { HeldCover } from '../HeldCover';
 
 type Props = NativeStackScreenProps<LogParams, 'Copy'>;
 
@@ -118,7 +120,7 @@ export function CopyScreen({ navigation, route }: Props) {
       <CopyBar title="Your copy" onBack={() => navigation.goBack()}>
         <HeaderButton
           label="Edit"
-          onPress={() => navigation.navigate('CopyEdit', { id })}
+          onPress={() => navigation.navigate('EditBook', { id, focus: 'copy' })}
         />
       </CopyBar>
       <ScrollView
@@ -142,6 +144,7 @@ export function CopyScreen({ navigation, route }: Props) {
                 away={copyOpen}
                 onCover={from => onPages(from)}
                 onPages={from => onPages(from)}
+                onHold={() => useBookMenu.getState().show(book.id)}
                 hint="Opens its pages"
                 tabs={tabs}
                 opener={opener}
@@ -149,7 +152,9 @@ export function CopyScreen({ navigation, route }: Props) {
                 {flat}
               </Book3D>
             ) : (
-              flat
+              <HeldCover bookId={book.id} label={`${book.title}, cover`}>
+                {flat}
+              </HeldCover>
             )}
             <MissingPhotos book={book} copy={copy} onNote={setNote} />
           </View>

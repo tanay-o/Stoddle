@@ -314,7 +314,7 @@ function loanNotices(facts: NoticeFacts): Notice[] {
         ...base,
         id: `loan-accepted:${loan.id}`,
         kind: 'loan_accepted',
-        line: `Has your copy of ${book}`,
+        line: `Has your copy of ${book}. It's on Lent until it is back`,
         at: loan.createdAt,
         actionable: false,
       });

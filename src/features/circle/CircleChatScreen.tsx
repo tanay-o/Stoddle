@@ -49,6 +49,7 @@ import { SyncLine } from '../SyncLine';
 import { useWalkthroughTarget } from '../walkthrough/targets';
 import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { scheduleLine } from './CircleScreen';
+import { holdBook, shelfBookOf } from '../holdBook';
 
 type Props = NativeStackScreenProps<CirclesParams, 'CircleHome'>;
 
@@ -249,6 +250,7 @@ export function CircleChatScreen({ navigation, route }: Props) {
                 selectBook(b.id);
                 setThread('book');
               }}
+              {...holdBook(shelfBookOf(activeCircleId, b.id))}
               style={styles.shelfBook}
             >
               <BookCover binding={b.binding} image={covers[b.id]} />

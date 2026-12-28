@@ -30,6 +30,7 @@ import { haptics } from '../../ui/haptics';
 import { makeStyles, radius, spacing, useColors } from '../../ui/theme';
 import { DURATION } from '../../domain/motionValues';
 import { MyCover } from '../MyCover';
+import { holdBook } from '../holdBook';
 
 export interface ShelfBook {
   id: string;
@@ -116,6 +117,7 @@ export function OpenShelf({
               accessibilityRole="button"
               accessibilityLabel={b.title}
               onPress={() => onBook(b.id)}
+              {...holdBook(b.id)}
               style={styles.book}
             >
               {fly && i < FAN_COVERS ? (

@@ -37,6 +37,7 @@ import {
   useColors,
 } from '../../ui/theme';
 import { MyCover } from '../MyCover';
+import { holdBook } from '../holdBook';
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DISC = 34;
@@ -258,6 +259,7 @@ export function ReadingCalendar({
                 accessibilityRole="button"
                 accessibilityLabel={`${book.title}, ${line}`}
                 onPress={() => onBook(bookId)}
+                {...holdBook(bookId)}
                 style={({ pressed }) => [
                   styles.book,
                   pressed && styles.pressed,

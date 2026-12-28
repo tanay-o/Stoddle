@@ -9,6 +9,8 @@ import { inQuotes } from './quotes';
 import type { CardFields } from './friends';
 import { isBookStatus } from './library';
 import type { BookStatus, LibraryBook } from './library';
+import { readComing, readMoved } from './loanTransfer';
+import type { Coming } from './loanTransfer';
 import { localDate, localTime } from './week';
 
 /** The most pages that go with one loan, each way. */
@@ -111,6 +113,8 @@ export interface Loan {
   pageHidden?: boolean;
   /** How many pages the borrower sends back with the book (1.2). */
   pagesBack?: number;
+  /** What the other phone said it is sending for this loan (1.2). */
+  coming?: Coming;
   /** Restored from an export: history only, never syncs. */
   restored: boolean;
   createdAt: number;
@@ -122,6 +126,8 @@ type Base = {
   id: string;
   /** The files of this loan this phone has saved (1.2). */
   have?: string[];
+  /** What this phone is sending for it (1.2). */
+  coming?: Coming;
 };
 export type LoanSignal =
   | (Base & {
@@ -149,7 +155,12 @@ export type LoanSignal =
       /** How many pages come with it (1.2). */
       pages?: number;
     })
-  | (Base & { t: 'returned' });
+  | (Base & { t: 'returned' })
+  /**
+   * How far this phone's files are (1.2), for the other's bar. Only to a phone that knows files: an
+   * older one would take it for a message.
+   */
+  | (Base & { t: 'moving'; bytes: number });
 
 export function encodeLoanSignal(s: LoanSignal): string {
   return JSON.stringify(s);
@@ -275,7 +286,13 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
   const { id, t } = parsed;
   if (!isText(id, 64) || id === '') return null;
   const have = names(parsed.have);
-  const base = { rc: 'loan' as const, id, ...(have ? { have } : {}) };
+  const coming = readComing(parsed.coming);
+  const base = {
+    rc: 'loan' as const,
+    id,
+    ...(have ? { have } : {}),
+    ...(coming ? { coming } : {}),
+  };
   switch (t) {
     case 'offer': {
       const e = edition(parsed.edition);
@@ -289,6 +306,10 @@ export function decodeLoanSignal(body: string): LoanSignal | null {
     case 'withdraw':
     case 'returned':
       return { ...base, t };
+    case 'moving': {
+      const bytes = readMoved(parsed.bytes);
+      return bytes === null ? null : { ...base, t, bytes };
+    }
     case 'progress': {
       const p = progress(parsed.progress);
       return p ? { ...base, t, progress: p } : null;
@@ -362,7 +383,12 @@ export function applyLoanSignal(
   if (loan.role === 'borrower') {
     switch (s.t) {
       case 'withdraw':
-        return loan.state === 'offered' ? close(loan, 'withdrawn', at) : null;
+        // Taken back while this phone's yes was on its way: the lender never had it, so it is over.
+        return close(
+          loan,
+          loan.state === 'offered' ? 'withdrawn' : 'returned',
+          at,
+        );
       case 'due':
         return loan.returnBy === s.returnBy
           ? null
@@ -538,24 +564,48 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const sameWork = (b: LibraryBook, title: string, author: string) =>
   norm(b.title) === norm(title) && norm(b.author) === norm(author);
 
+/** Another loan to this phone of the same copy: the same friend, the same ISBN. */
+const sameCopy = (loan: Loan) => (l: Loan) =>
+  l.id !== loan.id &&
+  l.role === 'borrower' &&
+  !l.restored &&
+  l.peer.address !== null &&
+  l.peer.address === loan.peer.address &&
+  l.edition.isbn === loan.edition.isbn;
+
+const withMe = (l: Loan) => l.state === 'active' || l.state === 'giving_back';
+
+/**
+ * Loans of the same copy this phone still has open. The friend lending it again means they are over:
+ * their end never got here.
+ */
+export const staleLoans = (loans: readonly Loan[], loan: Loan): Loan[] =>
+  loans.filter(sameCopy(loan)).filter(withMe);
+
+/** Pairs of open loans of one copy, left by a phone before this was seen to: the older one is over. */
+export const doubledLoans = (
+  loans: readonly Loan[],
+): { over: Loan; on: Loan }[] =>
+  loans.filter(withMe).flatMap(over => {
+    const on = staleLoans(loans, over)
+      .filter(l => over.role === 'borrower' && l.createdAt > over.createdAt)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    return on ? [{ over, on }] : [];
+  });
+
 /**
  * The book this copy was on the borrower's shelf the last time the same friend lent it, or null: a
- * lent book is a book of its own (1.2), but the same copy borrowed again goes on where it was.
+ * lent book is a book of its own (1.2), but the same copy borrowed again goes on where it was, also
+ * when this phone never heard that it had gone back.
  */
 export function borrowedBefore<B extends Pick<LibraryBook, 'id' | 'borrowed'>>(
   books: readonly B[],
   loans: readonly Loan[],
   loan: Loan,
 ): B | null {
-  const before = loans.filter(
-    l =>
-      l.id !== loan.id &&
-      l.role === 'borrower' &&
-      l.state === 'returned' &&
-      l.peer.address !== null &&
-      l.peer.address === loan.peer.address &&
-      l.edition.isbn === loan.edition.isbn,
-  );
+  const before = loans
+    .filter(sameCopy(loan))
+    .filter(l => l.state === 'returned' || withMe(l));
   return (
     books.find(b => b.borrowed && before.some(l => l.bookId === b.id)) ?? null
   );
@@ -836,13 +886,21 @@ export function leftInCopy(
 // The Lent shelf
 
 /**
- * The books lent out now, newest loan first: on the Lent shelf at the bottom of Log (2026-12-02).
- * Each book stays in its own pile; it only shows here too once the friend has accepted it and the
- * book is no longer with the lender (with the friend, or on its way back). An offer not yet
- * accepted stays off the shelf (user, 2026-12-02).
+ * The books lent out now, newest loan first: on the Lent shelf at the bottom of Log (2026-12-02),
+ * once the friend has accepted it and until it is back (with the friend, or on its way). An offer
+ * not yet accepted stays off the shelf (user, 2026-12-02).
  */
 export const lentOut = (loans: Loan[], books: LibraryBook[]) =>
   withTheFriend('lender', loans, books);
+
+/**
+ * The books on the other shelves: a copy lent out is on Lent alone (user's decision 2026-12-27). Its
+ * own shelf, progress and dates aren't touched, so once it is home it stands where it stood.
+ */
+export function notLentOut(loans: Loan[], books: LibraryBook[]): LibraryBook[] {
+  const lent = new Set(lentOut(loans, books).map(({ book }) => book.id));
+  return lent.size === 0 ? books : books.filter(b => !lent.has(b.id));
+}
 
 /**
  * The books borrowed now, newest loan first: on the Borrowed shelf, above Lent (1.2, user's decision

@@ -10,13 +10,11 @@ import { BookScreen } from './BookScreen';
 import { CoverPullScreen } from './CoverPullScreen';
 import {
   BOOK_VIEW_OPTIONS,
-  COPY_EDIT_OPTIONS,
   COPY_OPTIONS,
   COPY_PICKS_OPTIONS,
   EDIT_BOOK_OPTIONS,
   LENT_COPY_OPTIONS,
 } from './bookViewOptions';
-import { CopyEditScreen } from './CopyEditScreen';
 import { CopyPicksScreen } from './CopyPicksScreen';
 import { CopyScreen } from './CopyScreen';
 import { LentCopyScreen } from './LentCopyScreen';
@@ -80,15 +78,14 @@ export type LogParams = BloomParams & {
   BookPreview: { key: string };
   /**
    * `cover` opens the Change Cover choices straight away (the book view's No Cover Found);
-   * `focus: 'pages'` puts the cursor in Pages (Log's Add the page count).
+   * `focus: 'pages'` puts the cursor in Pages (Log's Add the page count), `'copy'` starts at Your
+   * copy.
    */
-  EditBook: { id: string; cover?: boolean; focus?: 'pages' };
+  EditBook: { id: string; cover?: boolean; focus?: 'pages' | 'copy' };
   /** Your copy of a book you own (1.2, F27), over the book view. */
   Copy: { id: string };
   /** A borrowed copy; with no loan, the pages the reader added to one that has gone back. */
   LentCopy: { id: string; loanId: string | null };
-  /** Its three sides, to photograph (1.2). */
-  CopyEdit: { id: string };
   /** Which of its quotes or words are pages of the copy (1.2). */
   CopyPicks: { id: string; what: 'quotes' | 'words' };
   Import: undefined;
@@ -163,11 +160,6 @@ export function LogNavigator() {
         name="LentCopy"
         component={LentCopyScreen}
         options={LENT_COPY_OPTIONS}
-      />
-      <Stack.Screen
-        name="CopyEdit"
-        component={CopyEditScreen}
-        options={COPY_EDIT_OPTIONS}
       />
       <Stack.Screen
         name="CopyPicks"

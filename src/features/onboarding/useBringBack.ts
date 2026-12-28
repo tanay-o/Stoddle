@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Restores a Stoddle export in setup, and goes on with the pages it leaves to ask. */
-import { hasGoals } from '../../domain/goals';
 import { restore } from '../../stores/exportData';
 import type { RestorePlan } from '../../domain/exportData';
 import { useLibrary } from '../../stores/library';
@@ -17,8 +16,6 @@ export async function bringBack(plan: RestorePlan): Promise<boolean> {
   await useLibrary.getState().refresh();
   // Setup finishes on the restored main profile; no new profile is made.
   setup.patch({ name: main.name, handle: main.handle, genres: main.genres });
-  setup.start('restored', {
-    goalsRestored: hasGoals(useLibrary.getState().goals),
-  });
+  setup.start('restored');
   return true;
 }

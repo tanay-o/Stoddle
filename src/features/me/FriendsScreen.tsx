@@ -22,6 +22,7 @@ import { HoldToConfirm } from '../../ui/HoldToConfirm';
 import { insets, makeStyles, spacing } from '../../ui/theme';
 import { PersonAvatar } from '../PersonAvatar';
 import { AddFriendSheet } from './AddFriendSheet';
+import { FriendRequestSheet } from './FriendRequestSheet';
 import type { MeParams } from './MeNavigator';
 import { PersonAddIcon } from '../../ui/icons';
 import { useDialPageGems, useDialScroll } from '../dialPageGems';
@@ -47,6 +48,7 @@ export function FriendsScreen({ navigation }: Props) {
   const profiles = useProfiles(state => state.profiles);
   const nameOf = useFriendName();
   const [adding, setAdding] = useState(false);
+  const [answering, setAnswering] = useState<Friend | null>(null);
   const [renewing, setRenewing] = useState<string | null>(null);
   const now = Date.now();
   const zone = deviceTimeZone();
@@ -100,6 +102,10 @@ export function FriendsScreen({ navigation }: Props) {
                     : 'Would like to be friends'
                 }
                 left={<PersonAvatar address={f.address} name={nameOf(f)} />}
+                chevron={f.state === 'pending_in'}
+                onPress={
+                  f.state === 'pending_in' ? () => setAnswering(f) : undefined
+                }
               />
               {f.state === 'pending_in' && (
                 <View style={styles.actions}>
@@ -176,6 +182,11 @@ export function FriendsScreen({ navigation }: Props) {
         </Group>
       )}
 
+      <FriendRequestSheet
+        address={answering?.address ?? null}
+        name={answering ? nameOf(answering) : ''}
+        onClose={() => setAnswering(null)}
+      />
       <AddFriendSheet
         visible={adding}
         address={null}

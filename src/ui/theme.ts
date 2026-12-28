@@ -83,6 +83,8 @@ const light = {
   /** The QR code stays dark on light in both themes, so every camera can read it. */
   qrInk: '#2B2420',
   qrPaper: '#FAF5EA',
+  /** A quiet line on the code's own light card, in both themes. */
+  qrFaded: '#6B5F52',
   /** Behind the camera, where nothing is drawn. */
   cameraBackdrop: '#2B2420',
   /** Over the camera: the frame, the spinner and the panel. */
@@ -608,10 +610,18 @@ export const fonts: FontFaces = {
 
 /**
  * Philosopher Bold, for the app's own headlines: `ceremony`, `headline1`, `headline2` and `display`.
- * Never for names, book titles or anything a reader typed, as it lacks letters such as ą, ł and ő,
+ * Never for names, book titles or anything a reader typed (but see `inCeremony`), as it lacks letters such as ą, ł and ő,
  * nor for numbers that change, as its figures differ in width. One face, so no regular or italic.
  */
 export const CEREMONY = 'Philosopher-Bold';
+
+/**
+ * Whether the headlines' face has every letter of a name (basic Latin with its accents), so one can
+ * be set in it on a code's card (1.2, user-approved pictures). Any other name takes the text face
+ * whole, never half and half.
+ */
+export const inCeremony = (words: string): boolean =>
+  /^[ -~À-ÿ]*$/.test(words);
 
 /** Shrikhand, a bold retro face for the goals' numbers and the year on the dial (F22), only for figures. */
 export const FIGURES = 'Shrikhand-Regular';
@@ -841,6 +851,8 @@ export const sizes = {
   menuTop: 56,
   /** Someone's picture, or a circle's, rising out of a menu as a cover does. */
   menuPerson: 96,
+  /** You and a friend, side by side while they decide. */
+  friendFace: 84,
   /** A circle's picture beside its name in a menu. */
   menuCircle: 28,
   /** The coloured icon beside Reading now's heading on Log, and beside the other shelves'. */
@@ -854,6 +866,13 @@ export const sizes = {
   /** Log's logo since it went compact (0.11.0). */
   headerLogoCompact: 30,
   qr: 180,
+  /** The code on My code and on a circle's card. */
+  codeLarge: 232,
+  circleCode: 220,
+  /** Your picture, standing over the top edge of My code's card. */
+  codeFace: 104,
+  /** A reader on a circle's code. */
+  codeReader: 42,
   /** The camera's scan frame. */
   scanFrame: 240,
   /** The most the book scanner's camera card grows to, so the hint stays on screen. */

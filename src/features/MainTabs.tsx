@@ -15,6 +15,8 @@ import { InvitationHost } from './onboarding/InvitationHost';
 import { useDialYear } from './goals/useDialYear';
 import { CirclesNavigator } from './circles/CirclesNavigator';
 import { HowWasItCard } from './log/HowWasItCard';
+import { TransferPage } from './loans/TransferPage';
+import { TransferSign } from './loans/TransferSign';
 import { WhatCameBack } from './loans/WhatCameBack';
 import { LogPage } from './log/LogPage';
 import { ImportingPage } from './log/ImportingPage';
@@ -44,6 +46,7 @@ import { useSlide } from './useSlide';
 import { useTabBadges } from './useTabBadges';
 import { useStartTab } from './useStartTab';
 import type { TabName } from './tabBadges';
+import { BookMenuHost } from './log/BookMenuHost';
 
 const routeOf = (id: GemId): TabName =>
   GEMS.find(gem => gem.id === id)?.route ?? 'Log';
@@ -106,6 +109,7 @@ export function MainTabs() {
         {/* The Log reading page sits under the dial, so its gems stay in reach. */}
         <LogPage />
         <WhatCameBack />
+        <BookMenuHost />
         <HowWasItCard />
         <NavDial
           {...props}
@@ -124,8 +128,11 @@ export function MainTabs() {
         <ScanPageHost />
         {/* The same for the camera and corners of a book's own photos (1.2). */}
         <PhotographBookHost />
+        {/* What goes across with a lent book: its waiting screen, or a small ring (1.2). */}
+        <TransferPage />
+        <TransferSign />
         {/* Over the dial, which it opens from: the goals questions have none (1.2). */}
-        <GoalsHost wait={walkthroughWait} />
+        <GoalsHost />
         {/* The new setup, offered once to a phone that is set up already (1.2). */}
         <InvitationHost wait={walkthroughWait} />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}

@@ -5,6 +5,7 @@
  * resends its latest snapshot when the two meet. A loan keeps its own copy of the peer, so it keeps
  * working until the book is back even if the friendship ends.
  */
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { ulid } from 'ulid';
 
@@ -12,7 +13,12 @@ import { listFriends } from '../data/friends';
 import { kvGet, kvSet } from '../data/kv';
 import { bookLookup } from '../data/bookLookup';
 import { copyFront } from '../data/bookCopies';
-import { updateBook } from '../data/library';
+import {
+  deleteBook,
+  isUntouched,
+  putLentCover,
+  updateBook,
+} from '../data/library';
 import { getLoan, listLoans, loansWithPeer, upsertLoan } from '../data/loans';
 import { listQuotes } from '../data/quotes';
 import { listWords } from '../data/words';
@@ -23,11 +29,14 @@ import type { CardFields } from '../domain/friends';
 import {
   applyLoanSignal,
   borrowedBefore,
+  doubledLoans,
+  notLentOut,
   encodeLoanSignal,
   isOpen,
   keptOf,
   leftWith,
   snapshotFor,
+  staleLoans,
 } from '../domain/loans';
 import type {
   Loan,
@@ -37,6 +46,7 @@ import type {
   LoanProgress,
   LoanSignal,
 } from '../domain/loans';
+import type { LibraryBook } from '../domain/library';
 import type { ShareCard } from '../domain/shareCard';
 import { fieldsToCard } from '../domain/shareCard';
 import { myCard } from './friends';
@@ -46,20 +56,26 @@ import { useIdentity } from './identity';
 import {
   SEND_NOTHING,
   answerPages,
+  comingFor,
   attachLoanFiles,
   haveOf,
   heardFrom,
   heardHave,
+  heardMoving,
   keepCover,
   loanOfFile,
+  noteAgreed,
+  noteMoving,
   packLeft,
   packLoan,
   sendNext,
+  transferNow,
   unpackLoan,
   useLoanFiles,
 } from './loanFiles';
 import type { LendPick, WaitingPage } from './loanFiles';
-import { pageOf, sessionsOf, useLibrary } from './library';
+import { pageOf, sessionsOf, useLibrary, useShownBooks } from './library';
+import { useNearby } from './nearby';
 import type { SendPriority } from '../mesh/MeshService';
 import { services } from './services';
 
@@ -147,9 +163,14 @@ async function send(
   priority: SendPriority = 'high',
 ): Promise<void> {
   if (!signal || !loan.peer.address || loan.restored) return;
+  const coming = comingFor(loan.id);
   await services().mesh.sendDirect(
     loan.peer.address,
-    encodeLoanSignal({ ...signal, have: haveOf(loan.id) }),
+    encodeLoanSignal({
+      ...signal,
+      have: haveOf(loan.id),
+      ...(coming ? { coming } : {}),
+    }),
     undefined,
     priority,
   );
@@ -159,10 +180,40 @@ async function send(
 export const RESEND_EVERY_MS = 10 * 60_000;
 /** When each reader was last sent every loan's state. */
 const resentAt = new Map<string, number>();
+/** How long a yes waits to be answered before it goes again, and how often it does. */
+export const YES_AGAIN_MS = 30_000;
+const YES_TRIES = 5;
+/** Loans said yes to whose lender hasn't been heard from since. */
+const unheard = new Map<string, ReturnType<typeof setTimeout>>();
+
+function heardYes(id: string): void {
+  clearTimeout(unheard.get(id));
+  unheard.delete(id);
+}
+
+/** Says yes again while the lender is near and silent. Apart, `resendTo` does it when they meet. */
+function sayYesAgain(id: string, left = YES_TRIES): void {
+  heardYes(id);
+  if (left === 0) return;
+  const timer = setTimeout(() => {
+    (async () => {
+      const loan = await getLoan(await db(), id);
+      if (!unheard.has(id) || loan?.state !== 'active') return heardYes(id);
+      const { address } = loan.peer;
+      if (address && useNearby.getState().present.includes(address))
+        await send(loan, { rc: 'loan', id, t: 'accept' }).catch(warn);
+      sayYesAgain(id, left - 1);
+    })().catch(warn);
+  }, YES_AGAIN_MS);
+  // Under Jest a timer would hold the run open.
+  (timer as { unref?: () => void }).unref?.();
+  unheard.set(id, timer);
+}
 
 /** Forgets resend times (tests, and a reset phone). */
 export function resetLoanResends(): void {
   resentAt.clear();
+  for (const id of [...unheard.keys()]) heardYes(id);
 }
 
 async function save(loan: Loan): Promise<void> {
@@ -259,7 +310,7 @@ export const useLoans = create<LoansState>()((set, get) => ({
   },
 
   reset() {
-    resentAt.clear();
+    resetLoanResends();
     useLoanFiles.getState().reset();
     set(EMPTY);
   },
@@ -409,7 +460,9 @@ export const useLoans = create<LoansState>()((set, get) => ({
       state: 'active',
       progress: progressOf(bookId),
     };
+    for (const stale of staleLoans(get().loans, loan)) await endStale(stale);
     await save(next);
+    sayYesAgain(id);
     await send(next, { rc: 'loan', id, t: 'accept' }).catch(warn);
     if (next.progress) await send(next, snapshotFor(next)).catch(warn);
   },
@@ -480,6 +533,24 @@ export const useLoans = create<LoansState>()((set, get) => ({
     await get().load();
   },
 }));
+/** The books on Shelf's own shelves: those shown, but for the copies lent out, which are on Lent. */
+export function useShelfBooks(): LibraryBook[] {
+  const books = useShownBooks();
+  const loans = useLoans(state => state.loans);
+  return useMemo(() => notLentOut(loans, books), [loans, books]);
+}
+
+const sameComing = (a: Loan['coming'], b: Loan['coming']) =>
+  a?.files === b?.files && a?.bytes === b?.bytes && a?.all === b?.all;
+
+/** Tells the other phone how far this one's files are, for its bar. */
+async function tellMoving(id: string): Promise<void> {
+  const loan = await getLoan(await db(), id);
+  const now = loan && transferNow(loan);
+  if (!loan?.peerFiles || now?.way !== 'out') return;
+  noteMoving(loan);
+  await send(loan, { rc: 'loan', id, t: 'moving', bytes: now.moved });
+}
 
 /** A loan signal from `from`, already past the block check. */
 export async function handleLoanSignal(
@@ -489,20 +560,54 @@ export async function handleLoanSignal(
 ): Promise<void> {
   let known = await getLoan(await db(), s.id);
   if (known && known.peer.address !== from) return;
-  if (known) heardFrom(from);
+  if (known) {
+    heardFrom(from);
+    if (known.role === 'borrower') heardYes(known.id);
+  }
   if (known && s.have) {
     if (!known.peerFiles) {
       known = { ...known, peerFiles: true };
       await save(known);
     }
     // Read before the signal itself, which is dropped when it is a repeat.
-    await heardHave(known, s.have);
+    if (await heardHave(known, s.have)) {
+      noteAgreed(known);
+      // The last of it is there: their phone hears that this one knows.
+      await tellMoving(known.id).catch(warn);
+    }
+  }
+  if (known && s.coming && !sameComing(known.coming, s.coming)) {
+    known = { ...known, coming: s.coming };
+    await save(known);
+    noteAgreed(known);
+  }
+  if (s.t === 'moving') {
+    if (known) heardMoving(known, s.bytes);
+    return;
   }
   const next = await takeSignal(known, from, s, at);
   if (next && next.role === 'borrower' && !isOpen(next)) await unpackLoan(next);
   if (next && next.role === 'lender' && next.state === 'declined')
     await unpackLoan(next);
+  if (known?.role === 'lender') await answerYes(known, next, s);
   if (known) await sendNext(from).catch(warn);
+}
+
+/**
+ * The lender's word back to a yes, so both phones know the same: the loan is on, or it was taken back
+ * before the yes got here. Without it one phone could keep a loan the other had ended.
+ */
+async function answerYes(
+  known: Loan,
+  next: Loan | null,
+  s: LoanSignal,
+): Promise<void> {
+  const over = known.state === 'withdrawn' || known.state === 'returned';
+  const open = s.t === 'accept' || s.t === 'progress' || s.t === 'giveback';
+  const began = known.state === 'offered' && next !== null;
+  if (!open || !(over || began || s.t === 'accept')) return;
+  const loan = next ?? known;
+  await send(loan, snapshotFor(loan, fromCard(loan.profileId))).catch(warn);
 }
 
 /** The loan as the signal left it, or null when it changed nothing. */
@@ -527,6 +632,7 @@ async function takeSignal(
       peer: peerOf(from, card),
       profileId: f.profileId,
       ...(s.have ? { peerFiles: true } : {}),
+      ...(s.coming ? { coming: s.coming } : {}),
     };
     await save(offered);
     noteArrival();
@@ -578,6 +684,38 @@ async function fetchCoverById(loan: Loan): Promise<void> {
   if (!(await lookup.online().catch(() => false))) return;
   const image = await lookup.cover(coverId).catch(() => null);
   if (image) await keepCover(loan.bookId, image);
+}
+
+/** Ends a loan whose end never got here. Its book goes on with the newer loan, so nothing is asked. */
+async function endStale(loan: Loan): Promise<void> {
+  const over: Loan = { ...loan, state: 'returned', closedAt: Date.now() };
+  await kvSet(await db(), afterKey(loan.id), 'keep');
+  await save(over);
+  await unpackLoan(over);
+}
+
+/**
+ * One copy on the shelf twice, both as the same friend's: made by phones before a loan's end was
+ * sure to arrive. The older loan ends. The book nothing was logged in goes; with reading in both,
+ * both stay, for the reader to merge.
+ */
+export async function tidyDoubledLoans(): Promise<void> {
+  const database = await db();
+  for (const { over, on } of doubledLoans(await listLoans(database))) {
+    await endStale(over);
+    if (over.bookId === on.bookId) continue;
+    if (await isUntouched(database, over.bookId)) {
+      await deleteBook(database, over.bookId);
+    } else if (await isUntouched(database, on.bookId)) {
+      await useLibrary.getState().refresh();
+      const worn = useLibrary.getState().covers[on.bookId];
+      await save({ ...on, bookId: over.bookId });
+      if (worn) await putLentCover(database, over.bookId, worn);
+      await deleteBook(database, on.bookId);
+    }
+  }
+  await useLibrary.getState().refresh();
+  await useLoans.getState().load();
 }
 
 /** Resends this side's latest state for every loan with someone just met. */
@@ -633,11 +771,18 @@ export function attachLoans(): void {
         coverProgress: { ...state.coverProgress, [loan.id]: percentage },
       }));
   });
-  attachLoanFiles(mesh, async loan => {
-    // Says which files are here now, so the other phone goes on to the next.
-    const said = snapshotFor(loan, fromCard(loan.profileId));
-    await send(loan, said, 'low');
-  });
+  attachLoanFiles(
+    mesh,
+    async loan => {
+      // Says which files are here now, so the other phone goes on to the next.
+      const said = snapshotFor(loan, fromCard(loan.profileId));
+      noteAgreed(loan);
+      await send(loan, said, 'low');
+    },
+    id => {
+      tellMoving(id).catch(warn);
+    },
+  );
   mesh.on('file_receive_failed', ({ sender, fileName }) => {
     loanOfFile(sender, fileName)
       .then(found =>
@@ -662,8 +807,16 @@ export function attachLoans(): void {
       sendProgress().catch(warn);
   });
   const load = () => {
-    if (useIdentity.getState().phase === 'ready')
-      useLoans.getState().load().catch(warn);
+    if (useIdentity.getState().phase !== 'ready') return;
+    useLoans
+      .getState()
+      .load()
+      .then(() =>
+        doubledLoans(useLoans.getState().loans).length > 0
+          ? tidyDoubledLoans()
+          : undefined,
+      )
+      .catch(warn);
   };
   load();
   useIdentity.subscribe((now, previous) => {

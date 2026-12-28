@@ -324,7 +324,7 @@ test('a friend saying yes, and each loan step, post once under Requests (2026-12
   expect(notifier.posted.map(p => `${p.title}: ${p.body}`)).toEqual([
     "off1ana: You're friends now",
     'Ana: Would like to lend you Dune',
-    'Ana: Has your copy of Dune',
+    "Ana: Has your copy of Dune. It's on Lent until it is back",
     'Ana: Is giving back Dune',
     'Ana: Has Dune back',
   ]);

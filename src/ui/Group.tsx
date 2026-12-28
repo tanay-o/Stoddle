@@ -16,6 +16,7 @@ import {
   tabular,
   useColors,
 } from './theme';
+import type { HoldProps } from './hold';
 
 interface GroupProps {
   /** Shown in sentence case, as written. */
@@ -108,6 +109,8 @@ interface RowProps {
   /** Strikes the title through, for something cancelled. */
   struck?: boolean;
   onPress?: () => void;
+  /** What holding the row does (`holdProps`). */
+  hold?: HoldProps;
   disabled?: boolean;
   accessibilityLabel?: string;
 }
@@ -128,6 +131,7 @@ export function Row({
   own,
   struck,
   onPress,
+  hold,
   disabled,
   accessibilityLabel,
 }: RowProps) {
@@ -182,6 +186,7 @@ export function Row({
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
+      {...hold}
       style={({ pressed }) => [
         styles.row,
         own && styles.own,

@@ -77,6 +77,7 @@ import {
 } from '../../ui/theme';
 import { setShelfSlot } from './shelfSlots';
 import { useFlyIn } from './useFlyIn';
+import { HOLD_MS } from '../../ui/hold';
 
 const GAP = 18;
 /** The light a book you own gives off goes well past it, so it has no edge. */
@@ -92,8 +93,6 @@ const POP_GROW_MS = 110;
 /** A pan only takes the shelf once the thumb has gone this far sideways, so taps stay taps. */
 const PAN_START = 8;
 const PAN_FAIL_Y = 16;
-/** How long a finger rests on a book before its Edit menu opens. */
-const HOLD_MS = 350;
 
 /** What a shelf needs of a book: a library book, or a circle's. */
 export type ShelfBook = Pick<LibraryBook, 'id' | 'title'> & {
@@ -116,6 +115,7 @@ export function BookShelf<B extends ShelfBook>({
   onSelect,
   onOpen,
   onHold,
+  canHold = () => true,
   end,
   caption,
   smallCaption = false,
@@ -145,6 +145,8 @@ export function BookShelf<B extends ShelfBook>({
   onOpen?: (id: string, from: Rect | null) => void;
   /** A book was held: its Edit menu opens. */
   onHold?: (id: string) => void;
+  /** Whether a book has a menu; one that isn't on your shelf has none. */
+  canHold?: (id: string) => boolean;
   end?: ShelfEnd;
   /** Lines under the shelf about the book in the middle: its title first. */
   caption?: (book: B) => (string | null)[];
@@ -513,7 +515,7 @@ export function BookShelf<B extends ShelfBook>({
                   }
                   onPress={() => tap(index)}
                   onLongPress={
-                    onHold
+                    onHold && canHold(book.id)
                       ? () => {
                           haptics.open();
                           onHold(book.id);
@@ -522,7 +524,7 @@ export function BookShelf<B extends ShelfBook>({
                   }
                   delayLongPress={HOLD_MS}
                   accessibilityActions={[
-                    ...(onHold
+                    ...(onHold && canHold(book.id)
                       ? [{ name: 'longpress', label: 'Actions' }]
                       : []),
                     ...(isMiddle && onSwipe

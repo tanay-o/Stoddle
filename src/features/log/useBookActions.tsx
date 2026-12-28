@@ -11,6 +11,7 @@ import type { ReactElement, ReactNode } from 'react';
 
 import { bookStats, finishSummary } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
+import { notLentOut } from '../../domain/loans';
 import { onPicksShelf } from '../../domain/picks';
 import { wholeIn } from '../../domain/typedValue';
 import type {
@@ -24,6 +25,7 @@ import type { Confirmation } from '../../ui/useConfirm';
 import { useCircles } from '../../stores/circles';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
 import { useLists } from '../../stores/lists';
+import { useLoans } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
 import { ActionSheet } from '../../ui/ActionSheet';
 import {
@@ -62,7 +64,7 @@ import { ShelfMenu } from './ShelfMenu';
 import { StopSheet } from './StopSheet';
 import { bookTop } from '../menuTop';
 
-/** One choice in a book's Edit menu. */
+/** One thing to do with a book, in its Edit menu or on Edit book. */
 export interface BookAction {
   key:
     | 'log'
@@ -84,6 +86,15 @@ export interface BookAction {
   danger?: boolean;
   onPress: () => void;
 }
+
+/** What the Edit menu holds; the rest is on Edit book. */
+const IN_MENU: ReadonlySet<BookAction['key']> = new Set([
+  'log',
+  'finish',
+  'start',
+  'move',
+  'edit',
+]);
 
 /**
  * The Lists sheet's New List… waits this long before asking for the name: iOS shows only one modal
@@ -118,6 +129,7 @@ export function useBookActions({
   const [listing, setListing] = useState<LibraryBook | null>(null);
   const [naming, setNaming] = useState<LibraryBook | null>(null);
   const lists = useLists(state => state.lists);
+  const loans = useLoans(state => state.loans);
   const members = useLists(state => state.members);
   const [menu, setMenu] = useState<{
     book: LibraryBook;
@@ -225,6 +237,8 @@ export function useBookActions({
   }
 
   function actionsFor(target: LibraryBook): BookAction[] {
+    // Lent out, it is on Lent until it is home, so it starts on no other shelf meanwhile.
+    const lent = notLentOut(loans, [target]).length === 0;
     const actions: BookAction[] = [];
     if (target.status === 'reading') {
       if (onLog)
@@ -251,7 +265,7 @@ export function useBookActions({
         Icon: FinishedIcon,
         onPress: () => startFinish(target, 'finish'),
       });
-    } else {
+    } else if (!lent) {
       actions.push({
         key: 'start',
         title: target.status === 'finished' ? 'Read it again' : 'Start reading',
@@ -281,16 +295,22 @@ export function useBookActions({
         Icon: PencilIcon,
         onPress: () => onEdit(target),
       },
-      {
-        key: 'move',
-        title: 'Move to…',
-        Icon: MoveIcon,
-        value: onPicksShelf(target) ? PICKS_TITLE : PILE_TITLES[target.status],
-        onPress: () => {
-          setError(null);
-          setMoving(target);
-        },
-      },
+      ...(lent
+        ? []
+        : [
+            {
+              key: 'move' as const,
+              title: 'Move to…',
+              Icon: MoveIcon,
+              value: onPicksShelf(target)
+                ? PICKS_TITLE
+                : PILE_TITLES[target.status],
+              onPress: () => {
+                setError(null);
+                setMoving(target);
+              },
+            },
+          ]),
       // A borrowed book is its lender's, and a Stoddle pick stays one (1.2).
       ...(target.borrowed || target.stoddle
         ? []
@@ -341,26 +361,25 @@ export function useBookActions({
   }
 
   /**
-   * The Edit menu's choices: reading first, then the screen's own extras, then edit, move and
-   * remove.
+   * The Edit menu's choices (1.2, user-approved picture 2026-12-27): what is done with the book, then
+   * the screen's own extras and Edit book, where everything about the book is.
    */
   function menuFor(
     target: LibraryBook,
     extra: SheetAction[] = [],
   ): SheetAction[] {
-    const actions = actionsFor(target);
-    const at = actions.findIndex(action => action.key === 'edit');
+    const actions = actionsFor(target).filter(a => IN_MENU.has(a.key));
     const later = (onPress: () => void) => () => {
       chosen.current = onPress;
     };
-    const book = [...extra, ...actions.slice(at).map(toSheet)];
+    const does = actions.filter(a => a.key !== 'edit').map(toSheet);
+    const about = [
+      ...extra,
+      ...actions.filter(a => a.key === 'edit').map(toSheet),
+    ];
     return [
-      ...actions.slice(0, at).map(toSheet),
-      ...book.map((action, i) => ({
-        ...action,
-        // Reading, then the book, then Remove on its own.
-        startsGroup: i === 0 || i === book.length - 1,
-      })),
+      ...does,
+      ...about.map((action, i) => ({ ...action, startsGroup: i === 0 })),
     ].map(action => ({ ...action, onPress: later(action.onPress) }));
   }
 
@@ -551,6 +570,10 @@ function toSheet(action: BookAction): SheetAction {
     value: action.value,
     onPress: action.onPress,
     destructive: action.danger,
+    detail:
+      action.key === 'edit'
+        ? 'Cover, details, your copy, rating, lists'
+        : undefined,
   };
 }
 

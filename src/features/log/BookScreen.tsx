@@ -32,7 +32,6 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { bookLookup } from '../../data/bookLookup';
 import { inQuotes } from '../../domain/quotes';
-import { openLibraryLanguage } from '../../domain/bookLookup';
 import { bindingForTitle } from '../../domain/bindings';
 import { BOOK, asTurned } from '../../domain/book3d';
 import {
@@ -53,7 +52,7 @@ import {
 import { pickPage } from '../../domain/pickPage';
 import { lastRead } from '../../domain/lastRead';
 import { bookStats } from '../../domain/library';
-import { carouselItems, coverLeft, lockedEditions } from '../../domain/unlocks';
+import { carouselItems } from '../../domain/unlocks';
 import type { CarouselItem } from '../../domain/unlocks';
 import { localDate } from '../../domain/week';
 import { useBookQuotes } from '../../stores/quotes';
@@ -71,7 +70,7 @@ import { useBorrowedCopy } from '../../stores/borrowed';
 import { useEditionCovers } from '../../stores/editionCovers';
 import { useUnlocks } from '../../stores/unlocks';
 import { linksOf, sessionsOf, useLibrary } from '../../stores/library';
-import { deviceLocale, deviceTimeZone } from '../../stores/stats';
+import { deviceTimeZone } from '../../stores/stats';
 import { EdgeBack } from '../../ui/EdgeSwipe';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { stackedButtons } from '../../ui/alerts';
@@ -151,6 +150,7 @@ import { measureShelfSlot } from './shelfSlots';
 import { TiltCover } from './TiltCover';
 import { ShareWithCircleSheet } from './ShareWithCircleSheet';
 import type { ShareChoice, ShareTarget } from './ShareWithCircleSheet';
+import { useBookCovers } from './useBookCovers';
 import { useBookActions } from './useBookActions';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
@@ -217,7 +217,6 @@ export function BookScreen({ route, navigation }: Props) {
     if (!shown || state.covers[id]) return null;
     return bindingReason(shown, state.coverOutcomes);
   });
-  const lookupsNever = useAppearance(state => state.internet === 'never');
   const details = useLibrary(state => state.details[id]);
   const sessions = useLibrary(state => state.sessions);
   const reads = useLibrary(state => state.reads);
@@ -228,7 +227,6 @@ export function BookScreen({ route, navigation }: Props) {
   const unlocksLoaded = useUnlocks(state => state.loaded);
   const allUnlocks = useUnlocks(state => state.unlocks);
   const balance = useBloom(state => state.balance);
-  const ahead = useUnlocks(state => state.ahead);
   /** This book's next cover downloading now, from a tap on the plus. */
   const finding = useEditionCovers(state => state.finding[id] ?? null);
   // A cover put on is no longer offered to open (2026-12-16): what's ready is read again.
@@ -241,27 +239,9 @@ export function BookScreen({ route, navigation }: Props) {
       .refresh()
       .catch(error => console.warn('[editions]', error));
   }, [cover]);
-  const covers = useMemo(
-    () => allUnlocks.filter(u => u.bookId === id),
-    [allUnlocks, id],
-  );
+  const lookupsNever = useAppearance(state => state.internet === 'never');
   /** The plus shows while one of the book's editions is still to be opened. */
-  const canOpen = useMemo(
-    () =>
-      coverLeft(
-        lockedEditions(
-          editions ?? [],
-          new Set(covers.map(u => u.coverId)),
-          openLibraryLanguage(deviceLocale()),
-        ),
-        {
-          ready: new Set(ahead.ready[id] ?? []),
-          tried: new Set([...ahead.downloaded, ...ahead.missing]),
-        },
-        !lookupsNever,
-      ),
-    [editions, covers, ahead, id, lookupsNever],
-  );
+  const { covers, canOpen } = useBookCovers(id);
   /** The cover in the middle by its key; null while it is the one the book wears. */
   const [centreKey, setCentreKey] = useState<string | null>(null);
   const ownCopy = useBookCopy(id);
@@ -681,6 +661,23 @@ export function BookScreen({ route, navigation }: Props) {
       ),
     );
   }
+  /** The Edit menu: the pencil's, and what holding the book opens (1.2). */
+  const openEdit = () => {
+    if (!book) return;
+    actions.openMenu(
+      book,
+      // A Stoddle pick is never shared (1.2).
+      shareTargets.length > 0 && !book.stoddle
+        ? [
+            {
+              title: 'Share with a circle…',
+              Icon: PersonAddIcon,
+              onPress: () => setSharing(true),
+            },
+          ]
+        : [],
+    );
+  };
   // The full-size cover stands alone: the gems go while it shows.
   const gems: PageGem[] =
     !book || leaving || display || copyOpen
@@ -696,20 +693,7 @@ export function BookScreen({ route, navigation }: Props) {
             key: 'edit',
             label: `Edit ${book.title}`,
             Icon: PencilIcon,
-            onPress: () =>
-              actions.openMenu(
-                book,
-                // A Stoddle pick is never shared (1.2).
-                shareTargets.length > 0 && !book.stoddle
-                  ? [
-                      {
-                        title: 'Share with a circle…',
-                        Icon: PersonAddIcon,
-                        onPress: () => setSharing(true),
-                      },
-                    ]
-                  : [],
-              ),
+            onPress: openEdit,
           },
           {
             key: 'move',
@@ -929,6 +913,7 @@ export function BookScreen({ route, navigation }: Props) {
             // A 3D book only ever opens in 3D, never as the flat full-size cover (2026-12-26).
             onCover={from => (pick ? onPages(from) : openCover(copyFront))}
             onPages={onPages}
+            onHold={openEdit}
             away={copyOpen}
             tabs={tabs}
             turned={bookTurn}
@@ -942,6 +927,7 @@ export function BookScreen({ route, navigation }: Props) {
     <TiltCover
       tilt={false}
       onTap={() => openCover(cover)}
+      onHold={openEdit}
       label={book.title}
       hint={openHint}
     >
@@ -1024,6 +1010,7 @@ export function BookScreen({ route, navigation }: Props) {
                   openAnother().catch(() => {});
                 }}
                 onOpen={() => openCover(shownCover)}
+                onHold={openEdit}
                 onIndex={at => setCentreKey(items[at]?.key ?? null)}
                 linesOf={linesOf}
                 onUse={item => {

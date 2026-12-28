@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The goals questions (F22, 1.2): whether they are open, over whatever screen asked, and the goal
- * year they were last shown, set or changed for, so they open by themselves only once a year
- * (`goalsDue`). The goals themselves are in the library store.
+ * year they were last set or finished for, so the dial shows the year only until then. They never
+ * open by themselves. The goals themselves are in the library store.
  */
 import { create } from 'zustand';
 
@@ -18,7 +18,7 @@ export const KV_GOALS_FINISHED = 'reading.goals_finished';
 
 interface GoalsPageState {
   visible: boolean;
-  /** Read from the phone; nothing opens by itself before that. */
+  /** Read from the phone; the dial shows no year before that. */
   loaded: boolean;
   handledFor: number | null;
   /** The goal year the questions were last gone through for, whatever was skipped. */
@@ -26,7 +26,7 @@ interface GoalsPageState {
   load(): Promise<void>;
   show(): void;
   close(): void;
-  /** Shown, answered or skipped: not again by themselves this year. */
+  /** The goals are this year's. */
   handled(): Promise<void>;
   /** Saves the goals, which also counts as handled. */
   save(goals: Goals): Promise<void>;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * The Lent shelf (2026-12-02): the books you have lent out, at the very bottom of Log, with the
- * same sideways shelf as the other piles. Each book stays in its own pile and shows here too only
- * once the friend has accepted it, until it is back (an offer alone keeps it off); the caption says
+ * same sideways shelf as the other piles. A book moves here from its own shelf once the friend has
+ * accepted it, and goes back there when it is home (an offer alone moves nothing); the caption says
  * who has it. Tapping a cover opens the loan only (to whom,
  * since when, Return by, the progress seen, and what you can do next), not the book. Hidden when
  * nothing is lent. Books you borrow are on the shelf above it (`BorrowedShelf`).
@@ -17,11 +17,12 @@ import { useLoans } from '../../stores/loans';
 import { GrowSheet } from '../../ui/GrowSheet';
 import { makeStyles, spacing } from '../../ui/theme';
 import { BookShelf } from '../log/BookShelf';
+import { LENT_TITLE } from '../log/piles';
 import { ShelfHeading } from '../log/ShelfHeading';
 import { LoanCard } from './LoanViews';
 import { showCameBack } from './WhatCameBack';
-
-export const LENT_TITLE = 'Lent';
+import { showTransfer } from '../../stores/transferPage';
+import { useBookMenu } from '../../stores/bookMenu';
 
 export function LentShelf() {
   const styles = useStyles();
@@ -39,6 +40,8 @@ export function LentShelf() {
   const [shown, setShown] = useState(false);
   /** A book just back: what came with it opens once the sheet has gone. */
   const [back, setBack] = useState<string | null>(null);
+  /** The waiting screen lies over the tabs, so the sheet goes first. */
+  const [across, setAcross] = useState<string | null>(null);
   const loan = open ? loans.find(l => l.id === open.id) ?? null : null;
   const stillLent = loan !== null && lent.some(x => x.loan.id === loan.id);
 
@@ -52,6 +55,12 @@ export function LentShelf() {
     setBack(null);
     showCameBack(back);
   }, [back, open]);
+
+  useEffect(() => {
+    if (!across || open) return;
+    setAcross(null);
+    showTransfer(across);
+  }, [across, open]);
 
   if (shelf.length === 0 && !open) return null;
 
@@ -72,6 +81,7 @@ export function LentShelf() {
             smallCaption
             caption={item => [item.title, captionOf(item.id)]}
             coverLabel={item => `${item.title}, ${captionOf(item.id) ?? ''}`}
+            onHold={useBookMenu.getState().show}
             onOpen={(id, from) => {
               const x = lent.find(l => l.book.id === id);
               if (!x) return;
@@ -88,7 +98,17 @@ export function LentShelf() {
         onClose={() => setShown(false)}
         onClosed={() => setOpen(null)}
       >
-        {loan ? <LoanCard loan={loan} since onBack={setBack} /> : null}
+        {loan ? (
+          <LoanCard
+            loan={loan}
+            since
+            onBack={setBack}
+            onTransfer={id => {
+              setAcross(id);
+              setShown(false);
+            }}
+          />
+        ) : null}
       </GrowSheet>
     </>
   );

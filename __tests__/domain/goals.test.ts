@@ -5,7 +5,6 @@ import {
   dialYear,
   goalProgress,
   goalYear,
-  goalsDue,
   hasGoals,
   newAuthorsInYear,
   ringSteps,
@@ -165,19 +164,6 @@ describe('the year', () => {
     expect(dialYear(at('2026-12-25T12:00:00Z'), TZ)).toBe(2027);
     expect(dialYear(at('2027-01-31T22:00:00Z'), TZ)).toBe(2027);
     expect(dialYear(at('2027-01-31T23:30:00Z'), TZ)).toBeNull();
-  });
-});
-
-describe('goalsDue', () => {
-  it('opens once the first time, whenever that is', () => {
-    expect(goalsDue(null, at('2027-06-01T12:00:00Z'), TZ)).toBe(true);
-    expect(goalsDue(2027, at('2027-06-02T12:00:00Z'), TZ)).toBe(false);
-  });
-  it('opens again each January, unless handled in December', () => {
-    expect(goalsDue(2027, at('2027-12-31T12:00:00Z'), TZ)).toBe(false);
-    expect(goalsDue(2027, at('2028-01-01T12:00:00Z'), TZ)).toBe(true);
-    expect(goalsDue(2028, at('2028-01-01T12:00:00Z'), TZ)).toBe(false);
-    expect(goalsDue(2027, at('2028-02-01T12:00:00Z'), TZ)).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@
 /**
  * One choice on a setup page, on a card of its own with air round it (the approved pictures,
  * 2026-12-26). With `selected` it is one of a set, with a round mark at its end; without, it opens
- * something and has a chevron.
+ * something and has a chevron. `small` is for a longer set: lower cards, and a plain tick.
  */
 import React from 'react';
 import type { ReactNode } from 'react';
@@ -21,6 +21,7 @@ export function SetupCard({
   subtitle,
   left,
   selected,
+  small = false,
   accessibilityLabel,
   onPress,
 }: {
@@ -28,6 +29,7 @@ export function SetupCard({
   subtitle?: string;
   left?: ReactNode;
   selected?: boolean;
+  small?: boolean;
   accessibilityLabel?: string;
   onPress: () => void;
 }) {
@@ -43,6 +45,7 @@ export function SetupCard({
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
+        small && styles.small,
         selected && styles.chosen,
         pressed && styles.pressed,
       ]}
@@ -52,7 +55,11 @@ export function SetupCard({
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
-      {choice ? (
+      {choice && small ? (
+        selected ? (
+          <CheckIcon color={colors.buckram} size={sizes.searchIcon} />
+        ) : null
+      ) : choice ? (
         <View style={[styles.mark, selected && styles.marked]}>
           {selected ? (
             <CheckIcon color={colors.onAccent} size={16} strokeWidth={2.6} />
@@ -81,6 +88,7 @@ const useStyles = makeStyles((colors, type) => ({
     borderColor: colors.leaf,
     backgroundColor: colors.leaf,
   },
+  small: { minHeight: 52, paddingVertical: spacing.sm },
   chosen: { borderColor: colors.buckram },
   pressed: { backgroundColor: colors.pressed },
   words: { flex: 1, gap: 2 },

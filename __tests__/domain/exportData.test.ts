@@ -828,6 +828,8 @@ describe('loans in an export (lending)', () => {
     progressAt: 4,
     extras: { rating: 4 },
     coverFileId: 'file-1',
+    // Between the two phones only: never in an export.
+    coming: { files: 2, bytes: 5000 },
     restored: false,
     createdAt: 1,
     closedAt: null,
@@ -852,6 +854,7 @@ describe('loans in an export (lending)', () => {
         ...lent,
         peer: { ...lent.peer, address: null },
         coverFileId: null,
+        coming: undefined,
         restored: true,
       },
     ]);

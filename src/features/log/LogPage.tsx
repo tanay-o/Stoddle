@@ -89,6 +89,7 @@ import { useWalkthroughVisit } from '../walkthrough/useWalkthroughVisit';
 import { useWalkthroughs } from '../../stores/walkthroughs';
 import { useConfirm } from '../../ui/useConfirm';
 import { MyCover } from '../MyCover';
+import { HeldCover } from '../HeldCover';
 
 /** How far down, or how fast, a swipe on the page closes it. */
 const CLOSE_DRAG = 120;
@@ -637,17 +638,17 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
           bookTitle={book.title}
           author={book.author}
           cover={
-            <View
+            <HeldCover
+              bookId={book.id}
               style={[
                 styles.cover,
                 { width: to.width, height: to.height },
                 flying && styles.away,
               ]}
-              accessible
-              accessibilityLabel={`${book.title}, by ${book.author}`}
+              label={`${book.title}, by ${book.author}`}
             >
               {art}
-            </View>
+            </HeldCover>
           }
           onScrolled={y => {
             scrolled.current = y;

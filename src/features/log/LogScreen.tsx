@@ -42,7 +42,7 @@ import {
   useShownBooks,
 } from '../../stores/library';
 import { useLaunch } from '../../stores/launch';
-import { useLoans } from '../../stores/loans';
+import { useLoans, useShelfBooks } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
 import { ActionSheet } from '../../ui/ActionSheet';
 import { PaintingBackdrop } from '../../ui/PaintingBackdrop';
@@ -103,7 +103,9 @@ export function LogScreen({ route, navigation }: Props) {
   // The dial floats over the screen: the content ends above it.
   const dialPad = useDialInset();
   const insets = useSafeAreaInsets();
-  const books = useShownBooks();
+  const books = useShelfBooks();
+  /** Every copy is with a friend: Lent is the only shelf. */
+  const allLent = useShownBooks().length > 0 && books.length === 0;
   /** Every book, with the picks whose covers aren't here yet. */
   const held = useLibrary(state => state.books.length);
   const allSessions = useLibrary(state => state.sessions);
@@ -348,9 +350,11 @@ export function LogScreen({ route, navigation }: Props) {
           ]}
         >
           <Text style={styles.emptyTitle} accessibilityRole="header">
-            Nothing on your shelf yet
+            {allLent
+              ? 'Your books are all with friends'
+              : 'Nothing on your shelf yet'}
           </Text>
-          {held > 0 ? (
+          {allLent ? null : held > 0 ? (
             // Picks added offline, say: each comes with its cover.
             <Text style={styles.emptyText}>
               {coversAllowed(consent.choice)
@@ -360,9 +364,13 @@ export function LogScreen({ route, navigation }: Props) {
           ) : (
             <PicksOffer onAdd={picks.add} />
           )}
-          <Text style={styles.emptyText}>Or start with your own</Text>
+          {allLent ? (
+            <LentShelf />
+          ) : (
+            <Text style={styles.emptyText}>Or start with your own</Text>
+          )}
           <Button
-            title="Scan your first book"
+            title={allLent ? 'Scan a book' : 'Scan your first book'}
             variant="plain"
             onPress={scanBook}
           />

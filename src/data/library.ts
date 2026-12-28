@@ -358,6 +358,35 @@ export async function listReads(db: Db): Promise<StoredRead[]> {
   }));
 }
 
+/** Nothing was read, said, kept or made in this book since it was put on Reading now. */
+export async function isUntouched(db: Db, id: string): Promise<boolean> {
+  const { rows } = await db.execute(
+    `SELECT 1 FROM books WHERE id = ? AND status = 'reading' AND owned = 0
+       AND rating IS NULL AND (review IS NULL OR review = '')`,
+    [id],
+  );
+  if (rows.length === 0) return false;
+  for (const table of [
+    'book_sessions',
+    'book_reads',
+    'book_links',
+    'book_words',
+    'book_quotes',
+    'book_pages',
+    'book_picks',
+    'book_copies',
+    'list_books',
+    'cover_unlocks',
+  ]) {
+    const held = await db.execute(
+      `SELECT 1 FROM ${table} WHERE book_id = ? LIMIT 1`,
+      [id],
+    );
+    if (held.rows.length > 0) return false;
+  }
+  return true;
+}
+
 /** Removes a book with its sessions, links, cover, details, cover unlocks and list places. */
 export async function deleteBook(db: Db, id: string): Promise<void> {
   for (const table of [

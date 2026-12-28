@@ -27,6 +27,8 @@ import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
+import { useBookMenu } from '../../stores/bookMenu';
+import { HeldCover } from '../HeldCover';
 
 type Props = NativeStackScreenProps<LogParams, 'LentCopy'>;
 const NOTHING_LENT = { quotes: [], words: [], earlier: [], pages: [] };
@@ -115,6 +117,7 @@ export function LentCopyScreen({ navigation, route }: Props) {
               away={copyOpen}
               onCover={from => onPages(from)}
               onPages={from => onPages(from)}
+              onHold={() => useBookMenu.getState().show(book.id)}
               hint="Opens its pages"
               tabs={tabs}
               opener={opener}
@@ -122,7 +125,9 @@ export function LentCopyScreen({ navigation, route }: Props) {
               {flat}
             </Book3D>
           ) : (
-            flat
+            <HeldCover bookId={book.id} label={`${book.title}, cover`}>
+              {flat}
+            </HeldCover>
           )}
         </View>
         <View style={styles.heading}>

@@ -9,10 +9,14 @@ import type { InternetChoice } from './look';
 export type SetupPage =
   | 'name'
   | 'look'
+  | 'theme'
   | 'genres'
-  | 'goals'
+  | 'style'
+  | 'languages'
+  | 'interests'
   | 'internet'
   | 'nearby'
+  | 'share'
   | 'book'
   | 'picks'
   | 'closing';
@@ -25,7 +29,6 @@ export const SETUP_STEPS = [
   'name',
   'look',
   'genres',
-  'goals',
   'internet',
   'nearby',
   'book',
@@ -33,8 +36,6 @@ export const SETUP_STEPS = [
 
 export interface SetupFacts {
   way: SetupWay;
-  /** The export that was brought back holds goals. */
-  goalsRestored: boolean;
   internet: InternetChoice;
   online: boolean;
   /** A file brought books in, so the shelf isn't empty and the picks aren't offered. */
@@ -49,12 +50,12 @@ export interface SetupFacts {
  * ever shown before its own cover is on the phone.
  */
 export function setupPages(facts: SetupFacts): SetupPage[] {
-  const { way, goalsRestored, broughtBooks, internet, online, picksOffered } =
-    facts;
-  const restored = way === 'restored';
-  const pages: SetupPage[] = restored ? [] : ['name', 'look', 'genres'];
-  if (!(restored && goalsRestored)) pages.push('goals');
-  pages.push('internet', 'nearby', 'book');
+  const { way, broughtBooks, internet, online, picksOffered } = facts;
+  const pages: SetupPage[] =
+    way === 'restored'
+      ? ['theme']
+      : ['name', 'look', 'theme', 'genres', 'style', 'languages', 'interests'];
+  pages.push('internet', 'nearby', 'share', 'book');
   if (picksOffered && !broughtBooks && online && internet !== 'never')
     pages.push('picks');
   pages.push('closing');
@@ -70,9 +71,19 @@ export function pageAfter(
   return (at === -1 ? undefined : pages[at + 1]) ?? 'closing';
 }
 
-/** Which round icon is lit on a page. The picks belong to the books. */
+/** The pages without an icon of their own, and whose they share. */
+const SHARED: Partial<Record<SetupPage, SetupPage>> = {
+  theme: 'look',
+  style: 'genres',
+  languages: 'genres',
+  interests: 'genres',
+  share: 'nearby',
+  picks: 'book',
+};
+
+/** Which round icon is lit on a page. */
 export function stepOf(page: SetupPage): number {
-  const step = page === 'picks' ? 'book' : page;
+  const step = SHARED[page] ?? page;
   return (SETUP_STEPS as readonly SetupPage[]).indexOf(step);
 }
 

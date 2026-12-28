@@ -4,6 +4,8 @@ import type { MilestoneKey, TokenGrant } from './unlocks';
 import { localDate } from './week';
 
 export const WELCOME_BLOOM = 50;
+/** 1.2's gift to every phone, new or updated (user's decision 2026-12-27). */
+export const GIFT_BLOOM = 100;
 export const EVERYDAY_DAILY_CAP = 40;
 export const IMPORT_CAP = 50;
 export const UNLOCK_COST = { normal: 20 } as const;
@@ -11,6 +13,7 @@ export const TOKEN_BLOOM = { normal: 20, better: 40 } as const;
 
 export type BloomAction =
   | { kind: 'welcome' }
+  | { kind: 'gift' }
   | {
       kind: 'reading';
       bookId: string;
@@ -43,6 +46,7 @@ export interface BloomRow {
 /** Every amount and limit in one place, so the Bloom screen reads the same numbers. */
 export const RULES = {
   welcome: { amount: WELCOME_BLOOM },
+  gift: { amount: GIFT_BLOOM },
   reading: { scan: 10, quarter: 10, finish: 30, streak: 15, meetup: 15 },
   open: { amount: 2, perDay: 1 },
   log: { amount: 5, perDay: 3 },
@@ -62,6 +66,7 @@ export const RULES = {
 /** Kinds that sit outside the daily cap. */
 const OUTSIDE_CAP: ReadonlySet<BloomRow['kind']> = new Set([
   'welcome',
+  'gift',
   'reading',
   'import',
   'token',
@@ -90,6 +95,9 @@ export function reasonKey(action: BloomAction, day: string): string {
     case 'about':
     case 'dial':
       return action.kind;
+    // Named after its version, so another gift could follow.
+    case 'gift':
+      return 'gift:1.2';
     case 'reading':
       return `read:${action.bookId}:${action.readNumber}:${action.milestone}`;
     case 'open':

@@ -471,7 +471,6 @@ test('Log keeps the book’s choices in one Edit menu, not a list of rows', asyn
     'Mark as finished',
     'Edit book',
     'Move to…',
-    'Remove from shelf',
   ])
     expect(
       screen.getAllByRole('button', { name: title }).length,
@@ -481,10 +480,9 @@ test('Log keeps the book’s choices in one Edit menu, not a list of rows', asyn
   expect(
     screen.getByRole('button', { name: 'Move to…' }).props.accessibilityValue,
   ).toEqual({ text: 'Reading now' });
-  expect(
-    screen.getByRole('button', { name: 'Change page…' }).props
-      .accessibilityValue.text,
-  ).toMatch(/^\d+ of \d+$/);
+  // Its page, rating, lists and Remove are on Edit book (1.2).
+  expect(screen.queryByText('Change page…')).toBeNull();
+  expect(screen.queryByText('Remove from shelf')).toBeNull();
 });
 
 test('the painting of a circle the book is read in shows faintly behind Reading now (0.11.0)', async () => {
@@ -809,6 +807,52 @@ test('a borrowed book is on Reading now and on Borrowed, with whose it is', asyn
   await act(async () => useLoans.setState({ loans: [] }));
   expect(screen.queryByText('From Jonah')).toBeNull();
   expect(screen.queryByLabelText("Jonah's copy")).toBeNull();
+});
+
+describe('a copy lent out is on Lent alone (user, 2026-12-27)', () => {
+  const lendOut = (bookId: string, state = 'active') =>
+    useLoans.setState({
+      loans: [
+        {
+          id: 'L1',
+          bookId,
+          role: 'lender',
+          state,
+          peer: { address: 'off1jo', name: 'Jonah', emoji: '', colour: '' },
+          edition: { title: `Book ${bookId}`, totalPages: 300 },
+          returnBy: null,
+          progress: null,
+          createdAt: 1,
+          closedAt: null,
+        },
+      ] as any,
+    });
+  afterEach(() => useLoans.setState({ loans: [] }));
+
+  test('it leaves Reading now when the friend accepts, and is back there when home', async () => {
+    useLibrary.setState({
+      books: [book('r1', { owned: true }), book('r2')],
+    });
+    lendOut('r1', 'offered');
+    await renderLog();
+    expect(screen.getByLabelText('Book r1')).toBeTruthy();
+    await act(async () => lendOut('r1'));
+    expect(screen.queryByLabelText('Book r1')).toBeNull();
+    expect(screen.getByLabelText('Book r1, With Jonah')).toBeTruthy();
+    expect(screen.getByLabelText('Book r2')).toBeTruthy();
+    await act(async () => lendOut('r1', 'returned'));
+    expect(screen.getByLabelText('Book r1')).toBeTruthy();
+    expect(useLibrary.getState().books[0]).toEqual(book('r1', { owned: true }));
+  });
+
+  test('with every book lent, Shelf says so and still shows Lent', async () => {
+    useLibrary.setState({ books: [book('r1', { owned: true })] });
+    lendOut('r1');
+    await renderLog();
+    expect(screen.getByText('Your books are all with friends')).toBeTruthy();
+    expect(screen.getByLabelText('Book r1, With Jonah')).toBeTruthy();
+    expect(screen.queryByText('Or start with your own')).toBeNull();
+  });
 });
 
 describe('Stoddle picks (1.2)', () => {

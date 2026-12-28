@@ -17,15 +17,19 @@ import { BringScreen } from './BringScreen';
 import { ClosingScreen } from './ClosingScreen';
 import { FirstBookScreen } from './FirstBookScreen';
 import { GenresScreen } from './GenresScreen';
-import { GoalsScreen } from './GoalsScreen';
+import { InterestsScreen } from './InterestsScreen';
 import { InternetScreen } from './InternetScreen';
+import { LanguagesScreen } from './LanguagesScreen';
 import { LookColourScreen } from './LookColourScreen';
 import { LookPickScreen } from './LookPickScreen';
 import { LookScreen } from './LookScreen';
 import { NameScreen } from './NameScreen';
 import { NearbyScreen } from './NearbyScreen';
 import { PicksScreen } from './PicksScreen';
+import { ReadStyleScreen } from './ReadStyleScreen';
 import { SetupPasteList } from './SetupPaste';
+import { ShareScreen } from './ShareScreen';
+import { ThemeScreen } from './ThemeScreen';
 import { WelcomeScreen } from './WelcomeScreen';
 
 export type OnboardingParams = {
@@ -40,10 +44,16 @@ export type OnboardingParams = {
   /** Which letters, or which emoji. */
   LookPick: { kind: 'text' | 'emoji' };
   LookColour: undefined;
+  Theme: undefined;
   Genres: undefined;
-  Goals: undefined;
+  /** Format and pace. */
+  ReadStyle: undefined;
+  Languages: undefined;
+  Interests: undefined;
   Internet: undefined;
   Nearby: undefined;
+  /** Which answers go on the card others see. */
+  Share: undefined;
   FirstBook: undefined;
   Picks: undefined;
   Closing: undefined;
@@ -95,15 +105,14 @@ export function OnboardingNavigator() {
           component={LookColourScreen}
           options={{ fullScreenGestureEnabled: false }}
         />
+        <Stack.Screen name="Theme" component={ThemeScreen} />
         <Stack.Screen name="Genres" component={GenresScreen} />
-        <Stack.Screen
-          name="Goals"
-          component={GoalsScreen}
-          // Its own swipe goes back a question at a time, as its Back does (1.2).
-          options={{ gestureEnabled: false }}
-        />
+        <Stack.Screen name="ReadStyle" component={ReadStyleScreen} />
+        <Stack.Screen name="Languages" component={LanguagesScreen} />
+        <Stack.Screen name="Interests" component={InterestsScreen} />
         <Stack.Screen name="Internet" component={InternetScreen} />
         <Stack.Screen name="Nearby" component={NearbyScreen} />
+        <Stack.Screen name="Share" component={ShareScreen} />
         <Stack.Screen name="FirstBook" component={FirstBookScreen} />
         <Stack.Screen name="Picks" component={PicksScreen} />
         <Stack.Screen

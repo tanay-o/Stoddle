@@ -8,7 +8,7 @@ import { DirectChatScreen } from './DirectChatScreen';
 import { NewMessageScreen } from './NewMessageScreen';
 import { WaitingScreen } from './WaitingScreen';
 import { PersonScreen } from '../people/PersonScreen';
-import { ScanCodeScreen } from '../scan/ScanCodeScreen';
+import { CodesScreen } from '../codes/CodesScreen';
 import { LendScreen } from '../loans/LendScreen';
 import type { LendParams } from '../loans/LendScreen';
 
@@ -21,8 +21,8 @@ export type MessagesParams = {
   Direct: { address: string };
   /** Everything one person is waiting for, to answer in one place (F28). */
   Waiting: { address: string };
-  /** Scan a person's or a circle's code (0.12.0). */
-  ScanCode: undefined;
+  /** Scan a person's or a circle's code (0.12.0), or show your own (1.2). */
+  ScanCode: { side?: 'mine' } | undefined;
   /** Lend a book to the friend in this chat (2026-12-02). */
   Lend: LendParams;
 };
@@ -58,9 +58,19 @@ export function MessagesNavigator() {
       />
       <Stack.Screen
         name="ScanCode"
-        component={ScanCodeScreen}
-        options={{ ...solidHeader, title: 'Scan a code' }}
-      />
+        options={({ route }) => ({
+          ...solidHeader,
+          title: route.params?.side === 'mine' ? 'My code' : 'Scan',
+        })}
+      >
+        {({ navigation, route }) => (
+          <CodesScreen
+            first={route.params?.side ?? 'scan'}
+            onTitle={title => navigation.setOptions({ title })}
+            onMessage={address => navigation.replace('Direct', { address })}
+          />
+        )}
+      </Stack.Screen>
       <Stack.Screen
         name="Lend"
         options={{ ...solidHeader, title: 'Lend a book' }}

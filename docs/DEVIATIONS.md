@@ -697,7 +697,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Bloom is never paid twice.** It is paid by book id, so a merge writes rows of 0 Bloom for what either copy was paid for. The balance doesn't change.
 - **All or nothing:** one transaction, in Bloom's write queue. It can't be undone, and the sheet says so.
 - **Circles** linked to either copy get the merged sessions, without notes; the sheet names them. Nothing new is sent, and phones on 1.0.0 read it.
-- **The Lent shelf** still shows a lent book a second time, by the user's choice.
+- **The Lent shelf** showed a lent book a second time, by the user's choice, until 2026-12-27 (see "A lent copy is on Lent alone").
 - Quotes kept on their own (`book_quotes`, migration 031) move with the rest. The "every table" test in `__tests__/data/mergeBooks.test.ts` fails when a new table that points at a book is left out.
 
 ## Locking never stops the timer, and many quotes a session (1.1, 2026-12-19)
@@ -923,7 +923,7 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **New authors instead of pages a year** (user's decision). An import has no pages, so a pages goal would have started wrong for many readers.
 - **The year on the dial.** From 25 December to 31 January the button takes turns with the year, 3 seconds of the year and 27 of the icon (user's request 2026-12-26; it was 27 each), by a swipe from its centre with no fade. A tap on the year opens the goals, so for those seconds it doesn't open the tabs; holding does. A screen reader's activate always opens the tabs, with the goals as an action of their own.
 - **The year leaves the dial once the questions are finished,** skipped or not (user's request 2026-12-26). `reading.goals_finished` holds the year they were last finished for. A swipe to another tab ends the year's turn; only a tap opens the goals. Me, Shelf's View more and Settings still open them.
-- **Asked once, then each January.** The first plan asked again a week after Not now; the approved draft asks once.
+- **Never asked by itself** (user's decision after the phone test, 2026-12-27). It was asked in setup, on the first open of 1.2 and each January. Now it waits to be opened: from the year on the dial, Me, Shelf's View more or Settings → Reading.
 - **Shrikhand, for the goals' figures only** (user's choice, OFL, bundled). Nothing else uses it. The figures don't grow with the text size, as they fill the page already; every one is also read out.
 - **Only books and new authors are celebrated.** Days and minutes come round every week and day, so they just fill up.
 - **A finished book with no date counts its author as from before,** so an import never fills the new authors goal by itself.
@@ -973,7 +973,6 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **Where the edge does nothing:** the cover pull while its card opens, the importing page, the ending, and setup's pages while a restore is under way. Setup's native swipe used to work during a restore, though its arrow was off.
 - **Each tab's page moves itself** (`TabEdges`). The tab navigator's own animation is fixed and draws nothing: swapping it between the dial's fade and the swipe's slide left pages invisible on a phone, which Jest can't show.
 - **Animations on iPhone go straight to the screen** (`reanimated.staticFeatureFlags` in `package.json`, `IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS`). Reanimated holds its updates back while React puts a new page in place, which froze the dial's button for 85 to 170 ms in the middle of a swipe (measured in the simulator); with it, none. It covers every movement and fade in the app, and needs `pod install` and a new build. Android's twin is off until it is tried on a phone.
-- **Goals in setup** has its own swipe instead of the stack's, so it goes back a question at a time, as its arrow does.
 - **Jest runs without gesture-handler's root view check,** because pages are tested on their own, without `App`'s `GestureHandlerRootView`.
 
 ### Adding a book, and photos that are missing (user-approved design 2026-12-26)
@@ -1055,3 +1054,47 @@ A tester logged a book to its last page by mistake and couldn't go back: the spe
 - **A Stoddle pick's genres come from the user's own list,** by its work ID, before its subjects.
 - **Checked against that list:** of its 186 books with subjects, the rules alone find the listed genre for 154, and 12 get none. The others mostly get another true one, such as Biography for a memoir.
 - **A story or poems first published before 1930 is a Classic,** and a classic isn't also Historical: its past was the present when it was written.
+
+## Both phones agree on a loan (1.2, phone test of 27 December)
+
+- **A yes is answered.** The lender's phone says back that the loan is on, or that the offer was taken back before the yes arrived. A yes nobody answers goes again every 30 seconds while the two are near, five times at most, and when they next meet. No new kind of signal: a phone on 1.1 drops the repeats.
+- **An offer taken back after the friend's yes ends their loan too.** The two used to ignore each other: one phone kept a loan the other had ended, and waited for photos that could never come.
+- **The same copy lent again goes on as the same book,** also when the borrower's phone never heard that the last loan was over; that loan ends. The same copy means the same friend and the same ISBN, so two copies of one edition lent by one friend at once count as one. A double from an earlier build is tidied at launch, and only a book with nothing logged in it is removed.
+- **A photo the SDK refuses goes again by itself,** and one cut off by sync restarting sets out again as soon as the two are linked. The SDK keeps no part of a file through a restart.
+- **Measured over Bluetooth, Android to iPhone:** a 96 KB cover took 1 minute 47 seconds.
+
+## Names nearby arrive (1.2, phone test of 27 December)
+
+- **A hello counts once it has arrived.** It counted as said when the SDK took it, and wasn't said again for ten minutes. Now, until the SDK reports it delivered, it goes again every 30 seconds while that phone is near, five times at most.
+- **It goes at normal priority,** no longer behind everything else (changes 2026-12-05): a name is what someone looking at who is near waits for. What it holds, and who gets it, are unchanged.
+- Why the hellos were lost in the phone test isn't known: the iPhone had taken none from the Android phone in its first minutes near. To be checked again on two phones that aren't friends.
+
+## A gift of 100 Bloom (1.2, user's decision 2026-12-27)
+
+- **Every phone gets it, new or updated, once,** at the first launch of 1.2, outside the day's limit. A new phone's first note says 150: the welcome and the gift together.
+- It is a row in the ledger, `gift:1.2`. An export holds the row, so a restore never pays it twice. Reset this phone empties the ledger, so a phone set up again gets it again.
+
+## A lent copy is on Lent alone (1.2, user's decision 2026-12-27)
+
+- **It leaves its own shelf when the friend accepts,** and is back there once it is home. Nothing about the book is changed, so its shelf, progress, dates and rating are as they were. It is off Shelf's piles, See all, and Me's shelves and Reading now. Your own lists still hold it.
+- **Said twice:** "It moves to Lent until it is back" on the Lend screen, and in the notification when the friend has it.
+- While it is out, its menu has no Start reading and no Move to.
+
+## Holding a cover opens its menu everywhere (1.2, user's decision 2026-12-27)
+
+- **Any cover of a book on your shelf,** flat or in 3D, held for a third of a second, opens the same Edit menu Shelf's covers do (`features/holdBook.ts`, `BookMenuHost`). A screen reader has it as the action "Actions".
+- A circle's book has it only when you read it from your own shelf. Pages where you are choosing a book, or changing its cover, don't.
+- **Edit book from Log reading** puts that page on the dial first, with what was typed.
+
+## The redesigns from the phone test (1.2, user-approved pictures 2026-12-27)
+
+- **Setup asks again** for the theme, how and how much the reader reads, languages, interests, and which answers others see, which 1.2 had left out. A restored profile is asked only for the theme and what others see. The round steps stay at six: `stepOf` says whose a page shares.
+- **My code and Scan are one page** (`features/codes`), opened from Me on your code and from Messages on the camera. The camera runs only on its own side. The address is no longer shown, only copied. A circle's code sits on the circle's colour, or its painting.
+- **A name on a code's card is set in Philosopher** when that face has all its letters (`inCeremony`); any other name takes Montserrat whole. Everywhere else names stay out of Philosopher.
+- **Add a friend is two pages in the menus' look:** who, then what they will see and for how long. The wait offers **Take it back**, which their phone hears as a no; closing the wait any other way leaves the request. A no is said instead of waited for. A request opens to the asker's card from Friends and from the friends bar; it doesn't open by itself over what someone is doing.
+- **A book's other covers rest small and whole at the screen's edges,** level with the book: the stack at the left, with the reader's 3D copy over it when another cover is on, and the plus at the right. A sideways swipe still brings a cover in, growing into the middle.
+- **Edit book holds everything about a book,** and Edit your copy is gone: Edit on Your copy opens Edit book at that part. The pop-up keeps Log reading, Mark as finished or Start reading, Move to, Share with a circle and Edit book. Only what is typed, a new photo and a binding wait for Save; the rest is kept at once. A field nobody has touched follows what is saved, so details that arrive while the page is open aren't overwritten.
+- **Lending says how much goes and how long it takes** (`domain/loanTransfer`): on the Lend form, in the offer, and on a waiting screen on both phones. The time starts from what was measured on two phones (900 bytes a second over Bluetooth) and follows this transfer once 10 KB have gone. Offer and Accept are the two confirmations.
+- **The phones tell each other how far it is.** The SDK reports a file's progress only to its sender. Loan signals now carry `coming` (how many files, their bytes, and that the sender knows all of it arrived), and a new signal, `moving`, says how many bytes have gone, at each fifth of a file. `moving` goes only to a phone that has shown it knows files: 1.1 would take it for a message. The end shows on each phone only once it knows the other has everything.
+- **The waiting screen can be left.** The files go on, and a small ring over any page shows it while the two are near. The same screens serve pages going back. **Sent with the book** is gone: the waiting screen lists each part.
+- **A circle catching up shows a ring without an amount** (`stores/catchingUp`): the SDK says that a doc changed, never how much is left. It shows after three changes in five seconds and goes after three quiet ones, so one change alone shows nothing.

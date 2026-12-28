@@ -41,3 +41,4 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 041 | `book_pages.draft`, `book_quotes.draft`: a page or a quote still being written (1.2) |
 | 042 | `books.joined`: the ISBN, page count and date of each copy joined into a book (1.2) |
 | 043 | `books.stoddle`: came as a Stoddle pick, on the picks' own shelf (`shelf`) or across the shelves (`spread`), and stays one (1.2) |
+| 044 | `loan_files.size`: a file's bytes, kept once it has arrived; `loans.coming`: what the other phone said it is sending (1.2) |

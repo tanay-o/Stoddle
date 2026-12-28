@@ -37,6 +37,7 @@ import type { BookParts } from './bookMesh';
 import { keptParts, partsFor } from './bookPartsKept';
 import { motionTiming } from './motion';
 import { book3dRoom } from './theme';
+import { holdGesture } from './holdGesture';
 
 /** Degrees for each point dragged: across the cover is half a turn. */
 const PER_POINT = 0.9;
@@ -86,6 +87,7 @@ export function Book3D({
   ready = true,
   onCover,
   onPages,
+  onHold,
   away = false,
   tabs = NO_TABS,
   turned,
@@ -112,6 +114,8 @@ export function Book3D({
   onCover: (from: OpenedFrom) => void;
   /** Its page edges were tapped: the book opens. */
   onPages?: (from: OpenedFrom) => void;
+  /** It was held: its Edit menu opens. Left out for a book that isn't on your shelf yet. */
+  onHold?: () => void;
   /** Lifted off the page, while it is open over it. */
   away?: boolean;
   /** What sticks out of its pages. */
@@ -202,6 +206,10 @@ export function Book3D({
   const openPages = (at: number) => onPages?.(asItLies(at));
   const openCover = (at: number) => onCover(asItLies(at));
   const turnTo = (name: string) => {
+    if (name === 'longpress') {
+      onHold?.();
+      return;
+    }
     if (name === 'pages') {
       openPages(turn.value);
       return;
@@ -233,6 +241,7 @@ export function Book3D({
         });
     });
   const opens = onPages !== undefined;
+  const held = holdGesture(() => onHold?.());
   const tap = Gesture.Tap().onEnd(event => {
     const part = opens
       ? partTapped(
@@ -247,7 +256,11 @@ export function Book3D({
   });
 
   return (
-    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+    <GestureDetector
+      gesture={
+        onHold ? Gesture.Exclusive(pan, held, tap) : Gesture.Exclusive(pan, tap)
+      }
+    >
       <View
         testID="book-3d"
         style={styles.place}
@@ -259,6 +272,7 @@ export function Book3D({
         accessibilityActions={[
           ...SIDES.map(({ name, label }) => ({ name, label })),
           ...(opens ? [{ name: 'pages', label: 'Open the pages' }] : []),
+          ...(onHold ? [{ name: 'longpress', label: 'Actions' }] : []),
         ]}
         onAccessibilityAction={event => turnTo(event.nativeEvent.actionName)}
         onAccessibilityTap={() => openCover(turn.value)}

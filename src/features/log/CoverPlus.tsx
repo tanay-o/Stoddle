@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The plus on the right of a book's cover (1.2; the user's design, 2026-12-27): a dashed place for
+ * The plus at the right edge of a book's page (1.2; the user's design, 2026-12-27): a dashed place for
  * one more cover, with its price under it. A tap goes to open one. With too little Bloom it says so
  * and points to how to earn more.
  */
@@ -73,7 +73,7 @@ export function CoverPlus({
 }
 
 const useStyles = makeStyles((colors, type, fonts) => ({
-  all: { alignItems: 'center', gap: spacing.sm },
+  all: { alignItems: 'flex-end', gap: spacing.sm },
   place: {
     borderRadius: radius.fore,
     borderWidth: 1.5,
@@ -83,11 +83,11 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     justifyContent: 'center',
   },
   pressed: { transform: [{ scale: 0.95 }] },
-  quiet: { ...type.footnote, color: colors.faded, textAlign: 'center' },
+  quiet: { ...type.footnote, color: colors.faded, textAlign: 'right' },
   price: {
     ...type.footnote,
     fontFamily: fonts.semiBold,
     color: colors.buckram,
-    textAlign: 'center',
+    textAlign: 'right',
   },
 }));

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * A book's covers in the book view (1.2; the user's design, 2026-12-27). The one it wears is in the
- * middle, the others lie in a stack on its left, and a dashed plus on its right opens one more. The
+ * middle, the others lie small in a stack at the screen's left edge, and a dashed plus at the right
+ * edge opens one more. The
  * reader's own copy is a 3D book wherever it is, and never in the stack: while the book wears another
- * cover it stands by itself on the left of it, with the stack beyond. A
+ * cover it stands by itself at the left edge, over the stack. A
  * tap on the stack, or a swipe, opens it out into a row to turn through: the cover in the middle can
  * be put on. Turned back to the one the book wears, the others gather into the stack again.
  *
@@ -51,26 +52,30 @@ const STEP = 176;
 const SHRINK = 0.3;
 const DROP = 14;
 const REACH = 2;
-/** A cover in the stack, and the plus, which is as large: at most this wide, with clear paper round it. */
-const SMALL = 62;
-const CLEAR = 14;
+/**
+ * A cover in the stack, the 3D copy and the plus are all this small, whole, and stand against the
+ * screen's edges, clear of the book (user-approved picture 2026-12-27).
+ */
+const SMALL = 44;
+const EDGE = spacing.sm + spacing.xs;
+/** The stack leans, so it needs a little more. */
+const LEAN_ROOM = 5;
+/** With both on the left, the copy stands over the stack: a label's room, and the air between. */
+const LABEL = 24;
+const BETWEEN = spacing.card;
 /** How many covers of the stack are seen, and how each lies under the one on top. */
 const SEEN = 3;
 const LEAN = 5;
 const UNDER = 4;
 
-/** The two labels under the covers on the left are one over the other: each reaches away from it. */
-const HIT_UP = { top: spacing.md, left: spacing.sm, right: spacing.sm };
-const HIT_DOWN = { bottom: spacing.md, left: spacing.sm, right: spacing.sm };
+/** The covers over the labels can be tapped too, so a label reaches only down and to its sides. */
+const HIT = { bottom: spacing.sm, left: EDGE, right: spacing.sm };
 
 /** The room beside the middle cover, and how wide the stack and the plus are in it. */
 const beside = (width: number) => {
   const room = Math.max(0, (width - CARD.width) / 2);
-  return { room, small: Math.max(30, Math.min(SMALL, room - 2 * CLEAR)) };
+  return { room, small: Math.max(30, Math.min(SMALL, room - 2 * EDGE)) };
 };
-
-/** The gap between the 3D copy and what is on either side of it. */
-const NEXT_TO = 9;
 
 interface Spot {
   x: number;
@@ -81,33 +86,40 @@ interface Spot {
   over: number;
 }
 
+/** A small cover as tall as its width asks for. */
+const tallOf = (wide: number) => (wide * CARD.height) / CARD.width;
+
+/** How far under the middle cover's own middle each stands, when there are both. */
+const pairY = (small: number) => ({
+  copy: -(BETWEEN / 2 + LABEL + tallOf(small) / 2),
+  stack: BETWEEN / 2 + tallOf(small) / 2,
+});
+
 /**
- * Where a cover lies while the row is closed, from the middle cover's place. `over` counts the covers
- * of the stack on top of it. With the 3D copy standing beside the middle cover (`copyBeside`), the
- * stack is on its far side, coming in from the edge of the screen.
+ * Where a cover lies while the row is closed, from the middle cover's place: against the left edge
+ * of the screen. `over` counts the covers of the stack on top of it. With the reader's 3D copy there
+ * too (`copyBeside`), the stack is under it.
  */
 export function stackSpot(width: number, copyBeside: boolean, over = 0): Spot {
-  const { room, small } = beside(width);
-  const x = copyBeside
-    ? copySpot(width).x - (copyWide(width) + small) / 2 - NEXT_TO
-    : -(CARD.width + room) / 2;
+  const { small } = beside(width);
   return {
-    x: x + UNDER - over * UNDER,
-    y: over * 1.5,
+    x: -width / 2 + EDGE + LEAN_ROOM + small / 2 + UNDER - over * UNDER,
+    y: (copyBeside ? pairY(small).stack : 0) + over * 1.5,
     scale: small / CARD.width,
     roll: 2 - over * LEAN,
     over,
   };
 }
-const copyWide = (width: number) =>
-  Math.max(30, Math.min(SMALL, beside(width).room - 44));
-const copySpot = (width: number): Spot => ({
-  x: -(CARD.width + copyWide(width)) / 2 - NEXT_TO,
-  y: 0,
-  scale: copyWide(width) / CARD.width,
-  roll: 0,
-  over: 0,
-});
+export const copySpot = (width: number, alone: boolean): Spot => {
+  const { small } = beside(width);
+  return {
+    x: -width / 2 + EDGE + small / 2,
+    y: alone ? 0 : pairY(small).copy,
+    scale: small / CARD.width,
+    roll: 0,
+    over: 0,
+  };
+};
 
 const isCopy = (item: CarouselItem | undefined) =>
   item?.kind === 'cover' && item.copy === true;
@@ -124,6 +136,7 @@ export function EditionCarousel({
   onHowToEarn,
   onPlus,
   onOpen,
+  onHold,
   onIndex,
   linesOf,
   onUse,
@@ -148,6 +161,8 @@ export function EditionCarousel({
   onPlus: () => void;
   /** The middle cover was tapped: show it on its own, full size. */
   onOpen: () => void;
+  /** The middle cover was held: the book's Edit menu opens. */
+  onHold: () => void;
   /** The cover in the middle changed. */
   onIndex: (index: number) => void;
   /** What is said under a cover that isn't on the book: its edition, and when it was opened. */
@@ -277,6 +292,10 @@ export function EditionCarousel({
     },
   });
 
+  const copyY = copySpot(width, stacked === 0).y;
+  const stackY = stackSpot(width, copyBeside).y;
+  /** Right under a small cover whose middle is `y` from the large one's. */
+  const labelTop = (y: number) => (CARD.height + tallOf(small)) / 2 + y;
   const open = index !== last;
   const others =
     (copyBeside ? `${stacked} more cover` : `${stacked} cover`) +
@@ -305,7 +324,13 @@ export function EditionCarousel({
       />
     );
     return tapped ? (
-      <TiltCover tilt={false} onTap={onOpen} label={title} hint={openHint}>
+      <TiltCover
+        tilt={false}
+        onTap={onOpen}
+        onHold={onHold}
+        label={title}
+        hint={openHint}
+      >
         {drawn}
       </TiltCover>
     ) : (
@@ -330,7 +355,7 @@ export function EditionCarousel({
                 left={width / 2 - CARD.width / 2}
                 spot={
                   copyBeside && i === last - 1
-                    ? copySpot(width)
+                    ? copySpot(width, stacked === 0)
                     : stackSpot(width, copyBeside, stacked - 1 - i)
                 }
               >
@@ -364,51 +389,62 @@ export function EditionCarousel({
               </Slot>
             ),
           )}
-          {last > 0 ? (
+          {copyBeside ? (
             <Animated.View
               style={[
                 styles.under,
-                { width: room, top: (CARD.height + tallOf(small)) / 2 },
+                { maxWidth: room - EDGE, top: labelTop(copyY) },
                 leftStyle,
               ]}
               accessibilityElementsHidden={open}
               importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
             >
-              {copyBeside ? (
-                <Pressable
-                  testID="cover-copy"
-                  accessibilityRole="button"
-                  accessibilityLabel="Your copy"
-                  accessibilityHint="Brings it to the middle"
-                  onPress={() => goTo(last - 1)}
-                  hitSlop={HIT_UP}
-                >
-                  <Text style={styles.copyName} maxFontSizeMultiplier={1.4}>
-                    Your copy
-                  </Text>
-                </Pressable>
-              ) : null}
-              {stacked > 0 ? (
-                <Pressable
-                  testID="cover-stack"
-                  accessibilityRole="button"
-                  accessibilityLabel={`Your other covers, ${stacked}`}
-                  accessibilityHint="Opens them out to choose one"
-                  onPress={() => goTo(stacked - 1)}
-                  hitSlop={HIT_DOWN}
-                >
-                  <Text style={styles.count} maxFontSizeMultiplier={1.4}>
-                    {others}
-                  </Text>
-                </Pressable>
-              ) : null}
+              <Pressable
+                testID="cover-copy"
+                accessibilityRole="button"
+                accessibilityLabel="Your copy"
+                accessibilityHint="Brings it to the middle"
+                onPress={() => goTo(last - 1)}
+                hitSlop={HIT}
+              >
+                <Text style={styles.copyName} maxFontSizeMultiplier={1.4}>
+                  Your copy
+                </Text>
+              </Pressable>
+            </Animated.View>
+          ) : null}
+          {stacked > 0 ? (
+            <Animated.View
+              style={[
+                styles.under,
+                { maxWidth: room - EDGE, top: labelTop(stackY) },
+                leftStyle,
+              ]}
+              accessibilityElementsHidden={open}
+              importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
+            >
+              <Pressable
+                testID="cover-stack"
+                accessibilityRole="button"
+                accessibilityLabel={`Your other covers, ${stacked}`}
+                accessibilityHint="Opens them out to choose one"
+                onPress={() => goTo(stacked - 1)}
+                hitSlop={HIT}
+              >
+                <Text style={styles.count} maxFontSizeMultiplier={1.4}>
+                  {others}
+                </Text>
+              </Pressable>
             </Animated.View>
           ) : null}
           {canOpen ? (
             <Animated.View
               style={[
                 styles.beside,
-                { width: room, top: (CARD.height - tallOf(small)) / 2 },
+                {
+                  maxWidth: room - EDGE,
+                  top: (CARD.height - tallOf(small)) / 2,
+                },
                 rightStyle,
               ]}
               accessibilityElementsHidden={open}
@@ -471,9 +507,6 @@ export function EditionCarousel({
     </View>
   );
 }
-
-/** A small cover as tall as its width asks for. */
-const tallOf = (wide: number) => (wide * CARD.height) / CARD.width;
 
 /**
  * One cover, in its place in the row or in the stack, by how far out the row is. The middle one draws
@@ -545,12 +578,12 @@ const useStyles = makeStyles((colors, type) => ({
   slot: { position: 'absolute', top: 0, width: CARD.width },
   under: {
     position: 'absolute',
-    left: 0,
-    alignItems: 'center',
-    paddingTop: spacing.sm + spacing.xs,
+    left: EDGE,
+    alignItems: 'flex-start',
+    paddingTop: spacing.sm,
   },
-  beside: { position: 'absolute', right: 0, alignItems: 'center' },
-  copyName: { ...type.footnote, color: colors.ink, textAlign: 'center' },
+  beside: { position: 'absolute', right: EDGE, alignItems: 'flex-end' },
+  copyName: { ...type.footnote, color: colors.ink },
   count: { ...type.footnote, color: colors.faded, textAlign: 'center' },
   info: { overflow: 'hidden' },
   // Out of the flow, so it is measured whole while its place is still closed.

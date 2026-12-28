@@ -42,7 +42,8 @@ interface BloomState {
   note: BloomNote | null;
   refresh(): Promise<void>;
   /**
-   * Every launch: the welcome and the token move the first time (kept by a kv flag), then the
+   * Every launch: the welcome and the token move the first time (kept by a kv flag), 1.2's gift
+   * once, then the
    * one-time actions already done, each paid once by its key and within the daily cap, so one the
    * cap refused today pays on a later launch. Safe to call again and again.
    */
@@ -134,6 +135,23 @@ async function moveOnce(
 }
 
 /**
+ * 1.2's gift, once a phone. Its row's key says it was paid, so a later launch pays nothing, nor does
+ * a restore of an export that holds the row. Returns what it paid.
+ */
+async function giveOnce(now: number, timeZone: string): Promise<number> {
+  const database = await db();
+  const gift = rewardFor(
+    { kind: 'gift' },
+    await listBloom(database),
+    now,
+    timeZone,
+  );
+  if (!gift) return 0;
+  const added = await addBloom(database, [gift]);
+  return added.length > 0 ? gift.amount : 0;
+}
+
+/**
  * Pays the actions the rules allow against the ledger as it grows. A circle paid as created or
  * joined is not paid again the other way.
  */
@@ -221,6 +239,16 @@ export const useBloom = create<BloomState>()((set, get) => {
       await serial(async () => {
         const welcome = await moveOnce(now, timeZone);
         if (welcome) set({ note: welcome });
+        const gift = await giveOnce(now, timeZone);
+        if (gift > 0) {
+          const { note } = get();
+          set({
+            note: {
+              amount: (note?.amount ?? 0) + gift,
+              reason: note?.reason || 'a gift from Stoddle',
+            },
+          });
+        }
         if (!demo) await pay(onceBackPay(done), now, timeZone);
       });
       await get().refresh();

@@ -9,6 +9,7 @@ import { useDirect } from '../../src/stores/direct';
 import { useEvents } from '../../src/stores/events';
 import { useFriends } from '../../src/stores/friends';
 import {
+  HELLO_AGAIN_MS,
   attachHello,
   resetHelloForTests,
   sayHello,
@@ -208,4 +209,49 @@ test('switched on in setup, before there is a profile: whoever is in range hears
 test('a phone set up before 1.2, with nothing saved, stays off', async () => {
   await useHello.getState().load();
   expect(useHello.getState().visible).toBe(false);
+});
+
+describe('a hello goes again until it arrives', () => {
+  const wait = async () => {
+    jest.advanceTimersByTime(HELLO_AGAIN_MS + 1);
+    await new Promise<void>(resolve => {
+      setImmediate(() => resolve());
+    });
+  };
+  beforeEach(async () => {
+    attachHello();
+    await useHello.getState().load();
+    await useHello.getState().setVisible(true);
+    useNearby.setState({ present: ['off1bo'] });
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test('nothing said it arrived: again after half a minute, five times at most', async () => {
+    await sayHello('off1bo');
+    for (let i = 0; i < 8; i++) await wait();
+    expect(sent).toHaveLength(5);
+  });
+
+  test('once it arrived, no more', async () => {
+    await sayHello('off1bo');
+    mesh.emit({ type: 'chat_status', messageId: 'id1', status: 'delivered' });
+    await wait();
+    expect(sent).toHaveLength(1);
+  });
+
+  test('not to a phone that has left, nor once the switch is off', async () => {
+    await sayHello('off1bo');
+    useNearby.setState({ present: [] });
+    await wait();
+    expect(sent).toHaveLength(1);
+    useNearby.setState({ present: ['off1bo'] });
+    await sayHello('off1bo');
+    expect(sent).toHaveLength(2);
+    await useHello.getState().setVisible(false);
+    await wait();
+    expect(sent).toHaveLength(2);
+  });
 });

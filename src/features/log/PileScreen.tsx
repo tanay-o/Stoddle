@@ -10,6 +10,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { picksShelf, pileOf } from '../../domain/library';
 import { LIST_NAME_MAX, cleanListName } from '../../domain/lists';
 import { useLibrary, useShownBooks } from '../../stores/library';
+import { useShelfBooks } from '../../stores/loans';
 import { useLists } from '../../stores/lists';
 import { PageScroll } from '../../ui/PageScroll';
 import { ActionSheet } from '../../ui/ActionSheet';
@@ -42,6 +43,7 @@ export function PileScreen({ route, navigation }: Props) {
   const picks = 'picks' in params;
   const listId = 'listId' in params ? params.listId : null;
   const books = useShownBooks();
+  const shelved = useShelfBooks();
   const covers = useLibrary(state => state.covers);
   const list = useLists(state => state.lists.find(l => l.id === listId));
   const members = useLists(state => (listId ? state.members[listId] : null));
@@ -49,11 +51,11 @@ export function PileScreen({ route, navigation }: Props) {
   const [menu, setMenu] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const pile = useMemo(() => {
-    if (status) return pileOf(books, status);
-    if (picks) return picksShelf(books);
+    if (status) return pileOf(shelved, status);
+    if (picks) return picksShelf(shelved);
     const byId = new Map(books.map(b => [b.id, b]));
     return (members ?? []).flatMap(id => byId.get(id) ?? []);
-  }, [books, status, picks, members]);
+  }, [books, shelved, status, picks, members]);
 
   // A list's name as the title once renamed; its menu is the screen's gem (0.12.0).
   useLayoutEffect(() => {
@@ -100,7 +102,7 @@ export function PileScreen({ route, navigation }: Props) {
             ? query
               ? 'No book here matches.'
               : listId
-              ? "Nothing on this list yet. Add a book from the book's Edit menu."
+              ? "Nothing on this list yet. Add a book under Lists, on its Edit book page."
               : 'Nothing here yet.'
             : pile.length === 1
             ? '1 book'

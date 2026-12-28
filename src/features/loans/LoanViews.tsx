@@ -17,12 +17,14 @@ import {
   returnByFrom,
   waitsForMe,
 } from '../../domain/loans';
+import { movedLabel } from '../../domain/loanTransfer';
 import { inQuotes } from '../../domain/quotes';
-import { pagesOnTheWay, sentLines, waitingFor } from '../../domain/loanFiles';
+import { pagesOnTheWay, waitingFor } from '../../domain/loanFiles';
 import type { Loan, LoanExtras } from '../../domain/loans';
 import { useOwnPages } from '../../stores/bookPages';
 import { useLibrary } from '../../stores/library';
-import { useLoanFiles } from '../../stores/loanFiles';
+import { useLoanFiles, useTransfer } from '../../stores/loanFiles';
+import { showTransfer } from '../../stores/transferPage';
 import { useLoans } from '../../stores/loans';
 import type { GiveBackPick } from '../../stores/loans';
 import { deviceTimeZone } from '../../stores/stats';
@@ -35,7 +37,7 @@ import { SwitchRow } from '../../ui/FormRows';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { makeStyles, spacing, useColors } from '../../ui/theme';
 import { GiveBackSheet } from './GiveBackSheet';
-import { SentWithBook } from './SentWithBook';
+import { comesWith } from './OfferSheet';
 import { answerLoan } from './answerLoan';
 import { showCameBack } from './WhatCameBack';
 import { ensureNearby } from '../nearbyGate';
@@ -68,12 +70,15 @@ export function LoanCard({
   since = false,
   onOpenCopy,
   onBack = showCameBack,
+  onTransfer = showTransfer,
 }: {
   loan: Loan;
   /** Opens the borrowed book to its pages; left out where there is no way there (a chat). */
   onOpenCopy?: () => void;
   /** The book is back: shows what came with it. A sheet closes first. */
   onBack?: (loanId: string) => void;
+  /** Opens the waiting screen, over the tabs. A sheet closes first. */
+  onTransfer?: (loanId: string) => void;
   /** Also say when it was lent (the Lent shelf's loan sheet). */
   since?: boolean;
 }) {
@@ -94,10 +99,8 @@ export function LoanCard({
     [allPages, loan.peerFiles],
   );
   const files = useLoanFiles(s => s.files[loan.id]);
-  const going = useLoanFiles(s => s.going[loan.id]);
-  const lines = useMemo(() => sentLines(files ?? [], going), [files, going]);
+  const transfer = useTransfer(loan);
   const late = pagesOnTheWay(loan, files ?? [], now);
-  const [listing, setListing] = useState(false);
   const [givingBack, setGivingBack] = useState(false);
   const [changingDate, setChangingDate] = useState(false);
   const name = loan.peer.name || 'your friend';
@@ -191,17 +194,24 @@ export function LoanCard({
       );
   }
 
-  const there = lines.filter(line => line.state === 'there').length;
-  const sent =
-    lines.length > 0 &&
+  const crosses =
+    transfer !== null &&
+    loan.state !== 'offered' &&
+    loan.state !== 'returned' &&
+    (transfer.parts.length > 0 || !transfer.there);
+  if (crosses)
+    buttons.push({
+      title: transfer.there ? 'What went with it' : 'See how far it is',
+      plain: true,
+      onPress: () => onTransfer(loan.id),
+    });
+  const offer =
+    loan.role === 'borrower' && loan.state === 'offered'
+      ? comesWith(loan)
+      : null;
+  const lentOut =
     loan.role === 'lender' &&
     (loan.state === 'active' || loan.state === 'giving_back');
-  if (sent && loan.peerFiles)
-    buttons.push({
-      title: 'Sent with the book',
-      plain: true,
-      onPress: () => setListing(true),
-    });
 
   return (
     <Card style={styles.card}>
@@ -218,13 +228,17 @@ export function LoanCard({
           You hadn't finished it. Where does it go on your shelf?
         </Text>
       ) : null}
-      {sent && !loan.peerFiles ? (
+      {offer ? <Text style={styles.sub}>{offer}</Text> : null}
+      {lentOut && !loan.peerFiles && (files ?? []).length > 0 ? (
         <Text style={styles.sub}>
           Only the cover goes until {name} updates Stoddle.
         </Text>
-      ) : sent && there < lines.length ? (
+      ) : transfer && crosses && !transfer.there && !transfer.back ? (
         <Text style={styles.sub}>
-          {`${there} of ${lines.length} sent. Keep both phones close.`}
+          {`${movedLabel(
+            transfer.moved,
+            transfer.bytes,
+          )} across. Keep both phones close.`}
         </Text>
       ) : null}
       {late ? (
@@ -278,14 +292,12 @@ export function LoanCard({
         onSend={(pick, more) => {
           setGivingBack(false);
           ensureNearby({ queued: true }).catch(() => {});
-          act(loans.giveBack(loan.id, pick, more));
+          act(
+            loans.giveBack(loan.id, pick, more).then(() => {
+              if (more && more.pages.length > 0) onTransfer(loan.id);
+            }),
+          );
         }}
-      />
-      <SentWithBook
-        visible={listing}
-        name={name}
-        lines={lines}
-        onClose={() => setListing(false)}
       />
       <ActionSheet
         visible={changingDate}

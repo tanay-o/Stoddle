@@ -38,9 +38,11 @@ import {
 } from '../../domain/bookSearch';
 import { toIsbn13 } from '../../domain/isbn';
 import type { LibraryBook } from '../../domain/library';
+import { lentOut } from '../../domain/loans';
 import { lookupErrorText } from '../../domain/lookupErrorText';
 import { useBookSearch } from '../../stores/bookSearch';
 import { pageOf, useLibrary } from '../../stores/library';
+import { useLoans } from '../../stores/loans';
 import { useSyncHealth } from '../../stores/syncHealth';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
@@ -64,7 +66,8 @@ import {
 } from '../lookupConsent';
 import { goTo } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
-import { PILE_TITLES } from './piles';
+import { LENT_TITLE, PILE_TITLES } from './piles';
+import { holdBook } from '../holdBook';
 
 type Props = NativeStackScreenProps<LogParams, 'Search'>;
 
@@ -92,7 +95,8 @@ export function hitLine(hit: SearchHit): string {
 }
 
 /** "Reading now · page 212 of 604", or only the shelf. */
-function shelfLine(book: LibraryBook): string {
+function shelfLine(book: LibraryBook, lent: boolean): string {
+  if (lent) return LENT_TITLE;
   const shelf = PILE_TITLES[book.status];
   return book.status === 'reading' && book.totalPages > 0
     ? `${shelf} · page ${pageOf(book)} of ${book.totalPages}`
@@ -106,6 +110,9 @@ export function SearchScreen({ navigation, route }: Props) {
   const consent = useLookupConsent();
   const books = useLibrary(state => state.books);
   const libraryCovers = useLibrary(state => state.covers);
+  const loans = useLoans(state => state.loans);
+  const isLent = (id: string) =>
+    lentOut(loans, books).some(({ book }) => book.id === id);
   const { asked, hits, covers, loading, error, done, cut, waits } =
     useBookSearch();
   const [query, setQuery] = useState(route.params?.query ?? '');
@@ -251,7 +258,7 @@ export function SearchScreen({ navigation, route }: Props) {
             id={item.book.id}
             title={item.book.title}
             author={item.book.author}
-            line={shelfLine(item.book)}
+            line={shelfLine(item.book, isLent(item.book.id))}
             image={libraryCovers[item.book.id] ?? null}
             binding={item.book.binding ?? undefined}
             first={item.first}
@@ -468,6 +475,7 @@ const BookRow = memo(function BookRowInner({
         .filter(Boolean)
         .join(', ')}
       onPress={() => onOpen(id)}
+      {...(mine ? holdBook(id) : {})}
       style={({ pressed }) => [
         styles.row,
         first ? styles.first : styles.ruled,

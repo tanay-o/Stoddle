@@ -16,6 +16,7 @@ import { NEW_MEMORY } from '../../src/domain/walkthroughs';
 import { useWalkthroughs } from '../../src/stores/walkthroughs';
 import { HomeScreen } from '../../src/features/home/HomeScreen';
 import { useCircles } from '../../src/stores/circles';
+import { useBookMenu } from '../../src/stores/bookMenu';
 import { useLibrary } from '../../src/stores/library';
 import { circleStrip, coverSizes, spacing } from '../../src/ui/theme';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -305,4 +306,13 @@ test('opening Circles after basics starts circles', async () => {
   walkthroughsReady();
   await renderHome();
   expect(useWalkthroughs.getState().active).toBe('circles');
+});
+
+test('holding a circle’s book you read opens its menu; one not on your shelf has none', async () => {
+  useBookMenu.setState({ bookId: null });
+  await renderHome();
+  await fireEvent(screen.getByLabelText('Piranesi'), 'longPress');
+  expect(useBookMenu.getState().bookId).toBeNull();
+  await fireEvent(screen.getByLabelText('Dune, page 212'), 'longPress');
+  expect(useBookMenu.getState().bookId).toBe('l1');
 });

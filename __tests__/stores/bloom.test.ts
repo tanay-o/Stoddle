@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { listBloom } from '../../src/data/bloom';
-import { kvGet } from '../../src/data/kv';
+import { addBloom, listBloom } from '../../src/data/bloom';
+import { kvGet, kvSet } from '../../src/data/kv';
 import type { Db } from '../../src/data/schema';
 import {
   listTokens,
@@ -81,16 +81,16 @@ beforeEach(async () => {
   useUnlocks.getState().reset();
 });
 
-test('a new install starts at 50', async () => {
+test('a new install starts at 150: the welcome and 1.2’s gift', async () => {
   await bloom().start(NOW, 'UTC', NOTHING);
-  expect(bloom().balance).toBe(50);
+  expect(bloom().balance).toBe(150);
   expect(bloom().loaded).toBe(true);
-  expect(bloom().takeNote()).toEqual({ amount: 50, reason: 'welcome' });
+  expect(bloom().takeNote()).toEqual({ amount: 150, reason: 'welcome' });
   expect(bloom().takeNote()).toBeNull();
   expect(await kvGet(db, KV_BLOOM_STARTED)).not.toBeNull();
   // The next launch pays nothing more and says nothing.
   await bloom().start(NOW + DAY, 'UTC', NOTHING);
-  expect(bloom().balance).toBe(50);
+  expect(bloom().balance).toBe(150);
   expect(bloom().note).toBeNull();
 });
 
@@ -102,13 +102,13 @@ test('an updated install converts tokens once', async () => {
   const covers = await listUnlocks(db);
 
   await bloom().start(NOW, 'UTC', NOTHING);
-  expect(bloom().balance).toBe(110);
+  expect(bloom().balance).toBe(210);
   expect(bloom().takeNote()).toEqual({
-    amount: 50,
+    amount: 150,
     reason: 'welcome. Your 2 cover tokens are now 60 Bloom.',
   });
   await bloom().start(NOW + DAY, 'UTC', NOTHING);
-  expect(bloom().balance).toBe(110);
+  expect(bloom().balance).toBe(210);
   expect(bloom().note).toBeNull();
 
   expect(await listUnlocks(db)).toEqual(covers);
@@ -118,6 +118,7 @@ test('an updated install converts tokens once', async () => {
     'read:a:1:finish=40',
     'read:a:1:q25=20',
     'read:b:1:q25=0',
+    'gift:1.2=100',
   ]);
 });
 
@@ -125,7 +126,7 @@ test('one unspent token reads in the singular', async () => {
   await seedToken('a', 'q25', false, null);
   await bloom().start(NOW, 'UTC', NOTHING);
   expect(bloom().takeNote()).toEqual({
-    amount: 50,
+    amount: 150,
     reason: 'welcome. Your 1 cover token is now 20 Bloom.',
   });
 });
@@ -136,8 +137,8 @@ test('two launches at once still pay the welcome and the tokens once', async () 
     bloom().start(NOW, 'UTC', NOTHING),
     bloom().start(NOW, 'UTC', NOTHING),
   ]);
-  expect(bloom().balance).toBe(70);
-  expect(await listBloom(db)).toHaveLength(2);
+  expect(bloom().balance).toBe(170);
+  expect(await listBloom(db)).toHaveLength(3);
 });
 
 test('syncProgress back-pay skips converted milestones', async () => {
@@ -145,7 +146,7 @@ test('syncProgress back-pay skips converted milestones', async () => {
   await seedToken('b', 'q25', false, 5);
   await seedCover('b', 7);
   await bloom().start(NOW, 'UTC', NOTHING);
-  expect(bloom().balance).toBe(50);
+  expect(bloom().balance).toBe(150);
   const session = {
     id: 's1',
     bookId: 'b',
@@ -162,12 +163,12 @@ test('syncProgress back-pay skips converted milestones', async () => {
   expect(paid).toEqual([
     { kind: 'reading', bookId: 'b', readNumber: 1, milestone: 'q50' },
   ]);
-  expect(bloom().balance).toBe(60);
+  expect(bloom().balance).toBe(160);
   // The next refresh pays nothing again.
   expect(
     await useUnlocks.getState().syncProgress([book('b')], [session], [], NOW),
   ).toEqual([]);
-  expect(bloom().balance).toBe(60);
+  expect(bloom().balance).toBe(160);
 });
 
 test('reading paid before the first start still waits for the token move, so a spent token is never paid twice', async () => {
@@ -185,10 +186,11 @@ test('reading paid before the first start still waits for the token move, so a s
       { bookId: 'c', readNumber: 1, milestone: 'scan', betterOdds: false },
       NOW,
     );
-  // Welcome 50, b's spent scan 0, c's unspent scan 20 (not the 10 a fresh scan pays).
+  // Welcome 50, b's spent scan 0, c's unspent scan 20 (not the 10 a fresh scan pays). The gift
+  // comes with the start.
   expect(bloom().balance).toBe(70);
   await bloom().start(NOW, 'UTC', NOTHING);
-  expect(bloom().balance).toBe(70);
+  expect(bloom().balance).toBe(170);
 });
 
 test('one-time actions already done are paid on every launch until paid, within the daily cap', async () => {
@@ -198,16 +200,16 @@ test('one-time actions already done are paid on every launch until paid, within 
     circlesCreated: ['c1', 'c2', 'c3', 'c4'],
   };
   await bloom().start(NOW, 'UTC', done);
-  // Welcome 50 outside the cap; the four circles fill today's 40, so the gem waits.
-  expect(bloom().balance).toBe(90);
+  // Welcome 50 and the gift's 100 are outside the cap; the four circles fill today's 40, so the gem waits.
+  expect(bloom().balance).toBe(190);
   // The note stays the welcome; back-pay is quiet.
-  expect(bloom().takeNote()).toEqual({ amount: 50, reason: 'welcome' });
+  expect(bloom().takeNote()).toEqual({ amount: 150, reason: 'welcome' });
   await bloom().start(NOW + 1000, 'UTC', done);
-  expect(bloom().balance).toBe(90);
+  expect(bloom().balance).toBe(190);
   await bloom().start(NOW + DAY, 'UTC', done);
-  expect(bloom().balance).toBe(100);
+  expect(bloom().balance).toBe(200);
   await bloom().start(NOW + 2 * DAY, 'UTC', done);
-  expect(bloom().balance).toBe(100);
+  expect(bloom().balance).toBe(200);
   expect(bloom().note).toBeNull();
 });
 
@@ -217,7 +219,7 @@ test('a circle paid as joined is not paid again as created', async () => {
     ...NOTHING,
     circlesCreated: ['c1'],
   });
-  expect(bloom().balance).toBe(60);
+  expect(bloom().balance).toBe(160);
 });
 
 test('earn pays once, and close earnings merge into one note', async () => {
@@ -232,21 +234,21 @@ test('earn pays once, and close earnings merge into one note', async () => {
   expect(
     await bloom().earn({ kind: 'chat', messageId: 'm1' }, NOW, 'UTC'),
   ).toBe(1);
-  expect(bloom().balance).toBe(56);
+  expect(bloom().balance).toBe(156);
   expect(bloom().takeNote()).toEqual({ amount: 6, reason: '' });
   expect(bloom().takeNote()).toBeNull();
 });
 
-test('reset returns to 50', async () => {
+test('reset returns to 150', async () => {
   await bloom().start(NOW, 'UTC', NOTHING);
   await bloom().earn({ kind: 'log', sessionId: 's1' }, NOW, 'UTC');
-  expect(bloom().balance).toBe(55);
+  expect(bloom().balance).toBe(155);
   await useIdentity.getState().reset();
   expect(bloom().balance).toBe(0);
   expect(bloom().loaded).toBe(false);
   await bloom().start(NOW, 'UTC', NOTHING);
-  expect(bloom().balance).toBe(50);
-  expect(bloom().takeNote()).toEqual({ amount: 50, reason: 'welcome' });
+  expect(bloom().balance).toBe(150);
+  expect(bloom().takeNote()).toEqual({ amount: 150, reason: 'welcome' });
 });
 
 describe('spend runs in the same queue as earnings', () => {
@@ -265,7 +267,7 @@ describe('spend runs in the same queue as earnings', () => {
     expect(await spending).toBe('short');
     expect(await earning).toBe(5);
     expect((await listBloom(db)).map(r => r.key)).toContain('log:s1');
-    expect(bloom().balance).toBe(55);
+    expect(bloom().balance).toBe(155);
   });
 
   test('an earn during a real unlock that ends short still lands', async () => {
@@ -276,13 +278,13 @@ describe('spend runs in the same queue as earnings', () => {
         coverId: 1,
         readNumber: 1,
         image: 'data:1',
-        cost: { ...unlockRow('b', 1, NOW, 'UTC'), amount: -60 },
+        cost: { ...unlockRow('b', 1, NOW, 'UTC'), amount: -160 },
       }),
     );
     const earning = bloom().earn({ kind: 'log', sessionId: 's1' }, NOW, 'UTC');
     expect(await spending).toBe('short');
     expect(await earning).toBe(5);
-    expect(bloom().balance).toBe(55);
+    expect(bloom().balance).toBe(155);
     expect(await listUnlocks(db)).toEqual([]);
   });
 
@@ -294,5 +296,53 @@ describe('spend runs in the same queue as earnings', () => {
     const earning = bloom().earn({ kind: 'log', sessionId: 's1' }, NOW, 'UTC');
     await expect(spending).rejects.toThrow('disk');
     expect(await earning).toBe(5);
+  });
+});
+
+describe('1.2’s gift of 100', () => {
+  const gifts = async () =>
+    (await listBloom(db)).filter(r => r.kind === 'gift').map(r => r.amount);
+
+  test('a phone that had Bloom already gets it once, with its own words', async () => {
+    await kvSet(db, KV_BLOOM_STARTED, '1');
+    await bloom().start(NOW, 'UTC', NOTHING);
+    expect(bloom().balance).toBe(100);
+    expect(bloom().takeNote()).toEqual({
+      amount: 100,
+      reason: 'a gift from Stoddle',
+    });
+    await bloom().start(NOW + DAY, 'UTC', NOTHING);
+    expect(await gifts()).toEqual([100]);
+    expect(bloom().note).toBeNull();
+  });
+
+  test('two launches at once pay it once', async () => {
+    await Promise.all([
+      bloom().start(NOW, 'UTC', NOTHING),
+      bloom().start(NOW, 'UTC', NOTHING),
+    ]);
+    expect(await gifts()).toEqual([100]);
+  });
+
+  test('it leaves the day’s limit alone', async () => {
+    await bloom().start(NOW, 'UTC', NOTHING);
+    expect(
+      await bloom().earn({ kind: 'log', sessionId: 's1' }, NOW, 'UTC'),
+    ).toBe(5);
+  });
+
+  test('a restored export that holds it doesn’t pay it twice', async () => {
+    await addBloom(db, [
+      {
+        key: 'gift:1.2',
+        amount: 100,
+        kind: 'gift',
+        ref: null,
+        day: '2026-12-28',
+        createdAt: 1,
+      },
+    ]);
+    await bloom().start(NOW, 'UTC', NOTHING);
+    expect(await gifts()).toEqual([100]);
   });
 });

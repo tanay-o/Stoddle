@@ -7,6 +7,7 @@ import {
   historyLine,
   lendStep,
   lentOut,
+  notLentOut,
   lentShelfCaption,
   lentSinceLabel,
   lendableBooks,
@@ -15,6 +16,7 @@ import {
   loanReminderTime,
   matchScan,
   borrowedBefore,
+  staleLoans,
   borrowedNow,
   borrowedOn,
   borrowedShelfCaption,
@@ -243,6 +245,16 @@ describe('applyLoanSignal', () => {
       ),
     ).toMatchObject({ state: 'returned', closedAt: 3 });
   });
+  test('borrower: taken back after the yes ends the loan', () => {
+    for (const state of ['active', 'giving_back'] as const)
+      expect(
+        applyLoanSignal(
+          loan({ role: 'borrower', state }),
+          { rc: 'loan', id: 'L1', t: 'withdraw' },
+          4,
+        ),
+      ).toMatchObject({ state: 'returned', closedAt: 4 });
+  });
   test('closed loans and wrong roles take nothing', () => {
     const returned = loan({ state: 'returned', closedAt: 1 });
     expect(
@@ -387,7 +399,7 @@ describe('matching', () => {
     ).toMatchObject({ progress: page30 });
   });
 
-  test('borrowedBefore: the same copy from the same friend, once it had gone back', () => {
+  test('borrowedBefore: the same copy from the same friend, also when its end never got here', () => {
     const peer = { address: 'off1ana', name: 'Ana', emoji: '', colour: '' };
     const past = (id: string, over: object = {}) =>
       ({
@@ -402,8 +414,11 @@ describe('matching', () => {
     const lent = [book({ id: 'x', borrowed: true })];
     const now = past('L2', { state: 'offered', bookId: '' });
     expect(borrowedBefore(lent, [past('L1'), now], now)?.id).toBe('x');
+    const open = past('L1', { state: 'active' });
+    expect(borrowedBefore(lent, [open, now], now)?.id).toBe('x');
+    expect(staleLoans([open, now], now)).toEqual([open]);
     for (const other of [
-      past('L1', { state: 'active' }),
+      past('L1', { state: 'declined' }),
       past('L1', { peer: { ...peer, address: 'off1ben' } }),
       past('L1', { edition: { ...edition, isbn: '9780000000002' } }),
       past('L1', { role: 'lender' }),
@@ -555,8 +570,22 @@ describe('the Lent shelf', () => {
     ];
     const out = lentOut(loans, books);
     expect(out.map(x => x.loan.id)).toEqual(['b', 'c', 'a']);
-    // The book is the library's own, still in its own pile.
+    // The book is the library's own, untouched.
     expect(out[2].book.status).toBe('finished');
+  });
+  test('a lent copy is on no other shelf until it is home, then where it was', () => {
+    const on = (state: Loan['state']) =>
+      notLentOut([loan({ bookId: 'b1', state })], books).map(b => b.id);
+    const all = books.map(b => b.id);
+    expect(on('offered')).toEqual(all);
+    expect(on('active')).toEqual(all.filter(id => id !== 'b1'));
+    expect(on('giving_back')).toEqual(all.filter(id => id !== 'b1'));
+    for (const home of ['returned', 'withdrawn', 'declined'] as const)
+      expect(on(home)).toEqual(all);
+    // One borrowed stays where it is read.
+    expect(
+      notLentOut([loan({ bookId: 'b1', role: 'borrower' })], books),
+    ).toHaveLength(books.length);
   });
   test('an offer not yet accepted stays off the shelf: the book is still here', () => {
     expect(lentOut([loan({ state: 'offered' })], books)).toEqual([]);

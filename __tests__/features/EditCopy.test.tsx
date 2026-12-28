@@ -7,18 +7,16 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { BookCopy } from '../../src/domain/bookCopy';
 import type { LibraryBook } from '../../src/domain/library';
-import { CopyEditScreen } from '../../src/features/log/CopyEditScreen';
+import { EditCopy } from '../../src/features/log/EditCopy';
 import { photographCopy } from '../../src/features/scan/openBookPhoto';
 import { useBookCopies } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
-import { swipeBack } from '../../test-support/swipeBack';
 
 jest.mock('../../src/features/scan/openBookPhoto', () => ({
   photographCopy: jest.fn(),
 }));
 
 const FRONT = 'data:image/jpeg;base64,/9j/FRONT';
-const goBack = jest.fn();
 const setSide = jest.fn(async () => {});
 const setStory = jest.fn(async () => {});
 const photograph = jest.mocked(photographCopy);
@@ -54,6 +52,12 @@ const copy = (over: Partial<BookCopy> = {}): BookCopy => ({
   ...over,
 });
 
+/** As Edit book has it: with the book as it is now. */
+function Copy() {
+  const book = useLibrary(state => state.books.find(b => b.id === 'b1'));
+  return book ? <EditCopy book={book} /> : null;
+}
+
 async function open(over: Partial<BookCopy> = {}) {
   useBookCopies.setState({ copies: { b1: copy(over) } });
   await render(
@@ -64,12 +68,7 @@ async function open(over: Partial<BookCopy> = {}) {
       }}
     >
       <GestureHandlerRootView>
-        <CopyEditScreen
-          navigation={
-            { goBack, canGoBack: () => true, getParent: () => undefined } as any
-          }
-          route={{ params: { id: 'b1' } } as any}
-        />
+        <Copy />
       </GestureHandlerRootView>
     </SafeAreaProvider>,
   );
@@ -96,7 +95,6 @@ beforeEach(() => {
 
 test('a copy just marked as owned has a guessed front and two sides to photograph', async () => {
   await open();
-  expect(screen.getByRole('header', { name: 'Edit your copy' })).toBeTruthy();
   expect(screen.getByLabelText("Front, Stoddle's best guess")).toBeTruthy();
   expect(screen.getByLabelText('Spine, not photographed yet')).toBeTruthy();
   expect(screen.getByLabelText('Back, not photographed yet')).toBeTruthy();
@@ -154,9 +152,14 @@ test('its condition is here too, and shows what it is', async () => {
   expect(setStory).toHaveBeenCalledWith('b1', { condition: null });
 });
 
-test('a swipe in from the left edge goes back', async () => {
-  goBack.mockClear();
+test('a book you don’t own has only the switch', async () => {
+  const setOwned = jest.fn(async () => {});
+  useLibrary.setState({ books: [{ ...dune, owned: false }], setOwned });
   await open();
-  await swipeBack('copy-edit');
-  expect(goBack).toHaveBeenCalledTimes(1);
+  expect(screen.queryByLabelText(/^Front/)).toBeNull();
+  expect(screen.queryByText('Condition')).toBeNull();
+  await act(async () => {
+    fireEvent(screen.getByLabelText('I own this copy'), 'valueChange', true);
+  });
+  expect(setOwned).toHaveBeenCalledWith('b1', true);
 });
