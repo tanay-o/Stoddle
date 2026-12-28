@@ -1129,6 +1129,12 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Both phones need it on.** A phone with sync off is silent, so the other can't tell it is there. Where nobody shows (Add a friend, New message, a loan on its way, Settings, and the question itself), the words say the other person has to start sync too.
 - **Sync that is off is plain to see** (user, 2026-12-28): on every nearby screen the two ribbons behind the dial are red, also while scrolling, and the capsule over the dial says "Sync is off. Tap to start". Settings → Permissions & sync has Start sync and Stop sync too.
 
+## What SDK 0.36 makes better, out of sight (1.2, plan approved 2026-12-28)
+
+- **Hellos run out after an hour** (`expiresAtMs`), the age at which the other phone ignores them anyway, so old ones no longer wait to be sent. The time goes with the message, unencrypted.
+- **How far a lent book is goes once** (`ephemeral`): each word replaces the last, so one that can't go now is dropped instead of waiting behind the files. The word sent when the other phone lists what it has still goes the ordinary way, as it must arrive.
+- **Taking back an offer** also drops the copies still waiting on this phone (`cancelOutgoingMessage`; their ids are in `kv`, `loan_offer_<id>`). "Withdraw" is still sent, since a copy may have left already.
+
 ## Notifications answer to a swipe (user's request 2026-12-28)
 
 - A row with Accept and Decline (a friend request, a circle's invitation, someone asking to join) can be swiped: right accepts, left declines, as on a friend's page (`AnswerSwipe`). The buttons stay, so nothing needs the gesture. A book offered still opens the friend's chat, where its size and pages show before a yes.

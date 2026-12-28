@@ -102,6 +102,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Android is much smoother.** Shelf redrew every book's shadow for each frame, at about 20 frames a second. Now each is drawn once, and the 3D book does less work as it opens.
 - **Bluetooth off** shows within two seconds on Android, by the mist and in words. On Circles and a circle's page the words were hidden behind the status bar.
 - **Names nearby**: with Visible nearby on for both of you, your names show soon after you meet. A greeting that got lost, or came before the other phone had it on, used to wait ten minutes, and only a tag showed.
+- **An offer you take back stays with you**: if your friend's phone hasn't had it yet, the offer is dropped instead of arriving and then going away.
 - **Lending a book** sends your friend your own copy's cover. It used to send whichever cover the book was wearing.
 - **Pages that come back with a book**: both phones say how many are still on their way, also once the book is back, so you don't part too soon.
 - **Show the page I'm on**: a switch on a borrowed book, on at first. Off, your friend no longer sees how far you are.

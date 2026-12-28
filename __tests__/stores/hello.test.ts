@@ -68,6 +68,14 @@ test('off by default: nothing is sent, and hellos from others are dropped, not c
   expect(usePeople.getState().people).toEqual([]);
 });
 
+test('a hello that waits an hour is no longer sent', async () => {
+  await useHello.getState().setVisible(true);
+  await sayHello('off1bo', NOW);
+  expect(jest.mocked(mesh.sendDirect).mock.calls[0]![2]).toMatchObject({
+    expiresAt: NOW + 60 * 60_000,
+  });
+});
+
 test('on: a phone in range gets the profile name once per ten minutes', async () => {
   await useHello.getState().setVisible(true);
   await sayHello('off1bo', NOW);

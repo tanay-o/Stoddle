@@ -14,6 +14,7 @@ import { kvGet, kvSet } from '../data/kv';
 import { clearHellos, recordHello } from '../data/people';
 import { friendState } from '../domain/friends';
 import {
+  HELLO_MAX_AGE_MS,
   decodeHello,
   encodeHello,
   isHello,
@@ -195,9 +196,12 @@ export async function sayHello(
         look: { symbol: profile.symbol, colour: profile.colour },
         at: now,
       }),
-      undefined,
-      // A name is what a reader looking at who is near waits for (it went last of all until 1.2).
-      'normal',
+      {
+        // A name is what a reader looking at who is near waits for (it went last of all until 1.2).
+        priority: 'normal',
+        // Older than this, the other phone ignores it, so one still waiting is dropped here.
+        expiresAt: now + HELLO_MAX_AGE_MS,
+      },
     );
   } catch (error) {
     if (greeted.get(address) === now) greeted.delete(address);

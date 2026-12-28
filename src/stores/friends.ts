@@ -60,12 +60,9 @@ export function myCard(profileId: string): Record<string, string> {
 }
 
 async function send(address: string, signal: FriendSignal): Promise<void> {
-  await services().mesh.sendDirect(
-    address,
-    encodeFriendSignal(signal),
-    undefined,
-    'high',
-  );
+  await services().mesh.sendDirect(address, encodeFriendSignal(signal), {
+    priority: 'high',
+  });
 }
 
 async function find(address: string): Promise<Friend | null> {

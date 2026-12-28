@@ -16,6 +16,9 @@ interface in `MeshService.ts`.
   holds them back; `__tests__/mesh/strangerDevices.test.ts` fails when an update drops that.
 - `FakeMeshService.ts`: an in-memory network of fake phones (`FakeMeshNetwork.createDevice`) with
   partitions and healing. Used on simulators and in every store test.
+- `sendDirect` takes `replyTo`, `priority`, `expiresAt` (a copy still waiting is dropped then) and
+  `live` (once, to a phone in range, never queued). `cancelMessage` drops one still held here; it
+  can't recall a copy that has left (2026-12-28).
 - Files (lending, 2026-12-02): `sendFile`/`cancelFile` and the `file_*` events carry what goes with a
   lent book to one nearby friend (1.2: more than its cover). `file_received` is not persisted by the
   service, and `file_sent` doesn't mean it was saved: `stores/loanFiles.ts` writes files down, sends

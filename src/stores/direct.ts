@@ -143,8 +143,7 @@ export const useDirect = create<DirectState>()((set, get) => ({
       const sdkId = await mesh.sendDirect(
         peer,
         encodeChat(envelope),
-        replied?.id,
-        'high',
+        { replyTo: replied?.id, priority: 'high' },
       );
       await linkOutboundIds(database, id, [sdkId]);
       await setMessageStatus(database, id, 'sent');

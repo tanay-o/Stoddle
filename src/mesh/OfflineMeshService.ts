@@ -61,6 +61,7 @@ import type {
   MeshService,
   Role,
   CircleId,
+  DirectOptions,
   CircleInfo,
   SendPriority,
 } from './MeshService';
@@ -429,22 +430,22 @@ export class OfflineMeshService implements MeshService {
   sendDirect(
     peer: Address,
     body: string,
-    replyTo?: string,
-    priority: SendPriority = 'normal',
+    { replyTo, priority = 'normal', expiresAt, live }: DirectOptions = {},
   ): Promise<string> {
-    const level = PRIORITY[priority];
     return this.call(p =>
-      p.sendMessage(
-        replyTo
-          ? {
-              recipient: peer,
-              content: body,
-              replyToMsg: replyTo,
-              priority: level,
-            }
-          : { recipient: peer, content: body, priority: level },
-      ),
+      p.sendMessage({
+        recipient: peer,
+        content: body,
+        priority: PRIORITY[priority],
+        ...(replyTo && { replyToMsg: replyTo }),
+        ...(expiresAt !== undefined && { expiresAtMs: expiresAt }),
+        ...(live && { ephemeral: true }),
+      }),
     );
+  }
+
+  cancelMessage(id: string): Promise<boolean> {
+    return this.call(p => p.cancelOutgoingMessage(id));
   }
 
   sendFile(peer: Address, base64: string, fileName: string): Promise<string> {

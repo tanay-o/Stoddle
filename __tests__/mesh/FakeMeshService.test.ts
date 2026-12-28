@@ -208,7 +208,7 @@ describe('direct messages', () => {
     const { a, b } = await pair();
     const atB = record(b, 'direct_received');
     const status = record(a, 'chat_status');
-    const id = await a.sendDirect('off1b', 'hello', 'parent');
+    const id = await a.sendDirect('off1b', 'hello', { replyTo: 'parent' });
     expect(atB).toEqual([
       { type: 'direct_received', messageId: id, sender: 'off1a', body: 'hello', replyTo: 'parent', ts: 1000 },
     ]);
@@ -223,6 +223,30 @@ describe('direct messages', () => {
     expect(atB).toEqual([]);
     network.heal();
     expect(atB).toHaveLength(1);
+  });
+
+  it('a message still waiting can be taken back, one that arrived cannot', async () => {
+    const { network, a, b } = await pair();
+    const atB = record(b, 'direct_received');
+    const gone = await a.sendDirect('off1b', 'there');
+    expect(await a.cancelMessage(gone)).toBe(false);
+    network.partition(['off1a'], ['off1b']);
+    const id = await a.sendDirect('off1b', 'later');
+    expect(await b.cancelMessage(id)).toBe(false);
+    expect(await a.cancelMessage(id)).toBe(true);
+    network.heal();
+    expect(atB).toHaveLength(1);
+  });
+
+  it('drops a waiting message that ran out, and never queues a live one', async () => {
+    const { network, a, b } = await pair(); // its clock stands at 1000
+    const atB = record(b, 'direct_received');
+    network.partition(['off1a'], ['off1b']);
+    await a.sendDirect('off1b', 'old', { expiresAt: 1000 });
+    await a.sendDirect('off1b', 'new', { expiresAt: 1001 });
+    await expect(a.sendDirect('off1b', 'now', { live: true })).rejects.toThrow('No live link');
+    network.heal();
+    expect(atB.map((e) => e.body)).toEqual(['new']);
   });
 
   it('drops what a blocked phone sends', async () => {

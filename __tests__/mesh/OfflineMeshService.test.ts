@@ -48,6 +48,7 @@ jest.mock('@offline-protocol/mesh-sdk', () => ({
     meshGetGroupInfo = jest.fn(async () => ({ memberIds: [] }));
     meshInviteToGroup = jest.fn(async () => {});
     sendMessage = jest.fn(async () => 'sdk-direct-1');
+    cancelOutgoingMessage = jest.fn(async () => true);
     blockUser = jest.fn(async () => {});
     unblockUser = jest.fn(async () => {});
     wipePersistedState = jest.fn(async () => {
@@ -486,7 +487,7 @@ describe('direct messages', () => {
   test('sends one message to the peer through the SDK and returns its id', async () => {
     const { service } = build();
     await service.start();
-    await expect(service.sendDirect('off1peer', 'hello', 'm0')).resolves.toBe(
+    await expect(service.sendDirect('off1peer', 'hello', { replyTo: 'm0' })).resolves.toBe(
       'sdk-direct-1',
     );
     expect((latest() as any).sendMessage).toHaveBeenCalledWith({
@@ -500,12 +501,32 @@ describe('direct messages', () => {
   test('sends what a reader waits on first, and background syncs last', async () => {
     const { service } = build();
     await service.start();
-    await service.sendDirect('off1peer', 'a', undefined, 'high');
-    await service.sendDirect('off1peer', 'b', undefined, 'low');
+    await service.sendDirect('off1peer', 'a', { priority: 'high' });
+    await service.sendDirect('off1peer', 'b', { priority: 'low' });
     const calls = (latest() as any).sendMessage.mock.calls.map(
       (c: any[]) => c[0].priority,
     );
     expect(calls).toEqual([2, 0]);
+  });
+
+  test('a hello runs out, and news the next one replaces goes once', async () => {
+    const { service } = build();
+    await service.start();
+    await service.sendDirect('off1peer', 'a', { expiresAt: 99 });
+    await service.sendDirect('off1peer', 'b', { live: true });
+    expect((latest() as any).sendMessage.mock.calls).toEqual([
+      [{ recipient: 'off1peer', content: 'a', priority: 1, expiresAtMs: 99 }],
+      [{ recipient: 'off1peer', content: 'b', priority: 1, ephemeral: true }],
+    ]);
+  });
+
+  test('takes back a message by the SDK id', async () => {
+    const { service } = build();
+    await service.start();
+    await expect(service.cancelMessage('sdk-direct-1')).resolves.toBe(true);
+    expect((latest() as any).cancelOutgoingMessage).toHaveBeenCalledWith(
+      'sdk-direct-1',
+    );
   });
 
   test('writes a received message to storage before emitting it', async () => {
