@@ -12,8 +12,16 @@ import Svg, { Circle } from 'react-native-svg';
 import type { WaitingKind } from '../domain/friendsBar';
 import { useColors, waitingColours } from './theme';
 
-/** The ring's width from edge to edge. It touches the picture, a hair under its edge (2026-12-28). */
-export const ringSize = (picture: number) => picture * 1.14;
+/**
+ * The ring's width from edge to edge, in whole points: the phone cuts a drawing's canvas down to
+ * them, and the ring's right and bottom with it.
+ */
+export const ringSize = (picture: number) => 2 * Math.round(picture * 0.57);
+
+/** Empty canvas round the ring, so its soft edge is never cut flat. */
+const BLEED = 4;
+/** How far the ring reaches in under the picture's edge, so the two touch. */
+const UNDER = 0.4;
 
 /** The coloured parts alone, inside an `Svg`: one for each kind, with a gap between them. */
 function RingParts({
@@ -70,7 +78,7 @@ export function WaitingRing({
   const colors = useColors();
   const size = ringSize(picture);
   const middle = size / 2;
-  const line = picture * 0.0725;
+  const line = middle - picture / 2 + UNDER;
   const r = middle - line / 2;
   const dot = size * 0.125;
   const dotAt = middle + middle * 0.7;
@@ -81,9 +89,11 @@ export function WaitingRing({
     >
       {children}
       <Svg
-        width={size}
-        height={size}
-        style={StyleSheet.absoluteFill}
+        testID="ring-canvas"
+        width={size + 2 * BLEED}
+        height={size + 2 * BLEED}
+        viewBox={`${-BLEED} ${-BLEED} ${size + 2 * BLEED} ${size + 2 * BLEED}`}
+        style={styles.canvas}
         pointerEvents="none"
       >
         {kinds.length === 0 ? (
@@ -117,4 +127,5 @@ export function WaitingRing({
 const styles = StyleSheet.create({
   // The dot stands a little outside the ring.
   box: { alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
+  canvas: { position: 'absolute', left: -BLEED, top: -BLEED },
 });

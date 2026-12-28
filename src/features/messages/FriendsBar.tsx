@@ -131,7 +131,7 @@ export function FriendsBar({
 const RING = ringSize(sizes.avatarInbox);
 
 const useStyles = makeStyles((colors, type) => ({
-  bar: { gap: spacing.sm },
+  bar: { gap: spacing.xs },
   head: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -140,7 +140,12 @@ const useStyles = makeStyles((colors, type) => ({
   },
   title: { ...type.footnote, color: colors.faded, flexShrink: 1 },
   seeAll: { ...type.subhead, color: colors.buckram },
-  row: { paddingHorizontal: spacing.md, gap: spacing.row },
+  // The row cuts off what stands outside it, so the rings keep clear of its top.
+  row: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    gap: spacing.row,
+  },
   person: { alignItems: 'center', width: RING + spacing.sm, gap: 4 },
   name: { ...type.caption, color: colors.ink, textAlign: 'center' },
   away: { color: colors.faded },

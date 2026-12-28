@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The message field under a conversation, as in Messages: a rounded field that grows to five lines
- * and a round send arrow, with the message being answered over it, and a Spoiler switch. A circle
- * chat also has its Chapter field (`chapter`). Shared by circle chats and direct messages (0.10.0).
+ * The message bar under a conversation: one rounded card. The message being answered is at its top,
+ * then the field, which grows to five lines, then a row with a friend's + or a circle's Chapter
+ * field (`chapter`), the Spoiler switch and the send arrow. Shared by circle chats and direct
+ * messages.
  */
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -34,7 +35,7 @@ export function Composer({
   placeholder?: string;
   /** Sends; the field clears at once, as in Messages. */
   onSend: (text: string, spoiler: boolean) => void;
-  /** A + left of the field, as in Messages: Lend a book, in a friend's chat (2026-12-02). */
+  /** A + at the start of the card's bottom row: Lend a book, in a friend's chat (2026-12-02). */
   plus?: { label: string; onPress: () => void };
 }) {
   const colors = useColors();
@@ -56,68 +57,29 @@ export function Composer({
 
   return (
     <View
-      style={[
-        styles.composer,
-        { paddingBottom: Math.max(insets.bottom, spacing.sm) },
-      ]}
+      testID="message-bar"
+      // The keyboard covers the inset, so the gap goes over it, never instead of it.
+      style={[styles.composer, { paddingBottom: insets.bottom + GAP }]}
     >
       {error && <Text style={styles.error}>{error}</Text>}
-      {replying && (
-        <View style={styles.replying}>
-          <View style={styles.replyBar} />
-          <View style={styles.replyBody}>
-            <Text style={styles.replyName}>Replying to {replying.name}</Text>
-            <Text style={styles.replyText} numberOfLines={1}>
-              {replying.text}
-            </Text>
+      <View style={styles.card}>
+        {replying && (
+          <View style={styles.replying}>
+            <View style={styles.replyBar} />
+            <View style={styles.replyBody}>
+              <Text style={styles.replyName}>Replying to {replying.name}</Text>
+              <Text style={styles.replyText} numberOfLines={1}>
+                {replying.text}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={onCancelReply}
+            >
+              <Text style={styles.cancel}>Cancel</Text>
+            </Pressable>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            hitSlop={10}
-            onPress={onCancelReply}
-          >
-            <Text style={styles.cancel}>Cancel</Text>
-          </Pressable>
-        </View>
-      )}
-      <View style={styles.chapterRow}>
-        {chapter ? (
-          <TextInput
-            accessibilityLabel="Chapter"
-            onChangeText={chapter.onChange}
-            placeholder="Chapter (optional)"
-            placeholderTextColor={colors.faint}
-            style={styles.chapter}
-            value={chapter.value}
-          />
-        ) : (
-          <View style={styles.flex} />
-        )}
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel="Spoiler"
-          accessibilityHint="Hides the message until a reader taps it"
-          accessibilityState={{ checked: spoiler }}
-          hitSlop={8}
-          onPress={() => setSpoiler(on => !on)}
-          style={[styles.spoiler, spoiler && styles.spoilerOn]}
-        >
-          <Text style={[styles.spoilerText, spoiler && styles.spoilerTextOn]}>
-            Spoiler
-          </Text>
-        </Pressable>
-      </View>
-      <View style={styles.sendRow}>
-        {plus && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={plus.label}
-            hitSlop={6}
-            onPress={plus.onPress}
-            style={styles.plus}
-          >
-            <PlusIcon color={colors.buckram} size={20} strokeWidth={2} />
-          </Pressable>
         )}
         <TextInput
           accessibilityLabel="Message"
@@ -128,32 +90,79 @@ export function Composer({
           style={styles.input}
           value={text}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Send"
-          accessibilityState={{ disabled: !canSend }}
-          disabled={!canSend}
-          hitSlop={6}
-          onPress={submit}
-          style={[styles.send, !canSend && styles.sendDisabled]}
-        >
-          <ArrowUpIcon color={colors.onAccent} size={18} strokeWidth={2.2} />
-        </Pressable>
+        <View style={styles.tools}>
+          {plus && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={plus.label}
+              hitSlop={6}
+              onPress={plus.onPress}
+              style={styles.plus}
+            >
+              <PlusIcon color={colors.buckram} size={20} strokeWidth={2} />
+            </Pressable>
+          )}
+          {chapter ? (
+            <TextInput
+              accessibilityLabel="Chapter"
+              onChangeText={chapter.onChange}
+              placeholder="Chapter (optional)"
+              placeholderTextColor={colors.faint}
+              style={styles.chapter}
+              value={chapter.value}
+            />
+          ) : (
+            <View style={styles.flex} />
+          )}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Spoiler"
+            accessibilityHint="Hides the message until a reader taps it"
+            accessibilityState={{ checked: spoiler }}
+            hitSlop={8}
+            onPress={() => setSpoiler(on => !on)}
+            style={[styles.spoiler, spoiler && styles.spoilerOn]}
+          >
+            <Text style={[styles.spoilerText, spoiler && styles.spoilerTextOn]}>
+              Spoiler
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            accessibilityState={{ disabled: !canSend }}
+            disabled={!canSend}
+            hitSlop={6}
+            onPress={submit}
+            style={[styles.send, !canSend && styles.sendDisabled]}
+          >
+            <ArrowUpIcon color={colors.onAccent} size={18} strokeWidth={2.2} />
+          </Pressable>
+        </View>
       </View>
     </View>
   );
 }
 
 const SEND = 32;
+/** Over and under the card, the keyboard's top edge included. */
+const GAP = spacing.sm;
+/** Inside the card's edge, so the send arrow sits evenly in its corner. */
+const EDGE = radius.chip - SEND / 2;
 
 const useStyles = makeStyles((colors, type, fonts) => ({
   composer: {
     gap: 6,
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
+    paddingTop: GAP,
     backgroundColor: colors.leaf,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.rule,
+  },
+  card: {
+    padding: EDGE,
+    backgroundColor: colors.paper,
+    borderRadius: radius.chip,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.rule,
   },
   flex: { flex: 1 },
   plus: {
@@ -162,7 +171,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     borderRadius: SEND / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.paper,
+    backgroundColor: colors.leaf,
   },
   error: {
     ...type.footnote,
@@ -173,7 +182,8 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   replyBar: {
     width: 3,
@@ -188,7 +198,7 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     fontFamily: fonts.semiBold,
     color: colors.buckram,
   },
-  chapterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  tools: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   spoiler: {
     paddingHorizontal: spacing.row,
     paddingVertical: 4,
@@ -208,29 +218,22 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     flex: 1,
     minHeight: sizes.buttonCompact,
     color: colors.ink,
-    paddingHorizontal: spacing.row,
+    paddingHorizontal: spacing.sm,
     paddingVertical: 0,
   },
-  sendRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   input: {
     ...type.body,
-    flex: 1,
     minHeight: sizes.buttonCompact,
     maxHeight: 120,
     color: colors.ink,
-    backgroundColor: colors.paper,
-    borderRadius: radius.bubble,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.rule,
-    paddingHorizontal: 14,
-    paddingTop: 7,
-    paddingBottom: 7,
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   send: {
     width: SEND,
     height: SEND,
     borderRadius: SEND / 2,
-    marginBottom: 2,
     backgroundColor: colors.buckram,
     alignItems: 'center',
     justifyContent: 'center',
