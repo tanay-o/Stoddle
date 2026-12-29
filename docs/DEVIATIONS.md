@@ -1174,3 +1174,11 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **The colours stay in Messages and on the Notifications page**, whose small rows, tick and cross, and swipes stay too.
 - Add friend and Join a circle still list what waits for you, but their buttons on the dial no longer count it.
 - The label for the mist still stands above the small buttons.
+
+## Bloom for photographing a whole book (user's decisions 2026-12-29)
+
+- **20 Bloom once a book,** when its front, spine and back are all photographed, outside the day's limit of 40. Taking one again pays nothing. Only books you own: a borrowed book or a Stoddle pick never pays, and a front the app guessed doesn't count.
+- **Books photographed before are paid too,** quietly, at the next launch. So is a book marked as owned after its photos.
+- It is a row in the ledger, `photos:<book>`. Merging two copies settles it at 0, and a restore brings the row along, so neither pays twice.
+- **The demo never pays,** and one already on a phone is left out by its record.
+- Ways to earn shows the four that pay most, so this one takes the place of reaching 25%, 50% and 75%, which is under View more.

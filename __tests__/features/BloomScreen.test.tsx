@@ -157,6 +157,10 @@ test('the four ways that pay most, with View more for the rest', async () => {
   expect(ways).toHaveLength(4);
   expect(within(ways[0]!).getByText('Finishing a book')).toBeTruthy();
   expect(within(ways[0]!).getByText('+30')).toBeTruthy();
+  expect(
+    within(ways[1]!).getByText("Photographing a book's front, spine and back"),
+  ).toBeTruthy();
+  expect(within(ways[1]!).getByText('+20')).toBeTruthy();
   await act(async () =>
     fireEvent.press(
       screen.getByRole('button', { name: 'Show more ways to earn' }),
@@ -190,6 +194,12 @@ test('recent history has the newest row first, worded by kind', async () => {
   expect(within(lines[0]!).getByText(/Emma/)).toBeTruthy();
   expect(within(lines[1]!).getByText(/Middlemarch/)).toBeTruthy();
   expect(screen.getByText('3 hr ago')).toBeTruthy();
+});
+
+test('history names the book you photographed', async () => {
+  setRows([row({ key: 'photos:b2', kind: 'photos', amount: 20, ref: 'b2' })]);
+  await render_();
+  expect(screen.getByText('+20 Photographed Emma')).toBeTruthy();
 });
 
 test('the history page has every row, day by day', async () => {

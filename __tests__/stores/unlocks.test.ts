@@ -164,6 +164,7 @@ describe('unlock', () => {
       circlesCreated: [],
       circlesJoined: [],
       gems: [],
+      photographed: [],
     });
   };
 

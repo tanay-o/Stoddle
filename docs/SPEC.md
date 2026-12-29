@@ -601,6 +601,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] A file that didn't arrive goes again when the two phones next meet, also after either app was closed. The lender sees what has arrived.
 - [ ] A friend on 1.1 still gets the cover.
 - [ ] Not Owned hides the copy and deletes nothing.
+- [ ] Once an owned book's front, spine and back are all photographed, it pays 20 Bloom, once a book and outside the day's limit. Books photographed before are paid at the next launch. A guessed front doesn't count, and the demo never pays.
 
 ### F28. The friends bar (1.2)
 

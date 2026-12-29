@@ -25,6 +25,10 @@ export const READING: Way[] = [
     amount: RULES.reading.streak,
   },
   { title: 'Checking in at a meetup', amount: RULES.reading.meetup },
+  {
+    title: "Photographing a book's front, spine and back",
+    amount: RULES.photos.amount,
+  },
 ];
 
 /** Everyday actions: with `kind` and `perDay`, the Bloom screen counts what is left today. */
@@ -129,6 +133,8 @@ export function wording(row: BloomRow, words: Words): string {
         return `Checked in at a meetup, reading ${book}`;
       return `Reached ${milestone.slice(1)}% of ${book}`;
     }
+    case 'photos':
+      return `Photographed ${book}`;
     case 'open':
       return 'Opened the app';
     case 'log':
@@ -174,7 +180,7 @@ export function useBloomWords(): Words {
 /** The ways to earn the Bloom page shows before View more: the ones that pay the most. */
 export const TOP_WAYS: Way[] = [
   READING[2]!,
+  READING[5]!,
   READING[3]!,
   READING[4]!,
-  READING[1]!,
 ];

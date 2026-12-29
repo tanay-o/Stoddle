@@ -50,6 +50,17 @@ describe('bloom rules', () => {
     expect(rewardFor(reading('q50'), [], now, TZ)?.key).toBe('read:b1:1:q50');
   });
 
+  it('photographing a whole book pays 20 once, also past the daily limit', () => {
+    const photos = { kind: 'photos', bookId: 'b1' } as const;
+    const full = [row('about', 40, 'about')];
+    expect(capRemaining(full, full[0]!.day)).toBe(0);
+    const paid = rewardFor(photos, full, now, TZ);
+    expect(paid).toMatchObject({ key: 'photos:b1', amount: 20, ref: 'b1' });
+    // It leaves the day's limit alone, and never pays again.
+    expect(capRemaining([paid!], paid!.day)).toBe(40);
+    expect(rewardFor(photos, [paid!], now, TZ)).toBeNull();
+  });
+
   it('chat pays 1, ten a day', () => {
     const ledger = chatRows(10);
     expect(
@@ -229,6 +240,7 @@ describe('bloom rules', () => {
         circlesCreated: ['c1', 'c2'],
         circlesJoined: ['c3'],
         gems: ['log', 'me'],
+        photographed: ['b1', 'b2'],
       }),
     ).toEqual([
       { kind: 'picture' },
@@ -238,6 +250,8 @@ describe('bloom rules', () => {
       { kind: 'circleJoin', circleId: 'c3' },
       { kind: 'gem', gemId: 'log' },
       { kind: 'gem', gemId: 'me' },
+      { kind: 'photos', bookId: 'b1' },
+      { kind: 'photos', bookId: 'b2' },
     ]);
     expect(
       onceBackPay({
@@ -247,6 +261,7 @@ describe('bloom rules', () => {
         circlesCreated: [],
         circlesJoined: [],
         gems: [],
+        photographed: [],
       }),
     ).toEqual([]);
   });

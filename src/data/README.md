@@ -20,6 +20,7 @@ as its first argument; stores pass `services().db`.
 - `bookCopies.ts` (1.2): your copy of an owned book (`book_copies`). `setOwned` and `putCover` call
   `noteCopyFront`, so the copy's cover is written down before another goes on. Read one at a time: rows
   hold pictures.
+- `demoMark.ts`: the demo's record, so Bloom can leave the demo's books out.
 - `lists.ts`: your own lists (`lists`, `list_books`).
 - `messages.ts`: circle chat rows and SDK delivery statuses (`outbound_ids`).
 - `direct.ts`: direct messages (rows of `messages` with `peer` set and an empty `room_id`),

@@ -4,6 +4,9 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Added
+- **20 Bloom for photographing a book** (user's request): photograph the front, spine and back of a book you own, and the last photo pays, once a book. Books you photographed before are paid too.
+
 ## [1.2.0]: 2026-12-28 (build 39, beta 1)
 
 ### Added

@@ -28,6 +28,7 @@ const NOTHING = {
   circlesCreated: [],
   circlesJoined: [],
   gems: [],
+  photographed: [],
 };
 const bloom = () => useBloom.getState();
 
@@ -210,6 +211,16 @@ test('one-time actions already done are paid on every launch until paid, within 
   expect(bloom().balance).toBe(200);
   await bloom().start(NOW + 2 * DAY, 'UTC', done);
   expect(bloom().balance).toBe(200);
+  expect(bloom().note).toBeNull();
+});
+
+test('books photographed before are paid for once, quietly, past the limit', async () => {
+  const done = { ...NOTHING, photographed: ['b1', 'b2', 'b3'] };
+  await bloom().start(NOW, 'UTC', done);
+  expect(bloom().balance).toBe(150 + 60);
+  expect(bloom().takeNote()).toEqual({ amount: 150, reason: 'welcome' });
+  await bloom().start(NOW + DAY, 'UTC', done);
+  expect(bloom().balance).toBe(150 + 60);
   expect(bloom().note).toBeNull();
 });
 
