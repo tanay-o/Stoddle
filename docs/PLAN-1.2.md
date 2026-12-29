@@ -2,7 +2,7 @@
 
 ## Context
 
-1.1.0 (build 38) is with testers. `main` is 1.2.0 (build 39) since 2026-12-28, not uploaded yet. 1.2 starts with how the app moves: a way back on every page, swipes for going back and for changing tabs, more depth on Shelf, and a sound to read to. Since 2026-12-23 it also has reading goals, books that hold pages you make, and scanned text you can edit freely. It carries the three items moved out of 1.1. The user adds to this release as it goes: new items land in the **Inbox** at the end, and become steps once agreed.
+1.1.0 (build 38) is with testers. `main` is 1.2.0 (build 39) since 2026-12-28, uploaded the same day to App Store Connect and Google Play's Closed testing. 1.2 starts with how the app moves: a way back on every page, swipes for going back and for changing tabs, more depth on Shelf, and a sound to read to. Since 2026-12-23 it also has reading goals, books that hold pages you make, and scanned text you can edit freely. It carries the three items moved out of 1.1. The user adds to this release as it goes: new items land in the **Inbox** at the end, and become steps once agreed.
 
 **Decided by the user (2026-12-22)**
 - On any page you opened (a book, a chat, Settings), a swipe in from the left edge goes back.
@@ -357,8 +357,8 @@ Covers and the book view
 - [x] **A book with no photo of its spine or back asks for it.** Not on the 3D book itself (user), but somewhere it is seen. **Built** on `feat/add-a-book`, phone check pending.
   - Proposed, not agreed: a line under the 3D book in Your copy, naming what is missing and the Bloom for all three (next note). A tap opens the camera for that side, and the line goes once all three are done.
   - Open: can it be put away for good, by a reader who doesn't want to?
-- [ ] **Bloom for photographing a whole book:** earned once its front, spine and back are all done, not for each one.
-  - Open: how much? Once a book, so taking the photos again earns nothing more? Do books already photographed get it?
+- [x] **Bloom for photographing a whole book:** earned once its front, spine and back are all done, not for each one.
+  - Answered on 2026-12-29: 20 Bloom, once a book, outside the day's limit, and books already photographed get it. **Built** on `feat/bloom-for-photos` for the version after 1.2.0, phone check pending.
 
 Stoddle picks
 - [x] **No "Open the book"** on them (`BookScreen.tsx`). **Fixed** on `fix/phone-notes-1.2`, phone check pending.
