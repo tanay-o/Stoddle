@@ -56,6 +56,7 @@ const ANSWERS: Notice['kind'][] = [
   'friend_request',
   'circle_invite',
   'join_request',
+  'book_suggestion',
 ];
 
 export function NoticeRow({
@@ -74,7 +75,7 @@ export function NoticeRow({
   const address =
     ref.type === 'person'
       ? ref.address
-      : ref.type === 'join'
+      : ref.type === 'join' || ref.type === 'suggestion'
       ? ref.from
       : ref.type === 'conversation' && ref.kind === 'direct'
       ? ref.id
@@ -96,6 +97,8 @@ export function NoticeRow({
   }
 
   const answers = ANSWERS.includes(notice.kind);
+  // A suggested book is added; people are accepted.
+  const yesWord = notice.kind === 'book_suggestion' ? 'Add' : 'Accept';
   const row = (
     <View style={styles.row} testID={`notice-${notice.kind}`}>
       <Pressable
@@ -134,12 +137,14 @@ export function NoticeRow({
       {answers ? (
         <View style={styles.actions}>
           <Answer
+            word="Decline"
             yes={false}
             title={notice.title}
             disabled={busy !== null}
             onPress={() => answer('decline')}
           />
           <Answer
+            word={yesWord}
             yes
             title={notice.title}
             disabled={busy !== null}
@@ -152,7 +157,7 @@ export function NoticeRow({
   if (!answers) return row;
   return (
     <AnswerSwipe
-      yes="Accept"
+      yes={yesWord}
       no="Decline"
       disabled={busy !== null}
       onAnswer={yes => answer(yes ? 'accept' : 'decline')}
@@ -164,11 +169,13 @@ export function NoticeRow({
 
 /** A round tick or cross. Its name says the answer, and whose. */
 function Answer({
+  word,
   yes,
   title,
   disabled,
   onPress,
 }: {
+  word: string;
   yes: boolean;
   title: string;
   disabled: boolean;
@@ -180,7 +187,7 @@ function Answer({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${yes ? 'Accept' : 'Decline'}, ${title}`}
+      accessibilityLabel={`${word}, ${title}`}
       accessibilityState={{ disabled }}
       disabled={disabled}
       hitSlop={spacing.xs}

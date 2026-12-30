@@ -68,7 +68,9 @@ import {
   DEMO_TESSA,
   DEMO_WAITING,
   DEMO_WORDS,
+  DEMO_WREN,
   demoCircles,
+  demoSuggestion,
   demoFriends,
   DEMO_LEFT_PAGE,
   demoLoanFiles,
@@ -84,6 +86,12 @@ import {
   demoSessions,
 } from '../domain/demo';
 import type { DemoBookIds, DemoSession } from '../domain/demo';
+import { SUGGESTED_COLLECTION, clearedBook } from '../domain/bookSuggestions';
+import {
+  PROFILE_COLLECTION,
+  memberDocName,
+  toJsonValue,
+} from '../domain/docs';
 import { isDemoCrash } from '../domain/feedback';
 import { GOAL_KINDS } from '../domain/goals';
 import type { Goals } from '../domain/goals';
@@ -133,6 +141,7 @@ import { usePeople } from './people';
 import { useProfiles } from './profiles';
 import { useQuotes } from './quotes';
 import { services } from './services';
+import { readSuggestions } from './suggestedBooks';
 import { deviceTimeZone } from './stats';
 import { useUnlocks } from './unlocks';
 import { useWords } from './words';
@@ -673,6 +682,7 @@ async function makeCircles(
   await useEvents.getState().createEvent(circle!, demoTheirMeetup(now));
   await useCircle.getState().load(circle!);
   await useCircle.getState().addBook(demoNextBook(now, zone));
+  await suggestAsWren(circle!, now, zone);
   await shareWithCircle(circle!, [
     {
       key: 'quote.demo',
@@ -685,6 +695,41 @@ async function makeCircles(
       },
     },
   ]);
+}
+
+/** Wren's own document in the demo's circle: their name, and the book they suggest (F18). */
+async function suggestAsWren(
+  circle: string,
+  now: number,
+  zone: string,
+): Promise<void> {
+  const { mesh } = services();
+  const doc = memberDocName(DEMO_WREN);
+  await mesh.mapSet(circle, doc, PROFILE_COLLECTION, 'name', {
+    kind: 'text',
+    value: 'Wren',
+  });
+  await mesh.mapSet(
+    circle,
+    doc,
+    SUGGESTED_COLLECTION,
+    ulid(now, Math.random),
+    toJsonValue({ book: clearedBook(demoSuggestion(now, zone)), at: now }),
+  );
+  mesh.flush(circle, doc);
+  await useCircle.getState().load(circle);
+  await useEvents.getState().refresh(circle);
+}
+
+/** A real person joined the demo's circle, so it stays: what Wren suggested there goes. */
+async function dropWrensSuggestion(circle: string): Promise<void> {
+  const { suggestions } = await readSuggestions(circle);
+  const { mesh } = services();
+  const doc = memberDocName(DEMO_WREN);
+  for (const { id, by } of suggestions)
+    if (by === DEMO_WREN)
+      await mesh.mapDelete(circle, doc, SUGGESTED_COLLECTION, id);
+  mesh.flush(circle, doc);
 }
 
 /** The made-up people, what they wrote, and their friendships. */
@@ -1026,8 +1071,12 @@ export async function removeDemo(): Promise<void> {
     const { links } = useLibrary.getState();
     const kept = new Set<string>();
     for (const circle of made.circles) {
-      if (await othersIn(circle)) kept.add(circle);
-      else await removeCircleForGood(circle);
+      if (await othersIn(circle)) {
+        kept.add(circle);
+        await dropWrensSuggestion(circle).catch(error =>
+          console.warn('[demo]', error),
+        );
+      } else await removeCircleForGood(circle);
       step();
     }
     const circleBooks = new Set(

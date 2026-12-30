@@ -224,6 +224,10 @@ test('its circle reads the book from the shelf, with one after it, a meetup and 
   ).toEqual(['off1me', 'demo1wren']);
   await useCircle.getState().load(circle.id);
   expect(useCircle.getState().shared.some(c => c.kind === 'quote')).toBe(true);
+  // Wren suggests a book, which waits for the reader, its admin.
+  expect(useCircle.getState().suggestions).toMatchObject([
+    { by: 'demo1wren', name: 'Wren', state: 'waiting' },
+  ]);
 });
 
 test('the same book is there twice, to merge', async () => {

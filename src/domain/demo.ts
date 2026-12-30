@@ -489,6 +489,19 @@ export function demoMeetup(now: number) {
   };
 }
 
+/** A book Wren suggests, which waits for the reader's answer (F18). */
+export function demoSuggestion(now: number, timeZone: string) {
+  const today = localDate(now, timeZone);
+  return {
+    title: 'The Old Man and the Sea',
+    author: 'Ernest Hemingway',
+    isbn: '9780684801223',
+    totalPages: 127,
+    startDate: addDays(today, 46),
+    targetFinish: addDays(today, 60),
+  };
+}
+
 /** A meetup somebody else plans, so it waits as news (2026-12-28). */
 export function demoTheirMeetup(now: number) {
   const startsAt = Math.ceil((now + 9 * DAY_MS) / HOUR_MS) * HOUR_MS;
@@ -1102,6 +1115,11 @@ export const DEMO_GUIDE: readonly {
         title: 'Sunday Classics',
         subtitle:
           'Reads Pride and Prejudice, with a book after it, a meetup, a shared quote, and a message from past your page.',
+      },
+      {
+        title: 'A suggested book',
+        subtitle:
+          'Wren suggests The Old Man and the Sea to Sunday Classics. Add it, change it first or decline it, on the circle’s page or in Notifications.',
       },
       {
         title: 'Thursday Chats',

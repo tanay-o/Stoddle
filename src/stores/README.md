@@ -43,6 +43,7 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
 - `doubles.ts` (1.1): books on the shelf twice, merged or kept, with the timer, the waiting log and
   circles following the copy that stays.
 - Circles: `circles.ts` (the list, requests), `circle.ts` (the open circle), `circleLog.ts`,
+  `suggestions.ts` (F18: suggesting a book, adding and declining it) and `suggestedBooks.ts` (reads them with the circle's books),
   `sharedItems.ts` (what members share, spread over documents small enough for a new member),
   `chat.ts` (the open circle chat), `events.ts`, `stats.ts`, `admin.ts`.
 - Messages and people: `direct.ts` (the inbox, the open direct conversation, block, delete),

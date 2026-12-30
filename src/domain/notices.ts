@@ -11,6 +11,7 @@ import { dueForReview, friendState } from './friends';
 import type { Friend } from './friends';
 import type { Gem } from './gems';
 import type { Loan } from './loans';
+import type { BookSuggestion } from './bookSuggestions';
 import type { CircleEvent } from './types';
 
 export type NoticeKind =
@@ -28,7 +29,8 @@ export type NoticeKind =
   | 'loan_offer'
   | 'loan_giveback'
   | 'loan_accepted'
-  | 'loan_returned';
+  | 'loan_returned'
+  | 'book_suggestion';
 
 /** What a notice points at, so a tap or its buttons can act. */
 export type NoticeRef =
@@ -43,7 +45,8 @@ export type NoticeRef =
     }
   | { type: 'meetup'; circleId: string; eventId: string; known: string }
   | { type: 'conversation'; kind: 'circle' | 'direct'; id: string }
-  | { type: 'bloom' };
+  | { type: 'bloom' }
+  | { type: 'suggestion'; from: string; circleId: string; id: string };
 
 export interface Notice {
   id: string;
@@ -65,7 +68,13 @@ export interface NoticeFacts {
   friends: Friend[];
   invites: { from: string; name: string; circleName: string }[];
   joins: { from: string; name: string; circleId: string; circleName: string }[];
-  circles: { circleId: string; circleName: string; events: CircleEvent[] }[];
+  circles: {
+    circleId: string;
+    circleName: string;
+    events: CircleEvent[];
+    myRole?: 'admin' | 'member' | null;
+    suggestions?: BookSuggestion[];
+  }[];
   conversations: {
     kind: 'circle' | 'direct';
     id: string;
@@ -176,6 +185,28 @@ function circleNotices(facts: NoticeFacts): Notice[] {
       }),
     ),
   ];
+}
+
+/** Books members suggest wait for the circle's admins, in the circle (F18). */
+function suggestionNotices(facts: NoticeFacts): Notice[] {
+  return facts.circles
+    .filter(circle => circle.myRole === 'admin')
+    .flatMap(({ circleId, suggestions = [] }) =>
+      suggestions
+        .filter(s => s.state === 'waiting' && s.by !== facts.me)
+        .map(
+          (s): Notice => ({
+            id: `suggestion:${circleId}:${s.id}`,
+            kind: 'book_suggestion',
+            title: s.book.title,
+            line: `Suggested by ${s.name || facts.nameOf(s.by)}`,
+            at: s.at,
+            actionable: true,
+            people: false,
+            ref: { type: 'suggestion', from: s.by, circleId, id: s.id },
+          }),
+        ),
+    );
 }
 
 function meetupNotices(facts: NoticeFacts): Notice[] {
@@ -339,6 +370,7 @@ export function buildNotices(facts: NoticeFacts): Notice[] {
   return [
     ...friendNotices(facts),
     ...circleNotices(facts),
+    ...suggestionNotices(facts),
     ...meetupNotices(facts),
     ...unreadNotices(facts),
     ...bloomNotices(facts),
@@ -383,6 +415,7 @@ export function noticeTab({
       return kind === 'friend_review' ? 'Me' : 'Messages';
     case 'invite':
     case 'join':
+    case 'suggestion':
       return 'Circles';
     case 'meetup':
       return 'Events';

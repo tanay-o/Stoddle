@@ -16,7 +16,6 @@ import {
 import { circlePhotoBytes } from '../data/circlePhotos';
 import { listShared } from '../data/circleShared';
 import { removedCircles } from '../data/circles';
-import { circleBooksFromDoc } from '../domain/circleBooks';
 import {
   circleBookKey,
   COVER_HOLDS_COLLECTION,
@@ -31,10 +30,11 @@ import {
 } from '../domain/circleCoverPick';
 import type { PublishedCover } from '../domain/circleCoverPick';
 import type { ReceivedContribution } from '../domain/contributions';
-import { CIRCLE_DOC, memberDocName } from '../domain/docs';
+import { memberDocName } from '../domain/docs';
 import type { BookMeta } from '../domain/types';
 import { useLibrary } from './library';
 import { services } from './services';
+import { coveredBooks } from './suggestedBooks';
 
 /**
  * What a circle book's cover is found by, newest rule first (2026-12-05): the newest cover id a
@@ -290,11 +290,8 @@ export function syncMeshCovers(circle: string): Promise<void> {
   const run = (async () => {
     do {
       dirty.delete(circle);
-      const { mesh } = services();
       const db = await services().db;
-      const books = circleBooksFromDoc(
-        await mesh.docJson(circle, CIRCLE_DOC).catch(() => null),
-      );
+      const books = await coveredBooks(circle);
       if (books.length === 0) break;
       const shared = await listShared(db, circle);
       let { holds, admins } = await readCoverHolds(circle);

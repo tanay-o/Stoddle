@@ -40,6 +40,7 @@ import { attachNotify } from './stores/notify';
 import { useNotificationPrefs } from './stores/notificationPrefs';
 import { configureDebug } from './stores/debug';
 import { attachEvents } from './stores/events';
+import { attachSuggestions } from './stores/suggestions';
 import { attachGems, useGems } from './stores/gems';
 import { attachPastedList } from './stores/pastedList';
 import {
@@ -121,6 +122,7 @@ attachNearby();
 attachPeople();
 attachLists();
 attachEvents();
+attachSuggestions();
 attachLibrary();
 attachMissingCovers();
 attachCircleCovers();

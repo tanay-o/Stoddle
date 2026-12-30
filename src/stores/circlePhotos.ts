@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Photos of an admin's copy of a circle's book (2026-12-30): shared when they add it and say yes,
- * and fetched from their phone when a member taps Get the photos. They go only to that circle's
+ * Photos of a member's copy of a circle's book (2026-12-30): shared when an admin adds it and says
+ * yes, or when a member suggests a book they own (F18), and fetched from their phone when a member taps Get the photos. They go only to that circle's
  * members, phone to phone, and never touch a member's own copy of the book.
  */
 import { create } from 'zustand';
@@ -18,7 +18,6 @@ import type { KeptPhoto } from '../data/circlePhotos';
 import { removedCircles } from '../data/circles';
 import { COPY_SIDES, photographed } from '../domain/bookCopy';
 import type { BookCopy, CopySide } from '../domain/bookCopy';
-import { circleBooksFromDoc } from '../domain/circleBooks';
 import {
   MAX_ATTACHMENT_BYTES,
   base64Size,
@@ -33,8 +32,9 @@ import {
   sharedCopiesFromDoc,
 } from '../domain/circlePhotos';
 import type { SharedCopy, SharedPhoto } from '../domain/circlePhotos';
-import { CIRCLE_DOC, memberDocName } from '../domain/docs';
+import { memberDocName } from '../domain/docs';
 import { services } from './services';
+import { readSuggestions } from './suggestedBooks';
 
 const db = () => services().db;
 
@@ -48,7 +48,7 @@ interface CirclePhotosState {
   load(circle: string): Promise<void>;
   /** Get the photos was tapped: they come now, or when that phone is near. */
   get(circle: string, book: string): Promise<void>;
-  /** The admin said yes: shares the photos of their own copy of a library book. */
+  /** Shares the photos of this reader's own copy of a library book. */
   share(circle: string, book: string, libraryBookId: string): Promise<void>;
   /** The sharer takes them back. Members who have them keep them. */
   unshare(circle: string, book: string): Promise<void>;
@@ -71,21 +71,26 @@ export function shareableSides(
   return sides.some(({ side }) => side !== 'front') ? sides : [];
 }
 
-/** Every copy shared in a circle, by book, as each phone picks it. */
+/**
+ * Every copy shared in a circle, by book, as each phone picks it: an admin's, or for a book a member
+ * suggested, theirs (F18).
+ */
 async function readShared(circle: string): Promise<Record<string, SharedCopy>> {
   const { mesh } = services();
-  const [books, roles] = await Promise.all([
-    mesh
-      .docJson(circle, CIRCLE_DOC)
-      .then(circleBooksFromDoc)
-      .catch(() => []),
+  const [{ books, suggestions }, roles] = await Promise.all([
+    readSuggestions(circle),
     mesh.roles(circle).catch(() => ({} as Record<string, string>)),
   ]);
   const admins = Object.entries(roles)
     .filter(([, role]) => role === 'admin')
     .map(([address]) => address);
+  const wanted = [
+    ...books.map(b => ({ ...b, by: b.suggestedBy })),
+    ...suggestions,
+  ];
+  const givers = new Set([...admins, ...wanted.flatMap(b => b.by ?? [])]);
   const docs = await Promise.all(
-    admins.map(async by =>
+    [...givers].map(async by =>
       sharedCopiesFromDoc(
         await mesh.docJson(circle, memberDocName(by)).catch(() => null),
         by,
@@ -93,10 +98,10 @@ async function readShared(circle: string): Promise<Record<string, SharedCopy>> {
     ),
   );
   const copies: Record<string, SharedCopy> = {};
-  for (const { id, book } of books) {
+  for (const { id, book, by } of wanted) {
     const copy = pickSharedCopy(
       docs.flatMap(doc => doc[id] ?? []),
-      new Set(admins),
+      new Set(by ? [...admins, by] : admins),
       circleBookKey(book),
     );
     if (copy) copies[id] = copy;
@@ -146,9 +151,8 @@ export const useCirclePhotos = create<CirclePhotosState>()((set, get) => ({
   async share(circle, book, libraryBookId) {
     const { mesh } = services();
     const me = mesh.address();
-    const meta = circleBooksFromDoc(
-      await mesh.docJson(circle, CIRCLE_DOC),
-    ).find(one => one.id === book);
+    const { books, suggestions } = await readSuggestions(circle);
+    const meta = [...books, ...suggestions].find(one => one.id === book);
     const database = await db();
     const sides = shareableSides(await getCopy(database, libraryBookId));
     if (!me || !meta || sides.length === 0) return;

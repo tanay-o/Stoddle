@@ -30,6 +30,8 @@ export interface CircleBook {
   binding: BindingName;
   /** When an admin added it; 0 for the main book. */
   addedAt: number;
+  /** The member who suggested it (F18): their photos of their own copy go with it. */
+  suggestedBy?: string;
 }
 
 /** What the `books` collection stores per book. */
@@ -37,6 +39,7 @@ export interface StoredCircleBook {
   book: BookMeta;
   binding?: BindingName;
   addedAt: number;
+  suggestedBy?: string;
 }
 
 export interface BookCollections {
@@ -109,6 +112,9 @@ export function circleBooksFromDoc(doc: unknown): CircleBook[] {
           ? stored.binding
           : resolveBinding(undefined, stored.book.title),
         addedAt: typeof stored.addedAt === 'number' ? stored.addedAt : 0,
+        ...(typeof stored.suggestedBy === 'string'
+          ? { suggestedBy: stored.suggestedBy }
+          : {}),
       });
     }
   }

@@ -38,6 +38,7 @@ import type {
 } from '../domain/circleBooks';
 import { DEFAULT_WORDS_PER_PAGE } from '../domain/library';
 import type { BindingName } from '../domain/bindings';
+import type { BookSuggestion } from '../domain/bookSuggestions';
 import { resolveBinding } from '../domain/bindings';
 import {
   BACKGROUND_KEY,
@@ -86,6 +87,7 @@ import { docToCard } from '../domain/shareCard';
 import type { ShareCard } from '../domain/shareCard';
 import { localDate } from '../domain/week';
 import { attachCirclePhotos } from './circlePhotos';
+import { coveredBooks, readSuggestions } from './suggestedBooks';
 import { sharedInCircle, tidyOnOpen, writeShared } from './sharedItems';
 import { services } from './services';
 import { deviceTimeZone } from './stats';
@@ -117,6 +119,8 @@ interface CircleState {
   name: string | null;
   /** Every book the circle is reading: the main book first, then the others oldest first. */
   books: CircleBook[];
+  /** Books waiting for an admin (F18), and your own declined ones, oldest first. */
+  suggestions: BookSuggestion[];
   /** The book the circle page shows; its leaderboard and schedule follow it. */
   bookId: string | null;
   /** The chosen book's details, or null until the circle has loaded. */
@@ -190,6 +194,7 @@ const EMPTY = {
   circleId: null,
   name: null,
   books: [] as CircleBook[],
+  suggestions: [] as BookSuggestion[],
   bookId: null,
   book: null,
   binding: null,
@@ -292,6 +297,9 @@ export const useCircle = create<CircleState>()((set, get) => ({
         );
         const reading = await readingOfMembers(target, books, addresses);
         const me = mesh.address();
+        const suggestions = (await readSuggestions(target)).suggestions.filter(
+          s => s.state === 'waiting' || s.by === me,
+        );
         const myRole = me && roles[me] ? roles[me] : null;
         const admins = members.filter(m => m.role === 'admin').length;
         // Shared items from every member doc, members who left included (2026-12-05): a giver
@@ -305,7 +313,7 @@ export const useCircle = create<CircleState>()((set, get) => ({
             books.find(b => b.id === get().bookId) ?? books[0] ?? null;
           const { covers, coversWanted } = await loadCovers(
             target,
-            books,
+            [...books, ...suggestions],
             shared,
           );
           const meta = collection(roomDoc, META_COLLECTION);
@@ -322,6 +330,7 @@ export const useCircle = create<CircleState>()((set, get) => ({
             backgroundPlace,
             name: info?.name ?? null,
             books,
+            suggestions,
             bookId: chosen?.id ?? null,
             book: chosen?.book ?? null,
             // A circle with no book wears its admin's binding, or its name's own.
@@ -365,31 +374,9 @@ export const useCircle = create<CircleState>()((set, get) => ({
     await meshReady();
     const circle = get().circleId;
     if (!circle) throw new MeshError('UNKNOWN', 'No circle is open');
-    await requireAdmin(circle);
-    const { mesh } = services();
-    const id = ulid(Date.now(), Math.random); // React Native has no crypto source for the default
-    const isbn = input.isbn ? toIsbn13(input.isbn) : null;
-    const stored: StoredCircleBook = {
-      book: {
-        title: input.title.trim(),
-        author: input.author.trim(),
-        ...(isbn ? { isbn } : {}),
-        totalPages: input.totalPages,
-        wordsPerPage: DEFAULT_WORDS_PER_PAGE,
-        startDate: input.startDate,
-        targetFinish: input.targetFinish,
-      },
-      ...(input.binding ? { binding: input.binding } : {}),
-      addedAt: nextAddedAt(get().books, Date.now()),
-    };
-    await mesh.mapSet(
-      circle,
-      CIRCLE_DOC,
-      BOOKS_COLLECTION,
-      id,
-      toJsonValue(stored),
-    );
-    mesh.flush(circle, CIRCLE_DOC, true);
+    const made = await addCircleBook(circle, input);
+    if (!made.ok) return made;
+    const { id } = made;
     await get().load(circle);
     get().selectBook(id);
     const added = get().books.find(b => b.id === id);
@@ -469,7 +456,11 @@ export const useCircle = create<CircleState>()((set, get) => ({
     await syncMeshCovers(circle);
     await dressBindings().catch(error => console.warn('[covers]', error));
     if (get().circleId === circle) {
-      const covers = await loadCovers(circle, get().books, get().shared);
+      const covers = await loadCovers(
+        circle,
+        [...get().books, ...get().suggestions],
+        get().shared,
+      );
       if (get().circleId === circle) set(covers);
     }
     return result.reached;
@@ -622,11 +613,8 @@ export async function shareWithCircle(
 export async function fetchCircleCovers(
   circle: string,
 ): Promise<{ fetched: number; reached: boolean; stopped?: true }> {
-  const { mesh } = services();
   const database = await services().db;
-  const books = circleBooksFromDoc(
-    await mesh.docJson(circle, CIRCLE_DOC).catch(() => null),
-  );
+  const books = await coveredBooks(circle);
   const shared = await listShared(database, circle);
   const stored = await listCircleCovers(database, circle);
   const { holds, admins } = await readCoverHolds(circle);
@@ -724,6 +712,49 @@ async function loadCovers(
   return { covers, coversWanted };
 }
 
+/**
+ * Writes a book into any circle, open or not. Admins only. `from` is the suggestion it was (F18):
+ * the book takes its id, and one another admin added meanwhile stays as it is.
+ */
+export async function addCircleBook(
+  circle: string,
+  input: CircleBookInput,
+  from?: { id: string; by: string },
+): Promise<{ ok: true; id: string } | { ok: false; errors: CircleBookError[] }> {
+  const errors = validateCircleBook(input);
+  if (errors.length > 0) return { ok: false, errors };
+  await requireAdmin(circle);
+  const { mesh } = services();
+  const books = circleBooksFromDoc(await mesh.docJson(circle, CIRCLE_DOC));
+  if (from && books.some(b => b.id === from.id)) return { ok: true, id: from.id };
+  // React Native has no crypto source for ulid's default.
+  const id = from?.id ?? ulid(Date.now(), Math.random);
+  const isbn = input.isbn ? toIsbn13(input.isbn) : null;
+  const stored: StoredCircleBook = {
+    book: {
+      title: input.title.trim(),
+      author: input.author.trim(),
+      ...(isbn ? { isbn } : {}),
+      totalPages: input.totalPages,
+      wordsPerPage: DEFAULT_WORDS_PER_PAGE,
+      startDate: input.startDate,
+      targetFinish: input.targetFinish,
+    },
+    ...(input.binding ? { binding: input.binding } : {}),
+    addedAt: nextAddedAt(books, Date.now()),
+    ...(from ? { suggestedBy: from.by } : {}),
+  };
+  await mesh.mapSet(
+    circle,
+    CIRCLE_DOC,
+    BOOKS_COLLECTION,
+    id,
+    toJsonValue(stored),
+  );
+  mesh.flush(circle, CIRCLE_DOC, true);
+  return { ok: true, id };
+}
+
 /** The furthest page any member has logged of a circle book, from their synced docs. */
 async function highestPageOf(
   circle: string,
@@ -798,8 +829,8 @@ export async function showCircleCovers(): Promise<void> {
   await useCircles.getState().refresh();
   const open = useCircle.getState().circleId;
   if (open) {
-    const { books, shared } = useCircle.getState();
-    const covers = await loadCovers(open, books, shared);
+    const { books, suggestions, shared } = useCircle.getState();
+    const covers = await loadCovers(open, [...books, ...suggestions], shared);
     if (useCircle.getState().circleId === open) useCircle.setState(covers);
   }
 }

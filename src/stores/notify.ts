@@ -235,6 +235,8 @@ function requestAnnouncer(notifier: Notifier) {
   const known = new Set<string>();
   /** Those waiting at the last look: one that has gone may be announced if it comes back. */
   let present = new Set<string>();
+  /** Circles whose suggestions were read since the app opened. */
+  const circlesRead = new Set<string>();
   // Read before the mesh starts, so nothing that arrives now is taken for old news.
   // Friendships, loans and kept circle invites from before this launch aren't news either.
   const waiting = services()
@@ -262,6 +264,15 @@ function requestAnnouncer(notifier: Notifier) {
       return;
     }
     const notices = noticesNow(Date.now());
+    // What a circle held when it was first read is from before this launch, so it isn't news.
+    for (const [circleId, { suggestions }] of Object.entries(
+      useEvents.getState().byCircle,
+    )) {
+      if (circlesRead.has(circleId)) continue;
+      circlesRead.add(circleId);
+      for (const s of suggestions ?? [])
+        known.add(`suggestion:${circleId}:${s.id}`);
+    }
     const posts = requestPosts(
       notices,
       known,
