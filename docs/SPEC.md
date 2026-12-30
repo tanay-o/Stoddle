@@ -529,7 +529,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] Everyone in the circle sees what waits, on the circle's page. The suggester can withdraw it. At most three of a member's suggestions wait at a time, and a book the circle has, or one that waits already, can't be suggested.
 - [ ] An admin adds it, changes it first, or declines it, there or in Notifications. Two admins adding it while apart add one book, and adding beats declining.
 - [ ] A declined one shows only to its suggester, as Not added this time, until they remove it.
-- [ ] The suggester's own copy goes with it: its front to every member as the cover, so it is not looked up, and its spine and back to a member who taps Get the photos. They stay with the book once it is added. A book with no cover of theirs is looked up as a circle's books are.
+- [ ] The suggester's own copy goes with it: its front, spine and back come to every member by themselves, the front as the cover, so it is not looked up. They stay with the book once it is added, and leave the other phones when the suggestion is taken back. A book with no cover of theirs is looked up as a circle's books are.
 - [ ] Admins are told by a notice and, under the Requests setting, a notification. One that waited since before the app opened isn't announced again.
 
 ### F19. Back and swipes (1.2)

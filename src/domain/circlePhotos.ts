@@ -2,8 +2,9 @@
 /**
  * Photos of a member's own copy, for a circle's book (2026-12-30, user's decision): every copy is
  * different, so a copy's front, spine and back go nowhere but with a loan, or to a circle when its
- * admin adds the book and says yes, or a member suggests it (F18). Their member doc says what there is, by attachment hash;
- * a member's phone asks for the bytes only when the reader taps.
+ * admin adds the book and says yes, or a member suggests it (F18). Their member doc says what there
+ * is, by attachment hash. Phones ask for a suggested book's bytes by themselves, and for an admin's
+ * only when the reader taps.
  */
 import { MAX_ATTACHMENT_BYTES } from './circleCoverPick';
 import { COPY_SIDES } from './bookCopy';

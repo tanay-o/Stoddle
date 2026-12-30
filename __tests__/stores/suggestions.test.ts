@@ -3,6 +3,8 @@
 import { setCopySide } from '../../src/data/bookCopies';
 import { setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
+import { listCircleCovers } from '../../src/data/circleCovers';
+import { listCirclePhotos } from '../../src/data/circlePhotos';
 import { insertBook } from '../../src/data/library';
 import type { Db } from '../../src/data/schema';
 import { circleBooksFromDoc } from '../../src/domain/circleBooks';
@@ -259,7 +261,7 @@ test('a fourth waiting one, a book already here and a wrong one are refused', as
   });
 });
 
-test('your own copy goes with it: its front to everyone with no lookup, its spine and back on a tap', async () => {
+test('your own copy goes with it: front, spine and back come by themselves, with no lookup', async () => {
   for (const side of ['front', 'spine', 'back'] as const)
     await setCopySide(phones.member.db, 'dune', side, photo(side), 1);
   useAppearance.setState({ internet: 'always' });
@@ -270,8 +272,6 @@ test('your own copy goes with it: its front to everyone with no lookup, its spin
   expect(useCirclePhotos.getState().copies[id]).toMatchObject({
     by: 'off1member',
   });
-  await useCirclePhotos.getState().get(circle, id);
-  await settle();
   const kept = () =>
     Object.fromEntries(
       (useCirclePhotos.getState().kept[id] ?? []).map(p => [p.side, p.image]),
@@ -289,6 +289,54 @@ test('your own copy goes with it: its front to everyone with no lookup, its spin
     by: 'off1member',
   });
   expect(useCircle.getState().covers[id]).toBe(photo('front'));
+});
+
+test('photos come once their phone is near, with nobody asking in between', async () => {
+  for (const side of ['front', 'spine'] as const)
+    await setCopySide(phones.member.db, 'dune', side, photo(side), 1);
+  const id = await suggest({ ...input, libraryBookId: 'dune' });
+  network.partition(['off1admin', 'off1second'], ['off1member']);
+  const ask = jest.spyOn(phones.admin.mesh, 'fetchAttachmentFrom');
+  await as('admin');
+  await as('admin');
+  // The cover may ask too: what counts is that the spine is asked for once, not again and again.
+  const spine = useCirclePhotos.getState().copies[id]!.sides.spine!.hash;
+  expect(ask.mock.calls.filter(call => call[2] === spine)).toHaveLength(1);
+  const image = () =>
+    useCirclePhotos.getState().kept[id]?.find(p => p.side === 'spine')?.image;
+  expect(image()).toBeNull();
+  forgetPhotoRequests();
+  network.heal();
+  await settle();
+  await as('admin');
+  expect(image()).toBe(photo('spine'));
+});
+
+test('photos of a suggestion that was taken back leave the other phones', async () => {
+  for (const side of ['front', 'spine'] as const)
+    await setCopySide(phones.member.db, 'dune', side, photo(side), 1);
+  const id = await suggest({ ...input, libraryBookId: 'dune' });
+  await as('admin');
+  expect(await listCirclePhotos(phones.admin.db, circle)).toHaveLength(2);
+  await as('member');
+  await takeSuggestionBack(circle, id);
+  await settle();
+  await as('admin');
+  expect(await listCirclePhotos(phones.admin.db, circle)).toEqual([]);
+  expect((await listCircleCovers(phones.admin.db, circle))[id]).toBeUndefined();
+});
+
+test('a circle that reads back empty loses no photos', async () => {
+  for (const side of ['front', 'spine'] as const)
+    await setCopySide(phones.member.db, 'dune', side, photo(side), 1);
+  await suggest({ ...input, libraryBookId: 'dune' });
+  await as('admin');
+  const read = phones.admin.mesh.docJson.bind(phones.admin.mesh);
+  jest
+    .spyOn(phones.admin.mesh, 'docJson')
+    .mockImplementation(async (c, doc) => (doc === 'room' ? {} : read(c, doc)));
+  await as('admin');
+  expect(await listCirclePhotos(phones.admin.db, circle)).toHaveLength(2);
 });
 
 test('without a copy of your own its cover is looked up, unless Internet is Never', async () => {
