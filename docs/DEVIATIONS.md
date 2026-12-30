@@ -1292,3 +1292,18 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Older versions** show no suggestions, and get the book once it is added.
 - **In the demo** Wren suggests a book. Wren is in no circle, so made-up people's documents are read for suggestions too.
 - Not run on phones yet.
+
+## Every book at its own size (mock-up approved 2026-12-31)
+
+- **What changed:** every cover was drawn in one shape and its picture cut to fit. Now it has the book's own (`domain/bookBox.ts`, `ui/coverBox.ts`). How it looks is in `docs/DESIGN.md`.
+- **Where the size comes from:** the library's record of the edition, which the phone had already (`EditionFacts.size`). Readers can't type one in (user's decision). Open Library had one for 11 of 68 books looked at, so most books have a paperback's height and their picture's shape.
+- **The picture's shape** is read from its first bytes (`domain/pictureShape.ts`), without opening it.
+- **When a catalogue and the picture disagree** by more than about a tenth, the picture is right. A catalogue's longest side is taken as the height, so a landscape book's two sides are swapped.
+- **Sent to a circle** (user's decision): the size, in `room` `bookSizes`. Admins write it when they add a book from their shelf, and once for a book the circle had. It is a collection of its own, so an older version's edit can't drop it. Another ISBN takes it away.
+- **Also with a suggestion and a loan** (in the approved plan). A size that can't be read is ignored, never the book or the loan.
+- **No new internet call:** a book's size comes with its details, as before. An older book gets its own the next time its details are looked up.
+- **The 3D book** had a limit on its shape, from pocket to nearly square. Drawn on a Mac with the app's own code, square and landscape books turn and open cleanly, so it is gone. All open to pages of the usual shape.
+- **Peeling:** a new cover of another shape is kept inside the old one until that is off, then takes its own size.
+- **Shelf's scroll** counts books instead of points, as the distances between them differ.
+- **The demo** has a small, a large and a broad book on Want to read.
+- Not run on phones yet.

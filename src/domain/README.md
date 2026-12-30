@@ -17,6 +17,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   search, results you already have, and when the results end), `textEncoding.ts` (1.1: UTF-8 or
   Windows-1252), `timeLeft.ts` and `coverStream.ts` (1.1: the Importing page's time and rows), `xlsxRows.ts` and
   `xmlTree.ts` (Excel sheets and a forgiving XML/HTML reader for it), `isbn.ts`,
+  `bookBox.ts` (how large and in which shape a book's cover is drawn), `pictureShape.ts` (a picture's shape from its first bytes),
   `coverStatus.ts` (2026-12-15: which books are still a binding, and why),
   `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a
   restore that only adds, but for which profile is main), `picks.ts` (the Stoddle picks: 14 to 27 chosen from the profile's genres out of `quotedPicks.ts`, whose lines `scripts/check-pick-quotes.py` checks; `picksCatalog.ts` only finds the covers of picks from before 1.2; `pickPage.ts` is the page inside one; a few on each shelf; untouched picks count in no stat, see `countedBooks` in `library.ts`).

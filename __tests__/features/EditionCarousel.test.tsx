@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import type { CarouselItem } from '../../src/domain/unlocks';
+import { pictureOf } from '../../test-support/pictures';
 import { CARD } from '../../src/features/log/coverCard';
 import {
   EditionCarousel,
@@ -211,5 +212,52 @@ describe('the plus', () => {
   test('goes once every cover is opened', async () => {
     await render(<Covers items={[X, WORN]} canOpen={false} />);
     expect(screen.queryByTestId('cover-plus')).toBeNull();
+  });
+});
+
+describe('covers of their own shapes', () => {
+  const shaped = (
+    key: string,
+    width: number,
+    height: number,
+    current = false,
+  ) =>
+    ({
+      ...cover(key, current),
+      image: pictureOf(width, height),
+    } as CarouselItem);
+  const tallOf = () =>
+    StyleSheet.flatten(screen.getByTestId('covers').props.style).height;
+
+  test('the page is as tall as the cover in the middle, so the gap above it stays the same', async () => {
+    const view = await render(
+      <Covers
+        items={[shaped('tall', 60, 100), shaped('low', 150, 100, true)]}
+      />,
+    );
+    // 224 wide at most, and two thirds as tall.
+    expect(styleOf('low')).toMatchObject({ width: 224, top: 0 });
+    expect(tallOf()).toBe(149 + 16);
+    await act(() =>
+      view.rerender(<Covers items={[shaped('tall', 60, 100, true)]} />),
+    );
+    expect(tallOf()).toBe(264 + 16);
+  });
+
+  test('beside a low cover, the copy and the stack start at its top', () => {
+    const low = { width: 224, height: 150 };
+    const at = copySpot(390, false, CARD, low);
+    const half = (CARD.height * at.scale) / 2;
+    expect(low.height / 2 + at.y - half).toBeGreaterThanOrEqual(-0.5);
+    expect(stackSpot(390, true, 0, CARD, low).y).toBeGreaterThan(
+      at.y + half * 2,
+    );
+  });
+
+  test('a small cover is whole in its place, whatever its shape', () => {
+    const place = CARD.width * copySpot(390, true).scale;
+    const broad = { width: 224, height: 150 };
+    const { scale } = stackSpot(390, false, 0, broad);
+    expect(broad.width * scale).toBeLessThanOrEqual(place + 0.01);
   });
 });

@@ -30,7 +30,7 @@ titles only. `scripts/make-fonts.py` makes the font files from the published one
 
 ## Components
 
-Book covers (`BookCover`, `BindingFill`, `CoverGlow`), people (`Avatar`), lists and forms
+Book covers (`BookCover`, sized by `coverBox.ts`: real size on shelves and pages, whole inside the usual room in lists; `BindingFill`, `CoverGlow`), people (`Avatar`), lists and forms
 (`Group`/`Row`, `FormRows`, `SegmentedControl`, `Chips`, `StarRating`),
 prompts and sheets (`ActionSheet`, a menu when it has a `top`, `StageBar` (named stages on a bar), `GrowSheet`, `TextPrompt`, `NumberPrompt`), `NumberWheel` (a number dragged up or down, a tick each), `CentreWipe` (shows its children in a circle growing from a point), `DiscWipe` (the same for a round button's face, only scaled, so it stays smooth), and the rest:
 `Button`, `Badge`, `EmptyState`, `Skeleton`, `ProgressBar`, `Marquee`, `DateTile`, `BarChart` (minutes as bars) and `WeeklyChart` on it,

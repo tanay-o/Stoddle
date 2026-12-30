@@ -229,11 +229,18 @@ const side = (v: unknown): number | null =>
     ? v
     : null;
 
+/** A size read back from the phone, an export file or another phone; null when it isn't one. */
+export function readSize(value: unknown): PrintedSize | null {
+  if (!isObject(value)) return null;
+  const height = side(value.height);
+  return height === null
+    ? null
+    : { height, width: side(value.width), thickness: side(value.thickness) };
+}
+
 /** Facts read back from the phone's database or an export file; undefined when they were never asked for. */
 export function readFacts(value: unknown): EditionFacts | undefined {
   if (!isObject(value)) return undefined;
-  const size = isObject(value.size) ? value.size : null;
-  const height = size ? side(size.height) : null;
   const source = SOURCES.find(one => one === value.source);
   return {
     publisher: str(value.publisher),
@@ -243,10 +250,7 @@ export function readFacts(value: unknown): EditionFacts | undefined {
         ? value.language
         : null,
     format: str(value.format),
-    size:
-      size && height !== null
-        ? { height, width: side(size.width), thickness: side(size.thickness) }
-        : null,
+    size: readSize(value.size),
     translator: str(value.translator),
     originalTitle: str(value.originalTitle),
     ...(source ? { source } : {}),

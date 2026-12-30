@@ -8,13 +8,15 @@
 import { BOOKS_COLLECTION, isBookMeta, sameShelfBook } from './circleBooks';
 import { asJson, asNumber, collection, isObject, unwrap } from './docJson';
 import { PROFILE_COLLECTION } from './docs';
+import { readSize } from './editionFacts';
+import type { PrintedSize } from './editionFacts';
 import { toIsbn13 } from './isbn';
 import { DEFAULT_WORDS_PER_PAGE } from './library';
 import type { BookMeta } from './types';
 import { validateCircleBook } from './validate';
 import type { CircleBookError, CircleBookInput } from './validate';
 
-/** In the suggester's document: `{ book, at }` by id. */
+/** In the suggester's document: `{ book, at }` by id, with the book's printed `size` where known. */
 export const SUGGESTED_COLLECTION = 'suggested';
 /** In the circle's document, written by admins: when each id was declined. */
 export const DECLINED_COLLECTION = 'declined';
@@ -31,6 +33,8 @@ export interface BookSuggestion {
   /** Their name as their own document has it, or ''. */
   name: string;
   book: BookMeta;
+  /** How large the printed book is, where the suggester's phone knew it (2026-12-31). */
+  size?: PrintedSize;
   at: number;
   state: 'waiting' | 'declined';
 }
@@ -87,11 +91,13 @@ export function suggestionsFromDocs(
       const book = isObject(value) ? bookIn(value.book) : null;
       const at = isObject(value) ? asNumber(value.at) : null;
       if (!book || at === null) continue;
+      const size = isObject(value) ? readSize(value.size) : null;
       mine.push({
         id,
         by: address,
         name: typeof name === 'string' ? name : '',
         book,
+        ...(size ? { size } : {}),
         at,
         state: isObject(declined) && id in declined ? 'declined' : 'waiting',
       });

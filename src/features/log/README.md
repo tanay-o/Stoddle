@@ -46,7 +46,7 @@ The personal library (the Shelf tab; its route is still `Log`).
   (`{ listId }`, with Rename and Delete).
 - Helpers: `piles.tsx` (titles, rows), `shelfSlots.ts`, `bookCircles.ts`, `openLog.ts`,
   `unlockAfterSave.ts`, `useFindOnline.ts`, `bookViewOptions.ts`, `TiltCover.tsx`, `ShelfBend.tsx`,
-  `coverCard.ts` (the large cover's size, `CARD`).
+  `coverCard.ts` (an ordinary book's large cover, `CARD`; each book's own is `coverBox('large', …)`).
 
 Routes are typed in `LogNavigator.tsx` (`LogParams`). Lookups go through `lookupConsent.ts` and
 `data/bookLookup.ts` only.

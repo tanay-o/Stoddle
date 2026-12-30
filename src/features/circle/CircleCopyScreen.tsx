@@ -88,6 +88,7 @@ export function CircleCopyScreen({ navigation, route }: Props) {
       binding={binding ?? bindingForTitle(book.title)}
       title={book.title}
       image={front}
+      printed={entry.size}
     />
   );
   return (
@@ -107,6 +108,7 @@ export function CircleCopyScreen({ navigation, route }: Props) {
               spine={photos.spine ?? null}
               back={photos.back ?? null}
               pages={book.totalPages}
+              printed={entry.size}
               condition={null}
               seed={`${circle}/${bookId}`}
               onCover={() => {}}

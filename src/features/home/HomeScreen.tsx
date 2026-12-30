@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import type { PrintedSize } from '../../domain/editionFacts';
 import { useIdentity } from '../../stores/identity';
 import { useCircles } from '../../stores/circles';
 import type { ConnectionRequest, JoinRequest } from '../../stores/circles';
@@ -106,7 +107,11 @@ function CircleCard({
   const picture = backgroundPicture(circle.background);
   const books = circle.books;
   const covers: Record<string, string> = {};
-  for (const book of books) if (book.cover) covers[book.id] = book.cover;
+  const printed: Record<string, PrintedSize | undefined> = {};
+  for (const book of books) {
+    if (book.cover) covers[book.id] = book.cover;
+    printed[book.id] = book.size;
+  }
   const pageLine = (bookId: string) => {
     const page = pageOf(circle.id, bookId);
     return page !== null && page > 0 ? page : null;
@@ -179,6 +184,7 @@ function CircleCard({
             label={`${circle.name}: its books`}
             books={books}
             covers={covers}
+            sizes={printed}
             onOpen={id => onBook(id)}
             canHold={id => shelfBookOf(circle.id, id) !== null}
             onHold={id => {

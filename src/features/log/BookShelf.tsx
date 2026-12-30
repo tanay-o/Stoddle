@@ -65,7 +65,7 @@ import {
   valueAt,
 } from '../../domain/shelf';
 import { swipeIntent } from '../../domain/coverSwipe';
-import { useLibrary } from '../../stores/library';
+import { usePrintedSizes } from '../../stores/printedSizes';
 import { coverBox } from '../../ui/coverBox';
 import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { duration, ease, motionTiming, spring } from '../../ui/motion';
@@ -206,13 +206,13 @@ export function BookShelf<B extends ShelfBook>({
   /** An ordinary book's, and the end slot's. */
   const box = coverSizes[coverSize];
   const STEP = box.width + GAP;
-  const details = useLibrary(state => state.details);
+  const sizeOf = usePrintedSizes();
   const hasEnd = end !== undefined;
   const measured = books.map(book =>
     coverBox(
       coverSize,
       covers[book.id],
-      printed ? printed[book.id] : details[book.id]?.edition?.size,
+      printed ? printed[book.id] : sizeOf(book.id),
     ),
   );
   // Kept while the sizes stay the same, so a redraw doesn't set every cover's pose up again.

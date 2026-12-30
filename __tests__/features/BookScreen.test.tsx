@@ -41,6 +41,8 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import { EditBookScreen } from '../../src/features/log/EditBookScreen';
 import { fitCover } from '../../src/domain/coverFlight';
 import { coverSizes, spacing } from '../../src/ui/theme';
+import { pictureOf } from '../../test-support/pictures';
+import { NO_FACTS } from '../../src/domain/editionFacts';
 import { swipeBack } from '../../test-support/swipeBack';
 
 /** Stands in for the dial: draws the gems the screen hands it, as buttons. */
@@ -433,6 +435,24 @@ const landingBox = () => {
 test('the cover flies into a box the size of the large cover, so it lands centred', async () => {
   await renderBook('r1');
   expect(landingBox()).toEqual({ width: 180, height: 264 });
+});
+
+test('that box has the book’s own shape and size (2026-12-31)', async () => {
+  useLibrary.setState(({ details, covers }) => ({
+    covers: { ...covers, r1: pictureOf(70, 100) },
+    details: {
+      ...details,
+      r1: {
+        ...details.r1!,
+        edition: {
+          ...NO_FACTS,
+          size: { height: 17.5, width: 12.2, thickness: null },
+        },
+      },
+    },
+  }));
+  await renderBook('r1');
+  expect(landingBox()).toEqual({ width: 173, height: 249 });
 });
 
 describe("the book's covers (1.2)", () => {

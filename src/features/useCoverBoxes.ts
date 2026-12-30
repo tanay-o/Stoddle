@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 
 import type { Box } from '../domain/bookBox';
-import { useLibrary } from '../stores/library';
+import { usePrintedSizes } from '../stores/printedSizes';
 import { coverBox } from '../ui/coverBox';
 import type { CoverSize } from '../ui/coverBox';
 
@@ -11,11 +11,11 @@ export function useCoverBoxes(
   size: CoverSize,
   books: readonly { id: string; image?: string }[],
 ): { boxes: Box[]; tallest: number } {
-  const details = useLibrary(state => state.details);
+  const sizeOf = usePrintedSizes();
   return useMemo(() => {
     const boxes = books.map(book =>
-      coverBox(size, book.image, details[book.id]?.edition?.size),
+      coverBox(size, book.image, sizeOf(book.id)),
     );
     return { boxes, tallest: Math.max(0, ...boxes.map(box => box.height)) };
-  }, [size, books, details]);
+  }, [size, books, sizeOf]);
 }

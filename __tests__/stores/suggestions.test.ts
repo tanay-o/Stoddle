@@ -8,6 +8,8 @@ import { listCirclePhotos } from '../../src/data/circlePhotos';
 import { insertBook } from '../../src/data/library';
 import type { Db } from '../../src/data/schema';
 import { circleBooksFromDoc } from '../../src/domain/circleBooks';
+import { NO_FACTS } from '../../src/domain/editionFacts';
+import type { PrintedSize } from '../../src/domain/editionFacts';
 import type { LibraryBook } from '../../src/domain/library';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
 import type { FakeMeshService } from '../../src/mesh/FakeMeshService';
@@ -85,6 +87,11 @@ const suggestions = async (who: keyof typeof phones) => {
 };
 const books = async (who: keyof typeof phones) =>
   circleBooksFromDoc(await phones[who].mesh.docJson(circle, 'room'));
+/** What a library said of a book on this phone. */
+const knows = (id: string, size: PrintedSize) =>
+  useLibrary.setState({
+    details: { [id]: { edition: { ...NO_FACTS, size } } as never },
+  });
 const suggest = async (what: Parameters<typeof suggestBook>[1] = input) => {
   await as('member');
   const made = await suggestBook(circle, what);
@@ -163,6 +170,20 @@ test("a member's suggestion waits on every phone, and joins once an admin adds i
   expect(
     await phones.member.mesh.mapGet(circle, 'p.off1member', 'suggested', id),
   ).toBeNull();
+});
+
+test("the book's printed size goes with it, and stays as the admin adds it", async () => {
+  const size = { height: 17.5, width: 10.6, thickness: 2.9 };
+  await as('member');
+  knows('dune', size);
+  const made = await suggestBook(circle, { ...input, libraryBookId: 'dune' });
+  if (!made.ok) throw new Error(made.errors.join());
+  await settle();
+  expect(await suggestions('admin')).toMatchObject([{ id: made.id, size }]);
+  await as('admin');
+  await addSuggestion(circle, made.id);
+  await settle();
+  expect((await books('second'))[1]).toMatchObject({ id: made.id, size });
 });
 
 test('an admin can change it first', async () => {
