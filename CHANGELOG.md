@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Share your photos of a circle's book** (user's request): when you add a book you photographed to your circle, Stoddle asks whether its members may have the spine and back too. They get them with a tap, and turn your copy in 3D.
 - **A back cover that looks real** (user's request): a 3D book whose back you haven't photographed shows its genre, description, publisher and barcode. Your own photo takes its place.
 - **More libraries to ask** (user's request): when Open Library doesn't know a book, Stoddle asks Inventaire and the national libraries of Germany and France, as your Internet setting allows. Covers can come from Inventaire. Search has Look in other libraries.
 - **More about your books** (user's request): the series and its number, your own edition with its publisher, year and language, the format and size, and for a translation who translated it and its original title. Only what is known shows.

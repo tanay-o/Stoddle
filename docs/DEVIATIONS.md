@@ -1235,3 +1235,14 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **The reader's own photo always takes its place.** The drawn one never counts as photographed, so the ask for a photo and its Bloom stay. A Stoddle pick keeps its own back.
 - **The barcode can be scanned.** Each bar is two whole pixels wide. Drawn with Skia on a Mac, Apple's reader read it flat and at an angle; it hasn't been scanned off a phone yet.
 - **The drawn spine** sets a long title smaller before cutting it, and finds a font for a title in any script. It had only the serif's own letters, so a Hindi title would have shown as boxes.
+
+## Photos of a copy, in a circle (user's decision and approved pictures, 2026-12-30)
+
+- **Every copy is different** (user), so photos of a copy's front, spine and back go only with a loan, as before, or to a circle when its admin adds the book. The plan's sharing between friends by ISBN was dropped.
+- **The admin is asked each time** they add a book whose spine or back they photographed, in a new circle too. Leaving the question adds nothing. **Only the front cover** adds the book as before.
+- **Members get them only on a tap** (`stores/circlePhotos.ts`). The front has always gone round as the circle's cover, and still does.
+- **How:** the admin's member document lists the photos by their SDK attachment hash, beside the covers' own list, and a member's phone fetches the bytes with `fetchAttachmentFrom`. Only an admin's list is believed. The SDK caps one at 1 MiB; a larger photo is left out.
+- **They come from the admin's phone alone.** Members who have them don't pass them on. A photo asked for while that phone is away comes when it is near.
+- **They stay apart from the member's own copy,** in `circle_photos`, and earn no Bloom. Where the copy came from and its condition are never sent.
+- **Stop sharing** takes them back for whoever hasn't got them yet. Editing the book's ISBN, title or author drops them too.
+- A phone on an older version ignores the list. Not run on phones yet: Bluetooth needs two.

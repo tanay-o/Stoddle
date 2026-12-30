@@ -65,6 +65,7 @@ import {
 } from '../domain/circleBooks';
 import { toIsbn13 } from '../domain/isbn';
 import { deleteCircleCoversFor, listCircleCovers } from '../data/circleCovers';
+import { deleteCirclePhotos } from '../data/circlePhotos';
 import type { CircleCover } from '../data/circleCovers';
 import { earnBloom, useBloom } from './bloom';
 import { meshReady, useIdentity } from './identity';
@@ -591,6 +592,7 @@ export async function forgetCircleHere(circle: string): Promise<void> {
   const database = await services().db;
   await removeCircle(database, circle);
   await deleteCircleCoversFor(database, circle);
+  await deleteCirclePhotos(database, circle);
   await useLibrary.getState().forgetCircle(circle);
   useCircles.setState(state => ({
     activeCircleId:

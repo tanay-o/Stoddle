@@ -22,6 +22,7 @@ import { readingWindow } from '../../domain/readingWindow';
 import { validateCircleBook } from '../../domain/validate';
 import type { CircleBookError, CircleBookInput } from '../../domain/validate';
 import { useCircle } from '../../stores/circle';
+import { useCirclePhotos } from '../../stores/circlePhotos';
 import { useLibrary } from '../../stores/library';
 import { Button } from '../../ui/Button';
 import { DateRow, TextRow } from '../../ui/FormRows';
@@ -31,6 +32,7 @@ import { Group } from '../../ui/Group';
 import { BindingPicker } from '../../ui/BindingPicker';
 import { bindings, makeStyles, spacing } from '../../ui/theme';
 import type { CirclesParams } from '../circles/CirclesNavigator';
+import { useSharePhotos } from './sharePhotos';
 import { ShelfBookGroup, useShelfMatch } from './shelfBook';
 import { meshErrorText } from '../meshErrorText';
 import { useDialInset } from '../../ui/dialInset';
@@ -76,6 +78,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
   /** The library book picked from your shelf (1.1). */
   const [shelfBookId, setShelfBookId] = useState<string | null>(null);
   const { match, sheet } = useShelfMatch();
+  const { askShare, sheet: shareSheet } = useSharePhotos();
   const [startDate, setStartDate] = useState(editing?.book.startDate ?? today);
   const [targetFinish, setTargetFinish] = useState(
     editing?.book.targetFinish ?? '',
@@ -172,11 +175,16 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
         picked: shelfBookId,
         askReread: startDate <= today,
       },
-      choice => save({ ...input, ...choice }),
+      choice =>
+        askShare(
+          choice.libraryBookId,
+          useCircle.getState().name,
+          share => save({ ...input, ...choice }, share),
+        ),
     );
   }
 
-  async function save(input: CircleBookInput) {
+  async function save(input: CircleBookInput, share = false) {
     setBusy(true);
     setErrors([]);
     setFailure(null);
@@ -185,7 +193,14 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
       const result = editing
         ? await editBook(editing.id, input)
         : await addBook(input);
-      if (result.ok) navigation.goBack();
+      if (result.ok) {
+        if (share && circleId && input.libraryBookId && 'id' in result)
+          await useCirclePhotos
+            .getState()
+            .share(circleId, String(result.id), input.libraryBookId)
+            .catch(error => console.warn('[circle] photos', error));
+        navigation.goBack();
+      }
       else setErrors(result.errors);
     } catch (e) {
       setFailure(meshErrorText(e));
@@ -308,6 +323,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
         />
       </View>
       {sheet}
+      {shareSheet}
     </KeyboardAwareScrollView>
   );
 }

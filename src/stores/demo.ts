@@ -113,6 +113,7 @@ import { useBloom, withoutEarning } from './bloom';
 import { wearCover } from './bookCopies';
 import { useBookPages } from './bookPages';
 import { shareWithCircle, useCircle } from './circle';
+import { useCirclePhotos } from './circlePhotos';
 import { removeCircleForGood, useCircles } from './circles';
 import { KV_CRASH_REPORT } from './crashReport';
 import { quietly } from './celebrate';
@@ -659,6 +660,11 @@ async function makeCircles(
     await saveMade(made);
   }
   const [circle] = made.circles;
+  // As an admin who said yes: the way to their copy shows on the circle's page.
+  await useCirclePhotos
+    .getState()
+    .share(circle!, 'main', bookId)
+    .catch(error => console.warn('[demo] photos', error));
   await useEvents.getState().createEvent(circle!, {
     ...demoMeetup(now),
     hostAddress: services().mesh.address() ?? '',

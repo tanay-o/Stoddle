@@ -92,6 +92,7 @@ import type { ProfileLook } from '../domain/profile';
 import { docToCard } from '../domain/shareCard';
 import type { ShareCard } from '../domain/shareCard';
 import { localDate } from '../domain/week';
+import { attachCirclePhotos } from './circlePhotos';
 import { services } from './services';
 import { deviceTimeZone } from './stats';
 import { timesAway, untilActive } from './backgroundWork';
@@ -884,6 +885,7 @@ export function attachCircle(): void {
       .then(() => showCircleCovers())
       .catch(error => console.warn('[circle] covers', error));
   });
+  attachCirclePhotos();
   const reload = (circle: string) => {
     const state = useCircle.getState();
     if (state.circleId === circle)

@@ -11,12 +11,15 @@ import type { BindingName } from '../../domain/bindings';
 import { readingWindow } from '../../domain/readingWindow';
 import { validateCircleInput } from '../../domain/validate';
 import type { CircleInput, CircleInputError } from '../../domain/validate';
+import { MAIN_BOOK } from '../../domain/circleBooks';
+import { useCirclePhotos } from '../../stores/circlePhotos';
 import { useCircles } from '../../stores/circles';
 import { useLibrary } from '../../stores/library';
 import { backgroundById } from '../../domain/circleBackground';
 import { BookCover } from '../../ui/BookCover';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { BackgroundPicker } from '../circle/BackgroundPicker';
+import { useSharePhotos } from '../circle/sharePhotos';
 import { ShelfBookGroup, useShelfMatch } from '../circle/shelfBook';
 import { printedIsbn } from '../log/AddBookScreen';
 import { PaintingPlacer } from '../circle/PaintingPlacer';
@@ -73,6 +76,7 @@ export function CreateCircleScreen({ navigation, route }: Props) {
   /** The library book picked from your shelf (1.1). */
   const [shelfBookId, setShelfBookId] = useState<string | null>(null);
   const { match, sheet } = useShelfMatch();
+  const { askShare, sheet: shareSheet } = useSharePhotos();
   const [startDate, setStartDate] = useState(today);
   const [targetFinish, setTargetFinish] = useState('');
   // Until the admin picks, the title's own binding is selected and follows the title.
@@ -168,11 +172,14 @@ export function CreateCircleScreen({ navigation, route }: Props) {
         picked: shelfBookId,
         askReread: true,
       },
-      choice => create({ ...input, ...choice }),
+      choice =>
+        askShare(choice.libraryBookId, name.trim(), share =>
+          create({ ...input, ...choice }, share ? choice.libraryBookId : null),
+        ),
     );
   }
 
-  async function create(input: CircleInput) {
+  async function create(input: CircleInput, photosOf: string | null = null) {
     setBusy(true);
     setErrors([]);
     setFailure(null);
@@ -180,6 +187,11 @@ export function CreateCircleScreen({ navigation, route }: Props) {
     try {
       const result = await createCircle(input);
       if (result.ok) {
+        if (photosOf)
+          await useCirclePhotos
+            .getState()
+            .share(result.id, MAIN_BOOK, photosOf)
+            .catch(error => console.warn('[circle] photos', error));
         // Straight into the new circle, leaving Home behind it.
         openCircle(result.id);
         navigation.replace('CircleHome');
@@ -375,6 +387,7 @@ export function CreateCircleScreen({ navigation, route }: Props) {
         <Button title="Create circle" busy={busy} onPress={submit} />
       </View>
       {sheet}
+      {shareSheet}
     </KeyboardAwareScrollView>
   );
 }
