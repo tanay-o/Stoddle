@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
-  clampScroll,
   settleIndex,
   SHELF_REACH,
   centredIndex,
   coverPose,
-  scrollFor,
   shelfFocus,
   startIndex,
   placeOf,
+  settlePlace,
   shelfMiddles,
   valueAt,
 } from '../../src/domain/shelf';
@@ -88,14 +87,13 @@ describe('the Reading-now shelf', () => {
     expect(nearly.translateX).toBeCloseTo(0, 1);
   });
 
-  it('finds the cover in the middle, and the scroll that brings one there', () => {
+  it('finds the cover in the middle', () => {
     expect(centredIndex(0, 86, 4)).toBe(0);
     expect(centredIndex(130, 86, 4)).toBe(2);
     expect(centredIndex(-40, 86, 4)).toBe(0);
     expect(centredIndex(10_000, 86, 4)).toBe(3);
     expect(centredIndex(50, 86, 0)).toBe(0);
-    expect(scrollFor(3, 86)).toBe(258);
-    expect(centredIndex(scrollFor(3, 86), 86, 4)).toBe(3);
+    expect(centredIndex(258, 86, 4)).toBe(3);
   });
 });
 
@@ -125,12 +123,6 @@ describe('settleIndex: where a fling comes to rest', () => {
     // Interrupted between covers 2 and 3: from there, not from where the last move began.
     expect(settleIndex(250, 0, 5, step)).toBe(3);
   });
-});
-
-test('clampScroll keeps the shelf between its first and last cover', () => {
-  expect(clampScroll(-40, 4, 90)).toBe(0);
-  expect(clampScroll(400, 4, 90)).toBe(270);
-  expect(clampScroll(100, 4, 90)).toBe(100);
 });
 
 describe('shelfFocus', () => {
@@ -177,5 +169,12 @@ describe('a shelf of books of their own widths', () => {
     expect(valueAt([], 1)).toBe(0);
     expect(placeOf([0], 50)).toBe(0);
     expect(valueAt([5], 0)).toBe(5);
+  });
+  it('comes to rest on a book, carried on by a fling', () => {
+    // The middle of the gap is where the nearer book changes, not half the usual step.
+    expect(settlePlace(middles, 0.49, 0)).toBe(0);
+    expect(settlePlace(middles, 0.51, 0)).toBe(1);
+    expect(settlePlace(middles, 0, 900)).toBe(2);
+    expect(settlePlace(middles, 2, -99999)).toBe(0);
   });
 });

@@ -11,8 +11,17 @@
  * Reading now the middle cover is a fifth bigger and its neighbours stand back; the size follows the
  * scroll, so a cover grows as it slides in and shrinks as it leaves. With Reduce Motion on, the
  * shelf is a straight row and nothing pops.
+ *
+ * Books have their own sizes and shapes (2026-12-31): they stand on one line, with the same gap
+ * between every two. The scroll therefore counts books, not points.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ComponentRef } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import {
@@ -40,19 +49,24 @@ import { bindingForTitle } from '../../domain/bindings';
 import type { Rect } from '../../domain/coverFlight';
 import type { BindingName } from '../../domain/bindings';
 import type { BookTab } from '../../domain/bookTabs';
+import type { Box } from '../../domain/bookBox';
+import type { PrintedSize } from '../../domain/editionFacts';
 import type { LibraryBook } from '../../domain/library';
 import {
   SHELF_REACH,
   centredIndex,
-  clampScroll,
-  settleIndex,
   coverPose,
   flyingOffset,
-  scrollFor,
+  placeOf,
+  settlePlace,
   shelfFocus,
+  shelfMiddles,
   startIndex,
+  valueAt,
 } from '../../domain/shelf';
 import { swipeIntent } from '../../domain/coverSwipe';
+import { useLibrary } from '../../stores/library';
+import { coverBox } from '../../ui/coverBox';
 import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { duration, ease, motionTiming, spring } from '../../ui/motion';
 import { BookCover } from '../../ui/BookCover';
@@ -80,6 +94,8 @@ import { useFlyIn } from './useFlyIn';
 import { HOLD_MS } from '../../ui/hold';
 
 const GAP = 18;
+/** The bar under the middle book. */
+const MARK = 2;
 /** The light a book you own gives off goes well past it, so it has no edge. */
 const LIGHT_REACH = 1.5;
 /** How far a swiped cover follows the thumb, as a share of the drag. */
@@ -130,9 +146,12 @@ export function BookShelf<B extends ShelfBook>({
   glow,
   light,
   tabs,
+  sizes: printed,
 }: {
   books: B[];
   covers: Record<string, string>;
+  /** The books' printed sizes by id, where the books aren't the library's. */
+  sizes?: Record<string, PrintedSize | undefined>;
   /** What sticks out of each book, by its id. */
   tabs?: Record<string, readonly BookTab[]>;
   /** A colour the middle book gives off, in place of its circle's `glow`. */
@@ -183,19 +202,37 @@ export function BookShelf<B extends ShelfBook>({
   const colors = useColors();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const box = size === 'reading' ? coverSizes.shelf : coverSizes.title;
+  const coverSize = size === 'reading' ? 'shelf' : 'title';
+  /** An ordinary book's, and the end slot's. */
+  const box = coverSizes[coverSize];
   const STEP = box.width + GAP;
+  const details = useLibrary(state => state.details);
+  const hasEnd = end !== undefined;
+  const measured = books.map(book =>
+    coverBox(
+      coverSize,
+      covers[book.id],
+      printed ? printed[book.id] : details[book.id]?.edition?.size,
+    ),
+  );
+  // Kept while the sizes stay the same, so a redraw doesn't set every cover's pose up again.
+  const sizesNow = measured.map(b => `${b.width}x${b.height}`).join(' ');
+  const { boxes, widths, middles, tallest } = useMemo(() => {
+    const all: Box[] = measured;
+    const wide = [...all, ...(hasEnd ? [box] : [])].map(b => b.width);
+    return {
+      boxes: all,
+      widths: wide,
+      middles: shelfMiddles(wide, GAP),
+      tallest: Math.max(box.height, ...all.map(b => b.height)),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sizesNow, hasEnd, box]);
   const strong = size === 'reading';
   // Reading now's middle cover is bigger; its neighbours stand back by half the extra width.
-  const grow: ShelfFocus | undefined = strong
-    ? {
-        grow: focusLook.grow,
-        spread: (box.width * focusLook.grow) / 2 + focusLook.air,
-      }
-    : undefined;
-  /** The extra height the bigger middle cover needs above and below. */
-  const growRoom = grow ? Math.ceil((box.height * grow.grow) / 2) : 0;
-  const glowScale = grow ? 1 + grow.grow : 1;
+  const grow = strong ? focusLook.grow : 0;
+  /** The extra height the bigger middle cover needs above: every book stands on its foot. */
+  const above = spacing.xs + Math.ceil(tallest * grow);
   const count = books.length + (end ? 1 : 0);
   /** At the end of setup the books come in from both sides (1.2). */
   const out = useFlyIn();
@@ -207,7 +244,8 @@ export function BookShelf<B extends ShelfBook>({
   };
   const chosenIndex = books.findIndex(b => b.id === selectedId);
   const firstIndex = chosenIndex >= 0 ? chosenIndex : startIndex(books.length);
-  const scrollX = useSharedValue(scrollFor(firstIndex, STEP));
+  /** Which book is in the middle, part of the way between two as it turns. */
+  const pos = useSharedValue(firstIndex);
   const centred = useSharedValue(firstIndex);
   const [middle, setMiddle] = useState(firstIndex);
   const pop = useSharedValue(1);
@@ -223,7 +261,7 @@ export function BookShelf<B extends ShelfBook>({
     titled.value = end ? books.length : Number.POSITIVE_INFINITY;
   }, [end, books.length, titled]);
   const present = useDerivedValue(() =>
-    Math.min(landed.value, shelfFocus(scrollX.value, STEP, titled.value)),
+    Math.min(landed.value, shelfFocus(pos.value, 1, titled.value)),
   );
   useAnimatedReaction(
     () => present.value,
@@ -231,7 +269,7 @@ export function BookShelf<B extends ShelfBook>({
       if (focus) focus.value = value;
     },
   );
-  const side = Math.max(spacing.md, (width - box.width) / 2);
+  const side = (width - (widths[0] ?? box.width)) / 2;
 
   // The covers in view at the start; once each has drawn, the shelf says so, once. The set is
   // taken when the shelf first has books, so a shelf drawn before the library loads never says
@@ -275,18 +313,18 @@ export function BookShelf<B extends ShelfBook>({
     landed.value = withTiming(1, motionTiming('standard', 'out', reduceMotion));
   }, [landed, reduceMotion]);
   const settle = useCallback(
-    (x: number) => {
-      const index = centredIndex(x, STEP, booksRef.current.length + 1);
+    (at: number) => {
+      const index = centredIndex(at, 1, booksRef.current.length + 1);
       const book = booksRef.current[index];
       if (book) onSelectRef.current?.(book.id);
       fadeIn();
     },
-    [STEP, fadeIn],
+    [fadeIn],
   );
 
   // A tick each time a cover passes the middle, however the shelf is moving.
   useAnimatedReaction(
-    () => centredIndex(scrollX.value, STEP, count),
+    () => centredIndex(pos.value, 1, count),
     (index, previous) => {
       if (previous === null || index === previous) return;
       cancelAnimation(landed);
@@ -300,16 +338,15 @@ export function BookShelf<B extends ShelfBook>({
   /** Moves the shelf so cover `index` sits in the middle, from wherever it is now. */
   const glideTo = useCallback(
     (index: number) => {
-      const x = scrollFor(index, STEP);
-      scrollX.value = withTiming(
-        x,
+      pos.value = withTiming(
+        index,
         motionTiming('standard', 'inOut', reduceMotion),
         done => {
-          if (done) scheduleOnRN(settle, x);
+          if (done) scheduleOnRN(settle, index);
         },
       );
     },
-    [scrollX, reduceMotion, settle, STEP],
+    [pos, reduceMotion, settle],
   );
 
   const panStart = useSharedValue(0);
@@ -321,28 +358,21 @@ export function BookShelf<B extends ShelfBook>({
     onActivate: event => {
       'worklet';
       // Takes over from wherever the shelf is, mid-glide or not.
-      cancelAnimation(scrollX);
-      panStart.value = scrollX.value + event.translationX;
+      cancelAnimation(pos);
+      panStart.value = valueAt(middles, pos.value) + event.translationX;
     },
     onUpdate: event => {
       'worklet';
-      scrollX.value = clampScroll(
-        panStart.value - event.translationX,
-        count,
-        STEP,
-      );
+      pos.value = placeOf(middles, panStart.value - event.translationX);
     },
     onDeactivate: event => {
       'worklet';
-      const x = scrollFor(
-        settleIndex(scrollX.value, -event.velocityX, count, STEP),
-        STEP,
-      );
-      scrollX.value = withSpring(
-        x,
-        { ...spring.glide, velocity: -event.velocityX },
+      const to = settlePlace(middles, pos.value, -event.velocityX);
+      pos.value = withSpring(
+        to,
+        { ...spring.glide, velocity: -event.velocityX / STEP },
         done => {
-          if (done) scheduleOnRN(settle, x);
+          if (done) scheduleOnRN(settle, to);
         },
       );
     },
@@ -400,14 +430,14 @@ export function BookShelf<B extends ShelfBook>({
     if (index < 0 || index === centred.value) return;
     centred.value = index;
     setMiddle(index);
-    scrollX.value = withTiming(
-      scrollFor(index, STEP),
+    pos.value = withTiming(
+      index,
       motionTiming('standard', 'inOut', reduceMotion),
       done => {
         if (done) scheduleOnRN(fadeIn);
       },
     );
-  }, [books, selectedId, centred, scrollX, reduceMotion, STEP, fadeIn]);
+  }, [books, selectedId, centred, pos, reduceMotion, fadeIn]);
 
   // A pile that shrinks past its middle book keeps a book in the middle.
   useEffect(() => {
@@ -445,7 +475,7 @@ export function BookShelf<B extends ShelfBook>({
   }
 
   const rowStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: -scrollX.value }],
+    transform: [{ translateX: -valueAt(middles, pos.value) }],
   }));
 
   const captionStyle = useAnimatedStyle(() => ({
@@ -455,6 +485,11 @@ export function BookShelf<B extends ShelfBook>({
 
   const shown = books[Math.min(middle, books.length - 1)];
   const lines = caption && shown ? caption(shown) : [];
+  const middleBox = boxes[middle] ?? box;
+  const glowing = {
+    width: middleBox.width * (1 + grow),
+    height: middleBox.height * (1 + grow),
+  };
 
   return (
     <View style={styles.band}>
@@ -463,15 +498,14 @@ export function BookShelf<B extends ShelfBook>({
         pointerEvents="none"
         style={[
           styles.glowBox,
-          { height: box.height + spacing.xs * 2 + growRoom * 2 },
+          { top: above + tallest - glowing.height, height: glowing.height },
         ]}
       >
         <CoverGlow
           binding={glow ?? null}
           color={light ?? undefined}
           reach={light ? LIGHT_REACH : undefined}
-          width={box.width * glowScale}
-          height={box.height * glowScale}
+          {...glowing}
           strength={focus}
         />
       </View>
@@ -481,8 +515,11 @@ export function BookShelf<B extends ShelfBook>({
             styles.shelf,
             { paddingHorizontal: side },
             {
-              paddingTop: spacing.xs + growRoom,
-              paddingBottom: shelfFoot[size] + growRoom,
+              paddingTop: above,
+              paddingBottom: shelfFoot[size],
+              // The covers, and the bar under the middle one.
+              minHeight:
+                above + tallest + shelfMark[size] + MARK + shelfFoot[size],
             },
             rowStyle,
           ]}
@@ -491,13 +528,15 @@ export function BookShelf<B extends ShelfBook>({
         >
           {books.map((book, index) => {
             const isMiddle = index === middle;
+            const own = boxes[index] ?? box;
             return (
               <Slot
                 key={book.id}
                 index={index}
                 step={STEP}
-                width={box.width}
-                scrollX={scrollX}
+                width={own.width}
+                widths={widths}
+                pos={pos}
                 pop={pop}
                 popIndex={popIndex}
                 flat={reduceMotion}
@@ -556,11 +595,12 @@ export function BookShelf<B extends ShelfBook>({
                       style={isMiddle && swipeEnabled && liftStyle}
                     >
                       {tabs?.[book.id]?.length ? (
-                        <CoverTabs tabs={tabs[book.id]} {...box} />
+                        <CoverTabs tabs={tabs[book.id]} {...own} />
                       ) : null}
                       <BookCover
                         binding={book.binding ?? bindingForTitle(book.title)}
-                        size={size === 'reading' ? 'shelf' : 'title'}
+                        size={coverSize}
+                        box={own}
                         title={book.title}
                         image={covers[book.id]}
                         onLoad={() => coverDrawn(book.id)}
@@ -577,7 +617,8 @@ export function BookShelf<B extends ShelfBook>({
               index={books.length}
               step={STEP}
               width={box.width}
-              scrollX={scrollX}
+              widths={widths}
+              pos={pos}
               pop={pop}
               popIndex={popIndex}
               flat={reduceMotion}
@@ -648,7 +689,7 @@ interface Fly {
 /** One place on the shelf, posed on the curve by how far it is from the middle. */
 function Slot({
   index,
-  scrollX,
+  pos,
   pop,
   popIndex,
   flat,
@@ -656,25 +697,37 @@ function Slot({
   fly,
   step,
   width,
+  widths,
   children,
 }: {
   index: number;
+  /** From one ordinary book to the next, in points. */
   step: number;
   width: number;
-  scrollX: SharedValue<number>;
+  /** How wide every place on the shelf is. */
+  widths: readonly number[];
+  pos: SharedValue<number>;
   pop: SharedValue<number>;
   popIndex: SharedValue<number>;
   flat: boolean;
-  /** Reading now: the middle cover grows and its neighbours stand back. */
-  focus?: ShelfFocus;
+  /** Reading now: how much the middle cover grows, and its neighbours stand back for it. */
+  focus: number;
   fly: Fly;
   children: React.ReactNode;
 }) {
+  const styles = useStyles();
   const { out, far, from } = fly;
   const pose = useAnimatedStyle(() => {
-    const offset = (index * step - scrollX.value) / step;
+    const offset = index - pos.value;
+    const makesRoom: ShelfFocus | undefined =
+      focus > 0
+        ? {
+            grow: focus,
+            spread: (valueAt(widths, pos.value) * focus) / 2 + focusLook.air,
+          }
+        : undefined;
     const at = flyingOffset(offset, out.value, far, from);
-    const p = coverPose(at, shelfCurve, flat, focus);
+    const p = coverPose(at, shelfCurve, flat, makesRoom);
     const grow = popIndex.value === index ? pop.value : 1;
     return {
       transform: [
@@ -692,20 +745,27 @@ function Slot({
       ],
     };
   });
-  return <Animated.View style={[{ width }, pose]}>{children}</Animated.View>;
+  return (
+    <Animated.View style={[styles.slot, { width }, pose]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 const useStyles = makeStyles((colors, type) => ({
   // Nothing clips here, so the covers' shadows and the glow spread freely.
   band: { gap: spacing.xs },
-  glowBox: { position: 'absolute', top: 0, left: 0, right: 0 },
+  glowBox: { position: 'absolute', left: 0, right: 0 },
   shelf: {
     flexDirection: 'row',
     alignSelf: 'flex-start',
+    alignItems: 'flex-end',
     gap: GAP,
   },
+  // It leans and grows from its foot, so every book stands on the same line.
+  slot: { transformOrigin: '50% 100%' },
   book: { alignItems: 'center' },
-  mark: { width: 40, height: 2, borderRadius: 1 },
+  mark: { width: 40, height: MARK, borderRadius: 1 },
   markOn: { backgroundColor: colors.gilt },
   endCover: {
     borderRadius: radius.sm,

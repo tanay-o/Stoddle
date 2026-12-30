@@ -141,12 +141,6 @@ export function centredIndex(
   return Math.max(0, Math.min(count - 1, index));
 }
 
-/** How far to scroll so that cover `index` sits in the middle. */
-export function scrollFor(index: number, step: number): number {
-  'worklet';
-  return Math.max(0, index) * step;
-}
-
 /**
  * The book a pile's shelf starts on: the middle one, so a short pile sits centred as a group
  * (one book alone in the middle, three with the second in the middle).
@@ -173,10 +167,16 @@ export function settleIndex(
   return centredIndex(scrollX + velocity * FLING_CARRY, step, count);
 }
 
-/** Keeps a scroll between the first cover and the last of `count` in the middle. */
-export function clampScroll(x: number, count: number, step: number): number {
+/** The same on a shelf of books of their own widths (`shelfMiddles`): the book it rests on. */
+export function settlePlace(
+  middles: readonly number[],
+  at: number,
+  velocity: number,
+): number {
   'worklet';
-  return Math.max(0, Math.min(Math.max(0, count - 1) * step, x));
+  return Math.round(
+    placeOf(middles, valueAt(middles, at) + velocity * FLING_CARRY),
+  );
 }
 
 /**
