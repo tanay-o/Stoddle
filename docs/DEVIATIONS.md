@@ -1228,3 +1228,10 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **An ISBN found in Search isn't kept on the book**, as with one typed there: on a book it stands for a scan. What the library said about the edition is.
 - **"Open Library doesn't know this book"** is now "Stoddle couldn't find this book", as more than one library is asked.
 - **Measured** with `scripts/live/bookSources.live.ts`: German ISBNs 10 of 10, up from 3; French 9 of 10, up from 8. The Indian ones are unchanged, 14 of 54.
+
+## A back cover that looks real (pictures approved 2026-12-30)
+
+- **A back nobody photographed is drawn** (`drawnBack` in `ui/bookSkin.ts`): the genre, the description cut at the end of a sentence, the publisher, and a white label with the ISBN and its real barcode (`domain/ean13.ts`). What isn't known is left out, and nothing is made up: no price, no praise.
+- **The reader's own photo always takes its place.** The drawn one never counts as photographed, so the ask for a photo and its Bloom stay. A Stoddle pick keeps its own back.
+- **The barcode can be scanned.** Each bar is two whole pixels wide. Drawn with Skia on a Mac, Apple's reader read it flat and at an angle; it hasn't been scanned off a phone yet.
+- **The drawn spine** sets a long title smaller before cutting it, and finds a font for a title in any script. It had only the serif's own letters, so a Hindi title would have shown as boxes.

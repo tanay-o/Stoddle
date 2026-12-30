@@ -145,7 +145,7 @@ import { BookStoryCard } from './BookStory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
-import { lookOf, useBookShape } from './preparedBook';
+import { lookOf, useBackWords, useBookShape } from './preparedBook';
 import { useSharpFront } from './useSharpFront';
 import { measureShelfSlot } from './shelfSlots';
 import { TiltCover } from './TiltCover';
@@ -255,6 +255,7 @@ export function BookScreen({ route, navigation }: Props) {
     [pick, cover, id],
   );
   const shape = useBookShape(id);
+  const words = useBackWords(id);
   const pickName = useProfiles(state => state.active()?.name ?? '');
   const copy = theirs?.copy ?? (book?.stoddle ? pickCopy : ownCopy);
   const inHand = book?.owned || theirs !== null || pick !== null;
@@ -894,7 +895,7 @@ export function BookScreen({ route, navigation }: Props) {
     else openDisplay(image).catch(() => {});
   }
   flies3D.current = () => {
-    const look = copyShown ? lookOf(book, copy, pickName, shape, sharpFront) : null;
+    const look = copyShown ? lookOf(book, copy, pickName, shape, words, sharpFront) : null;
     return look ? keptParts(look) : null;
   };
   const openHint = !copyShown
@@ -915,6 +916,7 @@ export function BookScreen({ route, navigation }: Props) {
             back={copy?.back ?? null}
             pages={book.totalPages}
             shape={shape}
+            words={words}
             condition={copy?.condition ?? null}
             seed={book.id}
             pickFor={book.stoddle ? pickName : null}

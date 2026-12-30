@@ -29,6 +29,11 @@ export interface BookLook {
   seed: string;
   /** Whom a Stoddle pick is for, on its back ('' without a name); null for any other book. */
   pickFor: string | null;
+  /** What its back says while it isn't photographed (`BackWords`). */
+  genre: string;
+  about: string;
+  publisher: string;
+  isbn: string;
 }
 
 const KEPT = 2;
