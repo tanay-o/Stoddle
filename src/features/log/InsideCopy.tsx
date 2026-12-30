@@ -146,7 +146,7 @@ export function InsideCopy({
   readAt: number;
   parts: BookParts;
   /** Where the middle of the closed book is on the screen, and how it is turned. */
-  from: { x: number; y: number; turn: number };
+  from: { x: number; y: number; turn: number; scale: number };
   /** `mine`: it opens at the first page the reader added. */
   startAt?: 'first' | 'mine';
   title?: string;
@@ -248,7 +248,7 @@ export function InsideCopy({
     return {
       turn: go(from.turn, 0),
       tilt: go(BOOK.tilt, openBook.tilt),
-      scale: go(1, small),
+      scale: go(from.scale, small),
       x: go(from.x, width / 2 + (openBook.x * width) / 360),
       y: go(from.y, height / 2 + openBook.y),
       // Its pages are drawn at the usual width.

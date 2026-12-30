@@ -65,6 +65,7 @@ import {
   wearCover as putCoverOn,
 } from '../../stores/bookCopies';
 import { useBookTabs, usePick } from '../../stores/bookTabs';
+import { usePrintedSize } from '../../stores/printedSizes';
 import { useProfiles } from '../../stores/profiles';
 import { useBorrowedCopy } from '../../stores/borrowed';
 import { useEditionCovers } from '../../stores/editionCovers';
@@ -78,6 +79,7 @@ import { BackBar } from '../../ui/BackButton';
 import { Book3D } from '../../ui/Book3D';
 import { Button } from '../../ui/Button';
 import { BookCover } from '../../ui/BookCover';
+import { coverBox } from '../../ui/coverBox';
 import { BookFlyer } from '../../ui/BookFlyer';
 import { formatDate } from '../../ui/format';
 import { haptics } from '../../ui/haptics';
@@ -118,7 +120,7 @@ import type { FinishedAnswer } from '../../domain/logDraft';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import { duration, ease, motionTiming } from '../../ui/motion';
 import { meshErrorText } from '../meshErrorText';
-import { coverSizes, makeStyles, sizes, spacing } from '../../ui/theme';
+import { makeStyles, sizes, spacing } from '../../ui/theme';
 import { Marquee } from '../../ui/Marquee';
 import { CoverGlow } from '../../ui/CoverGlow';
 import { circlesOfBook, openCircleFrom } from './bookCircles';
@@ -139,13 +141,12 @@ import type { PhotoSource } from '../scan/openBookPhoto';
 import { DETAILS_DONE_MS, DETAILS_ICONS, DETAILS_LABELS } from './DetailsGem';
 import { CoverTiles } from './CoverTiles';
 import { EditionCarousel } from './EditionCarousel';
-import { CARD } from './coverCard';
 import { SessionHistory } from './SessionHistory';
 import { BookStoryCard } from './BookStory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
-import { lookOf, useBackWords, useBookShape } from './preparedBook';
+import { lookOf, useBackWords } from './preparedBook';
 import { useSharpFront } from './useSharpFront';
 import { measureShelfSlot } from './shelfSlots';
 import { TiltCover } from './TiltCover';
@@ -254,7 +255,12 @@ export function BookScreen({ route, navigation }: Props) {
     () => (pick && cover ? lendersCopy(id, cover, null) : null),
     [pick, cover, id],
   );
-  const shape = useBookShape(id);
+  const printed = usePrintedSize(id);
+  /** The large cover the book wears: where the flight lands, and how tall its place is. */
+  const large = useMemo(
+    () => coverBox('large', cover, printed),
+    [cover, printed],
+  );
   const words = useBackWords(id);
   const pickName = useProfiles(state => state.active()?.name ?? '');
   const copy = theirs?.copy ?? (book?.stoddle ? pickCopy : ownCopy);
@@ -804,6 +810,7 @@ export function BookScreen({ route, navigation }: Props) {
 
   const coverEl = (
     <BookCover
+      printed={printed}
       binding={binding}
       size="large"
       title={book.title}
@@ -895,7 +902,9 @@ export function BookScreen({ route, navigation }: Props) {
     else openDisplay(image).catch(() => {});
   }
   flies3D.current = () => {
-    const look = copyShown ? lookOf(book, copy, pickName, shape, words, sharpFront) : null;
+    const look = copyShown
+      ? lookOf(book, copy, pickName, printed, words, sharpFront)
+      : null;
     return look ? keptParts(look) : null;
   };
   const openHint = !copyShown
@@ -915,7 +924,7 @@ export function BookScreen({ route, navigation }: Props) {
             spine={copy?.spine ?? null}
             back={copy?.back ?? null}
             pages={book.totalPages}
-            shape={shape}
+            printed={printed}
             words={words}
             condition={copy?.condition ?? null}
             seed={book.id}
@@ -984,7 +993,14 @@ export function BookScreen({ route, navigation }: Props) {
             }}
             style={[
               styles.coverBox,
-              carousel && styles.carouselBox,
+              carousel && [
+                styles.carouselBox,
+                {
+                  width: large.width,
+                  height: large.height + 2 * spacing.md,
+                  marginBottom: -(large.height + 2 * spacing.md) - spacing.lg,
+                },
+              ],
               !landed && styles.hidden,
             ]}
           >
@@ -993,14 +1009,10 @@ export function BookScreen({ route, navigation }: Props) {
               ref={coverRef}
               testID="cover-place"
               collapsable={false}
-              style={styles.coverPlace}
+              style={large}
             >
               {/* The circle's glow sits behind the cover only. */}
-              <CoverGlow
-                binding={sharedWith[0]?.binding ?? null}
-                width={CARD.width}
-                height={CARD.height}
-              />
+              <CoverGlow binding={sharedWith[0]?.binding ?? null} {...large} />
               {carousel ? null : in3D ? in3D(flatCover) : flatCover}
               {carousel ? null : corner}
             </View>
@@ -1011,6 +1023,7 @@ export function BookScreen({ route, navigation }: Props) {
                 title={book.title}
                 binding={binding}
                 items={items}
+                printed={printed}
                 corner={corner}
                 in3D={in3D}
                 openHint={openHint}
@@ -1214,13 +1227,14 @@ export function BookScreen({ route, navigation }: Props) {
           ]}
         >
           {copyShown && tabs.length > 0 ? (
-            <CoverTabs tabs={tabs} {...coverSizes.large} />
+            <CoverTabs tabs={tabs} {...large} />
           ) : null}
           <BookCover
             binding={binding}
             size="large"
             title={book.title}
             image={cover}
+            box={large}
             shadow={false}
           />
         </Animated.View>
@@ -1231,6 +1245,7 @@ export function BookScreen({ route, navigation }: Props) {
           title={book.title}
           binding={binding}
           image={display.image}
+          printed={printed}
           glow={rims[0]}
           from={display.from}
           // The whole screen inside the safe area: the dial and the gems step away meanwhile.
@@ -1322,17 +1337,11 @@ const useStyles = makeStyles((colors, type) => ({
   flyer: { position: 'absolute' },
   pickButtons: { gap: spacing.sm },
   coverBox: { alignItems: 'center', paddingVertical: spacing.md },
-  coverPlace: { width: CARD.width, height: CARD.height },
   /**
    * With a carousel, this box only marks where the middle cover sits, for the flight in and out;
    * the carousel draws over it.
    */
-  carouselBox: {
-    alignSelf: 'center',
-    width: CARD.width,
-    height: CARD.height + 2 * spacing.md,
-    marginBottom: -(CARD.height + 2 * spacing.md) - spacing.lg,
-  },
+  carouselBox: { alignSelf: 'center' },
   carousel: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md },
   headingRow: {
     flexDirection: 'row',

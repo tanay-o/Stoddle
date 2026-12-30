@@ -8,6 +8,9 @@ import {
   scrollFor,
   shelfFocus,
   startIndex,
+  placeOf,
+  shelfMiddles,
+  valueAt,
 } from '../../src/domain/shelf';
 
 const curve = { lift: 10, tilt: 6, shrink: 0.05 };
@@ -150,5 +153,29 @@ describe('shelfFocus', () => {
     expect(shelfFocus(195, 100, 2)).toBe(0);
     // No books at all: only the slot.
     expect(shelfFocus(0, 100, 0)).toBe(0);
+  });
+});
+
+describe('a shelf of books of their own widths', () => {
+  const middles = shelfMiddles([60, 100, 80], 18);
+  it('leaves the same gap between every two', () => {
+    expect(middles).toEqual([0, 98, 206]);
+    expect(shelfMiddles([], 18)).toEqual([]);
+    expect(shelfMiddles([70], 18)).toEqual([0]);
+  });
+  it('finds what lies part of the way between two books, and back', () => {
+    expect(valueAt(middles, 1)).toBe(98);
+    expect(valueAt(middles, 1.5)).toBe(152);
+    for (const at of [0, 0.25, 1, 1.5, 2])
+      expect(placeOf(middles, valueAt(middles, at))).toBeCloseTo(at);
+  });
+  it('is held between the first book and the last', () => {
+    expect(valueAt(middles, -3)).toBe(0);
+    expect(valueAt(middles, 9)).toBe(206);
+    expect(placeOf(middles, -40)).toBe(0);
+    expect(placeOf(middles, 999)).toBe(2);
+    expect(valueAt([], 1)).toBe(0);
+    expect(placeOf([0], 50)).toBe(0);
+    expect(valueAt([5], 0)).toBe(5);
   });
 });

@@ -223,26 +223,6 @@ export function sizeLine(size: PrintedSize | null): string | null {
     : `${cm(size.height)} × ${cm(size.width)} cm`;
 }
 
-/** The shape of the 3D book: its width and thickness for each part of its height; 0 where not known. */
-export interface BookShape {
-  wide: number;
-  thick: number;
-}
-export const NO_SHAPE: BookShape = { wide: 0, thick: 0 };
-
-/** Shapes past these are taken for a mistake in the catalogue, or a book the pages can't be drawn on. */
-const NARROWEST = 0.54;
-const WIDEST = 0.88;
-const THICKEST = 0.4;
-
-export function shapeOf(size: PrintedSize | null | undefined): BookShape {
-  if (!size || size.width === null) return NO_SHAPE;
-  const wide = size.width / size.height;
-  if (wide < NARROWEST || wide > WIDEST) return NO_SHAPE;
-  const thick = (size.thickness ?? 0) / size.height;
-  return { wide, thick: thick <= THICKEST ? thick : 0 };
-}
-
 const str = (v: unknown) => text(v);
 const side = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= LARGEST

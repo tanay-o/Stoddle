@@ -10,6 +10,7 @@ import { getCopy } from '../../data/bookCopies';
 import { bindingForTitle } from '../../domain/bindings';
 import type { BookCopy } from '../../domain/bookCopy';
 import { useLibrary } from '../../stores/library';
+import { usePrintedSize } from '../../stores/printedSizes';
 import { services } from '../../stores/services';
 import { Book3D } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
@@ -49,10 +50,12 @@ export function SuggestedLook({
   const styles = useStyles();
   const book = useLibrary(s => s.books.find(b => b.id === bookId));
   const cover = useLibrary(s => s.covers[bookId]);
+  const printed = usePrintedSize(bookId);
   if (!book) return null;
   const flat = (
     <BookCover
       size="large"
+      printed={printed}
       binding={book.binding ?? bindingForTitle(book.title)}
       title={book.title}
       image={copy?.front ?? cover}
@@ -69,6 +72,7 @@ export function SuggestedLook({
             spine={copy.spine}
             back={copy.back}
             pages={book.totalPages}
+            printed={printed}
             condition={copy.condition}
             seed={book.id}
             onCover={() => {}}
