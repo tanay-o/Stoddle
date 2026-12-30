@@ -1267,3 +1267,15 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **When it is reached:** a daily reader's document at about 85 shared quotes. `rsvp`, with weekly meetups and check-in, after about 32 weeks with 50 members, 76 with 20, 120 with 12, and not within three years with 8.
 - **Deleting makes a document smaller:** 100 quotes took 23.8 KiB, and 5.7 KiB once 90 were deleted. So moving old entries out works. Rewriting the sessions after nine weeks doesn't pile up either.
 - **The Debug screen** (development builds) lists the open circle's documents with their sizes, over `docSize`.
+
+## Shared quotes and thoughts in more than one document (step 12b, user's decision 2026-12-30)
+
+- **What:** once a member's document nears 24 KiB, new quotes and thoughts go in `s.<address>.1`, then `.2`, each kept under 24 KiB. In one already too full, the oldest move out until it is under 24 KiB again, aiming for 20. Rules in `domain/sharedDocs.ts`, reading and writing in `stores/sharedItems.ts`.
+- **When:** as something is shared, after a session is logged in the circle, and once a launch when a circle opens.
+- **Nothing is lost on the way:** an item is saved in its new place before it leaves the old one, and in both it counts once. `save` in `MeshService.ts` waits for the SDK's flush, which `flush` doesn't.
+- **Older versions** ignore the new documents. They keep what they had received, and miss only what goes there until they update.
+- **The limit itself can't be raised:** it is fixed inside the SDK's compiled engine, with no setting, and the receiving phone would have to agree.
+- **Meetup replies stay in one document** (user, 2026-12-30). A big circle reaches the limit there after months: 32 weeks with 50 members, 76 with 20. It needs a design of its own.
+- **The fake mesh** no longer sends a whole document over 32 KiB to a phone that has none of it.
+- **Measured** with the SDK's engine: a year of daily reading and 150 quotes, 46.7 KiB, became 22.6, 22.7 and 7.5 KiB.
+- Not run on phones yet.

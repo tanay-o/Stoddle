@@ -14,6 +14,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 - **Books with no author** (user's request): magazines, journals and guidebooks can be added without one. Stoddle fills in who published it when Open Library knows, or you can type it.
 
 ### Fixed
+- **Someone who joins your circle gets everything**, also from a member who has shared a great many quotes.
 - **More little-known books are found** (user's request): a book the first search misses is asked for in other ways before Stoddle gives up.
 - **Hindi and Marathi titles find their books**, in Search, Paste a list and Find online, also when Open Library has them only in Latin letters.
 - **Hindi, Marathi, Gujarati, Tamil, Telugu and Kannada books show in their own script** (user's request) when you scan or search for them: गोदान, not Godāna. The author too, when Open Library has the exact spelling. Books already on your shelf stay as they are.

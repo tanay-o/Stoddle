@@ -9,6 +9,7 @@ import { MeshError } from '../mesh/MeshError';
 import type { MeshService } from '../mesh/MeshService';
 import { useChat } from './chat';
 import { services } from './services';
+import { tidyShared } from './sharedItems';
 import { useStats } from './stats';
 
 async function applyWrite(
@@ -64,6 +65,8 @@ export function updateOwnCircleLog(
     for (const write of planLogWrites(before, after, Date.now(), bookId))
       await applyWrite(mesh, circle, doc, write);
     mesh.flush(circle, doc);
+    // Reading fills this document too, beside what was shared (step 12b).
+    tidyShared(circle).catch(error => console.warn('[circle] tidy', error));
     // The open chat's spoiler guard follows its book's page.
     const chat = useChat.getState();
     if (chat.circleId === circle && chatGuardBook(chat.bookId) === bookId)

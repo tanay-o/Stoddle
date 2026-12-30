@@ -207,6 +207,8 @@ export interface MeshService {
    * for a single change the reader made, so it isn't lost if the app is closed straight after.
    */
   flush(circle: CircleId, doc: string, now?: boolean): void;
+  /** As `flush` at once, resolving when the changes are saved on this phone (2026-12-30). */
+  save(circle: CircleId, doc: string): Promise<void>;
 
   on<E extends MeshEvent['type']>(type: E, fn: (e: Extract<MeshEvent, { type: E }>) => void): () => void;
 }

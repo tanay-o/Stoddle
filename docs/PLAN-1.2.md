@@ -257,8 +257,9 @@ Planned on 2026-12-24 (`docs/sdk-0.35-plan`), and chosen on 2026-12-30 to come b
 - With the SDK's real engine on a Mac (its Python package), in Stoddle's own format: `p.<address>`, `rsvp`, `events` and `room`, light and heavy.
 - `docSize(circle, doc)` in `MeshService.ts`, and the open circle's documents on the Debug screen, largest first, those over 24 KiB marked.
 - **Stop and show the user the numbers.** They decide which parts of 12b are built.
+- **Done 2026-12-30.** The numbers are in `docs/DEVIATIONS.md`. The user chose to split quotes and thoughts, and to leave meetup replies.
 
-**12b. Split what needs it**
+**12b. Split what needs it** (quotes and thoughts built 2026-12-30, phone check pending)
 - **Shared quotes and thoughts:** once `p.<address>` nears 24 KiB, new ones go to `s.<address>.<n>`, each kept under 24 KiB. The oldest move out of a document already too big: written and flushed in the new place first, then removed from the old one. Items keep their key, so a copy in both counts once.
 - **Meetup replies (`rsvp`):** every member writes there, so a split needs a design and the user's yes first.
 - The fake gets the 32 KiB rule. Older phones ignore `s.` documents and miss only what is kept there, until they update.

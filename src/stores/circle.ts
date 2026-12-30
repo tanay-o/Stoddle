@@ -20,8 +20,6 @@ import {
   fromJsonValue,
   hiddenKey,
   memberDocName,
-  memberOfDoc,
-  ownMemberDoc,
   toJsonValue,
 } from '../domain/docs';
 import {
@@ -54,11 +52,6 @@ import {
   placeValue,
 } from '../domain/paintingPlace';
 import type { PaintingPlace } from '../domain/paintingPlace';
-import {
-  SHARED_COLLECTION,
-  contributionValue,
-  contributionsFromDoc,
-} from '../domain/contributions';
 import type {
   Contribution,
   ReceivedContribution,
@@ -93,6 +86,7 @@ import { docToCard } from '../domain/shareCard';
 import type { ShareCard } from '../domain/shareCard';
 import { localDate } from '../domain/week';
 import { attachCirclePhotos } from './circlePhotos';
+import { sharedInCircle, tidyOnOpen, writeShared } from './sharedItems';
 import { services } from './services';
 import { deviceTimeZone } from './stats';
 import { timesAway, untilActive } from './backgroundWork';
@@ -302,21 +296,7 @@ export const useCircle = create<CircleState>()((set, get) => ({
         const admins = members.filter(m => m.role === 'admin').length;
         // Shared items from every member doc, members who left included (2026-12-05): a giver
         // who leaves takes nothing back, and a later joiner still gets what they gave.
-        const givers = new Set(addresses);
-        for (const doc of await mesh.listDocs(target).catch(() => [])) {
-          const giver = memberOfDoc(doc);
-          if (giver) givers.add(giver);
-        }
-        const arrived = (
-          await Promise.all(
-            [...givers].map(async a =>
-              contributionsFromDoc(
-                await mesh.docJson(target, memberDocName(a)).catch(() => null),
-                a,
-              ),
-            ),
-          )
-        ).flat();
+        const arrived = await sharedInCircle(target, addresses);
         const database = await services().db;
         await putShared(database, target, arrived);
         const shared = await listShared(database, target);
@@ -357,6 +337,9 @@ export const useCircle = create<CircleState>()((set, get) => ({
           });
         }
       } while (dirty);
+      const opened = get().circleId;
+      // Not while the mesh is closed: it is tried again the next time the circle loads.
+      if (opened) tidyOnOpen(opened).catch(() => {});
       // Covers come on their own (2026-12-05): from this phone's own copy, or, unless Internet
       // is Never, from Open Library.
       if (get().coversWanted.length > 0)
@@ -616,7 +599,7 @@ export const useCircle = create<CircleState>()((set, get) => ({
  */
 /**
  * Gives a circle quotes, thoughts or a cover id (0.11.0), from anywhere (the book view shares
- * into a circle that isn't open). Written to your own member doc; the open circle reloads.
+ * into a circle that isn't open). Written to your own documents; the open circle reloads.
  */
 export async function shareWithCircle(
   circle: string,
@@ -624,19 +607,7 @@ export async function shareWithCircle(
 ): Promise<void> {
   if (items.length === 0) return;
   await meshReady();
-  const { mesh } = services();
-  const me = mesh.address();
-  if (!me) return;
-  const doc = ownMemberDoc(me, me);
-  for (const { key, item } of items)
-    await mesh.mapSet(
-      circle,
-      doc,
-      SHARED_COLLECTION,
-      key,
-      contributionValue(item),
-    );
-  mesh.flush(circle, doc);
+  await writeShared(circle, items);
   if (useCircle.getState().circleId === circle)
     await useCircle.getState().load(circle);
 }

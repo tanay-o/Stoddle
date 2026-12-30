@@ -256,6 +256,14 @@ describe('startup', () => {
     ]);
   });
 
+  test('save waits for the SDK to have kept the changes', async () => {
+    const { service } = build();
+    await service.start();
+    latestStore().flush.mockRejectedValueOnce(new Error('full'));
+    await expect(service.save('c1', 'room')).rejects.toThrow('full');
+    await expect(service.save('c1', 'room')).resolves.toBeUndefined();
+  });
+
   test("asks the SDK for a document's size", async () => {
     const { service } = build();
     await service.start();
