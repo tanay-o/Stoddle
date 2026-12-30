@@ -28,7 +28,8 @@ test('it lands in its place, turned as the book there is', () => {
     scale: 1,
     x: 190,
     y: 252,
-  });
+      wide: 1,
+    });
 });
 
 test('it goes back from however it was turned, the short way round', () => {

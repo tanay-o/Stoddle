@@ -60,6 +60,8 @@ export function bookFlight(
   progress: number,
   turn: number,
   depth: number,
+  /** How wide it is for the usual shape: it takes its own as it leaves Shelf. */
+  wide = 1,
 ): BookPose {
   'worklet';
   const p = Math.max(0, Math.min(1, progress));
@@ -71,6 +73,7 @@ export function bookFlight(
     scale: go(start, 1),
     x: go(from.x + from.width / 2, to.x + to.width / 2),
     y: go(from.y + from.height / 2, to.y + to.height / 2),
+    wide: go(1, wide),
   };
 }
 

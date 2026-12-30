@@ -31,6 +31,8 @@ import {
 import type { BookPose } from '../domain/book3d';
 import type { BookTab } from '../domain/bookTabs';
 import type { CopyCondition } from '../domain/bookCopy';
+import { NO_SHAPE } from '../domain/editionFacts';
+import type { BookShape } from '../domain/editionFacts';
 import { edgeRefs, useWaitForEdges } from './EdgeSwipe';
 import { drawBook, tabMeshes } from './bookMesh';
 import type { BookParts } from './bookMesh';
@@ -54,7 +56,7 @@ const SIDES = [
 ];
 
 /** How the closed book lies on its canvas when turned by `turn` degrees. */
-const poseAt = (turn: number): BookPose => {
+const poseAt = (turn: number, wide: number): BookPose => {
   'worklet';
   return {
     turn,
@@ -62,6 +64,7 @@ const poseAt = (turn: number): BookPose => {
     scale: 1,
     x: WIDE / 2,
     y: TALL / 2,
+    wide,
   };
 };
 
@@ -81,6 +84,7 @@ export function Book3D({
   spine,
   back,
   pages,
+  shape = NO_SHAPE,
   condition,
   seed,
   pickFor = null,
@@ -104,6 +108,8 @@ export function Book3D({
   back: string | null;
   /** The book's page count, for how thick it is. */
   pages: number;
+  /** Its printed shape, when it is known (2026-12-30). */
+  shape?: BookShape;
   condition: CopyCondition | null;
   /** The book's own, so its wear is always the same: its id. */
   seed: string;
@@ -139,11 +145,25 @@ export function Book3D({
       spine,
       back,
       pages,
+      wide: shape.wide,
+      thick: shape.thick,
       condition,
       seed,
       pickFor,
     }),
-    [title, author, front, spine, back, pages, condition, seed, pickFor],
+    [
+      title,
+      author,
+      front,
+      spine,
+      back,
+      pages,
+      shape.wide,
+      shape.thick,
+      condition,
+      seed,
+      pickFor,
+    ],
   );
   const [parts, setParts] = useState<BookParts | null>(() => keptParts(look));
   const stuck = useMemo(() => tabMeshes(tabs), [tabs]);
@@ -177,7 +197,7 @@ export function Book3D({
   }, [drawn, turn, reduceMotion]);
 
   const picture = useDerivedValue(() => {
-    const pose = poseAt(turn.value);
+    const pose = poseAt(turn.value, parts?.model.wide ?? 1);
     return createPicture(
       canvas => {
         'worklet';
@@ -246,7 +266,7 @@ export function Book3D({
     const part = opens
       ? partTapped(
           parts.model,
-          poseAt(turn.value),
+          poseAt(turn.value, parts.model.wide),
           event.x + book3dRoom.x,
           event.y + book3dRoom.y,
         )

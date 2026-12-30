@@ -1610,6 +1610,8 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       published: found.published,
       subjects: found.subjects,
       description: found.description,
+      series: found.series ?? null,
+      ...(found.edition ? { edition: found.edition } : {}),
       fetchedAt: Date.now(),
     };
     await putDetails(await db(), id, details);

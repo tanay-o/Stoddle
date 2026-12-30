@@ -58,16 +58,21 @@ const filled = (colour: string, alpha = 1) => {
   return paint;
 };
 
-/** Draws the middle of `image` over a place, filling it, as the flat cover does. */
+/**
+ * Draws the middle of `image` over a place, filling it, as the flat cover does. The place is drawn
+ * `narrow` times as wide in the end, so the picture is stretched to come out true.
+ */
 function fill(
   canvas: SkCanvas,
   image: SkImage,
   x: number,
   wide: number,
   tall: number,
+  narrow = 1,
 ) {
-  const scale = Math.max(wide / image.width(), tall / image.height());
-  const w = wide / scale;
+  const seen = wide * narrow;
+  const scale = Math.max(seen / image.width(), tall / image.height());
+  const w = seen / scale;
   const h = tall / scale;
   canvas.drawImageRectOptions(
     image,
@@ -106,8 +111,8 @@ export function makeSkin(model: BookModel, sides: SkinSides): BookSkin {
   const strip = painted(wide, height, SKIN_SCALE, canvas => {
     if (outline) canvas.clipPath(outline, ClipOp.Intersect, true);
     canvas.drawColor(Skia.Color(`rgb(${side.join(',')})`), BlendMode.Src);
-    fill(canvas, front, width + depth, width, height);
-    if (back) fill(canvas, back, 0, width, height);
+    fill(canvas, front, width + depth, width, height, model.wide);
+    if (back) fill(canvas, back, 0, width, height, model.wide);
     else if (sides.pickFor !== null) pickMark(canvas, sides.pickFor, ink);
     if (spine) fill(canvas, spine, width, depth, height);
     else spineWords(canvas, sides, depth, ink);

@@ -1206,3 +1206,12 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **The photo is the book's cover, and the front of the reader's copy**, so the book's page starts with one photo taken.
 - It takes the place of reading the title page, which was planned.
 - It is also in setup's first book and in Lend, which use the same scanner. With lookups on Never, a scan still goes straight to the form.
+
+## Richer book details (pictures approved 2026-12-30)
+
+- **The reader's own edition** (`domain/editionFacts.ts`): publisher, year, language, format, printed size and translator, from Open Library's record of the book's ISBN. One request more, with the details. Before, a book showed any one of the work's publishers and the year it first came out; that stays for a book with no ISBN, and as First published.
+- **The original title** of a translation is the edition's `translation_of`, else the work's own title, which Open Library gives in the first language. **The series** comes with the search already made, else from the edition, there only when it has a number: without one it is mostly a publisher's line, such as Penguin Classics.
+- **A tile shows only for what is known.** Nothing here is sent with a loan or to a circle. It goes in the reader's own export.
+- **Books looked up before** are asked about once more when opened, only under Always allow, so Ask each time doesn't ask again for every book.
+- **The 3D book has the printed book's shape** when its width and height are known. Its thickness is the photographed spine's, else the printed one, else the page count's. Its points keep the usual width and are narrowed as they are drawn, so the open book's pages, with their notes and drawings, stay the usual shape: the book widens a little as it opens. Shelf keeps its one shape for now (`docs/IDEAS.md`, 1.3).
+- **A sharper front** (`stores/sharpFronts.ts`): Open Library's large picture of the cover the 3D book wears, kept beside the one it wears. It is used only when a small copy of both looks the same, as an ISBN's picture can be another cover. Shelf, circles and loans keep the medium one, so nothing sent gets larger.

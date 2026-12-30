@@ -238,7 +238,7 @@ describe('book details', () => {
       author: 'Frank Herbert',
     });
     expect(url).toBe(
-      'https://openlibrary.org/search.json?isbn=9780441172719&fields=key,first_publish_year,publisher,subject,cover_i&limit=1',
+      'https://openlibrary.org/search.json?isbn=9780441172719&fields=key,title,first_publish_year,publisher,subject,cover_i,series_name,series_position&limit=1',
     );
   });
 
@@ -246,7 +246,7 @@ describe('book details', () => {
     expect(
       openLibraryDetailsUrl({ isbn: null, title: 'The Hobbit', author: '' }),
     ).toBe(
-      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,first_publish_year,publisher,subject,cover_i,title,author_name,language,editions,editions.title,editions.cover_i,editions.number_of_pages,editions.language&limit=5',
+      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,title,first_publish_year,publisher,subject,cover_i,series_name,series_position,author_name,language,editions,editions.title,editions.cover_i,editions.number_of_pages,editions.language&limit=5',
     );
   });
 
@@ -354,6 +354,8 @@ describe('book details', () => {
       publisher: 'Chilton Books',
       published: '1965',
       subjects: ['Science fiction', 'Dune (Imaginary place)'],
+      title: null,
+      series: null,
     });
     expect(parseWorkHit({ docs: [] })).toBeNull();
     expect(
@@ -841,7 +843,7 @@ describe('a book\'s own Open Library ID (2026-12-16)', () => {
         olWork: 'OL893415W',
       }),
     ).toBe(
-      'https://openlibrary.org/search.json?q=key%3A%2Fworks%2FOL893415W&fields=key,first_publish_year,publisher,subject,cover_i&limit=1',
+      'https://openlibrary.org/search.json?q=key%3A%2Fworks%2FOL893415W&fields=key,title,first_publish_year,publisher,subject,cover_i,series_name,series_position&limit=1',
     );
     expect(
       openLibraryDetailsUrl({ isbn: null, title: 'Dune', author: '', olWork: 'bad' }),

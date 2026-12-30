@@ -27,6 +27,7 @@ import { PICK_KINDS, pickKey } from './bookPicks';
 import type { BookPick } from './bookPicks';
 import { readDrawing } from './drawing';
 import type { BookDetails, EditionCover } from './bookLookup';
+import { readFacts, readSeries } from './editionFacts';
 import { MAX_SUBJECTS, parseOlWork } from './bookLookup';
 import { cleanGoals } from './goals';
 import type { Goals } from './goals';
@@ -688,6 +689,7 @@ function readPick(v: unknown): BookPick[] {
 
 function readDetails(v: unknown): BookDetails {
   const o = obj(v);
+  const edition = readFacts(o.edition);
   return {
     publisher: strOrNull(o.publisher),
     published: strOrNull(o.published),
@@ -695,6 +697,8 @@ function readDetails(v: unknown): BookDetails {
       .map(s => str(s))
       .slice(0, MAX_SUBJECTS),
     description: strOrNull(o.description, MAX_LONG),
+    series: readSeries(o.series),
+    ...(edition ? { edition } : {}),
     fetchedAt: num(o.fetchedAt),
   };
 }

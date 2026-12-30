@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Reading what Open Library says about an ISBN. The request itself lives in `data/bookLookup.ts`. */
 import { isObject } from './docJson';
+import { seriesOfDoc } from './editionFacts';
+import type { EditionFacts, Series } from './editionFacts';
 import { normalise } from './importCsv';
 import { toIsbn13 } from './isbn';
 import { hasDevanagari, romanise, soundKey } from './romanise';
@@ -250,6 +252,19 @@ export function openLibraryIsbnCoverUrl(isbn: string | null): string | null {
   return ISBN.test(digits)
     ? `https://covers.openlibrary.org/b/isbn/${digits}-M.jpg?default=false`
     : null;
+}
+
+/**
+ * The large image of a cover (2026-12-30), for the 3D book: by its cover id, or by the book's ISBN.
+ */
+export function openLibraryLargeCoverUrl(
+  cover: { coverId: number } | { isbn: string },
+): string | null {
+  const medium =
+    'coverId' in cover
+      ? openLibraryCoverUrl(cover.coverId)
+      : openLibraryIsbnCoverUrl(cover.isbn);
+  return medium?.replace('-M.jpg', '-L.jpg') ?? null;
 }
 
 const COVER_URL =
@@ -549,6 +564,10 @@ export interface BookDetails {
   subjects: string[];
   /** The work's description, or null when Open Library has none. */
   description: string | null;
+  /** The series it is in, when it is known (2026-12-30). */
+  series?: Series | null;
+  /** The reader's own edition, by its ISBN; left out until its record was asked for. */
+  edition?: EditionFacts;
   fetchedAt: number;
 }
 
@@ -562,6 +581,9 @@ export interface WorkHit {
   publisher: string | null;
   published: string | null;
   subjects: string[];
+  /** The work's own title: a translation's first one. */
+  title: string | null;
+  series: Series | null;
 }
 
 /** Enough to tell a book's genres by (1.2, `bookGenres`): the first few are often shelf words. */
@@ -571,7 +593,7 @@ const WORK_KEY = /^\/works\/OL\d{1,12}W$/;
 const ISBN = /^[0-9]{9}[0-9X]$|^[0-9]{13}$/;
 
 const DETAIL_FIELDS =
-  'fields=key,first_publish_year,publisher,subject,cover_i';
+  'fields=key,title,first_publish_year,publisher,subject,cover_i,series_name,series_position';
 
 /**
  * A book's Open Library work ID (2026-12-16), from what the reader typed in Edit book: the ID
@@ -616,7 +638,7 @@ export function openLibraryDetailsUrl(book: {
 export function openLibraryWorkTryUrl(ask: SearchTry): string {
   return `https://openlibrary.org/search.json?${[
     ...tryQuery(ask),
-    `${DETAIL_FIELDS},title,author_name,${EDITION_FIELDS}`,
+    `${DETAIL_FIELDS},author_name,${EDITION_FIELDS}`,
     `limit=${MAX_RESULTS}`,
   ].join('&')}`;
 }
@@ -905,6 +927,8 @@ export function parseWorkHit(
     publisher: texts(doc.publisher, 1)[0] ?? null,
     published: yearOf(doc.first_publish_year),
     subjects: texts(readableSubjects(doc.subject), MAX_SUBJECTS),
+    title: clean(doc.title),
+    series: seriesOfDoc(doc),
   };
 }
 

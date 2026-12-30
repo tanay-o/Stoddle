@@ -706,8 +706,8 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
           totalPages={book.totalPages}
           initial={initial}
           edition={editionLine(
-            details?.publisher,
-            details?.published,
+            details?.edition?.publisher ?? details?.publisher,
+            details?.edition?.year ?? details?.published,
             book.isbn,
           )}
           pace={paceLine(sessions, page, book.totalPages, Date.now())}

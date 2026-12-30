@@ -2,6 +2,7 @@
 import { BINDING_NAMES } from '../domain/bindings';
 import type { BindingName } from '../domain/bindings';
 import type { BookDetails } from '../domain/bookLookup';
+import { readFacts, readSeries } from '../domain/editionFacts';
 import type { BookFill } from '../domain/importCsv';
 import { isBookStatus } from '../domain/library';
 import type { BookRead, LibraryBook, StoredRead } from '../domain/library';
@@ -405,6 +406,7 @@ export async function deleteBook(db: Db, id: string): Promise<void> {
   await db.execute('DELETE FROM book_sessions WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM book_covers WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM book_details WHERE book_id = ?', [id]);
+  await db.execute('DELETE FROM sharp_fronts WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM book_links WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM book_reads WHERE book_id = ?', [id]);
   await db.execute('DELETE FROM books WHERE id = ?', [id]);
@@ -467,6 +469,7 @@ export async function mergeBooks(
       'book_links',
       'book_covers',
       'book_details',
+      'sharp_fronts',
       'book_editions',
       'cover_unlocks',
       'unlock_tokens',
@@ -653,20 +656,33 @@ function subjectsOf(value: unknown): string[] {
   }
 }
 
+function jsonOf(value: unknown): unknown {
+  if (typeof value !== 'string') return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Every book's details from Get details, by book id. */
 export async function listDetails(
   db: Db,
 ): Promise<Record<string, BookDetails>> {
   const { rows } = await db.execute('SELECT * FROM book_details');
   const details: Record<string, BookDetails> = {};
-  for (const row of rows)
+  for (const row of rows) {
+    const edition = readFacts(jsonOf(row.edition));
     details[String(row.book_id)] = {
       publisher: textOrNull(row.publisher),
       published: textOrNull(row.published),
       subjects: subjectsOf(row.subjects),
       description: textOrNull(row.description),
+      series: readSeries(jsonOf(row.series)),
+      ...(edition ? { edition } : {}),
       fetchedAt: Number(row.fetched_at),
     };
+  }
   return details;
 }
 
@@ -677,17 +693,20 @@ export async function putDetails(
   details: BookDetails,
 ): Promise<void> {
   await db.execute(
-    `INSERT INTO book_details (book_id, publisher, published, subjects, description, fetched_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+    `INSERT INTO book_details (book_id, publisher, published, subjects, description, series, edition, fetched_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(book_id) DO UPDATE SET publisher = excluded.publisher,
        published = excluded.published, subjects = excluded.subjects,
-       description = excluded.description, fetched_at = excluded.fetched_at`,
+       description = excluded.description, series = excluded.series,
+       edition = excluded.edition, fetched_at = excluded.fetched_at`,
     [
       bookId,
       details.publisher,
       details.published,
       JSON.stringify(details.subjects),
       details.description,
+      details.series ? JSON.stringify(details.series) : null,
+      details.edition ? JSON.stringify(details.edition) : null,
       details.fetchedAt,
     ],
   );
