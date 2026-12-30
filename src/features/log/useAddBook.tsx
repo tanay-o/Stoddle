@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { copyOnShelf } from '../../domain/circleBooks';
+import { titleBy } from '../../domain/library';
 import type {
   BookInputError,
   BookStatus,
@@ -70,7 +71,7 @@ export function useAddBook(
       });
       return;
     }
-    const theirs = `“${mine.title}” by ${mine.author} on your shelf has ${
+    const theirs = `${titleBy(mine)} on your shelf has ${
       mine.totalPages > 0 ? `${mine.totalPages} pages` : 'no page count'
     }.`;
     ask({

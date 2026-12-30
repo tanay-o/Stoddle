@@ -37,7 +37,6 @@ type Props = NativeStackScreenProps<CirclesParams, 'CreateCircle'>;
 const ERROR_TEXT: Record<CircleInputError, string> = {
   NAME_REQUIRED: 'Give the circle a name.',
   TITLE_REQUIRED: 'Add the title first.',
-  AUTHOR_REQUIRED: 'Add the author first.',
   PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
   ISBN_INVALID: "That ISBN doesn't look right. Check it, or leave it empty.",
   PAGES_BELOW_LOGGED:
@@ -49,7 +48,6 @@ const ERROR_TEXT: Record<CircleInputError, string> = {
 const SECTION: Record<CircleInputError, 'circle' | 'book' | 'schedule'> = {
   NAME_REQUIRED: 'circle',
   TITLE_REQUIRED: 'book',
-  AUTHOR_REQUIRED: 'book',
   PAGES_NOT_POSITIVE: 'book',
   ISBN_INVALID: 'book',
   PAGES_BELOW_LOGGED: 'book',
@@ -261,7 +259,7 @@ export function CreateCircleScreen({ navigation, route }: Props) {
             <TextRow
               ref={authorRef}
               label="Author"
-              placeholder="Author"
+              placeholder="Or its publisher, or none"
               value={author}
               onChangeText={retype(setAuthor)}
               autoCapitalize="words"

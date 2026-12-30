@@ -34,7 +34,6 @@ type Props = NativeStackScreenProps<LogParams, 'AddBook'>;
 
 const ERROR_TEXT: Record<BookInputError, string> = {
   TITLE_REQUIRED: 'Add the title first.',
-  AUTHOR_REQUIRED: 'Add the author first.',
   PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
 };
 
@@ -183,7 +182,7 @@ export function AddBookScreen({ navigation, route }: Props) {
         <TextRow
           ref={authorRef}
           label="Author"
-          placeholder="Author"
+          placeholder="Or its publisher, or none"
           value={author}
           onChangeText={setAuthor}
           autoCapitalize="words"

@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { doubledBooks } from '../../domain/circleBooks';
+import { titleBy } from '../../domain/library';
 import type { LibraryBook } from '../../domain/library';
 import { mergedPages } from '../../domain/mergeBooks';
 import { useCircles } from '../../stores/circles';
@@ -76,7 +77,7 @@ export function DoubledBook() {
       message: [
         a.totalPages === b.totalPages
           ? null
-          : `“${a.title}” by ${a.author}: one copy has ${pagesOf(
+          : `${titleBy(a)}: one copy has ${pagesOf(
               a,
             )}, the other ${pagesOf(b)}. Joined, it has ${pages}.`,
         "One book stays, with everything from both, ratings and reviews too. This can't be undone.",

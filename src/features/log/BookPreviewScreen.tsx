@@ -44,12 +44,10 @@ export function BookPreviewScreen({ navigation, route }: Props) {
 
 /** Whether something has to be typed before this result can go on `shelf`. */
 const incomplete = (hit: SearchHit, shelf: BookStatus): boolean =>
-  hit.author === '' || (shelf === 'reading' && !hit.totalPages);
+  shelf === 'reading' && !hit.totalPages;
 
 /** What Open Library left out, said before a shelf is picked; null when nothing is needed. */
 function missingLine(hit: SearchHit): string | null {
-  if (hit.author === '')
-    return "Open Library doesn't know its author. You can type it in next.";
   return hit.totalPages
     ? null
     : "Open Library doesn't know its page count. Only Reading now asks for it.";

@@ -645,7 +645,9 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
                 { width: to.width, height: to.height },
                 flying && styles.away,
               ]}
-              label={`${book.title}, by ${book.author}`}
+              label={
+                book.author ? `${book.title}, by ${book.author}` : book.title
+              }
             >
               {art}
             </HeldCover>

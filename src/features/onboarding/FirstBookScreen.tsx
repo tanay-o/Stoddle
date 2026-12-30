@@ -23,7 +23,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { COPY_SIDES } from '../../domain/bookCopy';
 import type { BookCopy, CopySide } from '../../domain/bookCopy';
-import { validateLibraryBook } from '../../domain/library';
+import { titleBy, validateLibraryBook } from '../../domain/library';
 import { useBookCopies, useBookCopy } from '../../stores/bookCopies';
 import { ownCopy, shelveNew, shelveOwn } from '../../stores/firstBook';
 import type { HeldBook } from '../../stores/firstBook';
@@ -125,7 +125,7 @@ export function FirstBookScreen({ navigation }: Props) {
     else
       ask({
         title: 'Is this the book on your shelf?',
-        message: `“${mine.book.title}” by ${mine.book.author} is there already, maybe as another edition.`,
+        message: `${titleBy(mine.book)} is there already, maybe as another edition.`,
         action: {
           title: 'Use my copy',
           onPress: () => {
@@ -257,7 +257,7 @@ function TypeIt({
       <Line
         ref={authorRef}
         label="Author"
-        placeholder="Who wrote it"
+        placeholder="Who wrote or published it"
         value={author}
         onChangeText={setAuthor}
         autoCapitalize="words"
@@ -483,7 +483,9 @@ function HeldPage({
             {held.title}
           </Text>
           <Text style={styles.author} numberOfLines={1}>
-            {held.author} · {held.totalPages} pages
+            {[held.author, `${held.totalPages} pages`]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         </View>
       )}

@@ -40,7 +40,6 @@ type Props = NativeStackScreenProps<CirclesParams, 'AddCircleBook'>;
 
 const ERROR_TEXT: Partial<Record<CircleBookError, string>> = {
   TITLE_REQUIRED: 'Add the title first.',
-  AUTHOR_REQUIRED: 'Add the author first.',
   PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
   PAGES_BELOW_LOGGED:
     "Someone has read further than that already, so the total can't be lower.",
@@ -238,7 +237,7 @@ export function AddCircleBookScreen({ navigation, route }: Props) {
         <TextRow
           ref={authorRef}
           label="Author"
-          placeholder="Author"
+          placeholder="Or its publisher, or none"
           value={author}
           onChangeText={retype(setAuthor)}
           autoCapitalize="words"

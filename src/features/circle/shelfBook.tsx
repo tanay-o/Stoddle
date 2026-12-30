@@ -7,6 +7,7 @@ import React from 'react';
 
 import { bindingForTitle } from '../../domain/bindings';
 import { matchLibraryBook } from '../../domain/circleBooks';
+import { titleBy } from '../../domain/library';
 import type { LibraryBook } from '../../domain/library';
 import { useLibrary } from '../../stores/library';
 import { Group, Row } from '../../ui/Group';
@@ -59,7 +60,9 @@ export function ShelfBookGroup({
         }
         chevron
         onPress={onChoose}
-        accessibilityLabel={`${book.title}, ${book.author}. Choose another book`}
+        accessibilityLabel={`${[book.title, book.author]
+          .filter(Boolean)
+          .join(', ')}. Choose another book`}
       />
       <Row title="Type a book in instead" tone="accent" onPress={onClear} />
     </Group>
@@ -127,9 +130,7 @@ export function useShelfMatch(): {
     if (found.kind === 'same') return settle(found.book);
     ask({
       title: 'Is this the book on your shelf?',
-      message: `“${found.book.title}” by ${
-        found.book.author
-      } on your shelf has ${pagesOf(found.book)}. The circle's book has ${
+      message: `${titleBy(found.book)} on your shelf has ${pagesOf(found.book)}. The circle's book has ${
         book.totalPages
       }.`,
       action: { title: 'Use my copy', onPress: () => settle(found.book) },
