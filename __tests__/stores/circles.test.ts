@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { setBookLookup } from '../../src/data/bookLookup';
+import type { BookLookup } from '../../src/data/bookLookup';
 import { DEFAULT_PLACE, withFocus } from '../../src/domain/paintingPlace';
 import { bindingForTitle } from '../../src/domain/bindings';
 import { pendingCirclesFor } from '../../src/data/invites';
@@ -21,6 +23,11 @@ import {
 import { configureServices } from '../../src/stores/services';
 import { useCelebrate } from '../../src/stores/celebrate';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
+
+// No test here may reach a library on the internet.
+beforeEach(() =>
+  setBookLookup({ online: async () => false } as unknown as BookLookup),
+);
 
 const input = {
   name: 'Sunday Readers',
