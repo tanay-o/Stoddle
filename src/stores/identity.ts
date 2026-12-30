@@ -19,6 +19,7 @@ import { useBloom } from './bloom';
 import { useCrashReport } from './crashReport';
 import { useGoalsPage } from './goalsPage';
 import { useSetupAgain } from './setupAgain';
+import { useOtherLibraries } from './otherLibraries';
 import { useSyncAsk } from './syncAsk';
 import { useOwnEmoji } from './ownEmoji';
 import { useProfiles } from './profiles';
@@ -218,6 +219,8 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     await useSetupAgain.getState().handled();
     // Nor told that sync has changed: here it always waited for them.
     await useSyncAsk.getState().noteHandled();
+    // The Internet page here names every library.
+    await useOtherLibraries.getState().tell();
     set({ name, pendingName: null, pendingDraft: null });
     return true;
   },
@@ -281,6 +284,7 @@ export const useIdentity = create<IdentityState>()((set, get) => ({
     useGoalsPage.getState().forget();
     useSetupAgain.getState().forget();
     useSyncAsk.getState().forget();
+    useOtherLibraries.getState().forget();
     set({ ...INITIAL, phase: 'onboarding' });
   },
 }));

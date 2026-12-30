@@ -586,6 +586,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] Typing an ISBN finds that book with that edition's cover.
 - [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description. Add to my shelf opens the shelves as a menu, and a tap on one adds it there.
 - [ ] With nothing found, offline or with lookups off, **Fill it in yourself** opens the form with the words typed as its title.
+- [ ] When Open Library finds nothing, Inventaire and the national libraries of Germany and France are asked at once; otherwise **Look in other libraries** asks them. Each result names its library.
 - [ ] A failed page keeps the books already listed and offers Try again.
 
 ### F27. Your copy (1.2)

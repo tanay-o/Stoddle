@@ -260,7 +260,7 @@ export function PermissionsScreen({ navigation }: Props) {
 
       <Group
         header="Internet"
-        footer="Stoddle goes online only to look up books on Open Library."
+        footer="Stoddle goes online only to look up books in the libraries you allow."
       >
         <Row title="Connection" value={CONNECTION[online]} />
         <Row

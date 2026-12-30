@@ -204,3 +204,19 @@ test('an edition nothing is known about leaves the work’s publisher, and no bl
   for (const label of ['Series', 'Format', 'Original title', 'First published'])
     expect(screen.queryByText(label)).toBeNull();
 });
+
+test('details from another library say which, and the day they were read', async () => {
+  await tiles({
+    always: true,
+    details: {
+      ...known,
+      fetchedAt: Date.UTC(2026, 11, 30, 12),
+      edition: { ...facts, source: 'bnf' },
+    },
+  });
+  expect(
+    screen.getByText(
+      'Details from the National Library of France, 30 December 2026.',
+    ),
+  ).toBeTruthy();
+});

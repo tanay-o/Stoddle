@@ -18,7 +18,7 @@ export const WHAT_LEAVES = [
   'To your circles, nearby: what you share there, such as chat, your pages, meetups, covers and the profile that circle sees.',
   'To people you message or add as friends, nearby: your messages and the card you show them.',
   "While people nearby can find you: phones in range that don't know you get one profile's name, emoji or letters, and colour.",
-  "To Open Library, only if you allow lookups: a book's ISBN, or its title and author, and Open Library's own numbers for it. That brings back its details and covers.",
+  "To Open Library, only if you allow lookups: a book's ISBN, or its title and author, and Open Library's own numbers for it. When it doesn't know the book, Inventaire and the national libraries of Germany and France get the ISBN, the title and author, or your search. That brings back its details and covers.",
   "Search the web and Source code hand a word or this app's page to your browser only when you tap them. Export saves a file where you choose.",
   'Send feedback and a crash report open another app, such as your mail, only when you tap them. Nothing goes until you send it there.',
   "Nobody counts what you do here. Your reading stays out of cloud backups, and doesn't move to a new phone by itself.",
@@ -73,7 +73,10 @@ export function AboutAppScreen() {
       <Group header="Credits">
         <Card>
           <Text style={styles.text}>
-            Book details and covers from Open Library.
+            Book details and covers from Open Library and Inventaire. Book
+            details also from the Deutsche Nationalbibliothek and the
+            Bibliothèque nationale de France, whose data is under the Licence
+            Ouverte.
           </Text>
           <Text style={styles.text}>
             Set in Montserrat and Philosopher, with EB Garamond, Caveat, Kalam

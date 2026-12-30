@@ -73,7 +73,7 @@ Always:
 
 ### Open Library
 
-The only internet service. It is reached only through `src/data/bookLookup.ts`, only when the phone is online, and only as the Internet setting allows: Ask each time, Always allow or Never. Never sends nothing.
+The first internet service asked; the only others are the three in "The other libraries" below. All are reached only through `src/data/bookLookup.ts`, only when the phone is online, and only as the Internet setting allows: Ask each time, Always allow or Never. Never sends nothing.
 
 It may receive:
 
@@ -98,6 +98,13 @@ When it is called:
 - A cover a circle member shared by its id is downloaded by that id.
 - A lent cover that didn't arrive over the mesh is downloaded by its id only under Always allow.
 - Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks (Shelf, Settings or setup's last step), each is downloaded once and kept, and a pick isn't shown before that. With Never, none are added. Under Always allow, a missing one is tried again when Shelf opens.
+
+The other libraries (2026-12-30): Inventaire (`inventaire.io`), the German National Library (`services.dnb.de`) and the National Library of France (`catalogue.bnf.fr`), through `src/data/otherLibraries.ts`, which only `bookLookup.ts` uses.
+
+- Asked only once Open Library has answered that it doesn't know a book or has no cover, never because it is slow, busy or down, or when the reader taps Look in other libraries.
+- They may receive an ISBN, or a title and author, or the words or ISBN typed in Search. Inventaire also gets its own ids for the books and covers it found. Nothing else, and never the phone's language.
+- Under the same Internet setting, and never before the reader was told of them (`stores/otherLibraries.ts`): in setup, in a question they said yes to, or by the note shown once under Always allow.
+- In the background only Inventaire is asked.
 
 Covers:
 

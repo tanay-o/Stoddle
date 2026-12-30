@@ -1215,3 +1215,16 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Books looked up before** are asked about once more when opened, only under Always allow, so Ask each time doesn't ask again for every book.
 - **The 3D book has the printed book's shape** when its width and height are known. Its thickness is the photographed spine's, else the printed one, else the page count's. Its points keep the usual width and are narrowed as they are drawn, so the open book's pages, with their notes and drawings, stay the usual shape: the book widens a little as it opens. Shelf keeps its one shape for now (`docs/IDEAS.md`, 1.3).
 - **A sharper front** (`stores/sharpFronts.ts`): Open Library's large picture of the cover the 3D book wears, kept beside the one it wears. It is used only when a small copy of both looks the same, as an ISBN's picture can be another cover. Shelf, circles and loans keep the medium one, so nothing sent gets larger.
+
+## Other libraries (user's decision and approved pictures, 2026-12-30)
+
+- **Who is asked:** Inventaire, the German National Library (DNB) for ISBNs starting 978-3, and the National Library of France (BnF) for 978-2 and 979-10. By title, Inventaire and then the other two; in the background only Inventaire. Search asks all three at once.
+- **When:** only once Open Library has answered that it doesn't know the book or has no cover, or on a tap on **Look in other libraries**. Never because it was slow, busy or down: it may well know the book.
+- **What they get:** an ISBN, or a title and author, or the words typed in Search, with the same app name and contact Open Library gets. Cookies are left out, and an answer from any other address is dropped.
+- **One setting covers all four.** Nothing goes to the three before the reader was told: in setup, in a question they say yes to, or, for those who had chosen Always allow, by a note shown once. Until then only Open Library is asked, in the background too (`stores/otherLibraries.ts`).
+- **Covers from Inventaire** are fetched and kept when Open Library has none (user's decision). No page of theirs that was read says whether their cover pictures may be reused: worth asking them. They call every picture WebP whatever it is, so its bytes decide, and a WebP is made a JPEG on the phone, which circles and loans take.
+- **Licences:** Inventaire's and DNB's data is CC0. BnF's is under the Licence Ouverte, which asks for the source and the day it was read: Book details shows both, for all three.
+- **Pace:** a request a second to each. One that says it is busy or refuses is left alone for ten minutes.
+- **An ISBN found in Search isn't kept on the book**, as with one typed there: on a book it stands for a scan. What the library said about the edition is.
+- **"Open Library doesn't know this book"** is now "Stoddle couldn't find this book", as more than one library is asked.
+- **Measured** with `scripts/live/bookSources.live.ts`: German ISBNs 10 of 10, up from 3; French 9 of 10, up from 8. The Indian ones are unchanged, 14 of 54.

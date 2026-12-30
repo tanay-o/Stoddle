@@ -369,11 +369,11 @@ test('a book Open Library does not know says so before the form', async () => {
   lookup.find.mockResolvedValue(null as any);
   await scanCode(DUNE);
   await act(async () => fireEvent.press(screen.getByText('Allow once')));
-  expect(screen.getByText("Open Library doesn't know this book.")).toBeTruthy();
+  expect(screen.getByText("Stoddle couldn't find this book.")).toBeTruthy();
   await act(() => fireEvent.press(screen.getByText('Type it in')));
   expect(replace).toHaveBeenCalledWith('AddBook', {
     isbn: DUNE,
-    note: "Open Library doesn't know this book. You can fill in the details yourself.",
+    note: "Stoddle couldn't find this book. You can fill in the details yourself.",
   });
 });
 

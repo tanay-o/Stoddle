@@ -10,6 +10,10 @@
  * the French National Library on 2026-12-30, not for being on Open Library.
  */
 import { openLibrary } from '../../src/data/bookLookup';
+import { setOtherLibraries } from '../../src/data/otherLibraries';
+import { sourceOf } from '../../src/domain/otherLibraries';
+
+setOtherLibraries(() => true);
 
 const ISBNS: Record<string, string[]> = {
   Marathi: [
@@ -149,11 +153,17 @@ const TITLES: Record<string, [string, string, RegExp][]> = {
 test('what the live services know', async () => {
   const lines: string[] = [];
   for (const [name, isbns] of Object.entries(ISBNS)) {
-    const found = Object.values(await openLibrary.findMany(isbns));
+    const many = await openLibrary.findMany(isbns);
+    // Imports ask Inventaire only; a scan asks the national libraries too.
+    for (const isbn of isbns.filter(one => !many[one] && /^978[23]/.test(one))) {
+      const one = await openLibrary.find(isbn);
+      if (one) many[isbn] = one;
+    }
+    const found = Object.values(many);
     lines.push(
       `${name}: ${found.length} of ${isbns.length} ISBNs, ${
         found.filter(f => f.coverId).length
-      } with a cover${found.map(f => `\n    ${f.title} / ${f.author}`).join('')}`,
+      } with a cover${found.map(f => `\n    ${f.title} / ${f.author} (${sourceOf(f) ?? 'openLibrary'})`).join('')}`,
     );
   }
   for (const [name, titles] of Object.entries(TITLES)) {

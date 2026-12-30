@@ -15,6 +15,10 @@ export interface PrintedSize {
   thickness: number | null;
 }
 
+/** The libraries asked after Open Library (`domain/otherLibraries.ts`). */
+export type LibrarySource = 'inventaire' | 'dnb' | 'bnf';
+const SOURCES: readonly LibrarySource[] = ['inventaire', 'dnb', 'bnf'];
+
 export interface EditionFacts {
   publisher: string | null;
   year: string | null;
@@ -25,6 +29,8 @@ export interface EditionFacts {
   size: PrintedSize | null;
   translator: string | null;
   originalTitle: string | null;
+  /** The library it came from, when that isn't Open Library. */
+  source?: LibrarySource;
 }
 
 export interface Series {
@@ -138,12 +144,12 @@ export function seriesIn(value: unknown): Series | null {
 const FORMATS_SAID: [RegExp, string][] = [
   [/mass.?market/i, 'Paperback, pocket size'],
   [
-    /trade paper|paper\s?back|softcover|soft cover|taschenbuch|broch/i,
+    /trade paper|paper\s?back|softcover|soft cover|taschenbuch|broch|brosch/i,
     'Paperback',
   ],
-  [/hard\s?(cover|back)|gebunden|reli/i, 'Hardcover'],
+  [/hard\s?(cover|back)|gebunden|festeinband|reli/i, 'Hardcover'],
   [/library binding/i, 'Hardcover, library binding'],
-  [/board/i, 'Board book'],
+  [/board|pappbilderbuch/i, 'Board book'],
   [/spiral/i, 'Spiral bound'],
 ];
 
@@ -248,6 +254,7 @@ export function readFacts(value: unknown): EditionFacts | undefined {
   if (!isObject(value)) return undefined;
   const size = isObject(value.size) ? value.size : null;
   const height = size ? side(size.height) : null;
+  const source = SOURCES.find(one => one === value.source);
   return {
     publisher: str(value.publisher),
     year: yearIn(value.year),
@@ -262,6 +269,7 @@ export function readFacts(value: unknown): EditionFacts | undefined {
         : null,
     translator: str(value.translator),
     originalTitle: str(value.originalTitle),
+    ...(source ? { source } : {}),
   };
 }
 

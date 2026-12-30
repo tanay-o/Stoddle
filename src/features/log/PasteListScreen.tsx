@@ -631,7 +631,7 @@ const BookRow = memo(function BookRowInner({
     : asked
     ? null
     : asks === 'title'
-    ? "Open Library doesn't know this one. What's its title?"
+    ? "Stoddle couldn't find this one. What's its title?"
     : asks === 'author' && book.state === 'notFound'
     ? book.wrong?.length
       ? 'None of those? Add the author.'

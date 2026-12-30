@@ -15,6 +15,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { LIBRARY_NAMES, sourceOf } from '../../domain/otherLibraries';
 import { bookLookup } from '../../data/bookLookup';
 import {
   lookingHint,
@@ -32,8 +33,10 @@ import { measureInWindow } from '../../ui/measure';
 import {
   allowTitle,
   LOOKUPS_OFF,
+  OTHERS_TOO,
   lookupFailureText,
   offlineText,
+  toldOfOthers,
   useLookupConsent,
 } from '../lookupConsent';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
@@ -75,7 +78,7 @@ const HINTS: Record<LookingHint, string> = {
   notBook: "That barcode isn't a book's ISBN.",
 };
 
-const UNKNOWN = "Open Library doesn't know this book.";
+const UNKNOWN = "Stoddle couldn't find this book.";
 
 /** How often the hint is looked at again while nothing new is read. */
 const HINT_EVERY_MS = 500;
@@ -86,7 +89,7 @@ const SHAPE = { width: (sizes.scanCard * 2) / 3, height: sizes.scanCard };
 export const LOOKUP_CONSENT = {
   title: allowTitle('look up this book online'),
   message:
-    'To get its cover, details and editions, Stoddle sends Open Library its ISBN, then the ID Open Library has for it. Nothing else is sent.',
+    `To get its cover, details and editions, Stoddle sends Open Library its ISBN, then the ID Open Library has for it. ${OTHERS_TOO} Nothing else is sent.`,
 };
 
 export function ScanBookScreen({ navigation, route }: Props) {
@@ -233,7 +236,9 @@ export function ScanBook({
         ...(found.cover ? { cover: found.cover } : {}),
         ...(found.coverId ? { coverId: found.coverId } : {}),
         lookedUp: true,
-        note: 'Filled in from Open Library. Have a look before you add it.',
+        note: `Filled in from ${
+          LIBRARY_NAMES[sourceOf(found) ?? 'openLibrary']
+        }. Have a look before you add it.`,
       });
     } catch (error) {
       if (mine === turn.current) failed(lookupFailureText(error, 'fill'));
@@ -293,6 +298,7 @@ export function ScanBook({
             <Button
               title="Allow once"
               onPress={() => {
+                toldOfOthers();
                 lookUp(step.isbn);
               }}
             />
@@ -300,6 +306,7 @@ export function ScanBook({
               title="Always allow"
               variant="plain"
               onPress={() => {
+                toldOfOthers();
                 consent.allowAlways();
                 lookUp(step.isbn);
               }}

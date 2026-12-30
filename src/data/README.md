@@ -38,7 +38,9 @@ as its first argument; stores pass `services().db`.
   cover on a book that shows its binding; `library.wearKeptCovers` dresses any bare book from a
   picture the phone already holds (2026-12-15), and `library.nextCover` is the one that goes on
   when the reader removes a cover (2026-12-16).
-- `bookLookup.ts`: **the only module allowed to reach the internet**, and only to Open Library, as
+- `otherLibraries.ts` (2026-12-30): Inventaire and the German and French national libraries, asked by
+  `bookLookup.ts` alone, after Open Library, and never before the reader was told. `lookupHttp.ts` is what both share.
+- `bookLookup.ts`: **the only door to the internet**, to Open Library first, as
   the Internet setting allows (see `CLAUDE.md`). `searchPage` and `description` serve Search (1.2). `coverFor` finds a cover for a book that has
   none (2026-12-04): by its ISBN from the covers server first (`coverByIsbn`, 2026-12-15), which
   answers even while the API server is down, then by search, then every edition's cover. A cover

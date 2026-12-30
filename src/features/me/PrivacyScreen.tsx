@@ -35,7 +35,7 @@ const INTERNET_OPTIONS: { value: InternetChoice; label: string }[] = [
 
 /** Exactly what an internet lookup sends, for the footer. */
 export const INTERNET_FOOTER =
-  'To find a book, Stoddle sends Open Library its ISBN, or its title and author, and the numbers Open Library has for it. That goes for lists you paste too. Lookups send nothing else. With Never, Stoddle stays off the internet.';
+  'To find a book, Stoddle sends Open Library its ISBN, or its title and author, and the numbers Open Library has for it. For a book it lacks, Inventaire and the national libraries of Germany and France get the ISBN, or the title and author, or the words you searched for. That goes for lists you paste too. Lookups send nothing else. With Never, Stoddle stays off the internet.';
 
 /** Exactly what Visible nearby does, for the words under the switch. */
 export const VISIBLE_FOOTER =

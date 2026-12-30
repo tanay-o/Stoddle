@@ -12,6 +12,7 @@ import { MessagesNavigator } from './messages/MessagesNavigator';
 import { CrashAsk } from './CrashAsk';
 import { GoalsHost } from './goals/GoalsHost';
 import { InvitationHost } from './onboarding/InvitationHost';
+import { LibrariesNoteHost } from './LibrariesNote';
 import { FindMeAsk, SyncNoteHost } from './SyncAskHost';
 import { useDialYear } from './goals/useDialYear';
 import { CirclesNavigator } from './circles/CirclesNavigator';
@@ -139,6 +140,8 @@ export function MainTabs() {
         {/* What is said once about sync (1.2). */}
         <FindMeAsk />
         <SyncNoteHost wait={walkthroughWait} />
+        {/* The libraries asked after Open Library, said once (2026-12-30). */}
+        <LibrariesNoteHost wait={walkthroughWait} />
         {/* Over the dial, so its dim covers it too, with the hole the only clear spot. */}
         <WalkthroughOverlay />
       </>

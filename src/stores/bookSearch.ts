@@ -11,7 +11,9 @@ import type { LookupError } from '../data/bookLookup';
 import type { SearchHit } from '../domain/bookLookup';
 import { PAGES_A_TAP, addHits, hitKey, isLastPage } from '../domain/bookSearch';
 import { coversAllowed } from '../domain/look';
+import type { LibraryHit } from '../domain/otherLibraries';
 import { useAppearance } from './appearance';
+import { othersAllowed } from './otherLibraries';
 
 /** A description: on its way, failed, or what Open Library has (null for none). */
 export type About = 'loading' | 'failed' | { text: string | null };
@@ -20,6 +22,10 @@ interface BookSearchState {
   /** The words asked for, or null before the first search. */
   asked: string | null;
   hits: SearchHit[];
+  /** What the libraries after Open Library know (2026-12-30), less what is listed already. */
+  others: LibraryHit[];
+  /** Whether they were asked for this search. */
+  asking: 'no' | 'loading' | 'done' | 'failed';
   /** By `hitKey`: the cover as a `data:` URI, or null once there is none to show. */
   covers: Record<string, string | null>;
   about: Record<string, About>;
@@ -38,6 +44,8 @@ interface BookSearchState {
   /** Show more was tapped: twenty more, five at a time. */
   showMore(): Promise<void>;
   retry(): Promise<void>;
+  /** Look in other libraries was tapped; it also runs by itself when Open Library found nothing. */
+  lookElsewhere(): Promise<void>;
   describe(key: string): Promise<void>;
   /** Search closed, or its words were cleared. */
   leave(): void;
@@ -46,6 +54,8 @@ interface BookSearchState {
 const EMPTY = {
   asked: null,
   hits: [],
+  others: [],
+  asking: 'no' as const,
   covers: {},
   about: {},
   loading: false,
@@ -54,6 +64,13 @@ const EMPTY = {
   waits: false,
   cut: false,
 };
+
+/** A result by its key, whichever library it came from. */
+export const findHit = (
+  { hits, others }: Pick<BookSearchState, 'hits' | 'others'>,
+  key: string,
+): SearchHit | LibraryHit | undefined =>
+  [...hits, ...others].find(hit => hitKey(hit) === key);
 
 /** Changes with every search, so an answer to an old one is dropped. */
 let run = 0;
@@ -79,6 +96,8 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
     // By its number, which Open Library doesn't limit; by the ISBN typed only when it has none.
     const ask = hit.coverId
       ? bookLookup().cover(hit.coverId)
+      : hit.coverHash
+      ? bookLookup().elsewhereCover(hit.coverHash)
       : hit.isbn
       ? bookLookup().coverByIsbn(hit.isbn)
       : Promise.resolve(null);
@@ -114,7 +133,8 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
           cut: last && got.hits.length > 0 && got.total > hits.length,
         });
         fresh.forEach(hit => getCover(hit, mine));
-        if (wanted) await load();
+        if (last && hits.length === 0) await lookElsewhere();
+        else if (wanted) await load();
         return;
       }
     } catch (error) {
@@ -122,8 +142,30 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
     }
   }
 
+  async function lookElsewhere(): Promise<void> {
+    const { asked, asking } = get();
+    if (asked === null || asking === 'loading' || asking === 'done') return;
+    if (!othersAllowed()) return;
+    const mine = run;
+    set({ asking: 'loading' });
+    try {
+      const found = await bookLookup().searchElsewhere(asked);
+      if (run !== mine) return;
+      const listed = new Set(get().hits.map(hitKey));
+      const others = addHits([], found).filter(
+        hit => !listed.has(hitKey(hit)),
+      ) as LibraryHit[];
+      set({ others, asking: 'done' });
+      others.forEach(hit => getCover(hit, mine));
+    } catch (error) {
+      console.warn('[search]', error);
+      if (run === mine) set({ asking: 'failed' });
+    }
+  }
+
   return {
     ...EMPTY,
+    lookElsewhere,
 
     async search(query) {
       run += 1;
@@ -148,7 +190,7 @@ export const useBookSearch = create<BookSearchState>()((set, get) => {
     retry: load,
 
     async describe(key) {
-      const hit = get().hits.find(h => hitKey(h) === key);
+      const hit = findHit(get(), key);
       const now = get().about[key];
       if (!hit || (now !== undefined && now !== 'failed') || !allowed()) return;
       const mine = run;
