@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * A member's copy of a circle's book, or of one they suggest (2026-12-30, user-approved pictures): Get the photos fetches
- * its spine and back from their phone, and then the book turns in 3D as that copy. It stays apart
- * from the reader's own copy.
+ * A member's copy of a circle's book, or of one they suggest (2026-12-30, user-approved pictures).
+ * Its photos come from their phone by themselves, and then the book turns in 3D as that copy. It
+ * stays apart from the reader's own copy.
  */
 import React, { useEffect, useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -77,11 +77,6 @@ export function CircleCopyScreen({ navigation, route }: Props) {
     (kept ?? []).filter(one => one.image !== null).map(one => one.hash),
   );
   const toCome = copy ? bytesToCome(copy, have) : 0;
-  const asked =
-    toCome > 0 &&
-    (kept ?? []).some(
-      one => one.image === null && copy?.sides[one.side]?.hash === one.hash,
-    );
   const front = photos.front ?? cover;
   const missing = copy
     ? (['spine', 'back'] as const).filter(side => copy.sides[side])
@@ -183,20 +178,9 @@ export function CircleCopyScreen({ navigation, route }: Props) {
               {owner} photographed the {sidesLine(missing).toLowerCase()}
             </Text>
             <Text style={styles.small} accessibilityLiveRegion="polite">
-              {asked
-                ? `They come when ${owner}'s phone is near and both of you have sync on.`
-                : `Get them to see this very copy in 3D. About ${sizeSaid(
-                    toCome,
-                  )}, from ${owner}'s phone when it is near.`}
+              They come when {owner}'s phone is near and both of you have sync
+              on. About {sizeSaid(toCome)}.
             </Text>
-            {asked ? null : (
-              <Button
-                title="Get the photos"
-                onPress={() => {
-                  useCirclePhotos.getState().get(circle, bookId).catch(warn);
-                }}
-              />
-            )}
           </Card>
         ) : (
           <Card>

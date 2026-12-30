@@ -99,14 +99,12 @@ describe('adding a book you photographed', () => {
 
 describe('the shared copy', () => {
   const hash = 'a'.repeat(64);
-  const get = jest.fn(async () => {});
   const unshare = jest.fn(async () => {});
   const goBack = jest.fn();
   const show = async (over: object = {}) => {
     useCirclePhotos.setState({
       circle: 'c1',
       load: async () => {},
-      get,
       unshare,
       kept: {},
       copies: {
@@ -129,7 +127,6 @@ describe('the shared copy', () => {
     );
   };
   beforeEach(() => {
-    get.mockClear();
     useIdentity.setState({ address: 'off1me' });
     useCircle.setState({
       circleId: 'c1',
@@ -145,20 +142,13 @@ describe('the shared copy', () => {
     } as never);
   });
 
-  test('a member sees whose it is and how much it is, and gets it with a tap', async () => {
-    await show();
-    expect(screen.getByText('Asha photographed the spine')).toBeTruthy();
-    expect(screen.getByText(/About 480 KB, from Asha's phone/)).toBeTruthy();
-    await press('Get the photos');
-    expect(get).toHaveBeenCalledWith('c1', 'main');
-  });
-
-  test('once asked for, it says when they come', async () => {
+  test('until they are here, it says whose they are, how much, and when they come', async () => {
     await show({
       kept: { main: [{ book: 'main', side: 'spine', hash, image: null }] },
     });
+    expect(screen.getByText('Asha photographed the spine')).toBeTruthy();
     expect(
-      screen.getByText(/They come when Asha's phone is near/),
+      screen.getByText(/They come when Asha's phone is near.*About 480 KB/),
     ).toBeTruthy();
     expect(screen.queryByText('Get the photos')).toBeNull();
   });

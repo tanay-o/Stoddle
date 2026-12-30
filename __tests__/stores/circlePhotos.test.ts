@@ -131,15 +131,13 @@ test('nothing of the copy goes to the circle unless the admin says yes', async (
   expect(doc).not.toContain('copyPhotos');
 });
 
-test('shared photos are offered to a member, and come only when they ask', async () => {
+test('photos the admin shares come to every member by themselves', async () => {
   await photos().share(circle, MAIN_BOOK, 'dune');
   await settle();
   await as(member, memberDb);
   expect(photos().copies[MAIN_BOOK]).toMatchObject({ by: 'off1admin' });
-  expect(kept()).toEqual({});
-
-  await photos().get(circle, MAIN_BOOK);
   await settle();
+  await photos().load(circle);
   expect(kept()).toEqual({
     front: photo('FRONT'),
     spine: photo('SPINE'),
@@ -150,12 +148,11 @@ test('shared photos are offered to a member, and come only when they ask', async
   expect(rows).toEqual([]);
 });
 
-test('asked for while that phone is away, they come when it is near', async () => {
+test('while that phone is away they wait, and come when it is near', async () => {
   await photos().share(circle, MAIN_BOOK, 'dune');
+  network.partition(['off1admin'], ['off1member']);
   await settle();
   await as(member, memberDb);
-  network.partition(['off1admin'], ['off1member']);
-  await photos().get(circle, MAIN_BOOK);
   await settle();
   expect(kept()).toEqual({ front: null, spine: null, back: null });
   forgetPhotoRequests();
@@ -169,8 +166,9 @@ test('taken back, nobody else can get them, and those who have them keep them', 
   await photos().share(circle, MAIN_BOOK, 'dune');
   await settle();
   await as(member, memberDb);
-  await photos().get(circle, MAIN_BOOK);
   await settle();
+  await photos().load(circle);
+  expect(kept().back).toBe(photo('BACK'));
   await as(admin, adminDb);
   await photos().unshare(circle, MAIN_BOOK);
   await settle();
@@ -185,8 +183,8 @@ test('a photo retaken later doesn’t change what the circle was given', async (
   await setCopySide(adminDb, 'dune', 'back', photo('NEWER'), 2);
   await settle();
   await as(member, memberDb);
-  await photos().get(circle, MAIN_BOOK);
   await settle();
+  await photos().load(circle);
   expect(kept().back).toBe(photo('BACK'));
 });
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
  * Photos of a member's copy of a circle's book (2026-12-30): shared when an admin adds it and says
- * yes, or when a member suggests a book they own (F18). They come from that member's phone: a
- * suggested book's by themselves, an admin's when a member taps Get the photos. They go only to that
- * circle's members, phone to phone, and never touch a member's own copy of the book.
+ * yes, or when a member suggests a book they own (F18). They come to the other members' phones by
+ * themselves, from that member's phone when it is near. They go only to that circle's members, and
+ * never touch a member's own copy of the book.
  */
 import { create } from 'zustand';
 
@@ -48,8 +48,6 @@ interface CirclePhotosState {
   /** Photos on this phone or asked for, by circle book id. */
   kept: Record<string, KeptPhoto[]>;
   load(circle: string): Promise<void>;
-  /** Get the photos was tapped: they come now, or when that phone is near. */
-  get(circle: string, book: string): Promise<void>;
   /** Shares the photos of this reader's own copy of a library book. */
   share(circle: string, book: string, libraryBookId: string): Promise<void>;
   /** The sharer takes them back. Members who have them keep them. */
@@ -117,7 +115,7 @@ export const useCirclePhotos = create<CirclePhotosState>()((set, get) => ({
   kept: {},
 
   async load(circle) {
-    await bringSuggested(circle).catch(warn);
+    await bringShared(circle).catch(warn);
     const [copies, photos] = await Promise.all([
       readShared(circle),
       db().then(database => listCirclePhotos(database, circle)),
@@ -125,14 +123,6 @@ export const useCirclePhotos = create<CirclePhotosState>()((set, get) => ({
     const kept: Record<string, KeptPhoto[]> = {};
     for (const photo of photos) (kept[photo.book] ??= []).push(photo);
     set({ circle, copies, kept });
-  },
-
-  async get(circle, book) {
-    const copy = (await readShared(circle))[book];
-    if (!copy) return;
-    await want(circle, book, copy);
-    await get().load(circle);
-    await askForPhotos(circle);
   },
 
   async share(circle, book, libraryBookId) {
@@ -216,22 +206,17 @@ async function want(
 }
 
 /**
- * The photos of a book a member suggested come by themselves (F18, user's decision 2026-12-30),
- * also once it is added. Those of a suggestion that is gone leave this phone, with its cover.
+ * Photos shared with a circle come by themselves (user's decision 2026-12-30): of a book its admin
+ * added, and of one a member suggests. Those of a suggestion that is gone leave this phone, with
+ * its cover.
  */
-async function bringSuggested(circle: string): Promise<void> {
+async function bringShared(circle: string): Promise<void> {
   const { mesh } = services();
   // Nothing is judged gone from a circle that can't be read, or hasn't synced yet.
   const room = await mesh.docJson(circle, CIRCLE_DOC);
   if (!isObject(room) || Object.keys(room).length === 0) return;
   if (!(await mesh.circleInfo(circle))) return;
   const { books, suggestions } = await readSuggestions(circle);
-  const from = new Map<string, string>();
-  for (const { id, suggestedBy } of books)
-    if (suggestedBy) from.set(id, suggestedBy);
-  for (const { id, by, state } of suggestions)
-    if (state === 'waiting') from.set(id, by);
-
   const database = await db();
   const kept = await listCirclePhotos(database, circle);
   const known = new Set([...books, ...suggestions].map(one => one.id));
@@ -241,24 +226,24 @@ async function bringSuggested(circle: string): Promise<void> {
       await deleteCirclePhotos(database, circle, gone);
       await deleteCircleCover(database, circle, gone);
     }
-  if (from.size === 0) return;
 
   const me = mesh.address();
-  const copies = await readShared(circle);
-  for (const [id, by] of from) {
-    const copy = copies[id];
-    if (!copy || copy.by !== by || by === me) continue;
+  const declined = new Set(
+    suggestions.filter(s => s.state === 'declined').map(s => s.id),
+  );
+  for (const [book, copy] of Object.entries(await readShared(circle))) {
+    if (copy.by === me || declined.has(book)) continue;
     const noted = COPY_SIDES.every(
       side =>
         !copy.sides[side] ||
         kept.some(
           one =>
-            one.book === id &&
+            one.book === book &&
             one.side === side &&
             one.hash === copy.sides[side]!.hash,
         ),
     );
-    if (!noted) await want(circle, id, copy);
+    if (!noted) await want(circle, book, copy);
   }
   await askForPhotos(circle);
 }
@@ -347,10 +332,7 @@ export function attachCirclePhotos(): void {
     (async () => {
       const removed = await removedCircles(await ready);
       for (const circle of await mesh.listCircles())
-        if (!removed.includes(circle)) {
-          await bringSuggested(circle);
-          await askForPhotos(circle);
-        }
+        if (!removed.includes(circle)) await bringShared(circle);
     })().catch(warn);
   });
   mesh.on('doc_changed', e => {
@@ -358,13 +340,13 @@ export function attachCirclePhotos(): void {
       useCirclePhotos.getState().load(e.circle).catch(warn);
       return;
     }
-    // Any other circle's suggested books: a burst of changes is looked at once.
+    // Any other circle: a burst of changes is looked at once.
     if (changed.has(e.circle)) return;
     changed.set(
       e.circle,
       setTimeout(() => {
         changed.delete(e.circle);
-        bringSuggested(e.circle).catch(warn);
+        bringShared(e.circle).catch(warn);
       }, SETTLE_MS),
     );
   });
