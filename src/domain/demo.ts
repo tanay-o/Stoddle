@@ -11,6 +11,7 @@ import { asLetters } from './profile';
 import type { ProfileLook } from './profile';
 import type { TextMark } from './bookPages';
 import type { Stroke } from './drawing';
+import type { PrintedSize } from './editionFacts';
 import type { FriendState } from './friends';
 import type { FinishAnswers } from './library';
 import { fileNameOf, sizeOf } from './loanFiles';
@@ -407,6 +408,36 @@ export const DEMO_WAITING = {
   isbn: '9780141439471',
   totalPages: 0,
 };
+/** A small, a large and a broad book, so Shelf shows them so. The last has no known size: its cover does. */
+export const DEMO_SIZED: readonly {
+  title: string;
+  author: string;
+  isbn: string;
+  totalPages: number;
+  size: PrintedSize | null;
+}[] = [
+  {
+    title: 'Children of Dune',
+    author: 'Frank Herbert',
+    isbn: '9780441104024',
+    totalPages: 408,
+    size: { height: 17.5, width: 10.6, thickness: 2.9 },
+  },
+  {
+    title: 'The Lorax',
+    author: 'Dr. Seuss',
+    isbn: '9780394823379',
+    totalPages: 72,
+    size: { height: 29, width: null, thickness: null },
+  },
+  {
+    title: 'The Very Hungry Caterpillar',
+    author: 'Eric Carle',
+    isbn: '9780399226908',
+    totalPages: 25,
+    size: null,
+  },
+];
 export const DEMO_BORROWED = {
   title: 'The Remains of the Day',
   author: 'Kazuo Ishiguro',
@@ -1023,7 +1054,7 @@ export function demoLoanFiles(): LoanFile[] {
 
 /** What the demo adds, said before it is added. */
 export const DEMO_ADDS =
-  'Adds five made-up books and a double, two circles, eight messages and six people, so you can try everything. Nothing is sent to anyone, and it all comes off again.';
+  'Adds eight books and a double, two circles, eight messages and six people, so you can try everything. Nothing is sent to anyone, and it all comes off again.';
 
 /** What there is to try, and where (Settings → What the demo shows). */
 export const DEMO_GUIDE: readonly {
@@ -1042,6 +1073,11 @@ export const DEMO_GUIDE: readonly {
         title: 'Inside it',
         subtitle:
           'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note with writing on it, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own: write, draw, add stickers, then say where it goes. One page is at the front, one at the back, and one is a draft: put it in the book when it is done.',
+      },
+      {
+        title: 'Books of every size',
+        subtitle:
+          'On Want to read, a pocket book, a large picture book and a broad one stand side by side at their own size. No library says how large the last one is, so it is as tall as most books, or a little less, in the shape of its cover. Their covers need the internet.',
       },
       {
         title: 'Your copy',

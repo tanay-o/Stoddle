@@ -49,6 +49,7 @@ import { deleteWord, listWords, saveWord } from '../data/words';
 import { UNLOCK_COST } from '../domain/bloom';
 import type { BookCopy } from '../domain/bookCopy';
 import type { OwnPage } from '../domain/bookPages';
+import { NO_FACTS } from '../domain/editionFacts';
 import {
   DEMO_BORROWED,
   DEMO_COPY,
@@ -63,6 +64,7 @@ import {
   DEMO_PAGE_BACK,
   DEMO_QUOTES,
   DEMO_SHOWCASE,
+  DEMO_SIZED,
   DEMO_STOPPED,
   DEMO_STRANGER,
   DEMO_TESSA,
@@ -87,11 +89,7 @@ import {
 } from '../domain/demo';
 import type { DemoBookIds, DemoSession } from '../domain/demo';
 import { SUGGESTED_COLLECTION, clearedBook } from '../domain/bookSuggestions';
-import {
-  PROFILE_COLLECTION,
-  memberDocName,
-  toJsonValue,
-} from '../domain/docs';
+import { PROFILE_COLLECTION, memberDocName, toJsonValue } from '../domain/docs';
 import { isDemoCrash } from '../domain/feedback';
 import { GOAL_KINDS } from '../domain/goals';
 import type { Goals } from '../domain/goals';
@@ -616,6 +614,19 @@ async function makeBooks(
       demoOtherSessions(DEMO_STOPPED, stoppedPage, now - 15 * day),
     );
     const waiting = await put(DEMO_WAITING, { status: 'want', owned: true });
+    for (const { size, ...sized } of DEMO_SIZED) {
+      const bookId = await put(sized, { status: 'want' });
+      if (size)
+        await putDetails(db, bookId, {
+          publisher: null,
+          published: null,
+          subjects: [],
+          description: null,
+          series: null,
+          edition: { ...NO_FACTS, size },
+          fetchedAt: now,
+        });
+    }
     const borrowed = await put(DEMO_BORROWED, {
       startedAt: now,
       borrowed: true,
