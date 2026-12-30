@@ -131,6 +131,10 @@ jest.mock('react-native-device-info', () =>
   require('react-native-device-info/jest/react-native-device-info-mock'),
 );
 // The photo picker and its crop are native; the Picture tests stub `features/me/photoPicker`.
+jest.mock('react-native-nitro-image', () => ({
+  Images: { loadFromEncodedImageDataAsync: jest.fn() },
+}));
+
 jest.mock('react-native-image-crop-picker', () => ({
   __esModule: true,
   default: {

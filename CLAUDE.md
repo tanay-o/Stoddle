@@ -60,6 +60,7 @@ Always:
 - Keep app data out of cloud backups and device transfers.
 - There are no profile photos: a picture is initials, up to three letters of your own, or an emoji.
 - A scanned page is read on the phone (`modules/page-text`) and its photo is deleted straight after, also when reading fails. It is kept only when the reader picks **As a photo** in Add to your copy, or **Photo of a page** inside the book: the straightened page then stays on the phone, in the app's database and the reader's own export. It is sent only as a page the reader ticks when lending or giving back that book (below).
+- A front cover scanned for its title, when Open Library doesn't know the barcode, is read on the phone too. The file it is read from is deleted straight after; the straightened photo stays as the book's cover and the copy's front, like any cover the reader photographs.
 
 ### Over the nearby mesh
 

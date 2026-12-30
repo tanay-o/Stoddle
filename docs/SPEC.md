@@ -482,6 +482,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] The book scanner finds the ISBN among every code in view, focuses where you tap, and has a light.
 - [ ] The mist and a readable box under the camera say what is happening: looking, can't read it yet, ISBN read, asking Open Library, or what went wrong with what to do next. Colour never carries it alone.
 - [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
+- [ ] A barcode Open Library doesn't know offers Scan the front cover or Type it in. The cover's title and author are read on the phone and checked by the reader, who can tap other words on it or type. The photo becomes the book's cover.
 - [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent. The one exception is a page kept as a photo (F24), which goes only with a loan, when ticked.
 - [ ] The page number is on a dial like Log reading's, which can be turned or typed. It rolls up from the bottom with haptics and rolls away the same way. With two pages in view, you choose the left or the right one.
 - [ ] The page's text can be edited in its place (F23 since 1.2).

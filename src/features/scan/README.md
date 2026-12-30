@@ -36,3 +36,6 @@ request. `CornerStage.tsx` draws the corner page on one Skia canvas; where thing
 finger takes hold of is `domain/cornerStage.ts`. `domain/bookCorners.ts` has the frame, the corner
 finder and the straightening, and `ui/bookPhoto.ts` runs them on the photo. This Mac's disk ignores
 capitals: never name two files here alike but for one.
+
+**A front cover's words** (2026-12-30): `coverText.ts` writes a straightened cover to the page reader's folder and reads it, for
+`log/CoverCheck.tsx`, when Open Library doesn't know a barcode.

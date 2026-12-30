@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Scan the front cover when a barcode isn't known** (user's request): Stoddle reads the title and author from it on your phone, you check them, and the photo becomes the book's cover. It works offline. Or type the book in, as before.
 - **Books with no author** (user's request): magazines, journals and guidebooks can be added without one. Stoddle fills in who published it when Open Library knows, or you can type it.
 
 ### Fixed

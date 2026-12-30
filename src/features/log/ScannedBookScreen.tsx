@@ -35,12 +35,14 @@ type Props = NativeStackScreenProps<LogParams, 'ScannedBook'>;
 type Photos = Partial<Record<CopySide, string>>;
 
 export function ScannedBookScreen({ navigation, route }: Props) {
-  const { lastShelf, ...book } = route.params;
+  const { lastShelf, front: taking, ...book } = route.params;
   const styles = useStyles();
   const colors = useColors();
   const dialPad = useDialInset();
   const mistScroll = useMistScroll();
-  const [photos, setPhotos] = useState<Photos>({});
+  const [photos, setPhotos] = useState<Photos>(
+    taking ? { front: taking } : {},
+  );
   const [choosing, setChoosing] = useState(false);
   const [askPages, setAskPages] = useState(false);
   const [note, setNote] = useState<string | null>(null);

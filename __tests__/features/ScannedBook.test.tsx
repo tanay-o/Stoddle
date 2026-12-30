@@ -136,6 +136,13 @@ test('photos first, then the shelf adds the book and saves them', async () => {
   expect(screen.getByText('Added to Reading now')).toBeTruthy();
 });
 
+test('a front cover scanned for its title is a photo already taken (2026-12-30)', async () => {
+  await open({ front: 'data:front', cover: 'data:front' });
+  await press('Add to my shelf');
+  await press('Want to read');
+  expect(setSide).toHaveBeenCalledWith('b1', 'front', 'data:front');
+});
+
 test('photos can be skipped, and every shelf is offered', async () => {
   await open();
   await press('Skip for now');
