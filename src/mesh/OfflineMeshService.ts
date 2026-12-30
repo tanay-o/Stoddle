@@ -601,6 +601,10 @@ export class OfflineMeshService implements MeshService {
     return this.data(s => s.listDocs(circle));
   }
 
+  docSize(circle: CircleId, doc: string): Promise<number> {
+    return this.data(s => s.docSize(circle, doc));
+  }
+
   flush(circle: CircleId, doc: string, now = false): void {
     const key = `${circle}\u0000${doc}`;
     if (now) {

@@ -1246,3 +1246,24 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **They stay apart from the member's own copy,** in `circle_photos`, and earn no Bloom. Where the copy came from and its condition are never sent.
 - **Stop sharing** takes them back for whoever hasn't got them yet. Editing the book's ISBN, title or author drops them too.
 - A phone on an older version ignores the list. Not run on phones yet: Bluetooth needs two.
+
+## How big a circle's documents get (step 12a, measured 2026-12-30)
+
+- **The limit:** in a circle, SDK 0.36.0 sends a whole document only up to 32 KiB (`MAX_SYNC_BLOB_BYTES`). Past that, someone who joins later never gets it (`data_doc_unsyncable`, `group_space_has_no_media_path`). The spec knew only the 1 MiB cap.
+- **How it was measured:** the SDK's own engine on a Mac (its Python package, 0.36.0), with the writes Stoddle makes and made-up data. All of a document was written by one phone, so a real `rsvp`, written by many, may be somewhat larger. Not measured on phones yet.
+
+| Document | Case | Compacted size |
+| --- | --- | --- |
+| `p.<address>` | 3 books, daily, 2 months | 5.7 KiB |
+| | 3 books, daily, 1 year | 11.5 KiB |
+| | the same year, 30 shared quotes of 280 characters | 19.4 KiB |
+| | the same year, 100 shared quotes | 34.5 KiB, over |
+| | 30 quotes of 2,000 characters, alone | 40.0 KiB, over |
+| `rsvp` | 8 members, weekly for a year, with check-in | 8.2 KiB |
+| | 50 members, weekly for a year, with check-in | 50.7 KiB, over |
+| `events` | 52 meetups | 5.0 KiB |
+| `room` | 30 books | 3.1 KiB |
+
+- **When it is reached:** a daily reader's document at about 85 shared quotes. `rsvp`, with weekly meetups and check-in, after about 32 weeks with 50 members, 76 with 20, 120 with 12, and not within three years with 8.
+- **Deleting makes a document smaller:** 100 quotes took 23.8 KiB, and 5.7 KiB once 90 were deleted. So moving old entries out works. Rewriting the sessions after nine weeks doesn't pile up either.
+- **The Debug screen** (development builds) lists the open circle's documents with their sizes, over `docSize`.

@@ -703,6 +703,7 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 - **Never reuse a destroyed instance.** `destroy()` removes event subscriptions; a restarted destroyed instance delivers zero events. Construct a new one.
 - **Nothing replicates until `flush()`.** Edits sit in memory until flushed.
 - **`setInterest` is not persisted.** Set it on every launch, before `start()`, and see Rooms added while running.
+- **32 KiB per document in a circle** for someone who joins later: the SDK sends a whole document only up to that, and reports `data_doc_unsyncable` past it. Phones already in step still get small changes. Read in 0.36.0's source; the sizes measured are in `docs/DEVIATIONS.md`.
 - **1 MiB per document**, with `data_doc_size_warning` at 768 KiB. Handle `data_doc_unsyncable`; it means replicas will silently diverge.
 - **Group attachment fetch is capped at 1 MiB** and must name a member with `fetchAttachmentFrom` (`fetchAttachment` is refused for group spaces). Answer every `data_attachment_requested` with provide or decline. Since 2026-12-05 circle covers are attachments: a phone provides the covers it holds and declines the rest.
 - **Permissions before the radios go on, on Android** (`startSync()`), or Wi-Fi Direct stays off.

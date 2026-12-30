@@ -804,7 +804,7 @@ One sheet, grown from the bottom over the warm dim (the book gem's `GrowSheet`),
 - Screen readers get Move up and Move down as actions on each gem.
 
 **Debug** (development builds only, not restyled)
-- Address, transports, neighbours, BLE peer count, the document name test, the raw reading document, and the last 50 mesh events.
+- Address, transports, neighbours, BLE peer count, the document name test, the raw reading document, the open circle's document sizes (largest first, those over 24 KiB marked), and the last 50 mesh events.
 
 ## 3. Loading
 

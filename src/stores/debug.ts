@@ -2,6 +2,8 @@
 import { create } from 'zustand';
 
 import { memberDocName } from '../domain/docs';
+import { largestFirst } from '../domain/docSizes';
+import type { DocSize } from '../domain/docSizes';
 import type {
   DocNameProbe,
   MeshDebugEntry,
@@ -18,9 +20,12 @@ interface DebugState {
   probe: DocNameProbe | null;
   /** This phone's own reading doc as the SDK's docJson returns it, to check its real shape on a phone. */
   readingDoc: string | null;
+  /** The open circle's documents, largest first (2026-12-30). */
+  sizes: DocSize[] | null;
   refresh(): Promise<void>;
   probeMemberDocName(address: string): Promise<void>;
   showReadingDoc(circle: string, address: string): Promise<void>;
+  showSizes(circle: string): Promise<void>;
 }
 
 const MAX_DOC_CHARS = 4000;
@@ -33,6 +38,7 @@ export const useDebug = create<DebugState>()(set => ({
   info: null,
   probe: null,
   readingDoc: null,
+  sizes: null,
 
   async refresh() {
     if (!mesh) return;
@@ -68,6 +74,23 @@ export const useDebug = create<DebugState>()(set => ({
         }`,
       });
     }
+  },
+
+  async showSizes(circle) {
+    const service = mesh;
+    if (!service) return;
+    const docs = await service.listDocs(circle).catch(() => []);
+    const sizes = await Promise.all(
+      docs.map(async doc => ({
+        doc,
+        bytes: await service.docSize(circle, doc).catch(() => null),
+      })),
+    );
+    set({
+      sizes: largestFirst(
+        sizes.filter((s): s is DocSize => s.bytes !== null),
+      ),
+    });
   },
 }));
 

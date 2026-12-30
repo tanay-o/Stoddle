@@ -673,6 +673,11 @@ export class FakeMeshService implements MeshService {
     return [...(this.docs.get(circle)?.keys() ?? [])].sort();
   }
 
+  /** Its JSON's length: near enough, and never smaller than the SDK's compacted size for text. */
+  async docSize(circle: CircleId, doc: string): Promise<number> {
+    return JSON.stringify(await this.docJson(circle, doc)).length;
+  }
+
   flush(circle: CircleId, doc: string, _now?: boolean): void {
     const local = this.docs.get(circle)?.get(doc);
     if (!local) return;
