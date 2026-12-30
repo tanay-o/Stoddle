@@ -51,7 +51,8 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 2 Edge swipes | `feat/edge-swipes` | 0, 1 | `MainTabs.tsx`, `BookShelf.tsx`, `ui/navigation.ts` |
 | 3 Shelf shadows | `feat/shelf-shadows` | 0 | `theme.ts`, `ShelfBend.tsx`, `ui/BookCover.tsx` |
 | 4 Reading sounds | `feat/reading-sounds` | 0 | `LogPage.tsx`, `LogDisc.tsx`, `modules/reading-sound` |
-| 5 Suggest a book | `feat/suggest-book` | nothing | `stores/circle.ts`, `AddCircleBookScreen.tsx`, `notices.ts` |
+| 5 Suggest a book | `feat/suggest-book` | 12 | `stores/circle.ts`, `AddCircleBookScreen.tsx`, `notices.ts` |
+| 12 Circle data that always arrives | `feat/circle-doc-sizes` | nothing | `MeshService.ts`, `stores/circle.ts`, `DebugScreen.tsx` |
 | 6 Imports Part 2 | `feat/imports-1.2` | the user's export files | `importSources.ts`, `importAny.ts` |
 | 7a Add a page | `feat/book-pages` | 0b, 9 | `BookScreen.tsx`, `modules/page-text`, a migration |
 | 7b The 3D book | `feat/book-3d` | 0b, 7a | `TiltCover.tsx`, `CoverDisplay.tsx` |
@@ -64,7 +65,7 @@ Each step is built on its own, by whoever picks it up (an agent or a person), fr
 | 14c What earlier readers left | `feat/copy-readers` | 14b | `domain/loans.ts`, `stores/loans.ts`, `LendScreen.tsx`, `GiveBackSheet.tsx` |
 | 11 Search for a book | `feat/shelf-shadows` (user's choice) | its own mock-up | `LogScreen.tsx`, `AddBookScreen.tsx`, `bookLookup.ts` |
 
-- Steps 1, 3, 4 and 5 can run side by side. Steps 7 to 9 are built in the order 9, 8, 7a, 7b, 7c. A step that needs an unmerged one branches from that branch and says so in its PR.
+- Steps 1, 3 and 4 can run side by side. Step 5 comes after step 12 (user, 2026-12-30). Steps 7 to 9 are built in the order 9, 8, 7a, 7b, 7c. A step that needs an unmerged one branches from that branch and says so in its PR.
 - Only the user can do these: phone checks, the mock-up's yes, and the real export files for step 6.
 
 ## Steps
@@ -172,7 +173,9 @@ Two separate changes, each in its own commit, so either can be kept without the 
 - **Tests:** when it plays, pauses and stops; the pick is kept. **Demo:** a book with the ticking timer chosen.
 
 ### 5. Members suggest a book (from 1.1)
-As 1.1's step 1b in `docs/PLAN-1.1.md`, unchanged: F18 in the spec, a mesh feature, a two-phone check. Read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
+As 1.1's step 1b in `docs/PLAN-1.1.md`, F18 in the spec, a mesh feature, a two-phone check. Read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
+- Built after step 12 (user, 2026-12-30): suggestions add to the member document that step measures.
+- Proposed, not agreed: at most 3 suggestions waiting per member. Pictures and the user's yes come before any screen code.
 
 ### 6. Imports Part 2 (from 1.1)
 Readwise, LibraryThing, Libby and Kindle clippings, and highlights as quotes, as in 1.1's step 5. **Waits for real export files from the user.** A source without a real file doesn't get its own row.
@@ -244,6 +247,21 @@ Added by the user on 2026-12-24, with its own mock-up, and built before step 7. 
 - Give back gets two switches, both off: **Let later readers see these**, then **With my name**. The `giveback` signal gains an optional `pass: { later, name }`. What came back before this stays with the owner alone.
 - Lend gets **What earlier readers left**, off. Once accepted, the spine, the back and what was chosen go as files through `sendFile`. The borrower's signals say which files it has, and the lender sends the rest again when they next meet.
 - Privacy rule change in the same PR as the code: `CLAUDE.md`, `PRIVACY.md`, the spec and `docs/DEVIATIONS.md`.
+
+### 12. Circle data that always reaches a new member
+Planned on 2026-12-24 (`docs/sdk-0.35-plan`), and chosen on 2026-12-30 to come before step 5. Nothing on screen changes except the Debug screen.
+
+**The problem.** In a circle, the SDK sends a whole document only up to 32 KiB. Over that it reports `data_doc_unsyncable` with `group_space_has_no_media_path`. Phones already in step get small changes and are fine; someone who joins later needs the whole document and never gets it. Read in the source of 0.36.0 (`crates/offline-protocol/src/protocol/data_sync.rs`), where the SDK's own test covers it. Not seen on a phone.
+
+**12a. Measure**
+- With the SDK's real engine on a Mac (its Python package), in Stoddle's own format: `p.<address>`, `rsvp`, `events` and `room`, light and heavy.
+- `docSize(circle, doc)` in `MeshService.ts`, and the open circle's documents on the Debug screen, largest first, those over 24 KiB marked.
+- **Stop and show the user the numbers.** They decide which parts of 12b are built.
+
+**12b. Split what needs it**
+- **Shared quotes and thoughts:** once `p.<address>` nears 24 KiB, new ones go to `s.<address>.<n>`, each kept under 24 KiB. The oldest move out of a document already too big: written and flushed in the new place first, then removed from the old one. Items keep their key, so a copy in both counts once.
+- **Meetup replies (`rsvp`):** every member writes there, so a split needs a design and the user's yes first.
+- The fake gets the 32 KiB rule. Older phones ignore `s.` documents and miss only what is kept there, until they update.
 
 ## Inbox
 The user's next 1.2 items go here first, with the date. Each becomes a step once its decisions are agreed.
@@ -357,8 +375,7 @@ Covers and the book view
 - [x] **A book with no photo of its spine or back asks for it.** Not on the 3D book itself (user), but somewhere it is seen. **Built** on `feat/add-a-book`, phone check pending.
   - Proposed, not agreed: a line under the 3D book in Your copy, naming what is missing and the Bloom for all three (next note). A tap opens the camera for that side, and the line goes once all three are done.
   - Open: can it be put away for good, by a reader who doesn't want to?
-- [ ] **Bloom for photographing a whole book:** earned once its front, spine and back are all done, not for each one.
-  - Open: how much? Once a book, so taking the photos again earns nothing more? Do books already photographed get it?
+- [x] **Bloom for photographing a whole book:** earned once its front, spine and back are all done, not for each one. **Built** on `feat/bloom-for-photos` (PR #92, open): 20 Bloom. Phone check pending.
 
 Stoddle picks
 - [x] **No "Open the book"** on them (`BookScreen.tsx`). **Fixed** on `fix/phone-notes-1.2`, phone check pending.
@@ -547,6 +564,12 @@ The order to build it in, each on its own branch, one on top of the other
 - [x] Hellos run out, lending's progress is never queued, an offer taken back is dropped, and Take back on a message: `feat/sdk-0.36-uses`. Phone checks pending.
 - [x] Visible nearby off hides the phone, asked once at the first Start sync, and the note that sync waits: `feat/hide-nearby`. Phone checks pending.
 - [ ] Active circles: parked (`docs/IDEAS.md`).
+
+**Wi-Fi Direct** (user, 2026-12-30: "We'll also be implementing Wi-Fi Direct soon")
+- [ ] To be built soon. Nothing is designed yet: it needs a design, the user's yes and a two-phone check. What is known:
+  - The SDK's Wi-Fi Direct transport is already on for Android (`OfflineMeshService.ts`). By the SDK's guide, its groups form only between Android phones.
+  - Not used yet: `requestFastLink`, which moves two phones onto Wi-Fi for something large, such as a loan's photos. One of the two must be an Android phone. An iPhone asks first, leaves its Wi-Fi meanwhile, and needs Apple's Hotspot Configuration entitlement.
+  - Open: is it these faster links, Android to Android only, or iPhones too?
 
 ## Verification
 
