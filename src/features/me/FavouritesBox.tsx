@@ -76,6 +76,7 @@ export function FavouritesBox({
                   bookId={book?.id ?? ''}
                   binding={book?.binding ?? 'buckram'}
                   size="title"
+                  fits
                   title={favourite.title}
                   image={book?.image}
                 />
@@ -182,7 +183,8 @@ const useStyles = makeStyles((colors, type) => ({
   head: { flexDirection: 'row', alignItems: 'center' },
   label: { ...type.caption, color: colors.faded, flex: 1 },
   link: { ...type.footnote, color: colors.buckram },
-  row: { flexDirection: 'row', gap: spacing.md },
+  // The covers stand on one line, whatever their shapes.
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
   book: { width: 72, gap: spacing.xs },
   title: { ...type.caption, color: colors.ink },
   suggest: { gap: spacing.xs },

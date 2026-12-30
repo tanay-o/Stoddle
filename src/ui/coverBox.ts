@@ -19,9 +19,11 @@ export function coverBox(
   size: CoverSize,
   image: string | null | undefined,
   printed?: PrintedSize | null,
+  /** Whole inside the usual room here too. */
+  fits = keepsRoom(size) || size === 'menu',
 ): Box {
   const usual = coverSizes[size];
   const shape = coverShape(printed, pictureShape(image));
-  if (keepsRoom(size) || size === 'menu') return fitBox(usual, shape);
+  if (fits) return fitBox(usual, shape);
   return realBox(usual, shape, size === 'large' ? largeWidest : undefined);
 }

@@ -17,14 +17,19 @@ import { CoverTabs } from '../ui/CoverTabs';
 export function MyCover({
   bookId,
   size = 'row',
+  fits,
   ...cover
-}: { bookId: string } & ComponentProps<typeof BookCover>) {
+}: {
+  bookId: string;
+  /** Whole inside the usual room, where it stands for a list or among words (`coverBox`). */
+  fits?: boolean;
+} & ComponentProps<typeof BookCover>) {
   const tabs = useCoverTabs(bookId);
   const printed = usePrintedSize(bookId);
   const { image } = cover;
   const box = useMemo(
-    () => coverBox(size, image, printed),
-    [size, image, printed],
+    () => coverBox(size, image, printed, fits),
+    [size, image, printed, fits],
   );
   return (
     <CoverRoom size={size} box={box}>
