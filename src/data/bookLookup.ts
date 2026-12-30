@@ -36,7 +36,8 @@ import {
   openLibraryEditionsUrl,
   openLibraryWorkUrl,
   openLibraryFindUrl,
-  openLibrarySearchUrl,
+  openLibraryTryUrl,
+  openLibraryWorkTryUrl,
   openLibraryUrl,
   parseEditions,
   parseOpenLibrary,
@@ -46,6 +47,7 @@ import {
   matchesBook,
   parseWorkDescription,
   parseWorkHit,
+  searchTries,
 } from '../domain/bookLookup';
 import { isPlaceholderTitle } from '../domain/importCsv';
 import { toIsbn13 } from '../domain/isbn';
@@ -60,6 +62,8 @@ import type {
   FoundBook,
   SearchHit,
   SearchPage,
+  SearchTry,
+  WorkHit,
 } from '../domain/bookLookup';
 
 /** A found book, with its cover as a `data:` URI when Open Library has one. */
@@ -686,9 +690,10 @@ export const openLibrary: BookLookup = {
     const hit = await workHit(book, background);
     const own = hit?.coverId ? await byId(hit.coverId) : null;
     if (own) return own;
-    // The search made above is the one the editions need: it isn't asked twice (2026-12-16).
+    // The search made above is the one the editions need: it isn't asked twice (2026-12-16), nor
+    // again when it found no work (2026-12-30).
     // Every edition's cover in turn, until one downloads (2026-12-16).
-    for (const edition of await editionsOf(book, hit, background)) {
+    for (const edition of hit ? await editionsOf(book, hit, background) : []) {
       if (enoughFailed()) break;
       const cover = await byId(edition.coverId);
       if (cover) return cover;
@@ -698,7 +703,7 @@ export const openLibrary: BookLookup = {
     const title = book.title.trim();
     if (enoughFailed() || !title || isPlaceholderTitle(title))
       return finish(limited);
-    for (const found of await searchBy(title, '', background)) {
+    for (const found of await searchFor({ title, author: '' }, background)) {
       if (enoughFailed()) break;
       const cover = found.coverId ? await byId(found.coverId) : null;
       if (cover) return cover;
@@ -724,16 +729,14 @@ function editionBy(
   );
 }
 
-/** One search by title and author, as Open Library answers it. */
-function searchBy(
-  title: string,
-  author: string,
-  background = false,
-): Promise<FoundBook[]> {
+/** One search, as Open Library answers it. */
+function searchFor(ask: SearchTry, background = false): Promise<FoundBook[]> {
   return get(
-    openLibrarySearchUrl(title, author),
+    openLibraryTryUrl(ask),
     'application/json',
     async response => {
+      // Words it finds too vague to look for are refused with a 422, as in Search.
+      if (response.status === 422) return [];
       if (!response.ok)
         throw new Error(`Open Library answered ${response.status}`);
       return parseSearch(await response.json());
@@ -742,21 +745,33 @@ function searchBy(
   );
 }
 
+/**
+ * The books found for a title and author, asking in turn as `searchTries` says until one of them
+ * is the book (2026-12-30). When none is, the ones of that title by someone else, marked so the
+ * author can be checked (0.11.0); else whatever came nearest, for the reader to judge.
+ */
 async function searchBooks(
   title: string,
   author: string,
   background = false,
 ): Promise<FoundBook[]> {
-  const ask = (t: string, a: string) => searchBy(t, a, background);
-  const found = await ask(title, author);
-  // Nothing that is this title by this author (0.11.0): the same title search without the
-  // author, its hits marked so the author can be checked.
-  if (!author.trim() || found.some(f => matchesBook(f, title, author)))
-    return found;
-  const byTitle = await ask(title, '');
-  const same = byTitle.filter(f => matchesBook(f, title, ''));
-  if (same.length === 0) return found;
-  return same.map(f => ({ ...f, titleOnly: true as const }));
+  /** What both the title and the author found: nearer than what a looser search does. */
+  let both: FoundBook[] = [];
+  let last: FoundBook[] = [];
+  for (const [i, ask] of searchTries(title, author, background).entries()) {
+    const found = await searchFor(ask, background);
+    const right = found.filter(f => matchesBook(f, title, author));
+    if (right.length > 0)
+      return [...right, ...found.filter(f => !right.includes(f))];
+    if (i === 0 && author.trim()) both = found;
+    else {
+      const same = found.filter(f => matchesBook(f, title, ''));
+      if (same.length > 0)
+        return same.map(f => ({ ...f, titleOnly: true as const }));
+    }
+    if (found.length > 0) last = found;
+  }
+  return both.length > 0 ? both : last;
 }
 
 /**
@@ -793,30 +808,53 @@ async function editionsOf(
 }
 
 /**
- * The book's work: by ISBN, or by title and author; with no ISBN and no hit, by the title alone
- * (0.11.0), as the title search does.
+ * The book's work: by its own ID, its ISBN, or its title and author as `searchTries` asks. A looser
+ * search is only believed when its hit has the book's title (2026-12-30), so a book never gets
+ * another's details; one with an ISBN Open Library doesn't know needs the author to agree as well.
  */
-async function workHit(book: BookQuery, background = false) {
-  const ask = (b: BookQuery) =>
+async function workHit(
+  book: BookQuery,
+  background = false,
+): Promise<WorkHit | null> {
+  const ask = (url: string): Promise<unknown> =>
     get(
-      openLibraryDetailsUrl(b),
+      url,
       'application/json',
       async response => {
+        // Words too vague to look for, as in Search.
+        if (response.status === 422) return null;
         if (!response.ok)
           throw new Error(`Open Library answered ${response.status}`);
-        return parseWorkHit(await response.json());
+        return response.json();
       },
       background,
     );
   // Its own ID first (2026-12-16); one Open Library doesn't know falls back to the ISBN or title.
   if (book.olWork && parseOlWork(book.olWork)) {
-    const own = await ask(book);
+    const own = parseWorkHit(await ask(openLibraryDetailsUrl(book)));
     if (own) return own;
   }
-  const plain = { ...book, olWork: null };
-  const hit = await ask(plain);
-  if (hit || book.isbn || !book.author.trim()) return hit;
-  return ask({ ...plain, author: '' });
+  const { isbn, title, author } = book;
+  if (isbn) {
+    const hit = parseWorkHit(
+      await ask(openLibraryDetailsUrl({ ...book, olWork: null })),
+    );
+    if (hit) return hit;
+  }
+  // An ISBN-only import's "ISBN 978…" title would only find other books.
+  if (isPlaceholderTitle(title.trim())) return null;
+  for (const [i, by] of searchTries(title, author, background).entries()) {
+    const json = await ask(openLibraryWorkTryUrl(by));
+    const hit =
+      parseWorkHit(json, found => matchesBook(found, title, author)) ??
+      (isbn
+        ? null
+        : parseWorkHit(json, found => matchesBook(found, title, '')) ??
+          // Open Library matched both the title and the author, only spelled otherwise.
+          (i === 0 && author.trim() ? parseWorkHit(json) : null));
+    if (hit) return hit;
+  }
+  return null;
 }
 
 let current: BookLookup = openLibrary;

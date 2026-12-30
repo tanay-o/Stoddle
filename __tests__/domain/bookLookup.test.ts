@@ -26,6 +26,7 @@ import {
   openLibraryFindUrl,
   parseSearchPage,
   matchesBook,
+  searchTries,
 } from '../../src/domain/bookLookup';
 
 const ISBN = '9780441172719';
@@ -126,7 +127,7 @@ describe('search by title and author', () => {
       'Ursula K. Le Guin',
     );
     expect(url).toBe(
-      'https://openlibrary.org/search.json?title=The%20Left%20Hand%20of%20Darkness&author=Ursula%20K.%20Le%20Guin&fields=title,author_name,number_of_pages_median,cover_i&limit=5',
+      'https://openlibrary.org/search.json?title=The%20Left%20Hand%20of%20Darkness&author=Ursula%20K.%20Le%20Guin&fields=title,author_name,number_of_pages_median,cover_i,publisher&limit=5',
     );
     expect(url).not.toContain('isbn');
     expect(openLibrarySearchUrl('Dune', ' ')).not.toContain('author=');
@@ -161,6 +162,12 @@ describe('search by title and author', () => {
       coverId: null,
     });
     expect(found[2].totalPages).toBeNull();
+    // Who published it, for a book with no author (2026-12-30).
+    expect(
+      parseSearch({
+        docs: [{ title: 'Himalayan Journal', publisher: ['Himalayan Club'] }],
+      })[0]?.publishers,
+    ).toEqual(['Himalayan Club']);
     expect(parseSearch(null)).toEqual([]);
     expect(parseSearch({ docs: 'none' })).toEqual([]);
   });
@@ -182,7 +189,7 @@ describe('book details', () => {
     expect(
       openLibraryDetailsUrl({ isbn: null, title: 'The Hobbit', author: '' }),
     ).toBe(
-      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,first_publish_year,publisher,subject,cover_i&limit=1',
+      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,first_publish_year,publisher,subject,cover_i,title,author_name&limit=5',
     );
   });
 
@@ -295,6 +302,23 @@ describe('book details', () => {
     expect(
       parseWorkHit({ docs: [{ key: '/books/OL1M' }] })?.workKey,
     ).toBeNull();
+  });
+
+  it('takes the first hit that is the book, when told how to know it (2026-12-30)', () => {
+    const json = {
+      docs: [
+        { key: '/works/OL1W', title: 'A Caveat for Parsons Howlet' },
+        {
+          key: '/works/OL2W',
+          title: 'The Book of Disquiet',
+          author_name: ['Fernando Pessoa'],
+        },
+      ],
+    };
+    const isIt = (hit: { title: string; author: string }) =>
+      matchesBook(hit, 'The Book of Disquiet', 'Fernando Pessoa');
+    expect(parseWorkHit(json, isIt)?.workKey).toBe('/works/OL2W');
+    expect(parseWorkHit(json, () => false)).toBeNull();
   });
 
   it("reads the work's cover id, and only a whole positive number", () => {
@@ -505,6 +529,116 @@ describe('matchesBook: whether a search hit is the book asked for (0.11.0)', () 
     expect(
       matchesBook({ title: 'Dune', author: 'Frank Herbert' }, 'Dune', ''),
     ).toBe(true);
+  });
+  test('titles in other scripts are compared, not dropped (2026-12-30)', () => {
+    expect(
+      matchesBook({ title: 'गोदान', author: '' }, 'ययाति', ''),
+    ).toBe(false);
+    expect(
+      matchesBook({ title: '告白', author: '湊かなえ' }, '告白', '湊かなえ'),
+    ).toBe(true);
+    expect(
+      matchesBook({ title: '告白', author: '町田康' }, '告白', '湊かなえ'),
+    ).toBe(false);
+  });
+  test('a title with no letters matches nothing', () => {
+    expect(matchesBook({ title: '!!!', author: '' }, '???', '')).toBe(false);
+  });
+  test('an article put last is still the same title', () => {
+    expect(
+      matchesBook(
+        { title: 'The Mirror of the Sea', author: 'Joseph Conrad' },
+        'Mirror of the Sea, The',
+        'Conrad, Joseph',
+      ),
+    ).toBe(true);
+  });
+  test('Devanagari matches the same book in Latin letters, either way round', () => {
+    const latin = { title: 'Syāmacī āī', author: 'Sane Guruji' };
+    expect(matchesBook(latin, 'श्यामची आई', 'साने गुरुजी')).toBe(true);
+    expect(matchesBook(latin, 'श्यामची आई', 'प्रेमचंद')).toBe(false);
+    expect(
+      matchesBook(
+        { title: 'श्यामची आई', author: 'साने गुरुजी' },
+        'Shyamchi Aai',
+        'Sane Guruji',
+      ),
+    ).toBe(true);
+    expect(
+      matchesBook(
+        { title: 'Yayāti', author: 'Khāṇḍekara, Vi. Sa.' },
+        'ययाति',
+        'वि. स. खांडेकर',
+      ),
+    ).toBe(true);
+  });
+  test('a book known by who published it matches on the publisher', () => {
+    const journal = {
+      title: 'The Himalayan Journal',
+      author: '',
+      publishers: ['OUP India', 'Himalayan Club'],
+    };
+    expect(matchesBook(journal, 'Himalayan Journal', 'Himalayan Club')).toBe(
+      true,
+    );
+    expect(matchesBook(journal, 'Himalayan Journal', 'Alpine Club')).toBe(
+      false,
+    );
+  });
+});
+
+describe('searchTries: what is asked, in turn, until a book matches (2026-12-30)', () => {
+  test('title and author, the title alone, then all the words', () => {
+    expect(searchTries('Piranesi', 'S. Clark')).toEqual([
+      { title: 'Piranesi', author: 'S. Clark' },
+      { title: 'Piranesi', author: '' },
+      { words: 'Piranesi S. Clark' },
+    ]);
+  });
+  test('a title with a subtitle, brackets or its article last is asked for plainly too', () => {
+    expect(
+      searchTries('The Hearing Trumpet (Penguin Classics)', 'Carrington'),
+    ).toEqual([
+      { title: 'The Hearing Trumpet (Penguin Classics)', author: 'Carrington' },
+      { title: 'The Hearing Trumpet', author: 'Carrington' },
+      { title: 'The Hearing Trumpet', author: '' },
+      { words: 'The Hearing Trumpet Carrington' },
+    ]);
+    expect(searchTries('Mirror of the Sea, The', '')[1]).toEqual({
+      title: 'The Mirror of the Sea',
+      author: '',
+    });
+    expect(searchTries('Ka: Stories of Gods', '')[1]).toEqual({
+      title: 'Ka',
+      author: '',
+    });
+  });
+  test('without an author, the title, then its words', () => {
+    expect(searchTries('The Book of Disquiet', '')).toEqual([
+      { title: 'The Book of Disquiet', author: '' },
+      { words: 'The Book of Disquiet' },
+    ]);
+  });
+  test('Devanagari is asked for in Latin letters as well', () => {
+    expect(searchTries('ययाति', 'वि. स. खांडेकर')).toEqual([
+      { title: 'ययाति', author: 'वि. स. खांडेकर' },
+      { words: 'yayati vi. sa. khandekara' },
+      { words: 'yayati' },
+      { title: 'ययाति', author: '' },
+    ]);
+  });
+  test('in the background, two at most, the likeliest', () => {
+    expect(searchTries('Piranesi', 'S. Clark', true)).toEqual([
+      { title: 'Piranesi', author: 'S. Clark' },
+      { words: 'Piranesi S. Clark' },
+    ]);
+    expect(searchTries('ययाति', 'वि. स. खांडेकर', true)).toEqual([
+      { title: 'ययाति', author: 'वि. स. खांडेकर' },
+      { words: 'yayati' },
+    ]);
+  });
+  test('nothing is asked for without a title', () => {
+    expect(searchTries('  ', 'Frank Herbert')).toEqual([]);
   });
 });
 

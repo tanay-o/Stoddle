@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Reading what Open Library says about an ISBN. The request itself lives in `data/bookLookup.ts`. */
 import { isObject } from './docJson';
+import { normalise } from './importCsv';
 import { toIsbn13 } from './isbn';
+import { hasDevanagari, romanise, soundKey } from './romanise';
 
 export interface FoundBook {
   title: string;
@@ -10,6 +12,8 @@ export interface FoundBook {
   totalPages: number | null;
   /** Open Library's id for the cover image, or null when it has none. */
   coverId: number | null;
+  /** Who published it, as Open Library lists them: how a book with no author is known. */
+  publishers?: string[];
   /**
    * Found by the title alone, after nothing matched the title and author together (0.11.0): the
    * author may differ, so it is shown to be checked.
@@ -17,45 +21,125 @@ export interface FoundBook {
   titleOnly?: true;
 }
 
-/** Lower case, accents and punctuation gone, a leading article dropped, single spaces. */
+/**
+ * Lower case, accents and punctuation gone, a leading article dropped, single spaces. Letters of
+ * every script stay (2026-12-30): only a-z and 0-9 did, so any two Hindi titles were the same.
+ */
 function plain(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^(the|a|an) /, '');
+  return normalise(text).replace(/^(the|a|an) /, '');
 }
 
-/** The title before any subtitle (after a colon, a dash or brackets). */
-function mainTitle(title: string): string {
-  return plain(title.split(/\s*[:([]|\s+[-–—]\s+/)[0] ?? title);
+/**
+ * The title as a catalogue has it: no subtitle (after a colon, a dash or brackets), and an article
+ * put last back in front ("Mirror of the Sea, The").
+ */
+export function plainTitle(title: string): string {
+  const main = title.split(/\s*[:([]|\s+[-–—]\s+/)[0]!.trim() || title.trim();
+  const last = /^(.+), (the|a|an)$/i.exec(main);
+  return last ? `${last[2]} ${last[1]}` : main;
 }
 
-/** The words of a name that count: initials and single letters are left out. */
+const mainTitle = (title: string) => plain(plainTitle(title));
+
+/**
+ * The words of a name that count: initials and single letters are left out, also where a letter
+ * carries a vowel sign.
+ */
 function nameWords(name: string): string[] {
   return plain(name)
     .split(' ')
-    .filter(w => w.length > 1);
+    .filter(w => w.replace(/\p{M}/gu, '').length > 1);
+}
+
+/** A key shorter than this says too little to tell two books by. */
+const MIN_SOUND_KEY = 3;
+
+/** Whether one of the two is in Devanagari and they are the same words, by their sound. */
+function soundsLike(a: string, b: string): boolean {
+  if (hasDevanagari(a) === hasDevanagari(b)) return false;
+  const key = soundKey(a);
+  return key.length >= MIN_SOUND_KEY && key === soundKey(b);
+}
+
+/** Whether every name in `wanted` that counts is in `name`; in another script, one that is. */
+function sameName(name: string, wanted: string): boolean {
+  const words = nameWords(wanted);
+  if (words.length === 0) return true;
+  const have = nameWords(name);
+  return (
+    words.every(w => have.includes(w)) ||
+    words.some(w => have.some(h => soundsLike(h, w)))
+  );
 }
 
 /**
  * Whether a search hit is the book asked for (0.11.0): the same main title, and an author whose
  * surname and other full names are all among the hit's. Case, accents, punctuation, initials, a
  * leading article and a subtitle don't count. With no author asked for, the title alone decides.
+ * A title in Devanagari also matches the same words in Latin letters, and a journal or guidebook
+ * matches on who published it, which readers give as its author (2026-12-30).
  */
 export function matchesBook(
-  hit: { title: string; author: string },
+  hit: { title: string; author: string; publishers?: readonly string[] },
   title: string,
   author: string,
 ): boolean {
-  if (mainTitle(hit.title) !== mainTitle(title)) return false;
-  const wanted = nameWords(author);
-  if (wanted.length === 0) return true;
-  const have = new Set(nameWords(hit.author));
-  return wanted.every(w => have.has(w));
+  const wanted = mainTitle(title);
+  if (wanted === '') return false;
+  if (
+    mainTitle(hit.title) !== wanted &&
+    !soundsLike(plainTitle(hit.title), plainTitle(title))
+  )
+    return false;
+  return [hit.author, ...(hit.publishers ?? [])].some(name =>
+    sameName(name, author),
+  );
+}
+
+/** One way of asking for a book: by its title and author, or by words found anywhere in it. */
+export type SearchTry = { title: string; author: string } | { words: string };
+
+/** How many searches one book may take: with the reader waiting, and in the background. */
+const MAX_TRIES = 4;
+const MAX_BACKGROUND_TRIES = 2;
+
+/**
+ * The searches to make for a book, one after another until one of them finds it (2026-12-30): its
+ * title and author as given, its plain title, its title alone, and all its words together, which
+ * finds what the title search misses ("The Book of Disquiet"). A title in Devanagari is asked for
+ * in Latin letters too, as libraries file it.
+ */
+export function searchTries(
+  title: string,
+  author: string,
+  background = false,
+): SearchTry[] {
+  const given = title.trim();
+  const by = author.trim();
+  if (given === '') return [];
+  const main = plainTitle(given);
+  const first: SearchTry = { title: given, author: by };
+  const words = (...parts: string[]): SearchTry => ({
+    words: parts.filter(Boolean).join(' '),
+  });
+  if (hasDevanagari(given)) {
+    const spelled = words(romanise(main));
+    if (background) return [first, spelled];
+    return by
+      ? [
+          first,
+          words(romanise(main), romanise(by)),
+          spelled,
+          { title: main, author: '' },
+        ]
+      : [first, spelled];
+  }
+  if (background) return [first, words(main, by)].slice(0, MAX_BACKGROUND_TRIES);
+  const tries: SearchTry[] = [first];
+  if (main !== given) tries.push({ title: main, author: by });
+  if (by) tries.push({ title: main, author: '' });
+  tries.push(words(main, by));
+  return tries.slice(0, MAX_TRIES);
 }
 
 /** The one URL the app sends an ISBN to: Open Library's Books API, by ISBN only. */
@@ -262,19 +346,34 @@ export function parseOpenLibrary(
 }
 
 const MAX_RESULTS = 5;
+/** A classic has hundreds of publishers; the first few are enough to know a journal by. */
+const MAX_PUBLISHERS = 20;
 
 /**
  * Open Library's search by title and author, for a book with no ISBN. Only these two go, with the
  * fields wanted back; the ISBN still comes from the barcode only, so it isn't asked for.
  */
 export function openLibrarySearchUrl(title: string, author: string): string {
-  const query = [
-    `title=${encodeURIComponent(title.trim())}`,
-    ...(author.trim() ? [`author=${encodeURIComponent(author.trim())}`] : []),
-    'fields=title,author_name,number_of_pages_median,cover_i',
+  return openLibraryTryUrl({ title, author });
+}
+
+/** The search request for one of `searchTries`. */
+export function openLibraryTryUrl(ask: SearchTry): string {
+  return `https://openlibrary.org/search.json?${[
+    ...tryQuery(ask),
+    'fields=title,author_name,number_of_pages_median,cover_i,publisher',
     `limit=${MAX_RESULTS}`,
+  ].join('&')}`;
+}
+
+/** What one try sends: the title and author, or the words. */
+function tryQuery(ask: SearchTry): string[] {
+  if ('words' in ask) return [`q=${encodeURIComponent(ask.words)}`];
+  const author = ask.author.trim();
+  return [
+    `title=${encodeURIComponent(ask.title.trim())}`,
+    ...(author ? [`author=${encodeURIComponent(author)}`] : []),
   ];
-  return `https://openlibrary.org/search.json?${query.join('&')}`;
 }
 
 /** The books in an Open Library search answer, best match first, at most five. */
@@ -298,9 +397,11 @@ function bookOfDoc(doc: unknown): FoundBook | null {
     : [];
   const pages = doc.number_of_pages_median;
   const cover = doc.cover_i;
+  const publishers = texts(doc.publisher, MAX_PUBLISHERS);
   return {
     title,
     author: authors.slice(0, 3).join(', '),
+    ...(publishers.length > 0 ? { publishers } : {}),
     totalPages:
       typeof pages === 'number' &&
       Number.isInteger(pages) &&
@@ -440,16 +541,21 @@ export function openLibraryDetailsUrl(book: {
     ? [`q=${encodeURIComponent(`key:/works/${work}`)}`]
     : isbn && ISBN.test(isbn)
       ? [`isbn=${isbn}`]
-      : [
-          `title=${encodeURIComponent(book.title.trim())}`,
-          ...(book.author.trim()
-            ? [`author=${encodeURIComponent(book.author.trim())}`]
-            : []),
-        ];
+      : null;
+  if (!by) return openLibraryWorkTryUrl(book);
   return `https://openlibrary.org/search.json?${[
     ...by,
     DETAIL_FIELDS,
     'limit=1',
+  ].join('&')}`;
+}
+
+/** One of `searchTries` for a book's work: enough hits, with their names, to tell the right one. */
+export function openLibraryWorkTryUrl(ask: SearchTry): string {
+  return `https://openlibrary.org/search.json?${[
+    ...tryQuery(ask),
+    `${DETAIL_FIELDS},title,author_name`,
+    `limit=${MAX_RESULTS}`,
   ].join('&')}`;
 }
 
@@ -713,10 +819,21 @@ export function readableSubjects(value: unknown): string[] {
   );
 }
 
-/** The first hit of a details search, or null when Open Library found nothing. */
-export function parseWorkHit(json: unknown): WorkHit | null {
+/**
+ * The first hit of a details search, or the first that `isIt` says is the book (2026-12-30). Null
+ * when there is none.
+ */
+export function parseWorkHit(
+  json: unknown,
+  isIt?: (hit: FoundBook) => boolean,
+): WorkHit | null {
   if (!isObject(json) || !Array.isArray(json.docs)) return null;
-  const doc = json.docs[0];
+  const doc = isIt
+    ? json.docs.find(d => {
+        const book = bookOfDoc(d);
+        return book !== null && isIt(book);
+      })
+    : json.docs[0];
   if (!isObject(doc)) return null;
   const key =
     typeof doc.key === 'string' && WORK_KEY.test(doc.key) ? doc.key : null;

@@ -386,7 +386,16 @@ describe('find', () => {
     fetchMock
       .mockResolvedValueOnce(reply({ docs: [] }))
       .mockResolvedValueOnce(
-        reply({ docs: [{ key: '/works/OL1W', publisher: ['Bloomsbury'] }] }),
+        reply({
+          docs: [
+            {
+              key: '/works/OL1W',
+              title: 'Piranesi',
+              author_name: ['Susanna Clarke'],
+              publisher: ['Bloomsbury'],
+            },
+          ],
+        }),
       )
       .mockResolvedValueOnce(reply({}));
     const details = await openLibrary.details({
@@ -400,10 +409,152 @@ describe('find', () => {
     );
   });
 
+  describe('little-known books (2026-12-30)', () => {
+    /** Answers each search by what its URL holds, and nothing for the rest. */
+    const answers = (known: Record<string, object[]>) =>
+      fetchMock.mockImplementation(async (url: string) => {
+        const asked = decodeURIComponent(url);
+        const key = Object.keys(known).find(k => asked.includes(k));
+        return reply({ docs: key ? known[key] : [] });
+      });
+    const asked = () =>
+      fetchMock.mock.calls.map(call =>
+        decodeURIComponent(String(call[0])).replace(/^.*\?|&?fields=.*$/g, ''),
+      );
+
+    test('search: all the words together find what the title search misses', async () => {
+      answers({
+        'title=The Book of Disquiet&fields': [{ title: 'A Caveat for Parsons' }],
+        'q=The Book of Disquiet Fernando Pessoa': [
+          { title: 'The Book of Disquiet', author_name: ['Fernando Pessoa'] },
+        ],
+      });
+      const found = await openLibrary.search(
+        'The Book of Disquiet',
+        'Fernando Pessoa',
+      );
+      expect(found).toEqual([
+        expect.objectContaining({ title: 'The Book of Disquiet' }),
+      ]);
+      expect(found[0]?.titleOnly).toBeUndefined();
+      expect(asked()).toEqual([
+        'title=The Book of Disquiet&author=Fernando Pessoa',
+        'title=The Book of Disquiet',
+        'q=The Book of Disquiet Fernando Pessoa',
+      ]);
+    });
+
+    test('search: a title in Devanagari finds the book filed in Latin letters', async () => {
+      answers({
+        'q=syamaci ai sane guruji': [
+          { title: 'Syāmacī āī', author_name: ['Sane Guruji'], cover_i: 4 },
+        ],
+      });
+      const found = await openLibrary.search('श्यामची आई', 'साने गुरुजी');
+      expect(found[0]).toMatchObject({ title: 'Syāmacī āī', coverId: 4 });
+      expect(asked()).toHaveLength(2);
+    });
+
+    test('search: with no match, what title and author found stays on offer', async () => {
+      answers({
+        'title=Dune&author=Herbert': [
+          { title: 'Dune Messiah', author_name: ['Frank Herbert'] },
+        ],
+        'q=Dune Herbert': [{ title: 'Something else' }],
+      });
+      const found = await openLibrary.search('Dune', 'Herbert');
+      expect(found.map(f => f.title)).toEqual(['Dune Messiah']);
+      expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(4);
+    });
+
+    test('search: a journal is found by who publishes it, given as its author', async () => {
+      answers({
+        'title=Himalayan Journal&fields': [
+          { title: 'Himalayan Journals', author_name: ['J. D. Hooker'] },
+          { title: 'Himalayan Journal', publisher: ['Himalayan Club'] },
+        ],
+      });
+      const found = await openLibrary.search(
+        'Himalayan Journal',
+        'Himalayan Club',
+      );
+      expect(found[0]).toMatchObject({
+        title: 'Himalayan Journal',
+        publishers: ['Himalayan Club'],
+      });
+      expect(found[0]?.titleOnly).toBeUndefined();
+    });
+
+    test('details: never those of a book with another title', async () => {
+      answers({ 'title=The Book of Disquiet': [
+        { key: '/works/OL9W', title: 'A Caveat for Parsons', cover_i: 9 },
+      ] });
+      await expect(
+        openLibrary.details({
+          isbn: null,
+          title: 'The Book of Disquiet',
+          author: '',
+        }),
+      ).resolves.toBeNull();
+    });
+
+    test("details: an ISBN Open Library doesn't know is looked for by title and author", async () => {
+      answers({
+        'title=Dune&author=Frank Herbert': [
+          {
+            key: '/works/OL893415W',
+            title: 'Dune',
+            author_name: ['Frank Herbert'],
+            publisher: ['Ace'],
+          },
+        ],
+      });
+      const details = await openLibrary.details({
+        isbn: ISBN,
+        title: 'Dune',
+        author: 'Frank Herbert',
+      });
+      expect(details?.workId).toBe('OL893415W');
+    });
+
+    test('details: with an ISBN, a same title by someone else is not taken', async () => {
+      answers({
+        'title=Dune': [
+          { key: '/works/OL5W', title: 'Dune', author_name: ['Someone Else'] },
+        ],
+      });
+      await expect(
+        openLibrary.details({
+          isbn: ISBN,
+          title: 'Dune',
+          author: 'Frank Herbert',
+        }),
+      ).resolves.toBeNull();
+    });
+
+    test('in the background, a book nobody knows takes three searches', async () => {
+      answers({});
+      await openLibrary.coverFor(
+        { isbn: null, title: 'Ka: Stories', author: 'Calasso' },
+        { background: true },
+      );
+      // The work's two, then the last one, by title alone: none is made twice.
+      expect(asked()).toEqual([
+        'title=Ka: Stories&author=Calasso',
+        'q=Ka Calasso',
+        'title=Ka: Stories',
+      ]);
+    });
+  });
+
   test('details: a missing description still gives the rest', async () => {
     fetchMock
       .mockResolvedValueOnce(
-        reply({ docs: [{ key: '/works/OL1W', first_publish_year: 2001 }] }),
+        reply({
+          docs: [
+            { key: '/works/OL1W', title: 'X', first_publish_year: 2001 },
+          ],
+        }),
       )
       .mockRejectedValueOnce(new Error('offline'));
     await expect(
