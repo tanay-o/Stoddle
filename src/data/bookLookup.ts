@@ -36,11 +36,13 @@ import {
   openLibraryEditionsUrl,
   openLibraryWorkUrl,
   openLibraryFindUrl,
+  openLibraryLanguagesUrl,
   openLibraryTryUrl,
   openLibraryWorkTryUrl,
   openLibraryUrl,
   parseEditions,
   parseOpenLibrary,
+  parseLanguage,
   parseOpenLibraryBatch,
   parseSearch,
   parseSearchPage,
@@ -51,6 +53,7 @@ import {
 } from '../domain/bookLookup';
 import { isPlaceholderTitle } from '../domain/importCsv';
 import { toIsbn13 } from '../domain/isbn';
+import { inOwnScript, mayBeSpelled } from '../domain/nativeScript';
 import type {
   BusyReason,
   Connection,
@@ -541,8 +544,9 @@ export const openLibrary: BookLookup = {
     return { ...found, cover: got && 'image' in got ? got.image : null };
   },
 
-  search(title, author) {
-    return searchBooks(title, author);
+  async search(title, author) {
+    const found = await searchBooks(title, author);
+    return found.map(book => inOwnScript(book, { title, author }));
   },
 
   async searchPage(query, page) {
@@ -553,7 +557,9 @@ export const openLibrary: BookLookup = {
         if (response.status === 422) return { hits: [], total: 0 };
         if (!response.ok)
           throw new Error(`Open Library answered ${response.status}`);
-        return parseSearchPage(await response.json());
+        const { hits, total } = parseSearchPage(await response.json());
+        const asked = { title: query, author: '' };
+        return { hits: hits.map(hit => inOwnScript(hit, asked)), total };
       });
     if (!isbn) return search();
     // The edition has the title, pages and cover; the search has its work and the year. Either
@@ -615,7 +621,7 @@ export const openLibrary: BookLookup = {
         ),
       );
     }
-    return found;
+    return inTheirScript(found, true);
   },
 
   async cover(coverId) {
@@ -712,12 +718,43 @@ export const openLibrary: BookLookup = {
   },
 };
 
+/**
+ * Indian books in the script printed on them (2026-12-30). The answer by ISBN leaves the language
+ * out, so one more request asks it, by the same ISBNs, and only for titles that look like a library
+ * spelling. When it fails the titles stay as they came.
+ */
+async function inTheirScript(
+  found: Record<string, FoundBook>,
+  background: boolean,
+): Promise<Record<string, FoundBook>> {
+  const isbns = Object.keys(found).filter(isbn =>
+    mayBeSpelled(found[isbn]!.title),
+  );
+  const out = { ...found };
+  for (let i = 0; i < isbns.length; i += ISBN_BATCH_SIZE) {
+    const batch = isbns.slice(i, i + ISBN_BATCH_SIZE);
+    const url = openLibraryLanguagesUrl(batch);
+    if (!url) continue;
+    const json: unknown = await get(
+      url,
+      'application/json',
+      async response => (response.ok ? response.json() : null),
+      background,
+    ).catch(() => null);
+    for (const isbn of batch) {
+      const language = parseLanguage(json, isbn);
+      if (language) out[isbn] = inOwnScript({ ...found[isbn]!, language });
+    }
+  }
+  return out;
+}
+
 /** The edition with this ISBN, from the Books API, or null if Open Library doesn't know it. */
-function editionBy(
+async function editionBy(
   isbn: string,
   background = false,
 ): Promise<FoundBook | null> {
-  return get(
+  const book = await get(
     openLibraryUrl(isbn),
     'application/json',
     async response => {
@@ -727,6 +764,7 @@ function editionBy(
     },
     background,
   );
+  return book && (await inTheirScript({ [isbn]: book }, background))[isbn]!;
 }
 
 /** One search, as Open Library answers it. */

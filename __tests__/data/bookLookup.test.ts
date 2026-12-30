@@ -451,8 +451,52 @@ describe('find', () => {
         ],
       });
       const found = await openLibrary.search('श्यामची आई', 'साने गुरुजी');
-      expect(found[0]).toMatchObject({ title: 'Syāmacī āī', coverId: 4 });
+      expect(found[0]).toMatchObject({ title: 'श्यामची आई', coverId: 4 });
       expect(asked()).toHaveLength(2);
+    });
+
+    test('an Indian book scanned by its ISBN is shown in its own script', async () => {
+      const calls: string[] = [];
+      fetchMock.mockImplementation(async (url: string) => {
+        calls.push(url);
+        return url.includes('jscmd=details')
+          ? reply({
+              [`ISBN:${ISBN}`]: {
+                details: { languages: [{ key: '/languages/hin' }] },
+              },
+            })
+          : reply({
+              [`ISBN:${ISBN}`]: {
+                title: 'Godāna',
+                authors: [{ name: 'Premacanda' }],
+              },
+            });
+      });
+      expect(await openLibrary.find(ISBN)).toMatchObject({ title: 'गोदान' });
+      expect((await openLibrary.findMany([ISBN]))[ISBN]).toMatchObject({
+        title: 'गोदान',
+      });
+      expect(calls).toHaveLength(4);
+    });
+
+    test('its language not answering leaves the title as it was', async () => {
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url.includes('jscmd=details')) throw new Error('down');
+        return reply({ [`ISBN:${ISBN}`]: { title: 'Godāna' } });
+      });
+      expect(await openLibrary.find(ISBN)).toMatchObject({ title: 'Godāna' });
+    });
+
+    test('Search shows it in its own script too, with no request more', async () => {
+      fetchMock.mockResolvedValue(
+        reply({
+          numFound: 1,
+          docs: [{ key: '/works/OL1W', title: 'Godāna', language: ['hin'] }],
+        }),
+      );
+      const page = await openLibrary.searchPage('godan', 1);
+      expect(page.hits[0]?.title).toBe('गोदान');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     test('search: with no match, what title and author found stays on offer', async () => {

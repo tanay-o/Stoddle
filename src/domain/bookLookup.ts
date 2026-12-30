@@ -14,6 +14,8 @@ export interface FoundBook {
   coverId: number | null;
   /** Who published it, as Open Library lists them: how a book with no author is known. */
   publishers?: string[];
+  /** The language's code at Open Library, like `hin`, when it was asked for and is known. */
+  language?: string;
   /**
    * Found by the title alone, after nothing matched the title and author together (0.11.0): the
    * author may differ, so it is shown to be checked.
@@ -311,6 +313,26 @@ export function parseOpenLibraryBatch(
   return found;
 }
 
+/** The request for the languages of the editions with these ISBNs, which the batch leaves out. */
+export function openLibraryLanguagesUrl(
+  isbns: readonly string[],
+): string | null {
+  return openLibraryBatchUrl(isbns)?.replace(/data$/, 'details') ?? null;
+}
+
+/** An edition's language code in that answer, or null when it has none or several. */
+export function parseLanguage(json: unknown, isbn: string): string | null {
+  const digits = isbnDigits(isbn);
+  const record = isObject(json) && digits ? json[`ISBN:${digits}`] : null;
+  const details = isObject(record) ? record.details : null;
+  const listed = isObject(details) ? details.languages : null;
+  if (!Array.isArray(listed) || listed.length !== 1) return null;
+  const only: unknown = listed[0];
+  return isObject(only) && typeof only.key === 'string'
+    ? /^\/languages\/([a-z]{3})$/.exec(only.key)?.[1] ?? null
+    : null;
+}
+
 /** The book in an Open Library Books API answer, or null if it doesn't know the ISBN. */
 export function parseOpenLibrary(
   json: unknown,
@@ -353,7 +375,7 @@ const MAX_PUBLISHERS = 20;
  * Library gives it only when `key` is asked for too.
  */
 const EDITION_FIELDS =
-  'editions,editions.title,editions.cover_i,editions.number_of_pages';
+  'language,editions,editions.title,editions.cover_i,editions.number_of_pages,editions.language';
 
 /**
  * Open Library's search by title and author, for a book with no ISBN. Only these two go, with the
@@ -423,10 +445,13 @@ function bookOfDoc(doc: unknown): FoundBook | null {
   const named = isObject(first) ? clean(first.title) : null;
   const edition =
     isObject(first) && named && plain(named) !== plain(work) ? first : null;
+  // The work's languages are all its editions' together: one alone is surely this book's.
+  const languages = texts(isObject(first) ? first.language : doc.language, 2);
   return {
     title: edition && named ? named : work,
     author: authors.slice(0, 3).join(', '),
     ...(publishers.length > 0 ? { publishers } : {}),
+    ...(languages.length === 1 ? { language: languages[0] } : {}),
     totalPages:
       pageCount(edition?.number_of_pages) ??
       pageCount(doc.number_of_pages_median),

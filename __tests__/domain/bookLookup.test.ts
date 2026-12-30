@@ -127,7 +127,7 @@ describe('search by title and author', () => {
       'Ursula K. Le Guin',
     );
     expect(url).toBe(
-      'https://openlibrary.org/search.json?title=The%20Left%20Hand%20of%20Darkness&author=Ursula%20K.%20Le%20Guin&fields=key,title,author_name,number_of_pages_median,cover_i,publisher,editions,editions.title,editions.cover_i,editions.number_of_pages&limit=5',
+      'https://openlibrary.org/search.json?title=The%20Left%20Hand%20of%20Darkness&author=Ursula%20K.%20Le%20Guin&fields=key,title,author_name,number_of_pages_median,cover_i,publisher,language,editions,editions.title,editions.cover_i,editions.number_of_pages,editions.language&limit=5',
     );
     expect(url).not.toContain('isbn');
     expect(openLibrarySearchUrl('Dune', ' ')).not.toContain('author=');
@@ -228,7 +228,7 @@ describe('book details', () => {
     expect(
       openLibraryDetailsUrl({ isbn: null, title: 'The Hobbit', author: '' }),
     ).toBe(
-      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,first_publish_year,publisher,subject,cover_i,title,author_name,editions,editions.title,editions.cover_i,editions.number_of_pages&limit=5',
+      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,first_publish_year,publisher,subject,cover_i,title,author_name,language,editions,editions.title,editions.cover_i,editions.number_of_pages,editions.language&limit=5',
     );
   });
 
@@ -834,14 +834,17 @@ describe('a book\'s own Open Library ID (2026-12-16)', () => {
 describe('Search (F25)', () => {
   it('sends only the words typed and the page, or an ISBN as an ISBN', () => {
     const fields =
-      'fields=key,title,author_name,number_of_pages_median,cover_i,publisher,first_publish_year,editions,editions.title,editions.cover_i,editions.number_of_pages';
+      'fields=key,title,author_name,number_of_pages_median,cover_i,publisher,first_publish_year,language,editions,editions.title,editions.cover_i,editions.number_of_pages,editions.language';
     expect(openLibraryFindUrl(' dune & co ', 2)).toBe(
       `https://openlibrary.org/search.json?q=dune%20%26%20co&${fields}&page=2&limit=5`,
     );
     expect(openLibraryFindUrl('978-0-441-17271-9', 1)).toBe(
       `https://openlibrary.org/search.json?isbn=9780441172719&${fields}&page=1&limit=5`,
     );
-    expect(openLibraryFindUrl('dune', 1)).not.toContain('lang');
+    // The book's language is asked for back; the phone's is never sent.
+    const [query, asksBack] = openLibraryFindUrl('dune', 1).split('&fields=');
+    expect(query).toBe('https://openlibrary.org/search.json?q=dune');
+    expect(asksBack).not.toMatch(/lang(uage)?=/);
   });
 
   it('asks for words in Devanagari in both spellings at once (2026-12-30)', () => {

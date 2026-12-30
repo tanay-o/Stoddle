@@ -7,6 +7,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ### Fixed
 - **More little-known books are found** (user's request): a book the first search misses is asked for in other ways before Stoddle gives up.
 - **Hindi and Marathi titles find their books**, in Search, Paste a list and Find online, also when Open Library has them only in Latin letters.
+- **Hindi, Marathi, Gujarati, Tamil, Telugu and Kannada books show in their own script** (user's request) when you scan or search for them: गोदान, not Godāna. The author too, when Open Library has the exact spelling. Books already on your shelf stay as they are.
 - **A translated book shows the title you asked for**, with its own cover: *The Book of Disquiet*, not *Livro do Desassossego*.
 - **A book no longer gets another book's details** when Open Library's first answer has a different title.
 

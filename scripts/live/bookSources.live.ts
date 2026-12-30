@@ -128,7 +128,7 @@ const TITLES: Record<string, [string, string, RegExp][]> = {
     ['Mirror of the Sea, The', 'Conrad, Joseph', /mirror of the sea/i],
     ['The Hearing Trumpet (Penguin Modern Classics)', 'Leonora Carrington', /hearing trumpet/i],
     ['Kokoro', 'Natsume Soseki, translated by Edwin McClellan', /kokoro/i],
-    ['Kosala', 'Bhalchandra Nemade', /kosal/i],
+    ['Kosala', 'Bhalchandra Nemade', /kosal|कोसला/i],
     ['Obabakoak', 'Bernardo Atxaga', /obabakoak/i],
     ['Codex Seraphinianus', 'Luigi Serafini', /seraphinianus/i],
     ['Мастер и Маргарита', 'Михаил Булгаков', /маст|master/i],
@@ -153,7 +153,7 @@ test('what the live services know', async () => {
     lines.push(
       `${name}: ${found.length} of ${isbns.length} ISBNs, ${
         found.filter(f => f.coverId).length
-      } with a cover`,
+      } with a cover${found.map(f => `\n    ${f.title} / ${f.author}`).join('')}`,
     );
   }
   for (const [name, titles] of Object.entries(TITLES)) {

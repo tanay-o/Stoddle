@@ -79,6 +79,7 @@ It may receive:
 - A book's Open Library work ID, asked for first. A book keeps it from the picks, its first details lookup, or Edit book.
 - A book's ISBN. For a cover, a book with an ISBN asks `covers.openlibrary.org` by that ISBN before any search.
 - A title and author, for a title search, or when there is no ISBN or Open Library doesn't know it. A Hindi or Marathi title goes in Latin letters too.
+- The same ISBN again, for the book's language, when its title looks like a library's spelling of an Indian one.
 - A cover id, to download that cover.
 - A work id, for the book's details and editions list, in the same allowed lookup: an ISBN lookup, a title-search pick, a book added from Search, Fetch details again, or the first time an older book's view opens.
 - The words or ISBN typed in Search (F25), and a result's work id, for its description. Never the phone's language.
