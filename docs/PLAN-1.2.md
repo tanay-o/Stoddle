@@ -175,7 +175,7 @@ Two separate changes, each in its own commit, so either can be kept without the 
 ### 5. Members suggest a book (from 1.1)
 As 1.1's step 1b in `docs/PLAN-1.1.md`, F18 in the spec, a mesh feature, a two-phone check. Read the SDK types, the Offline Protocol skill and the spec's "SDK gotchas" first.
 - Built after step 12 (user, 2026-12-30): suggestions add to the member document that step measures.
-- Proposed, not agreed: at most 3 suggestions waiting per member. Pictures and the user's yes come before any screen code.
+- **Built 2026-12-30** on `feat/suggest-book` after the user's yes to its pictures: 3 waiting per member, the reader's own copy in 3D on the form, and its photos going with the suggestion. Phone checks pending.
 
 ### 6. Imports Part 2 (from 1.1)
 Readwise, LibraryThing, Libby and Kindle clippings, and highlights as quotes, as in 1.1's step 5. **Waits for real export files from the user.** A source without a real file doesn't get its own row.

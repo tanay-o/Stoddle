@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * An admin's copy of a circle's book (2026-12-30, user-approved pictures): Get the photos fetches
+ * A member's copy of a circle's book, or of one they suggest (2026-12-30, user-approved pictures): Get the photos fetches
  * its spine and back from their phone, and then the book turns in 3D as that copy. It stays apart
  * from the reader's own copy.
  */
@@ -38,7 +38,12 @@ export function CircleCopyScreen({ navigation, route }: Props) {
   const mistScroll = useMistScroll();
   const { ask, sheet } = useConfirm();
   const circle = useCircle(state => state.circleId);
-  const entry = useCircle(state => state.books.find(b => b.id === bookId));
+  const added = useCircle(state => state.books.find(b => b.id === bookId));
+  // A suggested book isn't in the circle yet, and has no binding of its own (F18).
+  const suggested = useCircle(state =>
+    state.suggestions?.find(s => s.id === bookId),
+  );
+  const entry = added ?? suggested;
   const cover = useCircle(state => state.covers[bookId]);
   const members = useCircle(state => state.members);
   const me = useIdentity(state => state.address);
@@ -62,7 +67,8 @@ export function CircleCopyScreen({ navigation, route }: Props) {
   const gone = !entry || (!copy && Object.keys(photos).length === 0);
   if (!circle || !entry) return <View style={styles.page} />;
 
-  const { book, binding } = entry;
+  const { book } = entry;
+  const binding = added?.binding ?? null;
   const mine = copy?.by === me;
   const owner = copy
     ? members.find(m => m.address === copy.by)?.name ?? shortAddress(copy.by)

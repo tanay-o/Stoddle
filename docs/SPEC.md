@@ -225,6 +225,8 @@ Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Value
 | `room` | Admins | `meta` | `palette` | text: the room's binding, one of `oxblood`, `bottleGreen`, `buckram`, `ochre`, `plum`, `marbledTeal`, `madder`, `moss`. Missing or unknown: the binding a hash of the book title picks (see `docs/DESIGN.md`) |
 | `room` | Admins | `meta` | `background` | int (0.11.0): the bundled painting the circle wears, by its number in `domain/circleBackground` (1 to 8 today; numbers are never reused). Missing: no painting. A number this version doesn't know shows the binding. No image travels; photos people take are never backgrounds |
 | `p.<address>` | That member | `shared` | `quote.<session id>`, `thought.<session id>`, `cover` | text JSON (0.11.0): `{book, kind: 'quote' \| 'thought', text, page?, at}` or `{book, kind: 'cover', coverId, at}`, `book` being the circle book's id. Text at most 2000 characters. Receivers keep every item, even after the giver leaves |
+| `p.<address>` | That member | `suggested` | `<id>` (ulid) | text JSON (F18): `{book: BookMeta, at}`, a book suggested to the circle. Title and author at most 200 characters, 3 waiting per member. The id becomes the book's: added means `room` `books` has it. Its cover and photos are in this document's `coverHolds`, `covers`, `copyPhotos` and `copyPhotoRefs`, as for a circle's book |
+| `room` | Admins | `declined` | `<id>` | int (F18): when a suggestion was declined, epoch ms. An added book beats it |
 | `s.<address>.<n>` | That member | `shared` | as in `p.<address>` | the same (2026-12-30): quotes and thoughts that no longer fit in `p.<address>` once it nears 24 KiB, `<n>` from 1. The oldest move here, each saved before it leaves the old document. An item in both counts once. Cover ids stay in `p.<address>`. A phone on an older version ignores these |
 | `events` | Admins | `items` | `<eventId>` | `RoomEvent` JSON |
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>` | text: `going`, `maybe`, `no` |
@@ -235,7 +237,7 @@ Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Value
 | `p.<address>` | That member | `sessions` | list | `Session` JSON, newest last, last 8 weeks only |
 | `p.<address>` | That member | `weeks` | `<isoWeek>` e.g. `2026-W46` | `WeekRollup` JSON |
 | `p.<address>` | That member | `days` | local date `YYYY-MM-DD` | int: minutes that day, last 2 years only |
-| `room` | Admins | `books` | `<bookId>` (ulid) | `CircleBook` JSON: a book added after the first (0.9) |
+| `room` | Admins | `books` | `<bookId>` (ulid) | `CircleBook` JSON: a book added after the first (0.9). `suggestedBy`, the address of the member who suggested it (F18), lets that member's photos of their copy show with it |
 | `p.<address>` | That member | `now.<bookId>`, `sessions.<bookId>`, `weeks.<bookId>`, `days.<bookId>` | as above | that member's log for an added book (0.9) |
 
 Since 0.11.0 a circle may have no book at all (chat and meetups only): it has no `meta.book` and wears its `meta.palette`, or its name's binding. Since 0.9 the room's first book (`meta.book`, with `meta.schedule` and `meta.palette`) has the fixed id `main` and keeps its 0.8 keys, so 0.8 phones still read and write it. Books added later live in `books` and use the per-book collections; a 0.8 phone ignores them.
@@ -521,7 +523,14 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [x] After a crash in the app's JavaScript (release builds), one report is kept on the phone and the app then crashes as usual. The next launch asks once, with See the report and Not Now, never during onboarding and only after the launch animation and any walkthrough.
 - [x] See the report shows the whole report before anything else: Email the report opens it as a draft, Don't send closes it. It holds no addresses, emails, file paths or quoted words, at most 1,500 characters, and is deleted whatever the answer. Reset this phone deletes it and exports never hold it.
 
-F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
+### F18. Members suggest a book (1.2)
+
+- [ ] A member who isn't an admin suggests a book for the circle: from their shelf or typed in, with its reading dates. The dashed plus that adds a book for admins is **Suggest a book** for them. A book of their own shows in 3D on the form, to grab and turn; one they don't own shows its flat cover.
+- [ ] Everyone in the circle sees what waits, on the circle's page. The suggester can withdraw it. At most three of a member's suggestions wait at a time, and a book the circle has, or one that waits already, can't be suggested.
+- [ ] An admin adds it, changes it first, or declines it, there or in Notifications. Two admins adding it while apart add one book, and adding beats declining.
+- [ ] A declined one shows only to its suggester, as Not added this time, until they remove it.
+- [ ] The suggester's own copy goes with it: its front to every member as the cover, so it is not looked up, and its spine and back to a member who taps Get the photos. They stay with the book once it is added. A book with no cover of theirs is looked up as a circle's books are.
+- [ ] Admins are told by a notice and, under the Requests setting, a notification. One that waited since before the app opened isn't announced again.
 
 ### F19. Back and swipes (1.2)
 
@@ -717,4 +726,4 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 
 ## Out of scope
 
-Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers and an admin's photos of their copy of a circle's book, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.
+Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers and a member's photos of their copy of a book they add or suggest to a circle, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.

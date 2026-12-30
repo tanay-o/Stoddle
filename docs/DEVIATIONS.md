@@ -1279,3 +1279,16 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **The fake mesh** no longer sends a whole document over 32 KiB to a phone that has none of it.
 - **Measured** with the SDK's engine: a year of daily reading and 150 quotes, 46.7 KiB, became 22.6, 22.7 and 7.5 KiB.
 - Not run on phones yet.
+
+## Members suggest a book (F18, pictures approved 2026-12-30)
+
+- **From the 1.1 plan, unchanged:** a suggestion is in the suggester's own document, under the id its book will have. Adding writes the book under that id; declining writes the id in the circle's document. No migration.
+- **The suggester's own copy goes with it** (user's decision): "when a 3D book is shared which you own, it shares the front, back and spine covers with it", so its cover isn't looked up. The form says which photos go. This widens "only an admin's photos": a member's list is believed for a book they suggested, and `suggestedBy` keeps it so once it is added.
+- **The front goes to everyone by itself,** as circle covers do. The spine and back come on a tap (Get the photos), as for an admin's copy: they are large, and most members only need the cover.
+- **The hold on the cover travels with the suggestion,** so a phone that gets it doesn't look the cover up first.
+- **Cover lookups for suggested books** (user's yes): by the same calls and the same Internet setting as a circle's own books, when the suggester's phone has no cover.
+- **Never sent:** a friend's copy lent to the reader, a Stoddle pick, where a copy came from, and its condition.
+- **Three waiting per member** keeps their document small (step 12). Once added, the suggestion leaves it.
+- **Older versions** show no suggestions, and get the book once it is added.
+- **In the demo** Wren suggests a book. Wren is in no circle, so made-up people's documents are read for suggestions too.
+- Not run on phones yet.
