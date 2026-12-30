@@ -434,8 +434,7 @@ Messages
     - It uses only what is on the phone. Nothing new is sent.
 
 **Books at their real size on Shelf**
-- [ ] Books differ in size. When a book's real size is known, from scanning it or from its details, Shelf shows it at that size next to the others.
-- Open: a straightened photo gives a book's shape but not its size in centimetres, so where does the size come from (book details, typed in, something measured beside it)? What does a book of unknown size look like? How far may very small and very large books differ before Shelf's layout, flights and titles suffer?
+- [x] Built on 2026-12-31 on `feat/book-sizes`, for the whole app (`docs/DESIGN.md`, `docs/DEVIATIONS.md`). Phone checks pending.
 
 **From the phone test of main with all of 1.2 so far** (user, 2026-12-27; an iPhone build of d2f2246)
 

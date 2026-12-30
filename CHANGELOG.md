@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Every book at its own size** (user's request): covers are shown whole, in the book's own shape, and small and large books look smaller and larger on your shelves, on their page and in Log reading. A picture book is no longer cut at the sides. The size comes from the library that knows the book; without one, its cover gives the shape. A circle's books are as large on every member's phone, and so is a book you lend.
 - **Suggest a book to your circle** (user's request): members can suggest what to read next, from their shelf or typed in, with dates. Admins add it, change it first or decline it, on the circle's page or in Notifications. If you own the book, it turns in 3D as you suggest it, and your photos of it go along.
 - **Share your photos of a circle's book** (user's request): when you add a book you photographed to your circle, Stoddle asks whether its members may have the spine and back too. The photos then come to them by themselves, and your copy turns in 3D.
 - **A back cover that looks real** (user's request): a 3D book whose back you haven't photographed shows its genre, description, publisher and barcode. Your own photo takes its place.
