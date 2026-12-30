@@ -127,7 +127,7 @@ describe('search by title and author', () => {
       'Ursula K. Le Guin',
     );
     expect(url).toBe(
-      'https://openlibrary.org/search.json?title=The%20Left%20Hand%20of%20Darkness&author=Ursula%20K.%20Le%20Guin&fields=title,author_name,number_of_pages_median,cover_i,publisher&limit=5',
+      'https://openlibrary.org/search.json?title=The%20Left%20Hand%20of%20Darkness&author=Ursula%20K.%20Le%20Guin&fields=key,title,author_name,number_of_pages_median,cover_i,publisher,editions,editions.title,editions.cover_i,editions.number_of_pages&limit=5',
     );
     expect(url).not.toContain('isbn');
     expect(openLibrarySearchUrl('Dune', ' ')).not.toContain('author=');
@@ -173,6 +173,45 @@ describe('search by title and author', () => {
   });
 });
 
+describe('the edition a search found (2026-12-30)', () => {
+  const work = {
+    title: 'Livro do Desassossego',
+    author_name: ['Fernando Pessoa'],
+    number_of_pages_median: 500,
+    cover_i: 900685,
+  };
+  const read = (edition: object) =>
+    parseSearch({ docs: [{ ...work, editions: { docs: [edition] } }] })[0];
+
+  it('names a translated book as it was asked for, with its own cover and pages', () => {
+    expect(
+      read({
+        title: 'The book of disquiet',
+        cover_i: 77,
+        number_of_pages: 262,
+      }),
+    ).toEqual({
+      title: 'The book of disquiet',
+      author: 'Fernando Pessoa',
+      totalPages: 262,
+      coverId: 77,
+    });
+  });
+
+  it("falls back to the work's cover and pages", () => {
+    expect(read({ title: 'The book of disquiet' })).toMatchObject({
+      totalPages: 500,
+      coverId: 900685,
+    });
+  });
+
+  it("keeps the work's own when the title is the same", () => {
+    expect(read({ title: 'Livro do desassossego', cover_i: 77 })).toMatchObject(
+      { title: 'Livro do Desassossego', coverId: 900685 },
+    );
+  });
+});
+
 describe('book details', () => {
   it('finds the work by ISBN when there is one, sending only the ISBN', () => {
     const url = openLibraryDetailsUrl({
@@ -189,7 +228,7 @@ describe('book details', () => {
     expect(
       openLibraryDetailsUrl({ isbn: null, title: 'The Hobbit', author: '' }),
     ).toBe(
-      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,first_publish_year,publisher,subject,cover_i,title,author_name&limit=5',
+      'https://openlibrary.org/search.json?title=The%20Hobbit&fields=key,first_publish_year,publisher,subject,cover_i,title,author_name,editions,editions.title,editions.cover_i,editions.number_of_pages&limit=5',
     );
   });
 
@@ -302,6 +341,23 @@ describe('book details', () => {
     expect(
       parseWorkHit({ docs: [{ key: '/books/OL1M' }] })?.workKey,
     ).toBeNull();
+  });
+
+  it('knows a translated work by the edition that was asked for (2026-12-30)', () => {
+    const json = {
+      docs: [
+        {
+          key: '/works/OL3W',
+          title: 'Disparition',
+          author_name: ['Georges Perec'],
+          cover_i: 1,
+          editions: { docs: [{ title: 'A void', cover_i: 914701 }] },
+        },
+      ],
+    };
+    expect(
+      parseWorkHit(json, hit => matchesBook(hit, 'A Void', 'Georges Perec')),
+    ).toMatchObject({ workKey: '/works/OL3W', coverId: 914701 });
   });
 
   it('takes the first hit that is the book, when told how to know it (2026-12-30)', () => {
@@ -778,7 +834,7 @@ describe('a book\'s own Open Library ID (2026-12-16)', () => {
 describe('Search (F25)', () => {
   it('sends only the words typed and the page, or an ISBN as an ISBN', () => {
     const fields =
-      'fields=key,title,author_name,number_of_pages_median,cover_i,first_publish_year';
+      'fields=key,title,author_name,number_of_pages_median,cover_i,publisher,first_publish_year,editions,editions.title,editions.cover_i,editions.number_of_pages';
     expect(openLibraryFindUrl(' dune & co ', 2)).toBe(
       `https://openlibrary.org/search.json?q=dune%20%26%20co&${fields}&page=2&limit=5`,
     );
@@ -786,6 +842,15 @@ describe('Search (F25)', () => {
       `https://openlibrary.org/search.json?isbn=9780441172719&${fields}&page=1&limit=5`,
     );
     expect(openLibraryFindUrl('dune', 1)).not.toContain('lang');
+  });
+
+  it('asks for words in Devanagari in both spellings at once (2026-12-30)', () => {
+    const asked = (query: string) =>
+      decodeURIComponent(openLibraryFindUrl(query, 2)).split('&')[0];
+    expect(asked('गोदान')).toBe(
+      'https://openlibrary.org/search.json?q=(गोदान) OR (godana)',
+    );
+    expect(asked('गोदान (हिंदी')).toContain('q=(गोदान हिंदी) OR (godana hindi)');
   });
 
   it('reads five books, each with its work and year, and how many there are', () => {

@@ -348,6 +348,12 @@ export function parseOpenLibrary(
 const MAX_RESULTS = 5;
 /** A classic has hundreds of publishers; the first few are enough to know a journal by. */
 const MAX_PUBLISHERS = 20;
+/**
+ * The edition that answered a search (2026-12-30): a translation has its own title and cover. Open
+ * Library gives it only when `key` is asked for too.
+ */
+const EDITION_FIELDS =
+  'editions,editions.title,editions.cover_i,editions.number_of_pages';
 
 /**
  * Open Library's search by title and author, for a book with no ISBN. Only these two go, with the
@@ -361,7 +367,7 @@ export function openLibrarySearchUrl(title: string, author: string): string {
 export function openLibraryTryUrl(ask: SearchTry): string {
   return `https://openlibrary.org/search.json?${[
     ...tryQuery(ask),
-    'fields=title,author_name,number_of_pages_median,cover_i,publisher',
+    `fields=key,title,author_name,number_of_pages_median,cover_i,publisher,${EDITION_FIELDS}`,
     `limit=${MAX_RESULTS}`,
   ].join('&')}`;
 }
@@ -385,34 +391,46 @@ export function parseSearch(json: unknown): FoundBook[] {
     .filter((book): book is FoundBook => book !== null);
 }
 
-/** One book of a search answer, or null without a title. */
+/** A whole number above zero, else null. */
+const whole = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+    ? value
+    : null;
+
+/** A believable page count, else null. */
+function pageCount(value: unknown): number | null {
+  const pages = whole(value);
+  return pages !== null && pages < 100_000 ? pages : null;
+}
+
+/**
+ * One book of a search answer, or null without a title. Open Library names a work by its first
+ * title, so "The Book of Disquiet" comes back as "Livro do Desassossego": when the edition that
+ * answered has another title, the book goes by that one, with its cover and pages (2026-12-30).
+ */
 function bookOfDoc(doc: unknown): FoundBook | null {
   if (!isObject(doc)) return null;
-  const title = clean(doc.title);
-  if (!title) return null;
+  const work = clean(doc.title);
+  if (!work) return null;
   const authors = Array.isArray(doc.author_name)
     ? doc.author_name
         .map(clean)
         .filter((name): name is string => name !== null)
     : [];
-  const pages = doc.number_of_pages_median;
-  const cover = doc.cover_i;
   const publishers = texts(doc.publisher, MAX_PUBLISHERS);
+  const listed = isObject(doc.editions) ? doc.editions.docs : null;
+  const first: unknown = Array.isArray(listed) ? listed[0] : null;
+  const named = isObject(first) ? clean(first.title) : null;
+  const edition =
+    isObject(first) && named && plain(named) !== plain(work) ? first : null;
   return {
-    title,
+    title: edition && named ? named : work,
     author: authors.slice(0, 3).join(', '),
     ...(publishers.length > 0 ? { publishers } : {}),
     totalPages:
-      typeof pages === 'number' &&
-      Number.isInteger(pages) &&
-      pages > 0 &&
-      pages < 100_000
-        ? pages
-        : null,
-    coverId:
-      typeof cover === 'number' && Number.isSafeInteger(cover) && cover > 0
-        ? cover
-        : null,
+      pageCount(edition?.number_of_pages) ??
+      pageCount(doc.number_of_pages_median),
+    coverId: whole(edition?.cover_i) ?? whole(doc.cover_i),
   };
 }
 
@@ -434,6 +452,17 @@ export interface SearchPage {
 }
 
 /**
+ * The words typed, and when they are in Devanagari, in Latin letters too, in the one request
+ * (2026-12-30): libraries file most Hindi and Marathi books that way.
+ */
+function bothSpellings(query: string): string {
+  if (!hasDevanagari(query)) return query.trim();
+  // Brackets and quotes mean something to its search.
+  const words = query.replace(/[()":]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return `(${words}) OR (${romanise(words)})`;
+}
+
+/**
  * Search's request (F25, 1.2): the words typed, matched against titles and authors, or an ISBN
  * asked for as one. Nothing else goes, not even the phone's language (user's decision 2026-12-23).
  * Pages count from 1.
@@ -441,8 +470,8 @@ export interface SearchPage {
 export function openLibraryFindUrl(query: string, page: number): string {
   const isbn = toIsbn13(query);
   return `https://openlibrary.org/search.json?${[
-    isbn ? `isbn=${isbn}` : `q=${encodeURIComponent(query.trim())}`,
-    'fields=key,title,author_name,number_of_pages_median,cover_i,first_publish_year',
+    isbn ? `isbn=${isbn}` : `q=${encodeURIComponent(bothSpellings(query))}`,
+    `fields=key,title,author_name,number_of_pages_median,cover_i,publisher,first_publish_year,${EDITION_FIELDS}`,
     `page=${page}`,
     `limit=${SEARCH_PAGE_SIZE}`,
   ].join('&')}`;
@@ -554,7 +583,7 @@ export function openLibraryDetailsUrl(book: {
 export function openLibraryWorkTryUrl(ask: SearchTry): string {
   return `https://openlibrary.org/search.json?${[
     ...tryQuery(ask),
-    `${DETAIL_FIELDS},title,author_name`,
+    `${DETAIL_FIELDS},title,author_name,${EDITION_FIELDS}`,
     `limit=${MAX_RESULTS}`,
   ].join('&')}`;
 }
@@ -837,13 +866,9 @@ export function parseWorkHit(
   if (!isObject(doc)) return null;
   const key =
     typeof doc.key === 'string' && WORK_KEY.test(doc.key) ? doc.key : null;
-  const cover = doc.cover_i;
   return {
     workKey: key,
-    coverId:
-      typeof cover === 'number' && Number.isSafeInteger(cover) && cover > 0
-        ? cover
-        : null,
+    coverId: bookOfDoc(doc)?.coverId ?? whole(doc.cover_i),
     publisher: texts(doc.publisher, 1)[0] ?? null,
     published: yearOf(doc.first_publish_year),
     subjects: texts(readableSubjects(doc.subject), MAX_SUBJECTS),

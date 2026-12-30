@@ -4,6 +4,12 @@ Every version given to testers or a store is listed here, newest first. The rule
 
 ## [Unreleased]
 
+### Fixed
+- **More little-known books are found** (user's request): a book the first search misses is asked for in other ways before Stoddle gives up.
+- **Hindi and Marathi titles find their books**, in Search, Paste a list and Find online, also when Open Library has them only in Latin letters.
+- **A translated book shows the title you asked for**, with its own cover: *The Book of Disquiet*, not *Livro do Desassossego*.
+- **A book no longer gets another book's details** when Open Library's first answer has a different title.
+
 ## [1.2.0]: 2026-12-28 (build 39, beta 1)
 
 ### Added

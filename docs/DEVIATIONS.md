@@ -1174,3 +1174,15 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **The colours stay in Messages and on the Notifications page**, whose small rows, tick and cross, and swipes stay too.
 - Add friend and Join a circle still list what waits for you, but their buttons on the dial no longer count it.
 - The label for the mist still stands above the small buttons.
+
+## Finding little-known books (user's decisions 2026-12-30)
+
+- **Several searches, one after another** (`searchTries` in `domain/bookLookup.ts`): the title and author as given; the title without its subtitle, brackets or an article put last; the title alone; then all the words together, which finds what the title search misses. It stops at the first that finds the book: four at most with the reader waiting, two in the background. A book nobody knows used to take five searches in the background and now takes three.
+- **What is sent is the same kind of thing:** the title and author. A title and author now also go when Open Library doesn't know the book's ISBN, for its details as well as its cover.
+- **Devanagari goes in Latin letters too** (`domain/romanise.ts`), spelled as library catalogues do, which is how most of Open Library's Hindi and Marathi books are filed. Search asks for both spellings in one request. Other Indian scripts are not done yet.
+- **A hit must have the book's title** before its details or work ID are taken. Open Library answered *The Book of Disquiet* with an unrelated old pamphlet. With an ISBN it doesn't know, the author must agree too. The cover of last resort is as it was (2026-12-16): any book of that title search.
+- **Titles in every script are compared.** Only a-z and 0-9 were, so any two Hindi titles counted as the same book, also among favourites.
+- **A translated book goes by the edition that answered**, with that edition's cover and pages. Its work ID is still the work's.
+- **A book is also known by its publisher**, for journals and guidebooks whose readers give the publisher as the author.
+- **ISBN-10 is not asked for as well.** Open Library finds the same books by either (15 of 15 tried).
+- **Measured** with `scripts/live/bookSources.live.ts`, run by hand: 26 of its 26 titles are found, up from 18. By ISBN nothing changed, 25 of 74: Open Library doesn't have the rest.
