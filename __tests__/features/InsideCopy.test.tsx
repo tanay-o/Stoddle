@@ -86,7 +86,7 @@ function Book() {
       totalPages={300}
       readAt={5}
       parts={parts}
-      from={{ x: 195, y: 200, turn: 28 }}
+      from={{ scale: 1, x: 195, y: 200, turn: 28 }}
       onClosed={onClosed}
     />
   );

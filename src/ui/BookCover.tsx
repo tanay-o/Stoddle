@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 
 import type { BindingName } from '../domain/bindings';
+import type { Box } from '../domain/bookBox';
+import type { PrintedSize } from '../domain/editionFacts';
 import { BindingFill } from './BindingFill';
+import { coverBox, keepsRoom } from './coverBox';
+import type { CoverSize } from './coverBox';
 import { coverTitleScale } from './coverTitle';
 import { Skeleton } from './Skeleton';
 import {
@@ -16,8 +20,6 @@ import {
   radius,
 } from './theme';
 
-const SIZES = coverSizes;
-
 /**
  * Android blurs a `boxShadow` again for every frame drawn, which with a shelf of books took most of
  * the time there is. There the shadow is a view of its own that the phone keeps as a picture.
@@ -28,7 +30,11 @@ const keepsShadow = () =>
 interface Props {
   /** Null while the circle's book hasn't synced: the cover shows as a skeleton. */
   binding: BindingName | null;
-  size?: keyof typeof SIZES;
+  size?: CoverSize;
+  /** The book's printed size, where it is known: how large it is drawn (2026-12-31). */
+  printed?: PrintedSize | null;
+  /** The room it fills, worked out already with `coverBox`. */
+  box?: Box;
   /** Set on the cover in gilt. Only the `title` size has circle for it. */
   title?: string;
   /** A library book's real cover from the ISBN lookup, as a `data:` URI; it replaces the cloth. */
@@ -42,9 +48,31 @@ interface Props {
   shadow?: boolean;
 }
 
+/** The usual room of a cover in a list, with a book of another shape in the middle of it. */
+export function CoverRoom({
+  size,
+  box,
+  children,
+}: {
+  size: CoverSize;
+  box: Box;
+  children: React.ReactNode;
+}) {
+  const room = coverSizes[size];
+  if (
+    !keepsRoom(size) ||
+    (box.width === room.width && box.height === room.height)
+  )
+    return <>{children}</>;
+  return <View style={[room, roomy.room]}>{children}</View>;
+}
+const roomy = StyleSheet.create({
+  room: { alignItems: 'center', justifyContent: 'center' },
+});
+
 /**
  * A book in its circle's cloth binding, or in its own cover when the library has one: a tight
- * spine, a rounder fore-edge and one soft shadow.
+ * spine, a rounder fore-edge and one soft shadow. It has the book's own shape (`coverBox`).
  */
 export function BookCover({
   binding,
@@ -53,9 +81,16 @@ export function BookCover({
   image,
   onLoad,
   shadow = true,
+  printed,
+  box: given,
 }: Props) {
   const styles = useStyles();
-  const box = SIZES[size];
+  const own = useMemo(
+    () => given ?? coverBox(size, image, printed),
+    [given, size, image, printed],
+  );
+  // A cover still to come is as large as an ordinary one.
+  const box = binding ? own : given ?? coverSizes[size];
   const kept = shadow && keepsShadow();
   const onLoadRef = useRef(onLoad);
   onLoadRef.current = onLoad;
@@ -74,7 +109,7 @@ export function BookCover({
       <Skeleton width={box.width} height={box.height} style={styles.shape} />
     );
   }
-  return (
+  const cover = (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -135,6 +170,13 @@ export function BookCover({
         ) : null}
       </View>
     </View>
+  );
+  return given ? (
+    cover
+  ) : (
+    <CoverRoom size={size} box={box}>
+      {cover}
+    </CoverRoom>
   );
 }
 

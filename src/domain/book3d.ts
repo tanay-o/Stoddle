@@ -8,8 +8,8 @@
  * toward the reader. Points are flat lists (x, y, z, x, …), column by column, to be quick to make.
  * What runs for every frame is a worklet; `bookModel` runs once and works out every bend first.
  */
-import { NO_SHAPE } from './editionFacts';
-import type { BookShape } from './editionFacts';
+import { NO_SHAPE } from './bookBox';
+import type { BookShape } from './bookBox';
 import type { CopyCondition } from './bookCopy';
 
 export const BOOK = {
@@ -852,9 +852,9 @@ export function asTurned(turn: number): number {
   return ((((turn + 180) % 360) + 360) % 360) - 180;
 }
 
-/** The scale at which its front, which is nearer than its middle, is `wide` points wide. */
-export function scaleForFront(depth: number, wide: number): number {
+/** The scale at which its front, which is nearer than its middle, is `tall` points tall. */
+export function scaleForFront(depth: number, tall: number): number {
   'worklet';
-  const near = wide / BOOK.width;
+  const near = tall / BOOK.height;
   return (near * BOOK.eye) / (BOOK.eye + (near * depth) / 2);
 }

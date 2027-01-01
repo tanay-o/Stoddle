@@ -9,15 +9,17 @@ import { backWords } from '../../domain/backWords';
 import type { BackWords } from '../../domain/backWords';
 import { lendersCopy, wearsCopy } from '../../domain/bookCopy';
 import type { BookCopy } from '../../domain/bookCopy';
-import { shapeOf } from '../../domain/editionFacts';
-import type { BookShape } from '../../domain/editionFacts';
+import { bookShape } from '../../domain/bookBox';
+import type { PrintedSize } from '../../domain/editionFacts';
 import type { LibraryBook } from '../../domain/library';
 import { borrowedOn } from '../../domain/loans';
+import { pictureShape } from '../../domain/pictureShape';
 import { quotedPick } from '../../domain/picks';
 import { useBookCopies } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
 import { lentCopyOf } from '../../stores/loanFiles';
 import { useLoans } from '../../stores/loans';
+import { printedSizeOf } from '../../stores/printedSizes';
 import { useProfiles } from '../../stores/profiles';
 import { sharpOf, useSharpFronts } from '../../stores/sharpFronts';
 import { partsFor } from '../../ui/bookPartsKept';
@@ -25,16 +27,6 @@ import type { BookLook } from '../../ui/bookPartsKept';
 
 /** Painting takes the main thread for a moment, so not while a finger may still be turning Shelf. */
 const STILL_MS = 700;
-
-/** The printed shape of a book, when it is known. */
-const bookShape = (bookId: string): BookShape =>
-  shapeOf(useLibrary.getState().details[bookId]?.edition?.size);
-
-/** The same, for a page that shows the book. */
-export function useBookShape(bookId: string): BookShape {
-  const size = useLibrary(state => state.details[bookId]?.edition?.size);
-  return useMemo(() => shapeOf(size), [size]);
-}
 
 /** What the back of its 3D book says while it isn't photographed. */
 export function useBackWords(bookId: string): BackWords {
@@ -54,13 +46,15 @@ export function lookOf(
   copy: BookCopy | null,
   /** The reader's name, for the back of a Stoddle pick. */
   name: string,
-  shape: BookShape,
+  printed: PrintedSize | null,
   /** What a back with no photo says. */
   words: BackWords,
   /** The picture on its front: the sharper one, when there is one. */
   front: string | null = copy?.front ?? null,
 ): BookLook | null {
   if (!copy || !front) return null;
+  // As `Book3D` works it out, so what is painted here is what it looks for.
+  const shape = bookShape(printed, pictureShape(front));
   return {
     title: book.title,
     author: book.author,
@@ -110,7 +104,7 @@ export function usePreparedBook(bookId: string | null): void {
         book,
         copy,
         name,
-        bookShape(bookId),
+        printedSizeOf(bookId),
         backWords(book, useLibrary.getState().details[bookId]),
         front,
       );

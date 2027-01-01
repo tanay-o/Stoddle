@@ -63,6 +63,7 @@ import {
   circleBooksFromDoc,
   matchLibraryBook,
 } from '../domain/circleBooks';
+import type { PrintedSize } from '../domain/editionFacts';
 import { toIsbn13 } from '../domain/isbn';
 import { deleteCircleCoversFor, listCircleCovers } from '../data/circleCovers';
 import { deleteCirclePhotos } from '../data/circlePhotos';
@@ -71,6 +72,7 @@ import { earnBloom, useBloom } from './bloom';
 import { meshReady, useIdentity } from './identity';
 import { useProfiles } from './profiles';
 import { markCircleImported, pagesNeeded, useLibrary } from './library';
+import { librarySize, writeBookSize } from './bookSizes';
 import { services } from './services';
 import { celebrate } from './celebrate';
 
@@ -80,10 +82,13 @@ export interface CircleListBook {
   id: string;
   title: string;
   author: string;
+  isbn?: string;
   totalPages: number;
   binding: BindingName;
   /** Its cover on this phone, as a `data:` URI. */
   cover: string | null;
+  /** How large the printed book is, where it is known (2026-12-31). */
+  size?: PrintedSize;
 }
 
 export interface CircleSummary {
@@ -287,10 +292,12 @@ export const useCircles = create<CirclesState>()((set, get) => ({
             id: b.id,
             title: b.book.title,
             author: b.book.author,
+            ...(b.book.isbn ? { isbn: b.book.isbn } : {}),
             totalPages: b.book.totalPages,
             binding: b.binding,
             // Whatever it was found by (a shared cover id, this phone's copy, the ISBN, the title).
             cover: kept?.image ?? null,
+            ...(b.size ? { size: b.size } : {}),
           };
         });
         return {
@@ -372,6 +379,8 @@ export const useCircles = create<CirclesState>()((set, get) => ({
         'book',
         toJsonValue(book),
       );
+      const size = librarySize(libraryBookId);
+      if (size) await writeBookSize(id, MAIN_BOOK, size);
       mesh.flush(id, CIRCLE_DOC, true);
       await writeOwnProfile(id);
       // You made the circle to read its book, so the book joins your library, linked.

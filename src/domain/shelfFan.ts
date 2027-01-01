@@ -7,6 +7,8 @@
 
 /** How many covers a fan shows. */
 export const FAN_COVERS = 3;
+/** The room under its covers, which all stand on one line. */
+export const FAN_FOOT = 6;
 
 /** The pose of the cover `depth` places behind the front one. */
 export function fanPose(depth: number): {

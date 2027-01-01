@@ -24,6 +24,7 @@ import {
 } from '../domain/docs';
 import {
   BOOKS_COLLECTION,
+  BOOK_SIZES_COLLECTION,
   MAIN_BOOK,
   circleBooksFromDoc,
   nextAddedAt,
@@ -57,6 +58,7 @@ import type {
   Contribution,
   ReceivedContribution,
 } from '../domain/contributions';
+import type { PrintedSize } from '../domain/editionFacts';
 import { toIsbn13 } from '../domain/isbn';
 import { listShared, putShared } from '../data/circleShared';
 import { asNumber, collection, isObject, unwrap } from '../domain/docJson';
@@ -68,6 +70,7 @@ import type { CircleBookError, CircleBookInput } from '../domain/validate';
 import { MeshError } from '../mesh/MeshError';
 import type { Role } from '../mesh/MeshService';
 import { requireAdmin } from './admin';
+import { giveBookSizes, librarySize, writeBookSize } from './bookSizes';
 import { coversAllowed } from '../domain/look';
 import { circleBookKey, pickCircleCover } from '../domain/circleCoverPick';
 import {
@@ -348,7 +351,10 @@ export const useCircle = create<CircleState>()((set, get) => ({
       } while (dirty);
       const opened = get().circleId;
       // Not while the mesh is closed: it is tried again the next time the circle loads.
-      if (opened) tidyOnOpen(opened).catch(() => {});
+      if (opened) {
+        tidyOnOpen(opened).catch(() => {});
+        if (get().myRole === 'admin') giveBookSizes(opened).catch(() => {});
+      }
       // Covers come on their own (2026-12-05): from this phone's own copy, or, unless Internet
       // is Never, from Open Library.
       if (get().coversWanted.length > 0)
@@ -444,6 +450,9 @@ export const useCircle = create<CircleState>()((set, get) => ({
         toJsonValue(next),
       );
     }
+    // Another edition is another size.
+    if (before.size && before.book.isbn !== book.isbn)
+      await mesh.mapDelete(circle, CIRCLE_DOC, BOOK_SIZES_COLLECTION, bookId);
     mesh.flush(circle, CIRCLE_DOC, true);
     await get().load(circle);
     return { ok: true };
@@ -719,7 +728,7 @@ async function loadCovers(
 export async function addCircleBook(
   circle: string,
   input: CircleBookInput,
-  from?: { id: string; by: string },
+  from?: { id: string; by: string; size?: PrintedSize },
 ): Promise<{ ok: true; id: string } | { ok: false; errors: CircleBookError[] }> {
   const errors = validateCircleBook(input);
   if (errors.length > 0) return { ok: false, errors };
@@ -751,6 +760,8 @@ export async function addCircleBook(
     id,
     toJsonValue(stored),
   );
+  const size = librarySize(input.libraryBookId) ?? from?.size;
+  if (size) await writeBookSize(circle, id, size);
   mesh.flush(circle, CIRCLE_DOC, true);
   return { ok: true, id };
 }

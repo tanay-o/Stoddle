@@ -396,6 +396,7 @@ export const useLoans = create<LoansState>()((set, get) => ({
         published: details?.published ?? null,
         publisher: details?.publisher ?? null,
         coverId,
+        ...(details?.edition?.size ? { size: details.edition.size } : {}),
       },
       state: 'offered',
       returnBy,

@@ -6,6 +6,8 @@
  * answer, progress and Give back), and each side resends its latest snapshot when the two meet.
  */
 import { inQuotes } from './quotes';
+import { readSize } from './editionFacts';
+import type { PrintedSize } from './editionFacts';
 import type { CardFields } from './friends';
 import { isBookStatus } from './library';
 import type { BookStatus, LibraryBook } from './library';
@@ -54,6 +56,8 @@ export interface LoanEdition {
   published: string | null;
   publisher: string | null;
   coverId: number | null;
+  /** How large the printed book is, where the lender's phone knew it (2026-12-31). */
+  size?: PrintedSize;
 }
 
 export interface LoanProgress {
@@ -187,7 +191,18 @@ function edition(v: unknown): LoanEdition | null {
   if (!isNum(totalPages) || totalPages < 1) return null;
   if (!textOrNull(published) || !textOrNull(publisher) || !numOrNull(coverId))
     return null;
-  return { isbn, title, author, totalPages, published, publisher, coverId };
+  // A size that can't be read never stops a loan.
+  const size = readSize(v.size);
+  return {
+    isbn,
+    title,
+    author,
+    totalPages,
+    published,
+    publisher,
+    coverId,
+    ...(size ? { size } : {}),
+  };
 }
 
 function progress(v: unknown): LoanProgress | null {

@@ -7,7 +7,13 @@
  * nothing jumps however many come. They always lie flat, and a touch does nothing (user's request
  * 2026-12-27). The drift runs on the UI thread. Reduce Motion: they stand still.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedReaction,
@@ -18,8 +24,10 @@ import Animated, {
 import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { coverShape, fitBox } from '../../domain/bookBox';
 import { nextCover } from '../../domain/coverStream';
 import type { BookTab } from '../../domain/bookTabs';
+import { pictureShape } from '../../domain/pictureShape';
 import { CoverTabs } from '../../ui/CoverTabs';
 import { makeStyles, opacity, radius, spacing } from '../../ui/theme';
 
@@ -193,17 +201,25 @@ function Cover({
   box: { width: number; height: number };
 }) {
   const styles = useStyles();
+  // Whole in its place: each place is as wide as the next.
+  const own = useMemo(
+    () => fitBox(box, coverShape(null, pictureShape(image))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [image, box.width, box.height],
+  );
   return (
-    <View testID="drifting-cover">
-      {tabs ? <CoverTabs tabs={tabs} {...box} /> : null}
-      <View style={[styles.cover, box]}>
-        <Image
-          source={{ uri: image }}
-          style={box}
-          resizeMode="cover"
-          fadeDuration={0}
-        />
-        <View style={styles.dim} />
+    <View testID="drifting-cover" style={[box, styles.whole]}>
+      <View style={own}>
+        {tabs ? <CoverTabs tabs={tabs} {...own} /> : null}
+        <View style={[styles.cover, own]}>
+          <Image
+            source={{ uri: image }}
+            style={own}
+            resizeMode="cover"
+            fadeDuration={0}
+          />
+          <View style={styles.dim} />
+        </View>
       </View>
     </View>
   );
@@ -217,6 +233,7 @@ const useStyles = makeStyles(colors => ({
     paddingHorizontal: spacing.md,
   },
   place: { position: 'absolute', left: 0, top: 0 },
+  whole: { alignItems: 'center', justifyContent: 'center' },
   cover: {
     borderTopLeftRadius: radius.spine,
     borderBottomLeftRadius: radius.spine,

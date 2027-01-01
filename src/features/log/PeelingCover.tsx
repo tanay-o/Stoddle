@@ -38,6 +38,7 @@ import {
   peeled,
   pulledTo,
 } from '../../domain/peel';
+import type { Box } from '../../domain/bookBox';
 import type { Spot } from '../../domain/peel';
 import { edgeRefs, useWaitForEdges } from '../../ui/EdgeSwipe';
 import { haptics } from '../../ui/haptics';
@@ -45,10 +46,8 @@ import { ease, motionTiming, spring } from '../../ui/motion';
 import { decoded, painted } from '../../ui/painted';
 import { PEEL_SHADER } from '../../ui/peelShader';
 import { bindings, coverBack, radius, useColors } from '../../ui/theme';
-import { CARD } from './coverCard';
 
 const effect = Skia.RuntimeEffect.Make(PEEL_SHADER);
-const CORNER: Spot = { x: CARD.width, y: CARD.height };
 /** How many times the peel is felt on its way across. */
 const BEATS = 8;
 
@@ -61,6 +60,7 @@ export function PeelingCover({
   image,
   binding,
   title,
+  box,
   area,
   scale,
   onPulled,
@@ -71,9 +71,11 @@ export function PeelingCover({
   image: string | undefined;
   binding: BindingName;
   title: string;
+  /** The cover's size in the book view (`coverBox`). */
+  box: Box;
   /** The screen, and the cover's top left corner on it, in points. */
   area: { width: number; height: number; x: number; y: number };
-  /** How much larger than `CARD` the cover shows. */
+  /** How much larger than `box` the cover shows. */
   scale: number;
   /** The first pull: the cover is being opened. False when it can't be, and the sheet lies down. */
   onPulled: () => Promise<boolean>;
@@ -84,13 +86,14 @@ export function PeelingCover({
 }) {
   const colors = useColors();
   const reduceMotion = useReducedMotion();
+  const corner: Spot = { x: box.width, y: box.height };
   const sheet = useMemo(
     () =>
       decoded(image ?? null) ??
-      painted(CARD.width, CARD.height, 2, canvas =>
+      painted(box.width, box.height, 2, canvas =>
         canvas.drawColor(Skia.Color(bindings[binding].light)),
       ),
-    [image, binding],
+    [image, binding, box],
   );
   /** How far the corner is from its place, on the cover's own scale. */
   const x = useSharedValue(0);
@@ -148,7 +151,7 @@ export function PeelingCover({
     'worklet';
     leaving.value = true;
     const to = goneFrom(
-      CORNER,
+      corner,
       { x: x.value, y: y.value },
       { x: area.width / scale, y: area.height / scale },
     );
@@ -170,7 +173,7 @@ export function PeelingCover({
   const felt = (step: number) => haptics.hold(step);
   // It is felt coming unstuck, firmer the further it is.
   useAnimatedReaction(
-    () => Math.floor(peeled(CORNER, { x: x.value, y: y.value }) * BEATS),
+    () => Math.floor(peeled(corner, { x: x.value, y: y.value }) * BEATS),
     (beat, before) => {
       if (before !== null && beat > before && beat > 1)
         scheduleOnRN(felt, beat - 2);
@@ -201,7 +204,7 @@ export function PeelingCover({
       if (leaving.value) return;
       const at = { x: x.value, y: y.value };
       const speed = { x: event.velocityX / scale, y: event.velocityY / scale };
-      if (comesOff(CORNER, at, speed)) free(letGo);
+      if (comesOff(corner, at, speed)) free(letGo);
       else settle();
     })
     .withTestId('peel');
@@ -212,10 +215,10 @@ export function PeelingCover({
     [colors.spineShade],
   );
   const uniforms = useDerivedValue(() => {
-    const peel = peelAt(CORNER, { x: x.value, y: y.value });
+    const peel = peelAt(corner, { x: x.value, y: y.value });
     return {
       at: [area.x, area.y],
-      size: [CARD.width * scale, CARD.height * scale],
+      size: [box.width * scale, box.height * scale],
       corners: [radius.spine * scale, radius.fore * scale],
       dir: [peel.x, peel.y],
       fold: peel.fold * scale,
@@ -237,8 +240,8 @@ export function PeelingCover({
                 rect={{
                   x: 0,
                   y: 0,
-                  width: CARD.width * scale,
-                  height: CARD.height * scale,
+                  width: box.width * scale,
+                  height: box.height * scale,
                 }}
               />
             </Shader>
@@ -257,8 +260,8 @@ export function PeelingCover({
             {
               left: area.x,
               top: area.y,
-              width: CARD.width * scale,
-              height: CARD.height * scale,
+              width: box.width * scale,
+              height: box.height * scale,
             },
           ]}
         />

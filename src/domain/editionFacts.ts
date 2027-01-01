@@ -223,37 +223,24 @@ export function sizeLine(size: PrintedSize | null): string | null {
     : `${cm(size.height)} × ${cm(size.width)} cm`;
 }
 
-/** The shape of the 3D book: its width and thickness for each part of its height; 0 where not known. */
-export interface BookShape {
-  wide: number;
-  thick: number;
-}
-export const NO_SHAPE: BookShape = { wide: 0, thick: 0 };
-
-/** Shapes past these are taken for a mistake in the catalogue, or a book the pages can't be drawn on. */
-const NARROWEST = 0.54;
-const WIDEST = 0.88;
-const THICKEST = 0.4;
-
-export function shapeOf(size: PrintedSize | null | undefined): BookShape {
-  if (!size || size.width === null) return NO_SHAPE;
-  const wide = size.width / size.height;
-  if (wide < NARROWEST || wide > WIDEST) return NO_SHAPE;
-  const thick = (size.thickness ?? 0) / size.height;
-  return { wide, thick: thick <= THICKEST ? thick : 0 };
-}
-
 const str = (v: unknown) => text(v);
 const side = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= LARGEST
     ? v
     : null;
 
+/** A size read back from the phone, an export file or another phone; null when it isn't one. */
+export function readSize(value: unknown): PrintedSize | null {
+  if (!isObject(value)) return null;
+  const height = side(value.height);
+  return height === null
+    ? null
+    : { height, width: side(value.width), thickness: side(value.thickness) };
+}
+
 /** Facts read back from the phone's database or an export file; undefined when they were never asked for. */
 export function readFacts(value: unknown): EditionFacts | undefined {
   if (!isObject(value)) return undefined;
-  const size = isObject(value.size) ? value.size : null;
-  const height = size ? side(size.height) : null;
   const source = SOURCES.find(one => one === value.source);
   return {
     publisher: str(value.publisher),
@@ -263,10 +250,7 @@ export function readFacts(value: unknown): EditionFacts | undefined {
         ? value.language
         : null,
     format: str(value.format),
-    size:
-      size && height !== null
-        ? { height, width: side(size.width), thickness: side(size.thickness) }
-        : null,
+    size: readSize(value.size),
     translator: str(value.translator),
     originalTitle: str(value.originalTitle),
     ...(source ? { source } : {}),

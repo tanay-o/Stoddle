@@ -4,7 +4,7 @@
  * into the large cover. Each function is a worklet, so the flight runs on the UI thread.
  */
 
-import { scaleForFront, tiltAt } from './book3d';
+import { BOOK, scaleForFront, tiltAt } from './book3d';
 import type { BookPose } from './book3d';
 import { DURATION } from './motionValues';
 
@@ -60,20 +60,20 @@ export function bookFlight(
   progress: number,
   turn: number,
   depth: number,
-  /** How wide it is for the usual shape: it takes its own as it leaves Shelf. */
+  /** How wide it is for the usual shape: the same all the way, as its cover on Shelf is (2026-12-31). */
   wide = 1,
 ): BookPose {
   'worklet';
   const p = Math.max(0, Math.min(1, progress));
   const go = (a: number, b: number) => a + (b - a) * p;
-  const start = scaleForFront(depth, from.width);
+  const start = scaleForFront(depth, from.height);
   return {
     turn: turn * p,
     tilt: tiltAt(turn * p),
-    scale: go(start, 1),
+    scale: go(start, to.height / BOOK.height),
     x: go(from.x + from.width / 2, to.x + to.width / 2),
     y: go(from.y + from.height / 2, to.y + to.height / 2),
-    wide: go(1, wide),
+    wide,
   };
 }
 

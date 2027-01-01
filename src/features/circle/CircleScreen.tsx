@@ -410,6 +410,7 @@ export function CircleScreen({ navigation }: Props) {
                       size="title"
                       title={book.title}
                       image={bookId ? covers[bookId] : undefined}
+                      printed={books.find(b => b.id === bookId)?.size}
                     />
                   </HeldCover>
                   <View style={styles.titleText}>

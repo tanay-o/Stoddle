@@ -3,8 +3,14 @@ import React from 'react';
 import * as RN from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import { pictureOf } from '../../test-support/pictures';
 import { BookCover } from '../../src/ui/BookCover';
-import { bookShadow, coverShadow, palettes } from '../../src/ui/theme';
+import {
+  bookShadow,
+  coverShadow,
+  coverSizes,
+  palettes,
+} from '../../src/ui/theme';
 
 /** The shadow the cover on screen is drawn with. */
 function shadowOf() {
@@ -94,4 +100,59 @@ test('a picture that fails still counts, so it never holds the launch', async ()
     'error',
   );
   expect(onLoad).toHaveBeenCalledTimes(1);
+});
+
+describe('a book of its own shape (2026-12-31)', () => {
+  const sizeOf = () => {
+    const { width, height } =
+      RN.StyleSheet.flatten(
+        screen.getByTestId('cover-image', { includeHiddenElements: true }).props
+          .style as RN.ViewStyle,
+      ) ?? {};
+    return { width, height };
+  };
+  const rootOf = () => {
+    const root = screen.toJSON() as unknown as { props: { style: unknown } };
+    return RN.StyleSheet.flatten(root.props.style as RN.ViewStyle);
+  };
+  const square = pictureOf(100, 100);
+
+  test('its cover is whole, not cut to the usual shape', async () => {
+    await render(<BookCover binding="buckram" size="title" image={square} />);
+    expect(sizeOf()).toEqual({ width: 104, height: 104 });
+  });
+
+  test('in a list it is whole inside the usual room, so the words stay in line', async () => {
+    await render(<BookCover binding="buckram" size="list" image={square} />);
+    expect(sizeOf()).toEqual({ width: 56, height: 56 });
+    expect(rootOf()).toMatchObject(coverSizes.list);
+  });
+
+  test('a larger book is larger on a shelf, and not in a list', async () => {
+    const printed = { height: 29, width: null, thickness: null };
+    const image = pictureOf(70, 100);
+    const view = await render(
+      <BookCover
+        binding="buckram"
+        size="title"
+        image={image}
+        printed={printed}
+      />,
+    );
+    expect(sizeOf().height).toBe(122);
+    await view.rerender(
+      <BookCover
+        binding="buckram"
+        size="row"
+        image={image}
+        printed={printed}
+      />,
+    );
+    expect(sizeOf().height).toBe(48);
+  });
+
+  test('cloth keeps the usual shape', async () => {
+    await render(<BookCover binding="buckram" size="title" title="Dune" />);
+    expect(rootOf()).toMatchObject(coverSizes.title);
+  });
 });

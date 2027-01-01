@@ -10,7 +10,13 @@
  * It is the flat cover that peels, for a book with a copy in 3D too: only the reader's own copy is
  * ever a 3D book. Everything flies in and out; only the paper behind it fades.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -39,18 +45,19 @@ import { deviceLocale } from '../../stores/device';
 import { useEditionCovers } from '../../stores/editionCovers';
 import type { FindResult } from '../../stores/editionCovers';
 import { useLibrary } from '../../stores/library';
+import { usePrintedSize } from '../../stores/printedSizes';
 import { useUnlocks } from '../../stores/unlocks';
 import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BackBar } from '../../ui/BackButton';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
+import { coverBox } from '../../ui/coverBox';
 import { haptics } from '../../ui/haptics';
 import { BloomIcon, CheckIcon } from '../../ui/icons';
 import { motionTiming } from '../../ui/motion';
 import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
 import { meshErrorText } from '../meshErrorText';
 import { LOOKUPS_OFF_FIND, UNLOCK_FAILED } from '../lookupConsent';
-import { CARD } from './coverCard';
 import { stackSpot } from './EditionCarousel';
 import type { LogParams } from './LogNavigator';
 import { PeelingCover } from './PeelingCover';
@@ -122,38 +129,38 @@ export function CoverPullScreen({ route, navigation }: Props) {
   const balance = useBloom(state => state.balance);
   /** What the book wore as this opened: a book on its cloth wears the new cover once it is paid. */
   const [old] = useState(() => useLibrary.getState().covers[id]);
+  const printed = usePrintedSize(id);
+  /** The old cover's size; the new one has its own (2026-12-31). */
+  const oldBox = useMemo(() => coverBox('large', old, printed), [old, printed]);
   const [stage, setStage] = useState<Stage>({ kind: 'finding' });
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const scale = Math.min(
-    LARGER,
-    (height - insets.top - insets.bottom - sizes.minTap - FOOT_BELOW) /
-      CARD.height,
-  );
+  /** The room for a cover, over the words. */
+  const roomTall =
+    height - insets.top - insets.bottom - sizes.minTap - FOOT_BELOW;
+  const scale = Math.min(LARGER, roomTall / oldBox.height);
   // The middle of the screen, a little up: the words stand under it.
   const middle = {
     x: width / 2,
-    y:
-      insets.top +
-      sizes.minTap +
-      (height - insets.top - insets.bottom - sizes.minTap - FOOT_BELOW) / 2 +
-      spacing.lg,
+    y: insets.top + sizes.minTap + roomTall / 2 + spacing.lg,
   };
   const place = from
     ? {
         x: from.x + from.width / 2,
         y: from.y + from.height / 2,
-        scale: from.width / CARD.width,
+        scale: from.width / oldBox.width,
       }
     : { ...middle, scale };
 
   const page = useSharedValue(0);
   const foot = useSharedValue(1);
-  /** The cover's own place: its middle, and its size against `CARD`. */
+  /** The cover's own place: its middle, and its size against its size in the book view. */
   const cx = useSharedValue(reduceMotion ? middle.x : place.x);
   const cy = useSharedValue(reduceMotion ? middle.y : place.y);
   const cs = useSharedValue(reduceMotion ? scale : place.scale);
+  /** How much smaller the new cover is while the old one lies over it, so that it is hidden. */
+  const under = useSharedValue(1);
   const flyTo = (to: { x: number; y: number; scale: number }) => {
     const timing = motionTiming('emphasized', 'inOut', reduceMotion);
     cx.value = withTiming(to.x, timing);
@@ -200,6 +207,7 @@ export function CoverPullScreen({ route, navigation }: Props) {
 
   // On the way out the cover flies back: to the book, or to its other covers when it only joins them.
   const wearing = useRef(true);
+  const nowBox = useRef(oldBox);
   const left = useRef(false);
   useEffect(
     () =>
@@ -212,11 +220,21 @@ export function CoverPullScreen({ route, navigation }: Props) {
           1,
           motionTiming('standard', 'in', reduceMotion),
         );
+        under.value = withTiming(
+          1,
+          motionTiming('emphasized', 'inOut', reduceMotion),
+        );
         if (from && !reduceMotion) {
-          const stack = stackSpot(width, copyBeside);
+          const now = nowBox.current;
+          const stack = stackSpot(width, copyBeside, 0, now, oldBox);
           flyTo(
             wearing.current
-              ? place
+              ? {
+                  // Its top is where every cover's is on the book's page.
+                  x: place.x,
+                  y: from.y + (now.height * place.scale) / 2,
+                  scale: place.scale,
+                }
               : {
                   x: place.x + stack.x,
                   y: place.y + stack.y,
@@ -282,24 +300,40 @@ export function CoverPullScreen({ route, navigation }: Props) {
   }
 
   const pageStyle = useAnimatedStyle(() => ({ opacity: page.value }));
-  const coverStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: cx.value - CARD.width / 2 },
-      { translateY: cy.value - CARD.height / 2 },
-      { scale: cs.value },
-    ],
-  }));
   const footStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: foot.value * (FOOT_BELOW + insets.bottom) }],
   }));
-
-  if (!book) return null;
-  const binding = book.binding ?? bindingForTitle(book.title);
   const next =
     stage.kind === 'peel' || stage.kind === 'open' ? stage.next : null;
   /** The new cover lies under the old one from the moment the peel is drawn over it. */
   const newShows =
     stage.kind === 'open' || (stage.kind === 'peel' && stage.drawn);
+  const newBox = useMemo(
+    () => (next ? coverBox('large', next.image, printed) : oldBox),
+    [next, printed, oldBox],
+  );
+  const box = newShows ? newBox : oldBox;
+  nowBox.current = box;
+  const coverStyle = useAnimatedStyle(
+    () => ({
+      transform: [
+        { translateX: cx.value - box.width / 2 },
+        { translateY: cy.value - box.height / 2 },
+        { scale: cs.value * under.value },
+      ],
+    }),
+    [box],
+  );
+  /** How large the new cover may be under the old one, and in the middle of the screen. */
+  const hidden = Math.min(
+    1,
+    oldBox.width / newBox.width,
+    oldBox.height / newBox.height,
+  );
+  const alone = Math.min(1, roomTall / (newBox.height * scale));
+
+  if (!book) return null;
+  const binding = book.binding ?? bindingForTitle(book.title);
   const facts = next
     ? [
         next.edition.year,
@@ -331,6 +365,7 @@ export function CoverPullScreen({ route, navigation }: Props) {
           size="large"
           title={book.title}
           image={newShows ? next!.image : old}
+          box={box}
         />
       </Animated.View>
       {stage.kind === 'peel' ? (
@@ -338,20 +373,27 @@ export function CoverPullScreen({ route, navigation }: Props) {
           image={old}
           binding={binding}
           title={book.title}
+          box={oldBox}
           area={{
             width,
             height,
-            x: middle.x - (CARD.width * scale) / 2,
-            y: middle.y - (CARD.height * scale) / 2,
+            x: middle.x - (oldBox.width * scale) / 2,
+            y: middle.y - (oldBox.height * scale) / 2,
           }}
           scale={scale}
           onPulled={() => pay(stage.next)}
-          onDrawn={() =>
-            setStage(s => (s.kind === 'peel' ? { ...s, drawn: true } : s))
-          }
+          onDrawn={() => {
+            // The peel is drawn over it now, so nothing is seen to shrink.
+            under.value = hidden;
+            setStage(s => (s.kind === 'peel' ? { ...s, drawn: true } : s));
+          }}
           onOff={() => {
             haptics.unlocked();
             wearing.current = false;
+            under.value = withTiming(
+              alone,
+              motionTiming('standard', 'out', reduceMotion),
+            );
             setStage({ kind: 'open', next: stage.next });
           }}
         />

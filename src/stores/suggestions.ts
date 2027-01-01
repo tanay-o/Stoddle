@@ -26,6 +26,7 @@ import { validateCircleBook } from '../domain/validate';
 import type { CircleBookError, CircleBookInput } from '../domain/validate';
 import { MeshError } from '../mesh/MeshError';
 import { requireAdmin } from './admin';
+import { librarySize } from './bookSizes';
 import { addCircleBook, useCircle } from './circle';
 import { syncMeshCovers } from './circleCoverSync';
 import { useCirclePhotos } from './circlePhotos';
@@ -95,12 +96,13 @@ export async function suggestBook(
       return false;
     },
   );
+  const size = librarySize(input.libraryBookId);
   await mesh.mapSet(
     circle,
     doc,
     SUGGESTED_COLLECTION,
     id,
-    toJsonValue({ book, at: Date.now() }),
+    toJsonValue({ book, at: Date.now(), ...(size ? { size } : {}) }),
   );
   // It is suggested by now: a cover or photo that fails is no reason to suggest it twice. That this
   // phone has the cover is said with it, before anyone looks it up.
@@ -156,7 +158,11 @@ export async function addSuggestion(
     await show(circle);
     return { ok: true, id };
   }
-  const made = await addCircleBook(circle, what, { id, by: from });
+  const made = await addCircleBook(circle, what, {
+    id,
+    by: from,
+    size: found?.size,
+  });
   if (made.ok) await show(circle);
   return made;
 }

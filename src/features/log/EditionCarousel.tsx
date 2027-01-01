@@ -8,10 +8,19 @@
  * tap on the stack, or a swipe, opens it out into a row to turn through: the cover in the middle can
  * be put on. Turned back to the one the book wears, the others gather into the stack again.
  *
+ * Each cover has its own shape (2026-12-31), and the page under them follows the height of the one in
+ * the middle, so the gap above a book is always the same.
+ *
  * Everything follows one number, `pos`, the cover in the middle: at the last one, which the book
  * wears, the row is a stack; one step away it is all out. Nothing fades, and nothing moves by itself.
  */
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -34,11 +43,14 @@ import type { SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { BindingName } from '../../domain/bindings';
-import { settleIndex } from '../../domain/shelf';
+import type { Box } from '../../domain/bookBox';
+import type { PrintedSize } from '../../domain/editionFacts';
+import { settleIndex, valueAt } from '../../domain/shelf';
 import type { CarouselItem } from '../../domain/unlocks';
 import { useWaitForEdges } from '../../ui/EdgeSwipe';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
+import { coverBox } from '../../ui/coverBox';
 import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
 import { motionTiming, spring } from '../../ui/motion';
@@ -63,6 +75,8 @@ const LEAN_ROOM = 5;
 /** With both on the left, the copy stands over the stack: a label's room, and the air between. */
 const LABEL = 24;
 const BETWEEN = spacing.card;
+/** A label is never squeezed under this, beside a broad cover. */
+const LABEL_ROOM = 60;
 /** How many covers of the stack are seen, and how each lies under the one on top. */
 const SEEN = 3;
 const LEAN = 5;
@@ -72,8 +86,8 @@ const UNDER = 4;
 const HIT = { bottom: spacing.sm, left: EDGE, right: spacing.sm };
 
 /** The room beside the middle cover, and how wide the stack and the plus are in it. */
-const beside = (width: number) => {
-  const room = Math.max(0, (width - CARD.width) / 2);
+const beside = (width: number, middle: number = CARD.width) => {
+  const room = Math.max(0, (width - middle) / 2);
   return { room, small: Math.max(30, Math.min(SMALL, room - 2 * EDGE)) };
 };
 
@@ -89,33 +103,58 @@ interface Spot {
 /** A small cover as tall as its width asks for. */
 const tallOf = (wide: number) => (wide * CARD.height) / CARD.width;
 
-/** How far under the middle cover's own middle each stands, when there are both. */
-const pairY = (small: number) => ({
-  copy: -(BETWEEN / 2 + LABEL + tallOf(small) / 2),
-  stack: BETWEEN / 2 + tallOf(small) / 2,
-});
+/** A cover's scale when it is small: whole inside the small place, whatever its shape. */
+const smallScale = (small: number, box: Box) =>
+  Math.min(small / box.width, tallOf(small) / box.height);
+
+/**
+ * How far under the middle cover's own middle each stands, when there are both. Beside a low cover,
+ * `tall`, they start at its top.
+ */
+const pairY = (small: number, tall: number) => {
+  const above = BETWEEN / 2 + LABEL + tallOf(small);
+  const down = Math.max(0, above - tall / 2);
+  return {
+    copy: -(above - tallOf(small) / 2) + down,
+    stack: BETWEEN / 2 + tallOf(small) / 2 + down,
+  };
+};
+/** The room the two take, with their labels. */
+const pairTall = (small: number) => 2 * (tallOf(small) + LABEL) + BETWEEN;
 
 /**
  * Where a cover lies while the row is closed, from the middle cover's place: against the left edge
  * of the screen. `over` counts the covers of the stack on top of it. With the reader's 3D copy there
  * too (`copyBeside`), the stack is under it.
  */
-export function stackSpot(width: number, copyBeside: boolean, over = 0): Spot {
-  const { small } = beside(width);
+export function stackSpot(
+  width: number,
+  copyBeside: boolean,
+  over = 0,
+  /** Its own size, and that of the cover in the middle. */
+  box: Box = CARD,
+  middle: Box = CARD,
+): Spot {
+  const { small } = beside(width, middle.width);
   return {
     x: -width / 2 + EDGE + LEAN_ROOM + small / 2 + UNDER - over * UNDER,
-    y: (copyBeside ? pairY(small).stack : 0) + over * 1.5,
-    scale: small / CARD.width,
+    y: (copyBeside ? pairY(small, middle.height).stack : 0) + over * 1.5,
+    scale: smallScale(small, box),
     roll: 2 - over * LEAN,
     over,
   };
 }
-export const copySpot = (width: number, alone: boolean): Spot => {
-  const { small } = beside(width);
+export const copySpot = (
+  width: number,
+  alone: boolean,
+  box: Box = CARD,
+  middle: Box = CARD,
+): Spot => {
+  const { small } = beside(width, middle.width);
   return {
     x: -width / 2 + EDGE + small / 2,
-    y: alone ? 0 : pairY(small).copy,
-    scale: small / CARD.width,
+    y: alone ? 0 : pairY(small, middle.height).copy,
+    scale: smallScale(small, box),
     roll: 0,
     over: 0,
   };
@@ -128,6 +167,7 @@ export function EditionCarousel({
   title,
   binding,
   items,
+  printed,
   corner,
   in3D,
   openHint,
@@ -145,6 +185,8 @@ export function EditionCarousel({
   binding: BindingName;
   /** The book's covers, the one it wears last (`carouselItems`). */
   items: CarouselItem[];
+  /** The book's printed size, where it is known. */
+  printed?: PrintedSize | null;
   /** Sits at the corner of the cover in the middle. */
   corner?: React.ReactNode;
   /** Draws the reader's own copy as the book it is (1.2), from the flat cover it is given. */
@@ -174,8 +216,17 @@ export function EditionCarousel({
   const colors = useColors();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const { room, small } = beside(width);
+  const boxes = useMemo(
+    () =>
+      items.map(it =>
+        coverBox('large', it.kind === 'cover' ? it.image : null, printed),
+      ),
+    [items, printed],
+  );
   const last = items.length - 1;
+  const wornBox = boxes[last] ?? CARD;
+  const { room, small } = beside(width, wornBox.width);
+  const labelRoom = Math.max(room - EDGE, LABEL_ROOM);
   const worn = items[last]?.key;
   /** The 3D copy stands on the left of the cover the book wears. */
   const copyBeside = last > 0 && isCopy(items[last - 1]);
@@ -292,10 +343,16 @@ export function EditionCarousel({
     },
   });
 
-  const copyY = copySpot(width, stacked === 0).y;
-  const stackY = stackSpot(width, copyBeside).y;
+  const copyY = copySpot(width, stacked === 0, CARD, wornBox).y;
+  const stackY = stackSpot(width, copyBeside, 0, CARD, wornBox).y;
   /** Right under a small cover whose middle is `y` from the large one's. */
-  const labelTop = (y: number) => (CARD.height + tallOf(small)) / 2 + y;
+  const labelTop = (y: number) => (wornBox.height + tallOf(small)) / 2 + y;
+  const talls = useMemo(() => boxes.map(b => b.height), [boxes]);
+  const least = copyBeside && stacked > 0 ? pairTall(small) : 0;
+  const stageStyle = useAnimatedStyle(() => ({
+    height:
+      Math.max(valueAt(talls, pos.value), least * (1 - out.value)) + spacing.md,
+  }));
   const open = index !== last;
   const others =
     (copyBeside ? `${stacked} more cover` : `${stacked} cover`) +
@@ -321,6 +378,7 @@ export function EditionCarousel({
         size="large"
         title={title}
         image={it.kind === 'cover' ? it.image : undefined}
+        printed={printed}
       />
     );
     return tapped ? (
@@ -341,7 +399,10 @@ export function EditionCarousel({
   return (
     <View style={styles.box}>
       <GestureDetector gesture={pan}>
-        <View style={[styles.stage, { width }]} testID="covers">
+        <Animated.View
+          style={[styles.stage, { width }, stageStyle]}
+          testID="covers"
+        >
           {items.map((it, i) =>
             Math.abs(i - index) > REACH + 1 ? null : (
               <Slot
@@ -352,11 +413,19 @@ export function EditionCarousel({
                 depth={Math.abs(i - index)}
                 pos={pos}
                 out={out}
-                left={width / 2 - CARD.width / 2}
+                box={boxes[i] ?? CARD}
+                talls={talls}
+                width={width}
                 spot={
                   copyBeside && i === last - 1
-                    ? copySpot(width, stacked === 0)
-                    : stackSpot(width, copyBeside, stacked - 1 - i)
+                    ? copySpot(width, stacked === 0, boxes[i], wornBox)
+                    : stackSpot(
+                        width,
+                        copyBeside,
+                        stacked - 1 - i,
+                        boxes[i],
+                        wornBox,
+                      )
                 }
               >
                 {isCopy(it) && in3D ? (
@@ -393,7 +462,7 @@ export function EditionCarousel({
             <Animated.View
               style={[
                 styles.under,
-                { maxWidth: room - EDGE, top: labelTop(copyY) },
+                { maxWidth: labelRoom, top: labelTop(copyY) },
                 leftStyle,
               ]}
               accessibilityElementsHidden={open}
@@ -417,7 +486,7 @@ export function EditionCarousel({
             <Animated.View
               style={[
                 styles.under,
-                { maxWidth: room - EDGE, top: labelTop(stackY) },
+                { maxWidth: labelRoom, top: labelTop(stackY) },
                 leftStyle,
               ]}
               accessibilityElementsHidden={open}
@@ -442,8 +511,8 @@ export function EditionCarousel({
               style={[
                 styles.beside,
                 {
-                  maxWidth: room - EDGE,
-                  top: (CARD.height - tallOf(small)) / 2,
+                  maxWidth: labelRoom,
+                  top: (wornBox.height - tallOf(small)) / 2,
                 },
                 rightStyle,
               ]}
@@ -459,7 +528,7 @@ export function EditionCarousel({
               />
             </Animated.View>
           ) : null}
-        </View>
+        </Animated.View>
       </GestureDetector>
       <Animated.View
         style={[styles.info, { width }, infoStyle]}
@@ -520,7 +589,9 @@ function Slot({
   depth,
   pos,
   out,
-  left,
+  box,
+  talls,
+  width,
   spot,
   children,
 }: {
@@ -531,7 +602,10 @@ function Slot({
   depth: number;
   pos: SharedValue<number>;
   out: SharedValue<number>;
-  left: number;
+  box: Box;
+  /** How tall each cover is. */
+  talls: readonly number[];
+  width: number;
   /** Where it lies while the row is closed. */
   spot: Spot;
   children: React.ReactNode;
@@ -543,7 +617,8 @@ function Slot({
     const near = Math.max(-REACH, Math.min(REACH, d));
     const row = {
       x: d * STEP,
-      y: DROP * near * near,
+      // Level with the one in the middle, whatever their heights.
+      y: DROP * near * near + (valueAt(talls, pos.value) - box.height) / 2,
       scale: 1 - SHRINK * Math.abs(near),
     };
     const o = index === last ? 1 : out.value;
@@ -556,7 +631,12 @@ function Slot({
       opacity: seen && (o > 0 || over < SEEN) ? 1 : 0,
       transform: [
         { translateX: mix(spot.x, row.x) },
-        { translateY: mix(spot.y, row.y) },
+        {
+          translateY: mix(
+            spot.y + (valueAt(talls, last) - box.height) / 2,
+            row.y,
+          ),
+        },
         { scale: mix(spot.scale, row.scale) },
         { rotateZ: `${mix(spot.roll, 0)}deg` },
       ],
@@ -565,7 +645,16 @@ function Slot({
   return (
     <Animated.View
       testID={testID}
-      style={[styles.slot, { left, zIndex: layer, elevation: layer }, pose]}
+      style={[
+        styles.slot,
+        {
+          left: (width - box.width) / 2,
+          width: box.width,
+          zIndex: layer,
+          elevation: layer,
+        },
+        pose,
+      ]}
     >
       {children}
     </Animated.View>
@@ -574,8 +663,8 @@ function Slot({
 
 const useStyles = makeStyles((colors, type) => ({
   box: { alignItems: 'center' },
-  stage: { height: CARD.height + spacing.md, alignSelf: 'center' },
-  slot: { position: 'absolute', top: 0, width: CARD.width },
+  stage: { alignSelf: 'center' },
+  slot: { position: 'absolute', top: 0 },
   under: {
     position: 'absolute',
     left: EDGE,

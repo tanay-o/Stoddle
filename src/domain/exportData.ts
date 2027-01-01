@@ -27,7 +27,7 @@ import { PICK_KINDS, pickKey } from './bookPicks';
 import type { BookPick } from './bookPicks';
 import { readDrawing } from './drawing';
 import type { BookDetails, EditionCover } from './bookLookup';
-import { readFacts, readSeries } from './editionFacts';
+import { readFacts, readSeries, readSize } from './editionFacts';
 import { MAX_SUBJECTS, parseOlWork } from './bookLookup';
 import { cleanGoals } from './goals';
 import type { Goals } from './goals';
@@ -805,6 +805,7 @@ function readLoan(v: unknown): Loan {
   if (!LOAN_STATES.includes(state)) fail();
   const json = <T>(x: unknown): T | null => (isObj(x) ? (x as T) : null);
   const pass = readPass(o.pass);
+  const size = readSize(e.size);
   return {
     id: str(o.id),
     bookId: str(o.bookId),
@@ -824,6 +825,7 @@ function readLoan(v: unknown): Loan {
       published: strOrNull(e.published),
       publisher: strOrNull(e.publisher),
       coverId: numOrNull(e.coverId),
+      ...(size ? { size } : {}),
     },
     state: state as Loan['state'],
     returnBy: numOrNull(o.returnBy),

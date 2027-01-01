@@ -7,7 +7,7 @@
  * Android's back puts it back the same way, as does a screen reader's escape: no Back arrow here, so
  * the cover is alone (user's decision 2026-12-23). With Reduce Motion it only fades and doesn't tilt.
  */
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -21,19 +21,20 @@ import { scheduleOnRN } from 'react-native-worklets';
 import type { BindingName } from '../../domain/bindings';
 import { fitCover, flightPose } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
+import type { PrintedSize } from '../../domain/editionFacts';
 import { EdgeBack } from '../../ui/EdgeSwipe';
 import { BookCover } from '../../ui/BookCover';
+import { coverBox } from '../../ui/coverBox';
 import { CoverGlow } from '../../ui/CoverGlow';
 import { useCoverLean } from './useCoverLean';
 import { motionTiming } from '../../ui/motion';
-import { coverSizes, makeStyles, spacing } from '../../ui/theme';
-
-const LARGE = coverSizes.large;
+import { makeStyles, spacing } from '../../ui/theme';
 
 export function CoverDisplay({
   title,
   binding,
   image,
+  printed,
   glow,
   from,
   area,
@@ -42,6 +43,8 @@ export function CoverDisplay({
   title: string;
   binding: BindingName;
   image?: string;
+  /** The book's printed size, where it is known. */
+  printed?: PrintedSize | null;
   /** The cover's main colour, for the glow behind it. */
   glow?: string;
   /** Where the cover sits on the page, to grow from; null to grow a little in place. */
@@ -53,7 +56,11 @@ export function CoverDisplay({
 }) {
   const styles = useStyles();
   const reduceMotion = useReducedMotion();
-  const fit = fitCover(area, LARGE.width / LARGE.height, spacing.md);
+  const large = useMemo(
+    () => coverBox('large', image, printed),
+    [image, printed],
+  );
+  const fit = fitCover(area, large.width / large.height, spacing.md);
   const to: Rect = { ...fit, x: fit.x + area.x, y: fit.y + area.y };
   const progress = useSharedValue(0);
   const closing = useRef(false);
@@ -113,7 +120,7 @@ export function CoverDisplay({
   });
 
   /** The large cover drawn at its own size, scaled up to fill the box, so its title scales too. */
-  const scale = LARGE.width > 0 ? to.width / LARGE.width : 1;
+  const scale = to.width / large.width;
 
   return (
     <EdgeBack
@@ -164,9 +171,10 @@ export function CoverDisplay({
               <View
                 style={[
                   styles.cover,
+                  large,
                   {
-                    left: (to.width - LARGE.width) / 2,
-                    top: (to.height - LARGE.height) / 2,
+                    left: (to.width - large.width) / 2,
+                    top: (to.height - large.height) / 2,
                     transform: [{ scale }],
                   },
                 ]}
@@ -176,6 +184,7 @@ export function CoverDisplay({
                   size="large"
                   title={title}
                   image={image}
+                  box={large}
                   // It leans as the phone turns; a native shadow would flicker.
                   shadow={false}
                 />
@@ -191,5 +200,5 @@ export function CoverDisplay({
 const useStyles = makeStyles(colors => ({
   page: { backgroundColor: colors.paper },
   box: { position: 'absolute' },
-  cover: { position: 'absolute', width: LARGE.width, height: LARGE.height },
+  cover: { position: 'absolute' },
 }));

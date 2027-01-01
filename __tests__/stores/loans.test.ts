@@ -7,6 +7,7 @@ import { saveQuote } from '../../src/data/quotes';
 import { getLoan, listLoans } from '../../src/data/loans';
 import { useAppearance } from '../../src/stores/appearance';
 import type { Db } from '../../src/data/schema';
+import { NO_FACTS } from '../../src/domain/editionFacts';
 import { DAY_MS } from '../../src/domain/friends';
 import { decodeLoanSignal } from '../../src/domain/loans';
 import type { LoanEdition, LoanSignal } from '../../src/domain/loans';
@@ -26,6 +27,7 @@ import {
   tidyDoubledLoans,
 } from '../../src/stores/loans';
 import { useNearby } from '../../src/stores/nearby';
+import { printedSizeOf } from '../../src/stores/printedSizes';
 import { useProfiles } from '../../src/stores/profiles';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
@@ -136,6 +138,17 @@ describe('lender', () => {
     sent = [];
     await handleLoanSignal(ANA, { rc: 'loan', id: lent.id, t: 'accept' }, 5);
     expect(sent.map(s => s.signal?.t)).toEqual(['due']);
+  });
+
+  test('the offer says how large the printed book is, where it is known', async () => {
+    await befriend();
+    const bookId = await ownedBook();
+    const size = { height: 20.2, width: 13.3, thickness: 0.8 };
+    useLibrary.setState({
+      details: { [bookId]: { edition: { ...NO_FACTS, size } } as never },
+    });
+    await loans().lend({ bookId, friend: ANA, returnBy: null });
+    expect(sent[0]!.signal).toMatchObject({ t: 'offer', edition: { size } });
   });
 
   test('a yes nobody answers goes again while the lender is near, and stops once they are heard', async () => {
@@ -384,6 +397,22 @@ describe('borrower', () => {
       isbn: edition.isbn,
       owned: false,
     });
+  });
+
+  test('it is as large here as the lender’s phone says', async () => {
+    await befriend();
+    const size = { height: 20.2, width: 13.3, thickness: 0.8 };
+    await handleLoanSignal(
+      ANA,
+      {
+        ...offer(),
+        edition: { ...edition, size },
+      } as LoanSignal,
+      1,
+    );
+    await loans().accept('L1');
+    const loan = (await getLoan(db, 'L1'))!;
+    expect(printedSizeOf(loan.bookId)).toEqual(size);
   });
 
   test('a lent book is a book of its own, beside mine with the same ISBN', async () => {

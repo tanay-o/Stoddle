@@ -5,7 +5,7 @@
  * for pages going back. It can be left at any time: the sending goes on, and `TransferSign` shows
  * it. Mounted once, over the tabs and the dial.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -27,10 +27,12 @@ import { useIdentity } from '../../stores/identity';
 import { useLibrary } from '../../stores/library';
 import { useLoanFiles, useTransfer } from '../../stores/loanFiles';
 import { useLoans } from '../../stores/loans';
+import { usePrintedSize } from '../../stores/printedSizes';
 import { useNearby } from '../../stores/nearby';
 import { useTransferPage } from '../../stores/transferPage';
 import { BackBar } from '../../ui/BackButton';
 import { BookCover } from '../../ui/BookCover';
+import { coverBox } from '../../ui/coverBox';
 import { Button } from '../../ui/Button';
 import { Group } from '../../ui/Group';
 import { ProgressBar } from '../../ui/ProgressBar';
@@ -38,13 +40,7 @@ import { formatTime } from '../../ui/format';
 import { haptics } from '../../ui/haptics';
 import { CheckIcon } from '../../ui/icons';
 import { duration, motionTiming } from '../../ui/motion';
-import {
-  coverSizes,
-  makeStyles,
-  sizes,
-  spacing,
-  useColors,
-} from '../../ui/theme';
+import { makeStyles, sizes, spacing, useColors } from '../../ui/theme';
 import { PersonAvatar } from '../PersonAvatar';
 import { goTo } from '../navigationRef';
 import { dayAndMonth, transferWords } from './transferWords';
@@ -231,8 +227,6 @@ const TALL = 190;
 const FROM = { x: 78, y: 96 };
 const TOP = { x: WIDE / 2, y: 16 };
 const TO = { x: WIDE - 78, y: 96 };
-const COVER = coverSizes.title;
-
 /** You on the left, your friend on the right, and the book as far along as it is. */
 function Between({
   loan,
@@ -252,6 +246,11 @@ function Between({
   const me = useIdentity(state => state.address) ?? '';
   const myName = useIdentity(state => state.name) ?? '';
   const cover = useLibrary(state => state.covers[loan.bookId]);
+  const printed = usePrintedSize(loan.bookId);
+  const box = useMemo(
+    () => coverBox('title', cover, printed),
+    [cover, printed],
+  );
   const t = away ? at : 1 - at;
   const place = useSharedValue(t);
   useEffect(() => {
@@ -264,9 +263,9 @@ function Between({
       q * q * a + 2 * q * p * b + p * p * c;
     return {
       transform: [
-        { translateX: along(FROM.x, TOP.x, TO.x) - COVER.width / 2 },
+        { translateX: along(FROM.x, TOP.x, TO.x) - box.width / 2 },
         // Over the pictures, so neither face is hidden once it is there.
-        { translateY: along(FROM.y, TOP.y, TO.y) - COVER.height * 0.72 },
+        { translateY: along(FROM.y, TOP.y, TO.y) - box.height * 0.72 },
         { rotateZ: `${(p - 0.5) * 10}deg` },
       ],
     };
@@ -303,6 +302,7 @@ function Between({
           size="title"
           title={loan.edition.title}
           image={cover}
+          box={box}
         />
       </Animated.View>
     </View>

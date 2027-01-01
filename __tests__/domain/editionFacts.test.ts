@@ -7,7 +7,6 @@ import {
   readFacts,
   seriesIn,
   seriesOfDoc,
-  shapeOf,
   sizeLine,
   yearIn,
 } from '../../src/domain/editionFacts';
@@ -115,18 +114,6 @@ test('an edition’s record gives its facts, the translator from wherever it is'
     }),
   ).toMatchObject({ translated: false, facts: { translator: null } });
   expect(parseEdition(null)).toBeNull();
-});
-
-test('only a believable shape is drawn', () => {
-  const near = shapeOf({ height: 17.5, width: 10.6, thickness: 2.9 });
-  expect(near.wide).toBeCloseTo(0.606, 3);
-  expect(near.thick).toBeCloseTo(0.166, 3);
-  expect(shapeOf({ height: 20, width: 5, thickness: 1 })).toEqual({
-    wide: 0,
-    thick: 0,
-  });
-  expect(shapeOf({ height: 28, width: null, thickness: null }).wide).toBe(0);
-  expect(shapeOf(null).wide).toBe(0);
 });
 
 test('facts read back from storage are checked; none is not the same as nothing known', () => {
