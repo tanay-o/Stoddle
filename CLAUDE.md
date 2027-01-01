@@ -65,7 +65,8 @@ Always:
 ### Over the nearby mesh
 
 - Circle data goes to the circle's members. A circle book's cover, whatever its source (Open Library, an opened edition, a photo), goes to them as an SDK data attachment, late joiners included.
-- An admin's photos of their own copy (front, spine, back) go to a circle's members as attachments only when the admin adds that book and says yes, asked each time, and only to a member who taps Get the photos. Where the copy came from never goes. Between friends, a copy's photos go only with a loan.
+- An admin's photos of their own copy (front, spine, back) go to a circle's members as attachments only when the admin adds that book and says yes, asked each time. They then come to every member's phone by themselves. Where the copy came from never goes. Between friends, a copy's photos go only with a loan.
+- A member's suggestion goes to the circle's members: the book, its dates and its cover. When they own the book, their photos of its front, spine and back go with it (the form says so), and come to every member's phone by themselves. They leave those phones when the suggestion is withdrawn. A copy a friend lent them never does.
 - Messages and friend data go only to the nearby people you message or add as friends.
 - Visible nearby (**Let people nearby find me**) is a switch in setup, on at first there. Off, the phone isn't announced over Bluetooth, so others can't find it; it still looks for them while sync is on, and a Stoddle phone it connects to learns its address. The first Start sync asks once if it is off and was never chosen. A phone set up before 1.2 keeps what it had, and Reset settings turns it off. When on, it sends phones in range that don't know you yet a hello with one profile's name, emoji or letters, and colour. Nothing else goes to strangers.
 - Lending sends the friend the book's details and the loan's state, and once they accept, the copy's front, spine, back and condition. With them go only the pages the reader added, quotes and words they tick (all off at first, 20 pages at most), and, when switched on, what earlier readers said later ones may see. Where it came from is never sent. The two phones also tell each other how many files and bytes go across, and how far they are.
@@ -97,6 +98,7 @@ When it is called:
 - After an import or a restore, covers start by themselves, Shelf's first; titles and page counts ask first under Ask each time, then go on at the next launch without asking again.
 - Opening a cover downloads one cover, of the book's next locked edition, only when the reader taps the plus beside the book and none is on the phone already. An edition Open Library has no cover for is passed over for the next. Nothing downloads on its own.
 - A cover a circle member shared by its id is downloaded by that id.
+- A book a member suggests to a circle has its cover looked up as a circle's book does, by the same calls, only when the suggester's phone has no cover for it to share.
 - A lent cover that didn't arrive over the mesh is downloaded by its id only under Always allow.
 - Stoddle picks' covers are never bundled (Open Library's licence). After Add Stoddle picks (Shelf, Settings or setup's last step), each is downloaded once and kept, and a pick isn't shown before that. With Never, none are added. Under Always allow, a missing one is tried again when Shelf opens.
 

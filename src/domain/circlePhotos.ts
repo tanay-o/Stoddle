@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * Photos of an admin's own copy, for a circle's book (2026-12-30, user's decision): every copy is
+ * Photos of a member's own copy, for a circle's book (2026-12-30, user's decision): every copy is
  * different, so a copy's front, spine and back go nowhere but with a loan, or to a circle when its
- * admin adds the book and says yes. The admin's member doc says what there is, by attachment hash;
- * a member's phone asks for the bytes only when the reader taps.
+ * admin adds the book and says yes, or a member suggests it (F18). Their member doc says what there
+ * is, by attachment hash. The members' phones ask for the bytes by themselves.
  */
 import { MAX_ATTACHMENT_BYTES } from './circleCoverPick';
 import { COPY_SIDES } from './bookCopy';
@@ -65,14 +65,17 @@ export function sharedCopiesFromDoc(
   return out;
 }
 
-/** The copy a book shows: an admin's, for the book as it is now, the one shared last. */
+/**
+ * The copy a book shows: for the book as it is now, the one shared last by an admin or, for a book
+ * a member suggested, by that member (`from`).
+ */
 export function pickSharedCopy(
   copies: readonly SharedCopy[],
-  admins: ReadonlySet<string>,
+  from: ReadonlySet<string>,
   of: string,
 ): SharedCopy | null {
   return copies
-    .filter(copy => admins.has(copy.by) && copy.of === of)
+    .filter(copy => from.has(copy.by) && copy.of === of)
     .reduce<SharedCopy | null>(
       (best, copy) =>
         !best || copy.at > best.at || (copy.at === best.at && copy.by < best.by)

@@ -34,6 +34,7 @@ export function kindOf(notice: NoticeKind): WaitingKind {
     case 'loan_giveback':
     case 'loan_accepted':
     case 'loan_returned':
+    case 'book_suggestion':
       return 'book';
   }
 }

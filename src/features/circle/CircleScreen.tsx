@@ -66,6 +66,7 @@ import { BackgroundPicker } from './BackgroundPicker';
 import { PaintingPlacer } from './PaintingPlacer';
 import { CircleSummary, Leaderboard } from './Leaderboard';
 import { ReadersRow } from './ReadersRow';
+import { SuggestedBooks } from './SuggestedBooks';
 import { useDialInset } from '../../ui/dialInset';
 import type { CircleBook } from '../../domain/circleBooks';
 import { useShelfMatch } from './shelfBook';
@@ -344,7 +345,7 @@ export function CircleScreen({ navigation }: Props) {
             {book && binding ? (
               <ClothRise binding={binding} height={clothHeight} />
             ) : null}
-            {(books.length > 1 || isAdmin) && (
+            {(books.length > 1 || myRole !== null) && (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -378,11 +379,16 @@ export function CircleScreen({ navigation }: Props) {
                     />
                   </Pressable>
                 ))}
-                {isAdmin && (
+                {myRole !== null && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Add a book"
-                    onPress={() => navigation.navigate('AddCircleBook')}
+                    accessibilityLabel={isAdmin ? 'Add a book' : 'Suggest a book'}
+                    onPress={() =>
+                navigation.navigate(
+                  'AddCircleBook',
+                  isAdmin ? undefined : { suggest: true },
+                )
+              }
                     style={styles.shelfBook}
                   >
                     <View style={styles.addCover}>
@@ -447,6 +453,13 @@ export function CircleScreen({ navigation }: Props) {
               )}
               <ReadersRow readers={readers} />
             </View>
+
+            <SuggestedBooks
+              onChange={suggestionId =>
+                navigation.navigate('AddCircleBook', { suggestionId })
+              }
+              onCopy={id => navigation.navigate('CircleCopy', { bookId: id })}
+            />
 
             <Group inset={insets.icon}>
               {book &&

@@ -25,6 +25,10 @@ export function openNotice(
       useCircles.getState().openCircle(ref.circleId);
       goTo('Circles', 'CircleHome');
       return;
+    case 'suggestion':
+      useCircles.getState().openCircle(ref.circleId);
+      goTo('Circles', 'CircleInfo');
+      return;
     case 'meetup': {
       const event = useEvents
         .getState()

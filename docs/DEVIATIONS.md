@@ -1240,7 +1240,7 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 
 - **Every copy is different** (user), so photos of a copy's front, spine and back go only with a loan, as before, or to a circle when its admin adds the book. The plan's sharing between friends by ISBN was dropped.
 - **The admin is asked each time** they add a book whose spine or back they photographed, in a new circle too. Leaving the question adds nothing. **Only the front cover** adds the book as before.
-- **Members get them only on a tap** (`stores/circlePhotos.ts`). The front has always gone round as the circle's cover, and still does.
+- **Members get them by themselves** (`stores/circlePhotos.ts`; user's decision, later the same day: it was a tap on Get the photos at first). The admin is still asked before anything is shared.
 - **How:** the admin's member document lists the photos by their SDK attachment hash, beside the covers' own list, and a member's phone fetches the bytes with `fetchAttachmentFrom`. Only an admin's list is believed. The SDK caps one at 1 MiB; a larger photo is left out.
 - **They come from the admin's phone alone.** Members who have them don't pass them on. A photo asked for while that phone is away comes when it is near.
 - **They stay apart from the member's own copy,** in `circle_photos`, and earn no Bloom. Where the copy came from and its condition are never sent.
@@ -1278,4 +1278,17 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **Meetup replies stay in one document** (user, 2026-12-30). A big circle reaches the limit there after months: 32 weeks with 50 members, 76 with 20. It needs a design of its own.
 - **The fake mesh** no longer sends a whole document over 32 KiB to a phone that has none of it.
 - **Measured** with the SDK's engine: a year of daily reading and 150 quotes, 46.7 KiB, became 22.6, 22.7 and 7.5 KiB.
+- Not run on phones yet.
+
+## Members suggest a book (F18, pictures approved 2026-12-30)
+
+- **From the 1.1 plan, unchanged:** a suggestion is in the suggester's own document, under the id its book will have. Adding writes the book under that id; declining writes the id in the circle's document. No migration.
+- **The suggester's own copy goes with it** (user's decision): "when a 3D book is shared which you own, it shares the front, back and spine covers with it", so its cover isn't looked up. The form says which photos go. This widens "only an admin's photos": a member's list is believed for a book they suggested, and `suggestedBy` keeps it so once it is added.
+- **Front, spine and back come by themselves** (user's decision, the same day), and so do an admin's. A phone asks the suggester's when they are near, and doesn't keep asking while they are away. Photos of a suggestion that was taken back leave the other phones.
+- **The hold on the cover travels with the suggestion,** so a phone that gets it doesn't look the cover up first.
+- **Cover lookups for suggested books** (user's yes): by the same calls and the same Internet setting as a circle's own books, when the suggester's phone has no cover.
+- **Never sent:** a friend's copy lent to the reader, a Stoddle pick, where a copy came from, and its condition.
+- **Three waiting per member** keeps their document small (step 12). Once added, the suggestion leaves it.
+- **Older versions** show no suggestions, and get the book once it is added.
+- **In the demo** Wren suggests a book. Wren is in no circle, so made-up people's documents are read for suggestions too.
 - Not run on phones yet.

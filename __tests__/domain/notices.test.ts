@@ -260,3 +260,50 @@ describe('noticeTab', () => {
     expect(noticeTab({ kind, ref })).toBe(tab);
   });
 });
+
+test('a suggested book waits for the admins of its circle, never for who suggested it', () => {
+  const suggestion = (id: string, by: string, state = 'waiting') => ({
+    id,
+    by,
+    name: 'Bo',
+    at: NOW,
+    state: state as 'waiting' | 'declined',
+    book: {
+      title: `Book ${id}`,
+      author: '',
+      totalPages: 1,
+      wordsPerPage: 275,
+      startDate: '2027-01-01',
+      targetFinish: '2027-01-02',
+    },
+  });
+  const from = (myRole: 'admin' | 'member') =>
+    buildNotices(
+      facts({
+        circles: [
+          {
+            circleId: 'c1',
+            circleName: 'Dune',
+            events: [],
+            myRole,
+            suggestions: [
+              suggestion('a', 'off1bo'),
+              suggestion('b', 'off1me'),
+              suggestion('c', 'off1bo', 'declined'),
+            ],
+          },
+        ],
+      }),
+    );
+  expect(from('member')).toEqual([]);
+  const [only, ...rest] = from('admin');
+  expect(rest).toEqual([]);
+  expect(only).toMatchObject({
+    kind: 'book_suggestion',
+    title: 'Book a',
+    line: 'Suggested by Bo',
+    actionable: true,
+    ref: { type: 'suggestion', from: 'off1bo', circleId: 'c1', id: 'a' },
+  });
+  expect(noticeTab(only!)).toBe('Circles');
+});
