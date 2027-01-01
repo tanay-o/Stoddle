@@ -6,6 +6,7 @@
  * what there is and where.
  */
 import { BACK_PAGE, FRONT_PAGE } from './pagePlace';
+import type { BookDetails } from './bookLookup';
 import { asLetters } from './profile';
 import type { ProfileLook } from './profile';
 import type { TextMark } from './bookPages';
@@ -49,6 +50,25 @@ export const DEMO_SHOWCASE = {
   author: 'Jane Austen',
   isbn: '9780141439518',
   totalPages: 432,
+};
+/** What is known about that edition, so its details and the shape of its 3D book show offline. */
+export const DEMO_DETAILS: BookDetails = {
+  publisher: 'Penguin Books',
+  published: '1813',
+  subjects: ['Fiction', 'Romance', 'Classic Literature'],
+  description:
+    'Elizabeth Bennet is sure she has the measure of proud Mr Darcy. Both have a good deal to learn.',
+  series: null,
+  edition: {
+    publisher: 'Penguin Books',
+    year: '2003',
+    language: 'eng',
+    format: 'Paperback',
+    size: { height: 19.8, width: 12.9, thickness: 1.9 },
+    translator: null,
+    originalTitle: null,
+  },
+  fetchedAt: 0,
 };
 /** Another edition, joined into it already, so Edit book lists two ISBNs. */
 export const DEMO_JOINED = { isbn: '9780199535569', pages: 333 };

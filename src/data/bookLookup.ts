@@ -30,6 +30,7 @@ import {
   openLibraryBatchUrl,
   openLibraryCoverUrl,
   openLibraryIsbnCoverUrl,
+  openLibraryLargeCoverUrl,
   openLibraryUserAgent,
   openLibraryDetailsUrl,
   parseOlWork,
@@ -59,6 +60,11 @@ import type {
   Connection,
   LookupFailure,
 } from '../domain/lookupErrorText';
+import {
+  NO_FACTS,
+  openLibraryEditionUrl,
+  parseEdition,
+} from '../domain/editionFacts';
 import type {
   BookDetails,
   EditionCover,
@@ -118,6 +124,13 @@ export interface BookLookup {
    */
   coverByIsbn(isbn: string | null): Promise<string | null>;
   /**
+   * The large image of a cover (2026-12-30), by its id or the book's ISBN, for the 3D book. Null
+   * when there is none; throws as `cover` when it couldn't be downloaded.
+   */
+  largeCover(
+    cover: { coverId: number } | { isbn: string },
+  ): Promise<string | null>;
+  /**
    * Every cover across the book's editions, for its locked cards: the same search the details
    * make, then the work's editions by its work id. Without a work, the title search's covers.
    * Throws when unreachable.
@@ -163,7 +176,7 @@ export type FoundDetails = Omit<BookDetails, 'fetchedAt'> & {
 
 const TIMEOUT_MS = 10_000;
 let coverRetryWaits: readonly number[] = COVER_RETRY_WAITS_MS;
-/** A medium cover is about 10 to 30 KB; anything far bigger isn't one. */
+/** A medium cover is about 10 to 30 KB, a large one 30 to 150; anything far bigger isn't one. */
 const MAX_COVER_BYTES = 300_000;
 /** Open Library serves some covers from the Internet Archive, which runs it, after a redirect. */
 const COVER_HOST =
@@ -630,6 +643,23 @@ export const openLibrary: BookLookup = {
 
   coverByIsbn: fetchCoverByIsbn,
 
+  async largeCover(cover) {
+    const url = openLibraryLargeCoverUrl(cover);
+    if (!url) return null;
+    if ('isbn' in cover && isbnCoversPaused())
+      throw new LookupError(
+        'busy',
+        "Open Library's limit for covers by ISBN was reached",
+        'isbnLimit',
+      );
+    return imageOrNull(
+      await fetchCoverAt(url, status => {
+        if ('isbn' in cover && isIsbnCoverLimit(status))
+          isbnCoversPausedUntil = Date.now() + ISBN_COVERS_PAUSE_MS;
+      }),
+    );
+  },
+
   async editions(book) {
     // Its own ID names the work: no search (2026-12-16).
     const own = book.olWork ? parseOlWork(book.olWork) : null;
@@ -654,11 +684,13 @@ export const openLibrary: BookLookup = {
         description = null;
       }
     }
+    const own = await ownEdition(book, hit);
     return {
       publisher: hit.publisher,
       published: hit.published,
       subjects: hit.subjects,
       description,
+      ...own,
       coverId: hit.coverId,
       workId: hit.workKey ? parseOlWork(hit.workKey) : null,
     };
@@ -765,6 +797,40 @@ async function editionBy(
     background,
   );
   return book && (await inTheirScript({ [isbn]: book }, background))[isbn]!;
+}
+
+/**
+ * The reader's own edition, by its ISBN (2026-12-30), and the series: the search's own, else the
+ * edition's. A translation's original title is the work's, when the edition doesn't say. An answer
+ * that can't be had leaves `edition` out, so it is asked for again another time.
+ */
+async function ownEdition(
+  book: BookQuery,
+  hit: WorkHit,
+): Promise<Pick<BookDetails, 'series' | 'edition'>> {
+  const url = openLibraryEditionUrl(book.isbn);
+  if (!url) return { series: hit.series };
+  try {
+    const said = await get(url, 'application/json', async response => {
+      if (response.status === 404) return null;
+      if (!response.ok)
+        throw new Error(`Open Library answered ${response.status}`);
+      return parseEdition(await response.json());
+    });
+    const facts = said?.facts ?? NO_FACTS;
+    const first =
+      said?.translated &&
+      hit.title &&
+      !matchesBook({ title: hit.title, author: '' }, book.title, '')
+        ? hit.title
+        : null;
+    return {
+      series: hit.series ?? said?.series ?? null,
+      edition: { ...facts, originalTitle: facts.originalTitle ?? first },
+    };
+  } catch {
+    return { series: hit.series };
+  }
 }
 
 /** One search, as Open Library answers it. */

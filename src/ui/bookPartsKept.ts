@@ -21,6 +21,9 @@ export interface BookLook {
   back: string | null;
   /** The book's page count, for how thick it is. */
   pages: number;
+  /** Its printed shape (`BookShape`), 0 where it isn't known. */
+  wide: number;
+  thick: number;
   condition: CopyCondition | null;
   /** The book's own, so its wear is always the same: its id. */
   seed: string;
@@ -46,6 +49,7 @@ export function partsFor(look: BookLook): BookParts {
   const model = bookModel({
     pages: look.pages,
     spine: sizeOf(look.spine),
+    shape: { wide: look.wide, thick: look.thick },
     condition: look.condition,
     seed: look.seed,
   });

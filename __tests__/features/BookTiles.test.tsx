@@ -166,3 +166,41 @@ test('open, the arrow that was tapped stays and closes it, and so does one at th
     expect(arrow().props.accessibilityLabel).toBe('Show more');
   }
 });
+
+const known = {
+  publisher: 'Chilton',
+  published: '1976',
+  subjects: [],
+  description: null,
+  fetchedAt: 1,
+};
+const facts = {
+  publisher: 'Ace',
+  year: '1987',
+  language: 'eng',
+  format: 'Paperback',
+  size: { height: 17.5, width: 10.6, thickness: 2.9 },
+  translator: null,
+  originalTitle: null,
+};
+
+test('your edition, its format and the series show once they are known', async () => {
+  await tiles({
+    always: true,
+    details: { ...known, series: { name: 'Dune', number: '3' }, edition: facts },
+  });
+  expect(screen.getByText('Dune\nBook 3')).toBeTruthy();
+  expect(screen.getByText('Ace, 1987\nEnglish')).toBeTruthy();
+  expect(screen.getByText('Paperback\n17.5 × 10.6 cm')).toBeTruthy();
+  expect(screen.getByText('First published')).toBeTruthy();
+  expect(screen.getByText('1976')).toBeTruthy();
+  expect(screen.queryByText('Original title')).toBeNull();
+});
+
+test('an edition nothing is known about leaves the work’s publisher, and no blank tiles', async () => {
+  await tiles({ always: true, details: { ...known, series: null } });
+  expect(screen.getByText('Published')).toBeTruthy();
+  expect(screen.getByText('Chilton, 1976')).toBeTruthy();
+  for (const label of ['Series', 'Format', 'Original title', 'First published'])
+    expect(screen.queryByText(label)).toBeNull();
+});

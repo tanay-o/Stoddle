@@ -8,6 +8,8 @@
  * toward the reader. Points are flat lists (x, y, z, x, …), column by column, to be quick to make.
  * What runs for every frame is a worklet; `bookModel` runs once and works out every bend first.
  */
+import { NO_SHAPE } from './editionFacts';
+import type { BookShape } from './editionFacts';
 import type { CopyCondition } from './bookCopy';
 
 export const BOOK = {
@@ -47,12 +49,20 @@ export interface BookPose {
   /** Where its middle is on the canvas. */
   x: number;
   y: number;
+  /** How wide it is drawn for the usual shape (2026-12-30): `BookModel.wide` closed, 1 left out or open. */
+  wide?: number;
 }
 
 export interface BookModel {
   /** How thick it is, and how worn: 0 to 1. */
   depth: number;
   wear: number;
+  /**
+   * How wide the printed book is next to the usual shape, 1 when its size isn't known (2026-12-30).
+   * Its points keep the usual width and are narrowed as they are drawn (`BookPose.wide`), so what
+   * is on its pages stays true: they open at the usual width.
+   */
+  wide: number;
   cover: Grid;
   /** The cover's columns between which the spine is. */
   spineFrom: number;
@@ -180,12 +190,15 @@ function between(values: number[], v: number): number {
 export function bookModel({
   pages,
   spine = null,
+  shape = NO_SHAPE,
   condition,
   seed,
 }: {
   pages: number;
   /** The size of the spine's photo, which says how thick the book really is. */
   spine?: { width: number; height: number } | null;
+  /** The printed size, for its width, and its thickness while no spine is photographed. */
+  shape?: BookShape;
   condition: CopyCondition | null;
   /** The book's own: two books bend differently, one always the same. */
   seed: string;
@@ -193,7 +206,8 @@ export function bookModel({
   const { width, height } = BOOK;
   const depth = spine
     ? spineThickness(spine.width, spine.height, pages)
-    : bookThickness(pages);
+    : spineThickness(shape.thick, 1, pages);
+  const wide = shape.wide > 0 ? (shape.wide * height) / width : 1;
   const wear = wearOf(condition);
   const random = seeded(seed);
   const cover = { cols: 30, rows: 10 };
@@ -249,6 +263,7 @@ export function bookModel({
   return {
     depth,
     wear,
+    wide,
     cover,
     spineFrom,
     spineTo,
@@ -527,10 +542,12 @@ export function project(points: number[], pose: BookPose): number[] {
   const sa = Math.sin(pose.turn * RAD);
   const ct = Math.cos(pose.tilt * RAD);
   const st = Math.sin(pose.tilt * RAD);
+  const wide = pose.wide ?? 1;
   const flat: number[] = [];
   for (let k = 0; k < points.length; k += 3) {
-    const x = points[k] * ca + points[k + 2] * sa;
-    const back = points[k + 2] * ca - points[k] * sa;
+    const across = points[k] * wide;
+    const x = across * ca + points[k + 2] * sa;
+    const back = points[k + 2] * ca - across * sa;
     const y = points[k + 1] * ct + back * st;
     const z = back * ct - points[k + 1] * st;
     const near = (pose.scale * BOOK.eye) / (BOOK.eye - z * pose.scale);

@@ -42,3 +42,4 @@ One file per schema version: `NNN_name.ts` exports `migrationNNN: string[]`, run
 | 042 | `books.joined`: the ISBN, page count and date of each copy joined into a book (1.2) |
 | 043 | `books.stoddle`: came as a Stoddle pick, on the picks' own shelf (`shelf`) or across the shelves (`spread`), and stays one (1.2) |
 | 044 | `loan_files.size`: a file's bytes, kept once it has arrived; `loans.coming`: what the other phone said it is sending (1.2) |
+| 045 | `book_details.series`, `.edition`: the series and the reader's own edition, as JSON; `sharp_fronts`: the large picture of the cover a 3D book wears (2026-12-30) |

@@ -32,6 +32,10 @@ Not in the v1 spec. Do not build these without asking.
   - Quota belongs to the key (reported as 1,000 a day per project by default, not confirmed), so naming the app in the User-Agent doesn't raise it.
 - **Stationery that moves a little by itself** (user, 2026-12-25, for later): the notes, tabs and strips over an open package stay in place but sway slightly. Today nothing is drawn while nothing moves, so it needs a look at battery use, and Reduce Motion must stop it.
 
+## For the 1.3 plan
+
+- **The whole app follows each book's size** (user, 2026-12-30): when a book's format and size are known, its cover takes that shape everywhere, and the screens round it adapt: Shelf, the book view, Log reading, circles, lists and the flights between them. It takes in "Books at their real size on Shelf" (`docs/PLAN-1.2.md`, Inbox). Since 2026-12-30 only the 3D book has its real shape. To settle: what a book of unknown size looks like, and how far very small and very large books may differ.
+
 ## Sync and permissions (noted 2026-12-03, not built)
 
 - Android 11 and older need the phone's Location switch on for Bluetooth scanning, besides the permission. The app can't read that switch without native code; a Permissions & Sync row for it would need a small module.

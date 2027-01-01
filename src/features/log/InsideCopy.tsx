@@ -251,8 +251,10 @@ export function InsideCopy({
       scale: go(1, small),
       x: go(from.x, width / 2 + (openBook.x * width) / 360),
       y: go(from.y, height / 2 + openBook.y),
+      // Its pages are drawn at the usual width.
+      wide: go(model.wide, 1),
     };
-  }, [from, small, width, height]);
+  }, [from, small, width, height, model]);
   const size = { width, height };
 
   // Worked out once for both pictures it is in.

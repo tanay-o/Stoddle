@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Two copies of a book made one, in the real database (1.1). */
+import { putSharpFront } from '../../src/data/sharpFronts';
 import {
   insertBook,
   insertRead,
@@ -93,6 +94,7 @@ async function fill(db: Db, id: string, n: number): Promise<void> {
   await putLink(db, { bookId: id, circleId: `c-${id}`, circleBookId: 'main' });
   await insertRead(db, id, { ...read, finishedAt: n });
   await putCover(db, id, `data:worn-${id}`);
+  await putSharpFront(db, id, { worn: 'w', image: `large-${id}` });
   await putDetails(db, id, {
     publisher: id,
     published: null,
@@ -218,6 +220,7 @@ test('every table that points at a book moves to the copy that stays', async () 
     // One each, the staying copy's.
     book_covers: 1,
     book_details: 1,
+    sharp_fronts: 1,
     book_editions: 1,
     unlock_tokens: 1,
     list_books: 1,

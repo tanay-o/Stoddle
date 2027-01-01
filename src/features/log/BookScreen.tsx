@@ -145,7 +145,8 @@ import { BookStoryCard } from './BookStory';
 import { BookStatsGrid } from './StatGrids';
 import { nested } from '../navigationRef';
 import type { LogParams } from './LogNavigator';
-import { lookOf } from './preparedBook';
+import { lookOf, useBookShape } from './preparedBook';
+import { useSharpFront } from './useSharpFront';
 import { measureShelfSlot } from './shelfSlots';
 import { TiltCover } from './TiltCover';
 import { ShareWithCircleSheet } from './ShareWithCircleSheet';
@@ -253,10 +254,12 @@ export function BookScreen({ route, navigation }: Props) {
     () => (pick && cover ? lendersCopy(id, cover, null) : null),
     [pick, cover, id],
   );
+  const shape = useBookShape(id);
   const pickName = useProfiles(state => state.active()?.name ?? '');
   const copy = theirs?.copy ?? (book?.stoddle ? pickCopy : ownCopy);
   const inHand = book?.owned || theirs !== null || pick !== null;
   const copyFront = copy?.front ?? null;
+  const sharpFront = useSharpFront(id, copy, landed) ?? undefined;
   /** Every cover the book has, the one it wears last. */
   const items = useMemo(
     () => carouselItems(cover ?? null, covers, inHand ? copyFront : null),
@@ -410,7 +413,12 @@ export function BookScreen({ route, navigation }: Props) {
   // A book from before its lookup fetched them gets its details and editions once, when it first
   // opens this launch, as the Internet setting allows. The details gem shows how it goes.
   useEffect(() => {
-    if (!book || (details && hasEditions) || triedLookup.has(id)) return;
+    if (!book || triedLookup.has(id)) return;
+    // One looked up before its own edition was asked for (2026-12-30) is asked once more, but only
+    // where that needs no question.
+    const noEdition =
+      consent.choice === 'always' && !!book.isbn && !details?.edition;
+    if (details && hasEditions && !noEdition) return;
     if (consent.choice === 'never') return;
     triedLookup.add(id);
     lookUp().catch(error => console.warn('[lookup]', error));
@@ -886,7 +894,7 @@ export function BookScreen({ route, navigation }: Props) {
     else openDisplay(image).catch(() => {});
   }
   flies3D.current = () => {
-    const look = copyShown ? lookOf(book, copy, pickName) : null;
+    const look = copyShown ? lookOf(book, copy, pickName, shape, sharpFront) : null;
     return look ? keptParts(look) : null;
   };
   const openHint = !copyShown
@@ -902,10 +910,11 @@ export function BookScreen({ route, navigation }: Props) {
           <Book3D
             title={book.title}
             author={book.author}
-            front={copyFront}
+            front={sharpFront ?? copyFront}
             spine={copy?.spine ?? null}
             back={copy?.back ?? null}
             pages={book.totalPages}
+            shape={shape}
             condition={copy?.condition ?? null}
             seed={book.id}
             pickFor={book.stoddle ? pickName : null}
@@ -1029,6 +1038,11 @@ export function BookScreen({ route, navigation }: Props) {
               <Text style={styles.author} numberOfLines={1}>
                 {book.author}
               </Text>
+              {details?.edition?.translator ? (
+                <Text style={styles.author} numberOfLines={1}>
+                  Translated by {details.edition.translator}
+                </Text>
+              ) : null}
               {theirs ? (
                 <OwnedBadge label={theirs.label} />
               ) : book.stoddle ? (

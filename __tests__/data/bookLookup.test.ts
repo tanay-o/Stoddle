@@ -14,6 +14,7 @@ import {
   openLibraryFindUrl,
   openLibrarySearchUrl,
 } from '../../src/domain/bookLookup';
+import { NO_FACTS } from '../../src/domain/editionFacts';
 
 const fetchState = NetInfo.fetch as jest.Mock;
 const configure = NetInfo.configure as jest.Mock;
@@ -143,7 +144,10 @@ describe('find', () => {
           ],
         }),
       )
-      .mockResolvedValueOnce(reply({ description: 'Desert planet.' }));
+      .mockResolvedValueOnce(reply({ description: 'Desert planet.' }))
+      .mockResolvedValueOnce(
+        reply({ publishers: ['Ace'], publish_date: '1990', series: ['Dune (1)'] }),
+      );
     await expect(
       openLibrary.details({
         isbn: ISBN,
@@ -155,12 +159,15 @@ describe('find', () => {
       published: '1965',
       subjects: ['Science fiction'],
       description: 'Desert planet.',
+      series: { name: 'Dune', number: '1' },
+      edition: { ...NO_FACTS, publisher: 'Ace', year: '1990' },
       coverId: null,
       workId: 'OL893415W',
     });
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
-      `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,first_publish_year,publisher,subject,cover_i&limit=1`,
+      `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,title,first_publish_year,publisher,subject,cover_i,series_name,series_position&limit=1`,
       'https://openlibrary.org/works/OL893415W.json',
+      `https://openlibrary.org/isbn/${ISBN}.json`,
     ]);
     for (const [, init] of fetchMock.mock.calls) {
       expect(init.credentials).toBe('omit');
@@ -170,6 +177,38 @@ describe('find', () => {
         /^Stoddle\/\d+\.\d+\.\d+ \(https:\/\/github\.com\/tanay-o\/Stoddle; report@getdankat\.com\)$/,
       );
     }
+  });
+
+  test('details: a translation’s original title is the work’s, when its edition doesn’t say (2026-12-30)', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        reply({ docs: [{ title: 'Livro do Desassossego' }] }),
+      )
+      .mockResolvedValueOnce(
+        reply({ contributions: ['Richard Zenith (Translator)'] }),
+      );
+    const found = await openLibrary.details({
+      isbn: ISBN,
+      title: 'The Book of Disquiet',
+      author: 'Fernando Pessoa',
+    });
+    expect(found?.edition).toMatchObject({
+      translator: 'Richard Zenith',
+      originalTitle: 'Livro do Desassossego',
+    });
+  });
+
+  test('details: an edition that can’t be had is left to ask again; one not known is not (2026-12-30)', async () => {
+    const ask = () =>
+      openLibrary.details({ isbn: ISBN, title: 'Dune', author: '' });
+    fetchMock
+      .mockResolvedValueOnce(reply({ docs: [{ title: 'Dune' }] }))
+      .mockRejectedValueOnce(new Error('slow'));
+    expect((await ask())?.edition).toBeUndefined();
+    fetchMock
+      .mockResolvedValueOnce(reply({ docs: [{ title: 'Dune' }] }))
+      .mockResolvedValueOnce({ ...reply({}, { ok: false }), status: 404 });
+    expect((await ask())?.edition).toEqual(NO_FACTS);
   });
 
   test('search: when nothing matches title and author, it searches the title alone and says so', async () => {
@@ -608,6 +647,7 @@ describe('find', () => {
       published: '2001',
       subjects: [],
       description: null,
+      series: null,
       coverId: null,
       workId: 'OL1W',
     });
@@ -618,7 +658,8 @@ describe('find', () => {
       .mockResolvedValueOnce(
         reply({ docs: [{ key: '/works/OL45804W', first_publish_year: 1937 }] }),
       )
-      .mockResolvedValueOnce(reply({ description: 'There and back.' }));
+      .mockResolvedValueOnce(reply({ description: 'There and back.' }))
+      .mockResolvedValueOnce(reply({}));
     const book = { isbn: ISBN, title: 'Wrong', author: '', olWork: 'OL45804W' };
     await expect(openLibrary.details(book)).resolves.toMatchObject({
       published: '1937',
@@ -629,8 +670,9 @@ describe('find', () => {
     );
     await openLibrary.editions(book);
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
-      'https://openlibrary.org/search.json?q=key%3A%2Fworks%2FOL45804W&fields=key,first_publish_year,publisher,subject,cover_i&limit=1',
+      'https://openlibrary.org/search.json?q=key%3A%2Fworks%2FOL45804W&fields=key,title,first_publish_year,publisher,subject,cover_i,series_name,series_position&limit=1',
       'https://openlibrary.org/works/OL45804W.json',
+      `https://openlibrary.org/isbn/${ISBN}.json`,
       'https://openlibrary.org/works/OL45804W/editions.json?limit=1000',
     ]);
   });
@@ -735,7 +777,7 @@ describe('find', () => {
     ).resolves.toBe('data:image/jpeg;base64,/9j/WORK');
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
       `https://covers.openlibrary.org/b/isbn/${ISBN}-M.jpg?default=false`,
-      `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,first_publish_year,publisher,subject,cover_i&limit=1`,
+      `https://openlibrary.org/search.json?isbn=${ISBN}&fields=key,title,first_publish_year,publisher,subject,cover_i,series_name,series_position&limit=1`,
       'https://covers.openlibrary.org/b/id/777-M.jpg',
     ]);
   });

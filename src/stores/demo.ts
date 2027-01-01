@@ -36,6 +36,7 @@ import {
   listBooks,
   listSessions,
   putCover,
+  putDetails,
   putSession,
   updateBook,
 } from '../data/library';
@@ -51,6 +52,7 @@ import type { OwnPage } from '../domain/bookPages';
 import {
   DEMO_BORROWED,
   DEMO_COPY,
+  DEMO_DETAILS,
   DEMO_DOUBLE_PAGES,
   DEMO_JOINED,
   DEMO_DRAFT,
@@ -547,6 +549,7 @@ async function makeBooks(
       });
     }
     if (art) await putCover(db, showcase, art.front);
+    await putDetails(db, showcase, { ...DEMO_DETAILS, fetchedAt: now });
     await putCopy(db, {
       bookId: showcase,
       front: art?.front ?? null,

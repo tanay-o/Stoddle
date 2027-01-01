@@ -40,6 +40,8 @@ import type { LogParams } from './LogNavigator';
 import { MissingPhotos } from './MissingPhotos';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
+import { useBookShape } from './preparedBook';
+import { useSharpFront } from './useSharpFront';
 import { useBookMenu } from '../../stores/bookMenu';
 import { HeldCover } from '../HeldCover';
 
@@ -53,6 +55,8 @@ export function CopyScreen({ navigation, route }: Props) {
   const book = useLibrary(state => state.books.find(b => b.id === id));
   const copy = useBookCopy(id);
   const tabs = useBookTabs(id);
+  const shape = useBookShape(id);
+  const front = useSharpFront(id, copy);
   const rootRef = useRef<React.ComponentRef<typeof View>>(null);
   const bookRef = useRef<React.ComponentRef<typeof View>>(null);
   const { copyOpen, onPages, inside } = useInsideCopy(
@@ -135,10 +139,11 @@ export function CopyScreen({ navigation, route }: Props) {
               <Book3D
                 title={book.title}
                 author={book.author}
-                front={copy.front}
+                front={front ?? copy.front}
                 spine={copy.spine}
                 back={copy.back}
                 pages={book.totalPages}
+                shape={shape}
                 condition={copy.condition}
                 seed={book.id}
                 away={copyOpen}
