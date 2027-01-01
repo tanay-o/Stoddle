@@ -94,14 +94,18 @@ export const usePastedList = create<PastedListState>()((set, get) => {
 
   /** Shows a book's cover once it has come; without one, the cover run looks again later. */
   function getCover(key: number, mine: number): void {
-    const coverId = get().books.find(b => b.key === key)?.match?.coverId;
-    if (!coverId) return;
-    bookLookup()
-      .cover(coverId)
+    const match = get().books.find(b => b.key === key)?.match;
+    const coverId = match?.coverId;
+    const coverHash = match?.coverHash;
+    if (!coverId && !coverHash) return;
+    const coming = coverId
+      ? bookLookup().cover(coverId)
+      : bookLookup().elsewhereCover(coverHash!);
+    coming
       .then(image => {
         const book = get().books.find(b => b.key === key);
         // Not if another match was chosen meanwhile.
-        if (image && run === mine && book?.match?.coverId === coverId)
+        if (image && run === mine && book?.match === match)
           set(state => ({ covers: { ...state.covers, [key]: image } }));
       })
       .catch(error => console.warn('[paste]', error));

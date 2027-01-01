@@ -5,6 +5,7 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **More libraries to ask** (user's request): when Open Library doesn't know a book, Stoddle asks Inventaire and the national libraries of Germany and France, as your Internet setting allows. Covers can come from Inventaire. Search has Look in other libraries.
 - **More about your books** (user's request): the series and its number, your own edition with its publisher, year and language, the format and size, and for a translation who translated it and its original title. Only what is known shows.
 - **The 3D book has its real shape** (user's request) when its printed size is known, and a sharper front.
 - **Scan the front cover when a barcode isn't known** (user's request): Stoddle reads the title and author from it on your phone, you check them, and the photo becomes the book's cover. It works offline. Or type the book in, as before.

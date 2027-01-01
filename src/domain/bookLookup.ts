@@ -14,6 +14,8 @@ export interface FoundBook {
   totalPages: number | null;
   /** Open Library's id for the cover image, or null when it has none. */
   coverId: number | null;
+  /** The cover at Inventaire, by its name there, when the book came from it (2026-12-30). */
+  coverHash?: string;
   /** Who published it, as Open Library lists them: how a book with no author is known. */
   publishers?: string[];
   /** The language's code at Open Library, like `hin`, when it was asked for and is known. */

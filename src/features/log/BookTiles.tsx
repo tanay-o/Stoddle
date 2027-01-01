@@ -26,6 +26,7 @@ import { languageName, readableSubjects } from '../../domain/bookLookup';
 import { hasFacts, sizeLine } from '../../domain/editionFacts';
 import { isbnOfImport } from '../../domain/importCsv';
 import type { LastRead } from '../../domain/lastRead';
+import { sourceLine } from '../../domain/otherLibraries';
 import type { LibraryBook } from '../../domain/library';
 import { localDate } from '../../domain/week';
 import { CircleBadges } from '../../ui/CircleBadges';
@@ -298,6 +299,14 @@ export function BookTiles({
               <Labels words={subjects} />
             </Tile>
           )}
+          {edition?.source ? (
+            <Text style={styles.source}>
+              {sourceLine(
+                edition.source,
+                localDate(details!.fetchedAt, timeZone),
+              )}
+            </Text>
+          ) : null}
           {details?.description ? (
             <Tile wide label="About the book">
               <Text style={styles.body} numberOfLines={allText ? undefined : 3}>
@@ -540,6 +549,11 @@ const useStyles = makeStyles((colors, type) => ({
     backgroundColor: colors.buckramSoft,
   },
   quiet: { ...type.subhead, color: colors.faded },
+  source: {
+    ...type.footnote,
+    color: colors.faded,
+    paddingHorizontal: spacing.xs,
+  },
   body: { ...type.bodySerif, color: colors.ink },
   link: { ...type.subhead, color: colors.buckram },
   more: { alignSelf: 'center' },

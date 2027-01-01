@@ -34,7 +34,7 @@ No account. No server of ours. No ads.
 - **Add a book your way.** Scan its barcode, search for it, or type it in.
 - **Bring your books with you.** From Goodreads, StoryGraph, a spreadsheet, almost any other file, or a pasted list.
 - **Stoddle picks.** A few old classics from the genres you like, each with a line from it inside.
-- **Covers and details** from Open Library, if you allow it. Or photograph your own.
+- **Covers and details** from Open Library, and three more libraries when it doesn't know a book, if you allow it. Or photograph your own.
 
 ### ⏱️ Your reading
 
@@ -127,6 +127,7 @@ Your reading stays on your phone until you share it. This is what can leave, and
 | Where it goes | What goes | When |
 | --- | --- | --- |
 | [Open Library](https://openlibrary.org) | A book's ISBN, or its title and author, the words you search for, and Open Library's own numbers for books and covers | To look up books and covers. Set **Internet lookups** to Never and nothing goes |
+| [Inventaire](https://inventaire.io), the [German National Library](https://www.dnb.de) and the [National Library of France](https://www.bnf.fr) | The book's ISBN, or its title and author, or the words you search for, and Inventaire's own numbers for books and covers | When Open Library doesn't know a book or has no cover, or you tap **Look in other libraries**. Never stops this too |
 | Your browser | A word you're looking up | When you tap **Search the web** |
 | Your mail app | Feedback, a report about someone, or a crash report, as a draft you can read first | When you send it |
 

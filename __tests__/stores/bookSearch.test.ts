@@ -3,7 +3,9 @@ import { LookupError, setBookLookup } from '../../src/data/bookLookup';
 import type { BookLookup } from '../../src/data/bookLookup';
 import type { SearchHit } from '../../src/domain/bookLookup';
 import { useAppearance } from '../../src/stores/appearance';
-import { useBookSearch } from '../../src/stores/bookSearch';
+import { hitKey } from '../../src/domain/bookSearch';
+import { findHit, useBookSearch } from '../../src/stores/bookSearch';
+import { useOtherLibraries } from '../../src/stores/otherLibraries';
 
 const now = () => useBookSearch.getState();
 const hit = (n: number, over: Partial<SearchHit> = {}): SearchHit => ({
@@ -240,4 +242,72 @@ test('leaving forgets everything', async () => {
   now().leave();
   await settle();
   expect(now()).toMatchObject({ asked: null, hits: [], covers: {}, about: {} });
+});
+
+describe('the other libraries (2026-12-30)', () => {
+  const other = (n: number, over = {}) => ({
+    ...hit(n, { workId: null, coverId: null }),
+    source: 'dnb',
+    facts: {},
+    ...over,
+  });
+  let searchElsewhere: jest.Mock;
+  let elsewhereCover: jest.Mock;
+  beforeEach(() => {
+    searchElsewhere = jest.fn(async () => [
+      other(1),
+      other(90, { coverHash: 'abc' }),
+    ]);
+    elsewhereCover = jest.fn(async () => 'data:abc');
+    setBookLookup({
+      searchPage,
+      cover,
+      searchElsewhere,
+      elsewhereCover,
+    } as unknown as BookLookup);
+    useOtherLibraries.setState({ told: true });
+  });
+  afterEach(() => useOtherLibraries.setState({ told: null }));
+
+  test('they are asked by themselves only when Open Library found nothing', async () => {
+    await now().search('dune');
+    expect(searchElsewhere).not.toHaveBeenCalled();
+    searchPage.mockResolvedValue({ hits: [], total: 0 });
+    await now().search('grimms');
+    await settle();
+    expect(searchElsewhere).toHaveBeenCalledWith('grimms');
+    expect(now()).toMatchObject({ asking: 'done' });
+    expect(now().others).toHaveLength(2);
+    expect(now().covers[hitKey(now().others[1]!)]).toBe('data:abc');
+  });
+
+  test('a tap asks them once, and leaves out what is listed already', async () => {
+    searchPage.mockResolvedValue({
+      hits: [hit(1, { workId: null })],
+      total: 1,
+    });
+    await now().search('book');
+    await now().lookElsewhere();
+    await now().lookElsewhere();
+    expect(searchElsewhere).toHaveBeenCalledTimes(1);
+    expect(now().others.map(one => one.title)).toEqual(['Book 90']);
+    expect(findHit(now(), hitKey(now().others[0]!))).toBe(now().others[0]);
+  });
+
+  test('not before the reader was told of them', async () => {
+    useOtherLibraries.setState({ told: false });
+    searchPage.mockResolvedValue({ hits: [], total: 0 });
+    await now().search('grimms');
+    expect(searchElsewhere).not.toHaveBeenCalled();
+    expect(now().asking).toBe('no');
+  });
+
+  test('when none of them answers it says so, and can be tried again', async () => {
+    searchElsewhere.mockRejectedValueOnce(new Error('down'));
+    await now().search('dune');
+    await now().lookElsewhere();
+    expect(now().asking).toBe('failed');
+    await now().lookElsewhere();
+    expect(now().asking).toBe('done');
+  });
 });

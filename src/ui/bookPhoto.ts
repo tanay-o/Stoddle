@@ -100,6 +100,19 @@ export function straighten(
   return `data:image/jpeg;base64,${jpeg}`;
 }
 
+/** A picture of another kind, such as WebP, as a JPEG; null when it can't be read. */
+export function asJpeg(uri: string): string | null {
+  try {
+    const image = decoded(uri);
+    if (!image) return null;
+    const jpeg = image.encodeToBase64(ImageFormat.JPEG, QUALITY);
+    image.dispose();
+    return jpeg ? `data:image/jpeg;base64,${jpeg}` : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether two kept pictures show the same cover, by a small copy of each. */
 export function samePicture(a: string, b: string): boolean {
   const small = (uri: string) => {

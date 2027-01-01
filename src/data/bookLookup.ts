@@ -13,8 +13,6 @@
  */
 import NetInfo from '@react-native-community/netinfo';
 
-import { version as APP_VERSION } from '../../package.json';
-import { REPORT_EMAIL, SOURCE_URL } from '../config';
 import {
   BUSY_RETRIES,
   COVER_RETRY_WAITS_MS,
@@ -31,7 +29,6 @@ import {
   openLibraryCoverUrl,
   openLibraryIsbnCoverUrl,
   openLibraryLargeCoverUrl,
-  openLibraryUserAgent,
   openLibraryDetailsUrl,
   parseOlWork,
   openLibraryEditionsUrl,
@@ -65,6 +62,7 @@ import {
   openLibraryEditionUrl,
   parseEdition,
 } from '../domain/editionFacts';
+import type { LibraryHit } from '../domain/otherLibraries';
 import type {
   BookDetails,
   EditionCover,
@@ -74,6 +72,17 @@ import type {
   SearchTry,
   WorkHit,
 } from '../domain/bookLookup';
+
+import { USER_AGENT, dataUri } from './lookupHttp';
+import {
+  libraryBookByIsbn,
+  libraryBooksByIsbn,
+  libraryBooksByTitle,
+  libraryCover,
+  libraryCoverFor,
+  mayAskOthers,
+  searchLibraries,
+} from './otherLibraries';
 
 /** A found book, with its cover as a `data:` URI when Open Library has one. */
 export type FoundBookWithCover = FoundBook & { cover: string | null };
@@ -110,6 +119,13 @@ export interface BookLookup {
    * An ISBN gives that edition's title, page count and cover. Throws when unreachable.
    */
   searchPage(query: string, page: number): Promise<SearchPage>;
+  /**
+   * Search in the other libraries (2026-12-30): when Open Library found nothing, or the reader taps
+   * Look in other libraries. Throws when none of them answered.
+   */
+  searchElsewhere(query: string): Promise<LibraryHit[]>;
+  /** A cover from Inventaire, by its name there; null when it has none. */
+  elsewhereCover(hash: string): Promise<string | null>;
   /** A work's description by its Open Library ID, or null if it has none. Throws when unreachable. */
   description(workId: string): Promise<string | null>;
   /**
@@ -211,8 +227,6 @@ export function toLookupError(error: unknown): LookupError {
     return new LookupError('network', text);
   return new LookupError('server', text);
 }
-
-const USER_AGENT = openLibraryUserAgent(APP_VERSION, SOURCE_URL, REPORT_EMAIL);
 
 let paceMs = OPEN_LIBRARY_PACE_MS;
 let sweepPaceMs = OPEN_LIBRARY_SWEEP_PACE_MS;
@@ -351,18 +365,6 @@ async function get<T>(
       clearTimeout(timer);
     }
   }
-}
-
-function dataUri(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      typeof reader.result === 'string'
-        ? resolve(reader.result)
-        : reject(new Error('Unreadable cover'));
-    reader.onerror = () => reject(new Error('Unreadable cover'));
-    reader.readAsDataURL(blob);
-  });
 }
 
 /**
@@ -552,14 +554,34 @@ export const openLibrary: BookLookup = {
 
   async find(isbn, options) {
     const found = await editionBy(isbn, options?.background);
-    if (!found) return null;
+    if (!found) {
+      const other = await libraryBookByIsbn(isbn);
+      if (!other) return null;
+      const cover = other.coverHash
+        ? await libraryCover(other.coverHash).catch(() => null)
+        : null;
+      return { ...other, cover };
+    }
     const got = found.coverId ? await fetchCover(found.coverId) : null;
-    return { ...found, cover: got && 'image' in got ? got.image : null };
+    if (got && 'image' in got) return { ...found, cover: got.image };
+    // A cover that failed to download is Open Library's to give later.
+    const none = !got || 'missing' in got;
+    return {
+      ...found,
+      cover: none ? await libraryCoverFor({ ...found, isbn }) : null,
+    };
   },
 
   async search(title, author) {
     const found = await searchBooks(title, author);
-    return found.map(book => inOwnScript(book, { title, author }));
+    // None of them is the book: another library may have it.
+    const others = found.some(book => matchesBook(book, title, ''))
+      ? []
+      : await libraryBooksByTitle(title, author);
+    return [
+      ...others,
+      ...found.map(book => inOwnScript(book, { title, author })),
+    ];
   },
 
   async searchPage(query, page) {
@@ -603,6 +625,9 @@ export const openLibrary: BookLookup = {
     return { hits: [book], total: 1 };
   },
 
+  searchElsewhere: searchLibraries,
+  elsewhereCover: libraryCover,
+
   async description(workId) {
     const url = openLibraryWorkUrl(`/works/${workId}`);
     if (!url) return null;
@@ -634,7 +659,13 @@ export const openLibrary: BookLookup = {
         ),
       );
     }
-    return inTheirScript(found, true);
+    const missing = mayAskOthers()
+      ? isbns.filter(isbn => !found[isbn])
+      : [];
+    return {
+      ...(await inTheirScript(found, true)),
+      ...(await libraryBooksByIsbn(missing)),
+    };
   },
 
   async cover(coverId) {
@@ -672,7 +703,25 @@ export const openLibrary: BookLookup = {
 
   async details(book) {
     const hit = await workHit(book);
-    if (!hit) return null;
+    if (!hit) {
+      const other =
+        (book.isbn ? await libraryBookByIsbn(book.isbn) : null) ??
+        (isPlaceholderTitle(book.title.trim())
+          ? undefined
+          : (await libraryBooksByTitle(book.title, book.author))[0]);
+      return other
+        ? {
+            publisher: other.facts.publisher,
+            published: other.year,
+            subjects: [],
+            description: null,
+            series: null,
+            edition: other.facts,
+            coverId: null,
+            workId: null,
+          }
+        : null;
+    }
     const workUrl = hit.workKey ? openLibraryWorkUrl(hit.workKey) : null;
     let description: string | null = null;
     if (workUrl) {
@@ -735,6 +784,12 @@ export const openLibrary: BookLookup = {
       if (enoughFailed()) break;
       const cover = await byId(edition.coverId);
       if (cover) return cover;
+    }
+    // Then this very book at Inventaire (user's decision 2026-12-30), once Open Library has answered
+    // that it has no picture: never because it was slow or busy.
+    if (failures.length === 0 && !limited) {
+      const other = await libraryCoverFor(book, background);
+      if (other) return other;
     }
     // Last, any book of this title, even by another author: a binding is the last option, and a
     // wrong book's cover is a risk the reader takes (user's decision 2026-12-16).

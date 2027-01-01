@@ -40,9 +40,11 @@ import { toIsbn13 } from '../../domain/isbn';
 import type { LibraryBook } from '../../domain/library';
 import { lentOut } from '../../domain/loans';
 import { lookupErrorText } from '../../domain/lookupErrorText';
+import { LIBRARY_NAMES } from '../../domain/otherLibraries';
 import { useBookSearch } from '../../stores/bookSearch';
 import { pageOf, useLibrary } from '../../stores/library';
 import { useLoans } from '../../stores/loans';
+import { useOtherLibraries } from '../../stores/otherLibraries';
 import { useSyncHealth } from '../../stores/syncHealth';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
@@ -85,7 +87,15 @@ type Item =
       last: boolean;
     }
   | { kind: 'all'; key: string }
-  | { kind: 'hit'; key: string; hit: SearchHit; first: boolean; last: boolean };
+  | {
+      kind: 'hit';
+      key: string;
+      hit: SearchHit;
+      /** The library it came from, when that isn't Open Library. */
+      from: string | null;
+      first: boolean;
+      last: boolean;
+    };
 
 /** "1969 · 279 pages": what tells one edition's row from another's. */
 export function hitLine(hit: SearchHit): string {
@@ -113,8 +123,19 @@ export function SearchScreen({ navigation, route }: Props) {
   const loans = useLoans(state => state.loans);
   const isLent = (id: string) =>
     lentOut(loans, books).some(({ book }) => book.id === id);
-  const { asked, hits, covers, loading, error, done, cut, waits } =
-    useBookSearch();
+  const {
+    asked,
+    hits,
+    others,
+    asking: elsewhere,
+    covers,
+    loading,
+    error,
+    done,
+    cut,
+    waits,
+  } = useBookSearch();
+  const told = useOtherLibraries(state => state.told === true);
   const [query, setQuery] = useState(route.params?.query ?? '');
   const [offline, setOffline] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -184,7 +205,8 @@ export function SearchScreen({ navigation, route }: Props) {
     [navigation],
   );
 
-  const nothing = asked !== null && done && hits.length === 0;
+  const none = asked !== null && done && hits.length === 0;
+  const nothing = none && elsewhere !== 'loading' && others.length === 0;
   // Words changed since: say which ones the results are for.
   const resultsFor =
     asked !== null && asked !== query.trim() ? ` for “${asked}”` : '';
@@ -236,8 +258,26 @@ export function SearchScreen({ navigation, route }: Props) {
       kind: 'hit',
       key: `hit:${hitKey(hit)}`,
       hit,
+      from: null,
       first: i === 0,
       last: i === hits.length - 1 && !loading,
+    }),
+  );
+  if (others.length > 0)
+    items.push({
+      kind: 'head',
+      key: 'head:others',
+      text: `From other libraries${resultsFor}`,
+      spaced: mine.length + hits.length > 0,
+    });
+  others.forEach((hit, i) =>
+    items.push({
+      kind: 'hit',
+      key: `other:${hitKey(hit)}`,
+      hit,
+      from: LIBRARY_NAMES[hit.source],
+      first: i === 0,
+      last: i === others.length - 1,
     }),
   );
 
@@ -286,6 +326,7 @@ export function SearchScreen({ navigation, route }: Props) {
             author={item.hit.author}
             line={hitLine(item.hit)}
             mine={copy !== null}
+            from={item.from}
             // Undefined until its cover has come or there is none.
             image={covers[key]}
             first={item.first}
@@ -347,6 +388,53 @@ export function SearchScreen({ navigation, route }: Props) {
                 These are the first {hits.length}. Try a more exact title.
               </Text>
             )}
+            {none && elsewhere === 'loading' && (
+              <>
+                <Say
+                  title="No books found"
+                  text="Stoddle is asking other libraries now."
+                />
+                <LoadingRows first />
+              </>
+            )}
+            {others.some(hit => covers[hitKey(hit)] === null) && (
+              <Text style={styles.quiet}>
+                No cover? Photograph the front, and it becomes the book's cover.
+              </Text>
+            )}
+            {done &&
+              hits.length > 0 &&
+              told &&
+              !never &&
+              elsewhere !== 'done' && (
+                <View style={styles.more}>
+                  <Text style={styles.quiet}>
+                    {elsewhere === 'failed'
+                      ? "The other libraries didn't answer."
+                      : 'Not the one you meant?'}
+                  </Text>
+                  <Button
+                    title={
+                      elsewhere === 'failed'
+                        ? 'Try again'
+                        : 'Look in other libraries'
+                    }
+                    variant="plain"
+                    busy={elsewhere === 'loading'}
+                    onPress={() => {
+                      useBookSearch
+                        .getState()
+                        .lookElsewhere()
+                        .catch(failure => console.warn('[search]', failure));
+                    }}
+                  />
+                </View>
+              )}
+            {elsewhere === 'done' && others.length === 0 && hits.length > 0 && (
+              <Text style={styles.quiet}>
+                The other libraries have nothing more.
+              </Text>
+            )}
             {error && <Failed error={error} kept={hits.length > 0} />}
             {offline && (
               <Say title="You're offline" text={offlineText('later')}>
@@ -380,7 +468,7 @@ export function SearchScreen({ navigation, route }: Props) {
               !offline && (
                 <Say
                   title="Find any book"
-                  text="Type a title, an author or an ISBN. Your shelf shows as you type. Tap Search to ask Open Library."
+                  text="Type a title, an author or an ISBN. Your shelf shows as you type. Tap Search to look online."
                 />
               )
             )}
@@ -445,6 +533,7 @@ const BookRow = memo(function BookRowInner({
   author,
   line,
   mine = false,
+  from = null,
   image,
   binding,
   first,
@@ -458,6 +547,8 @@ const BookRow = memo(function BookRowInner({
   line: string;
   /** A result you have. */
   mine?: boolean;
+  /** The other library it came from. */
+  from?: string | null;
   /** Undefined while it is on its way, null for none. */
   image: string | null | undefined;
   binding?: NonNullable<LibraryBook['binding']>;
@@ -471,7 +562,7 @@ const BookRow = memo(function BookRowInner({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, author, line, have]
+      accessibilityLabel={[title, author, line, from, have]
         .filter(Boolean)
         .join(', ')}
       onPress={() => onOpen(id)}
@@ -498,6 +589,7 @@ const BookRow = memo(function BookRowInner({
           </Text>
         )}
         {line !== '' && <Text style={styles.line}>{line}</Text>}
+        {from && <Text style={styles.have}>{from}</Text>}
         {have && <Text style={styles.have}>{have}</Text>}
       </View>
       <ChevronRightIcon color={colors.faint} size={18} />

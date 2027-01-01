@@ -11,6 +11,7 @@ import {
   explainLookupsOff,
   lookupFailureText,
   offlineText,
+  OTHERS_TOO,
   SEARCH_CONSENT,
 } from '../../src/features/lookupConsent';
 
@@ -85,7 +86,7 @@ test('each prompt names the app and says that nothing else is sent', () => {
     'Allow “Stoddle” to look up 3 books online?',
   );
   expect(detailsConsent(1).message).toBe(
-    'To get its cover and page count, Stoddle sends Open Library its ISBN. Nothing else is sent.',
+    `To get its cover and page count, Stoddle sends Open Library its ISBN. ${OTHERS_TOO} Nothing else is sent.`,
   );
 });
 
