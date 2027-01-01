@@ -98,15 +98,11 @@ export function sureMatch(
   title: string,
   author: string,
 ): FoundBook | null {
-  // `matchesBook` compares Latin letters and digits; a title without any is compared whole.
-  const latin = /[a-z0-9]/i.test(title.normalize('NFD'));
-  return (
-    hits.find(hit =>
-      latin
-        ? matchesBook(hit, title, author)
-        : normalise(hit.title) === normalise(title),
-    ) ?? null
-  );
+  const sure = hits.find(hit => matchesBook(hit, title, author));
+  if (sure || /[a-z0-9]/i.test(title.normalize('NFD'))) return sure ?? null;
+  // Open Library often has the author of such a title in Latin letters: the title alone will do.
+  const wanted = normalise(title);
+  return hits.find(hit => normalise(hit.title) === wanted) ?? null;
 }
 
 const sameNames = (a: FoundBook, b: FoundBook) =>
