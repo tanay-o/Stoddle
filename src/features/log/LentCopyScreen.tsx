@@ -27,7 +27,7 @@ import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
-import { useBookShape } from './preparedBook';
+import { useBackWords, useBookShape } from './preparedBook';
 import { useBookMenu } from '../../stores/bookMenu';
 import { HeldCover } from '../HeldCover';
 
@@ -61,6 +61,7 @@ export function LentCopyScreen({ navigation, route }: Props) {
   const rootRef = useRef<React.ComponentRef<typeof View>>(null);
   const bookRef = useRef<React.ComponentRef<typeof View>>(null);
   const shape = useBookShape(id);
+  const words = useBackWords(id);
   const opener = useRef<(() => OpenedFrom | null) | null>(null);
   const { copyOpen, onPages, inside } = useInsideCopy(
     id,
@@ -115,6 +116,7 @@ export function LentCopyScreen({ navigation, route }: Props) {
               back={lent?.back ?? null}
               pages={book.totalPages}
               shape={shape}
+              words={words}
               condition={lent?.condition ?? null}
               seed={book.id}
               away={copyOpen}

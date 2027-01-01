@@ -40,7 +40,7 @@ import type { LogParams } from './LogNavigator';
 import { MissingPhotos } from './MissingPhotos';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
-import { useBookShape } from './preparedBook';
+import { useBackWords, useBookShape } from './preparedBook';
 import { useSharpFront } from './useSharpFront';
 import { useBookMenu } from '../../stores/bookMenu';
 import { HeldCover } from '../HeldCover';
@@ -56,6 +56,7 @@ export function CopyScreen({ navigation, route }: Props) {
   const copy = useBookCopy(id);
   const tabs = useBookTabs(id);
   const shape = useBookShape(id);
+  const backText = useBackWords(id);
   const front = useSharpFront(id, copy);
   const rootRef = useRef<React.ComponentRef<typeof View>>(null);
   const bookRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -144,6 +145,7 @@ export function CopyScreen({ navigation, route }: Props) {
                 back={copy.back}
                 pages={book.totalPages}
                 shape={shape}
+                words={backText}
                 condition={copy.condition}
                 seed={book.id}
                 away={copyOpen}

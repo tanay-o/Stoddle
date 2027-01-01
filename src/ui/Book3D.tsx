@@ -31,6 +31,8 @@ import {
 import type { BookPose } from '../domain/book3d';
 import type { BookTab } from '../domain/bookTabs';
 import type { CopyCondition } from '../domain/bookCopy';
+import { NO_WORDS } from '../domain/backWords';
+import type { BackWords } from '../domain/backWords';
 import { NO_SHAPE } from '../domain/editionFacts';
 import type { BookShape } from '../domain/editionFacts';
 import { edgeRefs, useWaitForEdges } from './EdgeSwipe';
@@ -85,6 +87,7 @@ export function Book3D({
   back,
   pages,
   shape = NO_SHAPE,
+  words = NO_WORDS,
   condition,
   seed,
   pickFor = null,
@@ -110,6 +113,8 @@ export function Book3D({
   pages: number;
   /** Its printed shape, when it is known (2026-12-30). */
   shape?: BookShape;
+  /** What its back says while it isn't photographed (2026-12-30). */
+  words?: BackWords;
   condition: CopyCondition | null;
   /** The book's own, so its wear is always the same: its id. */
   seed: string;
@@ -150,6 +155,10 @@ export function Book3D({
       condition,
       seed,
       pickFor,
+      genre: words.genre,
+      about: words.about,
+      publisher: words.publisher,
+      isbn: words.isbn,
     }),
     [
       title,
@@ -163,6 +172,10 @@ export function Book3D({
       condition,
       seed,
       pickFor,
+      words.genre,
+      words.about,
+      words.publisher,
+      words.isbn,
     ],
   );
   const [parts, setParts] = useState<BookParts | null>(() => keptParts(look));

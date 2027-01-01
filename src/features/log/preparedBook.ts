@@ -5,6 +5,8 @@
  */
 import { useEffect, useMemo } from 'react';
 
+import { backWords } from '../../domain/backWords';
+import type { BackWords } from '../../domain/backWords';
 import { lendersCopy, wearsCopy } from '../../domain/bookCopy';
 import type { BookCopy } from '../../domain/bookCopy';
 import { shapeOf } from '../../domain/editionFacts';
@@ -34,6 +36,18 @@ export function useBookShape(bookId: string): BookShape {
   return useMemo(() => shapeOf(size), [size]);
 }
 
+/** What the back of its 3D book says while it isn't photographed. */
+export function useBackWords(bookId: string): BackWords {
+  const book = useLibrary(state => state.books.find(b => b.id === bookId));
+  const details = useLibrary(state => state.details[bookId]);
+  const isbn = book?.isbn ?? null;
+  const olWork = book?.olWork ?? null;
+  return useMemo(
+    () => backWords({ isbn, olWork }, details),
+    [isbn, olWork, details],
+  );
+}
+
 /** How a copy looks in 3D; null without a cover of its own. */
 export function lookOf(
   book: LibraryBook,
@@ -41,6 +55,8 @@ export function lookOf(
   /** The reader's name, for the back of a Stoddle pick. */
   name: string,
   shape: BookShape,
+  /** What a back with no photo says. */
+  words: BackWords,
   /** The picture on its front: the sharper one, when there is one. */
   front: string | null = copy?.front ?? null,
 ): BookLook | null {
@@ -57,6 +73,7 @@ export function lookOf(
     condition: copy.condition,
     seed: book.id,
     pickFor: book.stoddle ? name : null,
+    ...words,
   };
 }
 
@@ -89,7 +106,14 @@ export function usePreparedBook(bookId: string | null): void {
         copy?.front && copy.frontSource !== 'photo'
           ? sharpOf(useSharpFronts.getState().fronts[bookId], copy.front)
           : undefined;
-      const look = lookOf(book, copy, name, bookShape(bookId), front);
+      const look = lookOf(
+        book,
+        copy,
+        name,
+        bookShape(bookId),
+        backWords(book, useLibrary.getState().details[bookId]),
+        front,
+      );
       if (look) partsFor(look);
     };
     const still = setTimeout(() => {

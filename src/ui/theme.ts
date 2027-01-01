@@ -945,6 +945,9 @@ export const bookPaper = {
   smallInk: '#6B5F52',
   pen: '#23395B',
   marker: 'rgba(233, 201, 90, 0.53)',
+  /** The barcode's own label, which a scanner reads. */
+  label: '#FFFFFF',
+  bars: '#000000',
 };
 /** The back of a cover as it is peeled off (1.2): plain card, the same in every theme. */
 export const coverBack = '#F0E8D6';
