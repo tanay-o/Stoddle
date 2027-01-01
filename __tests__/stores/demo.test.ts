@@ -300,6 +300,11 @@ test('it earns no Bloom, then or at the next launch, and celebrates nothing', as
   expect(useBloom.getState().balance).toBe(before);
   const paid = (await listBloom(db)).filter(r => r.amount !== 0);
   expect(paid.map(r => r.kind).sort()).toEqual(['gift', 'welcome']);
+  // Its photographed copy is settled at 0, for good.
+  expect((await listBloom(db)).map(r => [r.key, r.amount])).toContainEqual([
+    `photos:${pride().id}`,
+    0,
+  ]);
 });
 
 test('a reading session waits on the dial, and never over your own', async () => {

@@ -6,14 +6,30 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-import { getCopy, setCopySide, setCopyStory } from '../data/bookCopies';
+import {
+  getCopy,
+  photographedBooks,
+  setCopySide,
+  setCopyStory,
+} from '../data/bookCopies';
 import { cleanCameFrom } from '../domain/bookCopy';
 import type { BookCopy, CopyCondition, CopySide } from '../domain/bookCopy';
+import { earnBloom } from './bloom';
 import { useLibrary } from './library';
 import { services } from './services';
 import { useUnlocks } from './unlocks';
 
 const db = () => services().db;
+
+/** Pays once a book for its front, spine and back. Never in the way of the photo just kept. */
+async function earnPhotos(bookId: string): Promise<void> {
+  try {
+    if ((await photographedBooks(await db())).includes(bookId))
+      await earnBloom({ kind: 'photos', bookId });
+  } catch (error) {
+    console.warn('[bloom]', error);
+  }
+}
 
 /** Puts a cover on a book everywhere. The one it wore stays among its covers unless `keep` is off. */
 export async function wearCover(
@@ -66,6 +82,8 @@ export const useBookCopies = create<BookCopiesState>()((set, get) => ({
     const database = await db();
     const before = await getCopy(database, bookId);
     await setCopySide(database, bookId, side, image, Date.now());
+    // Before the cover goes on: that refreshes the library, whose quiet back-pay would pay it first.
+    await earnPhotos(bookId);
     if (side === 'front') {
       const worn = useLibrary.getState().covers[bookId];
       if (!worn || worn === before?.front)

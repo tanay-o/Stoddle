@@ -20,6 +20,8 @@ export type BloomAction =
       readNumber: number;
       milestone: MilestoneKey;
     }
+  /** Your copy's front, spine and back are all photographed. */
+  | { kind: 'photos'; bookId: string }
   | { kind: 'open' }
   | { kind: 'log'; sessionId: string }
   | { kind: 'timed'; sessionId: string; minutes: number }
@@ -48,6 +50,7 @@ export const RULES = {
   welcome: { amount: WELCOME_BLOOM },
   gift: { amount: GIFT_BLOOM },
   reading: { scan: 10, quarter: 10, finish: 30, streak: 15, meetup: 15 },
+  photos: { amount: 20 },
   open: { amount: 2, perDay: 1 },
   log: { amount: 5, perDay: 3 },
   rate: { amount: 5 },
@@ -68,6 +71,7 @@ const OUTSIDE_CAP: ReadonlySet<BloomRow['kind']> = new Set([
   'welcome',
   'gift',
   'reading',
+  'photos',
   'import',
   'token',
   'unlock',
@@ -100,6 +104,8 @@ export function reasonKey(action: BloomAction, day: string): string {
       return 'gift:1.2';
     case 'reading':
       return `read:${action.bookId}:${action.readNumber}:${action.milestone}`;
+    case 'photos':
+      return `photos:${action.bookId}`;
     case 'open':
       return `open:${day}`;
     case 'log':
@@ -142,6 +148,7 @@ function amountOf(action: BloomAction): number {
 function refOf(action: BloomAction): string | null {
   switch (action.kind) {
     case 'reading':
+    case 'photos':
     case 'rate':
       return action.bookId;
     case 'log':
@@ -288,6 +295,7 @@ export function onceBackPay(done: {
   circlesCreated: string[];
   circlesJoined: string[];
   gems: GemId[];
+  photographed: string[];
 }): BloomAction[] {
   const actions: BloomAction[] = [];
   if (done.picture) actions.push({ kind: 'picture' });
@@ -298,5 +306,7 @@ export function onceBackPay(done: {
   for (const circleId of done.circlesJoined)
     actions.push({ kind: 'circleJoin', circleId });
   for (const gemId of done.gems) actions.push({ kind: 'gem', gemId });
+  for (const bookId of done.photographed)
+    actions.push({ kind: 'photos', bookId });
   return actions;
 }

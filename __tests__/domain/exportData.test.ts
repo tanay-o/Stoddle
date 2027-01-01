@@ -511,6 +511,29 @@ describe('restoring', () => {
     expect(restoreIsEmpty(planRestore(after, data))).toBe(true);
   });
 
+  it('a photographed book paid for in the file is paid for under the phone’s id', () => {
+    const file = exported({
+      bloom: [
+        {
+          key: 'photos:b1',
+          amount: 20,
+          kind: 'photos',
+          ref: 'b1',
+          day: '2027-01-02',
+          createdAt: 3,
+        },
+      ],
+    });
+    const [mine] = planRestore(EMPTY_PHONE, file).newBooks;
+    const plan = planRestore(
+      { ...EMPTY_PHONE, books: [{ ...mine!, id: 'here' }] },
+      file,
+    );
+    expect(plan.bloom.map(r => [r.key, r.ref])).toEqual([
+      ['photos:here', 'here'],
+    ]);
+  });
+
   it('matches hashed Bloom keys against the phone’s own', () => {
     const plan = planRestore(
       { ...EMPTY_PHONE, bloomKeys: ['welcome', 'nearby:off1secretaddress'] },

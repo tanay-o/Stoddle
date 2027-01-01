@@ -3,9 +3,12 @@
 import {
   copyFront,
   getCopy,
+  photographedBooks,
   putCopy,
   setCopySide,
 } from '../../src/data/bookCopies';
+import { KV_DEMO_MADE } from '../../src/data/demoMark';
+import { kvSet } from '../../src/data/kv';
 import {
   deleteBook,
   insertBook,
@@ -15,6 +18,7 @@ import {
 import { migrate } from '../../src/data/schema';
 import type { Db } from '../../src/data/schema';
 import { keepCover } from '../../src/data/unlocks';
+import type { CopySide } from '../../src/domain/bookCopy';
 import type { LibraryBook } from '../../src/domain/library';
 import { memoryDb, migratedMemoryDb } from '../../test-support/memoryDb';
 
@@ -163,4 +167,23 @@ test('migration 033 gives the books already owned their copy’s cover', async (
   expect((await getCopy(db, 'edition'))?.front).toBe('data:own');
   expect(await getCopy(db, 'bare')).toBeNull();
   expect(await getCopy(db, 'not')).toBeNull();
+});
+
+test('a photographed book is owned, with a photo of its front, spine and back', async () => {
+  const db = await migratedMemoryDb();
+  const sides = async (id: string, ...taken: CopySide[]) => {
+    await insertBook(db, book(id));
+    await putCover(db, id, `data:${id}`);
+    await setOwned(db, id, true);
+    for (const side of taken) await setCopySide(db, id, side, 'data:photo', 9);
+  };
+  await sides('whole', 'back', 'spine', 'front');
+  await sides('demo', 'front', 'spine', 'back');
+  await sides('guessed', 'spine', 'back');
+  await sides('no-spine', 'front', 'back');
+  await sides('no-back', 'front', 'spine');
+  await sides('not-owned', 'front', 'spine', 'back');
+  await setOwned(db, 'not-owned', false);
+  await kvSet(db, KV_DEMO_MADE, JSON.stringify({ books: ['demo'] }));
+  expect(await photographedBooks(db)).toEqual(['whole']);
 });

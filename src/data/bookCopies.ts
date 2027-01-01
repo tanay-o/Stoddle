@@ -5,6 +5,7 @@
  */
 import { isCopyCondition } from '../domain/bookCopy';
 import type { BookCopy, CopyCondition, CopySide } from '../domain/bookCopy';
+import { demoBookIds } from './demoMark';
 import type { Db, Row } from './schema';
 
 const textOrNull = (value: unknown): string | null =>
@@ -38,6 +39,22 @@ export async function listCopies(db: Db): Promise<BookCopy[]> {
     'SELECT * FROM book_copies ORDER BY book_id',
   );
   return rows.map(toCopy);
+}
+
+/**
+ * The owned books whose front, spine and back are all photographed (`missingSides` finds none), for
+ * Bloom. The demo's are left out: it never earns. Ids only, as this runs at every library refresh.
+ */
+export async function photographedBooks(db: Db): Promise<string[]> {
+  const { rows } = await db.execute(
+    `SELECT c.book_id FROM book_copies c JOIN books b ON b.id = c.book_id
+     WHERE b.owned = 1 AND c.front_source = 'photo' AND c.front IS NOT NULL
+       AND c.spine IS NOT NULL AND c.back IS NOT NULL
+     ORDER BY c.book_id`,
+  );
+  if (rows.length === 0) return [];
+  const demo = new Set(await demoBookIds(db));
+  return rows.map(row => String(row.book_id)).filter(id => !demo.has(id));
 }
 
 /** Writes a whole copy, over the one the book has. */

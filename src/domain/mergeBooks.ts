@@ -232,6 +232,12 @@ function settle(
         >['milestone'],
       });
   }
+  if (
+    ledger.some(
+      r => r.key === `photos:${book.id}` || r.key === `photos:${dropId}`,
+    )
+  )
+    actions.push({ kind: 'photos', bookId: book.id });
   // `finish` counts a rating by the earlier reads.
   if (isDone(book.status) && (book.rating !== null || book.review !== null))
     actions.push({

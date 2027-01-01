@@ -11,6 +11,7 @@ import { ulid } from 'ulid';
 import { create } from 'zustand';
 
 import { getCopy, putCopy, noteCopyFront } from '../data/bookCopies';
+import { KV_DEMO_MADE } from '../data/demoMark';
 import { bookLookup } from '../data/bookLookup';
 import { deletePage, pagesOfBook, putPage } from '../data/bookPages';
 import {
@@ -115,7 +116,7 @@ import { NO_NOTES } from '../domain/sessionNotes';
 import type { SessionNotes } from '../domain/sessionNotes';
 import type { Session } from '../domain/types';
 import { readNumberOf } from '../domain/unlocks';
-import { useBloom, withoutEarning } from './bloom';
+import { earnBloom, useBloom, withoutEarning } from './bloom';
 import { wearCover } from './bookCopies';
 import { useBookPages } from './bookPages';
 import { shareWithCircle, useCircle } from './circle';
@@ -145,7 +146,7 @@ import { useUnlocks } from './unlocks';
 import { useWords } from './words';
 
 /** What the demo made, so Settings can remove it and nothing else (1.1). */
-export const KV_DEMO_MADE = 'demo_made';
+export { KV_DEMO_MADE };
 
 /**
  * The marks of demos added before 1.1, each holding when it ran: the demo came in parts, with no
@@ -567,6 +568,8 @@ async function makeBooks(
       ...DEMO_COPY,
       updatedAt: now,
     });
+    // At 0, like all the demo does, so it never pays, also if the book is kept as the reader's.
+    if (art) await earnBloom({ kind: 'photos', bookId: showcase });
     for (const page of demoPages())
       if (page.kind !== 'photo' || art)
         await putPage(db, {

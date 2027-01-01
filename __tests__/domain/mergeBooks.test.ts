@@ -345,6 +345,21 @@ test('Bloom: what either copy was paid for is settled at 0, the rest is left to 
   expect(plan.settled.every(r => r.amount === 0)).toBe(true);
 });
 
+test('Bloom: a copy photographed before the merge is never paid for again', () => {
+  const keys = (paid: string) =>
+    merge(book('a'), book('b'), { ledger: [row(paid)] }).settled.map(r => [
+      r.key,
+      r.amount,
+    ]);
+  const [kept, dropped] = [merge(book('a'), book('b'))].flatMap(p => [
+    p.keepId,
+    p.dropId,
+  ]);
+  expect(keys(`photos:${dropped}`)).toEqual([[`photos:${kept}`, 0]]);
+  expect(keys(`photos:${kept}`)).toEqual([]);
+  expect(keys('photos:other')).toEqual([]);
+});
+
 test('Bloom: a rated finish is settled too', () => {
   const done = { status: 'finished', finishedAt: NOW, rating: 4 } as const;
   const keys = merge(book('a'), book('b', done), {}).settled.map(r => r.key);

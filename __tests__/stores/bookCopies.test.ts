@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /** Your copy in the stores (1.2, F27): photographing it, its story, and putting its cover on. */
 import { getCopy } from '../../src/data/bookCopies';
+import { KV_DEMO_MADE } from '../../src/data/demoMark';
+import { kvSet } from '../../src/data/kv';
 import { putCover } from '../../src/data/library';
+import type { CopySide } from '../../src/domain/bookCopy';
 import type { Db } from '../../src/data/schema';
 import { listUnlocks } from '../../src/data/unlocks';
 import { FakeMeshNetwork } from '../../src/mesh/FakeMeshService';
+import { useBloom } from '../../src/stores/bloom';
 import { useBookCopies, wearCover } from '../../src/stores/bookCopies';
 import { useLibrary } from '../../src/stores/library';
 import { configureServices } from '../../src/stores/services';
@@ -99,5 +103,58 @@ test('where it came from is cleaned, and its condition kept', async () => {
   expect(copies().copies[id]).toMatchObject({
     cameFrom: null,
     condition: 'read',
+  });
+});
+
+describe('Bloom for photographing the whole book', () => {
+  const photograph = async (...sides: CopySide[]) => {
+    for (const side of sides) await copies().setSide(id, side, `data:${side}`);
+  };
+  const balance = async () => {
+    await useBloom.getState().refresh();
+    return useBloom.getState().balance;
+  };
+  let before: number;
+  beforeEach(async () => {
+    before = await balance();
+    useBloom.getState().takeNote();
+  });
+
+  test.each([[['front', 'spine', 'back']], [['spine', 'back', 'front']]] as [
+    CopySide[],
+  ][])('%p: the last one pays 20, and shows it', async sides => {
+    await photograph(...sides.slice(0, 2));
+    expect(await balance()).toBe(before);
+    await photograph(sides[2]!);
+    expect(await balance()).toBe(before + 20);
+    expect(useBloom.getState().takeNote()).toEqual({ amount: 20, reason: '' });
+  });
+
+  test('taking one again pays nothing, nor does the next launch', async () => {
+    await photograph('front', 'spine', 'back', 'back', 'front');
+    await library().refresh();
+    expect(await balance()).toBe(before + 20);
+  });
+
+  test('a guessed front is no photo', async () => {
+    await photograph('spine', 'back');
+    await library().refresh();
+    expect(await balance()).toBe(before);
+  });
+
+  test('a book you don’t own pays once you do', async () => {
+    await library().setOwned(id, false);
+    await photograph('front', 'spine', 'back');
+    expect(await balance()).toBe(before);
+    await library().setOwned(id, true);
+    await library().refresh();
+    expect(await balance()).toBe(before + 20);
+  });
+
+  test('a book of a demo made before never pays', async () => {
+    await kvSet(db, KV_DEMO_MADE, JSON.stringify({ books: [id] }));
+    await photograph('front', 'spine', 'back');
+    await library().refresh();
+    expect(await balance()).toBe(before);
   });
 });

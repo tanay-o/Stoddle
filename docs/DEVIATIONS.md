@@ -1175,6 +1175,14 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - Add friend and Join a circle still list what waits for you, but their buttons on the dial no longer count it.
 - The label for the mist still stands above the small buttons.
 
+## Bloom for photographing a whole book (user's decisions 2026-12-29)
+
+- **20 Bloom once a book,** when its front, spine and back are all photographed, outside the day's limit of 40. Taking one again pays nothing. Only books you own: a borrowed book or a Stoddle pick never pays, and a front the app guessed doesn't count.
+- **Books photographed before are paid too,** quietly, at the next launch. So is a book marked as owned after its photos.
+- It is a row in the ledger, `photos:<book>`. Merging two copies settles it at 0, and a restore brings the row along, so neither pays twice.
+- **The demo never pays,** and one already on a phone is left out by its record.
+- Ways to earn shows the four that pay most, so this one takes the place of reaching 25%, 50% and 75%, which is under View more.
+
 ## Finding little-known books (user's decisions 2026-12-30)
 
 - **Several searches, one after another** (`searchTries` in `domain/bookLookup.ts`): the title and author as given; the title without its subtitle, brackets or an article put last; the title alone; then all the words together, which finds what the title search misses. It stops at the first that finds the book: four at most with the reader waiting, two in the background. A book nobody knows used to take five searches in the background and now takes three.
