@@ -7,8 +7,8 @@ export function afterScan(
 ):
   | { screen: 'ScannedBook'; params: ScannedBook }
   | { screen: 'AddBook'; params: BookDraft } {
-  const { isbn, title, author, totalPages = 0 } = draft;
-  return isbn && title && author
+  const { isbn, title, author = '', totalPages = 0 } = draft;
+  return isbn && title && (author || draft.checked)
     ? {
         screen: 'ScannedBook',
         params: {
@@ -17,6 +17,7 @@ export function afterScan(
           author,
           totalPages,
           ...(draft.cover ? { cover: draft.cover } : {}),
+          ...(draft.front ? { front: draft.front } : {}),
           ...(draft.lookedUp ? { lookedUp: true } : {}),
           ...(draft.lastShelf ? { lastShelf: draft.lastShelf } : {}),
         },

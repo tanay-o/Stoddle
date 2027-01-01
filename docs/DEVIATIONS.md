@@ -1196,3 +1196,13 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **An author is no longer required**, on Shelf, in Edit book, in setup or for a circle's book. Phones on older versions read a circle's book or a loan with an empty author as before.
 - **Who published it stands on the author's line** when a book has no author, as library catalogues do. By ISBN that is the edition's publisher. From a search it is filled in only when the book has a single publisher, as the list covers every edition: *Beowulf* isn't "by Penguin".
 - **One thing to know:** the New authors goal counts a publisher on that line as an author. A book with the line empty isn't counted.
+
+## Scanning the front cover (user's design, approved 2026-12-30)
+
+- **A barcode Open Library doesn't know** offers **Scan the front cover** or **Type it in**. Try again is gone there, as asking twice doesn't help; it stays, first, when the phone is offline or Open Library doesn't answer.
+- **The cover is photographed as any cover is** (`photographCover`), then its words are read on the phone (`features/scan/coverText.ts`) with the page reader. Nothing is sent.
+- **The title is the biggest words**, with the lines set like them next to it; the author is the biggest name left (`domain/coverTitle.ts`). Edition notes, quotes and publishers are left out, words read badly count for less, and capitals are written as ordinary letters.
+- **It is a guess the reader checks.** Tried on 21 covers from Open Library with Apple's reader, small pictures and not photos: about half came out right, title and author. The rest had the author bigger than the title, or fancy lettering. A tap on the right words, for the field chosen, puts them right.
+- **The photo is the book's cover, and the front of the reader's copy**, so the book's page starts with one photo taken.
+- It takes the place of reading the title page, which was planned.
+- It is also in setup's first book and in Lend, which use the same scanner. With lookups on Never, a scan still goes straight to the form.
