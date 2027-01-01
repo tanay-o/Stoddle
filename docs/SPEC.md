@@ -225,6 +225,10 @@ Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Value
 | `room` | Admins | `meta` | `palette` | text: the room's binding, one of `oxblood`, `bottleGreen`, `buckram`, `ochre`, `plum`, `marbledTeal`, `madder`, `moss`. Missing or unknown: the binding a hash of the book title picks (see `docs/DESIGN.md`) |
 | `room` | Admins | `meta` | `background` | int (0.11.0): the bundled painting the circle wears, by its number in `domain/circleBackground` (1 to 8 today; numbers are never reused). Missing: no painting. A number this version doesn't know shows the binding. No image travels; photos people take are never backgrounds |
 | `p.<address>` | That member | `shared` | `quote.<session id>`, `thought.<session id>`, `cover` | text JSON (0.11.0): `{book, kind: 'quote' \| 'thought', text, page?, at}` or `{book, kind: 'cover', coverId, at}`, `book` being the circle book's id. Text at most 2000 characters. Receivers keep every item, even after the giver leaves |
+| `p.<address>` | That member | `suggested` | `<id>` (ulid) | text JSON (F18): `{book: BookMeta, at, size?}`, a book suggested to the circle. Title and author at most 200 characters, 3 waiting per member. The id becomes the book's: added means `room` `books` has it. Its cover and photos are in this document's `coverHolds`, `covers`, `copyPhotos` and `copyPhotoRefs`, as for a circle's book |
+| `room` | Admins | `bookSizes` | `<bookId>`, `main` too | text JSON (2026-12-31): `{height, width, thickness}` in centimetres, the last two null when not known. Apart from the book, so an edit on an older version keeps it. One that can't be read is ignored, and older versions ignore them all |
+| `room` | Admins | `declined` | `<id>` | int (F18): when a suggestion was declined, epoch ms. An added book beats it |
+| `s.<address>.<n>` | That member | `shared` | as in `p.<address>` | the same (2026-12-30): quotes and thoughts that no longer fit in `p.<address>` once it nears 24 KiB, `<n>` from 1. The oldest move here, each saved before it leaves the old document. An item in both counts once. Cover ids stay in `p.<address>`. A phone on an older version ignores these |
 | `events` | Admins | `items` | `<eventId>` | `RoomEvent` JSON |
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>` | text: `going`, `maybe`, `no` |
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>.in` | int: check-in time, epoch ms |
@@ -234,7 +238,7 @@ Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Value
 | `p.<address>` | That member | `sessions` | list | `Session` JSON, newest last, last 8 weeks only |
 | `p.<address>` | That member | `weeks` | `<isoWeek>` e.g. `2026-W46` | `WeekRollup` JSON |
 | `p.<address>` | That member | `days` | local date `YYYY-MM-DD` | int: minutes that day, last 2 years only |
-| `room` | Admins | `books` | `<bookId>` (ulid) | `CircleBook` JSON: a book added after the first (0.9) |
+| `room` | Admins | `books` | `<bookId>` (ulid) | `CircleBook` JSON: a book added after the first (0.9). `suggestedBy`, the address of the member who suggested it (F18), lets that member's photos of their copy show with it |
 | `p.<address>` | That member | `now.<bookId>`, `sessions.<bookId>`, `weeks.<bookId>`, `days.<bookId>` | as above | that member's log for an added book (0.9) |
 
 Since 0.11.0 a circle may have no book at all (chat and meetups only): it has no `meta.book` and wears its `meta.palette`, or its name's binding. Since 0.9 the room's first book (`meta.book`, with `meta.schedule` and `meta.palette`) has the fixed id `main` and keeps its 0.8 keys, so 0.8 phones still read and write it. Books added later live in `books` and use the per-book collections; a 0.8 phone ignores them.
@@ -482,6 +486,7 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [ ] The book scanner finds the ISBN among every code in view, focuses where you tap, and has a light.
 - [ ] The mist and a readable box under the camera say what is happening: looking, can't read it yet, ISBN read, asking Open Library, or what went wrong with what to do next. Colour never carries it alone.
 - [ ] While Open Library answers, a waiting animation shows, and Type it in is always there.
+- [ ] A barcode Open Library doesn't know offers Scan the front cover or Type it in. The cover's title and author are read on the phone and checked by the reader, who can tap other words on it or type. The photo becomes the book's cover.
 - [ ] For a book you own, Scan a page reads its page number, quotes, words, or the book's last page for its page count. Nothing is saved without a tap. The page is read on the phone, and its image is deleted straight after and never sent. The one exception is a page kept as a photo (F24), which goes only with a loan, when ticked.
 - [ ] The page number is on a dial like Log reading's, which can be turned or typed. It rolls up from the bottom with haptics and rolls away the same way. With two pages in view, you choose the left or the right one.
 - [ ] The page's text can be edited in its place (F23 since 1.2).
@@ -519,7 +524,14 @@ F11 to F17 are 1.1. How they are built, in what order, and what is still open is
 - [x] After a crash in the app's JavaScript (release builds), one report is kept on the phone and the app then crashes as usual. The next launch asks once, with See the report and Not Now, never during onboarding and only after the launch animation and any walkthrough.
 - [x] See the report shows the whole report before anything else: Email the report opens it as a draft, Don't send closes it. It holds no addresses, emails, file paths or quoted words, at most 1,500 characters, and is deleted whatever the answer. Reset this phone deletes it and exports never hold it.
 
-F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
+### F18. Members suggest a book (1.2)
+
+- [ ] A member who isn't an admin suggests a book for the circle: from their shelf or typed in, with its reading dates. The dashed plus that adds a book for admins is **Suggest a book** for them. A book of their own shows in 3D on the form, to grab and turn; one they don't own shows its flat cover.
+- [ ] Everyone in the circle sees what waits, on the circle's page. The suggester can withdraw it. At most three of a member's suggestions wait at a time, and a book the circle has, or one that waits already, can't be suggested.
+- [ ] An admin adds it, changes it first, or declines it, there or in Notifications. Two admins adding it while apart add one book, and adding beats declining.
+- [ ] A declined one shows only to its suggester, as Not added this time, until they remove it.
+- [ ] The suggester's own copy goes with it: its front, spine and back come to every member by themselves, the front as the cover, so it is not looked up. They stay with the book once it is added, and leave the other phones when the suggestion is taken back. A book with no cover of theirs is looked up as a circle's books are.
+- [ ] Admins are told by a notice and, under the Requests setting, a notification. One that waited since before the app opened isn't announced again.
 
 ### F19. Back and swipes (1.2)
 
@@ -585,6 +597,7 @@ F18 is kept for Members suggest a book (`docs/PLAN-1.2.md`, step 5).
 - [ ] Typing an ISBN finds that book with that edition's cover.
 - [ ] A book you have says so and opens your copy. Any other opens a preview with its cover and description. Add to my shelf opens the shelves as a menu, and a tap on one adds it there.
 - [ ] With nothing found, offline or with lookups off, **Fill it in yourself** opens the form with the words typed as its title.
+- [ ] When Open Library finds nothing, Inventaire and the national libraries of Germany and France are asked at once; otherwise **Look in other libraries** asks them. Each result names its library.
 - [ ] A failed page keeps the books already listed and offers Try again.
 
 ### F27. Your copy (1.2)
@@ -702,6 +715,7 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 - **Never reuse a destroyed instance.** `destroy()` removes event subscriptions; a restarted destroyed instance delivers zero events. Construct a new one.
 - **Nothing replicates until `flush()`.** Edits sit in memory until flushed.
 - **`setInterest` is not persisted.** Set it on every launch, before `start()`, and see Rooms added while running.
+- **32 KiB per document in a circle** for someone who joins later: the SDK sends a whole document only up to that, and reports `data_doc_unsyncable` past it. Phones already in step still get small changes. Read in 0.36.0's source; the sizes measured are in `docs/DEVIATIONS.md`.
 - **1 MiB per document**, with `data_doc_size_warning` at 768 KiB. Handle `data_doc_unsyncable`; it means replicas will silently diverge.
 - **Group attachment fetch is capped at 1 MiB** and must name a member with `fetchAttachmentFrom` (`fetchAttachment` is refused for group spaces). Answer every `data_attachment_requested` with provide or decline. Since 2026-12-05 circle covers are attachments: a phone provides the covers it holds and declines the rest.
 - **Permissions before the radios go on, on Android** (`startSync()`), or Wi-Fi Direct stays off.
@@ -714,4 +728,4 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 
 ## Out of scope
 
-Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.
+Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers and a member's photos of their copy of a book they add or suggest to a circle, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.

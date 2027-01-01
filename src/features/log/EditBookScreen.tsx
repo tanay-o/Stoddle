@@ -78,7 +78,6 @@ type Props = NativeStackScreenProps<LogParams, 'EditBook'>;
 
 const ERROR_TEXT: Record<BookEditError, string> = {
   TITLE_REQUIRED: 'Add the title first.',
-  AUTHOR_REQUIRED: 'Add the author first.',
   PAGES_NOT_POSITIVE: 'Total pages needs a whole number, 1 or more.',
   PAGES_BELOW_REACHED:
     "Total pages can't be lower than the furthest page you've read.",
@@ -582,6 +581,7 @@ export function EditBookScreen({ navigation, route }: Props) {
           <TextRow label="Title" value={title} onChangeText={setTitle} />
           <TextRow
             label="Author"
+            placeholder="Or its publisher, or none"
             value={author}
             onChangeText={setAuthor}
             autoCapitalize="words"

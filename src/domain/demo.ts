@@ -6,10 +6,12 @@
  * what there is and where.
  */
 import { BACK_PAGE, FRONT_PAGE } from './pagePlace';
+import type { BookDetails } from './bookLookup';
 import { asLetters } from './profile';
 import type { ProfileLook } from './profile';
 import type { TextMark } from './bookPages';
 import type { Stroke } from './drawing';
+import type { PrintedSize } from './editionFacts';
 import type { FriendState } from './friends';
 import type { FinishAnswers } from './library';
 import { fileNameOf, sizeOf } from './loanFiles';
@@ -49,6 +51,25 @@ export const DEMO_SHOWCASE = {
   author: 'Jane Austen',
   isbn: '9780141439518',
   totalPages: 432,
+};
+/** What is known about that edition, so its details and the shape of its 3D book show offline. */
+export const DEMO_DETAILS: BookDetails = {
+  publisher: 'Penguin Books',
+  published: '1813',
+  subjects: ['Fiction', 'Romance', 'Classic Literature'],
+  description:
+    'Elizabeth Bennet is sure she has the measure of proud Mr Darcy. Both have a good deal to learn.',
+  series: null,
+  edition: {
+    publisher: 'Penguin Books',
+    year: '2003',
+    language: 'eng',
+    format: 'Paperback',
+    size: { height: 19.8, width: 12.9, thickness: 1.9 },
+    translator: null,
+    originalTitle: null,
+  },
+  fetchedAt: 0,
 };
 /** Another edition, joined into it already, so Edit book lists two ISBNs. */
 export const DEMO_JOINED = { isbn: '9780199535569', pages: 333 };
@@ -387,6 +408,36 @@ export const DEMO_WAITING = {
   isbn: '9780141439471',
   totalPages: 0,
 };
+/** A small, a large and a broad book, so Shelf shows them so. The last has no known size: its cover does. */
+export const DEMO_SIZED: readonly {
+  title: string;
+  author: string;
+  isbn: string;
+  totalPages: number;
+  size: PrintedSize | null;
+}[] = [
+  {
+    title: 'Children of Dune',
+    author: 'Frank Herbert',
+    isbn: '9780441104024',
+    totalPages: 408,
+    size: { height: 17.5, width: 10.6, thickness: 2.9 },
+  },
+  {
+    title: 'The Lorax',
+    author: 'Dr. Seuss',
+    isbn: '9780394823379',
+    totalPages: 72,
+    size: { height: 29, width: null, thickness: null },
+  },
+  {
+    title: 'The Very Hungry Caterpillar',
+    author: 'Eric Carle',
+    isbn: '9780399226908',
+    totalPages: 25,
+    size: null,
+  },
+];
 export const DEMO_BORROWED = {
   title: 'The Remains of the Day',
   author: 'Kazuo Ishiguro',
@@ -466,6 +517,19 @@ export function demoMeetup(now: number) {
     place: 'The café by the library',
     startsAt,
     endsAt: startsAt + 90 * 60_000,
+  };
+}
+
+/** A book Wren suggests, which waits for the reader's answer (F18). */
+export function demoSuggestion(now: number, timeZone: string) {
+  const today = localDate(now, timeZone);
+  return {
+    title: 'The Old Man and the Sea',
+    author: 'Ernest Hemingway',
+    isbn: '9780684801223',
+    totalPages: 127,
+    startDate: addDays(today, 46),
+    targetFinish: addDays(today, 60),
   };
 }
 
@@ -990,7 +1054,7 @@ export function demoLoanFiles(): LoanFile[] {
 
 /** What the demo adds, said before it is added. */
 export const DEMO_ADDS =
-  'Adds five made-up books and a double, two circles, eight messages and six people, so you can try everything. Nothing is sent to anyone, and it all comes off again.';
+  'Adds eight books and a double, two circles, eight messages and six people, so you can try everything. Nothing is sent to anyone, and it all comes off again.';
 
 /** What there is to try, and where (Settings → What the demo shows). */
 export const DEMO_GUIDE: readonly {
@@ -1009,6 +1073,11 @@ export const DEMO_GUIDE: readonly {
         title: 'Inside it',
         subtitle:
           'A scanned page, a photo of one and a handwritten one, with highlights, drawings, a sticky note with writing on it, tabs and a strip, among what Jonah left. A quote and a word are pages too. Tap + to add your own: write, draw, add stickers, then say where it goes. One page is at the front, one at the back, and one is a draft: put it in the book when it is done.',
+      },
+      {
+        title: 'Books of every size',
+        subtitle:
+          'On Want to read, a pocket book, a large picture book and a broad one stand side by side at their own size. No library says how large the last one is, so it is as tall as most books, or a little less, in the shape of its cover. Their covers need the internet.',
       },
       {
         title: 'Your copy',
@@ -1082,6 +1151,11 @@ export const DEMO_GUIDE: readonly {
         title: 'Sunday Classics',
         subtitle:
           'Reads Pride and Prejudice, with a book after it, a meetup, a shared quote, and a message from past your page.',
+      },
+      {
+        title: 'A suggested book',
+        subtitle:
+          'Wren suggests The Old Man and the Sea to Sunday Classics. Add it, change it first or decline it, on the circle’s page or in Notifications.',
       },
       {
         title: 'Thursday Chats',

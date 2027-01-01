@@ -51,6 +51,10 @@ export interface BookDraft {
   totalPages?: number;
   /** The cover the lookup found, as a `data:` URI. */
   cover?: string;
+  /** Its front as the reader just photographed it, to be kept as their copy's (2026-12-30). */
+  front?: string;
+  /** The reader has checked the title and author, so none missing is asked for again. */
+  checked?: boolean;
   /** Why the details are empty, shown under the form. */
   note?: string;
   /** Filled in by an Open Library lookup the reader agreed to. */
@@ -66,7 +70,12 @@ export interface BookDraft {
 }
 
 /** A scanned book whose title and author are known, on its way to the shelf (1.2). */
-export type ScannedBook = NewBook & { isbn: string; lastShelf?: BookStatus };
+export type ScannedBook = NewBook & {
+  isbn: string;
+  lastShelf?: BookStatus;
+  /** The front, already photographed (2026-12-30). */
+  front?: string;
+};
 
 export type LogParams = BloomParams & {
   /** `scrollTop` brings Log back to its top, where the chosen book shows. */

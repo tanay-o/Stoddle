@@ -6,7 +6,7 @@
  * shrink and dip away on a curve, with the shelf's haptic each time one reaches the middle. A tap on
  * the middle stop opens it; a tap on another brings it to the middle. The last stop is New list.
  */
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import type { ComponentRef } from 'react';
 import Animated, {
@@ -22,7 +22,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import type { BindingName } from '../../domain/bindings';
 import type { Rect } from '../../domain/coverFlight';
-import { FAN_COVERS, fanPose } from '../../domain/shelfFan';
+import { FAN_COVERS, FAN_FOOT, fanPose } from '../../domain/shelfFan';
 import { measureInWindow } from '../../ui/measure';
 import { haptics } from '../../ui/haptics';
 import { PlusIcon } from '../../ui/icons';
@@ -34,6 +34,7 @@ import {
   useColors,
 } from '../../ui/theme';
 import { MyCover } from '../MyCover';
+import { useCoverBoxes } from '../useCoverBoxes';
 
 /** How far apart the stops sit, and how the curve shrinks and drops the ones off the middle. */
 const STEP = 132;
@@ -69,6 +70,9 @@ export function ListWheel({
   const x = useSharedValue(0);
   const index = useRef(0);
   const scroll = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  const covers = useMemo(() => stops.flatMap(stop => stop.covers), [stops]);
+  const { tallest: most } = useCoverBoxes('title', covers);
+  const tallest = Math.max(FAN.height, most);
   const count = stops.length + 1;
   const fans = useRef<Record<string, ComponentRef<typeof View> | null>>({});
   const openStop = (key: string) => {
@@ -125,7 +129,7 @@ export function ListWheel({
                 fans.current[stop.key] = view;
               }}
               collapsable={false}
-              style={styles.fan}
+              style={[styles.fan, { height: tallest + FAN_FOOT * 2 }]}
             >
               {stop.covers.length === 0 ? (
                 <View style={[styles.empty, FAN]} />
@@ -170,13 +174,16 @@ export function ListWheel({
         </Stop>
       ))}
       <Stop index={stops.length} x={x}>
-        <NewList onPress={() => press(stops.length, onNewList)} />
+        <NewList
+          tall={tallest}
+          onPress={() => press(stops.length, onNewList)}
+        />
       </Stop>
     </Animated.ScrollView>
   );
 }
 
-function NewList({ onPress }: { onPress: () => void }) {
+function NewList({ tall, onPress }: { tall: number; onPress: () => void }) {
   const styles = useStyles();
   const colors = useColors();
   return (
@@ -186,8 +193,10 @@ function NewList({ onPress }: { onPress: () => void }) {
       onPress={onPress}
       style={styles.stop}
     >
-      <View style={[styles.empty, styles.newList, FAN]}>
-        <PlusIcon color={colors.buckram} size={28} />
+      <View style={[styles.fan, { height: tall + FAN_FOOT * 2 }]}>
+        <View style={[styles.empty, styles.newList, FAN]}>
+          <PlusIcon color={colors.buckram} size={28} />
+        </View>
       </View>
       <Text style={styles.title}>New list</Text>
       <Text style={styles.count}> </Text>
@@ -229,12 +238,12 @@ const useStyles = makeStyles((colors, type, fonts) => ({
   stop: { alignItems: 'center', gap: 2, width: STEP - spacing.sm },
   fan: {
     width: FAN.width + 24,
-    height: FAN.height + 12,
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: FAN_FOOT,
     marginBottom: spacing.xs,
   },
-  fanCover: { position: 'absolute' },
+  fanCover: { position: 'absolute', bottom: FAN_FOOT },
   empty: {
     borderRadius: radius.fore,
     borderWidth: 1.5,

@@ -13,8 +13,6 @@
  */
 import NetInfo from '@react-native-community/netinfo';
 
-import { version as APP_VERSION } from '../../package.json';
-import { REPORT_EMAIL, SOURCE_URL } from '../config';
 import {
   BUSY_RETRIES,
   COVER_RETRY_WAITS_MS,
@@ -30,37 +28,61 @@ import {
   openLibraryBatchUrl,
   openLibraryCoverUrl,
   openLibraryIsbnCoverUrl,
-  openLibraryUserAgent,
+  openLibraryLargeCoverUrl,
   openLibraryDetailsUrl,
   parseOlWork,
   openLibraryEditionsUrl,
   openLibraryWorkUrl,
   openLibraryFindUrl,
-  openLibrarySearchUrl,
+  openLibraryLanguagesUrl,
+  openLibraryTryUrl,
+  openLibraryWorkTryUrl,
   openLibraryUrl,
   parseEditions,
   parseOpenLibrary,
+  parseLanguage,
   parseOpenLibraryBatch,
   parseSearch,
   parseSearchPage,
   matchesBook,
   parseWorkDescription,
   parseWorkHit,
+  searchTries,
 } from '../domain/bookLookup';
 import { isPlaceholderTitle } from '../domain/importCsv';
 import { toIsbn13 } from '../domain/isbn';
+import { inOwnScript, mayBeSpelled } from '../domain/nativeScript';
 import type {
   BusyReason,
   Connection,
   LookupFailure,
 } from '../domain/lookupErrorText';
+import {
+  NO_FACTS,
+  openLibraryEditionUrl,
+  parseEdition,
+} from '../domain/editionFacts';
+import type { LibraryHit } from '../domain/otherLibraries';
 import type {
   BookDetails,
   EditionCover,
   FoundBook,
   SearchHit,
   SearchPage,
+  SearchTry,
+  WorkHit,
 } from '../domain/bookLookup';
+
+import { USER_AGENT, dataUri } from './lookupHttp';
+import {
+  libraryBookByIsbn,
+  libraryBooksByIsbn,
+  libraryBooksByTitle,
+  libraryCover,
+  libraryCoverFor,
+  mayAskOthers,
+  searchLibraries,
+} from './otherLibraries';
 
 /** A found book, with its cover as a `data:` URI when Open Library has one. */
 export type FoundBookWithCover = FoundBook & { cover: string | null };
@@ -97,6 +119,13 @@ export interface BookLookup {
    * An ISBN gives that edition's title, page count and cover. Throws when unreachable.
    */
   searchPage(query: string, page: number): Promise<SearchPage>;
+  /**
+   * Search in the other libraries (2026-12-30): when Open Library found nothing, or the reader taps
+   * Look in other libraries. Throws when none of them answered.
+   */
+  searchElsewhere(query: string): Promise<LibraryHit[]>;
+  /** A cover from Inventaire, by its name there; null when it has none. */
+  elsewhereCover(hash: string): Promise<string | null>;
   /** A work's description by its Open Library ID, or null if it has none. Throws when unreachable. */
   description(workId: string): Promise<string | null>;
   /**
@@ -110,6 +139,13 @@ export interface BookLookup {
    * has none or the ISBN isn't one. Throws as `cover` when it couldn't be downloaded.
    */
   coverByIsbn(isbn: string | null): Promise<string | null>;
+  /**
+   * The large image of a cover (2026-12-30), by its id or the book's ISBN, for the 3D book. Null
+   * when there is none; throws as `cover` when it couldn't be downloaded.
+   */
+  largeCover(
+    cover: { coverId: number } | { isbn: string },
+  ): Promise<string | null>;
   /**
    * Every cover across the book's editions, for its locked cards: the same search the details
    * make, then the work's editions by its work id. Without a work, the title search's covers.
@@ -156,7 +192,7 @@ export type FoundDetails = Omit<BookDetails, 'fetchedAt'> & {
 
 const TIMEOUT_MS = 10_000;
 let coverRetryWaits: readonly number[] = COVER_RETRY_WAITS_MS;
-/** A medium cover is about 10 to 30 KB; anything far bigger isn't one. */
+/** A medium cover is about 10 to 30 KB, a large one 30 to 150; anything far bigger isn't one. */
 const MAX_COVER_BYTES = 300_000;
 /** Open Library serves some covers from the Internet Archive, which runs it, after a redirect. */
 const COVER_HOST =
@@ -191,8 +227,6 @@ export function toLookupError(error: unknown): LookupError {
     return new LookupError('network', text);
   return new LookupError('server', text);
 }
-
-const USER_AGENT = openLibraryUserAgent(APP_VERSION, SOURCE_URL, REPORT_EMAIL);
 
 let paceMs = OPEN_LIBRARY_PACE_MS;
 let sweepPaceMs = OPEN_LIBRARY_SWEEP_PACE_MS;
@@ -331,18 +365,6 @@ async function get<T>(
       clearTimeout(timer);
     }
   }
-}
-
-function dataUri(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      typeof reader.result === 'string'
-        ? resolve(reader.result)
-        : reject(new Error('Unreadable cover'));
-    reader.onerror = () => reject(new Error('Unreadable cover'));
-    reader.readAsDataURL(blob);
-  });
 }
 
 /**
@@ -532,13 +554,34 @@ export const openLibrary: BookLookup = {
 
   async find(isbn, options) {
     const found = await editionBy(isbn, options?.background);
-    if (!found) return null;
+    if (!found) {
+      const other = await libraryBookByIsbn(isbn);
+      if (!other) return null;
+      const cover = other.coverHash
+        ? await libraryCover(other.coverHash).catch(() => null)
+        : null;
+      return { ...other, cover };
+    }
     const got = found.coverId ? await fetchCover(found.coverId) : null;
-    return { ...found, cover: got && 'image' in got ? got.image : null };
+    if (got && 'image' in got) return { ...found, cover: got.image };
+    // A cover that failed to download is Open Library's to give later.
+    const none = !got || 'missing' in got;
+    return {
+      ...found,
+      cover: none ? await libraryCoverFor({ ...found, isbn }) : null,
+    };
   },
 
-  search(title, author) {
-    return searchBooks(title, author);
+  async search(title, author) {
+    const found = await searchBooks(title, author);
+    // None of them is the book: another library may have it.
+    const others = found.some(book => matchesBook(book, title, ''))
+      ? []
+      : await libraryBooksByTitle(title, author);
+    return [
+      ...others,
+      ...found.map(book => inOwnScript(book, { title, author })),
+    ];
   },
 
   async searchPage(query, page) {
@@ -549,7 +592,9 @@ export const openLibrary: BookLookup = {
         if (response.status === 422) return { hits: [], total: 0 };
         if (!response.ok)
           throw new Error(`Open Library answered ${response.status}`);
-        return parseSearchPage(await response.json());
+        const { hits, total } = parseSearchPage(await response.json());
+        const asked = { title: query, author: '' };
+        return { hits: hits.map(hit => inOwnScript(hit, asked)), total };
       });
     if (!isbn) return search();
     // The edition has the title, pages and cover; the search has its work and the year. Either
@@ -579,6 +624,9 @@ export const openLibrary: BookLookup = {
     };
     return { hits: [book], total: 1 };
   },
+
+  searchElsewhere: searchLibraries,
+  elsewhereCover: libraryCover,
 
   async description(workId) {
     const url = openLibraryWorkUrl(`/works/${workId}`);
@@ -611,7 +659,13 @@ export const openLibrary: BookLookup = {
         ),
       );
     }
-    return found;
+    const missing = mayAskOthers()
+      ? isbns.filter(isbn => !found[isbn])
+      : [];
+    return {
+      ...(await inTheirScript(found, true)),
+      ...(await libraryBooksByIsbn(missing)),
+    };
   },
 
   async cover(coverId) {
@@ -619,6 +673,23 @@ export const openLibrary: BookLookup = {
   },
 
   coverByIsbn: fetchCoverByIsbn,
+
+  async largeCover(cover) {
+    const url = openLibraryLargeCoverUrl(cover);
+    if (!url) return null;
+    if ('isbn' in cover && isbnCoversPaused())
+      throw new LookupError(
+        'busy',
+        "Open Library's limit for covers by ISBN was reached",
+        'isbnLimit',
+      );
+    return imageOrNull(
+      await fetchCoverAt(url, status => {
+        if ('isbn' in cover && isIsbnCoverLimit(status))
+          isbnCoversPausedUntil = Date.now() + ISBN_COVERS_PAUSE_MS;
+      }),
+    );
+  },
 
   async editions(book) {
     // Its own ID names the work: no search (2026-12-16).
@@ -632,7 +703,25 @@ export const openLibrary: BookLookup = {
 
   async details(book) {
     const hit = await workHit(book);
-    if (!hit) return null;
+    if (!hit) {
+      const other =
+        (book.isbn ? await libraryBookByIsbn(book.isbn) : null) ??
+        (isPlaceholderTitle(book.title.trim())
+          ? undefined
+          : (await libraryBooksByTitle(book.title, book.author))[0]);
+      return other
+        ? {
+            publisher: other.facts.publisher,
+            published: other.year,
+            subjects: [],
+            description: null,
+            series: null,
+            edition: other.facts,
+            coverId: null,
+            workId: null,
+          }
+        : null;
+    }
     const workUrl = hit.workKey ? openLibraryWorkUrl(hit.workKey) : null;
     let description: string | null = null;
     if (workUrl) {
@@ -644,11 +733,13 @@ export const openLibrary: BookLookup = {
         description = null;
       }
     }
+    const own = await ownEdition(book, hit);
     return {
       publisher: hit.publisher,
       published: hit.published,
       subjects: hit.subjects,
       description,
+      ...own,
       coverId: hit.coverId,
       workId: hit.workKey ? parseOlWork(hit.workKey) : null,
     };
@@ -686,19 +777,26 @@ export const openLibrary: BookLookup = {
     const hit = await workHit(book, background);
     const own = hit?.coverId ? await byId(hit.coverId) : null;
     if (own) return own;
-    // The search made above is the one the editions need: it isn't asked twice (2026-12-16).
+    // The search made above is the one the editions need: it isn't asked twice (2026-12-16), nor
+    // again when it found no work (2026-12-30).
     // Every edition's cover in turn, until one downloads (2026-12-16).
-    for (const edition of await editionsOf(book, hit, background)) {
+    for (const edition of hit ? await editionsOf(book, hit, background) : []) {
       if (enoughFailed()) break;
       const cover = await byId(edition.coverId);
       if (cover) return cover;
+    }
+    // Then this very book at Inventaire (user's decision 2026-12-30), once Open Library has answered
+    // that it has no picture: never because it was slow or busy.
+    if (failures.length === 0 && !limited) {
+      const other = await libraryCoverFor(book, background);
+      if (other) return other;
     }
     // Last, any book of this title, even by another author: a binding is the last option, and a
     // wrong book's cover is a risk the reader takes (user's decision 2026-12-16).
     const title = book.title.trim();
     if (enoughFailed() || !title || isPlaceholderTitle(title))
       return finish(limited);
-    for (const found of await searchBy(title, '', background)) {
+    for (const found of await searchFor({ title, author: '' }, background)) {
       if (enoughFailed()) break;
       const cover = found.coverId ? await byId(found.coverId) : null;
       if (cover) return cover;
@@ -707,12 +805,43 @@ export const openLibrary: BookLookup = {
   },
 };
 
+/**
+ * Indian books in the script printed on them (2026-12-30). The answer by ISBN leaves the language
+ * out, so one more request asks it, by the same ISBNs, and only for titles that look like a library
+ * spelling. When it fails the titles stay as they came.
+ */
+async function inTheirScript(
+  found: Record<string, FoundBook>,
+  background: boolean,
+): Promise<Record<string, FoundBook>> {
+  const isbns = Object.keys(found).filter(isbn =>
+    mayBeSpelled(found[isbn]!.title),
+  );
+  const out = { ...found };
+  for (let i = 0; i < isbns.length; i += ISBN_BATCH_SIZE) {
+    const batch = isbns.slice(i, i + ISBN_BATCH_SIZE);
+    const url = openLibraryLanguagesUrl(batch);
+    if (!url) continue;
+    const json: unknown = await get(
+      url,
+      'application/json',
+      async response => (response.ok ? response.json() : null),
+      background,
+    ).catch(() => null);
+    for (const isbn of batch) {
+      const language = parseLanguage(json, isbn);
+      if (language) out[isbn] = inOwnScript({ ...found[isbn]!, language });
+    }
+  }
+  return out;
+}
+
 /** The edition with this ISBN, from the Books API, or null if Open Library doesn't know it. */
-function editionBy(
+async function editionBy(
   isbn: string,
   background = false,
 ): Promise<FoundBook | null> {
-  return get(
+  const book = await get(
     openLibraryUrl(isbn),
     'application/json',
     async response => {
@@ -722,18 +851,51 @@ function editionBy(
     },
     background,
   );
+  return book && (await inTheirScript({ [isbn]: book }, background))[isbn]!;
 }
 
-/** One search by title and author, as Open Library answers it. */
-function searchBy(
-  title: string,
-  author: string,
-  background = false,
-): Promise<FoundBook[]> {
+/**
+ * The reader's own edition, by its ISBN (2026-12-30), and the series: the search's own, else the
+ * edition's. A translation's original title is the work's, when the edition doesn't say. An answer
+ * that can't be had leaves `edition` out, so it is asked for again another time.
+ */
+async function ownEdition(
+  book: BookQuery,
+  hit: WorkHit,
+): Promise<Pick<BookDetails, 'series' | 'edition'>> {
+  const url = openLibraryEditionUrl(book.isbn);
+  if (!url) return { series: hit.series };
+  try {
+    const said = await get(url, 'application/json', async response => {
+      if (response.status === 404) return null;
+      if (!response.ok)
+        throw new Error(`Open Library answered ${response.status}`);
+      return parseEdition(await response.json());
+    });
+    const facts = said?.facts ?? NO_FACTS;
+    const first =
+      said?.translated &&
+      hit.title &&
+      !matchesBook({ title: hit.title, author: '' }, book.title, '')
+        ? hit.title
+        : null;
+    return {
+      series: hit.series ?? said?.series ?? null,
+      edition: { ...facts, originalTitle: facts.originalTitle ?? first },
+    };
+  } catch {
+    return { series: hit.series };
+  }
+}
+
+/** One search, as Open Library answers it. */
+function searchFor(ask: SearchTry, background = false): Promise<FoundBook[]> {
   return get(
-    openLibrarySearchUrl(title, author),
+    openLibraryTryUrl(ask),
     'application/json',
     async response => {
+      // Words it finds too vague to look for are refused with a 422, as in Search.
+      if (response.status === 422) return [];
       if (!response.ok)
         throw new Error(`Open Library answered ${response.status}`);
       return parseSearch(await response.json());
@@ -742,21 +904,33 @@ function searchBy(
   );
 }
 
+/**
+ * The books found for a title and author, asking in turn as `searchTries` says until one of them
+ * is the book (2026-12-30). When none is, the ones of that title by someone else, marked so the
+ * author can be checked (0.11.0); else whatever came nearest, for the reader to judge.
+ */
 async function searchBooks(
   title: string,
   author: string,
   background = false,
 ): Promise<FoundBook[]> {
-  const ask = (t: string, a: string) => searchBy(t, a, background);
-  const found = await ask(title, author);
-  // Nothing that is this title by this author (0.11.0): the same title search without the
-  // author, its hits marked so the author can be checked.
-  if (!author.trim() || found.some(f => matchesBook(f, title, author)))
-    return found;
-  const byTitle = await ask(title, '');
-  const same = byTitle.filter(f => matchesBook(f, title, ''));
-  if (same.length === 0) return found;
-  return same.map(f => ({ ...f, titleOnly: true as const }));
+  /** What both the title and the author found: nearer than what a looser search does. */
+  let both: FoundBook[] = [];
+  let last: FoundBook[] = [];
+  for (const [i, ask] of searchTries(title, author, background).entries()) {
+    const found = await searchFor(ask, background);
+    const right = found.filter(f => matchesBook(f, title, author));
+    if (right.length > 0)
+      return [...right, ...found.filter(f => !right.includes(f))];
+    if (i === 0 && author.trim()) both = found;
+    else {
+      const same = found.filter(f => matchesBook(f, title, ''));
+      if (same.length > 0)
+        return same.map(f => ({ ...f, titleOnly: true as const }));
+    }
+    if (found.length > 0) last = found;
+  }
+  return both.length > 0 ? both : last;
 }
 
 /**
@@ -793,30 +967,53 @@ async function editionsOf(
 }
 
 /**
- * The book's work: by ISBN, or by title and author; with no ISBN and no hit, by the title alone
- * (0.11.0), as the title search does.
+ * The book's work: by its own ID, its ISBN, or its title and author as `searchTries` asks. A looser
+ * search is only believed when its hit has the book's title (2026-12-30), so a book never gets
+ * another's details; one with an ISBN Open Library doesn't know needs the author to agree as well.
  */
-async function workHit(book: BookQuery, background = false) {
-  const ask = (b: BookQuery) =>
+async function workHit(
+  book: BookQuery,
+  background = false,
+): Promise<WorkHit | null> {
+  const ask = (url: string): Promise<unknown> =>
     get(
-      openLibraryDetailsUrl(b),
+      url,
       'application/json',
       async response => {
+        // Words too vague to look for, as in Search.
+        if (response.status === 422) return null;
         if (!response.ok)
           throw new Error(`Open Library answered ${response.status}`);
-        return parseWorkHit(await response.json());
+        return response.json();
       },
       background,
     );
   // Its own ID first (2026-12-16); one Open Library doesn't know falls back to the ISBN or title.
   if (book.olWork && parseOlWork(book.olWork)) {
-    const own = await ask(book);
+    const own = parseWorkHit(await ask(openLibraryDetailsUrl(book)));
     if (own) return own;
   }
-  const plain = { ...book, olWork: null };
-  const hit = await ask(plain);
-  if (hit || book.isbn || !book.author.trim()) return hit;
-  return ask({ ...plain, author: '' });
+  const { isbn, title, author } = book;
+  if (isbn) {
+    const hit = parseWorkHit(
+      await ask(openLibraryDetailsUrl({ ...book, olWork: null })),
+    );
+    if (hit) return hit;
+  }
+  // An ISBN-only import's "ISBN 978…" title would only find other books.
+  if (isPlaceholderTitle(title.trim())) return null;
+  for (const [i, by] of searchTries(title, author, background).entries()) {
+    const json = await ask(openLibraryWorkTryUrl(by));
+    const hit =
+      parseWorkHit(json, found => matchesBook(found, title, author)) ??
+      (isbn
+        ? null
+        : parseWorkHit(json, found => matchesBook(found, title, '')) ??
+          // Open Library matched both the title and the author, only spelled otherwise.
+          (i === 0 && author.trim() ? parseWorkHit(json) : null));
+    if (hit) return hit;
+  }
+  return null;
 }
 
 let current: BookLookup = openLibrary;

@@ -6,6 +6,7 @@ import { DEFAULT_SHARES } from '../../src/domain/profiles';
 import type { ReaderProfile } from '../../src/domain/profiles';
 import { CircleScreen } from '../../src/features/circle/CircleScreen';
 import { useCircle } from '../../src/stores/circle';
+import { useCirclePhotos } from '../../src/stores/circlePhotos';
 import { useCircles } from '../../src/stores/circles';
 import { useIdentity } from '../../src/stores/identity';
 import { useLibrary } from '../../src/stores/library';
@@ -49,6 +50,12 @@ const makeProfile = (
 beforeEach(() => {
   jest.clearAllMocks();
   useIdentity.setState({ address: 'off1me' } as any);
+  useCirclePhotos.setState({
+    circle: 'c1',
+    copies: {},
+    kept: {},
+    load: async () => {},
+  });
   useCircles.setState({ activeCircleId: 'c1', alarms: {} } as any);
   useLibrary.setState({ links: [], books: [] } as any);
   useCircle.setState({
@@ -179,4 +186,19 @@ test("what members shared about the circle's book shows, with who shared it", as
   expect(screen.getByText('Bo · p. 8')).toBeTruthy();
   expect(screen.getByText('Slow start.')).toBeTruthy();
   expect(screen.queryByText('“Elsewhere”')).toBeNull();
+});
+
+test('a copy an admin shares has its own row, which opens it (2026-12-30)', async () => {
+  useCircle.setState({
+    bookId: 'main',
+    members: [{ address: 'off1asha', name: 'Asha' }],
+  } as any);
+  useCirclePhotos.setState({
+    copies: { main: { by: 'off1asha', at: 1, of: 'x', sides: {} } },
+  });
+  await render(<CircleScreen navigation={navigation} route={route} />);
+  await act(async () => fireEvent.press(screen.getByText("Asha's copy of this book")));
+  expect(navigation.navigate).toHaveBeenCalledWith('CircleCopy', {
+    bookId: 'main',
+  });
 });

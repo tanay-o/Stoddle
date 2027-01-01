@@ -23,6 +23,7 @@ import { useLoans } from './loans';
 import { usePeople } from './people';
 import { useProfiles } from './profiles';
 import { services } from './services';
+import { addSuggestion, declineSuggestion } from './suggestions';
 
 export const KV_NOTICES_SINCE = 'notices_since';
 
@@ -85,7 +86,10 @@ function noticesFrom(from: NoticeSources, now: number): Notice[] {
     friends: from.friends,
     invites: from.invites.filter(r => !blocked.includes(r.from)),
     joins: from.joins.filter(r => !blocked.includes(r.from)),
-    circles: Object.values(from.byCircle),
+    circles: Object.values(from.byCircle).map(circle => ({
+      ...circle,
+      suggestions: circle.suggestions?.filter(s => !blocked.includes(s.by)),
+    })),
     conversations: from.inbox,
     bloom: from.bloom,
     loans: from.loans,
@@ -182,12 +186,16 @@ const joinOf = (ref: Extract<NoticeRef, { type: 'join' }>) => ({
   circleName: ref.circleName,
 });
 
-/** Accept: a friend request, a circle invite, or someone asking to join. */
+/** Accept: a friend request, a circle invite, someone asking to join, or a suggested book. */
 export async function acceptNotice(notice: Notice): Promise<void> {
   const { ref } = notice;
   if (ref.type === 'invite')
     return useCircles.getState().acceptRequest(inviteOf(ref));
   if (ref.type === 'join') return useCircles.getState().acceptJoin(joinOf(ref));
+  if (ref.type === 'suggestion') {
+    await addSuggestion(ref.circleId, ref.id);
+    return;
+  }
   if (ref.type === 'person' && notice.kind === 'friend_request') {
     const friend = useFriends
       .getState()
@@ -201,13 +209,15 @@ export async function acceptNotice(notice: Notice): Promise<void> {
   }
 }
 
-/** Decline: a friend request, a circle invite, or someone asking to join. */
+/** Decline: a friend request, a circle invite, someone asking to join, or a suggested book. */
 export async function declineNotice(notice: Notice): Promise<void> {
   const { ref } = notice;
   if (ref.type === 'invite')
     return useCircles.getState().declineRequest(inviteOf(ref));
   if (ref.type === 'join')
     return useCircles.getState().declineJoin(joinOf(ref));
+  if (ref.type === 'suggestion')
+    return declineSuggestion(ref.circleId, ref.id);
   if (ref.type === 'person' && notice.kind === 'friend_request')
     await useFriends.getState().decline(ref.address);
 }

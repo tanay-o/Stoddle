@@ -4,6 +4,7 @@ import { ulid } from 'ulid';
 import { create } from 'zustand';
 
 import {
+  CIRCLE_DOC,
   EVENTS_DOC,
   ITEMS_COLLECTION,
   RESPONSES_COLLECTION,
@@ -32,6 +33,7 @@ import { hostNearAt } from '../domain/presence';
 import type { ProfileLook } from '../domain/profile';
 import { docToCard } from '../domain/shareCard';
 import type { ShareCard } from '../domain/shareCard';
+import type { BookSuggestion } from '../domain/bookSuggestions';
 import type { CircleEvent, Rsvp } from '../domain/types';
 import { validateEvent } from '../domain/validate';
 import type { EventError } from '../domain/validate';
@@ -45,6 +47,7 @@ import { useLibrary } from './library';
 import { useUnlocks } from './unlocks';
 import { askToNotify } from './notifyPermission';
 import { services } from './services';
+import { readSuggestions } from './suggestedBooks';
 import { deviceTimeZone } from './stats';
 
 /** Doc changes arrive in bursts while phones catch up, so reload at most this often. */
@@ -68,6 +71,8 @@ export interface CircleEvents {
   responses: Responses;
   members: CircleMember[];
   myRole: Role | null;
+  /** Books members suggest (F18), for the notices. */
+  suggestions?: BookSuggestion[];
 }
 
 /** What an admin fills in. The id, and cancelling, are the store's business. */
@@ -154,6 +159,7 @@ async function loadCircle(
     }),
   );
   const me = mesh.address();
+  const { suggestions } = await readSuggestions(circleId);
   return {
     circleId,
     circleName,
@@ -161,6 +167,7 @@ async function loadCircle(
     responses: responsesFromDoc(rsvpDoc),
     members,
     myRole: me && roles[me] ? roles[me] : null,
+    suggestions,
   };
 }
 
@@ -446,7 +453,12 @@ export function attachEvents(): () => void {
   };
 
   mesh.on('doc_changed', e => {
-    if (e.doc === EVENTS_DOC || e.doc === RSVP_DOC || e.doc.startsWith('p.'))
+    if (
+      e.doc === EVENTS_DOC ||
+      e.doc === RSVP_DOC ||
+      e.doc === CIRCLE_DOC ||
+      e.doc.startsWith('p.')
+    )
       schedule(e.circle);
   });
   mesh.on('member_added', e => schedule(e.circle));

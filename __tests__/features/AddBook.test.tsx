@@ -253,11 +253,20 @@ describe('a book already on the shelf', () => {
     expect(addBook).toHaveBeenCalledWith({ ...params, status: 'finished' });
   });
 
+  test('a book with no author can be added (2026-12-30)', async () => {
+    await renderAdd({ ...params, title: 'Granta 40', author: undefined });
+    await press('Add to my shelf');
+    await choose('Finished');
+    expect(addBook).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Granta 40', author: '' }),
+    );
+  });
+
   test('a book with a mistake in it says that first', async () => {
     useLibrary.setState({ books: [mine()] });
-    await renderAdd({ ...params, author: undefined });
+    await renderAdd({ ...params, title: undefined });
     await press('Add to my shelf');
-    expect(screen.getByText('Add the author first.')).toBeTruthy();
+    expect(screen.getByText('Add the title first.')).toBeTruthy();
     expect(addBook).not.toHaveBeenCalled();
   });
 });

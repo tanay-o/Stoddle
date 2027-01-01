@@ -2,8 +2,7 @@
 /**
  * A book's details. On Log: the title on one line (scrolling when it is too long), the author
  * under it, and a line of how far you are through the book. An arrow, which stays where it is, opens
- * with a fade and a glide a 2 × 2 bento of small tiles (when you last read it, who published it and
- * when, when you started and the circles it counts in, as small badges), then your rating, the ISBN, the circles by
+ * with a fade and a glide a 2 × 2 bento of small tiles (when you last read it, your edition, when you started and the circles it counts in, as small badges), then your rating, the ISBN, the circles by
  * name, its genres and a few subjects, the description, then whatever the screen adds and the history. The book
  * view shows it open, with no heading: it has its own over the tiles.
  */
@@ -23,9 +22,11 @@ import type { SharedValue } from 'react-native-reanimated';
 import type { BindingName } from '../../domain/bindings';
 import { bookGenres, bookSubjects, pickedFor } from '../../domain/bookGenres';
 import type { BookDetails } from '../../domain/bookLookup';
-import { readableSubjects } from '../../domain/bookLookup';
+import { languageName, readableSubjects } from '../../domain/bookLookup';
+import { hasFacts, sizeLine } from '../../domain/editionFacts';
 import { isbnOfImport } from '../../domain/importCsv';
 import type { LastRead } from '../../domain/lastRead';
+import { sourceLine } from '../../domain/otherLibraries';
 import type { LibraryBook } from '../../domain/library';
 import { localDate } from '../../domain/week';
 import { CircleBadges } from '../../ui/CircleBadges';
@@ -125,9 +126,120 @@ export function BookTiles({
     });
     return { genres: kinds, subjects: bookSubjects(said, kinds, book.title) };
   }, [details?.subjects, details?.published, book.olWork, book.title]);
+  const edition = hasFacts(details?.edition) ? details!.edition! : null;
   const published = [details?.publisher, details?.published]
     .filter(Boolean)
     .join(', ');
+  const editionText = [
+    [edition?.publisher, edition?.year].filter(Boolean).join(', '),
+    edition?.language ? languageName(edition.language) : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const formatText = [edition?.format, sizeLine(edition?.size ?? null)]
+    .filter(Boolean)
+    .join('\n');
+  const series = details?.series;
+
+  const lastTile = (
+    <Tile key="last" label="Last read" bento={!always}>
+      <Text
+        style={lastRead.kind === 'never' ? styles.quiet : styles.value}
+        numberOfLines={2}
+      >
+        {lastReadText(lastRead)}
+      </Text>
+      {extra}
+    </Tile>
+  );
+  const editionTile = (
+    <Tile
+      key="edition"
+      label={editionText ? 'Your edition' : 'Published'}
+      bento={!always}
+    >
+      <Text style={editionText || published ? styles.value : styles.quiet}>
+        {editionText || published || 'Not looked up yet'}
+      </Text>
+    </Tile>
+  );
+  const startedTile = (
+    <Tile
+      key="started"
+      label={isReading ? 'Started' : 'Shelf'}
+      bento={!always}
+    >
+      <Text style={styles.value} numberOfLines={2}>
+        {isReading
+          ? book.startedAt
+            ? formatDate(localDate(book.startedAt, timeZone))
+            : 'Not yet'
+          : PILE_TITLES[book.status]}
+      </Text>
+    </Tile>
+  );
+  const countsTile = (
+    <Tile key="counts" label="Counts in" bento={!always}>
+      {sharedWith.length === 0 ? (
+        <Text style={styles.value} numberOfLines={2}>
+          Only this phone
+        </Text>
+      ) : (
+        <CircleBadges circles={sharedWith} onOpen={onOpenCircle} />
+      )}
+    </Tile>
+  );
+  /** A tile only for what is known, so a little-known book has no row of blanks (2026-12-30). */
+  const known = (label: string, value: string | null | undefined) =>
+    value ? (
+      <Tile key={label} label={label}>
+        <Text style={styles.value}>{value}</Text>
+      </Tile>
+    ) : null;
+  const seriesTile = known(
+    'Series',
+    series &&
+      [series.name, series.number ? `Book ${series.number}` : null]
+        .filter(Boolean)
+        .join('\n'),
+  );
+  const originalTile = known('Original title', edition?.originalTitle);
+  const formatTile = known('Format', formatText);
+  const small = [
+    // Log opens with its four small tiles; the book view leads with what the book is.
+    ...(always
+      ? [
+          lastTile,
+          seriesTile,
+          originalTile,
+          editionTile,
+          formatTile,
+          startedTile,
+          countsTile,
+        ]
+      : [
+          lastTile,
+          editionTile,
+          startedTile,
+          countsTile,
+          seriesTile,
+          originalTile,
+          formatTile,
+        ]),
+    <Tile key="rating" label="Your rating">
+      <Text style={styles.value}>{ratingText(book.rating) ?? 'Not rated'}</Text>
+    </Tile>,
+    <Tile key="isbn" label="ISBN">
+      <Text style={[styles.value, tabular]} selectable>
+        {isbn ?? 'None'}
+      </Text>
+    </Tile>,
+    editionText ? known('First published', details?.published) : null,
+  ].filter((tile): tile is React.ReactElement => tile !== null);
+  // Two to a row; one left over has a row of its own.
+  const rows = small.flatMap((_, i) =>
+    i % 2 === 0 ? [small.slice(i, i + 2)] : [],
+  );
 
   return (
     <View style={styles.grid}>
@@ -165,55 +277,11 @@ export function BookTiles({
             always ? undefined : LinearTransition.duration(duration.standard)
           }
         >
-          <View style={styles.row}>
-            <Tile label="Last read" bento={!always}>
-              <Text
-                style={lastRead.kind === 'never' ? styles.quiet : styles.value}
-                numberOfLines={2}
-              >
-                {lastReadText(lastRead)}
-              </Text>
-              {extra}
-            </Tile>
-            <Tile label="Published" bento={!always}>
-              <Text style={published ? styles.value : styles.quiet}>
-                {published || 'Not looked up yet'}
-              </Text>
-            </Tile>
-          </View>
-
-          <View style={styles.row}>
-            <Tile label={isReading ? 'Started' : 'Shelf'} bento={!always}>
-              <Text style={styles.value} numberOfLines={2}>
-                {isReading
-                  ? book.startedAt
-                    ? formatDate(localDate(book.startedAt, timeZone))
-                    : 'Not yet'
-                  : PILE_TITLES[book.status]}
-              </Text>
-            </Tile>
-            <Tile label="Counts in" bento={!always}>
-              {sharedWith.length === 0 ? (
-                <Text style={styles.value} numberOfLines={2}>
-                  Only this phone
-                </Text>
-              ) : (
-                <CircleBadges circles={sharedWith} onOpen={onOpenCircle} />
-              )}
-            </Tile>
-          </View>
-          <View style={styles.row}>
-            <Tile label="Your rating">
-              <Text style={styles.value}>
-                {ratingText(book.rating) ?? 'Not rated'}
-              </Text>
-            </Tile>
-            <Tile label="ISBN">
-              <Text style={[styles.value, tabular]} selectable>
-                {isbn ?? 'None'}
-              </Text>
-            </Tile>
-          </View>
+          {rows.map(row => (
+            <View key={row[0]!.key} style={styles.row}>
+              {row}
+            </View>
+          ))}
           {!always && sharedWith.length > 0 && (
             <Tile wide label="Circles">
               <Text style={styles.value}>
@@ -231,6 +299,14 @@ export function BookTiles({
               <Labels words={subjects} />
             </Tile>
           )}
+          {edition?.source ? (
+            <Text style={styles.source}>
+              {sourceLine(
+                edition.source,
+                localDate(details!.fetchedAt, timeZone),
+              )}
+            </Text>
+          ) : null}
           {details?.description ? (
             <Tile wide label="About the book">
               <Text style={styles.body} numberOfLines={allText ? undefined : 3}>
@@ -473,6 +549,11 @@ const useStyles = makeStyles((colors, type) => ({
     backgroundColor: colors.buckramSoft,
   },
   quiet: { ...type.subhead, color: colors.faded },
+  source: {
+    ...type.footnote,
+    color: colors.faded,
+    paddingHorizontal: spacing.xs,
+  },
   body: { ...type.bodySerif, color: colors.ink },
   link: { ...type.subhead, color: colors.buckram },
   more: { alignSelf: 'center' },

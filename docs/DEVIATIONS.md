@@ -1182,3 +1182,136 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - It is a row in the ledger, `photos:<book>`. Merging two copies settles it at 0, and a restore brings the row along, so neither pays twice.
 - **The demo never pays,** and one already on a phone is left out by its record.
 - Ways to earn shows the four that pay most, so this one takes the place of reaching 25%, 50% and 75%, which is under View more.
+
+## Finding little-known books (user's decisions 2026-12-30)
+
+- **Several searches, one after another** (`searchTries` in `domain/bookLookup.ts`): the title and author as given; the title without its subtitle, brackets or an article put last; the title alone; then all the words together, which finds what the title search misses. It stops at the first that finds the book: four at most with the reader waiting, two in the background. A book nobody knows used to take five searches in the background and now takes three.
+- **What is sent is the same kind of thing:** the title and author. A title and author now also go when Open Library doesn't know the book's ISBN, for its details as well as its cover.
+- **Devanagari goes in Latin letters too** (`domain/romanise.ts`), spelled as library catalogues do, which is how most of Open Library's Hindi and Marathi books are filed. Search asks for both spellings in one request. Other Indian scripts are not done yet.
+- **An Indian book is shown in its own script** (`domain/nativeScript.ts`), its title and, where it can be, its author. Open Library mostly has the exact library spelling, which is turned back letter by letter. It needs the book's language, at least one accent, and no letter the spelling never has; anything else is left as it came. The reader's own Devanagari spelling is kept when it is the same words.
+  - Checked on 51 titles and names from Library of Congress records that hold both spellings: Marathi 3 of 3, Hindi 2 of 2, Kannada 15 of 15, Tamil 25 of 27, Telugu 2 of 2, Gujarati 2 of 2. Bengali, Malayalam, Punjabi and Odia couldn't be checked, so they stay in Latin letters.
+  - A scan or an import asks Open Library for the language by the same ISBN, one request more, only for a title that looks like such a spelling. Search asks for it in the request it makes anyway. The phone's language is still never sent.
+  - Books already in the library aren't changed.
+- **A hit must have the book's title** before its details or work ID are taken. Open Library answered *The Book of Disquiet* with an unrelated old pamphlet. With an ISBN it doesn't know, the author must agree too. The cover of last resort is as it was (2026-12-16): any book of that title search.
+- **Titles in every script are compared.** Only a-z and 0-9 were, so any two Hindi titles counted as the same book, also among favourites.
+- **A translated book goes by the edition that answered**, with that edition's cover and pages. Its work ID is still the work's.
+- **A book is also known by its publisher**, for journals and guidebooks whose readers give the publisher as the author.
+- **ISBN-10 is not asked for as well.** Open Library finds the same books by either (15 of 15 tried).
+- **Measured** with `scripts/live/bookSources.live.ts`, run by hand: 26 of its 26 titles are found, up from 18. By ISBN nothing changed, 25 of 74: Open Library doesn't have the rest.
+
+## Books with no author (user's request 2026-12-30)
+
+- **An author is no longer required**, on Shelf, in Edit book, in setup or for a circle's book. Phones on older versions read a circle's book or a loan with an empty author as before.
+- **Who published it stands on the author's line** when a book has no author, as library catalogues do. By ISBN that is the edition's publisher. From a search it is filled in only when the book has a single publisher, as the list covers every edition: *Beowulf* isn't "by Penguin".
+- **One thing to know:** the New authors goal counts a publisher on that line as an author. A book with the line empty isn't counted.
+
+## Scanning the front cover (user's design, approved 2026-12-30)
+
+- **A barcode Open Library doesn't know** offers **Scan the front cover** or **Type it in**. Try again is gone there, as asking twice doesn't help; it stays, first, when the phone is offline or Open Library doesn't answer.
+- **The cover is photographed as any cover is** (`photographCover`), then its words are read on the phone (`features/scan/coverText.ts`) with the page reader. Nothing is sent.
+- **The title is the biggest words**, with the lines set like them next to it; the author is the biggest name left (`domain/coverTitle.ts`). Edition notes, quotes and publishers are left out, words read badly count for less, and capitals are written as ordinary letters.
+- **It is a guess the reader checks.** Tried on 21 covers from Open Library with Apple's reader, small pictures and not photos: about half came out right, title and author. The rest had the author bigger than the title, or fancy lettering. A tap on the right words, for the field chosen, puts them right.
+- **The photo is the book's cover, and the front of the reader's copy**, so the book's page starts with one photo taken.
+- It takes the place of reading the title page, which was planned.
+- It is also in setup's first book and in Lend, which use the same scanner. With lookups on Never, a scan still goes straight to the form.
+
+## Richer book details (pictures approved 2026-12-30)
+
+- **The reader's own edition** (`domain/editionFacts.ts`): publisher, year, language, format, printed size and translator, from Open Library's record of the book's ISBN. One request more, with the details. Before, a book showed any one of the work's publishers and the year it first came out; that stays for a book with no ISBN, and as First published.
+- **The original title** of a translation is the edition's `translation_of`, else the work's own title, which Open Library gives in the first language. **The series** comes with the search already made, else from the edition, there only when it has a number: without one it is mostly a publisher's line, such as Penguin Classics.
+- **A tile shows only for what is known.** Nothing here is sent with a loan or to a circle. It goes in the reader's own export.
+- **Books looked up before** are asked about once more when opened, only under Always allow, so Ask each time doesn't ask again for every book.
+- **The 3D book has the printed book's shape** when its width and height are known. Its thickness is the photographed spine's, else the printed one, else the page count's. Its points keep the usual width and are narrowed as they are drawn, so the open book's pages, with their notes and drawings, stay the usual shape: the book widens a little as it opens. Shelf keeps its one shape for now (`docs/IDEAS.md`, 1.3).
+- **A sharper front** (`stores/sharpFronts.ts`): Open Library's large picture of the cover the 3D book wears, kept beside the one it wears. It is used only when a small copy of both looks the same, as an ISBN's picture can be another cover. Shelf, circles and loans keep the medium one, so nothing sent gets larger.
+
+## Other libraries (user's decision and approved pictures, 2026-12-30)
+
+- **Who is asked:** Inventaire, the German National Library (DNB) for ISBNs starting 978-3, and the National Library of France (BnF) for 978-2 and 979-10. By title, Inventaire and then the other two; in the background only Inventaire. Search asks all three at once.
+- **When:** only once Open Library has answered that it doesn't know the book or has no cover, or on a tap on **Look in other libraries**. Never because it was slow, busy or down: it may well know the book.
+- **What they get:** an ISBN, or a title and author, or the words typed in Search, with the same app name and contact Open Library gets. Cookies are left out, and an answer from any other address is dropped.
+- **One setting covers all four.** Nothing goes to the three before the reader was told: in setup, in a question they say yes to, or, for those who had chosen Always allow, by a note shown once. Until then only Open Library is asked, in the background too (`stores/otherLibraries.ts`).
+- **Covers from Inventaire** are fetched and kept when Open Library has none (user's decision). No page of theirs that was read says whether their cover pictures may be reused: worth asking them. They call every picture WebP whatever it is, so its bytes decide, and a WebP is made a JPEG on the phone, which circles and loans take.
+- **Licences:** Inventaire's and DNB's data is CC0. BnF's is under the Licence Ouverte, which asks for the source and the day it was read: Book details shows both, for all three.
+- **Pace:** a request a second to each. One that says it is busy or refuses is left alone for ten minutes.
+- **An ISBN found in Search isn't kept on the book**, as with one typed there: on a book it stands for a scan. What the library said about the edition is.
+- **"Open Library doesn't know this book"** is now "Stoddle couldn't find this book", as more than one library is asked.
+- **Measured** with `scripts/live/bookSources.live.ts`: German ISBNs 10 of 10, up from 3; French 9 of 10, up from 8. The Indian ones are unchanged, 14 of 54.
+
+## A back cover that looks real (pictures approved 2026-12-30)
+
+- **A back nobody photographed is drawn** (`drawnBack` in `ui/bookSkin.ts`): the genre, the description cut at the end of a sentence, the publisher, and a white label with the ISBN and its real barcode (`domain/ean13.ts`). What isn't known is left out, and nothing is made up: no price, no praise.
+- **The reader's own photo always takes its place.** The drawn one never counts as photographed, so the ask for a photo and its Bloom stay. A Stoddle pick keeps its own back.
+- **The barcode can be scanned.** Each bar is two whole pixels wide. Drawn with Skia on a Mac, Apple's reader read it flat and at an angle; it hasn't been scanned off a phone yet.
+- **The drawn spine** sets a long title smaller before cutting it, and finds a font for a title in any script. It had only the serif's own letters, so a Hindi title would have shown as boxes.
+
+## Photos of a copy, in a circle (user's decision and approved pictures, 2026-12-30)
+
+- **Every copy is different** (user), so photos of a copy's front, spine and back go only with a loan, as before, or to a circle when its admin adds the book. The plan's sharing between friends by ISBN was dropped.
+- **The admin is asked each time** they add a book whose spine or back they photographed, in a new circle too. Leaving the question adds nothing. **Only the front cover** adds the book as before.
+- **Members get them by themselves** (`stores/circlePhotos.ts`; user's decision, later the same day: it was a tap on Get the photos at first). The admin is still asked before anything is shared.
+- **How:** the admin's member document lists the photos by their SDK attachment hash, beside the covers' own list, and a member's phone fetches the bytes with `fetchAttachmentFrom`. Only an admin's list is believed. The SDK caps one at 1 MiB; a larger photo is left out.
+- **They come from the admin's phone alone.** Members who have them don't pass them on. A photo asked for while that phone is away comes when it is near.
+- **They stay apart from the member's own copy,** in `circle_photos`, and earn no Bloom. Where the copy came from and its condition are never sent.
+- **Stop sharing** takes them back for whoever hasn't got them yet. Editing the book's ISBN, title or author drops them too.
+- A phone on an older version ignores the list. Not run on phones yet: Bluetooth needs two.
+
+## How big a circle's documents get (step 12a, measured 2026-12-30)
+
+- **The limit:** in a circle, SDK 0.36.0 sends a whole document only up to 32 KiB (`MAX_SYNC_BLOB_BYTES`). Past that, someone who joins later never gets it (`data_doc_unsyncable`, `group_space_has_no_media_path`). The spec knew only the 1 MiB cap.
+- **How it was measured:** the SDK's own engine on a Mac (its Python package, 0.36.0), with the writes Stoddle makes and made-up data. All of a document was written by one phone, so a real `rsvp`, written by many, may be somewhat larger. Not measured on phones yet.
+
+| Document | Case | Compacted size |
+| --- | --- | --- |
+| `p.<address>` | 3 books, daily, 2 months | 5.7 KiB |
+| | 3 books, daily, 1 year | 11.5 KiB |
+| | the same year, 30 shared quotes of 280 characters | 19.4 KiB |
+| | the same year, 100 shared quotes | 34.5 KiB, over |
+| | 30 quotes of 2,000 characters, alone | 40.0 KiB, over |
+| `rsvp` | 8 members, weekly for a year, with check-in | 8.2 KiB |
+| | 50 members, weekly for a year, with check-in | 50.7 KiB, over |
+| `events` | 52 meetups | 5.0 KiB |
+| `room` | 30 books | 3.1 KiB |
+
+- **When it is reached:** a daily reader's document at about 85 shared quotes. `rsvp`, with weekly meetups and check-in, after about 32 weeks with 50 members, 76 with 20, 120 with 12, and not within three years with 8.
+- **Deleting makes a document smaller:** 100 quotes took 23.8 KiB, and 5.7 KiB once 90 were deleted. So moving old entries out works. Rewriting the sessions after nine weeks doesn't pile up either.
+- **The Debug screen** (development builds) lists the open circle's documents with their sizes, over `docSize`.
+
+## Shared quotes and thoughts in more than one document (step 12b, user's decision 2026-12-30)
+
+- **What:** once a member's document nears 24 KiB, new quotes and thoughts go in `s.<address>.1`, then `.2`, each kept under 24 KiB. In one already too full, the oldest move out until it is under 24 KiB again, aiming for 20. Rules in `domain/sharedDocs.ts`, reading and writing in `stores/sharedItems.ts`.
+- **When:** as something is shared, after a session is logged in the circle, and once a launch when a circle opens.
+- **Nothing is lost on the way:** an item is saved in its new place before it leaves the old one, and in both it counts once. `save` in `MeshService.ts` waits for the SDK's flush, which `flush` doesn't.
+- **Older versions** ignore the new documents. They keep what they had received, and miss only what goes there until they update.
+- **The limit itself can't be raised:** it is fixed inside the SDK's compiled engine, with no setting, and the receiving phone would have to agree.
+- **Meetup replies stay in one document** (user, 2026-12-30). A big circle reaches the limit there after months: 32 weeks with 50 members, 76 with 20. It needs a design of its own.
+- **The fake mesh** no longer sends a whole document over 32 KiB to a phone that has none of it.
+- **Measured** with the SDK's engine: a year of daily reading and 150 quotes, 46.7 KiB, became 22.6, 22.7 and 7.5 KiB.
+- Not run on phones yet.
+
+## Members suggest a book (F18, pictures approved 2026-12-30)
+
+- **From the 1.1 plan, unchanged:** a suggestion is in the suggester's own document, under the id its book will have. Adding writes the book under that id; declining writes the id in the circle's document. No migration.
+- **The suggester's own copy goes with it** (user's decision): "when a 3D book is shared which you own, it shares the front, back and spine covers with it", so its cover isn't looked up. The form says which photos go. This widens "only an admin's photos": a member's list is believed for a book they suggested, and `suggestedBy` keeps it so once it is added.
+- **Front, spine and back come by themselves** (user's decision, the same day), and so do an admin's. A phone asks the suggester's when they are near, and doesn't keep asking while they are away. Photos of a suggestion that was taken back leave the other phones.
+- **The hold on the cover travels with the suggestion,** so a phone that gets it doesn't look the cover up first.
+- **Cover lookups for suggested books** (user's yes): by the same calls and the same Internet setting as a circle's own books, when the suggester's phone has no cover.
+- **Never sent:** a friend's copy lent to the reader, a Stoddle pick, where a copy came from, and its condition.
+- **Three waiting per member** keeps their document small (step 12). Once added, the suggestion leaves it.
+- **Older versions** show no suggestions, and get the book once it is added.
+- **In the demo** Wren suggests a book. Wren is in no circle, so made-up people's documents are read for suggestions too.
+- Not run on phones yet.
+
+## Every book at its own size (mock-up approved 2026-12-31)
+
+- **What changed:** every cover was drawn in one shape and its picture cut to fit. Now it has the book's own (`domain/bookBox.ts`, `ui/coverBox.ts`). How it looks is in `docs/DESIGN.md`.
+- **Where the size comes from:** the library's record of the edition, which the phone had already (`EditionFacts.size`). Readers can't type one in (user's decision). Open Library had one for 11 of 68 books looked at, so most books have a paperback's height and their picture's shape.
+- **The picture's shape** is read from its first bytes (`domain/pictureShape.ts`), without opening it.
+- **When a catalogue and the picture disagree** by more than about a tenth, the picture is right. A catalogue's longest side is taken as the height, so a landscape book's two sides are swapped.
+- **Sent to a circle** (user's decision): the size, in `room` `bookSizes`. Admins write it when they add a book from their shelf, and once for a book the circle had. It is a collection of its own, so an older version's edit can't drop it. Another ISBN takes it away.
+- **Also with a suggestion and a loan** (in the approved plan). A size that can't be read is ignored, never the book or the loan.
+- **No new internet call:** a book's size comes with its details, as before. An older book gets its own the next time its details are looked up.
+- **The 3D book** had a limit on its shape, from pocket to nearly square. Drawn on a Mac with the app's own code, square and landscape books turn and open cleanly, so it is gone. All open to pages of the usual shape.
+- **Peeling:** a new cover of another shape is kept inside the old one until that is off, then takes its own size.
+- **Shelf's scroll** counts books instead of points, as the distances between them differ.
+- **The demo** has a small, a large and a broad book on Want to read.
+- Not run on phones yet.

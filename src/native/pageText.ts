@@ -34,10 +34,15 @@ export interface ReadPages {
   aimed: number;
 }
 
+/** The lines in the photo at `path`, as they came. Rejects when it couldn't be read. */
+export async function readLines(path: string): Promise<PageLine[] | null> {
+  return (await native?.read(path)) ?? null;
+}
+
 /** The page or pages in the photo. Null when it couldn't be read at all. */
 export async function readPage(path: string): Promise<ReadPages | null> {
   try {
-    const lines = await native?.read(path);
+    const lines = await readLines(path);
     if (!lines) return null;
     const pages = pagesOf(lines).map(inReadingOrder);
     return { pages, aimed: aimedAt(pages) };

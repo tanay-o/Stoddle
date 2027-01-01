@@ -17,6 +17,7 @@ import type { BookMeta } from '../../domain/types';
 import { useIdentity } from '../../stores/identity';
 import { useChat } from '../../stores/chat';
 import { useCircle } from '../../stores/circle';
+import { useCirclePhotos } from '../../stores/circlePhotos';
 import { useCircles } from '../../stores/circles';
 import { useLibrary } from '../../stores/library';
 import { chooseCircleProfile } from '../../stores/profileSync';
@@ -38,6 +39,7 @@ import {
   LogIcon,
   PersonAddIcon,
   PlusIcon,
+  PrintBookIcon,
   QrCodeIcon,
 } from '../../ui/icons';
 import { useNavigationStyles } from '../../ui/navigation';
@@ -64,6 +66,7 @@ import { BackgroundPicker } from './BackgroundPicker';
 import { PaintingPlacer } from './PaintingPlacer';
 import { CircleSummary, Leaderboard } from './Leaderboard';
 import { ReadersRow } from './ReadersRow';
+import { SuggestedBooks } from './SuggestedBooks';
 import { useDialInset } from '../../ui/dialInset';
 import type { CircleBook } from '../../domain/circleBooks';
 import { useShelfMatch } from './shelfBook';
@@ -141,6 +144,19 @@ export function CircleScreen({ navigation }: Props) {
   const bookId = useCircle(state => state.bookId);
   const selectBook = useCircle(state => state.selectBook);
   const covers = useCircle(state => state.covers);
+  /** Photos an admin shares of their own copy (2026-12-30). */
+  const sharedCopy = useCirclePhotos(state =>
+    bookId && state.circle === activeCircleId
+      ? state.copies[bookId]
+      : undefined,
+  );
+  useEffect(() => {
+    if (activeCircleId)
+      useCirclePhotos
+        .getState()
+        .load(activeCircleId)
+        .catch(warning => console.warn('[circle] photos', warning));
+  }, [activeCircleId]);
   const chatUnread = useChat(state => state.unread);
   const links = useLibrary(state => state.links);
   const readCircleBook = useLibrary(state => state.readCircleBook);
@@ -329,7 +345,7 @@ export function CircleScreen({ navigation }: Props) {
             {book && binding ? (
               <ClothRise binding={binding} height={clothHeight} />
             ) : null}
-            {(books.length > 1 || isAdmin) && (
+            {(books.length > 1 || myRole !== null) && (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -363,11 +379,16 @@ export function CircleScreen({ navigation }: Props) {
                     />
                   </Pressable>
                 ))}
-                {isAdmin && (
+                {myRole !== null && (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Add a book"
-                    onPress={() => navigation.navigate('AddCircleBook')}
+                    accessibilityLabel={isAdmin ? 'Add a book' : 'Suggest a book'}
+                    onPress={() =>
+                navigation.navigate(
+                  'AddCircleBook',
+                  isAdmin ? undefined : { suggest: true },
+                )
+              }
                     style={styles.shelfBook}
                   >
                     <View style={styles.addCover}>
@@ -389,6 +410,7 @@ export function CircleScreen({ navigation }: Props) {
                       size="title"
                       title={book.title}
                       image={bookId ? covers[bookId] : undefined}
+                      printed={books.find(b => b.id === bookId)?.size}
                     />
                   </HeldCover>
                   <View style={styles.titleText}>
@@ -433,6 +455,13 @@ export function CircleScreen({ navigation }: Props) {
               <ReadersRow readers={readers} />
             </View>
 
+            <SuggestedBooks
+              onChange={suggestionId =>
+                navigation.navigate('AddCircleBook', { suggestionId })
+              }
+              onCopy={id => navigation.navigate('CircleCopy', { bookId: id })}
+            />
+
             <Group inset={insets.icon}>
               {book &&
                 (readingIn ? (
@@ -454,6 +483,18 @@ export function CircleScreen({ navigation }: Props) {
                     onPress={startReading}
                   />
                 ))}
+              {sharedCopy && bookId ? (
+                <Row
+                  title={
+                    sharedCopy.by === me
+                      ? 'Your photos of this book'
+                      : `${memberName(sharedCopy.by)}'s copy of this book`
+                  }
+                  chevron
+                  left={<PrintBookIcon {...icon} />}
+                  onPress={() => navigation.navigate('CircleCopy', { bookId })}
+                />
+              ) : null}
               <Row
                 title={`Members (${members.length})`}
                 chevron

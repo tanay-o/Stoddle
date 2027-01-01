@@ -623,8 +623,7 @@ export const CEREMONY = 'Philosopher-Bold';
  * be set in it on a code's card (1.2, user-approved pictures). Any other name takes the text face
  * whole, never half and half.
  */
-export const inCeremony = (words: string): boolean =>
-  /^[ -~À-ÿ]*$/.test(words);
+export const inCeremony = (words: string): boolean => /^[ -~À-ÿ]*$/.test(words);
 
 /** Shrikhand, a bold retro face for the goals' numbers and the year on the dial (F22), only for figures. */
 export const FIGURES = 'Shrikhand-Regular';
@@ -799,7 +798,10 @@ export const shelfBend = {
   strength: { light: 0.18, dark: 0.55 },
 };
 
-/** A book cover's size in each place it appears (see `BookCover`). */
+/**
+ * An ordinary book's cover in each place it appears. A book's own is worked out from it, by its
+ * shape and size (`ui/coverBox.ts`, 2026-12-31).
+ */
 export const coverSizes = {
   /** In the binding picker. */
   pick: { width: 30, height: 42 },
@@ -816,6 +818,8 @@ export const coverSizes = {
   /** On its own in the book view. */
   large: { width: 180, height: 264 },
 };
+/** The broadest large cover: it leaves room beside it for the book's other covers and the plus. */
+export const largeWidest = 224;
 
 /**
  * Each circle's books on Circles: a straight shelf like Reading now, edge to edge, its covers
@@ -945,6 +949,9 @@ export const bookPaper = {
   smallInk: '#6B5F52',
   pen: '#23395B',
   marker: 'rgba(233, 201, 90, 0.53)',
+  /** The barcode's own label, which a scanner reads. */
+  label: '#FFFFFF',
+  bars: '#000000',
 };
 /** The back of a cover as it is peeled off (1.2): plain card, the same in every theme. */
 export const coverBack = '#F0E8D6';

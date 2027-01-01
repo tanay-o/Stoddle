@@ -46,6 +46,8 @@ export async function storageSummary(db: Db): Promise<StorageSummary> {
            UNION SELECT image FROM cover_unlocks
            UNION SELECT image FROM circle_covers
            UNION SELECT image FROM edition_images WHERE image IS NOT NULL
+           UNION SELECT image FROM sharp_fronts WHERE image IS NOT NULL
+           UNION SELECT image FROM circle_photos WHERE image IS NOT NULL
            UNION SELECT front FROM book_copies WHERE front IS NOT NULL
            UNION SELECT spine FROM book_copies WHERE spine IS NOT NULL
            UNION SELECT back FROM book_copies WHERE back IS NOT NULL)`,

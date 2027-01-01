@@ -498,3 +498,46 @@ describe('reminders', () => {
     expect(notifier.badge).toBe(0);
   });
 });
+
+describe('a book a member suggests', () => {
+  const suggestion = (id: string) => ({
+    id,
+    by: 'off1peer',
+    name: 'Ana',
+    at: 1,
+    state: 'waiting' as const,
+    book: {
+      title: `Book ${id}`,
+      author: '',
+      totalPages: 1,
+      wordsPerPage: 275,
+      startDate: '2027-01-01',
+      targetFinish: '2027-01-02',
+    },
+  });
+  const holds = (...ids: string[]) => ({
+    [circle]: {
+      circleId: circle,
+      circleName: 'Club',
+      events: [],
+      responses: {},
+      members: [],
+      myRole: 'admin' as const,
+      suggestions: ids.map(suggestion),
+    },
+  });
+  const posted = () =>
+    notifier.posted
+      .map(p => p.id)
+      .filter(id => id.startsWith('suggestion:'));
+
+  test('is announced to an admin when it arrives, not when it waited since before', async () => {
+    useIdentity.setState({ phase: 'ready', address: 'off1me' });
+    useEvents.setState({ byCircle: holds('old') });
+    await settle();
+    expect(posted()).toEqual([]);
+    useEvents.setState({ byCircle: holds('old', 'new') });
+    await settle();
+    expect(posted()).toEqual([`suggestion:${circle}:new`]);
+  });
+});

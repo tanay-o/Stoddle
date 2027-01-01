@@ -91,6 +91,44 @@ export function bendPath(width: number, y: number, dip: number): string {
   return `M0 ${y} Q ${width / 2} ${y + 2 * dip} ${width} ${y}`;
 }
 
+/** The value at place `at` of a row of them, part of the way between two places too. */
+export function valueAt(values: readonly number[], at: number): number {
+  'worklet';
+  const last = values.length - 1;
+  if (last < 0) return 0;
+  const p = Math.max(0, Math.min(last, at));
+  const i = Math.min(Math.max(0, last - 1), Math.floor(p));
+  const next = values[Math.min(last, i + 1)]!;
+  return values[i]! + (next - values[i]!) * (p - i);
+}
+
+/** The other way round: the place in a rising row where it reaches `value`. */
+export function placeOf(values: readonly number[], value: number): number {
+  'worklet';
+  const last = values.length - 1;
+  if (last <= 0 || value <= values[0]!) return 0;
+  for (let i = 1; i <= last; i++) {
+    const [from, to] = [values[i - 1]!, values[i]!];
+    if (value <= to)
+      return i - 1 + (to > from ? (value - from) / (to - from) : 1);
+  }
+  return last;
+}
+
+/**
+ * Where the middle of each cover is along a shelf of books of their own widths, from the first
+ * one's, with the same gap between every two (2026-12-31).
+ */
+export function shelfMiddles(widths: readonly number[], gap: number): number[] {
+  const middles: number[] = [];
+  widths.forEach((width, i) => {
+    middles.push(
+      i === 0 ? 0 : middles[i - 1]! + (widths[i - 1]! + width) / 2 + gap,
+    );
+  });
+  return middles;
+}
+
 /** The cover in the middle of the shelf, from how far it has scrolled. */
 export function centredIndex(
   scrollX: number,
@@ -101,12 +139,6 @@ export function centredIndex(
   if (count <= 0 || step <= 0) return 0;
   const index = Math.round(scrollX / step);
   return Math.max(0, Math.min(count - 1, index));
-}
-
-/** How far to scroll so that cover `index` sits in the middle. */
-export function scrollFor(index: number, step: number): number {
-  'worklet';
-  return Math.max(0, index) * step;
 }
 
 /**
@@ -135,10 +167,16 @@ export function settleIndex(
   return centredIndex(scrollX + velocity * FLING_CARRY, step, count);
 }
 
-/** Keeps a scroll between the first cover and the last of `count` in the middle. */
-export function clampScroll(x: number, count: number, step: number): number {
+/** The same on a shelf of books of their own widths (`shelfMiddles`): the book it rests on. */
+export function settlePlace(
+  middles: readonly number[],
+  at: number,
+  velocity: number,
+): number {
   'worklet';
-  return Math.max(0, Math.min(Math.max(0, count - 1) * step, x));
+  return Math.round(
+    placeOf(middles, valueAt(middles, at) + velocity * FLING_CARRY),
+  );
 }
 
 /**

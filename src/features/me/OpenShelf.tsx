@@ -21,7 +21,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { Rect } from '../../domain/coverFlight';
-import { fanPose, FAN_COVERS } from '../../domain/shelfFan';
+import { FAN_COVERS, FAN_FOOT, fanPose } from '../../domain/shelfFan';
 import { ease } from '../../ui/motion';
 import { measureInWindow } from '../../ui/measure';
 
@@ -30,7 +30,11 @@ import { haptics } from '../../ui/haptics';
 import { makeStyles, radius, spacing, useColors } from '../../ui/theme';
 import { DURATION } from '../../domain/motionValues';
 import { MyCover } from '../MyCover';
+import { useCoverBoxes } from '../useCoverBoxes';
 import { holdBook } from '../holdBook';
+
+/** A title has at least this, under a narrow book. */
+const TITLE_ROOM = 64;
 
 export interface ShelfBook {
   id: string;
@@ -58,6 +62,7 @@ export function OpenShelf({
   const styles = useStyles();
   const colors = useColors();
   const reduceMotion = useReducedMotion();
+  const { boxes, tallest } = useCoverBoxes('title', books);
   const fly = from !== null && !reduceMotion;
   // The rest fades in after the fan's covers have set off.
   const after = fly
@@ -118,29 +123,34 @@ export function OpenShelf({
               accessibilityLabel={b.title}
               onPress={() => onBook(b.id)}
               {...holdBook(b.id)}
-              style={styles.book}
+              style={{
+                ...styles.book,
+                width: Math.max(TITLE_ROOM, boxes[i]!.width),
+              }}
             >
-              {fly && i < FAN_COVERS ? (
-                <FromFan from={from} depth={i}>
-                  <MyCover
-                    bookId={b.id}
-                    binding={b.binding}
-                    size="title"
-                    title={b.title}
-                    image={b.image}
-                  />
-                </FromFan>
-              ) : (
-                <Animated.View entering={after}>
-                  <MyCover
-                    bookId={b.id}
-                    binding={b.binding}
-                    size="title"
-                    title={b.title}
-                    image={b.image}
-                  />
-                </Animated.View>
-              )}
+              <View style={[styles.stand, { height: tallest }]}>
+                {fly && i < FAN_COVERS ? (
+                  <FromFan from={from} depth={i}>
+                    <MyCover
+                      bookId={b.id}
+                      binding={b.binding}
+                      size="title"
+                      title={b.title}
+                      image={b.image}
+                    />
+                  </FromFan>
+                ) : (
+                  <Animated.View entering={after}>
+                    <MyCover
+                      bookId={b.id}
+                      binding={b.binding}
+                      size="title"
+                      title={b.title}
+                      image={b.image}
+                    />
+                  </Animated.View>
+                )}
+              </View>
               <Animated.Text
                 entering={after}
                 style={styles.bookTitle}
@@ -183,7 +193,8 @@ function FromFan({
           setStart({
             dx:
               from.x + from.width / 2 + pose.translateX - (to.x + to.width / 2),
-            dy: from.y + from.height / 2 - (to.y + to.height / 2),
+            // The fan's covers stand on its foot.
+            dy: from.y + from.height - FAN_FOOT - (to.y + to.height),
           });
         }
         setReady(true);
@@ -244,6 +255,8 @@ const useStyles = makeStyles((colors, type) => ({
     paddingHorizontal: spacing.row,
   },
   row: { gap: spacing.row, paddingHorizontal: spacing.row },
-  book: { width: 72, gap: spacing.xs },
+  book: { gap: spacing.xs },
+  /** The covers stand on one line, and the titles start on one. */
+  stand: { justifyContent: 'flex-end', alignItems: 'flex-start' },
   bookTitle: { ...type.caption, color: colors.ink },
 }));

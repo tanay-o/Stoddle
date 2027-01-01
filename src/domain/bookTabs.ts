@@ -225,7 +225,7 @@ export function edgeShows(side: Side, pose: BookPose): boolean {
   const eye = BOOK.eye / pose.scale;
   if (side === 'right') {
     // Its middle, `half` from the middle of the book, and the way it faces.
-    const half = BOOK.width / 2;
+    const half = (BOOK.width / 2) * (pose.wide ?? 1);
     const [x, back] = [ca, -sa];
     return x * -(half * x) + back * ct * (eye - half * back * ct) > 0;
   }

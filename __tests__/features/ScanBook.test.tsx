@@ -20,6 +20,14 @@ const scan = (code: string) => {
   show(frame);
 };
 
+const mockPhotograph = jest.fn();
+const mockRead = jest.fn();
+jest.mock('../../src/features/scan/openBookPhoto', () => ({
+  photographCover: (...args: unknown[]) => mockPhotograph(...args),
+}));
+jest.mock('../../src/features/scan/coverText', () => ({
+  readCover: (image: string) => mockRead(image),
+}));
 jest.mock('../../src/features/scan/qrOutput', () => ({
   useQrOutput: (onFrame: (frame: object) => void) => {
     show = onFrame;
@@ -55,7 +63,7 @@ let lookup: { online: jest.Mock; find: jest.Mock };
 async function scanCode(code: string, params?: object) {
   await render(
     <ScanBookScreen
-      navigation={{ replace } as any}
+      navigation={{ replace, setOptions: jest.fn() } as any}
       route={{ params } as any}
     />,
   );
@@ -248,15 +256,125 @@ test('a failed lookup can be tried again without asking twice', async () => {
   );
 });
 
+const COVER = 'data:image/jpeg;base64,/9j/FRONT';
+const line = (text: string, y: number, height: number) => ({
+  text,
+  x: 0.1,
+  y,
+  width: 0.8,
+  height,
+  confidence: 1,
+});
+/** A barcode nobody knows, then its front cover photographed. */
+async function scanCover() {
+  lookup.find.mockResolvedValue(null as any);
+  mockPhotograph.mockResolvedValue(COVER);
+  await scanCode(DUNE);
+  await act(async () => fireEvent.press(screen.getByText('Allow once')));
+  await act(async () =>
+    fireEvent.press(screen.getByText('Scan the front cover')),
+  );
+}
+
+describe('a barcode Open Library does not know (2026-12-30)', () => {
+  test("the front cover's words fill in the title and author, and its photo is the cover", async () => {
+    mockRead.mockResolvedValue([
+      line('FRANK HERBERT', 0.9, 0.05),
+      line('DUNE', 0.2, 0.25),
+    ]);
+    await scanCover();
+    expect(screen.queryByText('Try again')).toBeNull();
+    expect(screen.getByLabelText('Title').props.value).toBe('Dune');
+    expect(screen.getByLabelText('Author').props.value).toBe('Frank Herbert');
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Pages'), '604'),
+    );
+    await act(() => fireEvent.press(screen.getByText('Next')));
+    expect(replace).toHaveBeenCalledWith('ScannedBook', {
+      isbn: DUNE,
+      title: 'Dune',
+      author: 'Frank Herbert',
+      totalPages: 604,
+      cover: COVER,
+      front: COVER,
+    });
+    expect(lookup.find).toHaveBeenCalledTimes(1);
+  });
+
+  test('tapping words on the cover puts them right, for the field chosen', async () => {
+    mockRead.mockResolvedValue([
+      line('Salman Rushdie', 0.1, 0.25),
+      line("Midnight's Children", 0.7, 0.15),
+    ]);
+    await scanCover();
+    const tap = (words: string) =>
+      act(() => fireEvent.press(screen.getByLabelText(`Use “${words}”`)));
+    await tap('Salman Rushdie');
+    await tap("Midnight's Children");
+    expect(screen.getByLabelText('Title').props.value).toBe(
+      "Midnight's Children",
+    );
+    await act(() => fireEvent(screen.getByLabelText('Author'), 'focus'));
+    await tap('Salman Rushdie');
+    expect(screen.getByLabelText('Author').props.value).toBe('Salman Rushdie');
+  });
+
+  test('a cover that cannot be read keeps the photo and asks for the title', async () => {
+    mockRead.mockResolvedValue(null);
+    await scanCover();
+    expect(
+      screen.getByText(
+        "Stoddle couldn't read this cover. Type the title in, and the photo stays as its cover.",
+      ),
+    ).toBeTruthy();
+    await act(() => fireEvent.press(screen.getByText('Next')));
+    expect(replace).not.toHaveBeenCalled();
+    await act(() =>
+      fireEvent.changeText(screen.getByLabelText('Title'), 'Granta 40'),
+    );
+    await act(() => fireEvent.press(screen.getByText('Next')));
+    // No author is needed.
+    expect(replace).toHaveBeenCalledWith(
+      'ScannedBook',
+      expect.objectContaining({ title: 'Granta 40', author: '', cover: COVER }),
+    );
+  });
+
+  test('leaving the camera without a photo stays on the question', async () => {
+    lookup.find.mockResolvedValue(null as any);
+    mockPhotograph.mockResolvedValue(null);
+    await scanCode(DUNE);
+    await act(async () => fireEvent.press(screen.getByText('Allow once')));
+    await act(async () =>
+      fireEvent.press(screen.getByText('Scan the front cover')),
+    );
+    expect(screen.getByText('Type it in')).toBeTruthy();
+  });
+
+  test('offline, the cover can be scanned too, and nothing is sent', async () => {
+    lookup.online.mockResolvedValue(false);
+    mockPhotograph.mockResolvedValue(COVER);
+    mockRead.mockResolvedValue([line('Dune', 0.2, 0.25)]);
+    await scanCode(DUNE);
+    expect(screen.getByText('Try again')).toBeTruthy();
+    await act(async () =>
+      fireEvent.press(screen.getByText('Scan the front cover')),
+    );
+    expect(screen.getByLabelText('Title').props.value).toBe('Dune');
+    expect(lookup.find).not.toHaveBeenCalled();
+  });
+});
+
 test('a book Open Library does not know says so before the form', async () => {
   lookup.find.mockResolvedValue(null as any);
   await scanCode(DUNE);
   await act(async () => fireEvent.press(screen.getByText('Allow once')));
-  const text =
-    "Open Library doesn't know this one. You can fill in the details yourself.";
-  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.getByText("Stoddle couldn't find this book.")).toBeTruthy();
   await act(() => fireEvent.press(screen.getByText('Type it in')));
-  expect(replace).toHaveBeenCalledWith('AddBook', { isbn: DUNE, note: text });
+  expect(replace).toHaveBeenCalledWith('AddBook', {
+    isbn: DUNE,
+    note: "Stoddle couldn't find this book. You can fill in the details yourself.",
+  });
 });
 
 test('typing it in while it looks stops waiting for the answer', async () => {

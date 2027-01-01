@@ -170,10 +170,16 @@ export interface BookInput {
 
 export type BookInputError =
   | 'TITLE_REQUIRED'
-  | 'AUTHOR_REQUIRED'
   | 'PAGES_NOT_POSITIVE';
 
+/** “Dune” by Frank Herbert, or “Granta 40” for a book with no author. */
+export function titleBy(book: { title: string; author: string }): string {
+  const author = book.author.trim();
+  return author === '' ? `“${book.title}”` : `“${book.title}” by ${author}`;
+}
+
 /**
+ * A magazine or a guidebook often has no author, so none is asked for (user's request 2026-12-30).
  * A book you are reading needs its page count; one on another pile may leave it at 0, not known
  * yet, as imports often do.
  */
@@ -182,7 +188,6 @@ export function validateLibraryBook(
 ): BookInputError[] {
   const errors: BookInputError[] = [];
   if (input.title.trim() === '') errors.push('TITLE_REQUIRED');
-  if (input.author.trim() === '') errors.push('AUTHOR_REQUIRED');
   const least = (input.status ?? 'reading') === 'reading' ? 1 : 0;
   if (!Number.isInteger(input.totalPages) || input.totalPages < least)
     errors.push('PAGES_NOT_POSITIVE');

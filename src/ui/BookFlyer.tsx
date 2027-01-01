@@ -40,7 +40,8 @@ export function BookFlyer({
 }) {
   const stuck = useMemo(() => tabMeshes(tabs), [tabs]);
   const picture = useDerivedValue(() => {
-    const pose = bookFlight(from, to, progress.value, turn, parts.model.depth);
+    const { depth, wide } = parts.model;
+    const pose = bookFlight(from, to, progress.value, turn, depth, wide);
     return createPicture(
       canvas => {
         'worklet';

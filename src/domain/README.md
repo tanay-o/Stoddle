@@ -17,10 +17,12 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   search, results you already have, and when the results end), `textEncoding.ts` (1.1: UTF-8 or
   Windows-1252), `timeLeft.ts` and `coverStream.ts` (1.1: the Importing page's time and rows), `xlsxRows.ts` and
   `xmlTree.ts` (Excel sheets and a forgiving XML/HTML reader for it), `isbn.ts`,
+  `bookBox.ts` (how large and in which shape a book's cover is drawn), `pictureShape.ts` (a picture's shape from its first bytes),
   `coverStatus.ts` (2026-12-15: which books are still a binding, and why),
   `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a
   restore that only adds, but for which profile is main), `picks.ts` (the Stoddle picks: 14 to 27 chosen from the profile's genres out of `quotedPicks.ts`, whose lines `scripts/check-pick-quotes.py` checks; `picksCatalog.ts` only finds the covers of picks from before 1.2; `pickPage.ts` is the page inside one; a few on each shelf; untouched picks count in no stat, see `countedBooks` in `library.ts`).
 - **Circles and sync:** `docs.ts` (doc names, the chat envelope `encodeChat`/`decodeChat`),
+  `docSizes.ts` (the 32 KiB a new member can be sent of one document), `sharedDocs.ts` (which document a shared quote goes in), `bookSuggestions.ts` (F18: books members suggest),
   `docJson.ts`, `memberDoc.ts`, `circleBooks.ts`, `eventDocs.ts`, `events.ts`, `readingWindow.ts`,
   `ranking.ts`, `validate.ts`, `types.ts`, `presence.ts`, `people.ts`, `profile.ts`, `profiles.ts`,
   `shareCard.ts`, `friends.ts`, `syncHealth.ts` (what is wrong with nearby sync, its words for
@@ -33,7 +35,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   meetup and reading reminders to schedule), `notificationPrefs.ts`.
 - **Bloom and covers:** `bloom.ts` (every amount and limit),
   `bloomHistory.ts` (the ledger newest first and day by day), `unlocks.ts` (milestones,
-  the book view's covers, and which one opens next), `peel.ts` (1.2: a cover rolling off a book under a finger), `bookLookup.ts` (parsing Open Library),
+  the book view's covers, and which one opens next), `peel.ts` (1.2: a cover rolling off a book under a finger), `bookLookup.ts` (parsing Open Library, and which searches to make for a book), `romanise.ts` (Hindi and Marathi in Latin letters, for those searches), `coverTitle.ts` (the title and author among the words on a front cover), `nativeScript.ts` (a library spelling back in the book's own script),
   `lookupErrorText.ts` (the words for a lookup that failed: offline, slow, server, no network),
   `detailsState.ts` (the details gem), `coverColours.ts`.
 - **Look and motion:** `bindings.ts` (never reorder: hashes index it), `look.ts`, `motionValues.ts`,

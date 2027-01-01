@@ -49,10 +49,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { bindingForTitle } from '../../domain/bindings';
+import { coverShape, realBox } from '../../domain/bookBox';
 import { flightPose } from '../../domain/coverFlight';
 import type { Rect } from '../../domain/coverFlight';
 import { bookPage, furthestLogged } from '../../domain/library';
 import { minutesLabel } from '../../domain/minuteOptions';
+import { pictureShape } from '../../domain/pictureShape';
 import { minutesLeft, speed } from '../../domain/stats';
 import { savedQuotes, savedThoughts } from '../../domain/sessionNotes';
 import type { Session } from '../../domain/types';
@@ -64,18 +66,13 @@ import { usePageScan } from '../../stores/pageScan';
 import { useHowWasIt } from '../../stores/howWasIt';
 import { useLogDraft } from '../../stores/logDraft';
 import { useLogPage } from '../../stores/logPage';
+import { usePrintedSize } from '../../stores/printedSizes';
 import type { LogPageRequest } from '../../stores/logPage';
+import { coverBox } from '../../ui/coverBox';
 import { EdgeBack } from '../../ui/EdgeSwipe';
 import { haptics } from '../../ui/haptics';
 import { motionTiming } from '../../ui/motion';
-import {
-  coverSizes,
-  makeStyles,
-  radius,
-  sizes,
-  spacing,
-  useColors,
-} from '../../ui/theme';
+import { makeStyles, radius, sizes, spacing, useColors } from '../../ui/theme';
 import { LogForm } from './LogForm';
 import type { LogFormDraft, LogTab, SessionInput } from './LogForm';
 import { discardTimer, openLogFor } from './openLog';
@@ -94,8 +91,9 @@ import { HeldCover } from '../HeldCover';
 /** How far down, or how fast, a swipe on the page closes it. */
 const CLOSE_DRAG = 120;
 const CLOSE_VELOCITY = 800;
-/** The cover's height beside the book's title. */
-const COVER_HEIGHT = 108;
+/** An ordinary book's cover beside the title, and how broad one may be. */
+const COVER = { width: 74, height: 108 };
+const COVER_WIDEST = 116;
 
 export function LogPage() {
   const request = useLogPage(state => state.open);
@@ -186,14 +184,18 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   const page = book && !onFinished ? bookPage(book, sessions) : 0;
 
   // Where the cover lands: on the left under the bar.
-  const coverWidth = Math.round(
-    (COVER_HEIGHT * coverSizes.large.width) / coverSizes.large.height,
+  const printed = usePrintedSize(request.bookId);
+  const [large, small] = useMemo(
+    () => [
+      coverBox('large', cover, printed),
+      realBox(COVER, coverShape(printed, pictureShape(cover)), COVER_WIDEST),
+    ],
+    [cover, printed],
   );
   const to: Rect = {
     x: spacing.md,
     y: insets.top + sizes.minTap + spacing.sm,
-    width: coverWidth,
-    height: COVER_HEIGHT,
+    ...small,
   };
   const panelHeight = window.height;
 
@@ -598,12 +600,7 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
   }
 
   const art = (
-    <View
-      style={[
-        styles.coverInner,
-        { transform: [{ scale: to.width / coverSizes.large.width }] },
-      ]}
-    >
+    <View style={[large, { transform: [{ scale: to.width / large.width }] }]}>
       <MyCover
         bookId={book.id}
         binding={binding}
@@ -645,7 +642,9 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
                 { width: to.width, height: to.height },
                 flying && styles.away,
               ]}
-              label={`${book.title}, by ${book.author}`}
+              label={
+                book.author ? `${book.title}, by ${book.author}` : book.title
+              }
             >
               {art}
             </HeldCover>
@@ -704,8 +703,8 @@ function LogPageBody({ request }: { request: LogPageRequest }) {
           totalPages={book.totalPages}
           initial={initial}
           edition={editionLine(
-            details?.publisher,
-            details?.published,
+            details?.edition?.publisher ?? details?.publisher,
+            details?.edition?.year ?? details?.published,
             book.isbn,
           )}
           pace={paceLine(sessions, page, book.totalPages, Date.now())}
@@ -844,10 +843,6 @@ const useStyles = makeStyles((colors, type) => ({
   flight: { position: 'absolute' },
   away: { opacity: 0 },
   lookUpDock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  coverInner: {
-    width: coverSizes.large.width,
-    height: coverSizes.large.height,
-  },
   panel: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.paper,

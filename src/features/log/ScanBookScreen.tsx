@@ -15,6 +15,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { LIBRARY_NAMES, sourceOf } from '../../domain/otherLibraries';
 import { bookLookup } from '../../data/bookLookup';
 import {
   lookingHint,
@@ -32,8 +33,10 @@ import { measureInWindow } from '../../ui/measure';
 import {
   allowTitle,
   LOOKUPS_OFF,
+  OTHERS_TOO,
   lookupFailureText,
   offlineText,
+  toldOfOthers,
   useLookupConsent,
 } from '../lookupConsent';
 import { makeStyles, radius, sizes, spacing } from '../../ui/theme';
@@ -41,7 +44,9 @@ import { CameraAccess, ScanCamera, useScreenCamera } from '../scan/ScanCamera';
 import { useQrOutput } from '../scan/qrOutput';
 import type { ScanFrame } from '../scan/qrOutput';
 import { printedIsbn } from './AddBookScreen';
+import { photographCover } from '../scan/openBookPhoto';
 import { afterScan } from './afterScan';
+import { CoverCheck } from './CoverCheck';
 import type { BookDraft, LogParams } from './LogNavigator';
 
 type Props = NativeStackScreenProps<LogParams, 'ScanBook'>;
@@ -53,7 +58,16 @@ type Step =
   | { kind: 'ask'; isbn: string }
   | { kind: 'finding'; isbn: string }
   /** `allowed`: the reader already said yes, so trying again doesn't ask. */
-  | { kind: 'failed'; isbn: string; text: string; allowed: boolean }
+  | {
+      kind: 'failed';
+      isbn: string;
+      text: string;
+      allowed: boolean;
+      /** Open Library answered that it doesn't know it, so asking again won't help. */
+      unknown?: boolean;
+    }
+  /** Its front cover photographed, and the words on it checked (2026-12-30). */
+  | { kind: 'cover'; isbn: string; image: string }
   | { kind: 'cameraError'; text: string };
 
 const HINTS: Record<LookingHint, string> = {
@@ -64,6 +78,8 @@ const HINTS: Record<LookingHint, string> = {
   notBook: "That barcode isn't a book's ISBN.",
 };
 
+const UNKNOWN = "Stoddle couldn't find this book.";
+
 /** How often the hint is looked at again while nothing new is read. */
 const HINT_EVERY_MS = 500;
 const FRAME_BORDER = 3;
@@ -73,7 +89,7 @@ const SHAPE = { width: (sizes.scanCard * 2) / 3, height: sizes.scanCard };
 export const LOOKUP_CONSENT = {
   title: allowTitle('look up this book online'),
   message:
-    'To get its cover, details and editions, Stoddle sends Open Library its ISBN, then the ID Open Library has for it. Nothing else is sent.',
+    `To get its cover, details and editions, Stoddle sends Open Library its ISBN, then the ID Open Library has for it. ${OTHERS_TOO} Nothing else is sent.`,
 };
 
 export function ScanBookScreen({ navigation, route }: Props) {
@@ -86,18 +102,31 @@ export function ScanBookScreen({ navigation, route }: Props) {
     if (screen === 'ScannedBook') navigation.replace(screen, params);
     else navigation.replace(screen, params);
   };
-  return <ScanBook onDraft={fill} onNoIsbn={() => fill({})} />;
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    if (checking) navigation.setOptions({ title: 'Is this right?' });
+  }, [navigation, checking]);
+  return (
+    <ScanBook
+      onDraft={fill}
+      onNoIsbn={() => fill({})}
+      onChecking={setChecking}
+    />
+  );
 }
 
 /** The scanner and its lookup, handing on a draft: to the add form, or to lending. */
 export function ScanBook({
   onDraft,
   onNoIsbn,
+  onChecking,
   bare = false,
 }: {
   onDraft: (draft: BookDraft) => void;
   /** Type it in before any ISBN was read; without it, the button waits for one. */
   onNoIsbn?: () => void;
+  /** The words read from a cover are being checked, or not any more. */
+  onChecking?: (checking: boolean) => void;
   /**
    * In setup (1.2): no dial or mist, the camera fills its room with the hint over it, and the page
    * round it has the ways past.
@@ -190,9 +219,13 @@ export function ScanBook({
       const found = await bookLookup().find(isbn);
       if (mine !== turn.current) return;
       if (!found) {
-        failed(
-          "Open Library doesn't know this one. You can fill in the details yourself.",
-        );
+        setStep({
+          kind: 'failed',
+          isbn,
+          text: UNKNOWN,
+          allowed: true,
+          unknown: true,
+        });
         return;
       }
       leaveWith({
@@ -203,12 +236,27 @@ export function ScanBook({
         ...(found.cover ? { cover: found.cover } : {}),
         ...(found.coverId ? { coverId: found.coverId } : {}),
         lookedUp: true,
-        note: 'Filled in from Open Library. Have a look before you add it.',
+        note: `Filled in from ${
+          LIBRARY_NAMES[sourceOf(found) ?? 'openLibrary']
+        }. Have a look before you add it.`,
       });
     } catch (error) {
       if (mine === turn.current) failed(lookupFailureText(error, 'fill'));
     }
   }
+
+  /** Photographs the front cover; leaving without one changes nothing. */
+  async function scanCover(isbn: string) {
+    try {
+      const image = await photographCover('camera', 0);
+      if (image) setStep({ kind: 'cover', isbn, image });
+    } catch (error) {
+      console.warn('[scan]', error);
+    }
+  }
+
+  const checking = step.kind === 'cover';
+  useEffect(() => onChecking?.(checking), [checking, onChecking]);
 
   const stage: ScanStage =
     step.kind === 'looking'
@@ -217,6 +265,8 @@ export function ScanBook({
       ? 'read'
       : step.kind === 'cameraError'
       ? 'failed'
+      : step.kind === 'cover'
+      ? 'read'
       : step.kind;
 
   // The mist rises to just under the box, in the state's colour.
@@ -225,9 +275,9 @@ export function ScanBook({
   const tone = mistFor(stage);
   useEffect(() => {
     if (bare) return;
-    if (focused) useScanMist.getState().show({ tone, top: boxEnd });
+    if (focused && !checking) useScanMist.getState().show({ tone, top: boxEnd });
     else useScanMist.getState().clear();
-  }, [bare, focused, tone, boxEnd]);
+  }, [bare, focused, checking, tone, boxEnd]);
   useEffect(() => () => useScanMist.getState().clear(), []);
   const placeMist = () => {
     measureInWindow(boxRef.current)
@@ -248,6 +298,7 @@ export function ScanBook({
             <Button
               title="Allow once"
               onPress={() => {
+                toldOfOthers();
                 lookUp(step.isbn);
               }}
             />
@@ -255,6 +306,7 @@ export function ScanBook({
               title="Always allow"
               variant="plain"
               onPress={() => {
+                toldOfOthers();
                 consent.allowAlways();
                 lookUp(step.isbn);
               }}
@@ -288,16 +340,32 @@ export function ScanBook({
       case 'failed':
         return (
           <>
+            {step.unknown ? null : (
+              <Button
+                title="Try again"
+                onPress={() => {
+                  handle(step.isbn, step.allowed).catch(() => {});
+                }}
+              />
+            )}
             <Button
-              title="Try again"
+              title="Scan the front cover"
+              variant={step.unknown ? undefined : 'plain'}
               onPress={() => {
-                handle(step.isbn, step.allowed).catch(() => {});
+                scanCover(step.isbn);
               }}
             />
             <Button
               title="Type it in"
               variant="plain"
-              onPress={() => leaveWith({ isbn: step.isbn, note: step.text })}
+              onPress={() =>
+                leaveWith({
+                  isbn: step.isbn,
+                  note: step.unknown
+                    ? `${step.text} You can fill in the details yourself.`
+                    : step.text,
+                })
+              }
             />
           </>
         );
@@ -321,9 +389,44 @@ export function ScanBook({
       case 'finding':
         return <Text style={styles.words}>Finding your book…</Text>;
       case 'failed':
+        return (
+          <View style={styles.question}>
+            <Text style={styles.words}>{step.text}</Text>
+            <Text style={styles.line}>
+              {step.unknown
+                ? 'Scan its front cover and Stoddle reads the title for you, or type it in.'
+                : 'Or scan its front cover now: Stoddle reads the title on your phone.'}
+            </Text>
+          </View>
+        );
       case 'cameraError':
         return <Text style={styles.words}>{step.text}</Text>;
+      case 'cover':
+        return null;
     }
+  }
+
+  if (step.kind === 'cover') {
+    const { isbn, image } = step;
+    return (
+      <CoverCheck
+        key={image}
+        image={image}
+        bottom={bare ? spacing.md : dialPad}
+        onAgain={() => {
+          scanCover(isbn);
+        }}
+        onDone={book =>
+          leaveWith({
+            isbn,
+            ...book,
+            cover: image,
+            front: image,
+            checked: true,
+          })
+        }
+      />
+    );
   }
 
   return (

@@ -13,6 +13,7 @@ import type { SkImage } from '@shopify/react-native-skia';
 
 import { findCorners, mapping, straightSize } from '../domain/bookCorners';
 import type { Quad } from '../domain/bookCorners';
+import { alike } from '../domain/samePicture';
 import { decoded, painted, pixelsOf } from './painted';
 
 /** The longest side a photo is worked on at: twice what is kept, so the corners can be exact. */
@@ -97,6 +98,45 @@ export function straighten(
   const jpeg = flat.encodeToBase64(ImageFormat.JPEG, QUALITY);
   flat.dispose();
   return `data:image/jpeg;base64,${jpeg}`;
+}
+
+/** A picture of another kind, such as WebP, as a JPEG; null when it can't be read. */
+export function asJpeg(uri: string): string | null {
+  try {
+    const image = decoded(uri);
+    if (!image) return null;
+    const jpeg = image.encodeToBase64(ImageFormat.JPEG, QUALITY);
+    image.dispose();
+    return jpeg ? `data:image/jpeg;base64,${jpeg}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether two kept pictures show the same cover, by a small copy of each. */
+export function samePicture(a: string, b: string): boolean {
+  const small = (uri: string) => {
+    const image = decoded(uri);
+    if (!image) return [];
+    const tiny = painted(16, 24, 1, canvas =>
+      canvas.drawImageRectOptions(
+        image,
+        Skia.XYWHRect(0, 0, image.width(), image.height()),
+        Skia.XYWHRect(0, 0, 16, 24),
+        FilterMode.Linear,
+        MipmapMode.Linear,
+      ),
+    );
+    const pixels = pixelsOf(tiny);
+    image.dispose();
+    tiny.dispose();
+    return pixels;
+  };
+  try {
+    return alike(small(a), small(b));
+  } catch {
+    return false;
+  }
 }
 
 /** How large a kept picture is, or null when it can't be read. */

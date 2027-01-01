@@ -17,6 +17,7 @@ import { useLentCopy } from '../../stores/loanFiles';
 import { useLoans } from '../../stores/loans';
 import { EdgeBack } from '../../ui/EdgeSwipe';
 import { Book3D } from '../../ui/Book3D';
+import { usePrintedSize } from '../../stores/printedSizes';
 import type { OpenedFrom } from '../../ui/Book3D';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
@@ -27,6 +28,7 @@ import { CopyBar } from './CopyBar';
 import type { LogParams } from './LogNavigator';
 import { useDialAway } from './useDialAway';
 import { useInsideCopy } from './useInsideCopy';
+import { useBackWords } from './preparedBook';
 import { useBookMenu } from '../../stores/bookMenu';
 import { HeldCover } from '../HeldCover';
 
@@ -59,6 +61,8 @@ export function LentCopyScreen({ navigation, route }: Props) {
   );
   const rootRef = useRef<React.ComponentRef<typeof View>>(null);
   const bookRef = useRef<React.ComponentRef<typeof View>>(null);
+  const printed = usePrintedSize(id);
+  const words = useBackWords(id);
   const opener = useRef<(() => OpenedFrom | null) | null>(null);
   const { copyOpen, onPages, inside } = useInsideCopy(
     id,
@@ -81,6 +85,7 @@ export function LentCopyScreen({ navigation, route }: Props) {
     <BookCover
       binding={book.binding ?? bindingForTitle(book.title)}
       size="large"
+      printed={printed}
       title={book.title}
       image={front}
     />
@@ -112,6 +117,8 @@ export function LentCopyScreen({ navigation, route }: Props) {
               spine={lent?.spine ?? null}
               back={lent?.back ?? null}
               pages={book.totalPages}
+              printed={printed}
+              words={words}
               condition={lent?.condition ?? null}
               seed={book.id}
               away={copyOpen}

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import React from 'react';
+import { StyleSheet } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import {
@@ -16,6 +18,7 @@ import { useBloom } from '../../src/stores/bloom';
 import { useEditionCovers } from '../../src/stores/editionCovers';
 import { useLibrary } from '../../src/stores/library';
 import { useUnlocks } from '../../src/stores/unlocks';
+import { pictureOf } from '../../test-support/pictures';
 import { swipeBack } from '../../test-support/swipeBack';
 
 const book: LibraryBook = {
@@ -197,6 +200,34 @@ test('Use this cover puts it on, keeping the old one', async () => {
   expect(useUnlocks.getState().keepWorn).toHaveBeenCalledWith('r1', MINE);
   expect(editBook).toHaveBeenCalledWith('r1', expect.anything(), NEW);
   expect(goBack).toHaveBeenCalled();
+});
+
+test('a new cover of another shape hides under the old one, and grows to its own once it is off', async () => {
+  const [old, square] = [pictureOf(60, 100), pictureOf(100, 100)];
+  useLibrary.setState({ covers: { r1: old } });
+  useUnlocks.setState({ pictureOf: jest.fn(async () => square) });
+  unlockWith({ ok: true, image: square });
+  const seen = () => {
+    const style = StyleSheet.flatten(
+      screen.getByTestId('new-cover', { includeHiddenElements: true }).props
+        .style as ViewStyle,
+    );
+    const { scale } = Object.assign({}, ...(style?.transform as object[])) as {
+      scale: number;
+    };
+    return { width: 224 * scale, height: 224 * scale };
+  };
+  await open();
+  await found();
+  await wait(100);
+  const under = StyleSheet.flatten(
+    screen.getByTestId('peeling-cover').props.style as ViewStyle,
+  );
+  expect(seen().width).toBeLessThanOrEqual((under?.width as number) + 0.01);
+  const before = seen().width;
+  await peel();
+  await wait(600);
+  expect(seen().width).toBeGreaterThan(before);
 });
 
 test('a drag pulls the corner: it pays at the first pull, and comes off when let go far across', async () => {

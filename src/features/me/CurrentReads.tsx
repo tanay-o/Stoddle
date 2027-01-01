@@ -15,12 +15,15 @@ import type { LibraryBook } from '../../domain/library';
 import { progress } from '../../domain/stats';
 import type { LibrarySession } from '../../stores/library';
 import { ProgressBar } from '../../ui/ProgressBar';
-import { coverSizes, makeStyles, spacing } from '../../ui/theme';
+import { makeStyles, spacing } from '../../ui/theme';
 import { MyCover } from '../MyCover';
 import { holdBook } from '../holdBook';
+import { useCoverBoxes } from '../useCoverBoxes';
 
 /** From this text size the books go under each other, so their titles have room. */
 const STACK_FROM = 1.6;
+/** A title has at least this, under a narrow book. */
+const TITLE_ROOM = 72;
 
 export function CurrentReads({
   books,
@@ -36,9 +39,13 @@ export function CurrentReads({
   const styles = useStyles();
   const stacked = useWindowDimensions().fontScale >= STACK_FROM;
   const reading = pileOf(books, 'reading');
+  const { boxes, tallest } = useCoverBoxes(
+    'shelf',
+    reading.map(({ id }) => ({ id, image: covers[id] })),
+  );
   if (reading.length === 0) return null;
 
-  const items = reading.map(book => {
+  const items = reading.map((book, at) => {
     const page = bookPage(
       book,
       sessions.filter(s => s.bookId === book.id),
@@ -55,17 +62,21 @@ export function CurrentReads({
         onPress={() => onBook(book.id)}
         {...holdBook(book.id)}
         style={({ pressed }) => [
-          stacked ? styles.line : styles.item,
+          stacked
+            ? styles.line
+            : [styles.item, { width: Math.max(TITLE_ROOM, boxes[at]!.width) }],
           pressed && styles.pressed,
         ]}
       >
-        <MyCover
-          bookId={book.id}
-          binding={book.binding ?? bindingForTitle(book.title)}
-          size={stacked ? 'title' : 'shelf'}
-          title={book.title}
-          image={covers[book.id]}
-        />
+        <View style={!stacked && [styles.stand, { height: tallest }]}>
+          <MyCover
+            bookId={book.id}
+            binding={book.binding ?? bindingForTitle(book.title)}
+            size={stacked ? 'title' : 'shelf'}
+            title={book.title}
+            image={covers[book.id]}
+          />
+        </View>
         <View style={[styles.text, stacked && styles.textStacked]}>
           <Text style={styles.title} numberOfLines={stacked ? undefined : 1}>
             {book.title}
@@ -114,7 +125,9 @@ const useStyles = makeStyles((colors, type, fonts) => ({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
-  item: { width: coverSizes.shelf.width, gap: spacing.sm },
+  item: { gap: spacing.sm },
+  /** The covers stand on one line, and the titles start on one. */
+  stand: { justifyContent: 'flex-end' },
   lines: { gap: spacing.md, paddingHorizontal: spacing.md },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.row },
   text: { gap: spacing.xs },

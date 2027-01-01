@@ -2,12 +2,13 @@
 /**
  * What the 3D copy is covered in (1.2, F27), painted once when it opens: the strip of card with the
  * back, spine and front, its paper inside, and the page edges. A side with no photo is drawn in the
- * cover's own colour. Painted in memory, so the pictures can be used where the book is drawn.
+ * cover's own colour, and its back as a printed one. Painted in memory, so the pictures can be used where the book is drawn.
  */
 import {
   BlendMode,
   ClipOp,
   FilterMode,
+  FontWeight,
   MipmapMode,
   Skia,
   TextAlign,
@@ -25,6 +26,13 @@ import {
   wornOutline,
 } from '../domain/book3d';
 import type { BookModel } from '../domain/book3d';
+import { cutToFit, isbnLine } from '../domain/backWords';
+import {
+  EAN_MODULES,
+  EAN_QUIET,
+  eanBars,
+  eanStripes,
+} from '../domain/ean13';
 import { decoded, painted, pixelsOf } from './painted';
 import { PICK_LOGO } from './pickLogo';
 import { bookPaper } from './theme';
@@ -48,6 +56,11 @@ export interface SkinSides {
   author: string;
   seed: string;
   pickFor: string | null;
+  /** What a drawn back says (`BackWords`), each empty when it isn't known. */
+  genre: string;
+  about: string;
+  publisher: string;
+  isbn: string;
 }
 
 const filled = (colour: string, alpha = 1) => {
@@ -58,16 +71,21 @@ const filled = (colour: string, alpha = 1) => {
   return paint;
 };
 
-/** Draws the middle of `image` over a place, filling it, as the flat cover does. */
+/**
+ * Draws the middle of `image` over a place, filling it, as the flat cover does. The place is drawn
+ * `narrow` times as wide in the end, so the picture is stretched to come out true.
+ */
 function fill(
   canvas: SkCanvas,
   image: SkImage,
   x: number,
   wide: number,
   tall: number,
+  narrow = 1,
 ) {
-  const scale = Math.max(wide / image.width(), tall / image.height());
-  const w = wide / scale;
+  const seen = wide * narrow;
+  const scale = Math.max(seen / image.width(), tall / image.height());
+  const w = seen / scale;
   const h = tall / scale;
   canvas.drawImageRectOptions(
     image,
@@ -106,9 +124,10 @@ export function makeSkin(model: BookModel, sides: SkinSides): BookSkin {
   const strip = painted(wide, height, SKIN_SCALE, canvas => {
     if (outline) canvas.clipPath(outline, ClipOp.Intersect, true);
     canvas.drawColor(Skia.Color(`rgb(${side.join(',')})`), BlendMode.Src);
-    fill(canvas, front, width + depth, width, height);
-    if (back) fill(canvas, back, 0, width, height);
+    fill(canvas, front, width + depth, width, height, model.wide);
+    if (back) fill(canvas, back, 0, width, height, model.wide);
     else if (sides.pickFor !== null) pickMark(canvas, sides.pickFor, ink);
+    else drawnBack(canvas, sides, ink, model.wide);
     if (spine) fill(canvas, spine, width, depth, height);
     else spineWords(canvas, sides, depth, ink);
     rubWorn(canvas, model, sides.seed);
@@ -177,7 +196,120 @@ function pickMark(canvas: SkCanvas, name: string, ink: string) {
   words.paint(canvas, FOR.margin, top - FOR.gap - words.getHeight());
 }
 
-/** The title down the spine and the author at its foot, as printed ones run. */
+const BACK = { margin: 15, top: 18, foot: 12, gap: 9 } as const;
+const BACK_TEXT = { genre: 8.5, about: 8.6, foot: 7.2, line: 1.42 } as const;
+/** A bar is two pixels at `SKIN_SCALE`, so each is as wide as it should be. */
+const BAR = 2 / SKIN_SCALE;
+const LABEL = {
+  wide: (EAN_MODULES + EAN_QUIET * 2) * BAR,
+  head: 9,
+  bars: 27,
+  foot: 4,
+  text: 5.6,
+} as const;
+
+/**
+ * A back nobody photographed, as printed ones are laid out (2026-12-30): the genre, the description
+ * cut at the end of a sentence, and at the foot the publisher and the barcode. What isn't known is
+ * left out. Its words are drawn wider by as much as the book is drawn narrower, to come out true.
+ */
+function drawnBack(
+  canvas: SkCanvas,
+  { genre, about, publisher, isbn }: SkinSides,
+  ink: string,
+  narrow: number,
+) {
+  const { width, height } = BOOK;
+  const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+  const seen = width * narrow;
+  // A paragraph finds one of the phone's fonts for words in any script.
+  const words = (text: string, size: number, wide: number, bold = false) => {
+    const paragraph = Skia.ParagraphBuilder.Make({
+      textAlign: TextAlign.Left,
+    })
+      .pushStyle({
+        color: Skia.Color(ink),
+        fontFamilies: [serif],
+        fontSize: size,
+        heightMultiplier: BACK_TEXT.line,
+        ...(bold ? { fontStyle: { weight: FontWeight.SemiBold } } : {}),
+      })
+      .addText(text)
+      .build();
+    paragraph.layout(wide);
+    return paragraph;
+  };
+  const bars = isbn ? eanBars(isbn) : null;
+  const labelTall = LABEL.head + LABEL.bars + LABEL.foot;
+  const labelTop = height - BACK.foot - labelTall;
+
+  canvas.save();
+  canvas.scale(1 / narrow, 1);
+  const wide = seen - BACK.margin * 2;
+  let y: number = BACK.top;
+  if (genre) {
+    const head = words(genre, BACK_TEXT.genre, wide, true);
+    head.paint(canvas, BACK.margin, y);
+    y += head.getHeight() + BACK.gap;
+  }
+  const foot = publisher
+    ? words(
+        publisher,
+        BACK_TEXT.foot,
+        bars ? wide - LABEL.wide * narrow - BACK.gap : wide,
+      )
+    : null;
+  const footTall = Math.max(bars ? labelTall : 0, foot?.getHeight() ?? 0);
+  const room = height - BACK.foot - footTall - BACK.gap - y;
+  const text = cutToFit(
+    about,
+    part => words(part, BACK_TEXT.about, wide).getHeight() <= room,
+  );
+  if (text) words(text, BACK_TEXT.about, wide).paint(canvas, BACK.margin, y);
+  if (foot)
+    foot.paint(canvas, BACK.margin, height - BACK.foot - foot.getHeight());
+  canvas.restore();
+
+  if (!bars) return;
+  // On whole pixels, and unscaled: a scanner needs every bar to be as wide as the next.
+  const left =
+    Math.round((width - BACK.margin / narrow - LABEL.wide) * SKIN_SCALE) /
+    SKIN_SCALE;
+  const top = Math.round(labelTop * SKIN_SCALE) / SKIN_SCALE;
+  canvas.drawRect(
+    Skia.XYWHRect(left, top, LABEL.wide, labelTall),
+    filled(bookPaper.label),
+  );
+  const black = filled(bookPaper.bars);
+  black.setAntiAlias(false);
+  for (const { at, wide: across } of eanStripes(bars))
+    canvas.drawRect(
+      Skia.XYWHRect(
+        left + (EAN_QUIET + at) * BAR,
+        top + LABEL.head,
+        across * BAR,
+        LABEL.bars,
+      ),
+      black,
+    );
+  const said = matchFont({ fontFamily: serif, fontSize: LABEL.text });
+  const line = isbnLine(isbn);
+  canvas.drawText(
+    line,
+    left + (LABEL.wide - said.measureText(line).width) / 2,
+    top + LABEL.head - 2.6,
+    filled(bookPaper.bars),
+    said,
+  );
+}
+
+/** The largest a drawn spine's title is, how small it may get to fit, and the author beside it. */
+const SPINE = { most: 18, of: 0.52, least: 0.6, author: 0.68, margin: 18 };
+
+/**
+ * The title down the spine and the author at its foot, as printed ones run. A long title is set
+ * smaller before it is cut. Paragraphs find one of the phone's fonts for a title in any script.
+ */
 function spineWords(
   canvas: SkCanvas,
   { title, author }: SkinSides,
@@ -185,33 +317,44 @@ function spineWords(
   ink: string,
 ) {
   const { width, height } = BOOK;
-  const size = Math.min(depth * 0.52, 18);
-  const family = Platform.OS === 'ios' ? 'Georgia' : 'serif';
-  const large = matchFont({
-    fontFamily: family,
-    fontSize: size,
-    fontWeight: '600',
-  });
-  const small = matchFont({ fontFamily: family, fontSize: size * 0.68 });
-  const margin = 18;
-  const authorWide = small.measureText(author).width;
-  const room = height - margin * 2 - authorWide - margin;
-  let words = title;
-  while (words.length > 1 && large.measureText(words).width > room)
-    words = words.slice(0, -1);
-  if (words !== title) words = `${words.slice(0, -1).trimEnd()}…`;
+  const serif = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+  const line = (text: string, size: number, bold: boolean) => {
+    const paragraph = Skia.ParagraphBuilder.Make({
+      textAlign: TextAlign.Left,
+      maxLines: 1,
+      ellipsis: '…',
+    })
+      .pushStyle({
+        color: Skia.Color(ink),
+        fontFamilies: [serif],
+        fontSize: size,
+        ...(bold ? { fontStyle: { weight: FontWeight.SemiBold } } : {}),
+      })
+      .addText(text)
+      .build();
+    paragraph.layout(height * 4);
+    return paragraph;
+  };
+  const { margin } = SPINE;
+  const most = Math.min(depth * SPINE.of, SPINE.most);
+  const by = line(author, most * SPINE.author, false);
+  const byWide = Math.min(by.getMaxIntrinsicWidth(), height * 0.4);
+  const room = height - margin * 2 - (author ? byWide + margin : 0);
+  let size = most;
+  let words = line(title, size, true);
+  const wide = words.getMaxIntrinsicWidth();
+  if (wide > room) {
+    size = Math.max(most * SPINE.least, (most * room) / wide - 0.1);
+    words = line(title, size, true);
+  }
+  words.layout(room);
+  by.layout(byWide + 1);
   canvas.save();
   canvas.translate(width + depth / 2, 0);
   canvas.rotate(90, 0, 0);
-  canvas.drawText(words, margin, size * 0.34, filled(ink), large);
-  if (room > size * 2)
-    canvas.drawText(
-      author,
-      height - margin - authorWide,
-      size * 0.24,
-      filled(ink),
-      small,
-    );
+  words.paint(canvas, margin, -words.getHeight() / 2);
+  if (author)
+    by.paint(canvas, height - margin - byWide, -by.getHeight() / 2);
   canvas.restore();
 }
 

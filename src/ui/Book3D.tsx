@@ -31,10 +31,17 @@ import {
 import type { BookPose } from '../domain/book3d';
 import type { BookTab } from '../domain/bookTabs';
 import type { CopyCondition } from '../domain/bookCopy';
+import { NO_WORDS } from '../domain/backWords';
+import type { BackWords } from '../domain/backWords';
+import { bookShape } from '../domain/bookBox';
+import type { Box } from '../domain/bookBox';
+import type { PrintedSize } from '../domain/editionFacts';
+import { pictureShape } from '../domain/pictureShape';
 import { edgeRefs, useWaitForEdges } from './EdgeSwipe';
 import { drawBook, tabMeshes } from './bookMesh';
 import type { BookParts } from './bookMesh';
 import { keptParts, partsFor } from './bookPartsKept';
+import { coverBox } from './coverBox';
 import { motionTiming } from './motion';
 import { book3dRoom } from './theme';
 import { holdGesture } from './holdGesture';
@@ -44,8 +51,6 @@ const PER_POINT = 0.9;
 /** A sideways drag is the book's before the carousel round it takes it; an upright one scrolls. */
 const DRAG_FROM = 6;
 const SCROLL_FROM = 12;
-const WIDE = BOOK.width + book3dRoom.x * 2;
-const TALL = BOOK.height + book3dRoom.y * 2;
 
 const SIDES = [
   { name: 'spine', label: 'Turn to spine', shown: 'Spine', turn: 70 },
@@ -54,14 +59,16 @@ const SIDES = [
 ];
 
 /** How the closed book lies on its canvas when turned by `turn` degrees. */
-const poseAt = (turn: number): BookPose => {
+const poseAt = (turn: number, box: Box): BookPose => {
   'worklet';
+  const scale = box.height / BOOK.height;
   return {
     turn,
     tilt: tiltAt(turn),
-    scale: 1,
-    x: WIDE / 2,
-    y: TALL / 2,
+    scale,
+    x: box.width / 2 + book3dRoom.x,
+    y: box.height / 2 + book3dRoom.y,
+    wide: box.width / (BOOK.width * scale),
   };
 };
 
@@ -70,6 +77,8 @@ export interface OpenedFrom {
   parts: BookParts;
   /** Degrees, from -180 to 180. */
   turn: number;
+  /** How large it is: 1 for an ordinary book. */
+  scale: number;
 }
 
 const NO_TABS: readonly BookTab[] = [];
@@ -81,6 +90,8 @@ export function Book3D({
   spine,
   back,
   pages,
+  printed,
+  words = NO_WORDS,
   condition,
   seed,
   pickFor = null,
@@ -104,6 +115,10 @@ export function Book3D({
   back: string | null;
   /** The book's page count, for how thick it is. */
   pages: number;
+  /** Its printed size, when it is known: it has the shape and size of its flat cover. */
+  printed?: PrintedSize | null;
+  /** What its back says while it isn't photographed (2026-12-30). */
+  words?: BackWords;
   condition: CopyCondition | null;
   /** The book's own, so its wear is always the same: its id. */
   seed: string;
@@ -131,6 +146,21 @@ export function Book3D({
   children: React.ReactNode;
 }) {
   const reduceMotion = useReducedMotion();
+  const shape = useMemo(
+    () => bookShape(printed, pictureShape(front)),
+    [printed, front],
+  );
+  const box = useMemo(
+    () => coverBox('large', front, printed),
+    [front, printed],
+  );
+  const canvasSize = useMemo(
+    () => ({
+      width: box.width + book3dRoom.x * 2,
+      height: box.height + book3dRoom.y * 2,
+    }),
+    [box],
+  );
   const look = useMemo(
     () => ({
       title,
@@ -139,11 +169,33 @@ export function Book3D({
       spine,
       back,
       pages,
+      wide: shape.wide,
+      thick: shape.thick,
       condition,
       seed,
       pickFor,
+      genre: words.genre,
+      about: words.about,
+      publisher: words.publisher,
+      isbn: words.isbn,
     }),
-    [title, author, front, spine, back, pages, condition, seed, pickFor],
+    [
+      title,
+      author,
+      front,
+      spine,
+      back,
+      pages,
+      shape.wide,
+      shape.thick,
+      condition,
+      seed,
+      pickFor,
+      words.genre,
+      words.about,
+      words.publisher,
+      words.isbn,
+    ],
   );
   const [parts, setParts] = useState<BookParts | null>(() => keptParts(look));
   const stuck = useMemo(() => tabMeshes(tabs), [tabs]);
@@ -177,24 +229,22 @@ export function Book3D({
   }, [drawn, turn, reduceMotion]);
 
   const picture = useDerivedValue(() => {
-    const pose = poseAt(turn.value);
-    return createPicture(
-      canvas => {
-        'worklet';
-        if (parts) drawBook(canvas, parts, pose, 0, drawOrder(0), stuck);
-      },
-      { width: WIDE, height: TALL },
-    );
-  }, [parts, stuck]);
+    const pose = poseAt(turn.value, box);
+    return createPicture(canvas => {
+      'worklet';
+      if (parts) drawBook(canvas, parts, pose, 0, drawOrder(0), stuck);
+    }, canvasSize);
+  }, [parts, stuck, box, canvasSize]);
 
+  const scale = box.height / BOOK.height;
   useEffect(() => {
     if (!opener) return;
     opener.current = () =>
-      parts ? { parts, turn: asTurned(turn.value) } : null;
+      parts ? { parts, turn: asTurned(turn.value), scale } : null;
     return () => {
       opener.current = null;
     };
-  }, [opener, parts, turn]);
+  }, [opener, parts, turn, scale]);
 
   const edges = useWaitForEdges();
   if (!drawn) return <>{children}</>;
@@ -202,6 +252,7 @@ export function Book3D({
   const asItLies = (at: number): OpenedFrom => ({
     parts,
     turn: asTurned(at),
+    scale,
   });
   const openPages = (at: number) => onPages?.(asItLies(at));
   const openCover = (at: number) => onCover(asItLies(at));
@@ -246,7 +297,7 @@ export function Book3D({
     const part = opens
       ? partTapped(
           parts.model,
-          poseAt(turn.value),
+          poseAt(turn.value, box),
           event.x + book3dRoom.x,
           event.y + book3dRoom.y,
         )
@@ -263,7 +314,7 @@ export function Book3D({
     >
       <View
         testID="book-3d"
-        style={styles.place}
+        style={box}
         accessible
         accessibilityRole="imagebutton"
         accessibilityLabel={`${title}, cover`}
@@ -278,7 +329,7 @@ export function Book3D({
         onAccessibilityTap={() => openCover(turn.value)}
       >
         <Canvas
-          style={[styles.canvas, away && styles.away]}
+          style={[styles.canvas, canvasSize, away && styles.away]}
           pointerEvents="none"
         >
           <Picture picture={picture} />
@@ -289,13 +340,10 @@ export function Book3D({
 }
 
 const styles = StyleSheet.create({
-  place: { width: BOOK.width, height: BOOK.height },
   away: { opacity: 0 },
   canvas: {
     position: 'absolute',
     left: -book3dRoom.x,
     top: -book3dRoom.y,
-    width: WIDE,
-    height: TALL,
   },
 });

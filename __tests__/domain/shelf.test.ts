@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import {
-  clampScroll,
   settleIndex,
   SHELF_REACH,
   centredIndex,
   coverPose,
-  scrollFor,
   shelfFocus,
   startIndex,
+  placeOf,
+  settlePlace,
+  shelfMiddles,
+  valueAt,
 } from '../../src/domain/shelf';
 
 const curve = { lift: 10, tilt: 6, shrink: 0.05 };
@@ -85,14 +87,13 @@ describe('the Reading-now shelf', () => {
     expect(nearly.translateX).toBeCloseTo(0, 1);
   });
 
-  it('finds the cover in the middle, and the scroll that brings one there', () => {
+  it('finds the cover in the middle', () => {
     expect(centredIndex(0, 86, 4)).toBe(0);
     expect(centredIndex(130, 86, 4)).toBe(2);
     expect(centredIndex(-40, 86, 4)).toBe(0);
     expect(centredIndex(10_000, 86, 4)).toBe(3);
     expect(centredIndex(50, 86, 0)).toBe(0);
-    expect(scrollFor(3, 86)).toBe(258);
-    expect(centredIndex(scrollFor(3, 86), 86, 4)).toBe(3);
+    expect(centredIndex(258, 86, 4)).toBe(3);
   });
 });
 
@@ -124,12 +125,6 @@ describe('settleIndex: where a fling comes to rest', () => {
   });
 });
 
-test('clampScroll keeps the shelf between its first and last cover', () => {
-  expect(clampScroll(-40, 4, 90)).toBe(0);
-  expect(clampScroll(400, 4, 90)).toBe(270);
-  expect(clampScroll(100, 4, 90)).toBe(100);
-});
-
 describe('shelfFocus', () => {
   it('is whole at rest and gone a quarter of the way to the next book', () => {
     expect(shelfFocus(200, 100)).toBe(1);
@@ -150,5 +145,36 @@ describe('shelfFocus', () => {
     expect(shelfFocus(195, 100, 2)).toBe(0);
     // No books at all: only the slot.
     expect(shelfFocus(0, 100, 0)).toBe(0);
+  });
+});
+
+describe('a shelf of books of their own widths', () => {
+  const middles = shelfMiddles([60, 100, 80], 18);
+  it('leaves the same gap between every two', () => {
+    expect(middles).toEqual([0, 98, 206]);
+    expect(shelfMiddles([], 18)).toEqual([]);
+    expect(shelfMiddles([70], 18)).toEqual([0]);
+  });
+  it('finds what lies part of the way between two books, and back', () => {
+    expect(valueAt(middles, 1)).toBe(98);
+    expect(valueAt(middles, 1.5)).toBe(152);
+    for (const at of [0, 0.25, 1, 1.5, 2])
+      expect(placeOf(middles, valueAt(middles, at))).toBeCloseTo(at);
+  });
+  it('is held between the first book and the last', () => {
+    expect(valueAt(middles, -3)).toBe(0);
+    expect(valueAt(middles, 9)).toBe(206);
+    expect(placeOf(middles, -40)).toBe(0);
+    expect(placeOf(middles, 999)).toBe(2);
+    expect(valueAt([], 1)).toBe(0);
+    expect(placeOf([0], 50)).toBe(0);
+    expect(valueAt([5], 0)).toBe(5);
+  });
+  it('comes to rest on a book, carried on by a fling', () => {
+    // The middle of the gap is where the nearer book changes, not half the usual step.
+    expect(settlePlace(middles, 0.49, 0)).toBe(0);
+    expect(settlePlace(middles, 0.51, 0)).toBe(1);
+    expect(settlePlace(middles, 0, 900)).toBe(2);
+    expect(settlePlace(middles, 2, -99999)).toBe(0);
   });
 });

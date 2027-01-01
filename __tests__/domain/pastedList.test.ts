@@ -284,3 +284,26 @@ describe('joining with the copy on the shelf', () => {
     expect(pickMatch({ ...book, joins: true }, null, [mine]).joins).toBe(false);
   });
 });
+
+describe('sureMatch: a title in another script (2026-12-30)', () => {
+  const hit = (title: string, author: string) => ({
+    title,
+    author,
+    totalPages: null,
+    coverId: null,
+  });
+
+  it('knows a Marathi title in the Latin letters libraries file it in', () => {
+    const right = hit('Syāmacī āī', 'Sane Guruji');
+    expect(
+      sureMatch([hit('शयामची आई', 'श्री. प्रभुगांवकर'), right], 'श्यामची आई', ''),
+    ).toBe(right);
+  });
+
+  it('still takes the same title when only the author is in another script', () => {
+    const right = hit('Мастер и Маргарита', 'Mikhail Bulgakov');
+    expect(sureMatch([right], 'Мастер и Маргарита', 'Михаил Булгаков')).toBe(
+      right,
+    );
+  });
+});

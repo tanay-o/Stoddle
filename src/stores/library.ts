@@ -233,6 +233,11 @@ interface LibraryState {
   fetchDetails(id: string): Promise<boolean>;
   /** The lookup itself, without the progress marks. */
   fetchDetailsNow(id: string): Promise<boolean>;
+  /** Keeps details that came with a book, from Search in the other libraries (2026-12-30). */
+  keepDetails(
+    id: string,
+    details: Omit<BookDetails, 'fetchedAt'>,
+  ): Promise<void>;
   /** Books whose details lookup is running now (0.10.0, the book view's details bubble). */
   detailsFetching: Record<string, boolean>;
   /** Books whose last lookup this launch found nothing or failed. */
@@ -1554,6 +1559,12 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
     }
   },
 
+  async keepDetails(id, found) {
+    const details = { ...found, fetchedAt: Date.now() };
+    await putDetails(await db(), id, details);
+    set(state => ({ details: { ...state.details, [id]: details } }));
+  },
+
   async fetchDetailsNow(id) {
     const book = get().books.find(b => b.id === id);
     if (!book) return false;
@@ -1605,11 +1616,15 @@ export const useLibrary = create<LibraryState>()((set, get) => ({
       await setOlWork(await db(), id, found.workId, true);
       await get().refresh();
     }
+    // An edition known already isn't lost to an answer without one.
+    const edition = found.edition ?? get().details[id]?.edition;
     const details: BookDetails = {
       publisher: found.publisher,
       published: found.published,
       subjects: found.subjects,
       description: found.description,
+      series: found.series ?? null,
+      ...(edition ? { edition } : {}),
       fetchedAt: Date.now(),
     };
     await putDetails(await db(), id, details);

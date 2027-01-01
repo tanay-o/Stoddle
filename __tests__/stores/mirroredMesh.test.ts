@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { setBookLookup } from '../../src/data/bookLookup';
+import type { BookLookup } from '../../src/data/bookLookup';
 import { mirrorGet } from '../../src/data/circleMirror';
 import { removeCircle } from '../../src/data/circles';
 import type { Db } from '../../src/data/schema';
@@ -12,6 +14,11 @@ import { useIdentity } from '../../src/stores/identity';
 import { mirrored } from '../../src/stores/mirroredMesh';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
+
+// No test here may reach a library on the internet.
+beforeEach(() =>
+  setBookLookup({ online: async () => false } as unknown as BookLookup),
+);
 
 const settle = () =>
   new Promise<void>(resolve => setImmediate(() => resolve()));

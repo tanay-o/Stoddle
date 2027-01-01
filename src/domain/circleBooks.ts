@@ -16,6 +16,8 @@ import {
   WEEKS_COLLECTION,
 } from './docs';
 import { asJson, collection, isObject, unwrap } from './docJson';
+import { readSize } from './editionFacts';
+import type { PrintedSize } from './editionFacts';
 import { isbnOfImport, normalise } from './importCsv';
 import { toIsbn13 } from './isbn';
 import type { MemberLog } from './stats';
@@ -23,6 +25,11 @@ import type { BookMeta } from './types';
 
 export const MAIN_BOOK = 'main';
 export const BOOKS_COLLECTION = 'books';
+/**
+ * The printed size of each book, by its id (2026-12-31). Apart from the book itself, so an admin on
+ * an older version who edits the book doesn't drop it.
+ */
+export const BOOK_SIZES_COLLECTION = 'bookSizes';
 
 export interface CircleBook {
   id: string;
@@ -30,6 +37,10 @@ export interface CircleBook {
   binding: BindingName;
   /** When an admin added it; 0 for the main book. */
   addedAt: number;
+  /** The member who suggested it (F18): their photos of their own copy go with it. */
+  suggestedBy?: string;
+  /** How large the printed book is, where an admin's phone knew it. */
+  size?: PrintedSize;
 }
 
 /** What the `books` collection stores per book. */
@@ -37,6 +48,7 @@ export interface StoredCircleBook {
   book: BookMeta;
   binding?: BindingName;
   addedAt: number;
+  suggestedBy?: string;
 }
 
 export interface BookCollections {
@@ -85,6 +97,11 @@ export function chatGuardBook(bookId: string | null): string {
 export function circleBooksFromDoc(doc: unknown): CircleBook[] {
   const books: CircleBook[] = [];
   const meta = collection(doc, META_COLLECTION);
+  const sizes = collection(doc, BOOK_SIZES_COLLECTION);
+  const sized = (id: string) => {
+    const size = isObject(sizes) ? readSize(asJson(sizes[id])) : null;
+    return size ? { size } : {};
+  };
   const main = isObject(meta) ? asJson(meta.book) : null;
   if (isBookMeta(main)) {
     const palette = isObject(meta) ? unwrap(meta[PALETTE_KEY]) : undefined;
@@ -93,6 +110,7 @@ export function circleBooksFromDoc(doc: unknown): CircleBook[] {
       book: main,
       binding: resolveBinding(palette, main.title),
       addedAt: 0,
+      ...sized(MAIN_BOOK),
     });
   }
   const added = collection(doc, BOOKS_COLLECTION);
@@ -109,6 +127,10 @@ export function circleBooksFromDoc(doc: unknown): CircleBook[] {
           ? stored.binding
           : resolveBinding(undefined, stored.book.title),
         addedAt: typeof stored.addedAt === 'number' ? stored.addedAt : 0,
+        ...(typeof stored.suggestedBy === 'string'
+          ? { suggestedBy: stored.suggestedBy }
+          : {}),
+        ...sized(id),
       });
     }
   }

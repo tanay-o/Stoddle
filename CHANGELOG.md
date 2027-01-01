@@ -5,7 +5,24 @@ Every version given to testers or a store is listed here, newest first. The rule
 ## [Unreleased]
 
 ### Added
+- **Every book at its own size** (user's request): covers are shown whole, in the book's own shape, and small and large books look smaller and larger on your shelves, on their page and in Log reading. A picture book is no longer cut at the sides. The size comes from the library that knows the book; without one, its cover gives the shape. A circle's books are as large on every member's phone, and so is a book you lend.
+- **Suggest a book to your circle** (user's request): members can suggest what to read next, from their shelf or typed in, with dates. Admins add it, change it first or decline it, on the circle's page or in Notifications. If you own the book, it turns in 3D as you suggest it, and your photos of it go along.
+- **Share your photos of a circle's book** (user's request): when you add a book you photographed to your circle, Stoddle asks whether its members may have the spine and back too. The photos then come to them by themselves, and your copy turns in 3D.
+- **A back cover that looks real** (user's request): a 3D book whose back you haven't photographed shows its genre, description, publisher and barcode. Your own photo takes its place.
+- **More libraries to ask** (user's request): when Open Library doesn't know a book, Stoddle asks Inventaire and the national libraries of Germany and France, as your Internet setting allows. Covers can come from Inventaire. Search has Look in other libraries.
+- **More about your books** (user's request): the series and its number, your own edition with its publisher, year and language, the format and size, and for a translation who translated it and its original title. Only what is known shows.
+- **The 3D book has its real shape** (user's request) when its printed size is known, and a sharper front.
+- **Scan the front cover when a barcode isn't known** (user's request): Stoddle reads the title and author from it on your phone, you check them, and the photo becomes the book's cover. It works offline. Or type the book in, as before.
+- **Books with no author** (user's request): magazines, journals and guidebooks can be added without one. Stoddle fills in who published it when Open Library knows, or you can type it.
 - **20 Bloom for photographing a book** (user's request): photograph the front, spine and back of a book you own, and the last photo pays, once a book. Books you photographed before are paid too.
+
+### Fixed
+- **Someone who joins your circle gets everything**, also from a member who has shared a great many quotes.
+- **More little-known books are found** (user's request): a book the first search misses is asked for in other ways before Stoddle gives up.
+- **Hindi and Marathi titles find their books**, in Search, Paste a list and Find online, also when Open Library has them only in Latin letters.
+- **Hindi, Marathi, Gujarati, Tamil, Telugu and Kannada books show in their own script** (user's request) when you scan or search for them: गोदान, not Godāna. The author too, when Open Library has the exact spelling. Books already on your shelf stay as they are.
+- **A translated book shows the title you asked for**, with its own cover: *The Book of Disquiet*, not *Livro do Desassossego*.
+- **A book no longer gets another book's details** when Open Library's first answer has a different title.
 
 ## [1.2.0]: 2026-12-28 (build 39, beta 1)
 

@@ -3,23 +3,42 @@
  * The 3D book of the one in the middle of Reading now, painted once Shelf is still (1.2), so a tap
  * finds it ready to fly. Any other book flies as its flat cover and turns once it has landed.
  */
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
+import { backWords } from '../../domain/backWords';
+import type { BackWords } from '../../domain/backWords';
 import { lendersCopy, wearsCopy } from '../../domain/bookCopy';
 import type { BookCopy } from '../../domain/bookCopy';
+import { bookShape } from '../../domain/bookBox';
+import type { PrintedSize } from '../../domain/editionFacts';
 import type { LibraryBook } from '../../domain/library';
 import { borrowedOn } from '../../domain/loans';
+import { pictureShape } from '../../domain/pictureShape';
 import { quotedPick } from '../../domain/picks';
 import { useBookCopies } from '../../stores/bookCopies';
 import { useLibrary } from '../../stores/library';
 import { lentCopyOf } from '../../stores/loanFiles';
 import { useLoans } from '../../stores/loans';
+import { printedSizeOf } from '../../stores/printedSizes';
 import { useProfiles } from '../../stores/profiles';
+import { sharpOf, useSharpFronts } from '../../stores/sharpFronts';
 import { partsFor } from '../../ui/bookPartsKept';
 import type { BookLook } from '../../ui/bookPartsKept';
 
 /** Painting takes the main thread for a moment, so not while a finger may still be turning Shelf. */
 const STILL_MS = 700;
+
+/** What the back of its 3D book says while it isn't photographed. */
+export function useBackWords(bookId: string): BackWords {
+  const book = useLibrary(state => state.books.find(b => b.id === bookId));
+  const details = useLibrary(state => state.details[bookId]);
+  const isbn = book?.isbn ?? null;
+  const olWork = book?.olWork ?? null;
+  return useMemo(
+    () => backWords({ isbn, olWork }, details),
+    [isbn, olWork, details],
+  );
+}
 
 /** How a copy looks in 3D; null without a cover of its own. */
 export function lookOf(
@@ -27,18 +46,28 @@ export function lookOf(
   copy: BookCopy | null,
   /** The reader's name, for the back of a Stoddle pick. */
   name: string,
+  printed: PrintedSize | null,
+  /** What a back with no photo says. */
+  words: BackWords,
+  /** The picture on its front: the sharper one, when there is one. */
+  front: string | null = copy?.front ?? null,
 ): BookLook | null {
-  if (!copy?.front) return null;
+  if (!copy || !front) return null;
+  // As `Book3D` works it out, so what is painted here is what it looks for.
+  const shape = bookShape(printed, pictureShape(front));
   return {
     title: book.title,
     author: book.author,
-    front: copy.front,
+    front,
     spine: copy.spine,
     back: copy.back,
     pages: book.totalPages,
+    wide: shape.wide,
+    thick: shape.thick,
     condition: copy.condition,
     seed: book.id,
     pickFor: book.stoddle ? name : null,
+    ...words,
   };
 }
 
@@ -50,7 +79,10 @@ export function usePreparedBook(bookId: string | null): void {
     if (!bookId || !cover) return;
     let live = true;
     const prepare = async () => {
-      await useBookCopies.getState().load(bookId);
+      await Promise.all([
+        useBookCopies.getState().load(bookId),
+        useSharpFronts.getState().load(bookId),
+      ]);
       const book = useLibrary.getState().books.find(b => b.id === bookId);
       const loan =
         book?.borrowed && borrowedOn(useLoans.getState().loans, bookId);
@@ -64,7 +96,18 @@ export function usePreparedBook(bookId: string | null): void {
       if (!live || !book) return;
       const name = useProfiles.getState().active()?.name ?? '';
       if (!wearsCopy(book.owned || !!loan || pick, copy, cover)) return;
-      const look = lookOf(book, copy, name);
+      const front =
+        copy?.front && copy.frontSource !== 'photo'
+          ? sharpOf(useSharpFronts.getState().fronts[bookId], copy.front)
+          : undefined;
+      const look = lookOf(
+        book,
+        copy,
+        name,
+        printedSizeOf(bookId),
+        backWords(book, useLibrary.getState().details[bookId]),
+        front,
+      );
       if (look) partsFor(look);
     };
     const still = setTimeout(() => {

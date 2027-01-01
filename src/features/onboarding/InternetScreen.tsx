@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { InternetChoice } from '../../domain/look';
 import { useAppearance } from '../../stores/appearance';
 import { useOnboardingDraft } from '../../stores/onboardingDraft';
+import { useOtherLibraries } from '../../stores/otherLibraries';
 import { haptics } from '../../ui/haptics';
 import { makeStyles } from '../../ui/theme';
 import type { OnboardingParams } from './OnboardingNavigator';
@@ -50,6 +51,10 @@ export function InternetScreen({ navigation }: Props) {
       onNext={() => {
         // From here covers may come, as chosen: until now nothing was looked up.
         useOnboardingDraft.getState().answerInternet();
+        useOtherLibraries
+          .getState()
+          .tell()
+          .catch(error => console.warn('[setup]', error));
         goOn();
       }}
     >
@@ -72,7 +77,8 @@ export function InternetScreen({ navigation }: Props) {
       </SetupCards>
       <Text style={styles.sent}>
         Open Library gets the book's ISBN, title and author, or its number
-        there. Nothing else.
+        there. When it doesn't know the book, Inventaire and the national
+        libraries of Germany and France get the same. Nothing else.
       </Text>
     </SetupPage>
   );

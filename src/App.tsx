@@ -40,6 +40,7 @@ import { attachNotify } from './stores/notify';
 import { useNotificationPrefs } from './stores/notificationPrefs';
 import { configureDebug } from './stores/debug';
 import { attachEvents } from './stores/events';
+import { attachSuggestions } from './stores/suggestions';
 import { attachGems, useGems } from './stores/gems';
 import { attachPastedList } from './stores/pastedList';
 import {
@@ -62,7 +63,10 @@ import { attachCircle, attachCircleCovers } from './stores/circle';
 import { attachCircles } from './stores/circles';
 import { useCrashReport } from './stores/crashReport';
 import { useSetupAgain } from './stores/setupAgain';
+import { othersAllowed, useOtherLibraries } from './stores/otherLibraries';
 import { useSyncAsk } from './stores/syncAsk';
+import { setOtherLibraries } from './data/otherLibraries';
+import { asJpeg } from './ui/bookPhoto';
 import { useGoalsPage } from './stores/goalsPage';
 import { configureServices } from './stores/services';
 import { attachStats } from './stores/stats';
@@ -118,6 +122,7 @@ attachNearby();
 attachPeople();
 attachLists();
 attachEvents();
+attachSuggestions();
 attachLibrary();
 attachMissingCovers();
 attachCircleCovers();
@@ -159,6 +164,12 @@ useSetupAgain
   .getState()
   .load()
   .catch(error => console.warn('[setup]', error));
+// Whether the reader was told of the libraries asked after Open Library (2026-12-30).
+setOtherLibraries(othersAllowed, asJpeg);
+useOtherLibraries
+  .getState()
+  .load()
+  .catch(error => console.warn('[libraries]', error));
 // Whether the note about sync has been shown (1.2).
 useSyncAsk
   .getState()

@@ -56,6 +56,7 @@ import { useQuotes } from '../../src/stores/quotes';
 import { useCircle } from '../../src/stores/circle';
 import { stopCoverRetries, useLibrary } from '../../src/stores/library';
 import { usePeople } from '../../src/stores/people';
+import { printedSizeOf } from '../../src/stores/printedSizes';
 import { configureServices } from '../../src/stores/services';
 import { migratedMemoryDb } from '../../test-support/memoryDb';
 
@@ -124,22 +125,26 @@ test('a few books, one on every shelf, and two circles', async () => {
       .books.map(b => `${b.title}: ${b.status}`)
       .sort(),
   ).toEqual([
+    'Children of Dune: want',
     'Circe: finished',
     'Frankenstein: want',
     'Pride and Prejudice: reading',
     'Pride and Prejudice: want',
+    'The Lorax: want',
     'The Remains of the Day: reading',
+    'The Very Hungry Caterpillar: want',
     'Ulysses: dnf',
   ]);
   expect(book('Circe')).toMatchObject({ rating: 4.5, owned: true });
   expect(book('Ulysses')!.dnfReason).toBeTruthy();
   expect(book('Frankenstein')).toMatchObject({ totalPages: 0, owned: true });
+  expect(printedSizeOf(book('The Lorax')!.id)?.height).toBe(29);
   expect(library().goals).toEqual(DEMO_GOALS);
   expect(names()).toEqual(['Sunday Classics', 'Thursday Chats']);
   expect(useLists.getState().lists).toHaveLength(1);
 
   await add();
-  expect(library().books).toHaveLength(6);
+  expect(library().books).toHaveLength(9);
   expect(names()).toHaveLength(2);
 });
 
@@ -184,7 +189,7 @@ test('without its pictures the rest of the demo is still added', async () => {
       throw new Error('no canvas');
     },
   });
-  expect(library().books).toHaveLength(6);
+  expect(library().books).toHaveLength(9);
   expect((await getCopy(db, pride().id))?.spine).toBeNull();
   expect((await pagesOfBook(db, pride().id)).map(p => p.kind)).toEqual([
     'written',
@@ -224,6 +229,10 @@ test('its circle reads the book from the shelf, with one after it, a meetup and 
   ).toEqual(['off1me', 'demo1wren']);
   await useCircle.getState().load(circle.id);
   expect(useCircle.getState().shared.some(c => c.kind === 'quote')).toBe(true);
+  // Wren suggests a book, which waits for the reader, its admin.
+  expect(useCircle.getState().suggestions).toMatchObject([
+    { by: 'demo1wren', name: 'Wren', state: 'waiting' },
+  ]);
 });
 
 test('the same book is there twice, to merge', async () => {
@@ -490,7 +499,7 @@ describe('removing it', () => {
 
     await add();
     expect(names()).toHaveLength(2);
-    expect(library().books).toHaveLength(6);
+    expect(library().books).toHaveLength(9);
   });
 
   test('a demo book you joined an edition into is yours, and stays', async () => {

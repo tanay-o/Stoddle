@@ -81,12 +81,14 @@ const REQUESTS: ReadonlySet<NoticeKind> = new Set([
   'loan_giveback',
   'loan_accepted',
   'loan_returned',
+  // 2026-12-30: a member suggests a book to a circle you run (F18).
+  'book_suggestion',
 ]);
 
 export const isRequest = (notice: Notice): boolean =>
   REQUESTS.has(notice.kind);
 
-/** Friend requests, circle invites and people asking to join that are not in `known`. */
+/** Friend requests, circle invites, people asking to join and suggested books not in `known`. */
 export function requestPosts(
   notices: Notice[],
   known: ReadonlySet<string>,

@@ -13,8 +13,10 @@ import { bindingForTitle } from '../../domain/bindings';
 import type { SearchHit } from '../../domain/bookLookup';
 import { hitKey, ownCopy } from '../../domain/bookSearch';
 import type { BookStatus } from '../../domain/library';
-import { useBookSearch } from '../../stores/bookSearch';
+import { findHit, useBookSearch } from '../../stores/bookSearch';
 import type { About } from '../../stores/bookSearch';
+import { LIBRARY_NAMES, sourceOf } from '../../domain/otherLibraries';
+import type { LibraryHit } from '../../domain/otherLibraries';
 import { useLibrary } from '../../stores/library';
 import { BookCover } from '../../ui/BookCover';
 import { Button } from '../../ui/Button';
@@ -33,7 +35,7 @@ type Props = NativeStackScreenProps<LogParams, 'BookPreview'>;
 
 export function BookPreviewScreen({ navigation, route }: Props) {
   const { key } = route.params;
-  const hit = useBookSearch(state => state.hits.find(h => hitKey(h) === key));
+  const hit = useBookSearch(state => findHit(state, key));
   const styles = useStyles();
   return hit ? (
     <Preview key={key} hit={hit} navigation={navigation} />
@@ -44,15 +46,15 @@ export function BookPreviewScreen({ navigation, route }: Props) {
 
 /** Whether something has to be typed before this result can go on `shelf`. */
 const incomplete = (hit: SearchHit, shelf: BookStatus): boolean =>
-  hit.author === '' || (shelf === 'reading' && !hit.totalPages);
+  shelf === 'reading' && !hit.totalPages;
 
 /** What Open Library left out, said before a shelf is picked; null when nothing is needed. */
 function missingLine(hit: SearchHit): string | null {
-  if (hit.author === '')
-    return "Open Library doesn't know its author. You can type it in next.";
   return hit.totalPages
     ? null
-    : "Open Library doesn't know its page count. Only Reading now asks for it.";
+    : `${
+        LIBRARY_NAMES[sourceOf(hit) ?? 'openLibrary']
+      } doesn't know its page count. Only Reading now asks for it.`;
 }
 
 function Preview({
@@ -110,6 +112,19 @@ function Preview({
         .addBook({ ...book, totalPages: hit.totalPages ?? 0 });
       if (!result.ok) return;
       setAdded(true);
+      const { facts } = hit as Partial<LibraryHit>;
+      if (facts) {
+        // Another library's book: what it said is kept, and Open Library isn't asked again now.
+        await useLibrary.getState().keepDetails(result.id, {
+          publisher: facts.publisher,
+          published: hit.year,
+          subjects: [],
+          description: null,
+          series: null,
+          edition: facts,
+        });
+        return;
+      }
       // Its details and editions come with it, in the same allowed lookup.
       useLibrary
         .getState()

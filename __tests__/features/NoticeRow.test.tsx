@@ -87,3 +87,20 @@ test('each wears its kind’s ring, and none has word buttons', async () => {
   expect(screen.queryByText('Accept')).toBeNull();
   expect(screen.queryByText('Decline')).toBeNull();
 });
+
+test('a suggested book is added or declined there, under the book ring', async () => {
+  const suggested = notice('book_suggestion', {
+    type: 'suggestion',
+    from: 'off1ana',
+    circleId: 'c1',
+    id: 's1',
+  });
+  await render(<NoticeRow notice={suggested} />);
+  expect(screen.getByTestId('ring-book')).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText('Add, Slow Readers'));
+  });
+  expect(acceptNotice).toHaveBeenCalledWith(suggested);
+  await swipe('left');
+  expect(declineNotice).toHaveBeenCalledWith(suggested);
+});

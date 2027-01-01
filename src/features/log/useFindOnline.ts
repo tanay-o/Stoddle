@@ -48,7 +48,7 @@ export function useFindOnline() {
       const found = await bookLookup().search(title, author);
       if (found.length === 0)
         setNote(
-          "Open Library doesn't know that title. Check the spelling, or fill it in yourself.",
+          "Stoddle couldn't find that title. Check the spelling, or fill it in yourself.",
         );
       else setResults(found);
     } catch (error) {
@@ -77,7 +77,10 @@ export function useFindOnline() {
    * downloaded (2026-12-16).
    */
   async function coverOf(found: FoundBook): Promise<string | null> {
-    return found.coverId ? bookLookup().cover(found.coverId) : null;
+    if (found.coverId) return bookLookup().cover(found.coverId);
+    return found.coverHash
+      ? bookLookup().elsewhereCover(found.coverHash)
+      : null;
   }
 
   return {

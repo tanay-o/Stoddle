@@ -111,7 +111,7 @@ test('a picked book fills the form and is the one the circle reads', async () =>
 test('the same book typed in is the one on the shelf, without asking', async () => {
   await createForm();
   await type('Title', 'dune');
-  await type('Author', 'Frank Herbert');
+  await type('Or its publisher, or none', 'Frank Herbert');
   await type('320', '600');
   await press('Create circle');
   expect(createCircle.mock.calls[0][0]).toMatchObject({ libraryBookId: 'b1' });
@@ -123,7 +123,7 @@ test.each([
 ])('another page count asks: %s', async (choice, libraryBookId) => {
   await createForm();
   await type('Title', 'Dune');
-  await type('Author', 'Frank Herbert');
+  await type('Or its publisher, or none', 'Frank Herbert');
   await type('320', '412');
   await press('Create circle');
   expect(createCircle).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ test('your copy with another page count, finished: both questions, one after the
   useLibrary.setState({ books: [book({ status: 'finished' })] });
   await createForm();
   await type('Title', 'Dune');
-  await type('Author', 'Frank Herbert');
+  await type('Or its publisher, or none', 'Frank Herbert');
   await type('320', '412');
   await press('Create circle');
   await press('Use my copy');

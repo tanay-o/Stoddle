@@ -48,7 +48,9 @@ import {
   tabular,
   useColors,
 } from '../../ui/theme';
-import { allowTitle, confirmLookup, useLookupConsent } from '../lookupConsent';
+import { allowTitle, confirmLookup, useLookupConsent,
+  OTHERS_TOO,
+} from '../lookupConsent';
 import { usePicks } from '../usePicks';
 import type { MeParams } from './MeNavigator';
 import { SettingsPage } from './SettingsPage';
@@ -57,7 +59,7 @@ import { SettingsPage } from './SettingsPage';
 const DEMO_CONSENT = {
   title: allowTitle('look up the demo books online'),
   message:
-    'To get their covers, Stoddle sends Open Library their ISBNs, or a title and author, then the IDs Open Library has for them. Nothing else is sent. The demo works without it.',
+    `To get their covers, Stoddle sends Open Library their ISBNs, or a title and author, then the IDs Open Library has for them. ${OTHERS_TOO} Nothing else is sent. The demo works without it.`,
 };
 
 type Props = NativeStackScreenProps<MeParams, 'Settings'>;

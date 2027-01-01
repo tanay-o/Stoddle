@@ -449,3 +449,37 @@ test('only the points that are seen are drawn, in the same triangles with the sa
   }
   expect(onlySeen([])).toEqual({ used: [], index: [] });
 });
+
+describe('a book of a known size (2026-12-30)', () => {
+  const model = (shape?: { wide: number; thick: number }) =>
+    bookModel({ pages: 408, condition: null, seed: 'a', shape });
+  const pose = { turn: 0, tilt: 0, scale: 1, x: 0, y: 0 };
+  const across = (wide?: number) => {
+    const flat = project(coverPoints(model(), 0), { ...pose, wide });
+    const xs = flat.filter((_, i) => i % 2 === 0);
+    return Math.max(...xs) - Math.min(...xs);
+  };
+
+  test('is as wide and as thick for its height as the printed one', () => {
+    const printed = model({ wide: 10.6 / 17.5, thick: 2.9 / 17.5 });
+    expect(printed.wide * BOOK.width).toBeCloseTo((10.6 / 17.5) * BOOK.height);
+    expect(printed.depth).toBeCloseTo((2.9 / 17.5) * BOOK.height);
+    expect(across(0.9)).toBeCloseTo(across() * 0.9, 0);
+  });
+
+  test('keeps the usual shape when its size is not known', () => {
+    expect(model().wide).toBe(1);
+    expect(model().depth).toBe(bookThickness(408));
+  });
+
+  test('a photographed spine still says how thick it is', () => {
+    const both = bookModel({
+      pages: 408,
+      spine: { width: 10, height: 100 },
+      shape: { wide: 0.6, thick: 0.3 },
+      condition: null,
+      seed: 'a',
+    });
+    expect(both.depth).toBeCloseTo(BOOK.height / 10);
+  });
+});

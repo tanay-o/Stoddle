@@ -13,6 +13,7 @@ import type {
   LookupTail,
 } from '../domain/lookupErrorText';
 import { useAppearance } from '../stores/appearance';
+import { useOtherLibraries } from '../stores/otherLibraries';
 import { useSyncHealth } from '../stores/syncHealth';
 import { stackedButtons } from '../ui/alerts';
 import { goTo } from './navigationRef';
@@ -45,25 +46,29 @@ export interface ConsentPrompt {
 /** `Allow “Stoddle” to …?` */
 export const allowTitle = (to: string) => `Allow “Stoddle” to ${to}?`;
 
+/** Said in every question, so one yes covers the libraries asked after Open Library (2026-12-30). */
+export const OTHERS_TOO =
+  "When it doesn't know the book, the ISBN, or the title and author, also go to Inventaire and the national libraries of Germany and France.";
+
 /** What a search by title sends, said before it is sent. */
 export const SEARCH_CONSENT: ConsentPrompt = {
   title: allowTitle('look up this book online'),
   message:
-    'To get its cover, details and editions, Stoddle sends Open Library the title and author, then the ID Open Library has for it. Nothing else is sent.',
+    `To get its cover, details and editions, Stoddle sends Open Library the title and author, then the ID Open Library has for it. ${OTHERS_TOO} Nothing else is sent.`,
 };
 
 /** What Search sends (F25, 1.2), said once for a whole search before it is sent. */
 export const FIND_CONSENT: ConsentPrompt = {
   title: allowTitle('search for books online'),
   message:
-    'The words you typed, then the Open Library numbers of the books found and of their covers, are sent to Open Library to show the books, their covers and descriptions. A book you add is looked up once more for its details and editions. Nothing else is sent.',
+    'The words you typed, then the Open Library numbers of the books found and of their covers, are sent to Open Library to show the books, their covers and descriptions. If it finds nothing, or you tap Look in other libraries, the words also go to Inventaire and the national libraries of Germany and France. A book you add is looked up once more for its details and editions. Nothing else is sent.',
 };
 
 /** What fetching a book's details and editions sends, said before it is sent. */
 export const BOOK_VIEW_CONSENT: ConsentPrompt = {
   title: allowTitle('look up this book online'),
   message:
-    'To get its details and covers, Stoddle sends Open Library its ISBN, or its title and author, then the ID Open Library has for it. Nothing else is sent.',
+    `To get its details and covers, Stoddle sends Open Library its ISBN, or its title and author, then the ID Open Library has for it. ${OTHERS_TOO} Nothing else is sent.`,
 };
 
 /** What filling in imported books sends, said before it is sent. */
@@ -74,8 +79,8 @@ export function detailsConsent(count: number): ConsentPrompt {
     ),
     message:
       count === 1
-        ? 'To get its cover and page count, Stoddle sends Open Library its ISBN. Nothing else is sent.'
-        : 'To get covers and page counts, Stoddle sends Open Library their ISBNs. Nothing else is sent.',
+        ? `To get its cover and page count, Stoddle sends Open Library its ISBN. ${OTHERS_TOO} Nothing else is sent.`
+        : `To get covers and page counts, Stoddle sends Open Library their ISBNs. ${OTHERS_TOO} Nothing else is sent.`,
   };
 }
 
@@ -83,7 +88,7 @@ export function detailsConsent(count: number): ConsentPrompt {
 export const PASTED_CONSENT: ConsentPrompt = {
   title: allowTitle('look up your books online'),
   message:
-    'To find each book and its cover, Stoddle sends Open Library its title when you go to the next line, its author if you give one, or its ISBN. Nothing else is sent.',
+    `To find each book and its cover, Stoddle sends Open Library its title when you go to the next line, its author if you give one, or its ISBN. ${OTHERS_TOO} Nothing else is sent.`,
 };
 
 /** Opening a cover while Internet is Never, with none on the phone: nothing is sent. */
@@ -96,6 +101,14 @@ export const UNLOCK_FAILED: Record<'short' | 'missing' | 'taken', string> = {
   missing: "This cover isn't on your phone yet.",
   taken: "You've already opened this cover.",
 };
+
+/** They said yes to a question that names the other libraries (2026-12-30). */
+export function toldOfOthers(): void {
+  useOtherLibraries
+    .getState()
+    .tell()
+    .catch(error => console.warn('[internet]', error));
+}
 
 /**
  * Asks before a lookup, as Settings says: never is no, always is yes, and ask shows `prompt` with
@@ -112,10 +125,17 @@ export function confirmLookup(
       prompt.title,
       prompt.message,
       stackedButtons(
-        { text: 'Allow once', onPress: () => resolve(true) },
+        {
+          text: 'Allow once',
+          onPress: () => {
+            toldOfOthers();
+            resolve(true);
+          },
+        },
         {
           text: 'Always allow',
           onPress: () => {
+            toldOfOthers();
             consent.allowAlways();
             resolve(true);
           },
@@ -134,7 +154,7 @@ export function confirmLookup(
 export function explainLookupsOff(): void {
   Alert.alert(
     'Internet lookups are off',
-    'To look up books on Open Library, turn them on in Settings → Privacy & security.',
+    'To look up books online, turn them on in Settings → Privacy & security.',
     [
       { text: 'Not now', style: 'cancel' },
       {

@@ -11,13 +11,19 @@ import { bindingForTitle } from '../domain/bindings';
 import type { LibraryBook } from '../domain/library';
 import { FAN_COVERS } from '../domain/shelfFan';
 import { useLibrary } from '../stores/library';
+import { printedSizeOf } from '../stores/printedSizes';
 import type { SheetTop } from '../ui/ActionSheet';
 import { Avatar } from '../ui/Avatar';
 import { BookCover } from '../ui/BookCover';
+import { coverBox } from '../ui/coverBox';
 import { CameraIcon, PlusIcon } from '../ui/icons';
 import { coverSizes, makeStyles, radius, sizes, useColors } from '../ui/theme';
 import { MyCover } from './MyCover';
 import { PersonAvatar } from './PersonAvatar';
+
+/** As large as the picture is: the words beside it start where it ends. */
+const menuSize = (bookId: string, image: string | null | undefined) =>
+  coverBox('menu', image, printedSizeOf(bookId));
 
 type TopBook = Pick<LibraryBook, 'id' | 'title' | 'binding'>;
 
@@ -33,6 +39,7 @@ function LibraryCover({
     <MyCover
       bookId={book.id}
       size={size}
+      fits
       binding={book.binding ?? bindingForTitle(book.title)}
       title={book.title}
       image={image}
@@ -50,7 +57,7 @@ export const bookTop = (
       <LibraryCover book={book} size="menu" />
     </View>
   ),
-  size: coverSizes.menu,
+  size: menuSize(book.id, useLibrary.getState().covers[book.id]),
   line: line || undefined,
 });
 
@@ -72,7 +79,7 @@ export const copyTop = (
             />
           </View>
         ),
-        size: coverSizes.menu,
+        size: menuSize(book.id, front),
         line: book.title,
       }
     : imageTop(null, book.title);
@@ -96,7 +103,7 @@ export const imageTop = (
     ) : (
       <NoCover photo />
     ),
-  size: coverSizes.menu,
+  size: coverBox('menu', image),
   line: line || undefined,
 });
 
@@ -207,8 +214,10 @@ export const fanTop = (books: readonly TopBook[], line: string): SheetTop => {
 const fanned = StyleSheet.create({
   cover: {
     position: 'absolute',
-    left: (FAN.width - coverSizes.title.width) / 2,
+    left: 0,
+    right: 0,
     bottom: 0,
+    alignItems: 'center',
   },
 });
 
