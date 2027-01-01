@@ -18,3 +18,4 @@ card and the chat header; drag to place, Centre to reset; `useCircle.setBackgrou
 1.1: `shelfBook.tsx` has the From your shelf group both circle forms show, and `useShelfMatch`, which finds
 your copy of a circle's book and asks when it isn't sure or would re-read a finished one.
 `PickShelfBookScreen.tsx` picks the book and returns its id to the form as `shelfBookId`.
+- `sharePhotos.tsx` and `CircleCopyScreen.tsx` (2026-12-30): the question to an admin who photographed the book, and that copy in 3D for the members.

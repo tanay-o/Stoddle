@@ -5,6 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { useNavigationStyles } from '../../ui/navigation';
 import { AddCircleBookScreen } from '../circle/AddCircleBookScreen';
+import { CircleCopyScreen } from '../circle/CircleCopyScreen';
 import { CircleCodeScreen } from '../circle/CircleCodeScreen';
 import { CircleChatScreen } from '../circle/CircleChatScreen';
 import { CircleScreen } from '../circle/CircleScreen';
@@ -31,6 +32,8 @@ export type CirclesParams = {
     returnTo: 'CreateCircle' | 'AddCircleBook';
     circleId?: string;
   };
+  /** An admin's copy of one of its books, from their photos (2026-12-30). */
+  CircleCopy: { bookId: string };
   Members: undefined;
   Invite: undefined;
   CircleCode: undefined;
@@ -76,6 +79,11 @@ export function CirclesNavigator() {
         name="PickShelfBook"
         component={PickShelfBookScreen}
         options={{ ...solidHeader, title: 'From your shelf' }}
+      />
+      <Stack.Screen
+        name="CircleCopy"
+        component={CircleCopyScreen}
+        options={{ title: '' }}
       />
       <Stack.Screen
         name="Members"

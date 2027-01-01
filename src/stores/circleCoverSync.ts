@@ -13,6 +13,7 @@ import {
   putCircleCover,
   setCircleCoverHash,
 } from '../data/circleCovers';
+import { circlePhotoBytes } from '../data/circlePhotos';
 import { listShared } from '../data/circleShared';
 import { removedCircles } from '../data/circles';
 import { circleBooksFromDoc } from '../domain/circleBooks';
@@ -312,8 +313,11 @@ export function syncMeshCovers(circle: string): Promise<void> {
  */
 export function attachMeshCovers(onCovers: (circle: string) => void): void {
   const { mesh, db: database } = services();
-  mesh.setAttachmentSource(async (circle, hash) =>
-    circleCoverBytes(await database, circle, hash),
+  // The one source the mesh takes: covers, and photos an admin shares (`stores/circlePhotos.ts`).
+  mesh.setAttachmentSource(
+    async (circle, hash) =>
+      (await circleCoverBytes(await database, circle, hash)) ??
+      circlePhotoBytes(await database, circle, hash),
   );
   const again = (circle: string) =>
     syncMeshCovers(circle).catch(error =>

@@ -170,8 +170,9 @@ describe('taking back a message', () => {
     await direct().open('off1stranger');
     await direct().send('Keep this');
     await direct().send('Not this');
-    const [, second] = direct().messages;
-    expect(await direct().takeBack(second!.id)).toBe(true);
+    // By its words: two sent in one millisecond may be listed either way round.
+    const wrong = direct().messages.find(m => m.text === 'Not this');
+    expect(await direct().takeBack(wrong!.id)).toBe(true);
     expect(direct().messages.map(m => m.text)).toEqual(['Keep this']);
     expect(direct().inbox[0]!.last).toBe('Keep this');
     network.heal();

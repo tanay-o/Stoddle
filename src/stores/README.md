@@ -65,3 +65,4 @@ writes SQLite, sends over the mesh and applies the pure rules. Screens read stor
   seen, milestones reached, Show tips, the one showing; per phone, cleared by Reset this phone), `demo.ts` (`addDemo`, `removeDemo`, and `useDemo` for the phase and progress; what it makes is recorded in `demo_made`, so removing takes nothing of the reader's), `debug.ts`.
 
 Tests are in `__tests__/stores/`.
+- `circlePhotos.ts` (2026-12-30): an admin's photos of their copy of a circle's book, shared when they say yes and fetched on a member's tap. `sharpFronts.ts`: the large picture of a 3D book's front. `otherLibraries.ts`: whether the libraries after Open Library may be asked.

@@ -715,4 +715,4 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 
 ## Out of scope
 
-Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.
+Cross-room rankings, in-app reading or book files, multi-device accounts, identity backup, profile photos, sending attachments other than covers and an admin's photos of their copy of a circle's book, server-side storage of any kind, analytics or crash reporting that sends data off-device, ads, payments.

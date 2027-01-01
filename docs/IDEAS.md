@@ -35,6 +35,10 @@ Not in the v1 spec. Do not build these without asking.
 ## For the 1.3 plan
 
 - **The whole app follows each book's size** (user, 2026-12-30): when a book's format and size are known, its cover takes that shape everywhere, and the screens round it adapt: Shelf, the book view, Log reading, circles, lists and the flights between them. It takes in "Books at their real size on Shelf" (`docs/PLAN-1.2.md`, Inbox). Since 2026-12-30 only the 3D book has its real shape. To settle: what a book of unknown size looks like, and how far very small and very large books may differ.
+- **What the export holds, and how it is stored** (user, 2026-12-30): go through all of it together and decide. To work through:
+  - What Export your data saves today, item by item, and what it leaves out. The start of `src/domain/exportData.ts` lists it. Two parked ideas above belong here: a circle's history, and settings.
+  - How it is stored: today a Goodreads or StoryGraph CSV, or one JSON file with the pictures inside it. Is that still right as photos, pages and covers grow?
+  - What a restore brings back, and what it can't.
 
 ## Sync and permissions (noted 2026-12-03, not built)
 
