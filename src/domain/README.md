@@ -21,6 +21,7 @@ Every file here has a test in `__tests__/domain/<name>.test.ts`. Write the test 
   `exportData.ts` (0.16.0: the Goodreads, StoryGraph and Stoddle files, and planning a
   restore that only adds, but for which profile is main), `picks.ts` (the Stoddle picks: 14 to 27 chosen from the profile's genres out of `quotedPicks.ts`, whose lines `scripts/check-pick-quotes.py` checks; `picksCatalog.ts` only finds the covers of picks from before 1.2; `pickPage.ts` is the page inside one; a few on each shelf; untouched picks count in no stat, see `countedBooks` in `library.ts`).
 - **Circles and sync:** `docs.ts` (doc names, the chat envelope `encodeChat`/`decodeChat`),
+  `docSizes.ts` (the 32 KiB a new member can be sent of one document), `sharedDocs.ts` (which document a shared quote goes in),
   `docJson.ts`, `memberDoc.ts`, `circleBooks.ts`, `eventDocs.ts`, `events.ts`, `readingWindow.ts`,
   `ranking.ts`, `validate.ts`, `types.ts`, `presence.ts`, `people.ts`, `profile.ts`, `profiles.ts`,
   `shareCard.ts`, `friends.ts`, `syncHealth.ts` (what is wrong with nearby sync, its words for

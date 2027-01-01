@@ -1246,3 +1246,36 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **They stay apart from the member's own copy,** in `circle_photos`, and earn no Bloom. Where the copy came from and its condition are never sent.
 - **Stop sharing** takes them back for whoever hasn't got them yet. Editing the book's ISBN, title or author drops them too.
 - A phone on an older version ignores the list. Not run on phones yet: Bluetooth needs two.
+
+## How big a circle's documents get (step 12a, measured 2026-12-30)
+
+- **The limit:** in a circle, SDK 0.36.0 sends a whole document only up to 32 KiB (`MAX_SYNC_BLOB_BYTES`). Past that, someone who joins later never gets it (`data_doc_unsyncable`, `group_space_has_no_media_path`). The spec knew only the 1 MiB cap.
+- **How it was measured:** the SDK's own engine on a Mac (its Python package, 0.36.0), with the writes Stoddle makes and made-up data. All of a document was written by one phone, so a real `rsvp`, written by many, may be somewhat larger. Not measured on phones yet.
+
+| Document | Case | Compacted size |
+| --- | --- | --- |
+| `p.<address>` | 3 books, daily, 2 months | 5.7 KiB |
+| | 3 books, daily, 1 year | 11.5 KiB |
+| | the same year, 30 shared quotes of 280 characters | 19.4 KiB |
+| | the same year, 100 shared quotes | 34.5 KiB, over |
+| | 30 quotes of 2,000 characters, alone | 40.0 KiB, over |
+| `rsvp` | 8 members, weekly for a year, with check-in | 8.2 KiB |
+| | 50 members, weekly for a year, with check-in | 50.7 KiB, over |
+| `events` | 52 meetups | 5.0 KiB |
+| `room` | 30 books | 3.1 KiB |
+
+- **When it is reached:** a daily reader's document at about 85 shared quotes. `rsvp`, with weekly meetups and check-in, after about 32 weeks with 50 members, 76 with 20, 120 with 12, and not within three years with 8.
+- **Deleting makes a document smaller:** 100 quotes took 23.8 KiB, and 5.7 KiB once 90 were deleted. So moving old entries out works. Rewriting the sessions after nine weeks doesn't pile up either.
+- **The Debug screen** (development builds) lists the open circle's documents with their sizes, over `docSize`.
+
+## Shared quotes and thoughts in more than one document (step 12b, user's decision 2026-12-30)
+
+- **What:** once a member's document nears 24 KiB, new quotes and thoughts go in `s.<address>.1`, then `.2`, each kept under 24 KiB. In one already too full, the oldest move out until it is under 24 KiB again, aiming for 20. Rules in `domain/sharedDocs.ts`, reading and writing in `stores/sharedItems.ts`.
+- **When:** as something is shared, after a session is logged in the circle, and once a launch when a circle opens.
+- **Nothing is lost on the way:** an item is saved in its new place before it leaves the old one, and in both it counts once. `save` in `MeshService.ts` waits for the SDK's flush, which `flush` doesn't.
+- **Older versions** ignore the new documents. They keep what they had received, and miss only what goes there until they update.
+- **The limit itself can't be raised:** it is fixed inside the SDK's compiled engine, with no setting, and the receiving phone would have to agree.
+- **Meetup replies stay in one document** (user, 2026-12-30). A big circle reaches the limit there after months: 32 weeks with 50 members, 76 with 20. It needs a design of its own.
+- **The fake mesh** no longer sends a whole document over 32 KiB to a phone that has none of it.
+- **Measured** with the SDK's engine: a year of daily reading and 150 quotes, 46.7 KiB, became 22.6, 22.7 and 7.5 KiB.
+- Not run on phones yet.

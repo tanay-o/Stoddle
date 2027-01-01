@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { MAX_CIRCLE_MEMBERS } from '../config';
+import { DOC_WHOLE_BYTES } from '../domain/docSizes';
 import type { DataValue } from '../domain/types';
 import { MeshError } from './MeshError';
 import type { MeshErrorCode } from './MeshError';
@@ -77,6 +78,23 @@ function mergeDoc(target: Doc, source: Doc): boolean {
   }
   return changed;
 }
+
+/** What a document holds now, as plain JSON. */
+function plainJson(doc: Doc | undefined): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [name, collection] of doc ?? []) {
+    if (collection.kind === 'list') {
+      result[name] = [...collection.items];
+    } else {
+      const live = [...collection.entries].filter(([, entry]) => entry.value !== null);
+      result[name] = Object.fromEntries(live.map(([key, entry]) => [key, entry.value]));
+    }
+  }
+  return result;
+}
+
+/** Its JSON's length: more than the SDK's packed size, so a test meets the limit sooner. */
+const docBytes = (doc: Doc | undefined): number => JSON.stringify(plainJson(doc)).length;
 
 function maxClock(doc: Doc): number {
   let max = 0;
@@ -205,7 +223,7 @@ export class FakeMeshNetwork {
     const doc = source.published.get(circle)?.get(docName);
     if (!doc) return;
     for (const target of this.devices.values()) {
-      if (this.reachable(source, target)) target.receiveDoc(circle, docName, doc);
+      if (this.reachable(source, target)) this.carry(source, target, circle, docName, doc);
     }
   }
 
@@ -216,8 +234,20 @@ export class FakeMeshNetwork {
 
   private sendPublished(source: FakeMeshService, target: FakeMeshService): void {
     for (const [circle, docs] of source.published) {
-      for (const [name, doc] of docs) target.receiveDoc(circle, name, doc);
+      for (const [name, doc] of docs) this.carry(source, target, circle, name, doc);
     }
+  }
+
+  /**
+   * Like the SDK in a circle: a phone that has the document gets what changed, but one that has
+   * none of it can be sent the whole only up to 32 KiB (step 12).
+   */
+  private carry(source: FakeMeshService, target: FakeMeshService, circle: CircleId, name: string, doc: Doc): void {
+    if (!target.holdsDoc(circle, name) && docBytes(doc) > DOC_WHOLE_BYTES) {
+      source.emit({ type: 'doc_too_big', circle, doc: name, stopped: true });
+      return;
+    }
+    target.receiveDoc(circle, name, doc);
   }
 
   private reachablePairs(): Set<string> {
@@ -649,16 +679,7 @@ export class FakeMeshService implements MeshService {
   }
 
   async docJson(circle: CircleId, doc: string): Promise<unknown> {
-    const result: Record<string, unknown> = {};
-    for (const [name, collection] of this.docs.get(circle)?.get(doc) ?? []) {
-      if (collection.kind === 'list') {
-        result[name] = [...collection.items];
-      } else {
-        const live = [...collection.entries].filter(([, entry]) => entry.value !== null);
-        result[name] = Object.fromEntries(live.map(([key, entry]) => [key, entry.value]));
-      }
-    }
-    return result;
+    return plainJson(this.docs.get(circle)?.get(doc));
   }
 
   async listPush(circle: CircleId, doc: string, coll: string, value: DataValue): Promise<void> {
@@ -671,6 +692,18 @@ export class FakeMeshService implements MeshService {
 
   async listDocs(circle: CircleId): Promise<string[]> {
     return [...(this.docs.get(circle)?.keys() ?? [])].sort();
+  }
+
+  async docSize(circle: CircleId, doc: string): Promise<number> {
+    return docBytes(this.docs.get(circle)?.get(doc));
+  }
+
+  async save(circle: CircleId, doc: string): Promise<void> {
+    this.flush(circle, doc);
+  }
+
+  holdsDoc(circle: CircleId, doc: string): boolean {
+    return this.docs.get(circle)?.has(doc) ?? false;
   }
 
   flush(circle: CircleId, doc: string, _now?: boolean): void {

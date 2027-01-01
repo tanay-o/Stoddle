@@ -85,6 +85,7 @@ jest.mock('@offline-protocol/mesh-sdk', () => ({
     });
     flush = jest.fn(async () => {});
     flushAll = jest.fn(async () => {});
+    docSize = jest.fn(async () => 2048);
     probeDocs = new Map<string, string>();
     createDoc = jest.fn(async () => {});
     mapSet = jest.fn(
@@ -253,6 +254,21 @@ describe('startup', () => {
       { type: 'doc_too_big', circle: 'c1', doc: 'p.off1a', stopped: false },
       { type: 'doc_too_big', circle: 'c1', doc: 'room', stopped: true },
     ]);
+  });
+
+  test('save waits for the SDK to have kept the changes', async () => {
+    const { service } = build();
+    await service.start();
+    latestStore().flush.mockRejectedValueOnce(new Error('full'));
+    await expect(service.save('c1', 'room')).rejects.toThrow('full');
+    await expect(service.save('c1', 'room')).resolves.toBeUndefined();
+  });
+
+  test("asks the SDK for a document's size", async () => {
+    const { service } = build();
+    await service.start();
+    await expect(service.docSize('c1', 'rsvp')).resolves.toBe(2048);
+    expect(latestStore().docSize).toHaveBeenCalledWith('c1', 'rsvp');
   });
 
   test('uses the nearby-only config with the data layer on', async () => {

@@ -2,6 +2,7 @@
 import React, { useEffect } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { docSizeLine } from '../../domain/docSizes';
 import { useDebug } from '../../stores/debug';
 import { useIdentity } from '../../stores/identity';
 import { useCircles } from '../../stores/circles';
@@ -24,9 +25,11 @@ export function DebugScreen() {
     info,
     probe,
     readingDoc,
+    sizes,
     refresh,
     probeMemberDocName,
     showReadingDoc,
+    showSizes,
   } = useDebug();
 
   useEffect(() => {
@@ -86,6 +89,20 @@ export function DebugScreen() {
           {readingDoc}
         </Text>
       )}
+
+      <Text style={styles.heading}>Circle document sizes</Text>
+      <Button
+        title="Measure"
+        variant="plain"
+        disabled={!circleId}
+        onPress={() => circleId && showSizes(circleId)}
+      />
+      {!circleId && <Text style={styles.muted}>Open a circle first.</Text>}
+      {sizes?.map(size => (
+        <Text key={size.doc} selectable style={styles.value}>
+          {size.doc}: {docSizeLine(size)}
+        </Text>
+      ))}
 
       <Text style={styles.heading}>Last {events.length} events</Text>
       {events.map((event, index) => (

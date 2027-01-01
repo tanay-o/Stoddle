@@ -225,6 +225,7 @@ Doc and collection names may use only `A-Z a-z 0-9 . _ -` (max 128 chars). Value
 | `room` | Admins | `meta` | `palette` | text: the room's binding, one of `oxblood`, `bottleGreen`, `buckram`, `ochre`, `plum`, `marbledTeal`, `madder`, `moss`. Missing or unknown: the binding a hash of the book title picks (see `docs/DESIGN.md`) |
 | `room` | Admins | `meta` | `background` | int (0.11.0): the bundled painting the circle wears, by its number in `domain/circleBackground` (1 to 8 today; numbers are never reused). Missing: no painting. A number this version doesn't know shows the binding. No image travels; photos people take are never backgrounds |
 | `p.<address>` | That member | `shared` | `quote.<session id>`, `thought.<session id>`, `cover` | text JSON (0.11.0): `{book, kind: 'quote' \| 'thought', text, page?, at}` or `{book, kind: 'cover', coverId, at}`, `book` being the circle book's id. Text at most 2000 characters. Receivers keep every item, even after the giver leaves |
+| `s.<address>.<n>` | That member | `shared` | as in `p.<address>` | the same (2026-12-30): quotes and thoughts that no longer fit in `p.<address>` once it nears 24 KiB, `<n>` from 1. The oldest move here, each saved before it leaves the old document. An item in both counts once. Cover ids stay in `p.<address>`. A phone on an older version ignores these |
 | `events` | Admins | `items` | `<eventId>` | `RoomEvent` JSON |
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>` | text: `going`, `maybe`, `no` |
 | `rsvp` | Each member, own keys | `responses` | `<eventId>.<n>.<address>.in` | int: check-in time, epoch ms |
@@ -703,6 +704,7 @@ These come straight from the SDK docs and each one has bitten integrators; re-re
 - **Never reuse a destroyed instance.** `destroy()` removes event subscriptions; a restarted destroyed instance delivers zero events. Construct a new one.
 - **Nothing replicates until `flush()`.** Edits sit in memory until flushed.
 - **`setInterest` is not persisted.** Set it on every launch, before `start()`, and see Rooms added while running.
+- **32 KiB per document in a circle** for someone who joins later: the SDK sends a whole document only up to that, and reports `data_doc_unsyncable` past it. Phones already in step still get small changes. Read in 0.36.0's source; the sizes measured are in `docs/DEVIATIONS.md`.
 - **1 MiB per document**, with `data_doc_size_warning` at 768 KiB. Handle `data_doc_unsyncable`; it means replicas will silently diverge.
 - **Group attachment fetch is capped at 1 MiB** and must name a member with `fetchAttachmentFrom` (`fetchAttachment` is refused for group spaces). Answer every `data_attachment_requested` with provide or decline. Since 2026-12-05 circle covers are attachments: a phone provides the covers it holds and declines the rest.
 - **Permissions before the radios go on, on Android** (`startSync()`), or Wi-Fi Direct stays off.
