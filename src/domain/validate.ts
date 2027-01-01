@@ -81,7 +81,6 @@ export function validateEvent(
 export type CircleInputError =
   | 'NAME_REQUIRED'
   | 'TITLE_REQUIRED'
-  | 'AUTHOR_REQUIRED'
   | 'PAGES_NOT_POSITIVE'
   | 'DATE_INVALID'
   | 'FINISH_BEFORE_START'
@@ -141,7 +140,6 @@ export function validateCircleInput(
   if (input.name.trim() === '') errors.push('NAME_REQUIRED');
   if (input.noBook) return errors;
   if (input.title.trim() === '') errors.push('TITLE_REQUIRED');
-  if (input.author.trim() === '') errors.push('AUTHOR_REQUIRED');
   if (!Number.isInteger(input.totalPages) || input.totalPages <= 0)
     errors.push('PAGES_NOT_POSITIVE');
   if (!isLocalDate(input.startDate) || !isLocalDate(input.targetFinish))

@@ -161,9 +161,12 @@ export function CopyScreen({ navigation, route }: Props) {
           <View style={styles.heading}>
             <Text style={styles.title}>{book.title}</Text>
             <Text style={styles.author}>
-              {book.totalPages > 0
-                ? `${book.author} · ${book.totalPages} pages`
-                : book.author}
+              {[
+                book.author,
+                book.totalPages > 0 ? `${book.totalPages} pages` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           </View>
         </View>

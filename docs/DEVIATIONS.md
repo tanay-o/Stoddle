@@ -1190,3 +1190,9 @@ Read against the 0.36.0 type definitions, release notes and upgrade guide.
 - **A book is also known by its publisher**, for journals and guidebooks whose readers give the publisher as the author.
 - **ISBN-10 is not asked for as well.** Open Library finds the same books by either (15 of 15 tried).
 - **Measured** with `scripts/live/bookSources.live.ts`, run by hand: 26 of its 26 titles are found, up from 18. By ISBN nothing changed, 25 of 74: Open Library doesn't have the rest.
+
+## Books with no author (user's request 2026-12-30)
+
+- **An author is no longer required**, on Shelf, in Edit book, in setup or for a circle's book. Phones on older versions read a circle's book or a loan with an empty author as before.
+- **Who published it stands on the author's line** when a book has no author, as library catalogues do. By ISBN that is the edition's publisher. From a search it is filled in only when the book has a single publisher, as the list covers every edition: *Beowulf* isn't "by Penguin".
+- **One thing to know:** the New authors goal counts a publisher on that line as an author. A book with the line empty isn't counted.

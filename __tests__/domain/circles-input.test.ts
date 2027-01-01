@@ -33,6 +33,10 @@ describe('validateCircleInput', () => {
     ]);
   });
 
+  test('a book with no author is fine (2026-12-30)', () => {
+    expect(validateCircleInput({ ...good, author: '' })).toEqual([]);
+  });
+
   test('accepts a finish on the start date', () => {
     expect(validateCircleInput(good)).toEqual([]);
   });
@@ -40,7 +44,6 @@ describe('validateCircleInput', () => {
   test.each([
     [{ name: ' ' }, 'NAME_REQUIRED'],
     [{ title: '' }, 'TITLE_REQUIRED'],
-    [{ author: '' }, 'AUTHOR_REQUIRED'],
     [{ totalPages: 0 }, 'PAGES_NOT_POSITIVE'],
     [{ totalPages: NaN }, 'PAGES_NOT_POSITIVE'],
     [{ totalPages: 1.5 }, 'PAGES_NOT_POSITIVE'],

@@ -111,6 +111,24 @@ describe('book lookup', () => {
     ).toBe(77);
   });
 
+  it('gives who published a book that has no author (2026-12-30)', () => {
+    const read = (record: object) =>
+      parseOpenLibrary({ 'ISBN:9780441172719': record }, '9780441172719');
+    const publishers = [{ name: 'Himalayan Club' }];
+    expect(read({ title: 'Himalayan Journal', publishers })?.author).toBe(
+      'Himalayan Club',
+    );
+    expect(
+      read({ title: 'Dune', publishers, authors: [{ name: 'Frank Herbert' }] })
+        ?.author,
+    ).toBe('Frank Herbert');
+    // A search lists every edition's publishers: only one alone is surely its own.
+    const found = (publisher: string[]) =>
+      parseSearch({ docs: [{ title: 'Beowulf', publisher }] })[0]?.author;
+    expect(found(['Himalayan Club'])).toBe('Himalayan Club');
+    expect(found(['Penguin', 'Norton'])).toBe('');
+  });
+
   it('finds nothing for an unknown ISBN or a strange answer', () => {
     expect(parseOpenLibrary({}, ISBN)).toBeNull();
     expect(parseOpenLibrary(null, ISBN)).toBeNull();

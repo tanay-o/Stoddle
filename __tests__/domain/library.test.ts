@@ -20,6 +20,7 @@ import {
   readingTotals,
   restoreRead,
   syncCircleLog,
+  titleBy,
   validateLibraryBook,
 } from '../../src/domain/library';
 import { emptyLog, logSession } from '../../src/domain/stats';
@@ -89,16 +90,26 @@ describe('library', () => {
     expect(totals.weekly[7]).toEqual({ week: '2026-W46', minutes: 70 });
   });
 
-  it('asks for a title, an author and a whole number of pages', () => {
+  it('asks for a title and a whole number of pages, never an author (2026-12-30)', () => {
     expect(
       validateLibraryBook({ title: ' ', author: '', totalPages: 0 }),
-    ).toEqual(['TITLE_REQUIRED', 'AUTHOR_REQUIRED', 'PAGES_NOT_POSITIVE']);
+    ).toEqual(['TITLE_REQUIRED', 'PAGES_NOT_POSITIVE']);
+    expect(
+      validateLibraryBook({ title: 'Granta 40', author: '', totalPages: 256 }),
+    ).toEqual([]);
     expect(
       validateLibraryBook({ title: 'Dune', author: 'F', totalPages: 1.5 }),
     ).toEqual(['PAGES_NOT_POSITIVE']);
     expect(
       validateLibraryBook({ title: 'Dune', author: 'Frank', totalPages: 896 }),
     ).toEqual([]);
+  });
+
+  it('names a book by its author, or alone when it has none', () => {
+    expect(titleBy({ title: 'Dune', author: 'Frank Herbert' })).toBe(
+      '“Dune” by Frank Herbert',
+    );
+    expect(titleBy({ title: 'Granta 40', author: ' ' })).toBe('“Granta 40”');
   });
 
   it('makes a library book from a circle’s book', () => {

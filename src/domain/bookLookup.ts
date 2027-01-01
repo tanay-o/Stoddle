@@ -350,12 +350,18 @@ export function parseOpenLibrary(
         .filter((name): name is string => name !== null)
     : [];
   const pages = record.number_of_pages;
+  const publisher = Array.isArray(record.publishers)
+    ? record.publishers
+        .map(p => (isObject(p) ? clean(p.name) : null))
+        .find(name => name !== null)
+    : null;
   return {
     title:
       subtitle && title.length + subtitle.length < 80
         ? `${title}: ${subtitle}`
         : title,
-    author: authors.join(', '),
+    // A journal or a guidebook is known by who published it (2026-12-30).
+    author: authors.join(', ') || (publisher ?? ''),
     totalPages:
       typeof pages === 'number' &&
       Number.isInteger(pages) &&
@@ -449,7 +455,9 @@ function bookOfDoc(doc: unknown): FoundBook | null {
   const languages = texts(isObject(first) ? first.language : doc.language, 2);
   return {
     title: edition && named ? named : work,
-    author: authors.slice(0, 3).join(', '),
+    author:
+      authors.slice(0, 3).join(', ') ||
+      (publishers.length === 1 ? publishers[0]! : ''),
     ...(publishers.length > 0 ? { publishers } : {}),
     ...(languages.length === 1 ? { language: languages[0] } : {}),
     totalPages:
